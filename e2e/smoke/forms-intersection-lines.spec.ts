@@ -25,7 +25,10 @@ async function canvasPng(page: Page): Promise<string> {
     () =>
       new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   );
-  return (await page.locator('canvas').screenshot()).toString('base64');
+  // The view toggle and help text sit over the canvas, and the toggle changes colour when
+  // clicked. Mask both, identically in each shot, so only the 3D scene can differ.
+  const overlays = [page.locator('.view-controls-overlay'), page.locator('.help-text')];
+  return (await page.locator('canvas').screenshot({ mask: overlays })).toString('base64');
 }
 
 /** Counts, in the page, the pixels the lines change and how many of those sit over bare background. */
@@ -66,9 +69,10 @@ function countLinePixels(page: Page, withLines: string, without: string) {
   );
 }
 
-// Measured over seeds 1-12: correct output puts at most 3 line pixels (0.1%) over background.
-// With the #67 bug, these four put 150-394 there (6-17%); in the other eight the misplaced
-// lines happened to land on some form. Keep seeds that make the bug visible.
+// Measured over seeds 1-12 on CI's software renderer (LABS_E2E_SOFTWARE_GL=1): correct output
+// puts at most 1 line pixel over background. The pre-#321 code puts 148-394 there (13-50%) on
+// these four; in the others the misplaced lines happened to land on some form or off-screen.
+// Keep seeds that make the bug visible.
 for (const seed of [1, 2, 5, 8]) {
   test(`intersection lines sit on the forms (seed ${seed})`, async ({
     page,
