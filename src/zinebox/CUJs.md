@@ -32,8 +32,12 @@ UX sketch skill: [`labs-ux-journey`](../../.cursor/skills/labs-ux-journey/SKILL.
 | Type   | Artifact                                   |
 | ------ | ------------------------------------------ |
 | Smoke  | `e2e/smoke/zinebox-library.spec.ts`        |
+| Reader | `e2e/smoke/zinebox-pdf-reader.spec.ts`     |
 | Scroll | `e2e/smoke/zinebox-library-scroll.spec.ts` |
 | Helper | `e2e/helpers/zineboxLibrary.ts`            |
+
+`zinebox-pdf-reader.spec.ts` imports a real four-page PDF, reloads, and reads pixels: the card cover
+shows page 1, the reader paints each page, and reopening returns to the page the user left.
 
 ---
 
