@@ -197,8 +197,29 @@ const App: React.FC = () => {
 
 
   // Handle request to focus the note palette (from Tab in notation area)
+  // Phone-width palette sheet. Moving focus into the palette opens it first, since a collapsed
+  // sheet has nothing focusable.
+  const [paletteSheetOpen, setPaletteSheetOpen] = useState(false);
+  const paletteSidebarRef = useRef<HTMLElement>(null);
+  // Opening the sheet must not hide the staff it edits: scroll the staff up until it clears the
+  // sheet's top edge. No-op on desktop, where the palette is a sidebar.
+  const handleTogglePaletteSheet = useCallback(() => {
+    setPaletteSheetOpen((open) => {
+      if (!open) {
+        requestAnimationFrame(() => {
+          const staff = noteDisplayRef.current?.getBoundingClientRect();
+          const sheet = paletteSidebarRef.current?.getBoundingClientRect();
+          if (!staff || !sheet || getComputedStyle(paletteSidebarRef.current!).position !== 'sticky') return;
+          const overlap = staff.bottom + 8 - sheet.top;
+          if (overlap > 0) window.scrollBy({ top: Math.min(overlap, staff.top - 8), behavior: 'smooth' });
+        });
+      }
+      return !open;
+    });
+  }, []);
   const handleRequestPaletteFocus = useCallback(() => {
-    notePaletteRef.current?.focusFirstButton();
+    setPaletteSheetOpen(true);
+    requestAnimationFrame(() => notePaletteRef.current?.focusFirstButton());
   }, []);
 
   // Handle request to focus the notation area (from Escape in palette)
@@ -634,18 +655,37 @@ const App: React.FC = () => {
 
       </main>
 
-      {/* Right sidebar: Note Palette (full height) */}
-      <aside className="palette-sidebar">
-        <NotePalette
-          ref={notePaletteRef}
-          onInsertPattern={handleInsertPattern}
-          remainingBeats={remainingBeats}
-          timeSignature={timeSignature}
-          selection={selection}
-          selectionDuration={selectionDuration}
-          onReplaceSelection={handleReplaceSelection}
-          onRequestNotationFocus={handleRequestNotationFocus}
-        />
+      {/* Right sidebar: Note Palette (full height). Under 900px it becomes a bottom sheet so the
+          staff stays in view while you tap notes in; the toggle is hidden on desktop. */}
+      <aside
+        ref={paletteSidebarRef}
+        className={`palette-sidebar${paletteSheetOpen ? ' palette-sheet-open' : ''}`}
+        aria-label="Note palette"
+      >
+        <button
+          type="button"
+          className="palette-sheet-toggle"
+          aria-expanded={paletteSheetOpen}
+          aria-controls="drums-palette-sheet-body"
+          onClick={handleTogglePaletteSheet}
+        >
+          <span>Note palette</span>
+          <span className="material-symbols-outlined" aria-hidden>
+            {paletteSheetOpen ? 'expand_more' : 'expand_less'}
+          </span>
+        </button>
+        <div id="drums-palette-sheet-body" className="palette-sheet-body">
+          <NotePalette
+            ref={notePaletteRef}
+            onInsertPattern={handleInsertPattern}
+            remainingBeats={remainingBeats}
+            timeSignature={timeSignature}
+            selection={selection}
+            selectionDuration={selectionDuration}
+            onReplaceSelection={handleReplaceSelection}
+            onRequestNotationFocus={handleRequestNotationFocus}
+          />
+        </div>
       </aside>
 
       {/* Share feedback toast */}

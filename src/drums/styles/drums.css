@@ -5085,6 +5085,151 @@
       justify-content: flex-end;
     }
   }
+
+  /* ===== Palette sheet toggle (shown only under md, see below) ===== */
+  .palette-sheet-toggle {
+    display: none;
+  }
+
+  /*
+   * ===== Phone and tablet layout (md, 900px) =====
+   * Docs: docs/RESPONSIVE_DESIGN.md, src/drums/LAYOUT.md.
+   *
+   * One gutter for the page instead of three stacked paddings, full-bleed title and playback bar,
+   * and the Note Palette as a bottom sheet. Stacked below the page, the palette sat a full screen
+   * under the staff, so every tap-to-insert meant scrolling down and back up.
+   */
+  @media (max-width: 900px) {
+    .main-content {
+      padding: 0;
+    }
+
+    .main-content > .header-inline {
+      padding: 0.875rem 1rem 0.625rem;
+    }
+
+    .main-content > .main-workspace {
+      padding: 1rem;
+      margin-bottom: 0;
+    }
+
+    .palette-sidebar {
+      position: sticky;
+      bottom: 0;
+      z-index: 200;
+      padding: 0;
+      background-color: white;
+      border-top: 1px solid var(--border-color);
+      box-shadow: 0 -4px 16px rgba(17, 24, 39, 0.08);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .palette-sheet-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 48px;
+      padding: 0 1rem;
+      border: none;
+      background: transparent;
+      color: var(--primary-purple);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .palette-sheet-toggle:focus-visible {
+      outline: 2px solid var(--primary-purple);
+      outline-offset: -2px;
+    }
+
+    .palette-sheet-body {
+      display: none;
+    }
+
+    .palette-sheet-open .palette-sheet-body {
+      display: block;
+      max-height: 42dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    /* The sheet is the card; the palette inside drops its own frame and title. */
+    .palette-sidebar .note-palette {
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0 1rem 1rem;
+      height: auto;
+    }
+
+    .palette-sidebar .palette-title-group h3 {
+      display: none;
+    }
+
+    /* The insert hint names mouse gestures; keep only the replace-selection hint on touch. */
+    .palette-sidebar .note-palette:not(.has-selection) .palette-subtitle {
+      display: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .main-content {
+      padding: 0;
+    }
+
+    .main-content > .main-workspace {
+      padding: 0.75rem;
+    }
+
+    /* Two rows: transport and tools, then meter and tempo. */
+    .playback-controls-bar {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        'play tools'
+        'timing timing';
+    }
+
+    .playback-buttons {
+      grid-area: play;
+    }
+
+    .right-controls-group {
+      grid-area: tools;
+      width: auto;
+      justify-self: end;
+    }
+
+    .timing-controls {
+      grid-area: timing;
+    }
+
+    .timing-inputs {
+      flex-wrap: nowrap;
+    }
+
+    .bpm-control-inline,
+    .drums-shared-bpm-input {
+      flex: 1 1 auto;
+      width: auto;
+      max-width: none;
+    }
+
+    /* Load rhythm on its own row; the seven edit icons share one row below it. */
+    .rhythm-edit-controls {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .icon-button-group {
+      flex: none;
+      align-self: stretch;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.125rem;
+    }
+  }
 }
 
 /* ==========================================================================
