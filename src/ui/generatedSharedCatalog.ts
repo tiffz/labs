@@ -5107,6 +5107,47 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-beat-beatgridfit-ts-fitsteadybeatgrid",
+    "name": "fitSteadyBeatGrid",
+    "path": "src/shared/beat/beatGridFit.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Fit one constant-tempo grid to a beat tracker's ticks. A metronome is a straight line through time: `t = phase + k * period`. The line that best matches the music is the least-squares fit through the tracker's own beat ticks, so its slope is the tempo and its intercept is the phase. Both come from hundreds of beats instead of the first few, which is what makes them precise enough to hold for a whole song. Why this exists: tempo was read to the nearest BPM (or snapped to one). On a 281s track at 89.82 BPM, reading 89 drifts the click by 0.8 beats a minute — the tempo \"sounds right\" and no Beat 1 offset lines up, because no single offset can fit a grid at the wrong tempo. Returns `null` when the ticks do not describe a steady tempo (live rubato, tempo changes, a tracker that lost the beat). Callers then keep their own estimate; a bad fit must not pass as a precise one.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-beat-beatgridfit-ts-nearestfittedbeat",
+    "name": "nearestFittedBeat",
+    "path": "src/shared/beat/beatGridFit.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Grid beat nearest `t` on a fitted grid.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-beat-beatgridfit-ts-steadybeatgridfit",
+    "name": "SteadyBeatGridFit",
+    "path": "src/shared/beat/beatGridFit.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Fit one constant-tempo grid to a beat tracker's ticks. A metronome is a straight line through time: `t = phase + k * period`. The line that best matches the music is the least-squares fit through the tracker's own beat ticks, so its slope is the tempo and its intercept is the phase. Both come from hundreds of beats instead of the first few, which is what makes them precise enough to hold for a whole song. Why this exists: tempo was read to the nearest BPM (or snapped to one). On a 281s track at 89.82 BPM, reading 89 drifts the click by 0.8 beats a minute — the tempo \"sounds right\" and no Beat 1 offset lines up, because no single offset can fit a grid at the wrong tempo. Returns `null` when the ticks do not describe a steady tempo (live rubato, tempo changes, a tracker that lost the beat). Callers then keep their own estimate; a bad fit must not pass as a precise one.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
     "id": "src-shared-beat-beatrefinement-ts-mergebeatgrids",
     "name": "mergeBeatGrids",
     "path": "src/shared/beat/beatRefinement.ts",

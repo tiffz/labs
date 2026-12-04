@@ -42,6 +42,16 @@ describe('buildStanzaSegmentCalibration', () => {
     expect(cal.source).toBe('analysis');
     expect(cal.confidence).toBe(0.45);
   });
+
+  it('keeps a fitted tempo to a hundredth of a BPM', () => {
+    const cal = buildStanzaSegmentCalibration({
+      segmentStart: 0,
+      bpm: 89.8194,
+      firstBeatOffsetSec: 1.345,
+      source: 'analysis',
+    });
+    expect(cal.bpm).toBe(89.82);
+  });
 });
 
 describe('bpmAnchorFromTaps', () => {
