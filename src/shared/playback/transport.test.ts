@@ -38,5 +38,18 @@ describe('Transport', () => {
 
     expect(after).toBeCloseTo(before, 4);
   });
-});
 
+  it('puts beat 0 after the lead-in and holds position at 0 until then', () => {
+    const ctx = makeContext();
+    ctx.setTime(10);
+    const transport = new Transport(ctx);
+    transport.start(120, 16, { numerator: 4, denominator: 4 }, 0.05);
+
+    expect(transport.beatToAudioTime(0)).toBeCloseTo(10.05, 6);
+    expect(transport.getPositionInBeats()).toBe(0);
+    expect(transport.getLoopCount()).toBe(0);
+
+    ctx.setTime(10.3); // 0.25 s past beat 0 = half a beat at 120 BPM.
+    expect(transport.getPositionInBeats()).toBeCloseTo(0.5, 6);
+  });
+});
