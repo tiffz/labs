@@ -57,6 +57,14 @@ export function inheritedFirstBeatOffsetSecFromSongCalibration(
   return firstBeatAtOrAfter - segmentStart;
 }
 
+/**
+ * Stanza keeps tempo to a hundredth of a BPM. Rounding to a whole BPM looks harmless and is not:
+ * 89.82 read as 90 drifts the click 0.85 beats across a 4:41 song, so no Beat 1 offset lines up.
+ */
+export function roundStanzaBpm(bpm: number): number {
+  return Math.round(bpm * 100) / 100;
+}
+
 export function buildStanzaSegmentCalibration(input: {
   segmentStart: number;
   bpm: number;
@@ -65,7 +73,7 @@ export function buildStanzaSegmentCalibration(input: {
   confidence?: number;
   analyzedAt?: number;
 }): StanzaSegmentMetronomeCalibration {
-  const bpm = Math.round(Math.max(40, Math.min(280, input.bpm)) * 10) / 10;
+  const bpm = roundStanzaBpm(Math.max(40, Math.min(280, input.bpm)));
   let offset = input.firstBeatOffsetSec;
   if (!Number.isFinite(offset)) offset = 0;
   return {

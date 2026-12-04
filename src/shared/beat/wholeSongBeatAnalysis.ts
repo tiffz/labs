@@ -80,7 +80,8 @@ export function calibrationFromBeatAnalysis(
 } {
   const anchorMediaTime = beatOneAnchorMediaTime(beat);
   return {
-    bpm: Math.round(beat.bpm),
+    // Hundredths, not whole BPM: a whole-BPM tempo drifts out of phase over a song.
+    bpm: Math.round(beat.bpm * 100) / 100,
     anchorMediaTime,
     firstBeatOffsetSec: anchorMediaTime - segmentStart,
     confidence: beat.confidence,
