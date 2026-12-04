@@ -23,9 +23,10 @@ Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
 ### Automation
 
-| Type      | Artifact                                    |
-| --------- | ------------------------------------------- |
-| App shell | `e2e/smoke/app-shells.spec.ts` (`/scales/`) |
+| Type      | Artifact                                                                                                                    |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| App shell | `e2e/smoke/app-shells.spec.ts` (`/scales/`)                                                                                 |
+| Session   | `e2e/smoke/scales-practice-midi.spec.ts` — fake MIDI keyboard; right notes grade Perfect and advance, a wrong note does not |
 
 ---
 
