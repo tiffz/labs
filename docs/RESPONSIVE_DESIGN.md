@@ -41,6 +41,10 @@ The enforced floor (`e2e/smoke/responsive-all-apps.spec.ts`, runs per app in sco
 
 - **No page-level horizontal scroll** at 390x844. Legit wide regions (tables, notation, film
   strips) opt in with `data-labs-allow-horizontal-scroll` or `.labs-horizontal-scroll-host`.
+- **No control cut off at the screen edge** (`e2e/helpers/clippedControlHeuristic.ts`). An
+  `overflow: hidden` shell turns a too-wide layout into controls that simply vanish, and the
+  scroll check above cannot see that: Palette's Images and Seed tabs, Colors slider, Export and
+  Copy were all unreachable on phones while that check stayed green.
 - **No interactive element below 24x24px** (WCAG 2.5.8 floor; 44px stays the comfort target for
   icon controls per the coarse-pointer rule). Grow hit areas with `@media (pointer: coarse)`
   blocks so desktop density is unchanged — see `bpmInput.css`, `drums.css`, `pulse.css` for the
@@ -50,6 +54,59 @@ The enforced floor (`e2e/smoke/responsive-all-apps.spec.ts`, runs per app in sco
 Route floors come from `e2e/routeRegistry.ts` — a new app registered for smoke inherits these
 checks with zero extra spec code. Per-app `layout-heuristics-*.spec.ts` files stay for
 app-specific assertions (padding, contrast, deeper routes).
+
+## Conventions for Labs apps
+
+These are the patterns that keep coming up across the portfolio. Each one names the failure it
+prevents.
+
+### Parity means every task, not every pixel
+
+A phone layout may hide, fold or reorder chrome. It may not drop a task. Before you collapse
+something, list what it does and confirm each job still has a path at 390px. Two shapes recur:
+
+- **Hover-only and drag-only input.** HTML5 drag-and-drop does not fire on touch, and there is no
+  hover. Every drag needs a tap path (Darbuka: tap a palette cell to insert) and every hover reveal
+  needs a tap or focus path.
+- **Keyboard shortcuts.** Fine as accelerators; never the only way to an action.
+
+### Tool palettes become bottom sheets under `md`
+
+An editor with a side palette (notes, colours, stamps) must not stack the palette under the page
+on phones: the thing you edit and the thing you edit it with end up a screen apart, and every
+insert costs two scrolls. Under 900px make the palette a **sticky bottom sheet**:
+
+- Collapsed: one 48px bar with the palette's name and a chevron (`aria-expanded`, `aria-controls`).
+- Open: `max-height` about 40-45dvh, scrolls inside (`overscroll-behavior: contain`).
+- Opening it scrolls the edited surface clear of the sheet's top edge.
+- Desktop keeps the sidebar; the toggle is `display: none` there.
+- Pad for `env(safe-area-inset-bottom)`.
+
+Reference: Darbuka (`src/drums/App.tsx` `palette-sheet-*`, `src/drums/LAYOUT.md`).
+
+### One gutter
+
+Nested shells each adding padding (page, workspace, card) cost a phone 50-80px of width. Under
+`sm` the page gets **one** gutter (12-16px) and full-bleed bars (title, transport) go edge to edge.
+Cards keep their inner padding; their wrappers do not add more.
+
+### Toolbars: two rows, by job
+
+A transport bar on a phone is two rows: **transport and tools** (Play, metronome, settings) on
+top, **parameters** (meter, tempo) full width below. Do not let `flex-wrap` decide: it produces
+three ragged rows that change with every label. Use `grid-template-areas`.
+
+### Every grid shell names its column
+
+`display: grid` with only `grid-template-rows` makes an implicit `auto` column that grows to the
+widest unwrapped child. Toolbars then never wrap, and an `overflow: hidden` ancestor cuts them off.
+Any grid used as a page or panel shell sets `grid-template-columns: minmax(0, 1fr)`.
+
+### `overflow: hidden` on a shell hides bugs
+
+Clipping the page shell is a fine backstop, but it converts every overflow bug into an invisible
+one. When you add it, run the responsive floor (which now checks clipped controls) and look at the
+phone screenshot yourself.
 
 ## Default checklist (before done)
 
@@ -61,6 +118,8 @@ When you touch layout or CSS on a primary route:
 - [ ] Images/media use `max-width: 100%` / `object-fit` containment.
 - [ ] Flex/grid children that should shrink have `min-width: 0`.
 - [ ] Sticky footers’ negative margins track shell horizontal padding tokens.
+- [ ] Every drag or hover interaction on the route has a tap path.
+- [ ] Grid shells set `grid-template-columns: minmax(0, 1fr)`.
 
 ## New / refactored apps
 

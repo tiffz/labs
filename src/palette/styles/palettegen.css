@@ -42,6 +42,9 @@
   min-height: 100dvh;
   overflow-x: hidden;
   display: grid;
+  /* Without an explicit column the implicit `auto` track grows to the toolbar's unwrapped width
+     (821px at 390), and overflow-x: hidden above cut the controls off instead of wrapping them. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   background:
     radial-gradient(circle at 14% -4%, rgb(255 68 161 / 5%), transparent 38%),
@@ -697,6 +700,8 @@
 .palettegen-stage {
   min-height: 0;
   display: grid;
+  /* Same implicit-track blowout as .palettegen-app: the thumbnail strip widened the column. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
 }
 

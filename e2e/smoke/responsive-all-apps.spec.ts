@@ -1,13 +1,14 @@
 /**
  * Registry-driven responsive floor for every app shell at the 390px phone
- * checkpoint (docs/RESPONSIVE_DESIGN.md): no page-level horizontal scroll and
- * no sub-24px touch targets. Per-app layout-heuristics specs add app-specific
+ * checkpoint (docs/RESPONSIVE_DESIGN.md): no page-level horizontal scroll, no
+ * control cut off at the screen edge, and no sub-24px touch targets. Per-app layout-heuristics specs add app-specific
  * assertions on top; this spec is the floor that new routes inherit for free.
  */
 import { test, expect } from '../labsTest';
 import { SMOKE_ROUTE_SPECS, VISUAL_VIEWPORTS } from '../routeRegistry';
 import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScrollHeuristic';
 import { runTouchTargetHeuristicInBrowser } from '../helpers/touchTargetHeuristic';
+import { runClippedControlHeuristicInBrowser } from '../helpers/clippedControlHeuristic';
 
 type RouteOverride = {
   /** Regions allowed to scroll horizontally (carousels, notation, tab strips). */
@@ -80,6 +81,17 @@ test.describe('Responsive floor: 390px, all app routes', () => {
       expect(scroll.ok, scroll.ok ? '' : `horizontal scroll on ${route}: ${JSON.stringify(scroll)}`).toBe(
         true,
       );
+
+      // A control past the edge inside an overflow-hidden ancestor makes nothing scroll, so the
+      // scroll check above cannot see it.
+      const clipped = await page.evaluate(runClippedControlHeuristicInBrowser, {
+        rootSelector: 'body',
+        allowSelectors: override.allowHorizontalScrollSelectors ?? [],
+      });
+      expect(
+        clipped.ok,
+        clipped.ok ? '' : `controls cut off on ${route}: ${JSON.stringify(clipped)}`,
+      ).toBe(true);
 
       const touch = await page.evaluate(runTouchTargetHeuristicInBrowser, {
         rootSelector: 'body',
