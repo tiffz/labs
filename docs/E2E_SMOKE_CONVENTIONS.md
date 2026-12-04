@@ -131,6 +131,14 @@ Never enable seed hooks in production builds (`import.meta.env.DEV` guard).
 - Full suite: `npm run test:e2e:smoke` on shared/cross-app changes.
 - App-scoped PRs: `node scripts/run-scoped-e2e.mjs` (see [`CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md)).
 
+### WebGL pixel checks: verify on CI's renderer
+
+Local e2e on a Mac renders WebGL on the GPU; CI renders it in software. A pixel assertion can pass
+on one and fail on the other, so run it with `LABS_E2E_SOFTWARE_GL=1` before pushing.
+`forms-intersection-lines.spec.ts` passed on the GPU and failed every seed in CI. The cause was
+not the scene: a DOM button over the canvas changed colour when clicked, and a canvas screenshot
+includes overlays. Pass every overlay to `screenshot({ mask })` so only the 3D scene can differ.
+
 ## Related
 
 - [`docs/REGRESSION_WORKFLOW.md`](REGRESSION_WORKFLOW.md)
