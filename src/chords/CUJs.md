@@ -18,13 +18,15 @@ Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
 ### Performance budgets
 
-| Step       | Metric                  | Budget    | Verification                                |
-| ---------- | ----------------------- | --------- | ------------------------------------------- |
-| Shell load | route → `#root` visible | ≤ 1200 ms | `e2e/smoke/chords-play-interaction.spec.ts` |
+| Step       | Metric                                                     | Budget    | Verification                                    |
+| ---------- | ---------------------------------------------------------- | --------- | ----------------------------------------------- |
+| Shell load | route → `#root` visible                                    | ≤ 1200 ms | `e2e/smoke/chords-play-interaction.spec.ts`     |
+| Play       | chords heard = chords shown, one per bar, root in the bass | —         | `e2e/smoke/chords-progression-playback.spec.ts` |
 
 ### Automation
 
-| Type        | Artifact                                    |
-| ----------- | ------------------------------------------- |
-| Interaction | `e2e/smoke/chords-play-interaction.spec.ts` |
-| Shell boot  | `e2e/smoke/app-shells.spec.ts`              |
+| Type        | Artifact                                        |
+| ----------- | ----------------------------------------------- |
+| Interaction | `e2e/smoke/chords-play-interaction.spec.ts`     |
+| Output      | `e2e/smoke/chords-progression-playback.spec.ts` |
+| Shell boot  | `e2e/smoke/app-shells.spec.ts`                  |

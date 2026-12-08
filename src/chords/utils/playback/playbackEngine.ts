@@ -95,6 +95,7 @@ export class PlaybackEngine {
   private readonly LOOKAHEAD_MS = 200;      // Schedule 200ms ahead (increased for stability)
   private readonly SCHEDULE_INTERVAL_MS = 50;  // Check every 50ms
   private readonly RECOVERY_LOOKBACK_BEATS = 0.5;  // Look back half a beat during recovery
+  private readonly START_LEAD_IN_SEC = 0.05;  // Schedule the first chord ahead of the clock
   
   /**
    * Get or create AudioContext
@@ -570,7 +571,7 @@ export class PlaybackEngine {
     // Create transport
     const totalBeats = this.styledChords.length * this.timeSignature.numerator;
     this.transport = new Transport(ctx);
-    this.transport.start(config.tempo, totalBeats, config.timeSignature);
+    this.transport.start(config.tempo, totalBeats, config.timeSignature, this.START_LEAD_IN_SEC);
     
     // Set up loop callback
     this.transport.onLoop(() => {
