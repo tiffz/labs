@@ -148,12 +148,12 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 
 ### Automation
 
-| Type       | Artifact                                                                                                             |
-| ---------- | -------------------------------------------------------------------------------------------------------------------- |
-| Smoke      | `e2e/smoke/stanza-metronome-drums-grid.spec.ts` — drum hits on every beat from beat 1, clicks on every beat after it |
-| Unit       | `src/shared/audio/metronome/gridMetronomePlayback.test.ts` — a slow first poll cannot move clicks off the beat       |
-| Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`                                                      |
-| Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts`                                                     |
+| Type       | Artifact                                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| Smoke      | `e2e/smoke/stanza-metronome-drums-grid.spec.ts` — every drum hit and click on the calibrated grid from beat 1  |
+| Unit       | `src/shared/audio/metronome/gridMetronomePlayback.test.ts` — a slow first poll cannot move clicks off the beat |
+| Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`                                                |
+| Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts`                                               |
 
 ### Known traps
 
@@ -162,10 +162,9 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 - Never `await` an asset load inside the scheduling tick; warm samples before the clock starts,
   and skip a not-ready tick **without** advancing the scheduled cursor or the opening beats are
   dropped silently with no retry.
-- **Open gap:** the click layer still loads its sample on the first poll after Play
-  (`GridMetronomeScheduler.ensureAudio`), so beat 1's click can play up to 50 ms late or not at
-  all on a fresh session. The drum layer warms first and does not. The smoke tolerates this one
-  click until the metronome warms before the clock starts.
+- The click layer must load its sample before Play (`usePlatformMediaMetronome` warms it when
+  the metronome is enabled). Loading it in the first poll after Play raced beat 1: on a CI runner
+  the opening click landed 99 ms late, and a slower load drops it.
 
 ---
 

@@ -32,6 +32,12 @@ async function installProbes(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.__countStarts = [];
     window.__countActiveCells = [];
+    // Draw about ten frames a second, as a slow device does. The engine anchors beat 1 50 ms ahead;
+    // when its first scheduling tick waited for a frame, a CI runner's 58 ms frame clamped beat 1
+    // late. A fast laptop never showed it, so the slow frame is part of the fixture.
+    const originalRaf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => window.setTimeout(() => originalRaf(cb), 100);
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id);
     // Label each decoded buffer with the file it came from: fetch → arrayBuffer → decodeAudioData.
     const bytesSource = new WeakMap<ArrayBuffer, string>();
     const bufferSource = new WeakMap<AudioBuffer, string>();

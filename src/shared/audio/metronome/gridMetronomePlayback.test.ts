@@ -216,4 +216,45 @@ describe('click count is independent of poll cadence', () => {
     expect(times).toHaveLength(1);
     expect(times[0]).toBeCloseTo(10.2, 6);
   });
+
+  /**
+   * Beat 1 sits exactly where playback starts. If the first poll has to load the click sample,
+   * the playhead is past beat 1 by the time it can schedule it, and the late gate drops it. Stanza
+   * warms the sample before Play, as its drum layer does.
+   */
+  describe('beat 1 at playback start', () => {
+    const slowLoad = (clock: { currentTime: number }) =>
+      vi.mocked(loadClickSample).mockImplementationOnce(async () => {
+        clock.currentTime += 0.2;
+        return { buffer: { duration: 0.05 } } as Awaited<ReturnType<typeof loadClickSample>>;
+      });
+
+    it('is scheduled by the first poll when the samples were warmed first', async () => {
+      vi.mocked(playClickSampleAt).mockClear();
+      const clock = { currentTime: 10 };
+      const ctx = clock as unknown as AudioContext;
+      slowLoad(clock);
+      const scheduler = new GridMetronomeScheduler();
+      scheduler.configure(120, { numerator: 4, denominator: 4 }, basePrefs, 0);
+
+      await scheduler.warm(ctx, basePrefs);
+      await scheduler.pollTimeline(ctx, 0, basePrefs, 100, 0, 0.25);
+
+      const times = vi.mocked(playClickSampleAt).mock.calls.map((c) => c[2] as number);
+      expect(times[0]).toBeCloseTo(clock.currentTime, 6);
+    });
+
+    it('is lost when the first poll has to load them', async () => {
+      vi.mocked(playClickSampleAt).mockClear();
+      const clock = { currentTime: 10 };
+      const ctx = clock as unknown as AudioContext;
+      slowLoad(clock);
+      const scheduler = new GridMetronomeScheduler();
+      scheduler.configure(120, { numerator: 4, denominator: 4 }, basePrefs, 0);
+
+      await scheduler.pollTimeline(ctx, 0, basePrefs, 100, 0, 0.25);
+
+      expect(playClickSampleAt).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -31,9 +31,11 @@ describe('LookAheadAudioScheduler', () => {
     const ticks: Array<{ horizonSec: number; nowSec: number }> = [];
     scheduler.start((horizonSec, nowSec) => ticks.push({ horizonSec, nowSec }));
 
-    pumpFrame();
+    // The first tick runs on start, not on the first frame: beat 1 is scheduled at once.
     expect(ticks).toHaveLength(1);
     expect(ticks[0].horizonSec - ticks[0].nowSec).toBeCloseTo(DEFAULT_LOOK_AHEAD_SEC, 5);
+    pumpFrame();
+    expect(ticks).toHaveLength(2);
     scheduler.stop();
   });
 
@@ -44,7 +46,6 @@ describe('LookAheadAudioScheduler', () => {
       lookAheadSec: 1,
     });
 
-    pumpFrame();
     expect(ticks).toHaveLength(1);
     expect(ticks[0].horizonSec - ticks[0].nowSec).toBeCloseTo(1, 5);
     scheduler.stop();
@@ -142,11 +143,11 @@ describe('LookAheadAudioScheduler', () => {
     expect(scheduler.isSessionValid(token)).toBe(true);
 
     pumpFrame();
-    expect(tick).toHaveBeenCalledOnce();
+    expect(tick).toHaveBeenCalledTimes(2);
 
     scheduler.stop();
     pumpFrame();
-    expect(tick).toHaveBeenCalledOnce();
+    expect(tick).toHaveBeenCalledTimes(2);
   });
 
   it('restarting invalidates the previous session token', () => {

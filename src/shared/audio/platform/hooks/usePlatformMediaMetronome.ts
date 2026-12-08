@@ -34,14 +34,23 @@ let sharedClickCtx: AudioContext | null = null;
  * Each orphan also leaked its `visibilitychange` / `statechange` listeners.
  */
 export function primePlatformMetronomeAudio(): void {
+  const ctx = sharedPlatformMetronomeContext();
+  if (ctx) void ensureAudioContextRunning(ctx);
+}
+
+/**
+ * The one shared click context, created if it does not exist yet. Outside a user gesture it starts
+ * suspended, which is enough to decode samples into; `primePlatformMetronomeAudio` resumes it on Play.
+ */
+function sharedPlatformMetronomeContext(): AudioContext | null {
   if (!sharedClickCtx || sharedClickCtx.state === 'closed') {
     const Ctor =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
+    if (!Ctor) return null;
     sharedClickCtx = new Ctor();
   }
-  void ensureAudioContextRunning(sharedClickCtx);
+  return sharedClickCtx;
 }
 
 /** Test seam — drops the shared context so a suite can assert the no-leak invariant. */
@@ -109,6 +118,20 @@ export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions
     schedulerRef.current.reset();
   }, [enabled, isPlaying, anchorMediaTime, muted]);
 
+  /*
+   * Load the click before playback starts, as the drum layer does. Loading it in the first poll
+   * after Play raced beat 1: on a CI runner the opening click landed 99 ms late, and a slower load
+   * drops it.
+   */
+  useEffect(() => {
+    if (!enabled || !audioEnabled || muted) return;
+    const ctx = sharedPlatformMetronomeContext();
+    if (!ctx) return;
+    void labsPlaybackSafeCallAsync('metronome warm samples', () =>
+      schedulerRef.current.warm(ctx, prefsRef.current as GridMetronomePlaybackPrefs),
+    );
+  }, [enabled, audioEnabled, muted]);
+
   useEffect(() => {
     if (
       !enabled ||
@@ -165,7 +188,9 @@ export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions
       });
     };
 
-    raf = window.requestAnimationFrame(tick);
+    // Poll now rather than on the next frame: the playhead sits on beat 1 when playback starts, and
+    // a slow first frame lets it pass the late gate before beat 1 is scheduled.
+    tick();
 
     // rAF pauses entirely in a hidden tab while the media element keeps playing, so without this
     // the click drops out the moment you switch tabs and the drum layer and metronome come back

@@ -137,6 +137,15 @@ export class GridMetronomeScheduler {
 
   private async ensureAudio(ctx: AudioContext, prefs: GridMetronomePlaybackPrefs): Promise<void> {
     await ensureAudioContextRunning(ctx);
+    await this.warm(ctx, prefs);
+  }
+
+  /**
+   * Load the samples `prefs` needs, without resuming `ctx` (decoding works on a suspended
+   * context). Call it before playback starts: a first poll that has to load them first loses the
+   * race with beat 1, which then plays late or not at all.
+   */
+  async warm(ctx: AudioContext, prefs: GridMetronomePlaybackPrefs): Promise<void> {
     if (prefs.sourceEnabled.voice && !this.voiceLoaded) {
       await this.voicePack.load(ctx);
       this.voiceLoaded = true;
