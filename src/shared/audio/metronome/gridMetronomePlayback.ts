@@ -137,6 +137,15 @@ export class GridMetronomeScheduler {
 
   private async ensureAudio(ctx: AudioContext, prefs: GridMetronomePlaybackPrefs): Promise<void> {
     await ensureAudioContextRunning(ctx);
+    await this.warm(ctx, prefs);
+  }
+
+  /**
+   * Load the samples `prefs` needs, without resuming `ctx` (decoding works on a suspended
+   * context). Call it before playback starts: a first poll that has to load them first loses the
+   * race with beat 1, which then plays late or not at all.
+   */
+  async warm(ctx: AudioContext, prefs: GridMetronomePlaybackPrefs): Promise<void> {
     if (prefs.sourceEnabled.voice && !this.voiceLoaded) {
       await this.voicePack.load(ctx);
       this.voiceLoaded = true;
@@ -186,6 +195,10 @@ export class GridMetronomeScheduler {
     if (this.slotsPerMeasure <= 0 || this.slotDurationSec <= 0) return;
 
     this.pollInFlight = true;
+    // The audio time that goes with `timelineSec`. Read it now: the first poll awaits sample loads
+    // below, and reading `ctx.currentTime` after that wait shifted every click of the poll late by
+    // the load time.
+    const pollAudioTime = ctx.currentTime;
     try {
       const adjusted = timelineSec - this.anchorSec;
       const globalSlot = Math.floor(adjusted / this.slotDurationSec + 1e-9);
@@ -234,7 +247,7 @@ export class GridMetronomeScheduler {
         if (!entry) continue;
 
         const slotTimelineSec = this.anchorSec + slot * this.slotDurationSec;
-        const audioTime = ctx.currentTime + audioLeadSec + (slotTimelineSec - timelineSec);
+        const audioTime = pollAudioTime + audioLeadSec + (slotTimelineSec - timelineSec);
         if (audioTime < ctx.currentTime - 0.05) continue;
 
         const dot = dotFromGridEntry(entry, slot % this.slotsPerMeasure);
