@@ -58,6 +58,14 @@ const SAMPLE_FOR_SYMBOL: Record<string, string> = {
   ka: 'ka.wav',
   slap: 'slap2.wav',
 };
+const SYMBOL_FOR_LETTER: Record<string, string> = { D: 'dum', T: 'tak', K: 'ka', S: 'slap' };
+
+/** The rhythm the score is drawn from, which Words keeps in the URL as base64url `pat64`. */
+function rhythmInUrl(url: string): string | null {
+  const encoded = new URL(url).searchParams.get('pat64');
+  if (!encoded) return null;
+  return Buffer.from(encoded.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+}
 
 test.describe('Words lyrics playback', () => {
   test('typed lyrics become the score, and the drums play the strokes it shows', async ({ page }) => {
@@ -88,6 +96,20 @@ test.describe('Words lyrics playback', () => {
     );
     expect(strokes.length).toBeGreaterThan(0);
 
+    // Where each stroke falls: its index in the rhythm string, one character per sixteenth. The
+    // verse is the first section, so its strokes are the string's first ones, in the score's order.
+    // The URL is written on a debounce, so for a moment it still holds the rhythm of the lyrics
+    // before the edit: wait until its strokes are the ones the score shows.
+    const ticksIn = (rhythm: string | null) =>
+      [...(rhythm ?? '')]
+        .flatMap((ch, tick) => (SYMBOL_FOR_LETTER[ch] ? [{ symbol: SYMBOL_FOR_LETTER[ch], tick }] : []))
+        .slice(0, strokes.length);
+    await expect
+      .poll(() => ticksIn(rhythmInUrl(page.url())).map((t) => t.symbol), { timeout: 5_000 })
+      .toEqual(strokes);
+    const rhythm = rhythmInUrl(page.url())!;
+    const ticks = ticksIn(rhythm);
+
     await page.evaluate(
       () => new Promise<void>((resolve) => requestIdleCallback(() => resolve(), { timeout: 3_000 })),
     );
@@ -98,10 +120,11 @@ test.describe('Words lyrics playback', () => {
 
     const starts = await page.evaluate((n) => window.__wordsStarts!.slice(0, n), strokes.length);
     expect(starts.map((s) => s.sample)).toEqual(strokes.map((s) => SAMPLE_FOR_SYMBOL[s]));
+    // Each stroke at its own tick, measured from the first: separate syllables never collapse.
     const t0 = starts[0].when;
     for (const [i, s] of starts.entries()) {
-      const sixteenths = (s.when - t0) / SIXTEENTH_SEC;
-      expect(sixteenths, `stroke ${i} at ${(s.when - t0).toFixed(3)}s`).toBeCloseTo(Math.round(sixteenths), 1);
+      const want = (ticks[i].tick - ticks[0].tick) * SIXTEENTH_SEC;
+      expect(s.when - t0, `stroke ${i} (${ticks[i].symbol}) in ${rhythm}`).toBeCloseTo(want, 3);
     }
   });
 });
