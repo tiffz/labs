@@ -22,7 +22,7 @@ export const CI_LANES = [
   {
     name: 'CI full mode (Dependabot, src/shared, workflows, package.json)',
     workflow: '.github/workflows/ci.yml',
-    job: 'e2e',
+    job: 'e2e-legs',
     stepIf: /e2e_mode == 'full'/,
   },
   {
@@ -212,9 +212,13 @@ const VALUE_FLAGS = new Set([
   '--tsconfig',
 ]);
 
-/** What one `playwright test` argument list selects: projects, file filters, and title greps. */
+/**
+ * What one `playwright test` argument list selects: projects, file filters, title greps, and its
+ * shard. `key` is the argument list without `--shard`, so the shards of one run can be grouped.
+ */
 export function parsePlaywrightArgs(args) {
-  const parsed = { projects: [], fileFilters: [], grep: null, grepInvert: null };
+  const parsed = { projects: [], fileFilters: [], grep: null, grepInvert: null, shard: null, key: '' };
+  const kept = [];
   for (let i = 0; i < args.length; i += 1) {
     let arg = args[i];
     let value;
@@ -225,14 +229,50 @@ export function parsePlaywrightArgs(args) {
         i += 1;
         value = args[i];
       }
+      if (arg === '--shard') {
+        const [index, total] = value.split('/').map(Number);
+        parsed.shard = { index, total };
+        continue;
+      }
+      kept.push(arg, value ?? '');
       if (arg === '--project') parsed.projects.push(value);
       if (arg === '--grep' || arg === '-g') parsed.grep = forceRegExp(value);
       if (arg === '--grep-invert') parsed.grepInvert = forceRegExp(value);
       continue;
     }
+    kept.push(arg);
     parsed.fileFilters.push(forceRegExp(arg.replace(/:\d+(:\d+)?$/, '')));
   }
+  parsed.key = kept.join(' ').trim();
   return parsed;
+}
+
+/**
+ * A sharded run selects its tests only if every shard of it runs. Collapses each complete set of
+ * shards into one unsharded invocation, and names the shards nothing runs.
+ */
+export function mergeShards(parsedList) {
+  const complete = parsedList.filter((p) => !p.shard);
+  const incomplete = [];
+  const groups = new Map();
+  for (const p of parsedList.filter((p) => p.shard)) {
+    const group = groups.get(p.key) ?? { totals: new Set(), indices: new Set(), sample: p };
+    group.totals.add(p.shard.total);
+    group.indices.add(p.shard.index);
+    groups.set(p.key, group);
+  }
+  for (const [key, group] of groups) {
+    if (group.totals.size > 1) {
+      incomplete.push(`${key}: shards out of ${[...group.totals].join(' and ')} mixed`);
+      continue;
+    }
+    const total = [...group.totals][0];
+    const missing = [];
+    for (let i = 1; i <= total; i += 1) if (!group.indices.has(i)) missing.push(`${i}/${total}`);
+    if (missing.length > 0) incomplete.push(`${key}: shard ${missing.join(', ')} never runs`);
+    else complete.push({ ...group.sample, shard: null });
+  }
+  return { complete, incomplete };
 }
 
 /**
@@ -278,7 +318,7 @@ export function listedTests(report, root) {
 export function unreachedByLane(tests, lanes, exemptTags = LANE_EXEMPT_TAGS) {
   const result = {};
   for (const lane of lanes) {
-    const parsed = lane.invocations.map(parsePlaywrightArgs);
+    const parsed = mergeShards(lane.invocations.map(parsePlaywrightArgs)).complete;
     const exempt = Object.keys(exemptTags[lane.name] ?? {});
     result[lane.name] = tests.filter(
       (t) =>

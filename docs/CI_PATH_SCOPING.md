@@ -43,8 +43,29 @@ Presubmit runs checks in dependency stages with intra-stage parallelism
 (`scripts/presubmit-parallel.mjs`); scoped e2e runs alone so interaction-latency
 budgets aren't skewed by concurrent CPU load. Soak-class specs (`@soak` in the
 title: heap soaks, giant-asset loads) are excluded from PR-CI full smoke and run
-nightly (`npm run test:e2e:soak`) plus in their own app's scoped e2e. The
-full-matrix advisory visual run also lives in nightly, not PR CI.
+nightly (`npm run test:e2e:soak`) plus in their own app's scoped e2e. The full
+visual matrix runs, blocking, in CI full mode and nightly.
+
+### The e2e job runs in parallel legs
+
+CI's `e2e` work runs as three parallel jobs, `e2e (smoke-1)`, `e2e (smoke-2)` and
+`e2e (visual)`. A fourth job named `e2e` passes only if all three did; it is the one branch
+protection and `deploy.needs` require, so the required checks did not change. In full mode the
+two smoke legs each run half the smoke (`--shard=1/2`, `--shard=2/2`) and the visual leg runs
+the matrix. In scoped mode `smoke-1` runs the scoped e2e and `visual` the scoped visual.
+`check:e2e-reach` fails if a shard step goes missing.
+
+Measured on CI's full mode:
+
+| Run                                             | Smoke                | Visual  | `e2e` wall clock |
+| ----------------------------------------------- | -------------------- | ------- | ---------------- |
+| Dependabot #318, 2026-11-16 (one job)           | 7m12s + playback 21s | 2m19s   | 11m31s           |
+| #332 first run, 2026-12-08 (one job, all specs) | 11m38s (failed)      | not run | ~15m with visual |
+
+The single job was over the 10-minute budget before the smoke reached every spec. The smoke then
+grew by the 22 newly reached files and the 11 behaviour specs added the same week.
+Parallel legs cost runner minutes, which are free on this public repo, not wall clock
+([`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md)). Each leg adds about 1m20s of setup.
 
 See [`docs/TEST_STRATEGY.md`](TEST_STRATEGY.md) and [`docs/ENGINEERING_HEALTH.md`](ENGINEERING_HEALTH.md).
 

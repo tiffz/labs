@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CI_LANES,
   invocationSelects,
+  mergeShards,
   parsePlaywrightArgs,
   playwrightInvocations,
   shellWords,
@@ -89,6 +90,18 @@ describe('e2e reach', () => {
     expect(invocationSelects(parsePlaywrightArgs(['--grep', '/encore/']), TESTS[0])).toBe(true);
   });
 
+  it('counts a sharded run only when every shard of it runs', () => {
+    const smoke = ['--project=e2e', '--grep-invert', '@soak'];
+    const both = mergeShards([parsePlaywrightArgs([...smoke, '--shard=1/2']), parsePlaywrightArgs([...smoke, '--shard=2/2'])]);
+    expect(both.incomplete).toEqual([]);
+    expect(both.complete).toHaveLength(1);
+    expect(invocationSelects(both.complete[0], TESTS[1])).toBe(true);
+
+    const half = mergeShards([parsePlaywrightArgs([...smoke, '--shard=1/2'])]);
+    expect(half.incomplete).toEqual(['--project e2e --grep-invert @soak: shard 2/2 never runs']);
+    expect(half.complete).toEqual([]);
+  });
+
   it('reads package.json double-quoting the way sh does', () => {
     expect(shellWords('playwright test "e2e/smoke/.*\\\\.spec\\\\.ts$" --grep-invert @soak')).toEqual([
       'playwright',
@@ -107,9 +120,11 @@ describe('e2e reach', () => {
 
   it('finds the full-mode e2e steps in the real ci.yml, and fails loudly on a missing job', () => {
     const ci = read('.github/workflows/ci.yml');
-    const steps = workflowJobSteps(ci, 'e2e');
+    const steps = workflowJobSteps(ci, CI_LANES[0].job);
     const full = steps.filter((s: { if: string }) => CI_LANES[0].stepIf.test(s.if)).map((s: { run: string }) => s.run);
-    expect(full).toContain('npm run test:e2e:smoke');
+    expect(full).toEqual(
+      expect.arrayContaining(['npm run test:e2e:smoke -- --shard=1/2', 'npm run test:e2e:smoke -- --shard=2/2']),
+    );
     expect(workflowJobSteps(ci, 'no-such-job')).toBeNull();
 
     const nightly = workflowJobSteps(read(CI_LANES[1].workflow), CI_LANES[1].job).map((s: { run: string }) => s.run);

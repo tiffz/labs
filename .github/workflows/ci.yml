@@ -350,10 +350,22 @@ jobs:
 
   # Coverage runs nightly (nightly-portfolio-audit.yml) — not on every PR/main push.
 
-  e2e:
+  # The e2e work, in parallel legs. A single job ran the full smoke and the full visual matrix in
+  # series: 11m31s on Dependabot #318, already past the 10-minute budget (docs/CI_PATH_SCOPING.md),
+  # and the smoke grew once it reached every spec. Parallel jobs cost runner minutes, not wall clock.
+  #   full mode:   smoke-1 and smoke-2 each run half the smoke (--shard); visual runs the matrix.
+  #   scoped mode: smoke-1 runs the scoped e2e, visual the scoped visual; smoke-2 has nothing to do.
+  # The shard steps stay literal (not --shard=${{ matrix... }}) so check:e2e-reach can read them and
+  # fail if a shard goes missing.
+  e2e-legs:
+    name: e2e (${{ matrix.leg }})
     needs: scope
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [smoke-1, smoke-2, visual]
     env:
       NODE_ENV: test
       HUSKY: 0
@@ -380,13 +392,17 @@ jobs:
       run: npx playwright install --with-deps chromium
 
     # Every spec in the Playwright `e2e` project, wherever it lives (e2e/, e2e/smoke/, src/<app>/e2e/),
-    # minus @soak. Includes playback-ui-regressions, which used to be its own step.
-    - name: Run e2e smoke tests (full)
-      if: needs.scope.outputs.e2e_mode == 'full'
-      run: npm run test:e2e:smoke
+    # minus @soak, split in two. Includes playback-ui-regressions, which used to be its own step.
+    - name: Run e2e smoke tests (full, shard 1/2)
+      if: needs.scope.outputs.e2e_mode == 'full' && matrix.leg == 'smoke-1'
+      run: npm run test:e2e:smoke -- --shard=1/2
+
+    - name: Run e2e smoke tests (full, shard 2/2)
+      if: needs.scope.outputs.e2e_mode == 'full' && matrix.leg == 'smoke-2'
+      run: npm run test:e2e:smoke -- --shard=2/2
 
     - name: Run e2e smoke tests (scoped)
-      if: needs.scope.outputs.e2e_mode == 'scoped'
+      if: needs.scope.outputs.e2e_mode == 'scoped' && matrix.leg == 'smoke-1'
       run: |
         if [ "${{ github.event_name }}" = "pull_request" ]; then
           node scripts/run-scoped-e2e.mjs "origin/${{ github.base_ref }}"
@@ -403,7 +419,7 @@ jobs:
       # Unexpected diffs must be judged per docs/VISUAL_JUDGE_RUBRIC.md (skill
       # labs-visual-judge) — fix must-fix regressions, or import intentional
       # baselines from this run's artifacts before merge.
-      if: needs.scope.outputs.e2e_mode == 'scoped'
+      if: needs.scope.outputs.e2e_mode == 'scoped' && matrix.leg == 'visual'
       run: |
         if [ "${{ github.event_name }}" = "pull_request" ]; then
           npx tsx scripts/run-scoped-visual.mts "origin/${{ github.base_ref }}"
@@ -423,18 +439,33 @@ jobs:
       #
       # The full matrix is 66 screenshots in ~2.8 min on CI, which is worth paying on the minority
       # of PRs that are broad. Judge unexpected diffs per docs/VISUAL_JUDGE_RUBRIC.md.
-      if: needs.scope.outputs.e2e_mode == 'full'
+      if: needs.scope.outputs.e2e_mode == 'full' && matrix.leg == 'visual'
       run: npm run test:e2e:visual
 
-    - name: Upload visual regression artifacts
+    # The visual leg keeps the old artifact name: `npm run visual:review` downloads it by name.
+    - name: Upload e2e artifacts
       if: always()
       uses: actions/upload-artifact@v7
       with:
-        name: visual-regression-artifacts
+        name: ${{ matrix.leg == 'visual' && 'visual-regression-artifacts' || format('e2e-artifacts-{0}', matrix.leg) }}
         if-no-files-found: ignore
         path: |
           playwright-report/**
           test-results/**
+
+  # The required check: branch protection and deploy.needs name `e2e`. It passes only when every
+  # leg passed. `always()` matters: without it a failed leg would SKIP this job, and GitHub counts
+  # a skipped required check as passing.
+  e2e:
+    needs: [scope, e2e-legs]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Every e2e leg passed
+      run: |
+        echo "e2e legs: ${{ needs.e2e-legs.result }}"
+        test "${{ needs.e2e-legs.result }}" = success
 
   build:
     runs-on: ubuntu-latest

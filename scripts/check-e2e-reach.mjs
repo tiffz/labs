@@ -24,6 +24,8 @@ import {
   LANE_EXEMPT_TAGS,
   listSpecFilesOnDisk,
   listedTests,
+  mergeShards,
+  parsePlaywrightArgs,
   playwrightInvocations,
   unreachedByLane,
   workflowJobSteps,
@@ -43,6 +45,9 @@ const lanes = CI_LANES.map((lane) => {
   const invocations = runs.flatMap((run) => playwrightInvocations(run, scripts));
   if (invocations.length === 0) {
     failures.push(`${lane.name}: no \`playwright test\` command found in ${lane.workflow} job "${lane.job}".`);
+  }
+  for (const gap of mergeShards(invocations.map(parsePlaywrightArgs)).incomplete) {
+    failures.push(`${lane.name}: ${gap}`);
   }
   return { name: lane.name, invocations };
 });
