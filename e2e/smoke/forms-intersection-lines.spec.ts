@@ -19,7 +19,33 @@ function seedRandom(seed: number) {
   };
 }
 
-async function canvasPng(page: Page): Promise<string> {
+type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * The canvas box once layout has held still for half a second. Under load the page can still
+ * be settling when the scene first paints, and a canvas that moved between the two shots made
+ * them different sizes: a flake in a full-smoke push at load 12-18.
+ */
+async function settledCanvasBox(page: Page): Promise<Box> {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const canvas = page.locator('canvas');
+  let last = '';
+  let unchanged = 0;
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await canvas.boundingBox());
+        unchanged = box === last ? unchanged + 1 : 0;
+        last = box;
+        return unchanged;
+      },
+      { intervals: [100], timeout: 15_000 }
+    )
+    .toBeGreaterThanOrEqual(5);
+  return JSON.parse(last) as Box;
+}
+
+async function canvasPng(page: Page, box: Box): Promise<string> {
   // Two frames apart, so the toggle has painted.
   await page.evaluate(
     () =>
@@ -28,7 +54,7 @@ async function canvasPng(page: Page): Promise<string> {
   // The view toggle and help text sit over the canvas, and the toggle changes colour when
   // clicked. Mask both, identically in each shot, so only the 3D scene can differ.
   const overlays = [page.locator('.view-controls-overlay'), page.locator('.help-text')];
-  return (await page.locator('canvas').screenshot({ mask: overlays })).toString('base64');
+  return (await page.screenshot({ clip: box, mask: overlays })).toString('base64');
 }
 
 /** Counts, in the page, the pixels the lines change and how many of those sit over bare background. */
@@ -83,13 +109,16 @@ for (const seed of [1, 2, 5, 8]) {
     const hide = page.getByTitle('Hide intersections');
     await expect(hide).toBeVisible();
 
-    const withLines = await canvasPng(page);
+    const box = await settledCanvasBox(page);
+    const withLines = await canvasPng(page, box);
     await hide.click();
     await expect(page.getByTitle('Show intersections')).toBeVisible();
+    // Same region, same scale: a resize here would make every pixel a "line" pixel.
+    expect(await page.locator('canvas').boundingBox(), 'canvas moved between shots').toEqual(box);
     const { linePixels, overBackground, sameSize } = await countLinePixels(
       page,
       withLines,
-      await canvasPng(page)
+      await canvasPng(page, box)
     );
     expect(sameSize).toBe(true);
 
