@@ -4,6 +4,9 @@
  * Additive insert-if-missing was the safety floor; this layer reconciles cross-device edits to the
  * *same* page/asset/script/project fields using content-beats-empty + newer-`updatedAt` (ADR 0019 /
  * Zinebox/Stanza portfolio patterns). Blobs are never overwritten here — only metadata rows.
+ *
+ * Every row merge here runs a {@link LyreflyFieldMergePolicy}: one resolver per key of the entity, so a
+ * field added to the type does not compile until it has a merge disposition.
  */
 import type {
   ComicArchiveBinder,
@@ -13,61 +16,58 @@ import type {
   ScriptDocument,
   VisualDevAsset,
 } from '../types';
+import {
+  earliest,
+  filledRequiredText,
+  filledText,
+  isBlankLyreflyText,
+  latest,
+  localThenRemote,
+  lww,
+  mergeLyreflyRowByPolicy,
+  preferredThenOther,
+  preferredUnlessUnset,
+  unionIds,
+  type LyreflyFieldMergePolicy,
+} from './lyreflyFieldMergePolicy';
 
-function stripHtmlTagsIteratively(value: string): string {
-  let s = value;
-  let prev = '';
-  while (s !== prev) {
-    prev = s;
-    s = s.replace(/<[^>]*>/g, '');
-  }
-  return s;
-}
-
-export function isBlankLyreflyText(value: string | undefined | null): boolean {
-  if (!value) return true;
-  return stripHtmlTagsIteratively(value).replace(/&nbsp;/gi, ' ').trim().length === 0;
-}
-
-function pickFilledString(
-  a: string | undefined,
-  b: string | undefined,
-  preferAWhenTie: boolean,
-): string | undefined {
-  const aBlank = isBlankLyreflyText(a);
-  const bBlank = isBlankLyreflyText(b);
-  if (!aBlank && bBlank) return a;
-  if (!bBlank && aBlank) return b;
-  if (aBlank && bBlank) return preferAWhenTie ? a : b;
-  return preferAWhenTie ? a : b;
-}
-
-function unionStringIds(local: readonly string[], remote: readonly string[]): string[] {
-  const seen = new Set(local);
-  const merged = [...local];
-  for (const id of remote) {
-    if (!seen.has(id)) {
-      seen.add(id);
-      merged.push(id);
-    }
-  }
-  return merged;
-}
+const PAGE_NODE_MERGE_POLICY = {
+  id: lww,
+  projectId: lww,
+  displayName: filledText,
+  scriptPageSectionId: localThenRemote,
+  isSpread: lww,
+  activeRevisionId: preferredThenOther,
+  revisionIds: unionIds,
+  createdAt: earliest,
+  updatedAt: latest,
+} satisfies LyreflyFieldMergePolicy<PageNode>;
 
 export function mergeLyreflyPageNode(local: PageNode, remote: PageNode): PageNode {
-  const preferLocal = local.updatedAt >= remote.updatedAt;
-  const base = preferLocal ? local : remote;
-  return {
-    ...base,
-    displayName: pickFilledString(local.displayName, remote.displayName, preferLocal),
-    scriptPageSectionId: local.scriptPageSectionId ?? remote.scriptPageSectionId,
-    isSpread: base.isSpread,
-    activeRevisionId: base.activeRevisionId ?? local.activeRevisionId ?? remote.activeRevisionId,
-    revisionIds: unionStringIds(local.revisionIds, remote.revisionIds),
-    createdAt: local.createdAt <= remote.createdAt ? local.createdAt : remote.createdAt,
-    updatedAt: local.updatedAt >= remote.updatedAt ? local.updatedAt : remote.updatedAt,
-  };
+  return mergeLyreflyRowByPolicy(PAGE_NODE_MERGE_POLICY, local, remote, {
+    preferLocal: local.updatedAt >= remote.updatedAt,
+  });
 }
+
+/** The larger of two pixel or byte sizes; when neither is positive, the preferred side's. */
+function largerSize<V extends number | undefined>(local: V, remote: V, ctx: { preferLocal: boolean }): V {
+  return (Math.max(local ?? 0, remote ?? 0) || lww(local, remote, ctx)) as V;
+}
+
+const PAGE_REVISION_MERGE_POLICY = {
+  id: lww,
+  pageNodeId: lww,
+  label: filledRequiredText,
+  stage: lww,
+  fileName: lww,
+  mimeType: lww,
+  width: largerSize,
+  height: largerSize,
+  byteSize: largerSize,
+  driveFileId: localThenRemote,
+  importedAt: lww,
+  createdAt: lww,
+} satisfies LyreflyFieldMergePolicy<PageRevision>;
 
 /** Revisions are mostly immutable art versions — prefer richer metadata; never drop driveFileId. */
 export function mergeLyreflyPageRevision(local: PageRevision, remote: PageRevision): PageRevision {
@@ -77,48 +77,51 @@ export function mergeLyreflyPageRevision(local: PageRevision, remote: PageRevisi
       : Boolean(remote.driveFileId) && !local.driveFileId
         ? false
         : local.createdAt >= remote.createdAt;
-  const base = preferLocal ? local : remote;
-  return {
-    ...base,
-    label: pickFilledString(local.label, remote.label, preferLocal) ?? base.label,
-    driveFileId: local.driveFileId ?? remote.driveFileId,
-    byteSize: Math.max(local.byteSize ?? 0, remote.byteSize ?? 0) || base.byteSize,
-    width: Math.max(local.width, remote.width) || base.width,
-    height: Math.max(local.height, remote.height) || base.height,
-  };
+  return mergeLyreflyRowByPolicy(PAGE_REVISION_MERGE_POLICY, local, remote, { preferLocal });
 }
+
+const VISUAL_DEV_ASSET_MERGE_POLICY = {
+  id: lww,
+  projectId: lww,
+  kind: lww,
+  title: filledRequiredText,
+  caption: filledText,
+  tags: unionIds,
+  fileName: localThenRemote,
+  mimeType: localThenRemote,
+  driveFileId: localThenRemote,
+  url: filledText,
+  markdown: filledText,
+  createdAt: lww,
+  updatedAt: latest,
+} satisfies LyreflyFieldMergePolicy<VisualDevAsset>;
 
 export function mergeLyreflyVisualDevAsset(local: VisualDevAsset, remote: VisualDevAsset): VisualDevAsset {
-  const preferLocal = local.updatedAt >= remote.updatedAt;
-  const base = preferLocal ? local : remote;
-  return {
-    ...base,
-    title: pickFilledString(local.title, remote.title, preferLocal) ?? base.title,
-    caption: pickFilledString(local.caption, remote.caption, preferLocal),
-    tags: unionStringIds(local.tags, remote.tags),
-    fileName: local.fileName ?? remote.fileName,
-    mimeType: local.mimeType ?? remote.mimeType,
-    driveFileId: local.driveFileId ?? remote.driveFileId,
-    url: pickFilledString(local.url, remote.url, preferLocal),
-    markdown: pickFilledString(local.markdown, remote.markdown, preferLocal),
-    updatedAt: local.updatedAt >= remote.updatedAt ? local.updatedAt : remote.updatedAt,
-  };
+  return mergeLyreflyRowByPolicy(VISUAL_DEV_ASSET_MERGE_POLICY, local, remote, {
+    preferLocal: local.updatedAt >= remote.updatedAt,
+  });
 }
 
+/**
+ * The script moves as a unit — markdown, its parsed blocks and their pacing warnings must come from
+ * the same side — so every field follows the side chosen in {@link mergeLyreflyScriptDocument}.
+ */
+const SCRIPT_DOCUMENT_MERGE_POLICY = {
+  id: lww,
+  projectId: lww,
+  markdown: lww,
+  blocks: lww,
+  pacingWarnings: lww,
+  updatedAt: lww,
+} satisfies LyreflyFieldMergePolicy<ScriptDocument>;
+
+/** A filled script beats a blank one regardless of clock; otherwise the newer script wins whole. */
 export function mergeLyreflyScriptDocument(local: ScriptDocument, remote: ScriptDocument): ScriptDocument {
   const localBlank = isBlankLyreflyText(local.markdown);
   const remoteBlank = isBlankLyreflyText(remote.markdown);
-  if (!localBlank && remoteBlank) return local;
-  if (!remoteBlank && localBlank) return remote;
-  const preferLocal = local.updatedAt >= remote.updatedAt;
-  const base = preferLocal ? local : remote;
-  return {
-    ...base,
-    markdown: preferLocal ? local.markdown : remote.markdown,
-    blocks: preferLocal ? local.blocks : remote.blocks,
-    pacingWarnings: preferLocal ? local.pacingWarnings : remote.pacingWarnings,
-    updatedAt: local.updatedAt >= remote.updatedAt ? local.updatedAt : remote.updatedAt,
-  };
+  const preferLocal =
+    localBlank !== remoteBlank ? remoteBlank : local.updatedAt >= remote.updatedAt;
+  return mergeLyreflyRowByPolicy(SCRIPT_DOCUMENT_MERGE_POLICY, local, remote, { preferLocal });
 }
 
 function mergeMilestones(
@@ -146,74 +149,116 @@ function mergeMilestones(
   return [...byId.values()];
 }
 
-/** Merge project-level rich fields after first hydrate (not first-hydrate-only adopt). */
+function mergeStageCompletion(
+  local: ComicProject['stageCompletion'],
+  remote: ComicProject['stageCompletion'],
+): ComicProject['stageCompletion'] {
+  const keys = new Set([...Object.keys(local ?? {}), ...Object.keys(remote ?? {})]) as Set<
+    keyof NonNullable<ComicProject['stageCompletion']>
+  >;
+  if (keys.size === 0) return undefined;
+  const out: NonNullable<ComicProject['stageCompletion']> = {};
+  for (const key of keys) {
+    out[key] = Boolean(local?.[key] || remote?.[key]);
+  }
+  return out;
+}
+
+/**
+ * Every {@link ComicProject} field and how two devices' copies combine. Id lists union so a page,
+ * snapshot or art version saved on either device is kept; module flags OR so a module turned on
+ * anywhere stays on.
+ */
+const PROJECT_MERGE_POLICY = {
+  id: lww,
+  title: filledRequiredText,
+  status: lww,
+  subtitle: filledText,
+  coverRef: localThenRemote,
+  modules: (local, remote) => ({
+    milestones: local.milestones || remote.milestones,
+    visualDev: local.visualDev || remote.visualDev,
+    script: local.script || remote.script,
+    layout: local.layout || remote.layout,
+    archive: local.archive || remote.archive,
+  }),
+  milestones: mergeMilestones,
+  // Page order belongs to the package's layout.json: `applyLyreflyProjectPackageToDb` replaces this
+  // with the union of both layouts.
+  layoutOrder: lww,
+  scriptDocumentId: lww,
+  snapshotIds: unionIds,
+  // Absent on both sides becomes `[]`, as the package hydrate always wrote it.
+  artVersionIds: (local, remote) => unionIds(local ?? [], remote ?? []),
+  finalArtVersionId: localThenRemote,
+  archiveId: localThenRemote,
+  brainstormHtml: filledText,
+  stageCompletion: mergeStageCompletion,
+  publicSnapshotDriveFileId: localThenRemote,
+  distributionPdfDriveFileId: localThenRemote,
+  projectFolderId: localThenRemote,
+  printSpec: localThenRemote,
+  colorPalette: localThenRemote,
+  // Last writer wins, unlike `stageCompletion`, so "Start developing" can be undone.
+  developingAt: lww,
+  mergedIntoId: lww,
+  sources: lww,
+  pipelineStatus: localThenRemote,
+  priorityRank: localThenRemote,
+  // `applyLyreflyProjectPackageToDb` derives this from the merged layout.
+  pageCount: lww,
+  // Credit and series: the newer side's choice, including a deliberate "none" ([] / null). Only a
+  // side that never set one (undefined) defers to the other.
+  personaIds: preferredUnlessUnset,
+  seriesId: preferredUnlessUnset,
+  importKey: localThenRemote,
+  createdAt: lww,
+  updatedAt: latest,
+} satisfies LyreflyFieldMergePolicy<ComicProject>;
+
+/** Merge project-level fields after first hydrate (not first-hydrate-only adopt). */
 export function mergeLyreflyProjectFields(local: ComicProject, remote: ComicProject): ComicProject {
-  const preferLocal = local.updatedAt >= remote.updatedAt;
-  const base = preferLocal ? local : remote;
-  const title = pickFilledString(local.title, remote.title, preferLocal) ?? base.title;
-  const brainstormHtml = pickFilledString(local.brainstormHtml, remote.brainstormHtml, preferLocal);
-  return {
-    ...base,
-    title,
-    subtitle: pickFilledString(local.subtitle, remote.subtitle, preferLocal),
-    coverRef: local.coverRef ?? remote.coverRef,
-    brainstormHtml,
-    milestones: mergeMilestones(local.milestones, remote.milestones),
-    printSpec: local.printSpec ?? remote.printSpec,
-    colorPalette: local.colorPalette ?? remote.colorPalette,
-    pipelineStatus: local.pipelineStatus ?? remote.pipelineStatus,
-    priorityRank: local.priorityRank ?? remote.priorityRank,
-    stageCompletion: (() => {
-      const keys = new Set([
-        ...Object.keys(local.stageCompletion ?? {}),
-        ...Object.keys(remote.stageCompletion ?? {}),
-      ]) as Set<keyof NonNullable<ComicProject['stageCompletion']>>;
-      if (keys.size === 0) return undefined;
-      const out: NonNullable<ComicProject['stageCompletion']> = {};
-      for (const key of keys) {
-        out[key] = Boolean(local.stageCompletion?.[key] || remote.stageCompletion?.[key]);
-      }
-      return out;
-    })(),
-    publicSnapshotDriveFileId: local.publicSnapshotDriveFileId ?? remote.publicSnapshotDriveFileId,
-    distributionPdfDriveFileId: local.distributionPdfDriveFileId ?? remote.distributionPdfDriveFileId,
-    projectFolderId: local.projectFolderId ?? remote.projectFolderId,
-    finalArtVersionId: local.finalArtVersionId ?? remote.finalArtVersionId,
-    // Credit and series: the newer side's choice, including a deliberate "none" ([] / null). Only a
-    // side that never set one (undefined) defers to the other.
-    personaIds: base.personaIds !== undefined ? base.personaIds : (preferLocal ? remote : local).personaIds,
-    seriesId: base.seriesId !== undefined ? base.seriesId : (preferLocal ? remote : local).seriesId,
-    importKey: local.importKey ?? remote.importKey,
-    updatedAt: local.updatedAt >= remote.updatedAt ? local.updatedAt : remote.updatedAt,
-  };
+  return mergeLyreflyRowByPolicy(PROJECT_MERGE_POLICY, local, remote, {
+    preferLocal: local.updatedAt >= remote.updatedAt,
+  });
 }
 
 type ArchiveRow = { id: string; updatedAt?: string };
 
-function mergeArchiveRows<T extends ArchiveRow>(
-  local: readonly T[],
-  remote: readonly T[],
-  deleted: Readonly<Record<string, string>>,
-): T[] {
+/** Union of two archive lists by id; the newer edit of a shared row wins. Deletes are filtered after. */
+function unionArchiveRows<T extends ArchiveRow>(local: T[], remote: T[]): T[] {
   const byId = new Map(local.map((r) => [r.id, r] as const));
   for (const r of remote) {
     const prev = byId.get(r.id);
     // Rows without a clock predate edit stamps: keep this device's copy.
     if (!prev || (r.updatedAt ?? '') > (prev.updatedAt ?? '')) byId.set(r.id, r);
   }
-  return [...byId.values()].filter((r) => !(r.id in deleted));
+  return [...byId.values()];
 }
 
 function unionDeletedRowIds(
   local: Readonly<Record<string, string>> | undefined,
   remote: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
+): Record<string, string> | undefined {
   const out: Record<string, string> = { ...local };
   for (const [id, at] of Object.entries(remote ?? {})) {
     if (!out[id] || at > out[id]) out[id] = at;
   }
-  return out;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
+
+/**
+ * The binder keeps this device's identity (`preferLocal`), so its rows land in the archive this
+ * device's project points at; the lists union and the delete records union.
+ */
+const ARCHIVE_MERGE_POLICY = {
+  id: lww,
+  projectId: lww,
+  publishLog: unionArchiveRows,
+  pressEntries: unionArchiveRows,
+  salesLedger: unionArchiveRows,
+  deletedRowIds: unionDeletedRowIds,
+} satisfies LyreflyFieldMergePolicy<ComicArchiveBinder>;
 
 /**
  * Row-level union of two archives for the same project. Keeps the local archive's id: two devices
@@ -226,13 +271,14 @@ export function mergeLyreflyArchive(
   local: ComicArchiveBinder,
   remote: ComicArchiveBinder,
 ): { archive: ComicArchiveBinder; remoteLacksLocalRows: boolean } {
-  const deletedRowIds = unionDeletedRowIds(local.deletedRowIds, remote.deletedRowIds);
+  const unioned = mergeLyreflyRowByPolicy(ARCHIVE_MERGE_POLICY, local, remote, { preferLocal: true });
+  const deletedRowIds = unioned.deletedRowIds ?? {};
+  const live = <T extends ArchiveRow>(rows: T[]) => rows.filter((r) => !(r.id in deletedRowIds));
   const archive: ComicArchiveBinder = {
-    ...local,
-    publishLog: mergeArchiveRows(local.publishLog, remote.publishLog, deletedRowIds),
-    pressEntries: mergeArchiveRows(local.pressEntries, remote.pressEntries, deletedRowIds),
-    salesLedger: mergeArchiveRows(local.salesLedger, remote.salesLedger, deletedRowIds),
-    ...(Object.keys(deletedRowIds).length > 0 ? { deletedRowIds } : {}),
+    ...unioned,
+    publishLog: live(unioned.publishLog),
+    pressEntries: live(unioned.pressEntries),
+    salesLedger: live(unioned.salesLedger),
   };
 
   const remoteRows = new Map<string, string>();

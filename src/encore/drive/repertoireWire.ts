@@ -288,7 +288,16 @@ function nonEmptyTombstones(
   return map && Object.keys(map).length > 0 ? { ...map } : undefined;
 }
 
-/** Merge local and remote extras without silently dropping local-only settings on conflict resolve. */
+/** Every key of `T`, optional ones included: a merge result typed with it cannot leave a field out. */
+type EveryFieldOf<T> = { [K in keyof Required<T>]: T[K] | undefined };
+
+/**
+ * Merge local and remote extras without silently dropping local-only settings on conflict resolve.
+ *
+ * The result is checked against {@link EveryFieldOf}, so a field added to `RepertoireExtrasRow` does not
+ * compile until it gets a merge rule here. Before that check an optional field could be left out of
+ * the literal and vanish on every pull (Drive red-team #1–#3).
+ */
 export function mergeRepertoireExtras(
   local: RepertoireExtrasRow,
   remote: RepertoireExtrasRow,
@@ -321,7 +330,7 @@ export function mergeRepertoireExtras(
     ]),
   ];
 
-  return {
+  const merged = {
     id: 'default',
     venueCatalog,
     milestoneTemplate: pick(local.milestoneTemplate, remote.milestoneTemplate) ?? [],
@@ -351,7 +360,8 @@ export function mergeRepertoireExtras(
     deletedOriginalIds: unionDeletedRowIds(local.deletedOriginalIds, remote.deletedOriginalIds),
     updatedAt:
       [local.updatedAt, remote.updatedAt].sort((a, b) => b.localeCompare(a))[0] ?? new Date().toISOString(),
-  };
+  } satisfies EveryFieldOf<RepertoireExtrasRow>;
+  return merged;
 }
 
 export function maxUpdatedAt(songs: EncoreSong[], performances: EncorePerformance[]): string {
@@ -370,22 +380,4 @@ export function maxRepertoireClock(songs: EncoreSong[], performances: EncorePerf
   const base = maxUpdatedAt(songs, performances);
   if (extrasUpdatedAt && extrasUpdatedAt > base) return extrasUpdatedAt;
   return base;
-}
-
-/** Merge remote records into local by id using latest `updatedAt`. */
-export function mergeRecordsByUpdatedAt<T extends { id: string; updatedAt: string }>(
-  local: T[],
-  remote: T[]
-): T[] {
-  const byId = new Map<string, T>();
-  for (const r of local) {
-    byId.set(r.id, r);
-  }
-  for (const r of remote) {
-    const cur = byId.get(r.id);
-    if (!cur || r.updatedAt > cur.updatedAt) {
-      byId.set(r.id, r);
-    }
-  }
-  return [...byId.values()].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
 }
