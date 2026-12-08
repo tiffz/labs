@@ -98,12 +98,17 @@ test.describe('Words lyrics playback', () => {
 
     // Where each stroke falls: its index in the rhythm string, one character per sixteenth. The
     // verse is the first section, so its strokes are the string's first ones, in the score's order.
-    await expect.poll(() => rhythmInUrl(page.url()), { timeout: 5_000 }).not.toBeNull();
+    // The URL is written on a debounce, so for a moment it still holds the rhythm of the lyrics
+    // before the edit: wait until its strokes are the ones the score shows.
+    const ticksIn = (rhythm: string | null) =>
+      [...(rhythm ?? '')]
+        .flatMap((ch, tick) => (SYMBOL_FOR_LETTER[ch] ? [{ symbol: SYMBOL_FOR_LETTER[ch], tick }] : []))
+        .slice(0, strokes.length);
+    await expect
+      .poll(() => ticksIn(rhythmInUrl(page.url())).map((t) => t.symbol), { timeout: 5_000 })
+      .toEqual(strokes);
     const rhythm = rhythmInUrl(page.url())!;
-    const ticks = [...rhythm]
-      .flatMap((ch, tick) => (SYMBOL_FOR_LETTER[ch] ? [{ symbol: SYMBOL_FOR_LETTER[ch], tick }] : []))
-      .slice(0, strokes.length);
-    expect(ticks.map((t) => t.symbol), `rhythm ${rhythm}`).toEqual(strokes);
+    const ticks = ticksIn(rhythm);
 
     await page.evaluate(
       () => new Promise<void>((resolve) => requestIdleCallback(() => resolve(), { timeout: 3_000 })),
