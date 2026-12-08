@@ -5,11 +5,41 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
-    # Group minor + patch bumps into one PR to keep review load low
-    # (docs/DEPENDENCY_UPGRADE_PLAN.md governs majors — Dependabot majors are
-    # ignored below and land through the phased plan instead).
+    # Four pre-1.0 stacks below plus the catch-all can all be open in one week.
+    open-pull-requests-limit: 10
+    # Pre-1.0 runtime packages get one PR per coupled stack, ahead of the catch-all. Under semver a
+    # 0.x minor or patch may break the API, and three-bvh-csg 0.0.18 did (#67): Forms drew its
+    # intersection lines in empty space for four months. Alone in a PR, a break like that is one
+    # revert, and a red run holds back only its own stack, not the other 16-22 updates. Every
+    # group is still auto-merged on green (dependabot-auto-merge.yml).
+    #
+    # Dependabot puts a package in the FIRST group it matches, so these must stay above
+    # minor-and-patch. Stacks that peer on each other share a group, or npm ci fails on the peer
+    # range (see the React note below). scripts/riskyDependencies.mjs names the behaviour tests
+    # each package answers to; src/shared/riskyDependencies.test.ts fails when a 0.x runtime
+    # package has no group here. Reasoning: docs/DEPENDENCY_UPGRADE_PLAN.md § Risky dependencies.
     groups:
+      three:
+        patterns:
+          - 'three'
+          - 'three-bvh-csg'
+          - 'three-mesh-bvh'
+          - '@types/three'
+          - '@react-three/fiber'
+          - '@react-three/drei'
+      ffmpeg:
+        patterns:
+          - '@ffmpeg/ffmpeg'
+          - '@ffmpeg/util'
+          - '@ffmpeg/core'
+      essentia:
+        patterns:
+          - 'essentia.js'
+      material-symbols:
+        patterns:
+          - 'material-symbols'
+      # Everything else: one PR. docs/DEPENDENCY_UPGRADE_PLAN.md governs majors, which are
+      # ignored below and land through the phased plan instead.
       minor-and-patch:
         update-types:
           - minor
