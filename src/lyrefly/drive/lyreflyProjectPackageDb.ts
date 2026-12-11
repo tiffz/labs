@@ -121,14 +121,11 @@ export async function applyLyreflyProjectPackageToDb(pkg: LyreflyProjectPackage)
           : pkg.project.updatedAt,
     };
   } else {
-    const fieldMerged = mergeLyreflyProjectFields(existing, pkg.project);
+    // The field policy unions id lists and ORs module flags; layout order comes from the
+    // package's layout.json, which owns page order.
     nextProject = {
-      ...fieldMerged,
+      ...mergeLyreflyProjectFields(existing, pkg.project),
       layoutOrder: mergedLayoutOrder,
-      modules: mergedModules,
-      snapshotIds: mergedSnapshotIds,
-      artVersionIds: mergedArtVersionIds,
-      archiveId: existing.archiveId ?? pkg.project.archiveId,
       pageCount: mergedLayoutOrder.length,
     };
   }

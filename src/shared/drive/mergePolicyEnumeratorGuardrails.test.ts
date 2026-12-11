@@ -12,8 +12,8 @@ import { describe, expect, it } from 'vitest';
  * (ADR 0019, docs/DRIVE_SYNC_DATA_LOSS_PREVENTION.md). The fix is a compile-enforced
  * per-field policy map: `SONG_MERGE_POLICY` in `encore/drive/encoreRepertoireMerge.ts` is
  * typed `satisfies Record<keyof EncoreSong, MergePolicy>`, so adding a field to the entity
- * without classifying its merge disposition fails typecheck. That protection currently
- * covers ONLY `EncoreSong`.
+ * without classifying its merge disposition fails typecheck. Lyrefly's row merges use the
+ * resolver form, `satisfies LyreflyFieldMergePolicy<Entity>`: one resolver function per key.
  *
  * This test is the sibling of `shared/notation/vexFlowMusicFontGateGuardrails.test.ts`:
  * exactly as that one walks every module that constructs a VexFlow `Renderer` and asserts
@@ -25,12 +25,11 @@ import { describe, expect, it } from 'vitest';
  * WHY THIS IS SOURCE-WALKING (and where it stops): the surface set is computed by reading
  * every non-test file under a `drive/` directory — a new app that adds a `*DriveMerge.ts`
  * with an exported merge is detected automatically and fails until gated or ledgered. The
- * one gap: a merge inlined inside a sync ORCHESTRATOR without an exported `merge*` function
- * (the way `repertoireSync.ts` open-codes the performance LWW pick) is not detected on its
- * own — that path is already represented here by its extracted helper module
- * (`repertoireWire.ts` `mergeRecordsByUpdatedAt`). Keep entity merges in an exported
- * `merge*` function, not open-coded in the pull/push orchestrator, or the ratchet cannot
- * see them.
+ * gaps: a merge inlined inside a sync ORCHESTRATOR without an exported `merge*` function is
+ * not detected, so keep entity merges in an exported `merge*` function, not open-coded in the
+ * pull/push orchestrator. And gating is per FILE: one policy map marks the whole module gated,
+ * so a module that merges several entities must give each one a policy (as
+ * `lyrefly/drive/lyreflyPackageFieldMerge.ts` does), not just the first.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -47,9 +46,9 @@ const EXPORTS_MERGE_FN = /export (async )?function merge\w+/;
 const ENTITY_LWW_IDIOM = /\b\w+\.updatedAt\s*>=?\s*\w+\.updatedAt\b/;
 const ENTITY_MERGE_NAME = /\bmerge\w*(SyncPayload|IntoLocalLibrary|IntoRows|Progress|Records|ByUpdatedAt)\b/;
 // It is GATED when it defines or drives an enforced `satisfies Record<keyof X, MergePolicy>`
-// map. Detected on code with comments stripped so a mere mention (e.g. a `TODO: give this a
+// map, or a `satisfies LyreflyFieldMergePolicy<X>` resolver map. Detected on code with comments stripped so a mere mention (e.g. a `TODO: give this a
 // policy like SONG_MERGE_POLICY` note) does not read as coverage.
-const POLICY_MAP_DEFINITION = /satisfies Record<keyof \w+, MergePolicy>/;
+const POLICY_MAP_DEFINITION = /satisfies (Record<keyof \w+, MergePolicy>|\w*FieldMergePolicy<\w+>)/;
 const POLICY_DRIVEN_SYMBOL = /\b(SONG_MERGE_POLICY|songMergePolicyKeys|mergeSongRecords|mergeSongPreservingExercises)\b/;
 
 /**
@@ -64,30 +63,21 @@ const POLICY_DRIVEN_SYMBOL = /\b(SONG_MERGE_POLICY|songMergePolicyKeys|mergeSong
  * `const X_MERGE_POLICY = { ... } satisfies Record<keyof Entity, MergePolicy>` and drive the
  * merge from `Object.keys(X_MERGE_POLICY)` instead of a spread + hand-listed fields.
  *
- *   encore/drive/repertoireWire.ts            — EncorePerformance (+ RepertoireExtras). `mergeRecordsByUpdatedAt`
- *                                               is whole-row LWW; a second video logged on another device is
- *                                               dropped when a newer sparse copy wins. Needs PERFORMANCE_MERGE_POLICY
- *                                               (union `videos` by id) — tracked separately (drive-sync-redteam #2).
  *   encore/originals/drive/encoreOriginalsMerge.ts — EncoreOriginalSong. Hand-listed content preservation; no
  *                                               keyof-Entity map, so a new original field is not caught.
  *   encore/originals/drive/originalsWire.ts   — EncoreOriginalSong wire merge (`mergeOriginalsByUpdatedAt`).
  *   stanza/drive/stanzaDriveMerge.ts          — StanzaSong. Rich per-field merge but no enforced policy map.
  *   stanza/drive/stanzaPracticeOverlaySync.ts — Stanza practice-overlay rows, whole-row LWW by `updatedAt`.
  *   gesture/drive/gestureDriveMerge.ts        — GesturePack / GesturePackFile. Field-rank merge, no policy map.
- *   lyrefly/drive/lyreflyDriveMerge.ts        — Lyrefly project summary (`mergeLyreflySyncPayload`).
- *   lyrefly/drive/lyreflyPackageFieldMerge.ts — Lyrefly project package fields (pages, scripts, assets).
  *   scales/drive/scalesDriveMerge.ts          — ScalesProgress / ExerciseProgress (`mergeScalesProgress`).
  *   zinebox/drive/zineboxDriveMerge.ts        — ZineboxComic / ZineboxCollection (`mergeZineboxSyncPayload`).
  */
 const MERGE_POLICY_LEDGER = new Set<string>([
-  'encore/drive/repertoireWire.ts',
   'encore/originals/drive/encoreOriginalsMerge.ts',
   'encore/originals/drive/originalsWire.ts',
   'stanza/drive/stanzaDriveMerge.ts',
   'stanza/drive/stanzaPracticeOverlaySync.ts',
   'gesture/drive/gestureDriveMerge.ts',
-  'lyrefly/drive/lyreflyDriveMerge.ts',
-  'lyrefly/drive/lyreflyPackageFieldMerge.ts',
   'scales/drive/scalesDriveMerge.ts',
   'zinebox/drive/zineboxDriveMerge.ts',
 ]);
