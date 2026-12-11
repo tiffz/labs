@@ -149,6 +149,9 @@ const config: KnipConfig = {
     // Spawned from scripts/audit-pipeline.js (not part of the import graph)
     'jscpd',
     'code-auditor-mcp',
+    // Read off disk by e2e/smoke/drums-audio-export.spec.ts, which serves its wasm in place of the
+    // unpkg URL audioCodecs.ts loads (no e2e request may leave the machine). Never imported.
+    '@ffmpeg/core',
   ],
   // Ignore exported types that are part of the public API or used in data structures
   ignoreExportsUsedInFile: true,

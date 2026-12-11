@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * Deterministic render-hash regression for the WAV/MP3 export encoders.
- * A fixed synthetic buffer must always encode to byte-identical output —
- * catches silent encoder/PCM-conversion changes (e.g. a lamejs upgrade).
+ * Determinism checks for the WAV/MP3 export encoders: a fixed synthetic buffer must encode the same
+ * way twice. They compare each encoder with itself, so they cannot see a lamejs upgrade that
+ * encodes wrongly but consistently. e2e/smoke/drums-audio-export.spec.ts decodes real exports and
+ * compares them with the WAV; that is the test scripts/riskyDependencies.mjs registers.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

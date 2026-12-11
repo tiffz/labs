@@ -221,6 +221,12 @@ jobs:
     - name: Registry drift (build inputs ↔ route registry)
       run: npm run check:registry-drift
 
+    # Every Playwright test must be selected by CI full mode and by the nightly. The full smoke used to
+    # match e2e/smoke/ only, so 22 spec files never ran on a Dependabot or shared-code PR, and six of
+    # them ran in no job at all. Asks Playwright for the test list; see scripts/check-e2e-reach.mjs.
+    - name: E2e reach (every test runs on full-mode CI and nightly)
+      run: npm run check:e2e-reach
+
     - name: Shared theme contract
       run: npm run check:shared-theme-contract
 
@@ -344,10 +350,22 @@ jobs:
 
   # Coverage runs nightly (nightly-portfolio-audit.yml) — not on every PR/main push.
 
-  e2e:
+  # The e2e work, in parallel legs. A single job ran the full smoke and the full visual matrix in
+  # series: 11m31s on Dependabot #318, already past the 10-minute budget (docs/CI_PATH_SCOPING.md),
+  # and the smoke grew once it reached every spec. Parallel jobs cost runner minutes, not wall clock.
+  #   full mode:   smoke-1 and smoke-2 each run half the smoke (--shard); visual runs the matrix.
+  #   scoped mode: smoke-1 runs the scoped e2e, visual the scoped visual; smoke-2 has nothing to do.
+  # The shard steps stay literal (not --shard=${{ matrix... }}) so check:e2e-reach can read them and
+  # fail if a shard goes missing.
+  e2e-legs:
+    name: e2e (${{ matrix.leg }})
     needs: scope
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [smoke-1, smoke-2, visual]
     env:
       NODE_ENV: test
       HUSKY: 0
@@ -373,22 +391,24 @@ jobs:
     - name: Install Playwright browsers
       run: npx playwright install --with-deps chromium
 
-    - name: Run e2e smoke tests (full)
-      if: needs.scope.outputs.e2e_mode == 'full'
-      run: npm run test:e2e:smoke
+    # Every spec in the Playwright `e2e` project, wherever it lives (e2e/, e2e/smoke/, src/<app>/e2e/),
+    # minus @soak, split in two. Includes playback-ui-regressions, which used to be its own step.
+    - name: Run e2e smoke tests (full, shard 1/2)
+      if: needs.scope.outputs.e2e_mode == 'full' && matrix.leg == 'smoke-1'
+      run: npm run test:e2e:smoke -- --shard=1/2
+
+    - name: Run e2e smoke tests (full, shard 2/2)
+      if: needs.scope.outputs.e2e_mode == 'full' && matrix.leg == 'smoke-2'
+      run: npm run test:e2e:smoke -- --shard=2/2
 
     - name: Run e2e smoke tests (scoped)
-      if: needs.scope.outputs.e2e_mode == 'scoped'
+      if: needs.scope.outputs.e2e_mode == 'scoped' && matrix.leg == 'smoke-1'
       run: |
         if [ "${{ github.event_name }}" = "pull_request" ]; then
           node scripts/run-scoped-e2e.mjs "origin/${{ github.base_ref }}"
         else
           node scripts/run-scoped-e2e.mjs "${{ github.event.before }}"
         fi
-
-    - name: Run playback UI regression smokes
-      if: needs.scope.outputs.e2e_mode == 'full'
-      run: npx playwright test e2e/playback-ui-regressions.spec.ts
 
     # Audio regression hashes are already covered by Vitest
     # (src/shared/beat/regression/syntheticAudioGenerator.audio-regression.test.ts); no
@@ -399,7 +419,7 @@ jobs:
       # Unexpected diffs must be judged per docs/VISUAL_JUDGE_RUBRIC.md (skill
       # labs-visual-judge) — fix must-fix regressions, or import intentional
       # baselines from this run's artifacts before merge.
-      if: needs.scope.outputs.e2e_mode == 'scoped'
+      if: needs.scope.outputs.e2e_mode == 'scoped' && matrix.leg == 'visual'
       run: |
         if [ "${{ github.event_name }}" = "pull_request" ]; then
           npx tsx scripts/run-scoped-visual.mts "origin/${{ github.base_ref }}"
@@ -419,18 +439,33 @@ jobs:
       #
       # The full matrix is 66 screenshots in ~2.8 min on CI, which is worth paying on the minority
       # of PRs that are broad. Judge unexpected diffs per docs/VISUAL_JUDGE_RUBRIC.md.
-      if: needs.scope.outputs.e2e_mode == 'full'
+      if: needs.scope.outputs.e2e_mode == 'full' && matrix.leg == 'visual'
       run: npm run test:e2e:visual
 
-    - name: Upload visual regression artifacts
+    # The visual leg keeps the old artifact name: `npm run visual:review` downloads it by name.
+    - name: Upload e2e artifacts
       if: always()
       uses: actions/upload-artifact@v7
       with:
-        name: visual-regression-artifacts
+        name: ${{ matrix.leg == 'visual' && 'visual-regression-artifacts' || format('e2e-artifacts-{0}', matrix.leg) }}
         if-no-files-found: ignore
         path: |
           playwright-report/**
           test-results/**
+
+  # The required check: branch protection and deploy.needs name `e2e`. It passes only when every
+  # leg passed. `always()` matters: without it a failed leg would SKIP this job, and GitHub counts
+  # a skipped required check as passing.
+  e2e:
+    needs: [scope, e2e-legs]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Every e2e leg passed
+      run: |
+        echo "e2e legs: ${{ needs.e2e-legs.result }}"
+        test "${{ needs.e2e-legs.result }}" = success
 
   build:
     runs-on: ubuntu-latest
@@ -487,6 +522,106 @@ jobs:
         name: production-dist
         path: dist/
         retention-days: 1
+
+  # ADVISORY: the e2e smokes against a production build (`vite preview`), not the dev server.
+  #
+  # Dev StrictMode re-runs every layout effect, which hid an MRT table that drew 0 rows after the
+  # card view (#290) — the dev-server `e2e` job passed with the bug in. Minifier-only bugs hide the
+  # same way. Reverting that fix turns this job red and leaves `e2e` green.
+  #
+  # Builds its own dist/ with VITE_LABS_E2E_HOOKS=1, because the smokes need the seed hooks and
+  # the deploy artifact must never carry them (scripts/check-prod-build-mode.mjs). Runs beside
+  # `e2e`, so it costs runner minutes, not wall clock.
+  #
+  # Not in deploy.needs or the required checks yet: its accuracy has no record. On a `main` push it
+  # files an `e2e-prod-build` issue when red and closes it when green (docs/CI_CHECK_VALUE.md § The
+  # solo rule). Promotion criterion: docs/ENGINEERING_HEALTH.md.
+  e2e-prod-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      issues: write
+    env:
+      # NODE_ENV is pinned on the build step only, as in `build`: `npm ci` skips devDependencies
+      # when it is `production`.
+      HUSKY: 0
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    - name: Setup project (Node + cached deps)
+      uses: ./.github/actions/setup-project
+
+    - name: Resolve Playwright version
+      id: playwright-version
+      run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Playwright browsers
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+    - name: Install Playwright browsers
+      run: npx playwright install --with-deps chromium
+
+    - name: Production build with e2e hooks (never deployed)
+      env:
+        NODE_ENV: production
+        VITE_APP_ENV: production
+        VITE_LABS_E2E_HOOKS: '1'
+      run: npx vite build
+
+    # Proves the deploy check's hook markers still match the code: a renamed hook would otherwise
+    # leave the `build` job's no-hooks check silently blind.
+    - name: Hooks present in this build
+      run: node scripts/check-prod-build-mode.mjs --expect-e2e-hooks
+
+    - name: Run e2e smokes against vite preview
+      id: smoke
+      env:
+        LABS_E2E_PREVIEW: '1'
+      run: npm run test:e2e:smoke
+
+    - name: File an issue when red on main
+      if: failure() && steps.smoke.outcome == 'failure' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # `--label` fails when the label does not exist; create it first (see weekly-engineering-health.yml).
+        gh label create e2e-prod-build --force \
+          --color D93F0B \
+          --description "e2e smokes fail against a production build (advisory CI lane)"
+        run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        existing=$(gh issue list --label e2e-prod-build --state open --json number --jq '.[0].number // empty')
+        if [ -z "$existing" ]; then
+          gh issue create \
+            --title "e2e smokes fail against the production build" \
+            --label e2e-prod-build \
+            --body "$(printf 'The e2e-prod-build lane is red on main at %s.\n\nThe dev-server e2e job can pass while this fails: StrictMode-masked and minifier-only bugs show only here.\n\nRepro: `npm run test:e2e:prod` (or `LABS_E2E_PREVIEW=1 npx playwright test <spec>` after a `VITE_LABS_E2E_HOOKS=1` build).\n\nRun: %s' "$GITHUB_SHA" "$run_url")"
+        else
+          gh issue comment "$existing" --body "Still red at $GITHUB_SHA: $run_url"
+        fi
+
+    - name: Close the issue when green on main
+      if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        for n in $(gh issue list --label e2e-prod-build --state open --json number --jq '.[].number'); do
+          gh issue close "$n" --comment "Green again at $GITHUB_SHA."
+        done
+
+    - name: Upload e2e-prod-build artifacts
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: e2e-prod-build-artifacts
+        if-no-files-found: ignore
+        path: |
+          playwright-report/**
+          test-results/**
 
   deploy:
     # MUST equal the branch-protection required status checks (checks, vitest, e2e, build).

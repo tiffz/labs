@@ -13,7 +13,7 @@ Full merge bar unchanged for cross-cutting changes: presubmit + full CI on `src/
 | `npm run test:changed-apps`                 | Presubmit Vitest scope vs `main` (≤3 apps → app + guards)    |
 | `npm run verify:layout`                     | After layout/CSS on primary surfaces (mandatory in UX skill) |
 | `npm run test:fast`                         | Full fast suite (~3 min); before merge when shared touched   |
-| `npm run presubmit:push`                    | Before **push** — presubmit + full e2e smoke (default hook)  |
+| `npm run presubmit:push`                    | Before **push** — presubmit + full e2e smoke                 |
 | `node scripts/run-scoped-e2e.mjs`           | Faster e2e when only one app changed                         |
 | `npm run report:ci-health`                  | Weekly CI success rate baseline                              |
 | `npm run report:test-duration`              | Quarterly test ROI audit                                     |
@@ -43,8 +43,29 @@ Presubmit runs checks in dependency stages with intra-stage parallelism
 (`scripts/presubmit-parallel.mjs`); scoped e2e runs alone so interaction-latency
 budgets aren't skewed by concurrent CPU load. Soak-class specs (`@soak` in the
 title: heap soaks, giant-asset loads) are excluded from PR-CI full smoke and run
-nightly (`npm run test:e2e:soak`) plus in their own app's scoped e2e. The
-full-matrix advisory visual run also lives in nightly, not PR CI.
+nightly (`npm run test:e2e:soak`) plus in their own app's scoped e2e. The full
+visual matrix runs, blocking, in CI full mode and nightly.
+
+### The e2e job runs in parallel legs
+
+CI's `e2e` work runs as three parallel jobs, `e2e (smoke-1)`, `e2e (smoke-2)` and
+`e2e (visual)`. A fourth job named `e2e` passes only if all three did; it is the one branch
+protection and `deploy.needs` require, so the required checks did not change. In full mode the
+two smoke legs each run half the smoke (`--shard=1/2`, `--shard=2/2`) and the visual leg runs
+the matrix. In scoped mode `smoke-1` runs the scoped e2e and `visual` the scoped visual.
+`check:e2e-reach` fails if a shard step goes missing.
+
+Measured on CI's full mode:
+
+| Run                                             | Smoke                | Visual  | `e2e` wall clock |
+| ----------------------------------------------- | -------------------- | ------- | ---------------- |
+| Dependabot #318, 2026-11-16 (one job)           | 7m12s + playback 21s | 2m19s   | 11m31s           |
+| #332 first run, 2026-12-08 (one job, all specs) | 11m38s (failed)      | not run | ~15m with visual |
+
+The single job was over the 10-minute budget before the smoke reached every spec. The smoke then
+grew by the 22 newly reached files and the 11 behaviour specs added the same week.
+Parallel legs cost runner minutes, which are free on this public repo, not wall clock
+([`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md)). Each leg adds about 1m20s of setup.
 
 See [`docs/TEST_STRATEGY.md`](TEST_STRATEGY.md) and [`docs/ENGINEERING_HEALTH.md`](ENGINEERING_HEALTH.md).
 
@@ -52,11 +73,11 @@ See [`docs/TEST_STRATEGY.md`](TEST_STRATEGY.md) and [`docs/ENGINEERING_HEALTH.md
 
 The workflow detects changed paths (PR base or push parent):
 
-| Changed paths                                                                                   | Vitest                                                                        | E2e                                               | Visual                                           |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------ |
-| `src/shared/**`, `src/types/**`, `vite.config.*`, `vitest.config.*`, `package*.json`, workflows | Full `npm test`                                                               | Full smoke (minus `@soak`) + playback regressions | Nightly full matrix (advisory)                   |
-| 1–3 apps `src/<app>/**` only (no shared)                                                        | Scoped via `run-changed-app-tests.mjs` (`--retry=1` in CI) + repo-wide guards | Scoped e2e via `run-scoped-e2e.mjs` (≤3 apps)     | Scoped via `run-scoped-visual.mts`, **blocking** |
-| Docs / `.cursor` only                                                                           | Skipped locally (`docs-only` presubmit); CI unchanged                         | Full smoke (still fast)                           | Nightly full matrix (advisory)                   |
+| Changed paths                                                                                   | Vitest                                                                        | E2e                                           | Visual                                           |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
+| `src/shared/**`, `src/types/**`, `vite.config.*`, `vitest.config.*`, `package*.json`, workflows | Full `npm test`                                                               | Full smoke: every spec, minus `@soak`         | Full matrix, **blocking**                        |
+| 1–3 apps `src/<app>/**` only (no shared)                                                        | Scoped via `run-changed-app-tests.mjs` (`--retry=1` in CI) + repo-wide guards | Scoped e2e via `run-scoped-e2e.mjs` (≤3 apps) | Scoped via `run-scoped-visual.mts`, **blocking** |
+| Docs / `.cursor` only                                                                           | Skipped locally (`docs-only` presubmit); CI unchanged                         | Full smoke (still fast)                       | Nightly full matrix (advisory)                   |
 
 Vitest scoping mirrors local `npm run test:changed-apps` in CI when the diff touches ≤3 apps and not `src/shared/**`. E2e changes still trigger full smoke via cross-cutting detection in the workflow.
 
@@ -82,6 +103,30 @@ The pre-commit hook (`test:staged`) is not covered; it is a backstop, and presub
 **Push parity:** On `push` to `main`, scoped e2e **must** receive `${{ github.event.before }}` as the merge base (same as scoped Vitest). Calling `node scripts/run-scoped-e2e.mjs` with no argument defaults to `origin/main` (= `HEAD` on push) and silently runs **full smoke** — see `ciScopeGuardrails.test.ts`.
 
 **Workflow / e2e-only commits:** Touching `.github/workflows/` or `e2e/**` forces **full** smoke in CI even for single-app muscle/encore diffs. Expect unrelated perf/layout flakes; fix root cause or use scoped paths in a follow-up commit.
+
+### Full smoke runs every spec
+
+`npm run test:e2e:smoke` is `playwright test --project=e2e --grep-invert @soak`: every spec the
+Playwright `e2e` project discovers, wherever it lives (`e2e/smoke/`, `e2e/`, `src/<app>/e2e/`). CI
+full mode, the nightly and the weekly health job all run it. `e2e/playback-ui-regressions.spec.ts` is
+part of it; it used to be a separate step.
+
+Until 2026-12 the full smoke matched `e2e/smoke/*.spec.ts` only. The 16 specs under `src/<app>/e2e/`
+ran on their own app's PRs and nowhere else, so a Dependabot bump that broke Forms, Drums or Cats
+merged green. Six root-level `e2e/*.spec.ts` files ran in no job at all, and the nightly never ran
+the playback regressions.
+
+`npm run check:e2e-reach` (CI `checks` job and presubmit) keeps it that way. It asks Playwright for
+every test it discovers, reads the commands CI full mode and the nightly run (following `npm run`
+into `package.json`), and fails when one of them does not select a test. It also fails on a
+`*.spec.ts` file Playwright never discovers. The only exemption is by tag: CI full mode skips
+`@soak`, which the nightly runs (`LANE_EXEMPT_TAGS` in [`scripts/e2eReach.mjs`](../scripts/e2eReach.mjs)).
+Visual specs need no exemption: their own `test:e2e:visual` step counts. Unit tests for the parsing:
+`src/shared/e2eReach.test.ts`.
+
+**Where to put a new spec:** anywhere Playwright discovers it. It runs on full-mode CI and nightly by
+existing. To also run it on its own app's scoped PRs, name it `e2e/smoke/<app>-*.spec.ts` or list it
+in `APP_SMOKE_SPECS`.
 
 ## Adding an app to scoped e2e map
 

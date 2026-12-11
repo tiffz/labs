@@ -6,9 +6,58 @@ This plan turns dependency hygiene into a repeatable process with controlled ris
 
 - **Dependabot** (weekly, Monday): grouped minor/patch PRs for the root package, `workers/labs-session-bff`, and GitHub Actions. Majors are ignored — they land through the phases below.
 - **Auto-merge**: `.github/workflows/dependabot-auto-merge.yml` arms squash auto-merge on Dependabot minor/patch PRs; branch protection on `main` (required `checks`/`build`/`vitest`/`e2e`) means they only land green.
-- **Pre-1.0 "patches" are not safe.** Under semver, `0.0.x → 0.0.y` and `0.x → 0.y` may break the API, yet Dependabot files them as patch/minor and auto-merge lands them on green CI. Green only means something if a test covers the behaviour. `three-bvh-csg` 0.0.17 → 0.0.18 (#67) moved CSG results into brush-local space, and nothing tested the output, so Forms drew every intersection line in the wrong place for four months. List root deps on `0.x` with `node -e "const p=require('./package.json');for(const[k,v]of Object.entries({...p.dependencies,...p.devDependencies}))if(/^\^?0\./.test(v))console.log(k,v)"`; each one needs a behavioural test of the output the app consumes.
+- **Pre-1.0 "patches" are not safe.** Under semver, `0.0.x → 0.0.y` and `0.x → 0.y` may break the API, yet Dependabot files them as patch/minor and auto-merge lands them on green CI. Green only means something if a test covers the behaviour. `three-bvh-csg` 0.0.17 → 0.0.18 (#67) moved CSG results into brush-local space, and nothing tested the output, so Forms drew every intersection line in the wrong place for four months. Each 0.x runtime package now gets its own Dependabot PR and must name its behaviour tests: § Risky dependencies below.
 - **Security fast lane** (weekly): `npm audit --omit=dev --audit-level=high` in `weekly-engineering-health.yml` fails the job and files a `security-audit` issue on high/critical advisories. `npm run audit:advisory` also runs (non-blocking) at the end of `presubmit:push`.
 - **Node pin**: `.nvmrc` (Node 22) + `engines` in `package.json`; workflows read `node-version-file: '.nvmrc'` so local/CI stay aligned.
+
+## Risky dependencies
+
+Green CI on a Dependabot PR means only what the tests check. [`scripts/riskyDependencies.mjs`](../scripts/riskyDependencies.mjs)
+lists the runtime packages whose update can change what a user sees while every build stays green,
+and names the tests that would notice, each with the output it checks.
+
+- **Every 0.x runtime dependency must be listed.** [`src/shared/riskyDependencies.test.ts`](../src/shared/riskyDependencies.test.ts)
+  derives the list from `package.json`, so adding one fails until it is registered with at least one
+  behaviour test. A 0.x package may not record a gap.
+- **Others are listed by judgment:** packages that draw or encode what the user keeps (`vexflow`,
+  `lamejsfixbug121`, `pdfjs-dist`). These may record a `gap` with the plan to close it; none does today.
+- **The tests run on the bump.** A `package*.json` change puts CI in full mode: full Vitest and every
+  Playwright test (`npm run check:e2e-reach`). The guard checks CI's own path patterns against
+  `package.json` and `package-lock.json`.
+
+| Package                                    | Tests that see its output                                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `three`, `three-bvh-csg`, `three-mesh-bvh` | Forms intersection lines in canvas pixels and in world space; Muscle canvas picks vs three's raycast |
+| `@ffmpeg/ffmpeg`, `@ffmpeg/util`           | Drums OGG and FLAC exports decode to the WAV's length and loudness                                   |
+| `essentia.js`                              | 100/120/140 BPM drum loops detected within 2%                                                        |
+| `material-symbols`                         | Drums toolbar icons render as glyphs; icon font swap shifts nothing over 2px                         |
+| `vexflow`                                  | Visual baselines; playback highlight; Drums score export                                             |
+| `lamejsfixbug121`                          | Drums MP3 export decodes to the WAV's length and loudness                                            |
+| `pdfjs-dist`                               | Zine Box reader paints each page of an imported PDF in its own colour                                |
+
+### One Dependabot PR per pre-1.0 stack (decided 2026-12-02)
+
+The 0.x stacks each get their own Dependabot group, above the `minor-and-patch` catch-all:
+`three` (with `three-bvh-csg`, `three-mesh-bvh`, `@types/three`, `@react-three/*`), `ffmpeg`
+(`@ffmpeg/*`), `essentia` and `material-symbols`. Each PR is still auto-merged on green.
+
+Why:
+
+- **A break is one revert.** #67 landed `three-bvh-csg` 0.0.18 inside a group; when the Forms bug
+  surfaced four months later, nothing pointed at the package. Alone in a PR, the merge commit names it.
+- **A red run holds back one stack, not the week.** A single failing package blocked whole group PRs
+  before (issue #178: 5 of 5 CI failures were one React peer conflict).
+- **Cost is CI minutes, which are free on this public repo, and no owner attention**, since green PRs
+  merge themselves. At most four extra PRs a week, and only when those packages release.
+  `open-pull-requests-limit` went from 5 to 10 so they cannot starve the catch-all.
+
+Packages that peer on each other stay in one group. Splitting `three` from `three-bvh-csg` would
+propose versions that `npm ci` rejects on the peer range, the failure the React ignore rules below
+exist for. Dependabot puts a package in the first group it matches, so the stacks sit above the
+catch-all; the guard fails if a 0.x package has no group.
+
+Rejected: one group per package. Within a peer-coupled stack it fails `npm ci`; elsewhere the
+stacks above already are single packages.
 
 ## Baseline Commands
 
