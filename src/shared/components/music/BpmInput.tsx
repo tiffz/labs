@@ -42,10 +42,24 @@ interface BpmInputProps {
   sliderClassName?: string;
   /** Where the preset popover anchors horizontally (`right` keeps the rail readable). */
   presetPanelHorizontal?: 'left' | 'right';
+  /**
+   * Decimal places kept and shown (trailing zeros trimmed). Default 0 rounds to whole BPM.
+   * Raise it where a whole BPM is too coarse — a metronome laid over a 4-minute recording.
+   */
+  fractionDigits?: number;
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+function roundTo(value: number, fractionDigits: number): number {
+  const scale = 10 ** fractionDigits;
+  return Math.round(value * scale) / scale;
+}
+
+function formatBpm(value: number, fractionDigits: number): string {
+  return String(roundTo(value, fractionDigits));
 }
 
 /**
@@ -72,7 +86,10 @@ const BpmInput: React.FC<BpmInputProps> = ({
   dropdownOffsetPx,
   sliderClassName,
   presetPanelHorizontal = 'left',
+  fractionDigits = 0,
 }) => {
+  // Typed and stepped values keep full precision at the default, as they always have.
+  const roundEntry = (v: number): number => (fractionDigits > 0 ? roundTo(v, fractionDigits) : v);
   const isInlinePanel = presetPanel === 'inline';
   const [draft, setDraft] = useState(String(value));
   const [isEditing, setIsEditing] = useState(false);
@@ -104,26 +121,26 @@ const BpmInput: React.FC<BpmInputProps> = ({
 
   useEffect(() => {
     if (isEditing) return;
-    setDraft(String(Math.round(value)));
-  }, [isEditing, value]);
+    setDraft(formatBpm(value, fractionDigits));
+  }, [fractionDigits, isEditing, value]);
 
   const commit = (raw: string): void => {
     const parsed = parseNumericFieldDraft(raw);
     if (parsed === null) {
-      setDraft(String(Math.round(value)));
+      setDraft(formatBpm(value, fractionDigits));
       return;
     }
-    const next = clamp(parsed, min, max);
-    setDraft(String(next));
+    const next = roundEntry(clamp(parsed, min, max));
+    setDraft(fractionDigits > 0 ? formatBpm(next, fractionDigits) : String(next));
     if (next !== value) {
       onChange(next);
     }
   };
 
   const bump = (delta: number): void => {
-    const next = clamp(valueRef.current + delta, min, max);
+    const next = roundEntry(clamp(valueRef.current + delta, min, max));
     onChange(next);
-    setDraft(String(next));
+    setDraft(fractionDigits > 0 ? formatBpm(next, fractionDigits) : String(next));
   };
 
   const isInsidePresetPanel = (target: Node): boolean => {
@@ -242,7 +259,7 @@ const BpmInput: React.FC<BpmInputProps> = ({
               onInputChange={(event) => setDraft(event.target.value)}
               onInputFocus={() => {
                 if (disabled) return;
-                setDraft(String(Math.round(value)));
+                setDraft(formatBpm(value, fractionDigits));
                 setIsEditing(true);
                 // Inline mode shows the panel always, so focus must not open a second popover.
                 if (showPresetDropdown && !isInlinePanel && !suppressPresetOpenOnFocusRef.current) {
@@ -274,7 +291,7 @@ const BpmInput: React.FC<BpmInputProps> = ({
                 }
                 if (event.key === 'Escape') {
                   event.preventDefault();
-                  setDraft(String(Math.round(value)));
+                  setDraft(formatBpm(value, fractionDigits));
                   // Inline mode has no popover to dismiss; let Escape bubble so a host
                   // menu/dialog (e.g. EncoreBpmChip) can close on it.
                   if (!isInlinePanel) {
@@ -312,7 +329,7 @@ const BpmInput: React.FC<BpmInputProps> = ({
                 <button
                   type="button"
                   className="shared-bpm-rate-btn inline"
-                  onClick={() => onChange(clamp(Math.round(value / 2), min, max))}
+                  onClick={() => onChange(clamp(roundTo(value / 2, fractionDigits), min, max))}
                   aria-label="Halve BPM"
                   disabled={disabled}
                 >
@@ -321,7 +338,7 @@ const BpmInput: React.FC<BpmInputProps> = ({
                 <button
                   type="button"
                   className="shared-bpm-rate-btn inline"
-                  onClick={() => onChange(clamp(Math.round(value * 2), min, max))}
+                  onClick={() => onChange(clamp(roundTo(value * 2, fractionDigits), min, max))}
                   aria-label="Double BPM"
                   disabled={disabled}
                 >

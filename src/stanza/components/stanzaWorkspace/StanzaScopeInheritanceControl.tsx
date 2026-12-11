@@ -4,6 +4,11 @@ import {
 } from '../../utils/stanzaScopePractice';
 import type { ReactElement } from 'react';
 
+/** The chip is a summary: one decimal keeps "Whole song" readable. The field beside it is exact. */
+function chipBpm(bpm: number): number {
+  return Math.round(bpm * 10) / 10;
+}
+
 export interface StanzaScopeInheritanceControlProps {
   timingScope: StanzaMetronomeTimingScope;
   onTimingScopeChange: (scope: StanzaMetronomeTimingScope) => void;
@@ -65,7 +70,7 @@ export default function StanzaScopeInheritanceControl({
         >
           <span className="stanza-scope-inheritance__option-label">Whole song</span>
           {songBpm != null ? (
-            <span className="stanza-scope-inheritance__option-meta">{songBpm} BPM</span>
+            <span className="stanza-scope-inheritance__option-meta">{chipBpm(songBpm)} BPM</span>
           ) : null}
         </button>
       </div>
@@ -95,7 +100,7 @@ export default function StanzaScopeInheritanceControl({
           <span className="stanza-scope-inheritance__option-label">{sectionToggleLabel}</span>
           {sectionBpm != null ? (
             <span className="stanza-scope-inheritance__option-trail">
-              <span className="stanza-scope-inheritance__option-meta">{sectionBpm} BPM</span>
+              <span className="stanza-scope-inheritance__option-meta">{chipBpm(sectionBpm)} BPM</span>
             </span>
           ) : null}
         </button>
