@@ -133,8 +133,8 @@ export function usePlatformMediaMetronome(
    * after Play raced beat 1: on a CI runner the opening click landed 99 ms late, and a slower load
    * drops it.
    */
+  /** Whether the metronome will sound; kept in step by the effect below, never during render. */
   const activeRef = useRef(false);
-  activeRef.current = enabled && audioEnabled && !muted;
   const readiness = useMemo<PlatformMediaMetronomeReadiness>(
     () => ({
       isReady: () =>
@@ -153,7 +153,8 @@ export function usePlatformMediaMetronome(
   );
 
   useEffect(() => {
-    if (enabled && audioEnabled && !muted) void readiness.whenReady();
+    activeRef.current = enabled && audioEnabled && !muted;
+    if (activeRef.current) void readiness.whenReady();
   }, [enabled, audioEnabled, muted, readiness]);
 
   useEffect(() => {
