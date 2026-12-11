@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ensureAudioContextRunning } from '../../../playback/audioContextLifecycle';
 import { labsPlaybackSafeCallAsync } from '../../../utils/labsPlaybackSafeCall';
 import { MediaTimelineClock } from '../clocks';
@@ -70,10 +70,20 @@ export type UsePlatformMediaMetronomeOptions = {
   muted: boolean;
 };
 
+/** Whether the click is ready to sound from the first beat, for a host to wait on before Play. */
+export type PlatformMediaMetronomeReadiness = {
+  /** True when the metronome is off, or every sample it needs is decoded. */
+  isReady: () => boolean;
+  /** Decode what the metronome needs (once) and resolve when done; at once when it is off. */
+  whenReady: () => Promise<void>;
+};
+
 /**
  * Media-slaved metronome with look-ahead click/voice scheduling on the subdivision grid.
  */
-export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions): void {
+export function usePlatformMediaMetronome(
+  opts: UsePlatformMediaMetronomeOptions,
+): PlatformMediaMetronomeReadiness {
   const {
     enabled,
     bpm,
@@ -123,14 +133,29 @@ export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions
    * after Play raced beat 1: on a CI runner the opening click landed 99 ms late, and a slower load
    * drops it.
    */
+  /** Whether the metronome will sound; kept in step by the effect below, never during render. */
+  const activeRef = useRef(false);
+  const readiness = useMemo<PlatformMediaMetronomeReadiness>(
+    () => ({
+      isReady: () =>
+        !activeRef.current ||
+        schedulerRef.current.isWarm(prefsRef.current as GridMetronomePlaybackPrefs),
+      whenReady: async () => {
+        if (!activeRef.current) return;
+        const ctx = sharedPlatformMetronomeContext();
+        if (!ctx) return;
+        await labsPlaybackSafeCallAsync('metronome warm samples', () =>
+          schedulerRef.current.warm(ctx, prefsRef.current as GridMetronomePlaybackPrefs),
+        );
+      },
+    }),
+    [],
+  );
+
   useEffect(() => {
-    if (!enabled || !audioEnabled || muted) return;
-    const ctx = sharedPlatformMetronomeContext();
-    if (!ctx) return;
-    void labsPlaybackSafeCallAsync('metronome warm samples', () =>
-      schedulerRef.current.warm(ctx, prefsRef.current as GridMetronomePlaybackPrefs),
-    );
-  }, [enabled, audioEnabled, muted]);
+    activeRef.current = enabled && audioEnabled && !muted;
+    if (activeRef.current) void readiness.whenReady();
+  }, [enabled, audioEnabled, muted, readiness]);
 
   useEffect(() => {
     if (
@@ -206,4 +231,6 @@ export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions
       window.clearInterval(backgroundTimer);
     };
   }, [enabled, bpm, anchorMediaTime, isPlaying, audioEnabled, getMediaTime, muted]);
+
+  return readiness;
 }

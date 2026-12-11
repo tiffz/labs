@@ -84,4 +84,73 @@ describe('media-timeline drum scheduler lifetime', () => {
     expect(typeof scheduler.destroy).toBe('function');
     expect(() => scheduler.destroy()).not.toThrow();
   });
+
+  /*
+   * Stanza waits on this before starting the media clock. Beats the playhead passes before the
+   * samples are decoded are skipped, so a Play that beat the load lost beat 1's drum.
+   */
+  it('reports ready only once every sample is decoded', async () => {
+    let releaseFetch: () => void = () => undefined;
+    const fetchGate = new Promise<void>((resolve) => {
+      releaseFetch = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        await fetchGate;
+        return { arrayBuffer: async () => new ArrayBuffer(8) };
+      }),
+    );
+    const { createMediaTimelineDrumScheduler } = await import('./useMediaTimelineDrumScheduler');
+    const scheduler = createMediaTimelineDrumScheduler({
+      bpm: 120,
+      timeSignature: { numerator: 4, denominator: 4 },
+      anchorMediaTime: 0,
+      getMediaTime: () => 0,
+      isPlaying: false,
+    });
+
+    const ready = scheduler.whenReady();
+    expect(scheduler.isReady()).toBe(false);
+    releaseFetch();
+    await ready;
+    expect(scheduler.isReady()).toBe(true);
+    scheduler.destroy();
+  });
+
+  /*
+   * Measured in Stanza: the media's `playing` event fires at 0, and 1 ms later, at the drum layer's
+   * first tick, `currentTime` already reads 23-31 ms. A window starting exactly at the playhead
+   * skipped beat 1 every time playback started on a beat.
+   */
+  it('reaches back on the first tick so a just-passed opening beat still sounds', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((cb: FrameRequestCallback) => {
+        frames.push(cb);
+        return frames.length;
+      }),
+    );
+    const { createMediaTimelineDrumScheduler } = await import('./useMediaTimelineDrumScheduler');
+    const scheduler = createMediaTimelineDrumScheduler({
+      bpm: 120,
+      timeSignature: { numerator: 4, denominator: 4 },
+      anchorMediaTime: 0,
+      // 27 ms past beat 1 at 120 BPM.
+      getMediaTime: () => 0.027,
+      isPlaying: true,
+    });
+    await scheduler.whenReady();
+    const windows: Array<[number, number]> = [];
+    scheduler.setCallback((from, to) => windows.push([from, to]));
+    await scheduler.whenReady();
+    await Promise.resolve();
+    frames.shift()?.(0);
+
+    expect(windows.length).toBeGreaterThan(0);
+    // The first window must still include beat 1 (beat position 0).
+    expect(windows[0][0]).toBeLessThanOrEqual(0);
+    scheduler.destroy();
+  });
 });

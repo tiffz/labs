@@ -2143,6 +2143,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-platform-hooks-useplatformmediametronome-ts-platformmediametronomereadiness",
+    "name": "PlatformMediaMetronomeReadiness",
+    "path": "src/shared/audio/platform/hooks/usePlatformMediaMetronome.ts",
+    "kind": "hook",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Whether the click is ready to sound from the first beat, for a host to wait on before Play.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-platform-hooks-useplatformmediametronome-ts-primeplatformmetronomeaudio",
     "name": "primePlatformMetronomeAudio",
     "path": "src/shared/audio/platform/hooks/usePlatformMediaMetronome.ts",
