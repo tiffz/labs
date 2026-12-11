@@ -211,6 +211,12 @@ import {
 } from './stanzaWorkspace/stanzaWorkspaceHelpers';
 
 const STANZA_EMPTY_STEMS: StanzaStemTrack[] = [];
+/**
+ * Longest a Play waits for the click and drum samples before starting without them. Kept under a
+ * second: the wait runs after the click handler returns, and some browsers only honour the click
+ * for media and audio contexts for about that long.
+ */
+const STANZA_ACCOMPANIMENT_WAIT_MS = 1000;
 export default function StanzaWorkspace() {
   const songs = useLiveQuery(() => stanzaDb.songs.orderBy('updatedAt').reverse().toArray(), []);
   const { push: pushUndo, isReplayingRef, clear: clearUndoStack } = useLabsUndo();
@@ -2389,7 +2395,7 @@ export default function StanzaWorkspace() {
     ],
   );
 
-  useStanzaMetronomeSync({
+  const stanzaMetronomeReadiness = useStanzaMetronomeSync({
     enabled: Boolean(
       metronomeEnabledForPlayback && metronomeSyncSource.bpm != null && metronomeSyncSource.bpm > 0,
     ),
@@ -2515,6 +2521,58 @@ export default function StanzaWorkspace() {
 
   // Release the context and decoded samples when the workspace unmounts.
   useEffect(() => () => stanzaDrumScheduler.destroy(), [stanzaDrumScheduler]);
+
+  // Start decoding the drum samples as soon as a song with drums opens, so Play rarely waits.
+  useEffect(() => {
+    if (selected?.drumsEnabled) void stanzaDrumScheduler.whenReady();
+  }, [selected?.drumsEnabled, stanzaDrumScheduler]);
+
+  /**
+   * Play once the click and drum samples are decoded, waiting at most
+   * `STANZA_ACCOMPANIMENT_WAIT_MS`, then without whatever is still missing.
+   *
+   * Both layers schedule from the playhead and skip any beat it has passed, so samples that land
+   * after Play lose beat 1. A CI run pressed Play 43 ms after the load began and the first drum
+   * never sounded. Once loaded, which is every Play after the first moments, this starts in the
+   * same turn as the click, as before. Loop wraps and resumes call `playUnified` directly.
+   */
+  const accompanimentWaitRef = useRef(0);
+  useEffect(() => {
+    accompanimentWaitRef.current = 0;
+  }, [selected?.id]);
+  const playWhenAccompanimentReady = useCallback(() => {
+    const waits: Promise<void>[] = [];
+    if (selected?.drumsEnabled && !drumsUserMuted && !stanzaDrumScheduler.isReady()) {
+      waits.push(stanzaDrumScheduler.whenReady());
+    }
+    if (!stanzaMetronomeReadiness.isReady()) waits.push(stanzaMetronomeReadiness.whenReady());
+    if (waits.length === 0) {
+      playUnified();
+      return;
+    }
+    // A Play pressed again while one waits changes nothing.
+    if (accompanimentWaitRef.current) return;
+    // Resume the click context while the click still counts as a user gesture.
+    primeStanzaMetronomeAudio();
+    const token = Date.now();
+    accompanimentWaitRef.current = token;
+    const cap = new Promise<void>((resolve) =>
+      window.setTimeout(resolve, STANZA_ACCOMPANIMENT_WAIT_MS),
+    );
+    void Promise.race([Promise.all(waits), cap]).then(() => {
+      // Another song opened while waiting.
+      if (accompanimentWaitRef.current !== token) return;
+      accompanimentWaitRef.current = 0;
+      playUnifiedRef.current();
+    });
+  }, [
+    selected?.drumsEnabled,
+    drumsUserMuted,
+    stanzaDrumScheduler,
+    stanzaMetronomeReadiness,
+    playUnified,
+    playUnifiedRef,
+  ]);
 
   const analysisAudioContextRef = useRef<AudioContext | null>(null);
   const getAnalysisAudioContext = useCallback((): AudioContext | null => {
@@ -2779,7 +2837,7 @@ export default function StanzaWorkspace() {
                         audioRef={localAudioRef}
                         knownHorizonSecRef={knownHorizonSecRef}
                         setPlayback={setPlayback}
-                        onRequestPlay={playUnified}
+                        onRequestPlay={playWhenAccompanimentReady}
                         onRequestPause={pauseUnified}
                         onMainPlay={() => {
                           snapStemsToMainAndPlay();
@@ -2828,7 +2886,7 @@ export default function StanzaWorkspace() {
                   loopMode={loopMode}
                   onLoopModeChange={onLoopModeChange}
                   isPlaying={playback.isPlaying}
-                  onPlay={playUnified}
+                  onPlay={playWhenAccompanimentReady}
                   onPause={pauseUnified}
                   onSeek={userSeekUnified}
                   onSelectSegments={handleSelectSegments}
@@ -2940,7 +2998,7 @@ export default function StanzaWorkspace() {
                         onAnalysisModalOpenChange={handleBeatAnalysisModalOpenChange}
                         onTapMetronomePreviewChange={handleTapMetronomePreviewChange}
                         onTapMetronomeTapActiveChange={handleTapMetronomeTapActiveChange}
-                        onRequestPlay={playUnified}
+                        onRequestPlay={playWhenAccompanimentReady}
                         onRequestPause={pauseUnified}
                         onRequestSeek={(t) => {
                           void userSeekUnified(t, { flushPlaybackState: true });

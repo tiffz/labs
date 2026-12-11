@@ -78,12 +78,27 @@ const BEATS = [0, 1, 2, 3];
 const TOLERANCE_SEC = 0.03;
 /** The metronome drops a click more than this late, and plays one less late at "now". */
 const LATE_BUDGET_SEC = 0.05;
+/**
+ * Beat 1 alone gets the late budget. Playback starts on it, and the media clock is already 23-31 ms
+ * past it by the time either layer first runs (measured), so both play it at "now". That is as
+ * close as the media clock lets anything land; a missing beat 1 is still 500 ms out.
+ */
+const toleranceFor = (beat: number) => (beat === 0 ? LATE_BUDGET_SEC : TOLERANCE_SEC);
+/**
+ * How late every drum and click sample arrives, as on a cold first load. Long enough that Play is
+ * always pressed before they decode: Stanza must wait for them, or beat 1 is lost.
+ */
+const SAMPLE_DELAY_MS = 400;
 
 test.describe('Stanza metronome and drums', () => {
   test('drums and clicks land on the calibrated beat grid from beat 1', async ({
     page,
   }) => {
     await installAudioProbe(page);
+    await page.route(/\/(dum|tak|ka|slap2)\.wav|\/click\.mp3/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, SAMPLE_DELAY_MS));
+      await route.fallback();
+    });
     await page.goto('/stanza/');
     await page.waitForFunction(
       () => (window as Window & { __stanzaE2e?: unknown }).__stanzaE2e != null
@@ -124,14 +139,15 @@ test.describe('Stanza metronome and drums', () => {
     const describe = (times: number[]) =>
       times.map((t) => t.toFixed(3)).join(', ');
 
-    // Drums: every beat, from the first.
+    // Drums: every beat, from the first. Samples arrive after Play, so this needs Play to wait for
+    // them, and the first tick to reach back for the beat the media clock has just passed.
     const drums = onGrid('dum.wav');
     expect(drums, `dum.wav at ${describe(drums)}`).toHaveLength(BEATS.length);
     drums.forEach((t, i) => {
       expect(
         Math.abs(t - BEATS[i] * BEAT_SEC),
         `dum.wav at ${describe(drums)}`
-      ).toBeLessThan(TOLERANCE_SEC);
+      ).toBeLessThan(toleranceFor(BEATS[i]));
     });
 
     // Clicks: every beat, from the first. Beat 1 used to lose a race with the click sample's
@@ -144,7 +160,7 @@ test.describe('Stanza metronome and drums', () => {
       expect(
         Math.abs(t - BEATS[i] * BEAT_SEC),
         `click.mp3 at ${describe(clicks)}`
-      ).toBeLessThan(TOLERANCE_SEC);
+      ).toBeLessThan(toleranceFor(BEATS[i]));
     });
   });
 });

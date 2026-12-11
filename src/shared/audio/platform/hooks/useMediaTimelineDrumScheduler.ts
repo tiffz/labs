@@ -28,6 +28,17 @@ const BACKGROUND_LOOK_AHEAD_SEC = 4.0;
 const BACKGROUND_TICK_INTERVAL_MS = 500;
 
 /**
+ * How far the first tick of a playback reaches back for a beat the playhead has just passed.
+ *
+ * Playback often starts on a beat, and the media clock is already past it by the first tick:
+ * measured in Stanza, `currentTime` reads 23-31 ms one millisecond after the `playing` event. A
+ * window starting exactly at the playhead skipped beat 1 every time. Matches the metronome's late
+ * budget. At most one hit per sound plays late, so it cannot become the backlog burst
+ * `lateNoteGate.ts` exists to prevent.
+ */
+const FIRST_TICK_REACH_BACK_SEC = 0.05;
+
+/**
  * DrumScheduler for media-slaved hosts (Stanza). Invokes DrumAccompaniment callback with
  * beat windows derived from media timeline + look-ahead.
  *
@@ -41,6 +52,13 @@ export type MediaTimelineDrumScheduler = DrumScheduler & {
   syncPlayback(): void;
   /** Release the AudioContext and decoded samples. MUST be called on unmount. */
   destroy(): void;
+  /** True once every sample is decoded, so a play can start at once. */
+  isReady(): boolean;
+  /**
+   * Start decoding every sample (once) and resolve when done. Beats the playhead has passed by
+   * then are skipped, so a host should wait for this before starting the media clock.
+   */
+  whenReady(): Promise<void>;
 };
 
 export function createMediaTimelineDrumScheduler(
@@ -53,6 +71,7 @@ export function createMediaTimelineDrumScheduler(
   let scheduledUpToBeat = -1;
   /** Resolves once every sample is decoded, so the tick never awaits a load. */
   let assetsReady: Promise<void> | null = null;
+  let assetsDecoded = false;
 
   const clock = () =>
     new MediaTimelineClock({
@@ -76,6 +95,7 @@ export function createMediaTimelineDrumScheduler(
       // One batch, not one call per sound. `loadSound` used to ignore its arguments and reload the
       // whole set, so N sounds meant N x N decodes.
       await player.underlying.loadAdditionalSounds({ ...DRUM_SAMPLE_URLS });
+      assetsDecoded = true;
     }).then(() => undefined);
     return assetsReady;
   };
@@ -113,7 +133,8 @@ export function createMediaTimelineDrumScheduler(
       // `now` and fires on the same sample — a loud blast plus hundreds of tracked sources.
       if (scheduledUpToBeat >= 0 && scheduledUpToBeat < currentBeat) scheduledUpToBeat = currentBeat;
 
-      const startBeat = scheduledUpToBeat < 0 ? currentBeat : scheduledUpToBeat;
+      const startBeat =
+        scheduledUpToBeat < 0 ? currentBeat - FIRST_TICK_REACH_BACK_SEC / period : scheduledUpToBeat;
       const endBeat = currentBeat + lookAhead;
       if (endBeat <= startBeat) return;
 
@@ -165,6 +186,8 @@ export function createMediaTimelineDrumScheduler(
       stopDriver();
       player.destroy();
     },
+    isReady: () => assetsDecoded,
+    whenReady: () => warmAssets(),
     loadSound: async () => {
       // Every sample is warmed as one batch; per-sound calls are a no-op beyond that.
       await warmAssets();
