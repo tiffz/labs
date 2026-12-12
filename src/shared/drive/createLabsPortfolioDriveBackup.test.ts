@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createLabsPortfolioDriveBackup,
   LabsDriveProgressUnreadableError,
@@ -10,7 +10,9 @@ import {
   LABS_DRIVE_AUTO_SYNC_BACKOFF_MAX_MS,
   labsDriveAutoSyncBackoffMs,
 } from './labsDrivePortfolioBackupConstants';
+import { DriveHttpError } from './driveFetchErrors';
 import { LabsDriveAutoPushBlockedError } from './labsDriveSyncGuard';
+import { LabsDriveRemoteNeedsReviewError } from './labsDriveWriteBaseline';
 import type { LabsPortfolioDriveBackupConfig } from './labsPortfolioDriveBackupTypes';
 
 // Stub the Drive I/O primitives so the write path is observable without OAuth/network.
@@ -24,7 +26,14 @@ const layoutMocks = vi.hoisted(() => ({
   readLabsDriveProgressJson: vi.fn(async () =>
     JSON.stringify({ exportedAt: '2026-01-01T00:00:00.000Z', items: ['cloud'] }),
   ),
-  writeLabsDriveProgressJson: vi.fn(async () => {}),
+  writeLabsDriveProgressJson: vi.fn<
+    (
+      token: string,
+      fileId: string,
+      body: string,
+      ifMatch: string | undefined,
+    ) => Promise<{ etag: string; modifiedTime: string }>
+  >(async () => ({ etag: 'etag-1', modifiedTime: 't-1' })),
 }));
 
 vi.mock('./labsDrivePortfolioLayout', () => layoutMocks);
@@ -232,5 +241,212 @@ describe('flushDriveWrite auto-push choke point (red-team #9/#10/#11/#18)', () =
       await result.current.flushDriveWrite();
     });
     expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('flushDriveWrite writes only over the Drive version this device merged (red-team #10)', () => {
+  type CloudVersion = { modifiedTime: string; etag: string; items: string[] };
+
+  /** Drive as the tests see it: one head version, which another device can replace. */
+  function fakeCloud(initial: CloudVersion) {
+    let head = initial;
+    let saves = 0;
+    // Earlier tests in this file write too; count only this test's calls.
+    layoutMocks.writeLabsDriveProgressJson.mockClear();
+    layoutMocks.readLabsDriveProgressJson.mockClear();
+    layoutMocks.getLabsDriveProgressFileMeta.mockImplementation(async () => ({
+      etag: head.etag,
+      modifiedTime: head.modifiedTime,
+    }));
+    layoutMocks.readLabsDriveProgressJson.mockImplementation(async () =>
+      JSON.stringify({ exportedAt: '2026-01-01T00:00:00.000Z', items: head.items }),
+    );
+    layoutMocks.writeLabsDriveProgressJson.mockImplementation(async (_t, _f, body) => {
+      saves += 1;
+      head = {
+        modifiedTime: `t-saved-${saves}`,
+        etag: `etag-saved-${saves}`,
+        items: (JSON.parse(body) as FlushEnvelope).items,
+      };
+      return { etag: head.etag, modifiedTime: head.modifiedTime };
+    });
+    return {
+      /** Another device saves. */
+      replace(next: CloudVersion) {
+        head = next;
+      },
+      headItems: () => head.items,
+    };
+  }
+
+  /** A pull that finds 'needs-choice' on Drive raises the conflict dialog instead of merging. */
+  function makeConflictingFlushConfig() {
+    const config = makeFlushConfig();
+    config.analyzeConflict = ({ remoteEnvelope }) => ({
+      localOnly: [],
+      remoteOnly: [],
+      autoResolved: [],
+      needsReview: remoteEnvelope.items.includes('needs-choice')
+        ? [{ id: 'row', label: 'Row', kind: 'item' }]
+        : [],
+    });
+    return config;
+  }
+
+  afterEach(() => {
+    layoutMocks.writeLabsDriveProgressJson.mockReset();
+    layoutMocks.readLabsDriveProgressJson.mockReset();
+    layoutMocks.getLabsDriveProgressFileMeta.mockReset();
+  });
+
+  it('pulls and merges what another device saved before writing over it', async () => {
+    const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+    const config = makeFlushConfig();
+    let local: FlushPayload = { items: ['local'] };
+    config.readLocalPayload = async () => local;
+    const useBackup = createLabsPortfolioDriveBackup(config);
+    const merged: FlushPayload[] = [];
+    const { result } = renderHook(() =>
+      useBackup({
+        onMergePayload: async (p) => {
+          merged.push(p);
+          local = p;
+        },
+      }),
+    );
+
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+    cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['cloud', 'from-phone'] });
+    await act(async () => {
+      await result.current.flushDriveWrite();
+    });
+
+    // The phone's save merged into local before this device wrote.
+    expect(merged.map((p) => p.items)).toEqual([
+      ['local', 'cloud'],
+      ['local', 'cloud', 'from-phone'],
+    ]);
+    expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(1);
+    expect(cloud.headItems()).toEqual(['local', 'cloud', 'from-phone']);
+  });
+
+  it('refuses to write when the pull that should merge another device stops for a conflict', async () => {
+    const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+    const useBackup = createLabsPortfolioDriveBackup(makeConflictingFlushConfig());
+    const { result } = renderHook(() => useBackup({ onMergePayload: async () => {} }));
+
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+    cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['cloud', 'needs-choice'] });
+    await act(async () => {
+      await expect(result.current.flushDriveWrite()).rejects.toBeInstanceOf(
+        LabsDriveRemoteNeedsReviewError,
+      );
+    });
+
+    expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+    expect(result.current.conflict).not.toBeNull();
+  });
+
+  it('refuses to retry over a conflict when Drive rejects the write as stale (412)', async () => {
+    const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+    const useBackup = createLabsPortfolioDriveBackup(makeConflictingFlushConfig());
+    const { result } = renderHook(() => useBackup({ onMergePayload: async () => {} }));
+
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+    // The phone saves between this device's version check and its write, so If-Match fails.
+    layoutMocks.writeLabsDriveProgressJson.mockImplementationOnce(async () => {
+      cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['cloud', 'needs-choice'] });
+      throw new DriveHttpError('Precondition failed', 412);
+    });
+    await act(async () => {
+      await expect(result.current.flushDriveWrite()).rejects.toBeInstanceOf(
+        LabsDriveRemoteNeedsReviewError,
+      );
+    });
+
+    // Only the rejected attempt: the phone's version, and the row waiting for a choice, survive.
+    expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(1);
+    expect(cloud.headItems()).toEqual(['cloud', 'needs-choice']);
+    expect(result.current.conflict).not.toBeNull();
+  });
+
+  it('writes straight away after its own save, without pulling again', async () => {
+    fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+    const useBackup = createLabsPortfolioDriveBackup(makeFlushConfig());
+    const { result } = renderHook(() => useBackup({ onMergePayload: async () => {} }));
+
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+    await act(async () => {
+      await result.current.flushDriveWrite();
+      await result.current.flushDriveWrite();
+    });
+
+    expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(2);
+    expect(layoutMocks.readLabsDriveProgressJson).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the version the conflict dialog showed once the user resolves it', async () => {
+    fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['needs-choice'] });
+    const useBackup = createLabsPortfolioDriveBackup(makeConflictingFlushConfig());
+    const { result } = renderHook(() => useBackup({ onMergePayload: async () => {} }));
+
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+    expect(result.current.conflict).not.toBeNull();
+    await act(async () => {
+      await result.current.resolveConflictWithChoices(new Map());
+    });
+
+    expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(1);
+    expect(layoutMocks.readLabsDriveProgressJson).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not write over a newer conflict that a pull found while the user was resolving the old one', async () => {
+    const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['needs-choice'] });
+    const useBackup = createLabsPortfolioDriveBackup(makeConflictingFlushConfig());
+    let release: () => void = () => {};
+    const applying = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let holdMerge = false;
+    const { result } = renderHook(() =>
+      useBackup({
+        onMergePayload: async () => {
+          if (holdMerge) await applying;
+        },
+      }),
+    );
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+
+    // The user applies their choices for the version the dialog shows...
+    holdMerge = true;
+    let resolving: Promise<void> = Promise.resolve();
+    await act(async () => {
+      resolving = result.current.resolveConflictWithChoices(new Map());
+    });
+    // ...while the phone saves again and an auto-pull finds that version still needs a choice.
+    cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['needs-choice', 'from-phone'] });
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+    holdMerge = false;
+    await act(async () => {
+      release();
+      await resolving;
+    });
+
+    expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+    expect(cloud.headItems()).toEqual(['needs-choice', 'from-phone']);
   });
 });
