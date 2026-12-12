@@ -2,6 +2,7 @@ import type { TimeSignature } from '../../shared/rhythm/types';
 import {
   usePlatformMediaMetronome,
   primePlatformMetronomeAudio,
+  type PlatformMediaMetronomeReadiness,
   type UsePlatformMediaMetronomeOptions,
 } from '../../shared/audio/platform/hooks/usePlatformMediaMetronome';
 import {
@@ -32,7 +33,9 @@ export interface UseStanzaMetronomeSyncOptions {
  * Stanza media-slaved metronome — delegates to shared platform scheduler.
  * @deprecated Import usePlatformMediaMetronome directly for new code.
  */
-export function useStanzaMetronomeSync(opts: UseStanzaMetronomeSyncOptions): void {
+export function useStanzaMetronomeSync(
+  opts: UseStanzaMetronomeSyncOptions,
+): PlatformMediaMetronomeReadiness {
   const timeSignature = useMemo(
     () => opts.timeSignature ?? { numerator: 4, denominator: 4 },
     [opts.timeSignature],
@@ -58,5 +61,5 @@ export function useStanzaMetronomeSync(opts: UseStanzaMetronomeSyncOptions): voi
     muted: opts.muted,
   };
 
-  usePlatformMediaMetronome(platformOpts);
+  return usePlatformMediaMetronome(platformOpts);
 }

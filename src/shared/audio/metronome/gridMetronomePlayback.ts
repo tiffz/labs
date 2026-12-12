@@ -145,6 +145,15 @@ export class GridMetronomeScheduler {
    * context). Call it before playback starts: a first poll that has to load them first loses the
    * race with beat 1, which then plays late or not at all.
    */
+  /** True once every sample `prefs` needs is decoded, so playback can start at once. */
+  isWarm(prefs: GridMetronomePlaybackPrefs): boolean {
+    return (
+      this.clickSample !== null &&
+      (!prefs.sourceEnabled.voice || this.voiceLoaded) &&
+      (!prefs.sourceEnabled.drum || this.drumSamples.size > 0)
+    );
+  }
+
   async warm(ctx: AudioContext, prefs: GridMetronomePlaybackPrefs): Promise<void> {
     if (prefs.sourceEnabled.voice && !this.voiceLoaded) {
       await this.voicePack.load(ctx);
