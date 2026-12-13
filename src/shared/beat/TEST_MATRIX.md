@@ -11,6 +11,7 @@ Regression fixtures for `src/shared/beat/**` tempo and analysis code. Extend thi
 | Sparse onsets (< few seconds)                 | null / low confidence                       | Garbage BPM                                   | `ioiTempoHint.test.ts`             |
 | 8–15s drum loop at 120 BPM (synthetic)        | 120                                         | ~60 (half-time) on short Stanza slices        | `shortClipBpm.integration.test.ts` |
 | Estimators disagree by octave                 | Normalized weighted consensus + IOI quarter | Locked half or double tempo                   | `tempoEnsemble` + benchmark        |
+| Real 281s pop track, tracker ticks (timings)  | 89.82 (fit to 0.01), phase ±10 ms           | 89 or 90: click drifts ~0.8 beats a minute    | `beatGridFit.test.ts`              |
 
 ## Commands
 

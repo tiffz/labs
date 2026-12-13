@@ -5123,6 +5123,47 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-beat-beatgridfit-ts-fitsteadybeatgrid",
+    "name": "fitSteadyBeatGrid",
+    "path": "src/shared/beat/beatGridFit.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Fit one constant-tempo grid to a beat tracker's ticks. A metronome is a straight line through time: `t = phase + k * period`. The line that best matches the music is the least-squares fit through the tracker's own beat ticks, so its slope is the tempo and its intercept is the phase. Both come from hundreds of beats instead of the first few, which is what makes them precise enough to hold for a whole song. Why this exists: tempo was read to the nearest BPM (or snapped to one). On a 281s track at 89.82 BPM, reading 89 drifts the click by 0.8 beats a minute — the tempo \"sounds right\" and no Beat 1 offset lines up, because no single offset can fit a grid at the wrong tempo. Returns `null` when the ticks do not describe a steady tempo (live rubato, tempo changes, a tracker that lost the beat). Callers then keep their own estimate; a bad fit must not pass as a precise one.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-beat-beatgridfit-ts-nearestfittedbeat",
+    "name": "nearestFittedBeat",
+    "path": "src/shared/beat/beatGridFit.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Grid beat nearest `t` on a fitted grid.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-beat-beatgridfit-ts-steadybeatgridfit",
+    "name": "SteadyBeatGridFit",
+    "path": "src/shared/beat/beatGridFit.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Fit one constant-tempo grid to a beat tracker's ticks. A metronome is a straight line through time: `t = phase + k * period`. The line that best matches the music is the least-squares fit through the tracker's own beat ticks, so its slope is the tempo and its intercept is the phase. Both come from hundreds of beats instead of the first few, which is what makes them precise enough to hold for a whole song. Why this exists: tempo was read to the nearest BPM (or snapped to one). On a 281s track at 89.82 BPM, reading 89 drifts the click by 0.8 beats a minute — the tempo \"sounds right\" and no Beat 1 offset lines up, because no single offset can fit a grid at the wrong tempo. Returns `null` when the ticks do not describe a steady tempo (live rubato, tempo changes, a tracker that lost the beat). Callers then keep their own estimate; a bad fit must not pass as a precise one.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
     "id": "src-shared-beat-beatrefinement-ts-mergebeatgrids",
     "name": "mergeBeatGrids",
     "path": "src/shared/beat/beatRefinement.ts",
@@ -18247,6 +18288,90 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "shared-core",
     "description": "Shared IndexedDB undo ring for portfolio Drive sync snapshots. Quota: envelopes can exceed localStorage (~5MB). Clear site data still wipes this DB — Drive revision pins + Recover UI remain the recovery path after a full site wipe.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivebaselineat",
+    "name": "labsDriveBaselineAt",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The baseline at a version this device wrote or a conflict dialog showed. An unknown time gives `null`, so the next write pulls first instead of switching the check off.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdriveremotechangederror",
+    "name": "LabsDriveRemoteChangedError",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Drive moved past this device's baseline. Internal signal: the write path pulls, merges and retries once, so callers only see it if that retry is refused too.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdriveremotemovedsincebaseline",
+    "name": "labsDriveRemoteMovedSinceBaseline",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True when the copy on Drive is not the version in `baseline`. When either side has no `modifiedTime` the answer is unknown. That returns false so the write proceeds under the fresh-etag `If-Match`, the behaviour before this check existed; failing closed would refuse every write forever, because a pull cannot supply the value.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdriveremoteneedsreviewerror",
+    "name": "LabsDriveRemoteNeedsReviewError",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Drive moved, and the pull that should have merged it stopped for a conflict instead. Writing now would overwrite the rows waiting for a choice, so the write is refused.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivewritebaseline",
+    "name": "LabsDriveWriteBaseline",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The version this device's local state includes. `null` means no pull, write or resolved conflict this session has established one, so the next write must pull first.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-runlabsdrivewritewithreconcile",
+    "name": "runLabsDriveWriteWithReconcile",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Run `writeOnce`; when Drive moved first (stale baseline or a 412), pull and merge, then write once more. If the pull stopped for a conflict, refuse instead of writing over it. `reconcile` resolves true only when it merged Drive into local and advanced the baseline.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",

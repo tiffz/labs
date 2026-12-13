@@ -101,7 +101,17 @@ import {
 } from '../drive/stanzaDriveUndoSnapshots';
 import { countSongsThatWouldGainMarkersFromSnapshot } from '../drive/stanzaDriveMarkerSummary';
 import { planStanzaMergePersist } from '../drive/stanzaMergePersistPlan';
-import { labsDriveAutoPushAllowed } from '../../shared/drive/labsDriveSyncGuard';
+import {
+  assertLabsDriveWriteAllowed,
+  labsDriveAutoPushAllowed,
+} from '../../shared/drive/labsDriveSyncGuard';
+import {
+  LabsDriveRemoteChangedError,
+  labsDriveBaselineAt,
+  labsDriveRemoteMovedSinceBaseline,
+  runLabsDriveWriteWithReconcile,
+  type LabsDriveWriteBaseline,
+} from '../../shared/drive/labsDriveWriteBaseline';
 import {
   formatLabsDriveSyncError,
   LABS_DRIVE_SYNC_PAUSED_IDLE_MESSAGE,
@@ -328,6 +338,8 @@ export function useStanzaDriveBackup() {
    * delete rows that appeared in between (see `persistMergedSongs`).
    */
   const lastMergeBasisRef = useRef<readonly StanzaSong[] | null>(null);
+  /** The Drive version local state includes; a write over any other version pulls first. */
+  const writeBaselineRef = useRef<LabsDriveWriteBaseline>(null);
   const [syncPaused, setSyncPaused] = useState(false);
 
   const allowAutoPush = useCallback(
@@ -372,17 +384,33 @@ export function useStanzaDriveBackup() {
     };
   }, [identity?.email]);
 
-  const flushDriveWrite = useCallback(async (opts?: { silent?: boolean }) =>
-    withLabsDriveSyncLock(LABS_DRIVE_APP_FOLDER_STANZA, async () => {
+  const flushDriveWrite = useCallback(async (opts?: { silent?: boolean }) => {
+    // Same choke point as the portfolio factory: no write before this session has pulled,
+    // so a fresh device cannot push its empty library over Drive (ADR 0020). Stanza has
+    // no confirmed-replace path, so there is no token to pass.
+    assertLabsDriveWriteAllowed({
+      appFolderName: LABS_DRIVE_APP_FOLDER_STANZA,
+      autoPushAllowed: allowAutoPush(),
+      intentionalReplace: false,
+    });
+    return withLabsDriveSyncLock(LABS_DRIVE_APP_FOLDER_STANZA, async () => {
     const token = await ensureLabsGoogleAccessTokenForDrive({ interactive: !opts?.silent });
     const refs = await ensureLabsDrivePortfolioProgressLayout(token, LABS_DRIVE_APP_FOLDER_STANZA);
     const writeOnce = async () => {
       await syncStanzaLibraryMainMediaToDrive(token, refs.appFolderId);
       await syncStanzaLibraryStemsToDrive(token, refs.appFolderId);
       const metaBefore = await getLabsDriveProgressFileMeta(token, refs.progressFileId);
+      // Write only over the version local already includes (red-team #10).
+      if (labsDriveRemoteMovedSinceBaseline(writeBaselineRef.current, metaBefore)) {
+        throw new LabsDriveRemoteChangedError(LABS_DRIVE_APP_FOLDER_STANZA);
+      }
       const envelope = await buildStanzaDriveEnvelope();
       const body = serializeStanzaDriveEnvelope(envelope);
-      await writeLabsDriveProgressJson(token, refs.progressFileId, body, metaBefore.etag);
+      // If-Match pins the write to the version just checked.
+      const written = await writeLabsDriveProgressJson(token, refs.progressFileId, body, metaBefore.etag);
+      // The PATCH response names the version this device wrote; a later metadata read
+      // could already be another device's save.
+      writeBaselineRef.current = labsDriveBaselineAt(written.modifiedTime);
       const encoreRootId = await resolveEncoreAppFolderId(token);
       if (encoreRootId) {
         const rows = await stanzaDb.songs.toArray();
@@ -403,17 +431,17 @@ export function useStanzaDriveBackup() {
         setMessage('Saved to Drive.');
       }
     };
-    try {
-      await writeOnce();
-    } catch (e) {
-      if (e instanceof DriveHttpError && e.status === 412) {
-        await pullFromDriveAndMergeRef.current({ silent: true });
-        await writeOnce();
-        return;
-      }
-      throw e;
-    }
-    }), []);
+    await runLabsDriveWriteWithReconcile({
+      appFolderName: LABS_DRIVE_APP_FOLDER_STANZA,
+      writeOnce,
+      reconcile: async () => {
+        const pulled = await pullFromDriveAndMergeRef.current({ silent: true });
+        // The pull returns `{ conflictPrompt }` when it stopped for a choice instead of merging.
+        return !(pulled && typeof pulled === 'object' && 'conflictPrompt' in pulled);
+      },
+    });
+    });
+  }, [allowAutoPush]);
 
   /**
    * Pull the remote envelope and merge it into the local library, non-destructively. Used by:
@@ -477,7 +505,11 @@ export function useStanzaDriveBackup() {
         lastAutoPullAt: Date.now(),
       });
       setSyncMetaTick((n) => n + 1);
+      // `meta` was read before the content, so if Drive moved in between, this baseline is
+      // older than what merged and the next write pulls again. Never the reverse.
+      const pulledBaseline: LabsDriveWriteBaseline = { modifiedTime: meta.modifiedTime };
       if (!remoteEnvelope) {
+        writeBaselineRef.current = pulledBaseline;
         markPullSucceeded();
         if (!opts?.silent) setMessage('No Stanza backup on Drive yet.');
         return { added: 0, updatedFromRemote: 0, keptLocal: 0, collapsedDupes: 0 };
@@ -488,6 +520,7 @@ export function useStanzaDriveBackup() {
         accessToken: token,
         hydrateInteractive: !opts?.silent,
       });
+      writeBaselineRef.current = pulledBaseline;
       markPullSucceeded();
       setSyncMetaTick((n) => n + 1);
       if (!opts?.silent) {
@@ -595,6 +628,10 @@ export function useStanzaDriveBackup() {
             lastBackupExportedAt: conflict.remoteEnvelope.exportedAt,
             lastAutoPullAt: Date.now(),
           });
+          // Local now includes the version this dialog showed, and only that one: a pull
+          // during the resolve may have found a newer conflict. If Drive moved since, the
+          // flush below pulls first.
+          writeBaselineRef.current = labsDriveBaselineAt(conflict.driveModifiedTime);
           markPullSucceeded();
           setLatestRemoteEnvelope(conflict.remoteEnvelope);
           setMessage(`${formatMergeUserMessage(report, 'Merged library (')}, then saved to Drive.`);

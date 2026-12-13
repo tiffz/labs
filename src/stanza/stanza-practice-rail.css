@@ -963,6 +963,15 @@
   --bpm-stepper-min-width: 4.25rem;
 }
 
+/* Room for a hundredths tempo ("89.82"); a whole BPM drifts out of phase over a song. */
+.stanza-app
+  .stanza-metronome-rail
+  .stanza-bpm-rail-input
+  .shared-bpm-shell
+  .shared-bpm-stepper {
+  --bpm-stepper-min-width: 5.5rem;
+}
+
 .stanza-app .stanza-metronome-rail .stanza-bpm-rail-input .shared-bpm-value {
   --bpm-value-text-align: left;
   padding-inline: 0.55rem 0.45rem;

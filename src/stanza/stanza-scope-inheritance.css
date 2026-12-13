@@ -56,7 +56,8 @@
 
 .stanza-scope-inheritance__song {
   flex: 0 1 auto;
-  max-width: 46%;
+  /* "Whole song" is short and fixed; section names can ellipsize instead. */
+  max-width: 60%;
 }
 
 .stanza-scope-inheritance__section {

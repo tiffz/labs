@@ -36,6 +36,9 @@ export function useScalesDriveBackup({
 
   const backup = useScalesPortfolioDriveBackup({
     onMergePayload: async (merged) => {
+      // A write that follows a reconciling pull reads the holder before React re-renders,
+      // so set it now or the write sends the progress from before the merge.
+      setScalesPortfolioDriveProgress(merged);
       onMergeProgress(merged);
     },
     shouldDeferAutoPull,

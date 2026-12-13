@@ -44,4 +44,10 @@ describe('calibrationFromBeatAnalysis', () => {
     expect(cal.firstBeatOffsetSec).toBeCloseTo(-27.4);
     expect(cal.anchorMediaTime).toBeCloseTo(2.6);
   });
+
+  it('keeps tempo to a hundredth of a BPM — a whole-BPM tempo drifts out of phase over a song', () => {
+    // 89.82 rounded to 89 drifts 0.8 beats a minute; to 90, 0.85 beats over a 4:41 track.
+    const cal = calibrationFromBeatAnalysis(mockBeat({ bpm: 89.8194, beats: [1.345] }), 0);
+    expect(cal.bpm).toBe(89.82);
+  });
 });

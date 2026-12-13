@@ -1,3 +1,4 @@
+import { roundStanzaBpm } from './stanzaMetronome';
 import type { StanzaSegmentMetronomeCalibration, StanzaSong } from '../db/stanzaDb';
 import { STANZA_DRUMS_DEFAULT_PATTERN } from '../components/stanzaWorkspace/stanzaPracticeRailConstants';
 
@@ -10,8 +11,9 @@ function stanzaScopeBpmIsValid(bpm: number | undefined): bpm is number {
   return bpm != null && bpm > 40 && bpm < 360;
 }
 
+/** Same precision as the BPM field, so the chip never disagrees with the number beside it. */
 function roundScopeBpm(bpm: number): number {
-  return Math.round(bpm);
+  return roundStanzaBpm(bpm);
 }
 
 export function resolveStanzaScopeBreadcrumbBpms(opts: {
