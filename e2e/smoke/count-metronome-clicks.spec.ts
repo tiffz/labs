@@ -44,7 +44,11 @@ async function installProbes(page: Page): Promise<void> {
     const originalArrayBuffer = Response.prototype.arrayBuffer;
     Response.prototype.arrayBuffer = async function (this: Response) {
       const bytes = await originalArrayBuffer.call(this);
-      bytesSource.set(bytes, this.url.split('?')[0].split('/').pop() ?? '');
+      // A production build serves /assets/<name>-<8-char hash>.<ext> (vite.config.ts
+      // assetFileNames); name the sample by its source file in either build.
+      const path = this.url.split('?')[0].replace(/^[a-z]+:\/\/[^/]+/, '');
+      const file = path.split('/').pop() ?? '';
+      bytesSource.set(bytes, /^\/assets\/[^/]+$/.test(path) ? file.replace(/-[\w-]{8}(\.\w+)$/, '$1') : file);
       return bytes;
     };
     const originalDecode = BaseAudioContext.prototype.decodeAudioData;

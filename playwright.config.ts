@@ -187,7 +187,9 @@ export default defineConfig({
       ? `vite preview --host 127.0.0.1 --strictPort --port=${DEV_SERVER_PORT}`
       : `vite --open=false --strictPort --port=${DEV_SERVER_PORT}`,
     url: DEV_SERVER_URL,
-    reuseExistingServer: !process.env.CI,
+    // A production-build run must start its own `vite preview`. Reusing a dev server already on
+    // the port would test the dev bundle and pass. With reuse off, a busy port fails loudly.
+    reuseExistingServer: !process.env.CI && !process.env.LABS_E2E_PREVIEW,
     stderr: 'pipe',
     stdout: 'pipe',
     timeout: 60_000,

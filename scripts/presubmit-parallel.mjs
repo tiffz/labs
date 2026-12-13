@@ -77,6 +77,7 @@ const staticChecks = [
   npmRun('knip config comments', 'check:knip-config'),
   npmRun('knip exports ratchet', 'check:knip-exports-ratchet'),
   npmRun('registry drift', 'check:registry-drift'),
+  npmRun('e2e reach', 'check:e2e-reach'),
   npmRun('lint', 'lint'),
   npmRun('knip', 'knip'),
   // One compile, not two. `typecheck` (tsconfig.app.json) is a strict subset of `typecheck:full`

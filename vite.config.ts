@@ -196,7 +196,11 @@ function labsCookieConsentVitePlugin(): Plugin {
   return {
     name: 'labs-cookie-consent-bundle',
     enforce: 'pre',
-    async buildStart() {
+    // In `config`, not `buildStart`: the dev server lists publicDir once, before `buildStart`,
+    // and only learns of a later file through the watcher. On Linux that event never came, so a
+    // fresh clone (CI) served 404 for the banner script all run: no banner, and a console error in
+    // every app (the cats e2e specs failed on it once CI ran them).
+    async config() {
       if (IS_TEST) return;
       await rebuildLabsCookieConsentBundle();
     },
