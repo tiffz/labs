@@ -1198,3 +1198,68 @@ a.stanza-library-card {
     box-shadow: 0 0 0 0 rgba(232, 72, 160, 0);
   }
 }
+
+/* Beat lane — zoomed metronome grid under the transport (StanzaBeatLane.tsx). */
+.stanza-beat-lane {
+  --stanza-beat-lane-bg: var(--stanza-tray-bg-strong);
+  --stanza-beat-lane-onset: color-mix(
+    in srgb,
+    var(--stanza-ink-muted) 55%,
+    transparent
+  );
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.stanza-beat-lane__canvas {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 56px;
+  border: 1px solid var(--stanza-paper-line-faint);
+  border-radius: calc(var(--stanza-radius-chip) + 1px);
+  cursor: grab;
+  /* The lane owns horizontal drags; let the page keep vertical scroll on touch. */
+  touch-action: pan-y;
+}
+
+.stanza-beat-lane__phase {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 56px;
+  border: 1px solid var(--stanza-paper-line-faint);
+  border-radius: calc(var(--stanza-radius-chip) + 1px);
+}
+
+.stanza-beat-lane__canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.stanza-beat-lane__canvas:focus-visible {
+  outline: none;
+  box-shadow: var(
+    --stanza-focus-ring-rose-shadow-inset,
+    inset 0 0 0 2px rgba(232, 72, 160, 0.22)
+  );
+}
+
+.stanza-beat-lane__here.MuiButton-root {
+  flex: 0 0 auto;
+  align-self: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .stanza-beat-lane {
+    flex-wrap: wrap;
+  }
+
+  .stanza-beat-lane__canvas {
+    flex-basis: 100%;
+  }
+
+  .stanza-beat-lane__here.MuiButton-root {
+    margin-left: auto;
+  }
+}

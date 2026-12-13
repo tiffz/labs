@@ -313,9 +313,12 @@ export default function StanzaSectionMetronomeRail({
     [flushPersist],
   );
 
+  // Re-send on every baseline change too. The draft follows the saved calibration (effect above),
+  // but the workspace plays the LIVE timing — so a save from elsewhere (undo, the beat lane) moved
+  // the number in the field while the click and grid stayed on the old Beat 1.
   useEffect(() => {
     pushLiveFromDraft(draftRef.current.bpm, draftRef.current.offsetSec);
-  }, [pushLiveFromDraft, segment.id, segmentStart]);
+  }, [pushLiveFromDraft, segment.id, segmentStart, baselineBpm, baselineOffsetSec]);
 
   const handleBpmChange = useCallback(
     (next: number) => {

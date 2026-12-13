@@ -70,6 +70,8 @@ export type StanzaMarkersChangeContext = {
 };
 
 export interface StanzaTimelineProps {
+  /** Zoomed beat grid (StanzaBeatLane), drawn under the section track inside the same card. */
+  beatLane?: React.ReactNode;
   duration: number;
   currentTime: number;
   markers: StanzaMarker[];
@@ -127,6 +129,7 @@ export interface StanzaTimelineProps {
 }
 
 export default function StanzaTimeline({
+  beatLane,
   duration,
   currentTime,
   transportTime,
@@ -1077,6 +1080,8 @@ export default function StanzaTimeline({
             );
           })}
         </Box>
+
+        {beatLane}
 
         {onAddMarker || selectionEditControls || showCommitSelectionToBoundaries ? (
           <Box className="stanza-playback-track-footer">

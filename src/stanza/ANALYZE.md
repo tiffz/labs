@@ -37,6 +37,22 @@ a minute: the tempo sounds right and no Beat 1 offset lines up anywhere, because
   `BpmInput fractionDigits={2}`. Do not reintroduce `Math.round(bpm)` on this path.
 - MIREX Accuracy1 (±4%) cannot see this class: 89 vs 89.82 is 0.9% and scores as correct.
 
+## Fixing Beat 1 by hand: the beat lane
+
+When detection picks the wrong Beat 1, the user fixes it in **`StanzaBeatLane`**, a strip under the
+section track that shows two bars either side of the playhead. It appears only with the metronome on.
+
+- **Drag** the grid, **arrow keys** nudge 10 ms (**Shift** = one beat), **Beat 1 here** puts a
+  downbeat on the playhead. Each gesture saves once, so one undo reverts it.
+- It edits whichever calibration made the playing grid: the section's override, else the song's.
+  Moving Beat 1 keeps the calibration's `source`, so a detected tempo stays "detected".
+- **Phase meter** (local uploads): onsets from ±16 beats folded onto one beat. In phase, the peak sits
+  on the line. One frame of a dense mix hides the beat (a third of strong onsets fall on one); the
+  fold shows it about 3× above the floor. Math: `src/stanza/utils/stanzaBeatLane.ts`.
+- The workspace plays the rail's **live** timing, not the saved one. The rail re-sends it whenever
+  the saved calibration changes, or a save from elsewhere (undo, the lane) moves the field but not
+  the click. Smoke: `e2e/smoke/stanza-beat-lane.spec.ts`.
+
 ## Related
 
 - [`README.md`](README.md) — product overview
