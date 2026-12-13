@@ -24,13 +24,20 @@ export class Transport {
   }
   
   /**
-   * Start the transport
+   * Start the transport. `leadInSec` puts beat 0 that far ahead of now. Without it the first notes
+   * are due at the instant of the call, so the first scheduler tick finds them already late: the
+   * instrument clamps them, or the track skips them once they are more than 10 ms past.
    */
-  start(tempo: number, loopDurationBeats: number, timeSignature: TimeSignature): void {
+  start(
+    tempo: number,
+    loopDurationBeats: number,
+    timeSignature: TimeSignature,
+    leadInSec = 0
+  ): void {
     this._tempo = tempo;
     this._loopDurationBeats = loopDurationBeats;
     this._timeSignature = timeSignature;
-    this.startTime = this.audioContext.currentTime;
+    this.startTime = this.audioContext.currentTime + leadInSec;
     this.playing = true;
     this.lastReportedLoop = -1;
   }
@@ -56,8 +63,7 @@ export class Transport {
   getPositionInBeats(): number {
     if (!this.playing) return 0;
     
-    const elapsed = this.audioContext.currentTime - this.startTime;
-    const beatsElapsed = elapsed * (this._tempo / 60);
+    const beatsElapsed = this.elapsedSeconds() * (this._tempo / 60);
     const position = beatsElapsed % this._loopDurationBeats;
     
     // Detect loop boundary crossing and fire callback
@@ -78,8 +84,12 @@ export class Transport {
   getTotalBeatsElapsed(): number {
     if (!this.playing) return 0;
     
-    const elapsed = this.audioContext.currentTime - this.startTime;
-    return elapsed * (this._tempo / 60);
+    return this.elapsedSeconds() * (this._tempo / 60);
+  }
+
+  /** Seconds since beat 0; zero during the lead-in, so position and loop never go negative. */
+  private elapsedSeconds(): number {
+    return Math.max(0, this.audioContext.currentTime - this.startTime);
   }
   
   /**

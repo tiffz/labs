@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ensureAudioContextRunning } from '../../../playback/audioContextLifecycle';
 import { labsPlaybackSafeCallAsync } from '../../../utils/labsPlaybackSafeCall';
 import { MediaTimelineClock } from '../clocks';
@@ -34,14 +34,23 @@ let sharedClickCtx: AudioContext | null = null;
  * Each orphan also leaked its `visibilitychange` / `statechange` listeners.
  */
 export function primePlatformMetronomeAudio(): void {
+  const ctx = sharedPlatformMetronomeContext();
+  if (ctx) void ensureAudioContextRunning(ctx);
+}
+
+/**
+ * The one shared click context, created if it does not exist yet. Outside a user gesture it starts
+ * suspended, which is enough to decode samples into; `primePlatformMetronomeAudio` resumes it on Play.
+ */
+function sharedPlatformMetronomeContext(): AudioContext | null {
   if (!sharedClickCtx || sharedClickCtx.state === 'closed') {
     const Ctor =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
+    if (!Ctor) return null;
     sharedClickCtx = new Ctor();
   }
-  void ensureAudioContextRunning(sharedClickCtx);
+  return sharedClickCtx;
 }
 
 /** Test seam — drops the shared context so a suite can assert the no-leak invariant. */
@@ -61,10 +70,20 @@ export type UsePlatformMediaMetronomeOptions = {
   muted: boolean;
 };
 
+/** Whether the click is ready to sound from the first beat, for a host to wait on before Play. */
+export type PlatformMediaMetronomeReadiness = {
+  /** True when the metronome is off, or every sample it needs is decoded. */
+  isReady: () => boolean;
+  /** Decode what the metronome needs (once) and resolve when done; at once when it is off. */
+  whenReady: () => Promise<void>;
+};
+
 /**
  * Media-slaved metronome with look-ahead click/voice scheduling on the subdivision grid.
  */
-export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions): void {
+export function usePlatformMediaMetronome(
+  opts: UsePlatformMediaMetronomeOptions,
+): PlatformMediaMetronomeReadiness {
   const {
     enabled,
     bpm,
@@ -108,6 +127,35 @@ export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions
     clockRef.current?.resyncBeatTracking();
     schedulerRef.current.reset();
   }, [enabled, isPlaying, anchorMediaTime, muted]);
+
+  /*
+   * Load the click before playback starts, as the drum layer does. Loading it in the first poll
+   * after Play raced beat 1: on a CI runner the opening click landed 99 ms late, and a slower load
+   * drops it.
+   */
+  /** Whether the metronome will sound; kept in step by the effect below, never during render. */
+  const activeRef = useRef(false);
+  const readiness = useMemo<PlatformMediaMetronomeReadiness>(
+    () => ({
+      isReady: () =>
+        !activeRef.current ||
+        schedulerRef.current.isWarm(prefsRef.current as GridMetronomePlaybackPrefs),
+      whenReady: async () => {
+        if (!activeRef.current) return;
+        const ctx = sharedPlatformMetronomeContext();
+        if (!ctx) return;
+        await labsPlaybackSafeCallAsync('metronome warm samples', () =>
+          schedulerRef.current.warm(ctx, prefsRef.current as GridMetronomePlaybackPrefs),
+        );
+      },
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    activeRef.current = enabled && audioEnabled && !muted;
+    if (activeRef.current) void readiness.whenReady();
+  }, [enabled, audioEnabled, muted, readiness]);
 
   useEffect(() => {
     if (
@@ -165,7 +213,9 @@ export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions
       });
     };
 
-    raf = window.requestAnimationFrame(tick);
+    // Poll now rather than on the next frame: the playhead sits on beat 1 when playback starts, and
+    // a slow first frame lets it pass the late gate before beat 1 is scheduled.
+    tick();
 
     // rAF pauses entirely in a hidden tab while the media element keeps playing, so without this
     // the click drops out the moment you switch tabs and the drum layer and metronome come back
@@ -181,4 +231,6 @@ export function usePlatformMediaMetronome(opts: UsePlatformMediaMetronomeOptions
       window.clearInterval(backgroundTimer);
     };
   }, [enabled, bpm, anchorMediaTime, isPlaying, audioEnabled, getMediaTime, muted]);
+
+  return readiness;
 }

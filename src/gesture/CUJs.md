@@ -30,13 +30,13 @@ UX sketch skill: [`labs-ux-journey`](../../.cursor/skills/labs-ux-journey/SKILL.
 
 Dev server, hard refresh, `?e2eSeed=1` or normal library.
 
-| Step                     | Metric                             | Budget (p95)    | Verification                                       |
-| ------------------------ | ---------------------------------- | --------------- | -------------------------------------------------- |
-| Session length → Limited | click → photo limit field enabled  | ≤ 400 ms        | `e2e/smoke/gesture-practice-interaction.spec.ts`   |
-| Session length → Endless | click → photo limit field disabled | ≤ 400 ms        | same                                               |
-| Timer preset change      | click → toggle reflects selection  | ≤ 400 ms        | same                                               |
-| Tag filter chip          | click → chip active state          | ≤ 500 ms        | manual / extend smoke                              |
-| Enter the room           | click → zen image or error         | ≤ 5 s (network) | `e2e/smoke/gesture-preview-strip.spec.ts` + manual |
+| Step                     | Metric                             | Budget (p95)    | Verification                                     |
+| ------------------------ | ---------------------------------- | --------------- | ------------------------------------------------ |
+| Session length → Limited | click → photo limit field enabled  | ≤ 400 ms        | `e2e/smoke/gesture-practice-interaction.spec.ts` |
+| Session length → Endless | click → photo limit field disabled | ≤ 400 ms        | same                                             |
+| Timer preset change      | click → toggle reflects selection  | ≤ 400 ms        | same                                             |
+| Tag filter chip          | click → chip active state          | ≤ 500 ms        | manual / extend smoke                            |
+| Enter the room           | click → zen image or error         | ≤ 5 s (network) | `e2e/smoke/gesture-zen-session.spec.ts`          |
 
 ### Known traps
 
@@ -155,7 +155,7 @@ Dev server, hard refresh, `?e2eSeed=1` or normal library.
 
 ### Automation
 
-| Type  | Artifact                                              |
-| ----- | ----------------------------------------------------- |
-| Smoke | zen session route smokes (see `e2e/routeRegistry.ts`) |
-| Unit  | `gestureSessionPhotoPipeline` tests                   |
+| Type  | Artifact                                                                                                                   |
+| ----- | -------------------------------------------------------------------------------------------------------------------------- |
+| Smoke | `e2e/smoke/gesture-zen-session.spec.ts` — each photo decodes as its own image; debrief counts; drawn count survives reload |
+| Unit  | `gestureSessionPhotoPipeline` tests                                                                                        |

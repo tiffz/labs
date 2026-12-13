@@ -162,6 +162,21 @@ describe('PreciseScheduler', () => {
       expect(tick.mock.calls.length).toBe(countAfterStop);
     });
 
+    /*
+     * Engines anchor beat 1 a few tens of ms ahead (`ctx.currentTime + 0.05`) and rely on the first
+     * tick to schedule it. Waiting for a frame first let a slow first frame (58 ms on a CI runner)
+     * pass the anchor, so the opening click was clamped late. The hidden path already ticked at once.
+     */
+    it('ticks once on start in a visible tab, before any frame', () => {
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      const tick = vi.fn();
+      vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 0);
+
+      scheduler.startLoop(tick);
+      expect(tick).toHaveBeenCalledTimes(1);
+      scheduler.stopLoop();
+    });
+
     it('stopLoop is safe to call when no loop is running', () => {
       expect(() => scheduler.stopLoop()).not.toThrow();
     });

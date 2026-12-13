@@ -51,9 +51,9 @@ export default function ZenSessionPhase({ config, onExit }: ZenSessionPhaseProps
   }, [config, drawHistory, packFiles]);
 
   const [index, setIndex] = useState(0);
-  const [photosCompleted, setPhotosCompleted] = useState(0);
-  const [photosSkipped, setPhotosSkipped] = useState(0);
-  const [totalMs, setTotalMs] = useState(0);
+  // A ref, not state: only the debrief reads it, and the last photo's count lands in the same
+  // call that ends the session, before a re-render could hand finishSession the new total.
+  const tallyRef = useRef({ photosCompleted: 0, photosSkipped: 0, totalMs: 0 });
   const loggedIndexRef = useRef<number | null>(null);
   const advancingRef = useRef(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -80,9 +80,7 @@ export default function ZenSessionPhase({ config, onExit }: ZenSessionPhaseProps
     clearGestureImagePrefetchCache();
     clearGestureSessionPhotoDisplayReady();
     onExit({
-      photosCompleted,
-      photosSkipped,
-      totalMs,
+      ...tallyRef.current,
       packIds: config.packIds,
       config: {
         durationSec: config.durationSec,
@@ -92,7 +90,7 @@ export default function ZenSessionPhase({ config, onExit }: ZenSessionPhaseProps
         maxPhotos: config.maxPhotos,
       },
     });
-  }, [config, onExit, photosCompleted, photosSkipped, totalMs]);
+  }, [config, onExit]);
 
   const logCurrentPhoto = useCallback(async (durationMs: number) => {
     if (!current || loggedIndexRef.current === index) return;
@@ -102,8 +100,8 @@ export default function ZenSessionPhase({ config, onExit }: ZenSessionPhaseProps
       packId: current.packId,
       durationMs,
     });
-    setPhotosCompleted((n) => n + 1);
-    setTotalMs((ms) => ms + durationMs);
+    tallyRef.current.photosCompleted += 1;
+    tallyRef.current.totalMs += durationMs;
   }, [current, index]);
 
   const advance = useCallback(
@@ -116,7 +114,7 @@ export default function ZenSessionPhase({ config, onExit }: ZenSessionPhaseProps
           const durationMs = Math.max(1, timer.elapsedMs);
           await logCurrentPhoto(durationMs);
         } else if (mode === 'skip' && current) {
-          setPhotosSkipped((n) => n + 1);
+          tallyRef.current.photosSkipped += 1;
         }
 
         if (index >= queue.length - 1) {

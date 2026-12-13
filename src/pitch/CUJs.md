@@ -2,13 +2,13 @@
 
 Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
-## CUJ-001: Explore pitch concepts
+## CUJ-001: Sing a note and read its pitch
 
-**Primary goal:** Load Pitch explorer and switch concept tabs.
+**Primary goal:** Turn on the mic, sing, and see the note, frequency and whether it is in tune.
 
-| Step | Action             | Performance budget (p95)                                | Verification                   |
-| ---- | ------------------ | ------------------------------------------------------- | ------------------------------ |
-| 1    | Open `/pitch/`     | Visualization region ≤ 3 s (dev hard refresh)           | `e2e/smoke/app-shells.spec.ts` |
-| 2    | Switch concept tab | Tab response ≤ `DEFAULT_INTERACTION_BUDGET_MS` (400 ms) | manual                         |
+| Step | Action                   | Performance budget (p95)                             | Verification                                                                      |
+| ---- | ------------------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1    | Open `/pitch/`           | Visualization region ≤ 3 s (dev hard refresh)        | `e2e/smoke/app-shells.spec.ts`                                                    |
+| 2    | Start listening and sing | Note, Hz and Flat / In tune / Sharp follow the voice | `e2e/smoke/pitch-detects-sung-note.spec.ts` — an oscillator stands in for the mic |
 
 **Visual states** (`e2e/routeRegistry.ts`): `pitch` — default concept, desktop + mobile.

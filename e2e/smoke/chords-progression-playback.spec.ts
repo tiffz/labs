@@ -1,0 +1,108 @@
+import { test, expect, type Page } from '../labsTest';
+
+/**
+ * CUJ-001 (src/chords/CUJs.md): generate a progression and hear it. The load smoke proves the page
+ * boots; this asserts the chords the staff names are the chords the speaker plays, in order, on the
+ * bar line.
+ *
+ * The default sound is the piano synth, which starts one sine oscillator per harmonic (1x..6x) for
+ * every note, fundamental first, plus a slow tremolo LFO on long notes. So the fundamentals are the
+ * oscillators that are not an integer multiple of the one before them at the same instant.
+ */
+
+interface OscillatorStart {
+  when: number;
+  hz: number;
+}
+
+declare global {
+  interface Window {
+    __chordsOscillators?: OscillatorStart[];
+  }
+}
+
+async function installOscillatorProbe(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.__chordsOscillators = [];
+    const originalStart = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, when?: number) {
+      window.__chordsOscillators!.push({
+        when: Math.max(when ?? 0, this.context.currentTime),
+        hz: this.frequency.value,
+      });
+      return originalStart.call(this, when);
+    };
+  });
+}
+
+const TEMPO = 120;
+const BAR_SEC = (60 / TEMPO) * 4;
+/** I–V–vi–IV in D. Pitch classes from C = 0; the root is the first. */
+const EXPECTED = [
+  { symbol: 'D', pitchClasses: [2, 6, 9] },
+  { symbol: 'A', pitchClasses: [9, 1, 4] },
+  { symbol: 'Bm', pitchClasses: [11, 2, 6] },
+  { symbol: 'G', pitchClasses: [7, 11, 2] },
+];
+const PIANO_HARMONICS = 6;
+const LFO_MAX_HZ = 20;
+
+const midiOf = (hz: number): number => Math.round(69 + 12 * Math.log2(hz / 440));
+
+/** One chord per attack time: the MIDI notes whose fundamental started then. */
+function chordsFrom(starts: OscillatorStart[]): { when: number; notes: number[] }[] {
+  const tones = starts.filter((s) => s.hz > LFO_MAX_HZ);
+  const chords: { when: number; notes: number[] }[] = [];
+  for (let i = 0; i < tones.length; i += PIANO_HARMONICS) {
+    const fundamental = tones[i];
+    const last = chords[chords.length - 1];
+    if (last && Math.abs(last.when - fundamental.when) < 0.001) last.notes.push(midiOf(fundamental.hz));
+    else chords.push({ when: fundamental.when, notes: [midiOf(fundamental.hz)] });
+  }
+  return chords;
+}
+
+test.describe('Chord progression playback', () => {
+  test('plays the chords the staff names, one per bar, root in the bass', async ({ page }) => {
+    await installOscillatorProbe(page);
+    const params = new URLSearchParams({
+      progression: 'I–V–vi–IV',
+      key: 'D',
+      tempo: String(TEMPO),
+      time: '4/4',
+      styling: 'simple',
+      measuresPerChord: '1',
+    });
+    await page.goto(`/chords/?${params}`);
+
+    // The staff names the progression, in order.
+    const symbols = page.locator('.chord-score-container svg text[font-weight="bold"]');
+    await expect(symbols).toHaveCount(EXPECTED.length, { timeout: 15_000 });
+    await expect(symbols).toHaveText(EXPECTED.map((c) => c.symbol));
+
+    await page.locator('.play-button').click();
+    // Wait until the last chord has been scheduled, then stop.
+    await expect
+      .poll(() => page.evaluate(() => window.__chordsOscillators!.filter((o) => o.hz > 20).length), {
+        timeout: 12_000,
+      })
+      .toBeGreaterThanOrEqual(EXPECTED.length * 4 * PIANO_HARMONICS);
+    await page.locator('.play-button').click();
+
+    const chords = chordsFrom(await page.evaluate(() => window.__chordsOscillators!)).slice(
+      0,
+      EXPECTED.length,
+    );
+    expect(chords).toHaveLength(EXPECTED.length);
+    const t0 = chords[0].when;
+    chords.forEach((chord, i) => {
+      const want = EXPECTED[i];
+      expect(chord.when - t0, `${want.symbol} starts on bar ${i + 1}`).toBeCloseTo(i * BAR_SEC, 3);
+      const pitchClasses = [...new Set(chord.notes.map((n) => n % 12))].sort((a, b) => a - b);
+      expect(pitchClasses, `${want.symbol} notes ${chord.notes.join(',')}`).toEqual(
+        [...want.pitchClasses].sort((a, b) => a - b),
+      );
+      expect(Math.min(...chord.notes) % 12, `${want.symbol} bass`).toBe(want.pitchClasses[0]);
+    });
+  });
+});

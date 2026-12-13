@@ -90,7 +90,9 @@ export class PreciseScheduler {
       if (this.tickFn !== tick) return;
       this.rafId = requestAnimationFrame(loop);
     };
-    this.rafId = requestAnimationFrame(loop);
+    // Tick now, as the hidden path does. Engines anchor beat 1 ~50 ms ahead and the first tick is
+    // what schedules it; waiting for a frame let a slow one pass the anchor and clamp beat 1 late.
+    loop();
   }
 
   /** Cancel whichever driver is running, leaving `tickFn` in place. */

@@ -148,10 +148,12 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 
 ### Automation
 
-| Type       | Artifact                                                         |
-| ---------- | ---------------------------------------------------------------- |
-| Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`  |
-| Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts` |
+| Type       | Artifact                                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| Smoke      | `e2e/smoke/stanza-metronome-drums-grid.spec.ts` — every drum hit and click on the calibrated grid from beat 1  |
+| Unit       | `src/shared/audio/metronome/gridMetronomePlayback.test.ts` — a slow first poll cannot move clicks off the beat |
+| Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`                                                |
+| Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts`                                               |
 
 ### Known traps
 
@@ -160,6 +162,14 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 - Never `await` an asset load inside the scheduling tick; warm samples before the clock starts,
   and skip a not-ready tick **without** advancing the scheduled cursor or the opening beats are
   dropped silently with no retry.
+- The click layer must load its sample before Play (`usePlatformMediaMetronome` warms it when
+  the metronome is enabled). Loading it in the first poll after Play raced beat 1: on a CI runner
+  the opening click landed 99 ms late, and a slower load drops it.
+- Both layers schedule from the playhead and skip any beat it has passed, so samples that decode
+  after Play lose beat 1 (CI pressed Play 43 ms after the load began). The user's Play waits for
+  them, at most `STANZA_ACCOMPANIMENT_WAIT_MS` (1 s), then plays without what is missing; loop
+  wraps and resumes call `playUnified` directly and never wait. The smoke delays every sample
+  0.4 s so this path always runs.
 
 ---
 

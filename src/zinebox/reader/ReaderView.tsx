@@ -48,18 +48,28 @@ function useDebouncedProgress(
   wideSpreadPages: ReadonlySet<number>,
 ): void {
   const progressPage = readerProgressPage(mode, currentPage, totalPages, spreadOffset, wideSpreadPages);
+  const pendingSaveRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    // Page count unknown until the PDF loads; saving now would record page 1 of 0 as finished.
+    if (totalPages <= 0) return;
+    const save = () => {
+      pendingSaveRef.current = null;
       void zineboxDb.comics.update(comicId, {
         progressPercentage: progressFromPage(progressPage, totalPages),
         readStatus:
           progressPage >= totalPages ? 'finished' : progressPage > 1 ? 'in_progress' : 'unread',
       });
       notifyZineboxLocalChange();
-    }, 400);
+    };
+    pendingSaveRef.current = save;
+    const timer = window.setTimeout(save, 400);
     return () => window.clearTimeout(timer);
   }, [comicId, progressPage, totalPages]);
+
+  // Closing the reader inside the debounce used to drop the save, so a page turned just before
+  // Back or Escape was lost. Flush it when the reader closes or switches comic.
+  useEffect(() => () => pendingSaveRef.current?.(), [comicId]);
 }
 
 export default function ReaderView({
