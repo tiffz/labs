@@ -1481,3 +1481,26 @@
 .play-button:disabled .material-symbols-outlined {
   animation: rotate-hourglass 1.5s ease-in-out infinite;
 }
+
+/*
+ * Touch targets on phones (docs/RESPONSIVE_DESIGN.md). The customization panel's dice and lock
+ * buttons were 22px and the inline progression field 17px tall. Unlayered so it beats the
+ * shared-base appearance rules; desktop density is unchanged.
+ */
+@media (pointer: coarse) {
+  .option-chip-dice,
+  .option-chip-lock {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .option-chip-inline-progression .shared-chord-progression-text {
+    min-height: 44px;
+  }
+
+  /* Inside the key field the dice and lock stack in the field's trailing edge, so they keep
+     their 26px width; the lock alone fell under the 24px floor. */
+  .chords-key-input .option-chip-lock {
+    min-height: 24px;
+  }
+}

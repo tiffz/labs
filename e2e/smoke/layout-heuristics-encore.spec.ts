@@ -9,12 +9,16 @@ import { runContrastAuditInBrowser } from '../helpers/contrastAudit';
  * Catches cramped page chrome and unreadable secondary copy on Encore library.
  */
 test.describe('Encore layout heuristics', () => {
-  test('library route has main padding and readable header description', async ({ page }) => {
+  test('library route has main padding and readable header description', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await enterEncoreApp(page);
     await page.goto('/encore/#/library');
 
-    await expect(page.getByRole('heading', { name: 'Your repertoire' })).toBeVisible({
+    await expect(
+      page.getByRole('heading', { name: 'Your repertoire' })
+    ).toBeVisible({
       timeout: 15_000,
     });
 
@@ -32,7 +36,9 @@ test.describe('Encore layout heuristics', () => {
     await enterEncoreApp(page);
     await page.goto('/encore/#/library');
 
-    await expect(page.getByRole('heading', { name: 'Your repertoire' })).toBeVisible({
+    await expect(
+      page.getByRole('heading', { name: 'Your repertoire' })
+    ).toBeVisible({
       timeout: 15_000,
     });
 
@@ -42,7 +48,9 @@ test.describe('Encore layout heuristics', () => {
     expect(result.ok, result.ok ? '' : JSON.stringify(result)).toBe(true);
   });
 
-  test('originals song dashboard has no horizontal overflow', async ({ page }) => {
+  test('originals song dashboard has no horizontal overflow', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await enterEncoreApp(page);
     await gotoEncoreOriginalsQueue(page, { viewMode: 'grid' });
@@ -55,7 +63,11 @@ test.describe('Encore layout heuristics', () => {
         ok: false as const,
         check: 'horizontal-scroll' as const,
         reason: `dashboard overflows horizontally by ${overflowPx}px`,
-        details: { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, overflowPx },
+        details: {
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          overflowPx,
+        },
       };
     });
     expect(result.ok, result.ok ? '' : JSON.stringify(result)).toBe(true);
@@ -77,7 +89,9 @@ test.describe('Encore layout heuristics', () => {
     await enterEncoreApp(page);
     await page.goto('/encore/#/library');
 
-    await expect(page.getByRole('heading', { name: 'Your repertoire' })).toBeVisible({
+    await expect(
+      page.getByRole('heading', { name: 'Your repertoire' })
+    ).toBeVisible({
       timeout: 15_000,
     });
 

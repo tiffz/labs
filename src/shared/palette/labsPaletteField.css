@@ -166,3 +166,11 @@
   border-radius: 2px;
   box-shadow: 1px 1px 0 rgb(42 38 34 / 10%);
 }
+
+/* The paste link and Apply button were 13px and 26px tall on a phone. Touch only. */
+@media (pointer: coarse) {
+  .labs-palette-field__paste-toggle,
+  .labs-palette-field__paste-apply {
+    min-height: 44px;
+  }
+}

@@ -367,7 +367,9 @@
   margin-left: auto;
 }
 
-.lyrefly-shelf-toolbar__archived {
+/* Scoped to the toolbar so it outranks MUI's `margin-left: -11px`, which loads later and hung the
+   switch past the toolbar edge (and off a phone screen). */
+.lyrefly-shelf-toolbar .lyrefly-shelf-toolbar__archived {
   margin: 0;
   margin-left: 0.25rem;
   white-space: nowrap;
@@ -2472,6 +2474,11 @@
 @media (pointer: coarse) {
   .lyrefly-sketchbook-editor__tile-remove.lyrefly-sketchbook-editor__tile-remove {
     opacity: 1;
+  }
+
+  /* 21px tall on a phone. */
+  .lyrefly-sketchbook__attach {
+    min-height: 44px;
   }
 }
 

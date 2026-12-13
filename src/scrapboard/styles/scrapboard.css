@@ -1655,4 +1655,11 @@
     width: 1.5rem;
     height: 1.5rem;
   }
+
+  /* Line reorder/remove and SFX loudness were 22px. */
+  .scrapboard-text-block__actions .MuiIconButton-root,
+  .scrapboard-sfx-loudness__chip {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

@@ -14,6 +14,7 @@ This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/ski
 | [`labs-session-retrospective`](labs-session-retrospective/SKILL.md)     | Substantial session complete; **deliver** retrospective; codify learnings                         |
 | [`labs-grill-plan`](labs-grill-plan/SKILL.md)                           | Pressure-test a rough/half-formed plan interactively (one question at a time) before design/build |
 | [`labs-ux-journey`](labs-ux-journey/SKILL.md)                           | New/major UI; journey hierarchy; gestalt, redundancy, visual weight                               |
+| [`labs-mobile-ux`](labs-mobile-ux/SKILL.md)                             | App looks wrong on a phone or tablet; width ladder, contact sheets, smell list                    |
 | [`labs-babysit-pr`](labs-babysit-pr/SKILL.md)                           | Keep a PR merge-ready (comments, CI, conflicts); merge when user asks                             |
 | [`labs-local-review`](labs-local-review/SKILL.md)                       | Pre-merge "second opinion" — 3 read-only reviewer subagents, verify, gate                         |
 | [`labs-pm-review`](labs-pm-review/SKILL.md)                             | Proposal gate — senior PM judges audience, scope, portfolio fit (go/refine/no-go)                 |
