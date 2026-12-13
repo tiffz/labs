@@ -8,18 +8,21 @@
  *
  * Efficiency: uploads are driven by the `dirtySync` ledger (`listLyreflyDirtyRows`) so an idle
  * device with no local edits does no Drive work on auto-push.
+ *
+ * Every package text file is written only over the Drive version this device already merged
+ * (`lyreflyPackageFileBaselines.ts`). A package that moved on Drive is refused whole, its pull is
+ * marked pending, and the portfolio write path pulls, merges and writes again.
  */
 import {
   driveCreateFolder,
-  driveCreateJsonFile,
   driveGetFileMetadata,
   driveGetMedia,
   driveGetMediaArrayBuffer,
   driveListFiles,
   driveUploadFileResumable,
-  drivePatchJsonMedia,
   type DriveFileListRow,
 } from '../../shared/drive/driveFetch';
+import type { LabsDriveSidecarUploadOptions } from '../../shared/drive/labsPortfolioDriveBackupTypes';
 import { lyreflyDb, listLyreflyDirtyRows, clearLyreflyDirtyRow } from '../db/lyreflyDb';
 import type { ComicProjectSummary } from '../types';
 import {
@@ -43,10 +46,17 @@ import {
 import type { LyreflySyncPayload } from './lyreflyDriveEnvelope';
 import { applyLyreflyProjectPackageToDb, buildLyreflyProjectPackageFromDb } from './lyreflyProjectPackageDb';
 import { downloadMissingLyreflySketchbookBlobs, uploadLyreflySketchbookBlobs } from './lyreflySketchbookSync';
+import { recordLyreflyPackageFileBaselines } from './lyreflyPackageFileBaselines';
+import {
+  isDriveMovedPastThisDevice,
+  planPackageTextWrites,
+  writePlannedPackageTextFiles,
+} from './lyreflyPackageTextWrites';
 import {
   backfillLyreflyPackagePullsOnce,
   clearLyreflyPackagePullPending,
   isLyreflyPackagePullPending,
+  markLyreflyPackagePullPending,
 } from './lyreflyPendingPackagePulls';
 import { projectPackageFromFiles, projectPackageToFiles, type LyreflyProjectPackageFiles } from './projectPackage';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
@@ -100,39 +110,6 @@ async function resolveFolderPath(
   return currentId;
 }
 
-async function upsertTextFile(
-  accessToken: string,
-  folderId: string,
-  fileName: string,
-  body: string,
-): Promise<string> {
-  const q = `name='${escapeDriveQueryValue(fileName)}' and '${folderId}' in parents and trashed=false`;
-  const list = await driveListFiles(accessToken, q);
-  const existingId = (list.files?.[0] as DriveFileListRow | undefined)?.id;
-  if (existingId) {
-    await drivePatchJsonMedia(accessToken, existingId, body, undefined);
-    return existingId;
-  }
-  const created = await driveCreateJsonFile(accessToken, body, fileName, [folderId]);
-  return created.id;
-}
-
-async function uploadPackageTextFiles(
-  accessToken: string,
-  cache: FolderCache,
-  projectFolderId: string,
-  files: LyreflyProjectPackageFiles,
-): Promise<void> {
-  for (const [relativePath, content] of Object.entries(files)) {
-    const segments = relativePath.split('/');
-    const fileName = segments.pop();
-    if (!fileName) continue;
-    const folderId =
-      segments.length > 0 ? await resolveFolderPath(accessToken, cache, projectFolderId, segments) : projectFolderId;
-    await upsertTextFile(accessToken, folderId, fileName, content);
-  }
-}
-
 /** Verify the uploaded Drive file has the byte size we sent (cheap checksum). */
 async function verifyUploadedSidecarSize(
   accessToken: string,
@@ -155,6 +132,8 @@ async function uploadOneLyreflyProjectPackage(
   projectFolderId: string,
   projectId: string,
   onLabel: (label: string) => void,
+  options: LabsDriveSidecarUploadOptions,
+  adoptUnrecorded: boolean,
 ): Promise<boolean> {
   let pkg = await buildLyreflyProjectPackageFromDb(projectId);
   if (!pkg) return false;
@@ -221,7 +200,15 @@ async function uploadOneLyreflyProjectPackage(
   // Re-read so JSON reflects driveFileIds set above.
   pkg = await buildLyreflyProjectPackageFromDb(projectId);
   if (!pkg) return false;
-  await uploadPackageTextFiles(accessToken, cache, projectFolderId, projectPackageToFiles(pkg));
+  const plan = await planPackageTextWrites(
+    accessToken,
+    (segments) => resolveFolderPath(accessToken, cache, projectFolderId, segments),
+    projectId,
+    projectPackageToFiles(pkg),
+    options,
+    adoptUnrecorded,
+  );
+  await writePlannedPackageTextFiles(accessToken, projectId, plan);
   return true;
 }
 
@@ -235,6 +222,7 @@ export async function uploadLyreflyProjectSidecars(
   appFolderId: string,
   _local: LyreflySyncPayload,
   onLabel: (label: string) => void,
+  options: LabsDriveSidecarUploadOptions = { intentionalReplace: false },
 ): Promise<void> {
   // Sketchbook files first: the envelope written after this names their Drive ids.
   const sketchbookCache: FolderCache = new Map();
@@ -257,6 +245,9 @@ export async function uploadLyreflyProjectSidecars(
   const cache: FolderCache = new Map();
   const projectsFolderId = await resolveFolderPath(accessToken, cache, appFolderId, [LYREFLY_DRIVE_PROJECTS_FOLDER]);
   const orderedIds = [...projectIds];
+  // The first comic Drive refused. Every comic is still tried, so the one pull that follows
+  // fetches all of them, not one per failed write.
+  let refused: unknown = null;
 
   for (let i = 0; i < orderedIds.length; i += 1) {
     const projectId = orderedIds[i];
@@ -269,21 +260,37 @@ export async function uploadLyreflyProjectSidecars(
       continue;
     }
     onLabel(`Uploading project ${i + 1} of ${orderedIds.length}: ${project.title}`);
+    // A comic with no folder id here was created here, or is a stub the gallery listed that has
+    // not downloaded yet. Only a comic this device holds may adopt files it has no version for.
+    const adoptUnrecorded = Boolean(project.projectFolderId) && !isLyreflyPackagePullPending(project.id);
     const projectFolderId = await resolveFolderPath(accessToken, cache, projectsFolderId, [project.id]);
     if (project.projectFolderId !== projectFolderId) {
       await lyreflyDb.projects.update(project.id, { projectFolderId });
     }
-    const uploaded = await uploadOneLyreflyProjectPackage(
-      accessToken,
-      cache,
-      projectFolderId,
-      project.id,
-      onLabel,
-    );
+    let uploaded: boolean;
+    try {
+      uploaded = await uploadOneLyreflyProjectPackage(
+        accessToken,
+        cache,
+        projectFolderId,
+        project.id,
+        onLabel,
+        options,
+        adoptUnrecorded,
+      );
+    } catch (e) {
+      if (!isDriveMovedPastThisDevice(e)) throw e;
+      // The pull that follows must download this package even when its gallery clock looks
+      // current, or the retry would be refused again.
+      markLyreflyPackagePullPending(project.id);
+      refused ??= e;
+      continue;
+    }
     if (uploaded) {
       for (const row of dirtyForProject) await clearLyreflyDirtyRow(row.kind, row.rowId);
     }
   }
+  if (refused) throw refused;
 }
 
 async function listChildren(accessToken: string, parentId: string): Promise<DriveFileListRow[]> {
@@ -303,24 +310,45 @@ async function listChildren(accessToken: string, parentId: string): Promise<Driv
   return rows;
 }
 
+/**
+ * A downloaded package, plus the Drive version of each file in it. The listing's `modifiedTime`
+ * is read before the content, so if a file moves in between, the recorded version is the older
+ * one and the next write pulls again. Never the reverse.
+ */
+type DownloadedPackage = {
+  files: LyreflyProjectPackageFiles;
+  versions: Array<{ relativePath: string; fileId: string; modifiedTime: string | undefined }>;
+};
+
+async function readTextFile(
+  accessToken: string,
+  into: DownloadedPackage,
+  row: DriveFileListRow,
+  relativePath: string,
+): Promise<void> {
+  if (!row.id) return;
+  into.files[relativePath] = await driveGetMedia(accessToken, row.id);
+  into.versions.push({ relativePath, fileId: row.id, modifiedTime: row.modifiedTime });
+}
+
 async function readTextFilesInto(
   accessToken: string,
-  files: LyreflyProjectPackageFiles,
+  into: DownloadedPackage,
   byName: Map<string, DriveFileListRow>,
   entries: Array<{ name: string; path: string }>,
 ): Promise<void> {
   for (const { name, path } of entries) {
     const row = byName.get(name);
     if (!row?.id) continue;
-    files[path] = await driveGetMedia(accessToken, row.id);
+    await readTextFile(accessToken, into, row, path);
   }
 }
 
 async function fetchLyreflyProjectPackageFiles(
   accessToken: string,
   projectFolderId: string,
-): Promise<LyreflyProjectPackageFiles> {
-  const files: LyreflyProjectPackageFiles = {};
+): Promise<DownloadedPackage> {
+  const files: DownloadedPackage = { files: {}, versions: [] };
   const root = await listChildren(accessToken, projectFolderId);
   const rootByName = new Map(root.filter((r) => r.name).map((r) => [r.name as string, r]));
 
@@ -376,7 +404,7 @@ async function fetchLyreflyProjectPackageFiles(
     const snapshotChildren = await listChildren(accessToken, snapshotsFolder.id);
     for (const snap of snapshotChildren) {
       if (!snap.id || !snap.name?.endsWith('.json')) continue;
-      files[`snapshots/${snap.name}`] = await driveGetMedia(accessToken, snap.id);
+      await readTextFile(accessToken, files, snap, `snapshots/${snap.name}`);
     }
   }
 
@@ -390,11 +418,16 @@ async function downloadOneLyreflyProjectPackage(
 ): Promise<void> {
   const projectFolderId = summary.projectFolderId;
   if (!projectFolderId) return;
-  const files = await fetchLyreflyProjectPackageFiles(accessToken, projectFolderId);
+  const { files, versions } = await fetchLyreflyProjectPackageFiles(accessToken, projectFolderId);
+  // Stays pending: an empty listing can be transient, and a comic cleared here would let the next
+  // push adopt, and overwrite, a package this device never merged.
   if (!files['project.json']) return;
 
   const pkg = projectPackageFromFiles(files);
   await applyLyreflyProjectPackageToDb(pkg);
+  // Local now includes these versions, so this device may write over them. Replaces the comic's
+  // older records, so files no longer on Drive drop out.
+  recordLyreflyPackageFileBaselines(summary.id, versions, { replaceProject: true });
   clearLyreflyPackagePullPending(summary.id);
   // Summary carries the Drive folder id; package JSON may omit it.
   await lyreflyDb.projects.update(summary.id, { projectFolderId });

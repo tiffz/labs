@@ -18533,6 +18533,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsportfoliodrivebackuptypes-ts-labsdrivesidecaruploadoptions",
+    "name": "LabsDriveSidecarUploadOptions",
+    "path": "src/shared/drive/labsPortfolioDriveBackupTypes.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "How a sidecar upload may treat files on Drive. `intentionalReplace` is the user's confirmed \"replace Drive with this device\" from the conflict dialog: the one write allowed over versions this device never merged. Every other upload must leave those alone and let the write pull first.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsportfoliodrivebackuptypes-ts-labsportfoliodrivebackupconfig",
     "name": "LabsPortfolioDriveBackupConfig",
     "path": "src/shared/drive/labsPortfolioDriveBackupTypes.ts",

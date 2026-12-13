@@ -42,6 +42,13 @@ export interface SyncMetaRow {
   originalsManifestFileId?: string;
   originalsManifestRevision?: string;
   lastSyncedOriginalsMaxUpdatedAt?: string;
+  /**
+   * Per original, the manifest `updatedAt` of the shard version this device last pulled and merged
+   * or wrote itself. A push may overwrite a shard only while the manifest still names that version;
+   * otherwise another device saved it since, and the push pulls and merges first. A missing entry
+   * means unknown, which counts as moved.
+   */
+  originalsSyncedClocks?: Record<string, string>;
 }
 
 /**
