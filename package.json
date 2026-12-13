@@ -175,8 +175,8 @@
     "react-markdown": "^10.1.0",
     "syllable": "^5.0.1",
     "three": "^0.187.0",
-    "three-bvh-csg": "^0.0.18",
-    "three-mesh-bvh": "^0.9.18",
+    "three-bvh-csg": "^0.0.19",
+    "three-mesh-bvh": "^0.10.1",
     "vexflow": "^5.0.0",
     "webmscore": "^1.2.1",
     "zustand": "^5.1.0"
