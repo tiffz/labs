@@ -95,6 +95,17 @@ only output is the issue they file.
   load, so the spec retries only the navigation, on a network error or a 5xx. **Demote or delete**
   under the three-strike rule if it goes red three runs running with no real defect behind it.
 
+- **`prod-crash`** (added 2026-12-13, `crash-issues.yml`, hourly; off until the repo variable
+  `VITE_LABS_CRASH_BEACON_URL` is set). Turns the crash beacon's digest into one issue per crash
+  signature ([ADR 0016](adr/0016-client-crash-telemetry.md) § Phase 2,
+  [`scripts/crashIssueSync.mjs`](../scripts/crashIssueSync.mjs)). **Class:** crashes real visitors
+  hit after boot, in flows no smoke covers. `live-site` only sees boot. **Falsified:**
+  `scripts/crashBeaconE2e.mjs` runs the real worker under `wrangler dev` against a fake GitHub API.
+  Sabotaging the scrubbing, the per-IP limit, the mute rule and the threshold comment turned 11 of its
+  41 checks red. A crash thrown in a production build in Chromium reached the worker, scrubbed.
+  **Its own failure is written down too:** an unreadable digest or a hit cap opens a
+  `prod-crash-pipeline` issue and fails the run.
+
 ## What we stopped doing
 
 _(Record pruned tests, removed duplicate patterns, retired flaky quarantines each quarter.)_
