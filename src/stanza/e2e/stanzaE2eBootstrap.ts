@@ -1,4 +1,8 @@
-import { stanzaDb, type StanzaSong, type StanzaStemTrack } from '../db/stanzaDb';
+import {
+  stanzaDb,
+  type StanzaSong,
+  type StanzaStemTrack,
+} from '../db/stanzaDb';
 import { writeStanzaLastSelectedSongId } from '../db/stanzaLastSelectedSong';
 
 export const STANZA_E2E_STEM_SONG_ID = '__stanza_e2e_stems__';
@@ -68,8 +72,14 @@ async function buildE2eSongWithPracticeRail(): Promise<StanzaSong> {
   };
 }
 
+/**
+ * Long enough to be seen playing. At the 0.05 s default the clip played and ended between two of the
+ * smoke's polls on a production build, which failed it for a reason unrelated to blob URLs (#344).
+ */
+const STANZA_E2E_STEM_SONG_SEC = 3;
+
 async function buildE2eSongWithStems(): Promise<StanzaSong> {
-  const primary = createMinimalWavBlobForStanzaE2e();
+  const primary = createMinimalWavBlobForStanzaE2e(STANZA_E2E_STEM_SONG_SEC);
   const buf = await primary.arrayBuffer();
   const stemA: StanzaStemTrack = {
     id: '__stanza_e2e_stem_a__',
