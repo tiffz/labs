@@ -4,6 +4,11 @@ import {
   formatDriveRequestFailure,
   isTransientDriveHttpStatus,
 } from './driveFetchErrors';
+import {
+  computeDriveRetryWaitMs,
+  DRIVE_MAX_RETRY_ATTEMPTS,
+  runWithDriveConcurrencyLimit,
+} from './driveRequestGovernor';
 
 /** Drive requires non-final chunks to be multiples of 256 KiB. */
 export const DRIVE_RESUMABLE_CHUNK_MULTIPLE_BYTES = 256 * 1024;
@@ -139,6 +144,39 @@ async function waitBeforeUploadRetry(delayMs: number): Promise<void> {
   if (delayMs > 0) await sleep(delayMs);
 }
 
+/**
+ * Why the last attempt failed. A 429 or 5xx carries Drive's `Retry-After`; a dropped
+ * connection carries nothing.
+ */
+type UploadRetryCause = { kind: 'network' } | { kind: 'http'; retryAfter: string | null };
+
+/**
+ * Wait before retry `attempt`. The fixed table rides out network blips and tab suspends. A
+ * 429 or 5xx also waits at least Drive's `Retry-After`, with jitter, like every request that
+ * goes through `driveFetch`, so a throttled upload never retries early or in step with others.
+ */
+export function driveUploadRetryDelayMs(
+  attempt: number,
+  cause: UploadRetryCause,
+  nowMs: number = Date.now(),
+  rng: () => number = Math.random,
+): number {
+  const floor = CHUNK_RETRY_DELAYS_MS[Math.min(attempt, CHUNK_RETRY_DELAYS_MS.length - 1)]!;
+  if (cause.kind === 'network') return floor;
+  return Math.max(floor, computeDriveRetryWaitMs(cause.retryAfter, attempt, nowMs, rng));
+}
+
+/**
+ * Give up once Drive has refused the same request with a 429 or 5xx more than
+ * `DRIVE_MAX_RETRY_ATTEMPTS` times, as `driveFetch` does. Each of those retries waits out
+ * `Retry-After` (up to two minutes), so the longer fixed table would stall an upload for many
+ * minutes. Network blips keep the fixed table: they say nothing about load on Drive.
+ */
+function throwIfDriveKeepsRefusing(httpRetries: number, lastError: unknown): void {
+  if (httpRetries <= DRIVE_MAX_RETRY_ATTEMPTS) return;
+  throw lastError instanceof Error ? lastError : new DriveHttpError('Drive kept refusing the upload.', 0);
+}
+
 async function putChunk(opts: {
   sessionUri: string;
   chunk: Blob;
@@ -159,20 +197,24 @@ async function putChunk(opts: {
     put = driveUploadXhrPut,
     onChunkByteProgress,
   } = opts;
-  return put({
-    url: sessionUri,
-    headers: {
-      'Content-Type': mimeType,
-      'Content-Range': `bytes ${start}-${endInclusive}/${total}`,
-    },
-    body: chunk,
-    timeoutMs: xhrTimeoutMsForBytes(chunk.size),
-    onUploadProgress: onChunkByteProgress
-      ? (loaded) => {
-          onChunkByteProgress(loaded);
-        }
-      : undefined,
-  });
+  // Each chunk takes a slot in the shared Drive governor, so a large upload counts against
+  // the same in-flight cap as every other Drive request.
+  return runWithDriveConcurrencyLimit(() =>
+    put({
+      url: sessionUri,
+      headers: {
+        'Content-Type': mimeType,
+        'Content-Range': `bytes ${start}-${endInclusive}/${total}`,
+      },
+      body: chunk,
+      timeoutMs: xhrTimeoutMsForBytes(chunk.size),
+      onUploadProgress: onChunkByteProgress
+        ? (loaded) => {
+            onChunkByteProgress(loaded);
+          }
+        : undefined,
+    }),
+  );
 }
 
 /** Empty PUT to learn how many bytes Drive already has for this session. */
@@ -181,14 +223,16 @@ export async function queryDriveResumableUploadStatus(
   totalBytes: number,
   put: typeof driveUploadXhrPut = driveUploadXhrPut,
 ): Promise<{ nextByte: number; completed: boolean; body?: string }> {
-  const res = await put({
-    url: sessionUri,
-    headers: {
-      'Content-Range': `bytes */${totalBytes}`,
-    },
-    body: null,
-    timeoutMs: 60_000,
-  });
+  const res = await runWithDriveConcurrencyLimit(() =>
+    put({
+      url: sessionUri,
+      headers: {
+        'Content-Range': `bytes */${totalBytes}`,
+      },
+      body: null,
+      timeoutMs: 60_000,
+    }),
+  );
   const text = res.body;
   if (res.status === 200 || res.status === 201) {
     return { nextByte: totalBytes, completed: true, body: text };
@@ -207,6 +251,7 @@ export async function queryDriveResumableUploadStatus(
     formatDriveRequestFailure('PUT', 'upload/resumable (status)', res.status, text),
     res.status,
     text,
+    res.getHeader('Retry-After'),
   );
 }
 
@@ -249,12 +294,16 @@ async function uploadChunksFromOffset(opts: {
     const chunkStart = offset;
 
     let lastError: unknown = null;
+    let retryCause: UploadRetryCause = { kind: 'network' };
+    let httpRetries = 0;
     let advanced = false;
 
     for (let attempt = 0; attempt < CHUNK_RETRY_DELAYS_MS.length; attempt += 1) {
       if (attempt > 0) {
         throwIfBrowserOffline(lastError);
-        await waitBeforeUploadRetry(CHUNK_RETRY_DELAYS_MS[attempt]!);
+        if (retryCause.kind === 'http') httpRetries += 1;
+        throwIfDriveKeepsRefusing(httpRetries, lastError);
+        await waitBeforeUploadRetry(driveUploadRetryDelayMs(attempt, retryCause));
       }
       try {
         const res = await putChunk({
@@ -298,6 +347,7 @@ async function uploadChunksFromOffset(opts: {
             res.status,
             text,
           );
+          retryCause = { kind: 'http', retryAfter: res.getHeader('Retry-After') };
           continue;
         }
         throw new DriveHttpError(
@@ -307,6 +357,7 @@ async function uploadChunksFromOffset(opts: {
         );
       } catch (err) {
         lastError = err;
+        retryCause = { kind: 'network' };
         if (err instanceof DriveHttpError && (err.status === 404 || err.status === 410)) {
           throw err;
         }
@@ -334,6 +385,10 @@ async function uploadChunksFromOffset(opts: {
             throw statusErr;
           }
           lastError = statusErr;
+          // A throttled status query asks for the same wait as a throttled chunk.
+          if (statusErr instanceof DriveHttpError && isTransientDriveHttpStatus(statusErr.status)) {
+            retryCause = { kind: 'http', retryAfter: statusErr.retryAfter ?? null };
+          }
         }
       }
     }
@@ -385,23 +440,29 @@ async function defaultInitSession(args: {
 }): Promise<string> {
   const UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
   let lastError: unknown = null;
+  let retryCause: UploadRetryCause = { kind: 'network' };
+  let httpRetries = 0;
   for (let attempt = 0; attempt < CHUNK_RETRY_DELAYS_MS.length; attempt += 1) {
     if (attempt > 0) {
       throwIfBrowserOffline(lastError);
-      await waitBeforeUploadRetry(CHUNK_RETRY_DELAYS_MS[attempt]!);
+      if (retryCause.kind === 'http') httpRetries += 1;
+      throwIfDriveKeepsRefusing(httpRetries, lastError);
+      await waitBeforeUploadRetry(driveUploadRetryDelayMs(attempt, retryCause));
     }
     try {
-      const init = await fetch(`${UPLOAD_BASE}/files?uploadType=resumable&fields=id&supportsAllDrives=true`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${args.accessToken}`,
-          'Content-Type': 'application/json; charset=UTF-8',
-          'X-Upload-Content-Type': args.mimeType,
-          'X-Upload-Content-Length': String(args.size),
-        },
-        body: JSON.stringify({ name: args.fileName, parents: args.parents }),
+      const { init, initText } = await runWithDriveConcurrencyLimit(async () => {
+        const res = await fetch(`${UPLOAD_BASE}/files?uploadType=resumable&fields=id&supportsAllDrives=true`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${args.accessToken}`,
+            'Content-Type': 'application/json; charset=UTF-8',
+            'X-Upload-Content-Type': args.mimeType,
+            'X-Upload-Content-Length': String(args.size),
+          },
+          body: JSON.stringify({ name: args.fileName, parents: args.parents }),
+        });
+        return { init: res, initText: await res.text() };
       });
-      const initText = await init.text();
       if (!init.ok) {
         const err = new DriveHttpError(
           formatDriveRequestFailure('POST', 'upload/resumable (init)', init.status, initText),
@@ -410,6 +471,7 @@ async function defaultInitSession(args: {
         );
         if (isTransientDriveHttpStatus(init.status)) {
           lastError = err;
+          retryCause = { kind: 'http', retryAfter: init.headers.get('Retry-After') };
           continue;
         }
         throw err;
@@ -425,6 +487,7 @@ async function defaultInitSession(args: {
       return location;
     } catch (err) {
       lastError = err;
+      retryCause = { kind: 'network' };
       if (err instanceof DriveHttpError && !isTransientDriveHttpStatus(err.status)) throw err;
       if (!isRetryableDriveUploadNetworkError(err) && !(err instanceof DriveHttpError)) throw err;
       throwIfBrowserOffline(err);

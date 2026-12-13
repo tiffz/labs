@@ -12,6 +12,11 @@ import {
   type DriveUploadHttpResult,
 } from './driveResumableUpload';
 import { DriveHttpError } from './driveFetchErrors';
+import {
+  __resetDriveRequestGovernorForTests,
+  DRIVE_MAX_RETRY_ATTEMPTS,
+  driveInFlightRequestCount,
+} from './driveRequestGovernor';
 
 vi.mock('../audio/wakeLock', () => ({
   requestWakeLock: vi.fn(async () => undefined),
@@ -295,5 +300,207 @@ describe('queryDriveResumableUploadStatus', () => {
       nextByte: 1024,
       completed: false,
     });
+  });
+});
+
+describe('uploads go through the shared Drive request governor', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    __resetDriveRequestGovernorForTests();
+  });
+
+  function stubSessionStart(record?: () => void) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        record?.();
+        return new Response('', {
+          status: 200,
+          headers: { Location: 'https://www.googleapis.com/upload/session/governed' },
+        });
+      }),
+    );
+  }
+
+  it('holds a governor slot for the session start, every chunk and every status query', async () => {
+    // Each request records how many Drive requests hold a slot while it runs. Outside the
+    // governor that count is 0, so a burst of uploads could exceed the in-flight cap.
+    const slotsHeld: number[] = [];
+    const record = () => slotsHeld.push(driveInFlightRequestCount());
+    stubSessionStart(record);
+    const chunk = DRIVE_RESUMABLE_CHUNK_MULTIPLE_BYTES;
+    const file = new Blob([new Uint8Array(chunk + 10)], { type: 'video/mp4' });
+    let puts = 0;
+    const put = vi.fn(async () => {
+      record();
+      puts += 1;
+      return puts === 1
+        ? mockPutResult(308, '', { Range: `bytes=0-${chunk - 1}` })
+        : mockPutResult(200, JSON.stringify({ id: 'file-governed' }));
+    });
+
+    await uploadDriveFileResumableChunked({
+      accessToken: 'tok',
+      file,
+      parents: ['folder'],
+      fileName: 'governed.mp4',
+      mimeType: 'video/mp4',
+      chunkBytes: chunk,
+      put,
+    });
+    await queryDriveResumableUploadStatus('https://session', chunk + 10, put);
+
+    // Session start, two chunks, one status query.
+    expect(slotsHeld).toEqual([1, 1, 1, 1]);
+  });
+
+  it("waits out Drive's Retry-After before retrying a throttled chunk", async () => {
+    vi.useFakeTimers();
+    stubSessionStart();
+    const file = new Blob(['throttled'], { type: 'video/mp4' });
+    const put = vi
+      .fn()
+      .mockResolvedValueOnce(mockPutResult(503, 'busy', { 'Retry-After': '30' }))
+      .mockResolvedValueOnce(mockPutResult(200, JSON.stringify({ id: 'file-throttled' })));
+
+    const pending = uploadDriveFileResumableChunked({
+      accessToken: 'tok',
+      file,
+      parents: ['folder'],
+      fileName: 'throttled.mp4',
+      mimeType: 'video/mp4',
+      put,
+    });
+
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(put).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(pending).resolves.toEqual({ id: 'file-throttled' });
+    expect(put).toHaveBeenCalledTimes(2);
+  });
+
+  /** Track a promise without awaiting it, so a test can assert it is still pending. */
+  function settle(promise: Promise<unknown>) {
+    const state: { done: boolean; error?: unknown } = { done: false };
+    promise.then(
+      () => {
+        state.done = true;
+      },
+      (error: unknown) => {
+        state.done = true;
+        state.error = error;
+      },
+    );
+    return state;
+  }
+
+  it('gives up on a chunk Drive keeps throttling after DRIVE_MAX_RETRY_ATTEMPTS retries', async () => {
+    vi.useFakeTimers();
+    stubSessionStart();
+    const put = vi.fn(async () => mockPutResult(429, 'slow down', { 'Retry-After': '120' }));
+
+    const outcome = settle(
+      uploadDriveFileResumableChunked({
+        accessToken: 'tok',
+        file: new Blob(['throttled'], { type: 'video/mp4' }),
+        parents: ['folder'],
+        fileName: 'throttled.mp4',
+        mimeType: 'video/mp4',
+        put,
+      }),
+    );
+    // Three waits of about two minutes each. The fixed eight-step table would still be waiting.
+    await vi.advanceTimersByTimeAsync(400_000);
+
+    expect(outcome.done).toBe(true);
+    expect(outcome.error).toBeInstanceOf(DriveHttpError);
+    expect((outcome.error as DriveHttpError).status).toBe(429);
+    expect(put).toHaveBeenCalledTimes(DRIVE_MAX_RETRY_ATTEMPTS + 1);
+  });
+
+  it('gives up on a session start Drive keeps throttling after DRIVE_MAX_RETRY_ATTEMPTS retries', async () => {
+    vi.useFakeTimers();
+    const sessionStart = vi.fn(
+      async () => new Response('slow down', { status: 429, headers: { 'Retry-After': '120' } }),
+    );
+    vi.stubGlobal('fetch', sessionStart);
+    const put = vi.fn(async () => mockPutResult(200, JSON.stringify({ id: 'never' })));
+
+    const outcome = settle(
+      uploadDriveFileResumableChunked({
+        accessToken: 'tok',
+        file: new Blob(['x'], { type: 'video/mp4' }),
+        parents: ['folder'],
+        fileName: 'never.mp4',
+        mimeType: 'video/mp4',
+        put,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(400_000);
+
+    expect(outcome.done).toBe(true);
+    expect((outcome.error as DriveHttpError).status).toBe(429);
+    expect(sessionStart).toHaveBeenCalledTimes(DRIVE_MAX_RETRY_ATTEMPTS + 1);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("waits out Retry-After when the status query after a dropped chunk is throttled", async () => {
+    vi.useFakeTimers();
+    stubSessionStart();
+    const put = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(mockPutResult(429, 'slow down', { 'Retry-After': '60' }))
+      .mockResolvedValueOnce(mockPutResult(200, JSON.stringify({ id: 'file-after-status-429' })));
+
+    const pending = uploadDriveFileResumableChunked({
+      accessToken: 'tok',
+      file: new Blob(['dropped'], { type: 'video/mp4' }),
+      parents: ['folder'],
+      fileName: 'dropped.mp4',
+      mimeType: 'video/mp4',
+      put,
+    });
+
+    // The dropped chunk, then the throttled status query. The chunk is not sent again early.
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(put).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(pending).resolves.toEqual({ id: 'file-after-status-429' });
+    expect(put).toHaveBeenCalledTimes(3);
+  });
+
+  it("waits out Drive's Retry-After before retrying a throttled session start", async () => {
+    vi.useFakeTimers();
+    const sessionStart = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('slow down', { status: 429, headers: { 'Retry-After': '20' } }))
+      .mockResolvedValue(
+        new Response('', {
+          status: 200,
+          headers: { Location: 'https://www.googleapis.com/upload/session/after-429' },
+        }),
+      );
+    vi.stubGlobal('fetch', sessionStart);
+    const put = vi.fn(async () => mockPutResult(200, JSON.stringify({ id: 'file-after-429' })));
+
+    const pending = uploadDriveFileResumableChunked({
+      accessToken: 'tok',
+      file: new Blob(['x'], { type: 'video/mp4' }),
+      parents: ['folder'],
+      fileName: 'after-429.mp4',
+      mimeType: 'video/mp4',
+      put,
+    });
+
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(sessionStart).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(pending).resolves.toEqual({ id: 'file-after-429' });
+    expect(sessionStart).toHaveBeenCalledTimes(2);
   });
 });

@@ -16760,6 +16760,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-drivefetch-ts-driveupdaterevisionkeepforever",
+    "name": "driveUpdateRevisionKeepForever",
+    "path": "src/shared/drive/driveFetch.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Pin (or unpin) a Drive file revision. Pinned revisions survive Drive's automatic pruning (~100 revisions / ~30 days for unpinned binary/JSON uploads). 403 (scope) and 404 (revision already gone) return quietly: a pin is best-effort and must never fail the write behind it.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-drivefetch-ts-driveuploadfileresumable",
     "name": "driveUploadFileResumable",
     "path": "src/shared/drive/driveFetch.ts",
@@ -16926,7 +16939,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Wait before the next retry of a retryable HTTP response. Honors `Retry-After` as a floor (`>=` the header value) while still adding jittered backoff so a fleet does not retry in lockstep even when Google hands everyone the same `Retry-After`.",
+    "description": "Wait before the next retry of a retryable HTTP response: `Retry-After` plus jittered backoff. The header is a floor, and the jitter on top keeps a fleet that Google hands the same `Retry-After` from retrying in lockstep. (Taking the larger of the two would return the header exactly whenever it exceeds the backoff cap, so every client would retry at once.)",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -17122,6 +17135,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-driveresumableupload-ts-driveuploadretrydelayms",
+    "name": "driveUploadRetryDelayMs",
+    "path": "src/shared/drive/driveResumableUpload.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Wait before retry `attempt`. The fixed table rides out network blips and tab suspends. A 429 or 5xx also waits at least Drive's `Retry-After`, with jitter, like every request that goes through `driveFetch`, so a throttled upload never retries early or in step with others.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-driveresumableupload-ts-driveuploadxhrput",
     "name": "driveUploadXhrPut",
     "path": "src/shared/drive/driveResumableUpload.ts",
@@ -17233,19 +17259,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "shared-core",
     "description": "Drive requires non-final chunks to be multiples of 256 KiB.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-driverevisionpinning-ts-driveupdaterevisionkeepforever",
-    "name": "driveUpdateRevisionKeepForever",
-    "path": "src/shared/drive/driveRevisionPinning.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Pin (or unpin) a Drive file revision. Pinned revisions survive Drive's automatic pruning (~100 revisions / ~30 days for unpinned binary/JSON uploads).",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",

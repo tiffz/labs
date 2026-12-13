@@ -3,19 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./driveFetch', () => ({
   driveListRevisions: vi.fn(),
+  driveUpdateRevisionKeepForever: vi.fn(async () => {}),
 }));
 
-import { driveListRevisions } from './driveFetch';
+import { driveListRevisions, driveUpdateRevisionKeepForever } from './driveFetch';
 import { maybePinDailyDriveFileRevision } from './driveRevisionPinning';
 
 describe('maybePinDailyDriveFileRevision', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: true, text: async () => '' }),
-    );
   });
 
   it('pins the newest revision once per day', async () => {
@@ -26,7 +23,7 @@ describe('maybePinDailyDriveFileRevision', () => {
 
     const first = await maybePinDailyDriveFileRevision('token', 'file-1');
     expect(first.pinned).toBe(true);
-    expect(fetch).toHaveBeenCalled();
+    expect(driveUpdateRevisionKeepForever).toHaveBeenCalledWith('token', 'file-1', 'rev-new', true);
 
     const second = await maybePinDailyDriveFileRevision('token', 'file-1');
     expect(second.pinned).toBe(false);

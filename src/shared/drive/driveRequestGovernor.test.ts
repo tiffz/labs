@@ -73,6 +73,15 @@ describe('computeDriveRetryWaitMs (Retry-After floor)', () => {
     expect(wait).toBeGreaterThanOrEqual(2000);
   });
 
+  it('adds jitter on top of Retry-After, so clients Google throttles together retry apart', () => {
+    // 30 s exceeds the 20 s backoff cap. Taking the larger of the two returned exactly 30 s for
+    // every client, so a whole fleet retried in the same instant.
+    const early = computeDriveRetryWaitMs('30', 3, 0, () => 0);
+    const late = computeDriveRetryWaitMs('30', 3, 0, () => 0.999);
+    expect(early).toBeGreaterThanOrEqual(30_000);
+    expect(late).toBeGreaterThan(early);
+  });
+
   it('falls back to jittered backoff when no Retry-After is present', () => {
     const wait = computeDriveRetryWaitMs(null, 2, 0, () => 0.5);
     expect(wait).toBe(computeDriveRetryBackoffMs(2, () => 0.5));

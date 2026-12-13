@@ -166,6 +166,29 @@ export async function driveListRevisions(
   return rows;
 }
 
+/**
+ * Pin (or unpin) a Drive file revision. Pinned revisions survive Drive's automatic pruning
+ * (~100 revisions / ~30 days for unpinned binary/JSON uploads). 403 (scope) and 404 (revision
+ * already gone) return quietly: a pin is best-effort and must never fail the write behind it.
+ */
+export async function driveUpdateRevisionKeepForever(
+  accessToken: string,
+  fileId: string,
+  revisionId: string,
+  keepForever: boolean,
+): Promise<void> {
+  const path = `/files/${encodeURIComponent(fileId)}/revisions/${encodeURIComponent(revisionId)}`;
+  const res = await driveFetch(accessToken, `${DRIVE_BASE}${path}?fields=id,keepForever&supportsAllDrives=true`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ keepForever }),
+  });
+  if (res.ok) return;
+  if (res.status === 403 || res.status === 404) return;
+  const text = await res.text();
+  throw new DriveHttpError(formatDriveRequestFailure('PATCH', path, res.status, text), res.status, text);
+}
+
 /** Read the text body of a specific file revision (`revisions.get?alt=media`). */
 export async function driveGetRevisionMedia(
   accessToken: string,
