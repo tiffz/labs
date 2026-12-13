@@ -181,13 +181,17 @@ Transparent to callers: 2xx and non-retryable errors (400/403/404/**412 etag**/â
 unchanged; only retry/concurrency **timing** changes. Ad-hoc per-caller `[0, 500, 1500]` retry loops
 were removed in favor of this single governed path (no nested retries).
 
-**Scope / not covered:** resumable **byte** uploads (`driveResumableUpload.ts`) use a separate XHR path
-(308 handling) with their own retry, and are already fan-out-limited at the call site (Gesture
-`gestureUploadDuplicateFilter` concurrency). Once-per-day revision pinning
-(`driveUpdateRevisionKeepForever`) is low-volume and left on raw `fetch`. Adjust `DRIVE_*` constants in
-`driveRequestGovernor.ts` â€” do not reintroduce fixed-delay retry loops at call sites. The auto-pull
-cadence floor (`LABS_DRIVE_AUTO_PULL_MIN_INTERVAL_MS >= 60s`) is regression-guarded in
-`driveRequestGovernor.test.ts`.
+**Scope:** every OAuth Drive request takes a governor slot. Resumable byte uploads
+(`driveResumableUpload.ts`) keep their own XHR path, because `fetch` treats Drive's 308 as a
+redirect, but the session start, each chunk and each status query take a slot. A 429/5xx waits
+`Retry-After` plus jitter and gives up after `DRIVE_MAX_RETRY_ATTEMPTS` such retries, as `driveFetch`
+does. Revision pinning (`driveUpdateRevisionKeepForever`) goes through `driveFetch`. [`driveRequestChokePointGuardrails.test.ts`](../src/shared/drive/driveRequestChokePointGuardrails.test.ts)
+finds every source file that names a Drive API host and fails on one that is neither governed nor
+exempt by name. The one exemption is guest API-key reads (`buildPublicDriveAltMediaUrl.ts`), which
+are not requests on the owner's account. Adjust `DRIVE_*` constants in `driveRequestGovernor.ts`;
+do not reintroduce fixed-delay retry loops at call sites. The auto-pull floor
+(`LABS_DRIVE_AUTO_PULL_MIN_INTERVAL_MS >= 60s`) is guarded by behaviour in
+`useLabsDrivePortfolioAutoSync.test.ts`: a minute of focus events triggers no second pull.
 
 ---
 

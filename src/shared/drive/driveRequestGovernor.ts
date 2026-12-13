@@ -122,9 +122,10 @@ export function computeDriveRetryBackoffMs(attempt: number, rng: () => number = 
 }
 
 /**
- * Wait before the next retry of a retryable HTTP response. Honors `Retry-After` as a floor
- * (`>=` the header value) while still adding jittered backoff so a fleet does not retry in
- * lockstep even when Google hands everyone the same `Retry-After`.
+ * Wait before the next retry of a retryable HTTP response: `Retry-After` plus jittered
+ * backoff. The header is a floor, and the jitter on top keeps a fleet that Google hands the
+ * same `Retry-After` from retrying in lockstep. (Taking the larger of the two would return
+ * the header exactly whenever it exceeds the backoff cap, so every client would retry at once.)
  */
 export function computeDriveRetryWaitMs(
   retryAfterHeader: string | null | undefined,
@@ -134,6 +135,6 @@ export function computeDriveRetryWaitMs(
 ): number {
   const backoff = computeDriveRetryBackoffMs(attempt, rng);
   const retryAfter = parseRetryAfterMs(retryAfterHeader, nowMs);
-  if (retryAfter != null) return Math.max(retryAfter, backoff);
+  if (retryAfter != null) return retryAfter + backoff;
   return backoff;
 }
