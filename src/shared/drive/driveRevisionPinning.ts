@@ -1,6 +1,8 @@
-import { driveListRevisions, type DriveRevisionRow } from './driveFetch';
-
-const DRIVE_BASE = 'https://www.googleapis.com/drive/v3';
+import {
+  driveListRevisions,
+  driveUpdateRevisionKeepForever,
+  type DriveRevisionRow,
+} from './driveFetch';
 
 /** Keep this many daily pinned revisions (~1 week of dense overwrite recovery). */
 export const LABS_DAILY_PINNED_REVISION_RETENTION = 7;
@@ -27,34 +29,6 @@ function writeLastPinnedDay(fileId: string, day: string): void {
   } catch {
     /* ignore quota */
   }
-}
-
-/**
- * Pin (or unpin) a Drive file revision. Pinned revisions survive Drive's automatic pruning
- * (~100 revisions / ~30 days for unpinned binary/JSON uploads).
- */
-export async function driveUpdateRevisionKeepForever(
-  accessToken: string,
-  fileId: string,
-  revisionId: string,
-  keepForever: boolean,
-): Promise<void> {
-  const res = await fetch(
-    `${DRIVE_BASE}/files/${encodeURIComponent(fileId)}/revisions/${encodeURIComponent(revisionId)}?fields=id,keepForever&supportsAllDrives=true`,
-    {
-      method: 'PATCH',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ keepForever }),
-    },
-  );
-  if (res.ok) return;
-  // 403/404: scope or already-gone revision — non-fatal for sync success path.
-  if (res.status === 403 || res.status === 404) return;
-  const text = await res.text();
-  throw new Error(`Drive revision pin failed (${res.status}): ${text.slice(0, 200)}`);
 }
 
 function sortRevisionsNewestFirst(rows: DriveRevisionRow[]): DriveRevisionRow[] {

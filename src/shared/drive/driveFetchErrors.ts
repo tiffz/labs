@@ -1,11 +1,14 @@
 export class DriveHttpError extends Error {
   status: number;
   body?: string;
+  /** Drive's `Retry-After` on a 429 or 5xx, when the response carried one. */
+  retryAfter?: string | null;
 
-  constructor(message: string, status: number, body?: string) {
+  constructor(message: string, status: number, body?: string, retryAfter?: string | null) {
     super(message);
     this.status = status;
     this.body = body;
+    this.retryAfter = retryAfter;
     this.name = 'DriveHttpError';
   }
 }
