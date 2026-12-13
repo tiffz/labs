@@ -57,10 +57,17 @@ Mitigations shipped this pass:
 
 ## Checks on probation
 
-Advisory lanes with a written promotion rule. Each files a GitHub issue on a red `main` push and
-closes it on green ([`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md) § The solo rule).
+Advisory lanes with a written promotion rule. Each files a GitHub issue when a run nobody watches goes
+red, and closes it on green ([`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md) § The solo rule). Two kinds of
+run count ([`scripts/ciUnattendedRun.mjs`](../scripts/ciUnattendedRun.mjs)): a push to `main`, and a
+Dependabot PR. Dependabot PRs merge themselves on green required checks, and that merge starts no
+workflow on `main` (GitHub runs none for pushes made with `GITHUB_TOKEN`), so the PR run is the only
+run there is. #341 went red on this lane and merged with nothing filed before this changed. Only a
+green `main` push closes the issue: the failures here can come and go, and one green PR run is not
+proof.
 
-- **`e2e-prod-build`** (added 2026-10-27, `ci.yml`). The e2e smokes against `vite preview` of a
+- **`e2e-prod-build`** (added 2026-10-27, its own workflow `e2e-prod-build.yml` since 2026-12-13 so
+  that a newer push to `main` cannot cancel it). The e2e smokes against `vite preview` of a
   `VITE_LABS_E2E_HOOKS=1` production build. **Class:** bugs dev StrictMode or the unminified dev
   bundle hides; nothing else covers it, because the `e2e` job runs the dev server. **Falsified:**
   reverting the `useLayoutEffect` in `LabsMaterialReactTable.tsx` fails
