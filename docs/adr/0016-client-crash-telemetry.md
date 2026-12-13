@@ -90,8 +90,11 @@ ran moments ago and did not help, the failure is reported.
 
 ### Switching it on
 
-1. The worker deploys from `main` through `deploy-crash-beacon.yml` when `CLOUDFLARE_API_TOKEN` exists.
-2. Set the repo **variable** `VITE_LABS_CRASH_BEACON_URL` to the worker's `/v1/crash` URL.
+1. Run `deploy-crash-beacon.yml` by hand on `main`. Merging never deploys: a new public endpoint on
+   the owner's Cloudflare account is theirs to switch on (`src/shared/crashBeaconDeployGate.test.ts`).
+   It needs `CLOUDFLARE_API_TOKEN`.
+2. Confirm the worker's `/health` answers. The run's summary prints the URL.
+3. Set the repo **variable** `VITE_LABS_CRASH_BEACON_URL` to the worker's `/v1/crash` URL.
    `crash-issues.yml` reads it at its next hourly run. The site reads it at build time, so visitors
    start sending reports only after the next deploy of the site, which follows the next push to
    `main`.

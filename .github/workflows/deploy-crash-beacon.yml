@@ -6,9 +6,12 @@ name: Crash beacon worker
 # worker typecheck, and scripts/crashBeaconE2e.mjs, which boots the real worker under
 # `wrangler dev` and drives crash → digest → issue against a fake GitHub API.
 #
-# deploy runs on main after verify, and only when CLOUDFLARE_API_TOKEN exists (the same token
-# deploy-session-bff.yml uses). Without it the job skips with a warning, so CI stays green.
-# The worker needs no secrets of its own: its Durable Object is created by `wrangler deploy`.
+# deploy runs ONLY when the owner starts this workflow by hand on main (Actions → Crash beacon
+# worker → Run workflow). Merging never deploys: a new public endpoint on the owner's Cloudflare
+# account is theirs to switch on. Guarded by src/shared/crashBeaconDeployGate.test.ts. It also
+# needs CLOUDFLARE_API_TOKEN (the token deploy-session-bff.yml uses); without it the job skips
+# with a warning. The worker needs no secrets of its own: `wrangler deploy` creates its Durable
+# Object.
 #
 # A deployed worker does nothing until the repo variable VITE_LABS_CRASH_BEACON_URL is set. That
 # one variable turns on the client beacon (ci.yml build) and the hourly issue sync
@@ -61,7 +64,7 @@ jobs:
         run: npm run test:crash-beacon
 
       - name: Issue sync unit tests
-        run: npx vitest run src/shared/crashIssueSync.test.ts src/shared/utils/labsCrashLog.test.ts
+        run: npx vitest run src/shared/crashIssueSync.test.ts src/shared/utils/labsCrashLog.test.ts src/shared/crashBeaconDeployGate.test.ts
 
       - name: Worker typecheck
         run: npm run typecheck:crash-beacon
@@ -72,7 +75,7 @@ jobs:
   deploy:
     name: wrangler deploy
     needs: verify
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

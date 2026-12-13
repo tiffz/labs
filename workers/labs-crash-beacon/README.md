@@ -30,18 +30,21 @@ npm run test:crash-beacon:e2e               # wrangler dev + fake GitHub: crash 
 
 ## Deploy
 
-`.github/workflows/deploy-crash-beacon.yml` verifies, then runs `wrangler deploy` on every merge to `main`
-that touches the worker, when the repo secret `CLOUDFLARE_API_TOKEN` exists. The token needs
-**Workers Scripts: Edit** on the account. The worker needs no secrets of its own, and the Durable
-Object is created on first deploy. By hand: `npm run deploy --prefix workers/labs-crash-beacon`.
+`.github/workflows/deploy-crash-beacon.yml` verifies every PR and push that touches the worker. It
+deploys **only when run by hand on `main`** (Actions → Crash beacon worker → Run workflow): merging
+never deploys, because a new public endpoint on the Cloudflare account is the owner's to switch on
+(`src/shared/crashBeaconDeployGate.test.ts`). It needs the repo secret `CLOUDFLARE_API_TOKEN` with
+**Workers Scripts: Edit** on the account. The worker needs no secrets of its own, and the first
+deploy creates the Durable Object. From a laptop: `npm run deploy --prefix workers/labs-crash-beacon`.
 
 ## Switch on
 
 Deploying changes nothing a visitor sees. To start collecting:
 
-1. Open the deploy run's summary, or `https://labs-crash-beacon.<account>.workers.dev/health`, and
-   confirm it answers.
-2. In GitHub, **Settings → Secrets and variables → Actions → Variables → New repository variable**:
+1. Run the deploy: Actions → **Crash beacon worker** → Run workflow, on `main`.
+2. Confirm `/health`: the run's summary prints the worker URL, and
+   `https://labs-crash-beacon.<account>.workers.dev/health` should answer `{"ok":true,...}`.
+3. In GitHub, **Settings → Secrets and variables → Actions → Variables → New repository variable**:
    `VITE_LABS_CRASH_BEACON_URL` = `https://labs-crash-beacon.<account>.workers.dev/v1/crash`.
 
 `crash-issues.yml` picks the variable up at its next hourly run. The site bakes it in at build time,
