@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   CRASH_LABEL,
+  digestUrlFrom,
   fetchDigest,
   githubClient,
   issueBody,
@@ -428,6 +431,35 @@ describe('runCrashIssueSync', () => {
   });
 });
 
+describe('digestUrlFrom', () => {
+  it('derives the digest from the beacon URL with URL, not string surgery', () => {
+    // The workflow used to run "${BEACON_URL%/v1/crash}/v1/digest", which turns
+    // ".../v1/crash?source=labs" into ".../v1/crash?source=labs/v1/digest": a 405 every hour.
+    expect(digestUrlFrom('https://beacon.example/v1/crash')).toBe(
+      'https://beacon.example/v1/digest'
+    );
+    expect(
+      digestUrlFrom(' https://beacon.example/v1/crash?source=labs#top ')
+    ).toBe('https://beacon.example/v1/digest');
+    expect(digestUrlFrom('not a url')).toBeNull();
+    expect(digestUrlFrom('javascript:alert(1)')).toBeNull();
+    expect(digestUrlFrom(undefined)).toBeNull();
+  });
+
+  it('is what the workflow uses: the step hands the script the variable untouched', () => {
+    // A source scan, and honest about it: the shell step has no unit to call. It pins that the
+    // URL reaches digestUrlFrom as the owner typed it, with no shell rewriting on the way.
+    const workflow = readFileSync(
+      resolve(__dirname, '../../.github/workflows/crash-issues.yml'),
+      'utf8'
+    );
+    expect(workflow).toContain(
+      'CRASH_BEACON_URL: ${{ vars.VITE_LABS_CRASH_BEACON_URL }}'
+    );
+    expect(workflow).not.toContain('/v1/digest');
+  });
+});
+
 describe('fetchDigest', () => {
   it('retries, then reports the last error instead of an empty digest', async () => {
     let calls = 0;
@@ -442,6 +474,40 @@ describe('fetchDigest', () => {
       })
     ).toEqual({ digest: null, error: 'HTTP 503' });
     expect(calls).toBe(3);
+  });
+
+  it('gives up on a digest that never finishes, in time to file the pipeline issue', async () => {
+    let calls = 0;
+    const fetchImpl = async (_url: string, init?: RequestInit) => {
+      calls += 1;
+      const signal = init?.signal;
+      // Headers arrive and the body never does: only the request's own signal can end it.
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            signal?.addEventListener('abort', () =>
+              controller.error(signal.reason)
+            );
+          },
+        }),
+        { status: 200 }
+      );
+    };
+    const result = await fetchDigest('https://w.example/v1/digest', {
+      fetchImpl,
+      attempts: 2,
+      delayMs: 0,
+      timeoutMs: 50,
+    });
+    expect(result.digest).toBeNull();
+    expect(result.error).toContain('no answer within');
+    expect(calls).toBe(2);
+  }, 3000);
+
+  it('reports an unusable beacon URL as a pipeline problem, not a crash', async () => {
+    const result = await fetchDigest(null);
+    expect(result.digest).toBeNull();
+    expect(result.error).toContain('VITE_LABS_CRASH_BEACON_URL');
   });
 
   it('refuses a response that is not a digest', async () => {

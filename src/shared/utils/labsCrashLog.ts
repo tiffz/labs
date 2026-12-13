@@ -323,18 +323,30 @@ function preloadErrorMessage(event: Event): string {
  * genuinely-missing asset or an offline device falls through to the error boundary instead of
  * reloading forever.
  */
-let staleChunkReloadStarted = false;
+let staleChunkReloadStartedAt: number | null = null;
+
+/**
+ * Is a reload this page asked for still on its way? Derived from when it started, not a flag: a
+ * `beforeunload` prompt (LabsBlockingJobContext) lets the visitor cancel it, and the page then
+ * lives on. A flag would stay set forever, muting every later stale chunk here: no reload, and no
+ * report. A page still alive a cooldown after asking to reload did not reload.
+ */
+function staleChunkReloadUnderWay(now: number): boolean {
+  if (staleChunkReloadStartedAt == null) return false;
+  const elapsed = now - staleChunkReloadStartedAt;
+  return elapsed >= 0 && elapsed < PRELOAD_RELOAD_COOLDOWN_MS;
+}
 
 /**
  * Will a reload recover this stale chunk? Decided BEFORE the failure is logged, so the beacon
  * reports exactly the failures no reload will fix.
  *
  * Loop-guarded via sessionStorage: a genuinely-missing asset or an offline device falls through to
- * the error boundary rather than reloading forever. Once a reload is under way, every later
+ * the error boundary rather than reloading forever. While a reload is under way, every later
  * stale chunk on this page leaves with it, so those count as reloading too.
  */
 function staleChunkWillReload(): boolean {
-  if (staleChunkReloadStarted) return true;
+  if (staleChunkReloadUnderWay(Date.now())) return true;
   let lastReloadAt: number | null = null;
   try {
     const raw = sessionStorage.getItem(PRELOAD_RELOAD_KEY);
@@ -347,10 +359,11 @@ function staleChunkWillReload(): boolean {
 
 /** Reload once to pick up the new chunk names. */
 function reloadForStaleChunk(): void {
-  if (staleChunkReloadStarted) return;
-  staleChunkReloadStarted = true;
+  const now = Date.now();
+  if (staleChunkReloadUnderWay(now)) return;
+  staleChunkReloadStartedAt = now;
   try {
-    sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
+    sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(now));
   } catch {
     /* sessionStorage unavailable (private mode) — reload anyway */
   }

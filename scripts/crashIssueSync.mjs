@@ -27,7 +27,7 @@
  * and a reopen comment before the reopen, so a failed comment is retried next run rather than
  * lost behind a checkpoint that already moved.
  *
- * CLI env: CRASH_DIGEST_URL, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (default
+ * CLI env: CRASH_BEACON_URL (the VITE_LABS_CRASH_BEACON_URL variable, as set), GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (default
  * https://api.github.com), RUN_URL, GITHUB_STEP_SUMMARY. The token is sent only to GITHUB_API_URL
  * and never printed.
  * Unit tests: src/shared/crashIssueSync.test.ts. End to end: scripts/crashBeaconE2e.mjs.
@@ -344,16 +344,57 @@ export function githubClient({ apiUrl, token, repo, fetchImpl = fetch }) {
   };
 }
 
+/**
+ * The digest URL for a beacon URL, or null when the beacon URL is not an http(s) URL.
+ *
+ * The worker routes on the exact path, so the digest is the same origin at `/v1/digest`, with
+ * no query or fragment. String surgery on the variable broke on `.../v1/crash?source=labs`.
+ */
+export function digestUrlFrom(beaconUrl) {
+  if (typeof beaconUrl !== 'string') return null;
+  let url;
+  try {
+    url = new URL(beaconUrl.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  url.pathname = '/v1/digest';
+  url.search = '';
+  url.hash = '';
+  return url.href;
+}
+
+/**
+ * Per-attempt deadline. It covers the body as well as the headers, so a digest that stalls
+ * mid-stream fails here. Three attempts plus delays stay near 100 s, well inside the job's
+ * 5-minute timeout, which leaves time to file the pipeline issue.
+ */
+export const DIGEST_TIMEOUT_MS = 30_000;
+
 /** Read the digest, retrying twice: one dropped connection must not file a pipeline issue. */
 export async function fetchDigest(
   url,
-  { fetchImpl = fetch, attempts = 3, delayMs = 2000 } = {}
+  {
+    fetchImpl = fetch,
+    attempts = 3,
+    delayMs = 2000,
+    timeoutMs = DIGEST_TIMEOUT_MS,
+  } = {}
 ) {
+  if (!url)
+    return {
+      digest: null,
+      error:
+        'VITE_LABS_CRASH_BEACON_URL is not an http(s) URL, so there is no digest to read',
+    };
   let lastError = 'unknown error';
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const signal = AbortSignal.timeout(timeoutMs);
     try {
       const res = await fetchImpl(url, {
         headers: { Accept: 'application/json' },
+        signal,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const digest = await res.json();
@@ -361,7 +402,11 @@ export async function fetchDigest(
         throw new Error('unexpected digest shape');
       return { digest };
     } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
+      lastError = signal.aborted
+        ? `no answer within ${timeoutMs} ms`
+        : error instanceof Error
+          ? error.message
+          : String(error);
       if (attempt < attempts) await new Promise((r) => setTimeout(r, delayMs));
     }
   }
@@ -461,14 +506,15 @@ function summarize(plan) {
 }
 
 async function main() {
-  const required = ['CRASH_DIGEST_URL', 'GITHUB_TOKEN', 'GITHUB_REPOSITORY'];
+  const required = ['CRASH_BEACON_URL', 'GITHUB_TOKEN', 'GITHUB_REPOSITORY'];
   const missing = required.filter((k) => !process.env[k]);
   if (missing.length) {
     console.error(`crashIssueSync: missing env ${missing.join(', ')}`);
     process.exit(2);
   }
   const plan = await runCrashIssueSync({
-    digestUrl: process.env.CRASH_DIGEST_URL,
+    // An unusable URL yields null, which files the pipeline issue rather than exiting quietly.
+    digestUrl: digestUrlFrom(process.env.CRASH_BEACON_URL),
     apiUrl: process.env.GITHUB_API_URL || 'https://api.github.com',
     token: process.env.GITHUB_TOKEN,
     repo: process.env.GITHUB_REPOSITORY,
