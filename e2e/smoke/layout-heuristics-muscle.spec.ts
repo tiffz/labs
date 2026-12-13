@@ -7,7 +7,9 @@ test.describe('Muscle layout heuristics', () => {
   test('shell main has no horizontal overflow', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/muscle/?module=shoulder_neck');
-    await expect(page.getByTestId('muscle-app')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('muscle-app')).toBeVisible({
+      timeout: 15_000,
+    });
 
     const result = await page.evaluate(runHorizontalScrollHeuristicInBrowser, {
       rootSelector: 'main#main',
@@ -18,7 +20,9 @@ test.describe('Muscle layout heuristics', () => {
   test('shell text meets contrast guard', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/muscle/?module=shoulder_neck');
-    await expect(page.getByTestId('muscle-app')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('muscle-app')).toBeVisible({
+      timeout: 15_000,
+    });
 
     const result = await page.evaluate(runContrastAuditInBrowser, {
       rootSelector: 'main#main',
@@ -29,7 +33,9 @@ test.describe('Muscle layout heuristics', () => {
   test('narrow phone shell has no horizontal overflow', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/muscle/?module=shoulder_neck');
-    await expect(page.getByTestId('muscle-app')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('muscle-app')).toBeVisible({
+      timeout: 15_000,
+    });
 
     const result = await page.evaluate(runHorizontalScrollHeuristicInBrowser, {
       rootSelector: 'main#main',
@@ -44,11 +50,15 @@ test.describe('Muscle layout heuristics', () => {
   // under CI's software renderer — it waits for the canvas to be ready (the
   // controls are hidden until then) but never walks the large browse list.
   // `heavy-page-ci-flake` follow-up — see docs/PROCESS_BACKLOG.md.
-  test('canvas view controls meet the 24px touch-target floor on phone', async ({ page }) => {
+  test('canvas view controls meet the 24px touch-target floor on phone', async ({
+    page,
+  }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/muscle/?module=shoulder_neck');
-    await expect(page.getByTestId('muscle-app')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('muscle-app')).toBeVisible({
+      timeout: 15_000,
+    });
 
     // The controls only mount/show once the 3D canvas is ready; wait with the
     // same generous budget the muscle study-journey smoke uses on CI WebGL.

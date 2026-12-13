@@ -12,7 +12,6 @@ test.describe('Stanza layout heuristics', () => {
   });
 
   test('library main has padding and readable copy', async ({ page }) => {
-
     const result = await page.evaluate(runLayoutHeuristicsInBrowser, {
       containerSelector: 'main#main',
       contentSelector: 'main#main h1, main#main h2',
