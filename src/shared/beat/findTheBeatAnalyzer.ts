@@ -9,6 +9,7 @@
 
 import { detectTempoEnsemble } from './tempoEnsemble';
 import { mergeBeatGrids, snapBeatsToOnsets } from './beatRefinement';
+import { fitSteadyBeatGrid, nearestFittedBeat, type SteadyBeatGridFit } from './beatGridFit';
 import type { TempoRegion } from './tempoRegions';
 import { createDefaultRegion } from './tempoRegions';
 import { detectGapsForResync, detectGapOnsets, type GapWithResync } from './gapFermataDetector';
@@ -336,6 +337,7 @@ export async function analyzeBeat(
   let confidenceLevel: 'high' | 'medium' | 'low';
   let beats: number[];
   let offset: number;
+  let steadyFit: SteadyBeatGridFit | null = null;
 
   reportProgress('Detecting tempo', 20);
   await yieldToMainThread();
@@ -349,12 +351,23 @@ export async function analyzeBeat(
   if (ensembleResult.consensusBpm > 0 && ensembleResult.confidence > 0) {
     finalBpm = ensembleResult.consensusBpm;
 
-    // Merge beat grids from multiple algorithms
-    beats = mergeBeatGrids(ensembleResult.estimates, finalBpm, audioBuffer.duration);
+    steadyFit = fitSteadyBeatGrid(ensembleResult.bestBeats, finalBpm);
+    // Same metrical level only: the fit refines the tempo, it does not get to pick an octave.
+    if (steadyFit && Math.abs(steadyFit.bpm / finalBpm - 1) > 0.03) steadyFit = null;
 
-    // Snap to onsets if agreement is moderate or strong
-    if (ensembleResult.agreement !== 'weak' && beats.length > 0) {
-      beats = await snapBeatsToOnsets(beats, audioBuffer);
+    if (steadyFit) {
+      // The tracker held one tempo for the whole song: its least-squares line is the
+      // metronome grid with the least phase error, to a hundredth of a BPM.
+      finalBpm = Math.round(steadyFit.bpm * 100) / 100;
+      beats = generateBeats(finalBpm, audioBuffer.duration, steadyFit.phase);
+    } else {
+      // Merge beat grids from multiple algorithms
+      beats = mergeBeatGrids(ensembleResult.estimates, finalBpm, audioBuffer.duration);
+
+      // Snap to onsets if agreement is moderate or strong
+      if (ensembleResult.agreement !== 'weak' && beats.length > 0) {
+        beats = await snapBeatsToOnsets(beats, audioBuffer);
+      }
     }
 
     offset = beats.length > 0 ? beats[0] : 0;
@@ -421,7 +434,9 @@ export async function analyzeBeat(
 
   let alignedMusicStartTime = musicStartTime;
   try {
-    const currentBeatOne = beats.length > 0 ? beats[0] : musicStartTime;
+    const currentBeatOne = steadyFit
+      ? nearestFittedBeat(steadyFit, musicStartTime + steadyFit.period / 2 - 1e-6)
+      : beats.length > 0 ? beats[0] : musicStartTime;
     const resolution = resolveBeatOneAnchorTime(
       audioBuffer,
       finalBpm,
@@ -468,6 +483,14 @@ export async function analyzeBeat(
     }
   } catch (err) {
     console.warn('[BeatAnalyzer] Downbeat alignment failed:', err);
+  }
+
+  if (steadyFit) {
+    // The opening-onset heuristics may choose WHICH beat is 1, but the phase was measured
+    // across the whole song — far more precisely than a few opening onsets can — so Beat 1
+    // stays on the fitted grid.
+    alignedMusicStartTime = nearestFittedBeat(steadyFit, alignedMusicStartTime);
+    beats = generateBeats(finalBpm, audioBuffer.duration, alignedMusicStartTime);
   }
 
   // Analyze tempo variation to warn users about rubato, fermatas, or
@@ -524,7 +547,8 @@ export async function analyzeBeat(
       rawGaps = gapsBeforeEnd;
     }
     
-    detectedGaps = rawGaps;
+    // A steady fit already proved the grid never drifts, so there is nothing to resync.
+    detectedGaps = steadyFit ? [] : rawGaps;
     if (detectedGaps.length > 0) {
       beats = adjustBeatsForGaps(beats, detectedGaps);
       warnings.push(`Resynced beat grid after ${detectedGaps.length} gap(s)`);
