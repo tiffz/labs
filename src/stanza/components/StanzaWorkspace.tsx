@@ -1671,6 +1671,7 @@ export default function StanzaWorkspace() {
     syncTransposeMirrorFromMain,
     applyPlaybackRate,
     readLiveTransportTime,
+    readLivePlaybackRate,
     resolvePlayheadTimeForMarkers,
     userSeekUnified,
     pauseStemAudios,
@@ -2471,6 +2472,7 @@ export default function StanzaWorkspace() {
     bpm: metronomeSyncSource.bpm,
     anchorMediaTime: metronomeSyncSource.anchor,
     getMediaTime: getTime,
+    getPlaybackRate: readLivePlaybackRate,
     isPlaying: playback.isPlaying,
     audioEnabled: true,
     // `metronomePanelPreferences.masterVolume` already carries the user's level, so the bus gain
@@ -2571,11 +2573,13 @@ export default function StanzaWorkspace() {
     timeSignature: STANZA_DRUMS_DEFAULT_TIME_SIGNATURE,
     anchorMediaTime: drumsAnchorMediaTime,
     getMediaTime: getTime,
+    getPlaybackRate: readLivePlaybackRate,
     isPlaying: drumsActuallyPlaying,
   });
   drumSchedulerOptsRef.current.bpm = drumsBpm;
   drumSchedulerOptsRef.current.anchorMediaTime = drumsAnchorMediaTime;
   drumSchedulerOptsRef.current.getMediaTime = getTime;
+  drumSchedulerOptsRef.current.getPlaybackRate = readLivePlaybackRate;
   drumSchedulerOptsRef.current.isPlaying = drumsActuallyPlaying;
 
   const stanzaDrumScheduler = useMemo(

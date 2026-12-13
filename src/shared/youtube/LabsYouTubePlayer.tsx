@@ -15,6 +15,8 @@ export interface LabsYouTubeController {
   /** Current playback time in seconds (for tight loop / transport sync; not every UI tick). */
   getCurrentTime: () => number;
   setPlaybackRate: (rate: number) => void;
+  /** Speed the player is actually at; NaN when it cannot say. */
+  getPlaybackRate?: () => number;
   /** 0–100 per YouTube IFrame API. */
   setVolume: (volume: number) => void;
   getVolume: () => number;
@@ -176,6 +178,14 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
                     player.setPlaybackRate(rate);
                   } catch {
                     /* unsupported rate */
+                  }
+                },
+                getPlaybackRate: () => {
+                  try {
+                    const r = player.getPlaybackRate?.();
+                    return typeof r === 'number' && Number.isFinite(r) && r > 0 ? r : Number.NaN;
+                  } catch {
+                    return Number.NaN;
                   }
                 },
                 setVolume: (volume: number) => {

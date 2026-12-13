@@ -119,6 +119,25 @@ hits were clamped to `AudioContext.currentTime`. Prevent that class of bug:
 5. **Skip** hits that are already late (`DRUM_HIT_LATE_SKIP_SEC`); do not clamp a whole measure to “now”.
 6. Throttle React beat/highlight updates so VexFlow work cannot starve the audio rAF tick.
 
+### Media-slaved timing (Stanza drums + metronome)
+
+Stanza's drums and metronome follow a media element's clock, not their own transport. Both queue
+hits `MEDIA_SLAVED_LOOK_AHEAD_SEC` (0.5 s of audio clock) ahead, from one reference reading kept by
+`MediaClockTiming` ([`clocks/mediaClockStep.ts`](../src/shared/audio/platform/clocks/mediaClockStep.ts)):
+
+1. **The horizon must outlast a main-thread stall.** A stall stops rAF and timers alike; a Stanza
+   re-render blocks 260-350 ms at 4x CPU throttle. At 250 ms, beat 2 dropped on CI.
+2. **Cancel what is queued when its moment stops existing:** pause, seek, loop wrap, Beat 1 or BPM
+   change, speed change. `AudioPlayer.cancelPendingSounds()` and
+   `GridMetronomeScheduler.cancelPending()` stop only sounds that have not started.
+3. **Re-time when the media clock drifts more than 15 ms from the reference.** Chrome's media
+   clock reads ~40 ms ahead just after a seek, then holds; under load `currentTime` goes stale
+   and leaps. Never re-queue a beat that already sounded.
+4. **Pass the playback speed.** Song time maps to audio time divided by `playbackRate`.
+
+Tests: `platform/hooks/mediaTimelineDrumTiming.test.ts`, `metronome/gridMetronomePlayback.test.ts`,
+`e2e/smoke/stanza-metronome-drums-grid.spec.ts` (stall and half-speed cases).
+
 ### Screen wake lock (phone practice)
 
 Use `usePlaybackWakeLock(active)` while transport/metronome audio is running so the phone

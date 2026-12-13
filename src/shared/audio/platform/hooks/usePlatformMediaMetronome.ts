@@ -8,9 +8,10 @@ import {
   GridMetronomeScheduler,
   type GridMetronomePlaybackPrefs,
 } from '../../metronome/gridMetronomePlayback';
+import { MEDIA_SLAVED_LOOK_AHEAD_SEC } from '../clocks/mediaClockStep';
 
-/** Foreground horizon: one rAF frame is ~16ms, so this is generous headroom. */
-const METRONOME_LOOK_AHEAD_SEC = 0.25;
+/** Foreground horizon, shared with the drum layer so both queue the same window. */
+const METRONOME_LOOK_AHEAD_SEC = MEDIA_SLAVED_LOOK_AHEAD_SEC;
 /**
  * Hidden-tab horizon. Browsers clamp background timers to ~1Hz; this must cover that gap with
  * room to spare. Matches BACKGROUND_LOOK_AHEAD_SEC in useMediaTimelineDrumScheduler so the click
@@ -64,6 +65,11 @@ export type UsePlatformMediaMetronomeOptions = {
   timeSignature: TimeSignature;
   anchorMediaTime: number | undefined;
   getMediaTime: () => number;
+  /**
+   * Speed the media plays at (`HTMLMediaElement.playbackRate`). Omitted means 1. Without it, every
+   * click at 0.5x sounds early by the whole horizon.
+   */
+  getPlaybackRate?: () => number;
   isPlaying: boolean;
   audioEnabled: boolean;
   preferences: MetronomePreferences;
@@ -90,6 +96,7 @@ export function usePlatformMediaMetronome(
     timeSignature,
     anchorMediaTime,
     getMediaTime,
+    getPlaybackRate,
     isPlaying,
     audioEnabled,
     preferences,
@@ -200,6 +207,7 @@ export function usePlatformMediaMetronome(
         legacyMetVolume,
         0,
         lookAheadSec,
+        { rate: getPlaybackRate?.() },
       );
     };
 
@@ -230,7 +238,7 @@ export function usePlatformMediaMetronome(
       window.cancelAnimationFrame(raf);
       window.clearInterval(backgroundTimer);
     };
-  }, [enabled, bpm, anchorMediaTime, isPlaying, audioEnabled, getMediaTime, muted]);
+  }, [enabled, bpm, anchorMediaTime, isPlaying, audioEnabled, getMediaTime, getPlaybackRate, muted]);
 
   return readiness;
 }

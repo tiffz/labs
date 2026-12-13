@@ -36,7 +36,9 @@ export class AudioPlayer {
   private buffers: Map<string, AudioBuffer> = new Map();
   private clickBuffer: AudioBuffer | null = null;
   private isInitialized = false;
-  private activeSources: Set<{ source: AudioBufferSourceNode; gain: GainNode }> = new Set();
+  /** Every sound queued or playing; `startAt` tells the two apart. */
+  private activeSources: Set<{ source: AudioBufferSourceNode; gain: GainNode; startAt: number }> =
+    new Set();
   private reverbNodes: ReverbNodes | null = null;
   private reverbStrength: number = 0;
   private visibilityChangeHandler: (() => void) | null = null;
@@ -281,7 +283,7 @@ export class AudioPlayer {
         gainNode.connect(this.audioContext.destination);
       }
 
-      const entry = { source, gain: gainNode };
+      const entry = { source, gain: gainNode, startAt };
       if (trackAsActive) {
         this.activeSources.add(entry);
       }
@@ -389,6 +391,28 @@ export class AudioPlayer {
     }
     if (atTime === undefined) {
       this.activeSources.clear();
+    }
+  }
+
+  /**
+   * Stop every tracked sound that has not started yet, so it never sounds. Sounds already playing
+   * ring out.
+   *
+   * For look-ahead schedulers: a pause, a seek or a tempo change makes the hits queued ahead wrong,
+   * and the longer the horizon, the more of them there are.
+   */
+  cancelPendingSounds(): void {
+    const ctx = this.audioContext;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const entry of this.activeSources) {
+      if (entry.startAt <= now) continue;
+      try {
+        entry.source.stop();
+      } catch {
+        // Already stopped
+      }
+      this.activeSources.delete(entry);
     }
   }
 

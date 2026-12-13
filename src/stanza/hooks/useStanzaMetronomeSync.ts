@@ -19,6 +19,8 @@ export interface UseStanzaMetronomeSyncOptions {
   bpm: number | undefined;
   anchorMediaTime: number | undefined;
   getMediaTime: () => number;
+  /** Playback speed of the media; clicks are spaced on the audio clock by `1 / rate`. */
+  getPlaybackRate?: () => number;
   isPlaying: boolean;
   audioEnabled: boolean;
   /** Linear 0–1 multiplier — maps to platform metronome masterVolume. */
@@ -55,6 +57,7 @@ export function useStanzaMetronomeSync(
     timeSignature,
     anchorMediaTime: opts.anchorMediaTime,
     getMediaTime: opts.getMediaTime,
+    getPlaybackRate: opts.getPlaybackRate,
     isPlaying: opts.isPlaying,
     audioEnabled: opts.audioEnabled,
     preferences,

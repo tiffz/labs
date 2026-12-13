@@ -70,6 +70,8 @@ export type UseStanzaUnifiedTransportResult = {
   syncTransposeMirrorFromMain: () => void;
   applyPlaybackRate: (rate: number) => void;
   readLiveTransportTime: () => number;
+  /** Speed the transport is playing at, read from the player itself; NaN when it cannot say. */
+  readLivePlaybackRate: () => number;
   resolvePlayheadTimeForMarkers: () => number;
   seekUnified: (tRaw: number, opts?: { flushPlaybackState?: boolean }) => void;
   userSeekUnified: (tRaw: number, opts?: { flushPlaybackState?: boolean }) => void;
@@ -272,6 +274,12 @@ export function useStanzaUnifiedTransport(
     }
     return timeRef.current;
   }, [usesYoutubeTransport, getLocalMainMedia, timeRef, ytControllerRef]);
+
+  const readLivePlaybackRate = useCallback((): number => {
+    if (usesYoutubeTransport) return ytControllerRef.current?.getPlaybackRate?.() ?? Number.NaN;
+    const rate = getLocalMainMedia()?.playbackRate;
+    return rate != null && Number.isFinite(rate) && rate > 0 ? rate : Number.NaN;
+  }, [usesYoutubeTransport, getLocalMainMedia, ytControllerRef]);
 
   const resolvePlayheadTimeForMarkers = useCallback((): number => {
     const d = durationRef.current;
@@ -546,6 +554,7 @@ export function useStanzaUnifiedTransport(
     syncTransposeMirrorFromMain,
     applyPlaybackRate,
     readLiveTransportTime,
+    readLivePlaybackRate,
     resolvePlayheadTimeForMarkers,
     seekUnified,
     userSeekUnified,

@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadClickSample, playClickSampleAt } from '../clickService';
 import { DEFAULT_SUBDIVISION_VOLUMES } from '../platform/metronome/preferences';
+import { MEDIA_SLAVED_LOOK_AHEAD_SEC } from '../platform/clocks/mediaClockStep';
 import { GridMetronomeScheduler } from './gridMetronomePlayback';
 
 vi.mock('../clickService', () => ({
@@ -184,10 +185,13 @@ describe('click count is independent of poll cadence', () => {
     it('does not double-fire beat 1 once the playhead reaches the anchor', async () => {
       vi.mocked(playClickSampleAt).mockClear();
       const scheduler = new GridMetronomeScheduler();
-      const ctx = { currentTime: 10 } as AudioContext;
+      const ctx = { currentTime: 10 } as { currentTime: number };
       scheduler.configure(120, timeSignature, basePrefs, 2);
-      await scheduler.pollTimeline(ctx, 1.96, basePrefs, 100, 0.02, 0.1);
-      await scheduler.pollTimeline(ctx, 2.0, basePrefs, 100, 0.02, 0.1);
+      await scheduler.pollTimeline(ctx as AudioContext, 1.96, basePrefs, 100, 0.02, 0.1);
+      // The audio clock moves with the timeline. Holding it still while the timeline moves is a
+      // media clock drifting from the audio clock, which re-times (cancels and re-queues) the click.
+      ctx.currentTime = 10.04;
+      await scheduler.pollTimeline(ctx as AudioContext, 2.0, basePrefs, 100, 0.02, 0.1);
       expect(playClickSampleAt).toHaveBeenCalledTimes(1);
     });
   });
@@ -264,5 +268,172 @@ describe('click count is independent of poll cadence', () => {
     expect(scheduler.isWarm(basePrefs)).toBe(false);
     await scheduler.warm(ctx, basePrefs);
     expect(scheduler.isWarm(basePrefs)).toBe(true);
+  });
+});
+
+/*
+ * Media-slaved clicks (Stanza) are queued half a second ahead, so a main-thread stall cannot drop
+ * one. Everything queued has to be called off when the moment it was timed for stops existing: a
+ * pause, a seek or loop wrap, a Beat 1 drag, a speed change. Twin of
+ * `platform/hooks/mediaTimelineDrumTiming.test.ts` for the drum layer.
+ */
+describe('media-slaved clicks queued ahead', () => {
+  type FakeSource = { context: { currentTime: number }; startAt: number; stoppedAt: number | null };
+  const timeSignature = { numerator: 4, denominator: 4 };
+  const FRAME_SEC = 1 / 60;
+  let sources: FakeSource[] = [];
+
+  beforeEach(() => {
+    sources = [];
+    vi.mocked(playClickSampleAt).mockImplementation((ctx, _sample, when) => {
+      const source: FakeSource = {
+        context: ctx as unknown as { currentTime: number },
+        startAt: when,
+        stoppedAt: null,
+      };
+      sources.push(source);
+      return Object.assign(source, {
+        stop: (at?: number) => {
+          source.stoppedAt = at ?? source.context.currentTime;
+        },
+      }) as unknown as AudioBufferSourceNode;
+    });
+  });
+
+  afterEach(() => {
+    vi.mocked(playClickSampleAt).mockImplementation(() => undefined as never);
+  });
+
+  /** Audio times of clicks that sound: not stopped before they began. */
+  const sounding = () =>
+    sources
+      .filter((s) => s.stoppedAt === null || s.stoppedAt > s.startAt)
+      .map((s) => Math.round(s.startAt * 1000) / 1000)
+      .sort((a, b) => a - b);
+
+  function setup(opts: { lookAheadSec?: number } = {}) {
+    const scheduler = new GridMetronomeScheduler();
+    const ctx = { currentTime: 0 } as { currentTime: number };
+    const media = { rate: 1 };
+    scheduler.configure(120, timeSignature, basePrefs, 0);
+    const poll = (audioTime: number, mediaTime: number) => {
+      ctx.currentTime = audioTime;
+      return scheduler.pollTimeline(
+        ctx as unknown as AudioContext,
+        mediaTime,
+        basePrefs,
+        100,
+        0,
+        // The horizon Stanza's metronome hook passes.
+        opts.lookAheadSec ?? MEDIA_SLAVED_LOOK_AHEAD_SEC,
+        media,
+      );
+    };
+    /** Steady playback at 60 Hz from `fromAudio` to `toAudio`. */
+    const play = async (fromAudio: number, toAudio: number, mediaAtFrom: number) => {
+      for (let t = fromAudio; t <= toAudio + 1e-9; t += FRAME_SEC) {
+        await poll(t, mediaAtFrom + (t - fromAudio) * media.rate);
+      }
+    };
+    return { scheduler, ctx, media, poll, play };
+  }
+
+  it('a main-thread stall does not drop the beat behind it', async () => {
+    const { play, poll } = setup();
+    await play(0, 0.2, 0);
+    expect(sounding()).toContain(0.5);
+    await poll(0.55, 0.55);
+    await play(0.55 + FRAME_SEC, 1.2, 0.55 + FRAME_SEC);
+    expect(sounding().filter((t) => t <= 1.2)).toEqual([0, 0.5, 1]);
+  });
+
+  it('a stale clock that leaps at the start still queues the next beat before a stall', async () => {
+    const { poll, play } = setup();
+    await poll(0, 0);
+    await poll(0.044, 0.39);
+    await play(0.305, 0.8, 0.651);
+    expect(sounding().filter((t) => t <= 0.8)).toEqual([0, 0.154, 0.654]);
+  });
+
+  it('a clock that catches up between two polls does not play beat 1 twice', async () => {
+    const { poll, play } = setup();
+    await poll(0.747, 0);
+    await poll(0.747, 0.022);
+    await play(0.757, 1.3, 0.03);
+    expect(sounding().filter((t) => t <= 1.3)).toEqual([0.747, 1.225]);
+  });
+
+  it('pausing (reset) calls off the clicks queued ahead', async () => {
+    const { play, scheduler } = setup();
+    await play(0, 0.3, 0);
+    expect(sounding()).toContain(0.5);
+    scheduler.reset();
+    expect(sounding()).toEqual([0]);
+  });
+
+  it('a loop wrap calls off the old pass and lands on the new one', async () => {
+    const { play } = setup();
+    await play(0, 2.3, 0);
+    expect(sounding()).toContain(2.5);
+    await play(2.32, 3.4, 0);
+    expect(sounding().filter((t) => t >= 2.3 && t <= 3.4)).toEqual([2.32, 2.82, 3.32]);
+  });
+
+  it('dragging Beat 1 calls off clicks timed for the old grid', async () => {
+    const { play, scheduler } = setup();
+    await play(0, 0.3, 0);
+    expect(sounding()).toContain(0.5);
+    scheduler.configure(120, timeSignature, basePrefs, 0.1);
+    await play(0.3 + FRAME_SEC, 1.2, 0.3 + FRAME_SEC);
+    expect(sounding().filter((t) => t <= 1.2)).toEqual([0, 0.6, 1.1]);
+  });
+
+  it('at half speed the clicks land a full second apart on the audio clock', async () => {
+    const { play, media } = setup();
+    media.rate = 0.5;
+    await play(0, 2.2, 0);
+    expect(sounding().filter((t) => t <= 2.2)).toEqual([0, 1, 2]);
+  });
+
+  it('changing speed mid-song retimes the clicks already queued', async () => {
+    const { play, media } = setup();
+    await play(0, 0.3, 0);
+    expect(sounding()).toContain(0.5);
+    media.rate = 0.5;
+    await play(0.3 + FRAME_SEC, 1.0, 0.3 + FRAME_SEC * 0.5);
+    expect(sounding().filter((t) => t <= 1.0)).toEqual([0, 0.7]);
+  });
+
+  it('re-times queued clicks when the media clock holds after a seek', async () => {
+    const { play, poll } = setup();
+    await play(0, 2.3, 0);
+    // Measured after a wrap: a reading 40 ms ahead of what you hear, then a hold.
+    await poll(2.4, 0);
+    await poll(2.426, 0.02);
+    await poll(2.447, 0.026);
+    await poll(2.47, 0.026);
+    await play(2.474, 3.1, 0.03);
+    const after = sounding().filter((t) => t > 2.45 && t < 3.2);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toBeCloseTo(2.944, 2);
+  });
+
+  it('polling once a second (hidden tab), a loop wrap schedules the next second at once', async () => {
+    const { poll } = setup({ lookAheadSec: 4 });
+    await poll(0, 0);
+    await poll(1, 1);
+    await poll(2, 2);
+    await poll(2.3, 0);
+    expect(sounding().filter((t) => t >= 2.3 && t < 3.4)).toEqual([2.3, 2.8, 3.3]);
+  });
+
+  it('without a look-ahead (Chords) a wrap stops nothing', async () => {
+    const scheduler = new GridMetronomeScheduler();
+    const ctx = { currentTime: 10 } as { currentTime: number };
+    scheduler.configure(120, timeSignature, basePrefs, 0);
+    await scheduler.pollTimeline(ctx as unknown as AudioContext, 1.5, basePrefs, 100, 0.05);
+    await scheduler.pollTimeline(ctx as unknown as AudioContext, 0, basePrefs, 100, 0.05);
+    expect(sources).toHaveLength(2);
+    expect(sources.every((s) => s.stoppedAt === null)).toBe(true);
   });
 });

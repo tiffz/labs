@@ -27,7 +27,7 @@ export function playClickSampleAt(
   time: number,
   volume: number,
   playbackRate: number = 1,
-): void {
+): AudioBufferSourceNode {
   const startAt = Math.max(time, context.currentTime + 0.002);
   const source = context.createBufferSource();
   source.buffer = sample.buffer;
@@ -41,5 +41,6 @@ export function playClickSampleAt(
     gain.disconnect();
   };
   source.start(startAt);
+  return source;
 }
 
