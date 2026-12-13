@@ -9,7 +9,9 @@ import js from '@eslint/js';
 export default [
   // Global ignores
   {
-    ignores: ['dist/', 'node_modules/', '*.min.js', 'build/', 'coverage/', 'public/', 'storybook-static/', '.claude/worktrees/'],
+    // .cache/ is gitignored scratch (ESLint's own cache, e2e state, agent probes). Flat config does
+    // not read .gitignore, so without this `eslint .` lints whatever is left there.
+    ignores: ['dist/', 'node_modules/', '*.min.js', 'build/', 'coverage/', 'public/', 'storybook-static/', '.claude/worktrees/', '.cache/'],
   },
 
   // Base JS and TS configs
