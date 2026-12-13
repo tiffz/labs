@@ -5056,33 +5056,56 @@
     width: auto;
   }
 
-  @media (max-width: 1100px) {
-    .playback-controls-bar {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-
-    .right-controls-group {
-      grid-column: 1 / -1;
-      justify-self: end;
-    }
+  /*
+   * The bar answers to the width of the main column, not the window: on a 1024px desktop the
+   * palette sidebar leaves the column ~700px wide, which is the same room a 700px tablet has.
+   * Viewport breakpoints here stranded metronome and settings on a row of their own at both.
+   * One row whenever it fits (~560px); under 600px, transport and tools on top, meter and tempo
+   * below. Never let flex-wrap decide: docs/RESPONSIVE_DESIGN.md § Toolbars.
+   */
+  .main-content {
+    container: drums-main / inline-size;
   }
 
-  @media (max-width: 700px) {
+  .playback-controls-bar {
+    grid-template-areas: 'play timing tools';
+  }
+
+  .playback-buttons {
+    grid-area: play;
+  }
+
+  .timing-controls {
+    grid-area: timing;
+  }
+
+  .right-controls-group {
+    grid-area: tools;
+  }
+
+  @container drums-main (max-width: 600px) {
     .playback-controls-bar {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .playback-buttons {
-      justify-self: start;
-    }
-
-    .timing-controls {
-      width: 100%;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        'play tools'
+        'timing timing';
     }
 
     .right-controls-group {
-      width: 100%;
-      justify-content: flex-end;
+      width: auto;
+      justify-self: end;
+    }
+
+    .timing-inputs {
+      flex-wrap: nowrap;
+    }
+
+    /* Grow to fill, but stop before the field becomes a strip with "120" adrift in the middle. */
+    .bpm-control-inline,
+    .drums-shared-bpm-input {
+      flex: 1 1 auto;
+      width: auto;
+      max-width: 16rem;
     }
   }
 
@@ -5183,40 +5206,8 @@
       padding: 0.75rem;
     }
 
-    /* Two rows: transport and tools, then meter and tempo. */
-    .playback-controls-bar {
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas:
-        'play tools'
-        'timing timing';
-    }
-
-    .playback-buttons {
-      grid-area: play;
-    }
-
-    .right-controls-group {
-      grid-area: tools;
-      width: auto;
-      justify-self: end;
-    }
-
-    .timing-controls {
-      grid-area: timing;
-    }
-
-    .timing-inputs {
-      flex-wrap: nowrap;
-    }
-
-    .bpm-control-inline,
-    .drums-shared-bpm-input {
-      flex: 1 1 auto;
-      width: auto;
-      max-width: none;
-    }
-
-    /* Load rhythm on its own row; the seven edit icons share one row below it. */
+    /* Load rhythm on its own row; the seven edit icons share one row below it, packed from the
+       left. space-between scattered them across the card at 550px. */
     .rhythm-edit-controls {
       flex-direction: column;
       align-items: flex-start;
@@ -5224,10 +5215,9 @@
 
     .icon-button-group {
       flex: none;
-      align-self: stretch;
       flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 0.125rem;
+      justify-content: flex-start;
+      gap: 0.25rem;
     }
   }
 }
@@ -5245,6 +5235,11 @@
   .note-palette-btn,
   .sequencer-step-btn {
     min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The rhythm card's further-reading links were 20px tall on tablets. */
+  .rhythm-info-link {
     min-height: 44px;
   }
 
@@ -5272,9 +5267,29 @@
     min-height: 24px;
   }
 
+  /* ½× and 2× rendered at 10.9px, too small to read at arm's length. */
   .drums-shared-bpm-input .shared-bpm-rate-btn.inline {
     min-width: 28px;
     min-height: 24px;
+    font-size: 0.8125rem;
+  }
+}
+
+/*
+ * Seven 44px edit icons need 332px; a 360px phone leaves 302px inside the card, so the trash icon
+ * wrapped onto a row of its own. 40px still clears the 24px floor by a wide margin. Unlayered,
+ * like the coarse-pointer block above, or it loses to that block's 44px.
+ */
+@media (pointer: coarse) and (max-width: 400px) {
+  .icon-button-group {
+    gap: 0.125rem;
+  }
+
+  .icon-button-group .icon-button {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
   }
 }
 

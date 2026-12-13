@@ -96,6 +96,11 @@ A transport bar on a phone is two rows: **transport and tools** (Play, metronome
 top, **parameters** (meter, tempo) full width below. Do not let `flex-wrap` decide: it produces
 three ragged rows that change with every label. Use `grid-template-areas`.
 
+On wider screens the same bar is **one row**. Switch between the two on the bar's own column with
+a container query, not the window: when a sidebar appears at `md`, a 1024px window leaves the
+column as narrow as a 700px tablet, and viewport breakpoints stranded drums' tools on a third row
+at both.
+
 ### Every grid shell names its column
 
 `display: grid` with only `grid-template-rows` makes an implicit `auto` column that grows to the
@@ -132,6 +137,11 @@ When you touch layout or CSS on a primary route:
 
 ```bash
 npm run verify:layout
+npm run mobile:ladder -- /<app>/   # screenshots at 360..1024 + measured smells
 ```
+
+The floor test proves an app works on a phone; the ladder shows whether it looks right. Skill
+[`labs-mobile-ux`](../.agents/skills/labs-mobile-ux/SKILL.md) walks the contact sheets against a
+named smell list.
 
 Gesture example: `e2e/smoke/layout-heuristics-gesture.spec.ts` (includes a narrow viewport + horizontal-scroll check).

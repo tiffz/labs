@@ -13,18 +13,32 @@ test.describe('Gesture layout heuristics', () => {
     await stubGestureDriveThumbnailImages(page);
     await page.goto('/gesture/?e2eSeed=1#/collections');
 
-    await expect(page.locator('.gesture-shell')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByLabel('Drop folders or photos to upload')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByPlaceholder('Search collections')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.gesture-shell')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(
+      page.getByLabel('Drop folders or photos to upload')
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByPlaceholder('Search collections')).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
-  test('practice shell has panel padding and readable muted lede', async ({ page }) => {
+  test('practice shell has panel padding and readable muted lede', async ({
+    page,
+  }) => {
     await stubGestureDriveThumbnailImages(page);
     await page.goto('/gesture/?e2eSeed=1');
 
-    await expect(page.locator('.gesture-shell')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.gesture-header')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.gesture-lede')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.gesture-shell')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.gesture-header')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.gesture-lede')).toBeVisible({
+      timeout: 15_000,
+    });
 
     const result = await page.evaluate(runLayoutHeuristicsInBrowser, {
       containerSelector: '.gesture-shell',
@@ -39,8 +53,12 @@ test.describe('Gesture layout heuristics', () => {
     await stubGestureDriveThumbnailImages(page);
     await page.goto('/gesture/?e2eSeed=1');
 
-    await expect(page.locator('.gesture-shell')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.gesture-lede')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.gesture-shell')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.gesture-lede')).toBeVisible({
+      timeout: 15_000,
+    });
 
     const result = await page.evaluate(runContrastAuditInBrowser, {
       rootSelector: '.gesture-lede',
@@ -48,13 +66,19 @@ test.describe('Gesture layout heuristics', () => {
     expect(result.ok, result.ok ? '' : JSON.stringify(result)).toBe(true);
   });
 
-  test('narrow phone practice shell stays padded without horizontal scroll', async ({ page }) => {
+  test('narrow phone practice shell stays padded without horizontal scroll', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubGestureDriveThumbnailImages(page);
     await page.goto('/gesture/?e2eSeed=1');
 
-    await expect(page.locator('.gesture-shell')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.gesture-header')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.gesture-shell')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.locator('.gesture-header')).toBeVisible({
+      timeout: 15_000,
+    });
 
     const layout = await page.evaluate(runLayoutHeuristicsInBrowser, {
       containerSelector: '.gesture-shell',
@@ -69,12 +93,16 @@ test.describe('Gesture layout heuristics', () => {
     expect(scroll.ok, scroll.ok ? '' : JSON.stringify(scroll)).toBe(true);
   });
 
-  test('narrow phone collections shell has no horizontal scroll', async ({ page }) => {
+  test('narrow phone collections shell has no horizontal scroll', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubGestureDriveThumbnailImages(page);
     await page.goto('/gesture/?e2eSeed=1#/collections');
 
-    await expect(page.locator('.gesture-shell')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.gesture-shell')).toBeVisible({
+      timeout: 15_000,
+    });
 
     const scroll = await page.evaluate(runHorizontalScrollHeuristicInBrowser, {
       rootSelector: '.gesture-app',

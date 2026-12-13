@@ -119,7 +119,11 @@ const APP_SMOKE_SPECS = {
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/forms/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/forms/' },
   ],
-  melodia: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/melodia/' }],
+  melodia: [
+    'e2e/smoke/layout-heuristics-melodia.spec.ts',
+    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/melodia/' },
+    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/melodia/' },
+  ],
   pitch: [
     'src/pitch/e2e/pitch-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/pitch/' },

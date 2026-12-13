@@ -46,7 +46,15 @@ export function PlaybackVolumeRow({
           aria-label={muted ? `Unmute ${label.toLowerCase()}` : `Mute ${label.toLowerCase()}`}
           disabled={disabled}
           onClick={() => onMutedChange(!muted)}
-          sx={{ p: 0.35, alignSelf: 'center', flexShrink: 0, color: 'text.secondary' }}
+          sx={{
+            p: 0.35,
+            alignSelf: 'center',
+            flexShrink: 0,
+            color: 'text.secondary',
+            // 21px on a phone, in every metronome and playback settings panel. Touch only, so
+            // desktop rows keep their density (docs/RESPONSIVE_DESIGN.md § touch targets).
+            '@media (pointer: coarse)': { minWidth: 44, minHeight: 44 },
+          }}
         >
           {muted ? (
             <VolumeOffOutlinedIcon sx={{ fontSize: 18 }} />
