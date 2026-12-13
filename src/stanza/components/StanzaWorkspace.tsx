@@ -109,7 +109,11 @@ import { primaryPlaybackMuted, stanzaSanitizeLinearBusGain, stemPlaybackMuted } 
 import { pruneStanzaSkippedBySegmentId, stanzaSkippedMapsEqual } from '../utils/stanzaSkippedMapPrune';
 import { migrateStanzaSongSegmentKeysIfNeeded } from '../utils/stanzaSegmentMigration';
 import { resolveStanzaRailCalibrationIndex } from '../utils/stanzaRailCalibrationTarget';
-import { resolveStanzaMetronomeGridSync } from '../utils/stanzaMetronomeResolution';
+import {
+  resolveStanzaMetronomeGridSync,
+  STANZA_SONG_METRONOME_LIVE_ID,
+} from '../utils/stanzaMetronomeResolution';
+import { buildStanzaSegmentCalibration } from '../utils/stanzaMetronome';
 import {
   resolveStanzaDrumInheritanceMode,
   stanzaDrumPatternsDiffer,
@@ -143,6 +147,8 @@ import { StanzaViewerErrorBoundary } from './StanzaViewerErrorBoundary';
 import StanzaTimeline from './StanzaTimeline';
 import StanzaMetronomeStrip from './StanzaMetronomeStrip';
 import StanzaSectionMetronomeRail from './StanzaSectionMetronomeRail';
+import StanzaBeatLane from './StanzaBeatLane';
+import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
 import StanzaRailInheritanceHint from './stanzaWorkspace/StanzaRailInheritanceHint';
 import { StanzaViewerLayout } from './StanzaViewerLayout';
@@ -2348,6 +2354,68 @@ export default function StanzaWorkspace() {
     return timingGridSource;
   }, [metronomeEnabledForPlayback, timingGridSource]);
 
+  /**
+   * The beat lane edits whichever calibration produced the grid that is playing: the section's
+   * override when it has one, else the whole-song timing. Shown only with the metronome on, the
+   * one context where lining up Beat 1 matters.
+   */
+  const beatLaneTarget = useMemo(() => {
+    if (!selected || !metronomeEnabledForPlayback) return null;
+    const { bpm, anchor } = timingGridSource;
+    if (bpm == null || !(bpm > 0) || anchor == null || !Number.isFinite(anchor)) return null;
+    if (playbackMetSeg && playbackMetCal && playbackMetCal.bpm > 0) {
+      return { segment: playbackMetSeg, cal: playbackMetCal, bpm, anchor, scopeStart: playbackMetSeg.start };
+    }
+    const songCal = selected.metronomeSongCalibration;
+    if (songCal && songCal.bpm > 0) return { segment: null, cal: songCal, bpm, anchor, scopeStart: 0 };
+    return null;
+  }, [metronomeEnabledForPlayback, playbackMetCal, playbackMetSeg, selected, timingGridSource]);
+
+  const beatLaneEnvelope = useStanzaOnsetEnvelope(
+    practiceSource === 'local' ? selected?.localAudioBlob : undefined,
+    beatLaneTarget != null,
+  );
+
+  const previewBeatLaneAnchor = useCallback(
+    (anchorMediaTime: number) => {
+      if (!beatLaneTarget) return;
+      setRailLiveTiming({
+        segmentId: beatLaneTarget.segment?.id ?? STANZA_SONG_METRONOME_LIVE_ID,
+        bpm: beatLaneTarget.bpm,
+        anchorMediaTime,
+      });
+    },
+    [beatLaneTarget],
+  );
+
+  const commitBeatLaneAnchor = useCallback(
+    (anchorMediaTime: number) => {
+      if (!beatLaneTarget) return;
+      // No preview here: the lane then shows the saved anchor, never one an undo cannot reach yet.
+      // A drag has already previewed its anchor; it is cleared below once the save lands.
+      const { segment, cal, bpm, scopeStart } = beatLaneTarget;
+      // Moving Beat 1 does not change where the tempo came from: keep `source`, so a detected
+      // tempo nudged into phase is not mistaken for a tapped one (the tempo eval trusts 'tap').
+      const next = buildStanzaSegmentCalibration({
+        segmentStart: scopeStart,
+        bpm,
+        firstBeatOffsetSec: anchorMediaTime - scopeStart,
+        source: cal.source,
+        confidence: cal.confidence,
+        analyzedAt: cal.analyzedAt,
+      });
+      const saved = segment ? saveSegmentMetronome(segment.id, next) : saveSongMetronome(next);
+      // Once saved, the calibration carries this anchor: drop the preview, or it would keep
+      // overriding the saved value — and an undo would change the database but not the click.
+      void Promise.resolve(saved).then(() =>
+        setRailLiveTiming((live) =>
+          live != null && live.anchorMediaTime === anchorMediaTime && live.bpm === bpm ? null : live,
+        ),
+      );
+    },
+    [beatLaneTarget, saveSegmentMetronome, saveSongMetronome],
+  );
+
   const metronomeUserGain = stanzaSanitizeLinearBusGain(mixMetronomeGainDraft ?? selected?.metronomeGain, 1);
   const metronomeUserMuted = selected?.metronomeMuted === true;
   const {
@@ -2875,6 +2943,22 @@ export default function StanzaWorkspace() {
                   </Alert>
                 ) : null}
                 <StanzaTimeline
+                  beatLane={
+                    beatLaneTarget ? (
+                      <StanzaBeatLane
+                        bpm={beatLaneTarget.bpm}
+                        anchorSec={beatLaneTarget.anchor}
+                        scopeStart={beatLaneTarget.scopeStart}
+                        currentTime={playback.currentTime}
+                        isPlaying={playback.isPlaying}
+                        getMediaTime={getTime}
+                        envelope={beatLaneEnvelope}
+                        showPhaseMeter={practiceSource === 'local' && Boolean(selected.localAudioBlob)}
+                        onPreviewAnchor={previewBeatLaneAnchor}
+                        onCommitAnchor={commitBeatLaneAnchor}
+                      />
+                    ) : null
+                  }
                   duration={playback.duration}
                   currentTime={playback.currentTime}
                   transportTime={resolveStanzaTimelineTransport(
