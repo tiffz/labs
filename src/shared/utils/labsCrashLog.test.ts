@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   crashBeaconPayload,
   installLabsCrashHandlers,
@@ -138,15 +138,19 @@ describe('crashBeaconPayload (what production sends to the crash beacon, ADR 001
 describe('installLabsCrashHandlers + the beacon (production wiring)', () => {
   const STALE =
     'Failed to fetch dynamically imported module: https://labs.tiffzhang.com/drums/js/Export-x.js';
+  const RELOAD_KEY = 'labs:preload-error-reload-at';
+
+  // Once: every install adds window listeners, and they outlive a test.
+  beforeAll(() => installLabsCrashHandlers('drums'));
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     sessionStorage.clear();
   });
 
-  it('reports a stale chunk the reload guard declined, which no error boundary will catch', () => {
-    // A dynamic import with no rejection handler fails again inside the reload cooldown. React
-    // error boundaries never see async errors, so this beacon is the only report there is.
+  /** Production mode with a beacon URL, and a sendBeacon that records what it was given. */
+  function armBeacon() {
     vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_LABS_CRASH_BEACON_URL', 'https://beacon.example/v1/crash');
     const sendBeacon = vi.fn<(url: string, body: string) => boolean>(
@@ -156,22 +160,55 @@ describe('installLabsCrashHandlers + the beacon (production wiring)', () => {
       value: sendBeacon,
       configurable: true,
     });
-    sessionStorage.setItem('labs:preload-error-reload-at', String(Date.now()));
     __resetCrashLogRateLimitForTest();
-    installLabsCrashHandlers('drums');
+    return sendBeacon;
+  }
 
+  function fire(message: string) {
     const event = Object.assign(
       new Event('unhandledrejection', { cancelable: true }),
-      {
-        reason: new Error(STALE),
-      }
+      { reason: new Error(message) }
     );
     window.dispatchEvent(event);
+    return event;
+  }
+
+  it('reports a stale chunk the reload guard declined, which no error boundary will catch', () => {
+    // A dynamic import with no rejection handler fails again inside the reload cooldown. React
+    // error boundaries never see async errors, so this beacon is the only report there is.
+    const sendBeacon = armBeacon();
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+
+    const event = fire(STALE);
 
     expect(event.defaultPrevented).toBe(false); // no reload taken
     expect(sendBeacon).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(sendBeacon.mock.calls[0]?.[1])).message).toBe(
       STALE
     );
+  });
+
+  it('does not stay stuck when the visitor cancels the reload at a "leave site?" prompt', () => {
+    // LabsBlockingJobContext installs a beforeunload prompt during long jobs. If the visitor stays,
+    // the reload never happens and this page lives on. "A reload is under way" must expire, or
+    // every later stale chunk here is swallowed: no reload, and no report either.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = Date.parse('2026-12-13T12:00:00Z');
+    vi.setSystemTime(t0);
+    const sendBeacon = armBeacon();
+
+    expect(fire(`${STALE}?a`).defaultPrevented).toBe(true); // reload taken
+    expect(sessionStorage.getItem(RELOAD_KEY)).toBe(String(t0));
+
+    // While a real reload is under way, a second stale chunk is not a second report.
+    vi.setSystemTime(t0 + 1000);
+    expect(fire(`${STALE}?b`).defaultPrevented).toBe(true);
+    expect(sendBeacon).not.toHaveBeenCalled();
+
+    // The visitor chose to stay. Past the cooldown, the next stale chunk reloads again.
+    const later = t0 + PRELOAD_RELOAD_COOLDOWN_MS + 1000;
+    vi.setSystemTime(later);
+    expect(fire(`${STALE}?c`).defaultPrevented).toBe(true);
+    expect(sessionStorage.getItem(RELOAD_KEY)).toBe(String(later));
   });
 });

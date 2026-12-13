@@ -49,9 +49,8 @@ jobs:
       # The script has no dependencies: no install step.
       - name: File, update and close crash issues
         env:
-          BEACON_URL: ${{ vars.VITE_LABS_CRASH_BEACON_URL }}
+          # Passed as set: the script derives the digest URL with URL (digestUrlFrom), not the shell.
+          CRASH_BEACON_URL: ${{ vars.VITE_LABS_CRASH_BEACON_URL }}
           GITHUB_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          export CRASH_DIGEST_URL="${BEACON_URL%/v1/crash}/v1/digest"
-          node scripts/crashIssueSync.mjs
+        run: node scripts/crashIssueSync.mjs
