@@ -373,4 +373,34 @@ describe('useLabsDrivePortfolioAutoSync', () => {
     await flushPromises();
     expect(flush).toHaveBeenCalledTimes(2);
   });
+
+  it('pulls at most once a minute however often the tab regains focus (API-abuse floor)', async () => {
+    const pull = vi.fn().mockResolvedValue({});
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'visible',
+    });
+    renderHook(() => useLabsDrivePortfolioAutoSync(baseOptions({ pullFromDriveAndMerge: pull })));
+    await flushPromises();
+    expect(pull).toHaveBeenCalledOnce();
+
+    // The tab regains focus every second for just under a minute. Each focus would be a Drive
+    // read without the floor; Google's per-user quota treats a burst like this as abuse.
+    for (let second = 1; second < 60; second += 1) {
+      await act(async () => {
+        vi.advanceTimersByTime(1_000);
+        window.dispatchEvent(new Event('focus'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        await Promise.resolve();
+      });
+    }
+    // Let any visibility pull scheduled by the last event fire.
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+      await Promise.resolve();
+    });
+    await flushPromises();
+
+    expect(pull).toHaveBeenCalledOnce();
+  });
 });

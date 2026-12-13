@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   driveGetJson,
+  driveUpdateRevisionKeepForever,
   etagFromDriveResponse,
   formatDriveRequestFailure,
   pickPreferredDriveListFileId,
@@ -8,7 +9,9 @@ import {
 } from './driveFetch';
 import {
   DRIVE_MAX_CONCURRENT_REQUESTS,
+  DRIVE_RETRY_BACKOFF_BASE_MS,
   __resetDriveRequestGovernorForTests,
+  driveInFlightRequestCount,
 } from './driveRequestGovernor';
 
 vi.mock('../session/labsGoogleSessionPort', () => ({
@@ -48,8 +51,8 @@ describe('driveFetch retry — honors Retry-After', () => {
     await vi.advanceTimersByTimeAsync(1999);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Cross 2s → the retry fires.
-    await vi.advanceTimersByTimeAsync(1);
+    // Retry-After plus the first retry's jitter, which stays under one base backoff step.
+    await vi.advanceTimersByTimeAsync(DRIVE_RETRY_BACKOFF_BASE_MS);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await expect(promise).resolves.toEqual({ ok: true });
@@ -191,5 +194,36 @@ describe('pickPreferredDriveListFileId', () => {
   it('returns undefined for empty input', () => {
     expect(pickPreferredDriveListFileId(undefined, 'x')).toBeUndefined();
     expect(pickPreferredDriveListFileId([], 'x')).toBeUndefined();
+  });
+});
+
+describe('driveUpdateRevisionKeepForever', () => {
+  it('pins through the governor, so it counts against the in-flight cap and retries on 429', async () => {
+    vi.useFakeTimers();
+    const slotsHeld: number[] = [];
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      slotsHeld.push(driveInFlightRequestCount());
+      return slotsHeld.length === 1
+        ? new Response('slow down', { status: 429, headers: { 'Retry-After': '3' } })
+        : jsonResponse({ id: 'rev-1', keepForever: true });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = driveUpdateRevisionKeepForever('tok', 'file-1', 'rev-1', true);
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(pending).resolves.toBeUndefined();
+
+    expect(slotsHeld).toEqual([1, 1]);
+    const [url, init] = fetchMock.mock.calls[1]!;
+    expect(String(url)).toContain('/files/file-1/revisions/rev-1');
+    expect(init?.method).toBe('PATCH');
+    expect(init?.body).toBe(JSON.stringify({ keepForever: true }));
+  });
+
+  it('returns quietly when the scope or the revision is gone', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => new Response('', { status: 404 })));
+    await expect(driveUpdateRevisionKeepForever('tok', 'file-1', 'rev-gone', false)).resolves.toBeUndefined();
   });
 });

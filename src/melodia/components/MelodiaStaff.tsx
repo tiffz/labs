@@ -137,11 +137,13 @@ function drawStaff(
   svg?.classList.add('melodia-staff-svg');
   if (svg) {
     svg.setAttribute('aria-hidden', 'true');
-    // VexFlow's resize() writes an inline `width: 480px`, which beats `.melodia-staff-svg
-    // { width: 100% }` and ran the staff 90px off a 390px phone. The viewBox it also sets keeps
-    // the drawing (and the overlays, which share that viewBox) in proportion once scaled.
+    // VexFlow's resize() writes an inline `width: 480px` on the SVG and, from 5.11, on this
+    // container too. Either beats `.melodia-staff-svg { width: 100% }` and runs the staff 90px off
+    // a 390px phone. The viewBox it also sets keeps the drawing (and the overlays, which share
+    // that viewBox) in proportion once scaled.
     svg.style.removeProperty('width');
     svg.style.removeProperty('height');
+    container.style.removeProperty('width');
   }
 
   const noteEls = container.querySelectorAll('g.vf-stavenote');
