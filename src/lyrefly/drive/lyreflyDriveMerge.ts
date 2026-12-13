@@ -3,6 +3,13 @@ import type { LyreflySyncPayload } from './lyreflyDriveEnvelope';
 import { mergeLyreflyIdentities } from './lyreflyIdentitiesMerge';
 import { mergeLyreflySketchbook } from './lyreflySketchbookSync';
 import { mergeLyreflyCollections } from './lyreflyCollectionsSync';
+import {
+  latest,
+  localThenRemote,
+  lww,
+  mergeLyreflyRowByPolicy,
+  type LyreflyFieldMergePolicy,
+} from './lyreflyFieldMergePolicy';
 
 export type LyreflyDriveMergeReport = {
   projectsMerged: number;
@@ -41,18 +48,26 @@ function projectChangedByMerge(
   );
 }
 
+/**
+ * Every {@link ComicProjectSummary} field and how two devices' gallery rows combine. This device's
+ * text wins when it has some; the project package merge (`lyreflyPackageFieldMerge.ts`) reconciles the
+ * full project.
+ */
+const PROJECT_SUMMARY_MERGE_POLICY = {
+  id: lww,
+  title: (local, remote) => (local.trim().length > 0 ? local : remote),
+  status: mergeStatus,
+  subtitle: localThenRemote,
+  coverRef: localThenRemote,
+  pageCount: (local, remote) => Math.max(local ?? 0, remote ?? 0) || undefined,
+  updatedAt: latest,
+  projectFolderId: localThenRemote,
+} satisfies LyreflyFieldMergePolicy<ComicProjectSummary>;
+
 function mergeProject(local: ComicProjectSummary, remote: ComicProjectSummary): ComicProjectSummary {
-  const preferLocalTitle = local.title.trim().length > 0;
-  return {
-    id: local.id,
-    title: preferLocalTitle ? local.title : remote.title,
-    status: mergeStatus(local.status, remote.status),
-    subtitle: local.subtitle ?? remote.subtitle,
-    coverRef: local.coverRef ?? remote.coverRef,
-    pageCount: Math.max(local.pageCount ?? 0, remote.pageCount ?? 0) || undefined,
-    updatedAt: local.updatedAt >= remote.updatedAt ? local.updatedAt : remote.updatedAt,
-    projectFolderId: local.projectFolderId ?? remote.projectFolderId,
-  };
+  return mergeLyreflyRowByPolicy(PROJECT_SUMMARY_MERGE_POLICY, local, remote, {
+    preferLocal: local.updatedAt >= remote.updatedAt,
+  });
 }
 
 function textFieldLost(local: string | undefined, remote: string | undefined, merged: string | undefined): boolean {

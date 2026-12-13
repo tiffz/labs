@@ -257,4 +257,12 @@ describe('click count is independent of poll cadence', () => {
       expect(playClickSampleAt).not.toHaveBeenCalled();
     });
   });
+
+  it('reports warm only after the samples it needs are decoded', async () => {
+    const ctx = { currentTime: 10 } as unknown as AudioContext;
+    const scheduler = new GridMetronomeScheduler();
+    expect(scheduler.isWarm(basePrefs)).toBe(false);
+    await scheduler.warm(ctx, basePrefs);
+    expect(scheduler.isWarm(basePrefs)).toBe(true);
+  });
 });
