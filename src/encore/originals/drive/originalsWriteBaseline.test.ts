@@ -1,0 +1,400 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/**
+ * A device writes an Originals shard only over the version it already merged.
+ *
+ * Before this, the push read the manifest, wrote every dirty row's shard with no precondition,
+ * then wrote the manifest back with none either. Encore pushes after every edit without pulling,
+ * so a device open for an afternoon overwrote any song another device had saved since, and a
+ * manifest save landing mid-push was dropped. The local clock could not catch it: it is newer only
+ * because of this device's own edit.
+ *
+ * Runs against an in-memory Drive that bumps `modifiedTime` and the etag on every save and
+ * enforces If-Match.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DirtySyncRow, RepertoireExtrasRow, SyncMetaRow } from '../../db/encoreDb';
+import { normalizeEncoreOriginalSong, type EncoreOriginalSong, type OriginalAudioTake } from '../types';
+import type { OriginalTakeBlobRow } from '../originalTakeLocalAudio';
+
+interface InMemoryTable<T> {
+  rows: T[];
+  toArray: () => Promise<T[]>;
+  get: (id: string) => Promise<T | undefined>;
+  put: (item: T) => Promise<void>;
+  delete: (id: string) => Promise<void>;
+  bulkDelete: (ids: string[]) => Promise<void>;
+  toCollection: () => { primaryKeys: () => Promise<string[]> };
+  where: (field: string) => { equals: (value: unknown) => { delete: () => Promise<void>; toArray: () => Promise<T[]> } };
+}
+
+function makeTable<T extends { id: string }>(initial: T[] = []): InMemoryTable<T> {
+  const tbl: InMemoryTable<T> = {
+    rows: [...initial],
+    toArray: async () => [...tbl.rows],
+    get: async (id) => tbl.rows.find((r) => r.id === id),
+    put: async (item) => {
+      const idx = tbl.rows.findIndex((r) => r.id === item.id);
+      if (idx >= 0) tbl.rows[idx] = item;
+      else tbl.rows.push(item);
+    },
+    delete: async (id) => {
+      tbl.rows = tbl.rows.filter((r) => r.id !== id);
+    },
+    bulkDelete: async (ids) => {
+      tbl.rows = tbl.rows.filter((r) => !ids.includes(r.id));
+    },
+    toCollection: () => ({ primaryKeys: async () => tbl.rows.map((r) => r.id) }),
+    where: (field) => ({
+      equals: (value) => ({
+        delete: async () => {
+          tbl.rows = tbl.rows.filter((r) => (r as any)[field] !== value);
+        },
+        toArray: async () => tbl.rows.filter((r) => (r as any)[field] === value),
+      }),
+    }),
+  };
+  return tbl;
+}
+
+type FakeFile = { id: string; content: string; modifiedTime: string; version: number; trashed: boolean };
+
+const state = vi.hoisted(() => ({
+  originals: null as any,
+  blobs: null as any,
+  extras: null as any,
+  dirty: null as any,
+  syncMeta: {} as any,
+  files: new Map<string, unknown>(),
+  nextId: 0,
+  clock: 0,
+  /** Every file whose content was read, in order. */
+  mediaReads: [] as string[],
+  /** Runs once before the next PATCH of the named file: "another device saved just now". */
+  beforePatch: null as null | { fileId: string; run: () => void },
+}));
+
+const MANIFEST = 'manifest-file';
+
+function files(): Map<string, FakeFile> {
+  return state.files as Map<string, FakeFile>;
+}
+function tick(): string {
+  state.clock += 1;
+  return new Date(Date.UTC(2026, 11, 1, 0, 0, state.clock)).toISOString();
+}
+function etagOf(f: FakeFile): string {
+  return `"${f.id}-v${f.version}"`;
+}
+function putFile(id: string, content: string): FakeFile {
+  const existing = files().get(id);
+  if (existing) {
+    existing.content = content;
+    existing.version += 1;
+    existing.modifiedTime = tick();
+    return existing;
+  }
+  const f: FakeFile = { id, content, modifiedTime: tick(), version: 1, trashed: false };
+  files().set(id, f);
+  return f;
+}
+
+vi.mock('../../db/encoreDb', () => ({
+  encoreDb: {
+    get originals() {
+      return state.originals;
+    },
+    get originalTakeBlobs() {
+      return state.blobs;
+    },
+    get repertoireExtras() {
+      return state.extras;
+    },
+    get dirtySync() {
+      return state.dirty;
+    },
+  },
+  getSyncMeta: async () => ({ ...state.syncMeta }),
+  patchSyncMeta: async (patch: Partial<SyncMetaRow>) => {
+    state.syncMeta = { ...state.syncMeta, ...patch, id: 'default' };
+  },
+  markDirtyRow: async (kind: DirtySyncRow['kind'], rowId: string, op: DirtySyncRow['op'] = 'upsert') => {
+    await state.dirty.put({ id: `${kind}:${rowId}`, kind, rowId, op, markedAt: tick() });
+  },
+  takeDirtyRows: async () => [...state.dirty.rows],
+  clearDirtyRows: async (ids: string[]) => {
+    state.dirty.rows = state.dirty.rows.filter((r: DirtySyncRow) => !ids.includes(r.id));
+  },
+}));
+
+vi.mock('../../drive/driveFetch', async () => {
+  const { DriveHttpError } = await import('../../../shared/drive/driveFetchErrors');
+  const get = (id: string) => {
+    const f = files().get(id);
+    if (!f || f.trashed) throw new DriveHttpError(`404 ${id}`, 404, '');
+    return f;
+  };
+  return {
+    driveListFiles: async () => ({ files: [{ id: 'subfolder' }] }),
+    driveCreateFolder: async () => ({ id: 'subfolder' }),
+    driveCreateJsonFile: async (_t: string, body: string, name: string) => {
+      state.nextId += 1;
+      const f = putFile(`shard-${state.nextId}-${name}`, body);
+      return { id: f.id, modifiedTime: f.modifiedTime, etag: etagOf(f) };
+    },
+    driveGetFileMetadata: async (_t: string, id: string) => {
+      const f = get(id);
+      return { id, modifiedTime: f.modifiedTime, etag: etagOf(f) };
+    },
+    driveGetMedia: async (_t: string, id: string) => {
+      state.mediaReads.push(id);
+      return get(id).content;
+    },
+    drivePatchJsonMedia: async (_t: string, id: string, body: string, ifMatch: string | undefined) => {
+      const hook = state.beforePatch;
+      if (hook && hook.fileId === id) {
+        state.beforePatch = null;
+        hook.run();
+      }
+      const f = get(id);
+      if (ifMatch && ifMatch !== etagOf(f)) throw new DriveHttpError('412 Precondition Failed', 412, '');
+      putFile(id, body);
+      return { id, modifiedTime: f.modifiedTime, etag: etagOf(f) };
+    },
+    driveTrashFile: async (_t: string, id: string) => {
+      get(id).trashed = true;
+    },
+  };
+});
+
+vi.mock('../../drive/bootstrapFolders', () => ({
+  ensureEncoreDriveLayout: async () => ({ rootFolderId: 'root-folder' }),
+}));
+
+import { pullChangedOriginalsShards, pushOriginalsDirtyShards } from './originalsSharded';
+
+type Manifest = { version: 1; exportedAt: string; originals: Record<string, { fileId: string; updatedAt: string }> };
+
+function manifest(): Manifest {
+  return JSON.parse(files().get(MANIFEST)!.content) as Manifest;
+}
+function writeManifestAsAnotherDevice(m: Manifest): void {
+  putFile(MANIFEST, JSON.stringify(m));
+}
+function shardOf(id: string): EncoreOriginalSong | undefined {
+  const entry = manifest().originals[id];
+  const f = entry && files().get(entry.fileId);
+  return f && !f.trashed ? (JSON.parse(f.content) as EncoreOriginalSong) : undefined;
+}
+
+function take(id: string): OriginalAudioTake {
+  return { id, label: id, timestamp: 1, source: 'recorded', driveFileId: `${id}-audio` };
+}
+
+function song(id: string, updatedAt: string, takes: OriginalAudioTake[]): EncoreOriginalSong {
+  return normalizeEncoreOriginalSong({
+    id,
+    title: id,
+    key: 'C',
+    tempo: 100,
+    lyricsAndChords: 'verse',
+    takes,
+    mainTakeId: null,
+    history: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt,
+  } as unknown as EncoreOriginalSong);
+}
+
+/** Another device saved `row`: its shard and manifest entry now name that version. */
+function savedOnAnotherDevice(row: EncoreOriginalSong): void {
+  const m = manifest();
+  const fileId = m.originals[row.id]?.fileId ?? `shard-elsewhere-${row.id}`;
+  putFile(fileId, JSON.stringify(row));
+  m.originals[row.id] = { fileId, updatedAt: row.updatedAt };
+  writeManifestAsAnotherDevice(m);
+}
+
+async function editLocally(row: EncoreOriginalSong): Promise<void> {
+  await state.originals.put(row);
+  await state.dirty.put({ id: `original:${row.id}`, kind: 'original', rowId: row.id, op: 'upsert', markedAt: tick() });
+}
+
+const T0 = '2026-05-01T00:00:00.000Z';
+const T1 = '2026-05-02T00:00:00.000Z';
+const T2 = '2026-05-03T00:00:00.000Z';
+
+beforeEach(() => {
+  state.originals = makeTable<EncoreOriginalSong>();
+  state.blobs = makeTable<OriginalTakeBlobRow>();
+  state.extras = makeTable<RepertoireExtrasRow>();
+  state.dirty = makeTable<DirtySyncRow>();
+  state.syncMeta = {
+    id: 'default',
+    originalsFolderId: 'originals-folder',
+    originalsManifestFileId: MANIFEST,
+  } as SyncMetaRow;
+  files().clear();
+  state.nextId = 0;
+  state.clock = 0;
+  state.beforePatch = null;
+  state.mediaReads = [];
+  putFile(MANIFEST, JSON.stringify({ version: 1, exportedAt: T0, originals: {} }));
+});
+
+/** This device pushed `row`, so it holds exactly the version on Drive. */
+async function syncedHere(row: EncoreOriginalSong): Promise<void> {
+  await editLocally(row);
+  await pushOriginalsDirtyShards('token');
+}
+
+describe('Originals push: only over the version this device merged', () => {
+  it('merges a song another device saved since, instead of overwriting it', async () => {
+    await syncedHere(song('x', T0, [take('first')]));
+    savedOnAnotherDevice(song('x', T1, [take('first'), take('theirs')]));
+    // Edited here later, without pulling: the local clock is newer, the content is not.
+    await editLocally(song('x', T2, [take('first'), take('mine')]));
+
+    await pushOriginalsDirtyShards('token');
+
+    const onDrive = shardOf('x')!;
+    expect(onDrive.takes.map((t) => t.id).sort()).toEqual(['first', 'mine', 'theirs']);
+    const local = (await state.originals.get('x')) as EncoreOriginalSong;
+    expect(local.takes.map((t) => t.id).sort()).toEqual(['first', 'mine', 'theirs']);
+  });
+
+  it('merges first on a device that synced before this fix and recorded no versions', async () => {
+    savedOnAnotherDevice(song('x', T1, [take('theirs')]));
+    await state.originals.put(song('x', T0, []));
+    await editLocally(song('x', T2, [take('mine')]));
+    expect(state.syncMeta.originalsSyncedClocks).toBeUndefined();
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['mine', 'theirs']);
+  });
+
+  it('writes over its own last save without merging it back in', async () => {
+    // Merging its own older copy would bring back a take the user just deleted here.
+    await syncedHere(song('x', T0, [take('keep'), take('deleted-here')]));
+    await editLocally(song('x', T1, [take('keep')]));
+    state.mediaReads = [];
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(state.mediaReads).toEqual([MANIFEST]);
+    expect(shardOf('x')!.takes.map((t) => t.id)).toEqual(['keep']);
+  });
+
+  it('a pull leaves an unpushed edit alone while Drive still holds the version merged here', async () => {
+    // Merging the older copy back in would bring back the take this edit deleted.
+    await syncedHere(song('x', T0, [take('keep'), take('deleted-here')]));
+    await editLocally(song('x', T1, [take('keep')]));
+
+    await pullChangedOriginalsShards('token');
+
+    const local = (await state.originals.get('x')) as EncoreOriginalSong;
+    expect(local.takes.map((t) => t.id)).toEqual(['keep']);
+  });
+
+  it('an undone edit stays undone when another song makes the push pull first', async () => {
+    await syncedHere(song('x', T0, [take('keep')]));
+    await syncedHere(song('x', T1, [take('keep'), take('undone')]));
+    await syncedHere(song('y', T0, []));
+    // Undo writes back the earlier row, older clock and all.
+    await editLocally(song('x', T0, [take('keep')]));
+    savedOnAnotherDevice(song('y', T1, [take('theirs')]));
+    await editLocally(song('y', T2, [take('mine')]));
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')!.takes.map((t) => t.id)).toEqual(['keep']);
+    const local = (await state.originals.get('x')) as EncoreOriginalSong;
+    expect(local.takes.map((t) => t.id)).toEqual(['keep']);
+    expect(shardOf('y')!.takes.map((t) => t.id).sort()).toEqual(['mine', 'theirs']);
+  });
+
+  it('a missing shard does not block the push; it is written back from local', async () => {
+    await syncedHere(song('x', T0, [take('keep')]));
+    files().delete(manifest().originals.x!.fileId);
+    // A device from before recorded versions, so the push has to pull first.
+    state.syncMeta = { ...state.syncMeta, originalsSyncedClocks: undefined };
+    await editLocally(song('x', T1, [take('keep'), take('mine')]));
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')!.takes.map((t) => t.id)).toEqual(['keep', 'mine']);
+  });
+
+  it('one unreadable shard does not stop the pull merging the rest', async () => {
+    await syncedHere(song('x', T0, []));
+    await syncedHere(song('y', T0, []));
+    savedOnAnotherDevice(song('x', T1, [take('theirs-x')]));
+    putFile(manifest().originals.x!.fileId, '{"not json');
+    savedOnAnotherDevice(song('y', T1, [take('theirs-y')]));
+
+    await pullChangedOriginalsShards('token');
+
+    const y = (await state.originals.get('y')) as EncoreOriginalSong;
+    expect(y.takes.map((t) => t.id)).toEqual(['theirs-y']);
+  });
+
+  it('a manifest save that lands mid-push is pulled and kept, not overwritten', async () => {
+    await syncedHere(song('x', T0, []));
+    await editLocally(song('x', T1, [take('mine')]));
+    state.beforePatch = {
+      fileId: MANIFEST,
+      run: () => savedOnAnotherDevice(song('y', T1, [take('theirs')])),
+    };
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(Object.keys(manifest().originals).sort()).toEqual(['x', 'y']);
+    expect(shardOf('x')!.takes.map((t) => t.id)).toEqual(['mine']);
+    expect(await state.originals.get('y')).toBeDefined();
+  });
+
+  it('a delete that another device edited afterwards is pushed as that edit', async () => {
+    await syncedHere(song('x', T0, []));
+    // Deleted here at T1 (tombstone + pending delete), then edited elsewhere at T2.
+    await state.originals.delete('x');
+    await state.extras.put({ id: 'default', deletedOriginalIds: { x: T1 } } as unknown as RepertoireExtrasRow);
+    await state.dirty.put({ id: 'original:x', kind: 'original', rowId: 'x', op: 'delete', markedAt: tick() });
+    savedOnAnotherDevice(song('x', T2, [take('theirs')]));
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')?.takes.map((t) => t.id)).toEqual(['theirs']);
+    expect(await state.originals.get('x')).toBeDefined();
+  });
+
+  it('an undone create stays deleted when the push has to pull first', async () => {
+    // Undoing a create deletes the row with no tombstone. The pull this push needs (for `y`)
+    // must not bring `x` back.
+    await syncedHere(song('x', T0, []));
+    await syncedHere(song('y', T0, []));
+    await state.originals.delete('x');
+    await state.dirty.put({ id: 'original:x', kind: 'original', rowId: 'x', op: 'delete', markedAt: tick() });
+    savedOnAnotherDevice(song('y', T1, [take('theirs')]));
+    await editLocally(song('y', T2, [take('mine')]));
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(manifest().originals.x).toBeUndefined();
+    expect(await state.originals.get('x')).toBeUndefined();
+    expect(shardOf('y')!.takes.map((t) => t.id).sort()).toEqual(['mine', 'theirs']);
+  });
+
+  it('a pull records the versions it merged, so the next push writes without pulling again', async () => {
+    savedOnAnotherDevice(song('x', T1, [take('theirs')]));
+    await pullChangedOriginalsShards('token');
+    await editLocally(song('x', T2, [take('theirs'), take('mine')]));
+    state.mediaReads = [];
+
+    await pushOriginalsDirtyShards('token');
+
+    // Only the manifest was read: no pull, no shard fetched to merge.
+    expect(state.mediaReads).toEqual([MANIFEST]);
+    expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['mine', 'theirs']);
+    expect(state.syncMeta.originalsSyncedClocks).toEqual({ x: T2 });
+  });
+});

@@ -8,7 +8,14 @@
  */
 const STORAGE_KEY = 'labs_lyrefly_pending_package_pulls_v1';
 
-function read(): Set<string> {
+/**
+ * Marks and clears made this session, which win over storage. A Drive write refused for a comic
+ * marks it pending so the pull fetches it; if storage is full or blocked, that mark must still
+ * hold, or every push for the rest of the session is refused again.
+ */
+const sessionMarks = new Map<string, boolean>();
+
+function readStored(): Set<string> {
   if (typeof window === 'undefined') return new Set();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -17,6 +24,15 @@ function read(): Set<string> {
   } catch {
     return new Set();
   }
+}
+
+function read(): Set<string> {
+  const ids = readStored();
+  for (const [id, pending] of sessionMarks) {
+    if (pending) ids.add(id);
+    else ids.delete(id);
+  }
+  return ids;
 }
 
 function write(ids: Set<string>): void {
@@ -29,9 +45,8 @@ function write(ids: Set<string>): void {
 }
 
 export function markLyreflyPackagePullPending(projectId: string): void {
+  sessionMarks.set(projectId, true);
   const ids = read();
-  if (ids.has(projectId)) return;
-  ids.add(projectId);
   write(ids);
 }
 
@@ -40,9 +55,13 @@ export function isLyreflyPackagePullPending(projectId: string): boolean {
 }
 
 export function clearLyreflyPackagePullPending(projectId: string): void {
-  const ids = read();
-  if (!ids.delete(projectId)) return;
-  write(ids);
+  sessionMarks.set(projectId, false);
+  write(read());
+}
+
+/** Test seam: forget this session's marks (each test clears storage itself). */
+export function resetLyreflyPendingPackagePullsForTests(): void {
+  sessionMarks.clear();
 }
 
 const BACKFILL_KEY = 'labs_lyrefly_pending_package_pulls_backfill_v1';

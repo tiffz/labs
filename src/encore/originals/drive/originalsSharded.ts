@@ -35,6 +35,11 @@ import { normalizeEncoreOriginalSong, type EncoreOriginalSong } from '../types';
 import { mergeOriginalSongPreservingContent } from './encoreOriginalsMerge';
 import { maxOriginalsClock } from './originalsWire';
 import { escapeDriveQueryLiteral } from '../../../shared/drive/escapeDriveQueryLiteral';
+import { DriveHttpError } from '../../../shared/drive/driveFetchErrors';
+import {
+  LabsDriveRemoteChangedError,
+  runLabsDriveWriteWithReconcile,
+} from '../../../shared/drive/labsDriveWriteBaseline';
 
 export interface OriginalsShardEntry {
   fileId: string;
@@ -159,12 +164,13 @@ async function writeManifest(
   accessToken: string,
   manifestFileId: string,
   manifest: OriginalsManifest,
-): Promise<void> {
-  await drivePatchJsonMedia(
+  ifMatch: string | undefined,
+): Promise<{ modifiedTime?: string }> {
+  return drivePatchJsonMedia(
     accessToken,
     manifestFileId,
     JSON.stringify({ ...manifest, exportedAt: new Date().toISOString() }),
-    undefined,
+    ifMatch,
   );
 }
 
@@ -172,17 +178,57 @@ function isOriginalDirty(row: DirtySyncRow): boolean {
   return row.kind === 'original';
 }
 
-/** Push dirty `original` rows to Drive shards. */
+/** Names the Originals sync in the write-baseline errors. */
+const ORIGINALS_DRIVE_WRITE_LABEL = 'Encore Originals';
+
+/**
+ * Push dirty `original` rows to Drive shards.
+ *
+ * Writes only over shard versions this device already merged. When another device has saved a
+ * row since (or this device never recorded which version it holds), the push pulls and merges
+ * that row first, then writes once more. The manifest write is pinned with If-Match, so a manifest
+ * save that lands mid-push is pulled, not overwritten. Shard writes carry no If-Match: two devices
+ * pushing the same song within seconds can still overwrite each other's shard (PROCESS_BACKLOG).
+ */
 export async function pushOriginalsDirtyShards(accessToken: string): Promise<number> {
+  if ((await takeDirtyRows()).filter(isOriginalDirty).length === 0) return 0;
+  const layout = await ensureOriginalsDriveLayout(accessToken);
+  let drained = 0;
+  await runLabsDriveWriteWithReconcile({
+    appFolderName: ORIGINALS_DRIVE_WRITE_LABEL,
+    writeOnce: async () => {
+      drained = await pushOriginalsShardsOnce(accessToken, layout);
+    },
+    reconcile: async () => {
+      await pullChangedOriginalsShards(accessToken);
+      return true;
+    },
+  });
+  return drained;
+}
+
+async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDriveLayout): Promise<number> {
   const dirty = (await takeDirtyRows()).filter(isOriginalDirty);
   if (dirty.length === 0) return 0;
 
-  const layout = await ensureOriginalsDriveLayout(accessToken);
+  // Version before content: if the manifest moves between the two reads, the If-Match on the
+  // write below fails instead of writing over the newer copy.
+  const manifestMeta = await driveGetFileMetadata(accessToken, layout.manifestFileId, 'id,modifiedTime');
   const manifest = await readManifest(accessToken, layout.manifestFileId);
+  const syncedClocks = { ...((await getSyncMeta()).originalsSyncedClocks ?? {}) };
+  for (const entry of dirty) {
+    const onDrive = manifest.originals[entry.rowId];
+    if (onDrive && onDrive.updatedAt !== syncedClocks[entry.rowId]) {
+      throw new LabsDriveRemoteChangedError(ORIGINALS_DRIVE_WRITE_LABEL);
+    }
+  }
   const drainedIds: string[] = [];
 
   for (const entry of dirty) {
-    if (entry.op === 'delete') {
+    // A delete whose row is back locally was superseded: the pull found an edit made on another
+    // device after the delete, which outranks it (see the tombstone rule in the pull).
+    const supersededDelete = entry.op === 'delete' && (await encoreDb.originals.get(entry.rowId)) !== undefined;
+    if (entry.op === 'delete' && !supersededDelete) {
       const existing = manifest.originals[entry.rowId];
       if (existing?.fileId) {
         try {
@@ -194,6 +240,7 @@ export async function pushOriginalsDirtyShards(accessToken: string): Promise<num
         }
       }
       delete manifest.originals[entry.rowId];
+      delete syncedClocks[entry.rowId];
       drainedIds.push(entry.id);
       continue;
     }
@@ -208,6 +255,7 @@ export async function pushOriginalsDirtyShards(accessToken: string): Promise<num
         }
       }
       delete manifest.originals[entry.rowId];
+      delete syncedClocks[entry.rowId];
       drainedIds.push(entry.id);
       continue;
     }
@@ -235,16 +283,18 @@ export async function pushOriginalsDirtyShards(accessToken: string): Promise<num
       );
       manifest.originals[row.id] = { fileId: created.id, updatedAt: row.updatedAt };
     }
+    syncedClocks[row.id] = row.updatedAt;
     drainedIds.push(entry.id);
   }
 
-  await writeManifest(accessToken, layout.manifestFileId, manifest);
+  const written = await writeManifest(accessToken, layout.manifestFileId, manifest, manifestMeta.etag);
   await clearDirtyRows(drainedIds);
 
-  const fileMeta = await driveGetFileMetadata(accessToken, layout.manifestFileId);
   const localMax = maxOriginalsClock(await encoreDb.originals.toArray());
   await patchSyncMeta({
-    originalsManifestRevision: fileMeta.modifiedTime,
+    // The PATCH response names the version this device wrote; a read after it could be newer.
+    originalsManifestRevision: written.modifiedTime,
+    originalsSyncedClocks: syncedClocks,
     lastSyncedOriginalsMaxUpdatedAt: localMax,
     lastSuccessfulPushAt: new Date().toISOString(),
   });
@@ -252,26 +302,63 @@ export async function pushOriginalsDirtyShards(accessToken: string): Promise<num
   return drainedIds.length;
 }
 
+/** Drive no longer has the shard, or it is not JSON. Retrying cannot help; other errors can. */
+function isUnreadableShard(e: unknown): boolean {
+  return (e instanceof DriveHttpError && e.status === 404) || e instanceof SyntaxError;
+}
+
 /** Incremental pull for originals shards. */
 export async function pullChangedOriginalsShards(accessToken: string): Promise<number> {
   const layout = await ensureOriginalsDriveLayout(accessToken);
   const manifest = await readManifest(accessToken, layout.manifestFileId);
   const local = new Map((await encoreDb.originals.toArray()).map((s) => [s.id, s] as const));
+  const unpushedOps = new Map(
+    (await takeDirtyRows()).filter(isOriginalDirty).map((d) => [d.rowId, d.op] as const),
+  );
+  const unpushed = new Set(unpushedOps.keys());
+  const syncedClocks = { ...((await getSyncMeta()).originalsSyncedClocks ?? {}) };
+  const tombstonesAtStart = (await encoreDb.repertoireExtras.get('default'))?.deletedOriginalIds ?? {};
   let pulled = 0;
 
   for (const [id, entry] of Object.entries(manifest.originals)) {
     const localRow = local.get(id);
-    // Skip network when local clock wins. Callers that bump `updatedAt` without user content
-    // (e.g. remap heals) must use `preserveUpdatedAt` so richer remote shards stay pullable.
-    if (localRow && localRow.updatedAt >= entry.updatedAt) continue;
-    const raw = await driveGetMedia(accessToken, entry.fileId);
-    const remoteRow = normalizeEncoreOriginalSong(
-      JSON.parse(raw) as EncoreOriginalSong & {
-        tags?: string[];
-        status?: string;
-        brainstormMarkdown?: string;
-      },
-    );
+    // A pending delete with no tombstone (undoing a create records none) has no clock for the
+    // tombstone rule below to judge, so re-inserting the row would quietly undo it. It stands.
+    if (!localRow && unpushedOps.get(id) === 'delete' && tombstonesAtStart[id] === undefined) {
+      syncedClocks[id] = entry.updatedAt;
+      continue;
+    }
+    if (localRow && unpushed.has(id)) {
+      // Unpushed edits: the clocks cannot say whether local includes the shard. The local clock
+      // is newer only because of this device's own edit, and older after an undo. What says so is
+      // whether Drive still holds the version this device last merged. If it does, merging it
+      // back would restore what the edit or undo removed; if not, the push would overwrite
+      // another device's save, so merge it first.
+      if (syncedClocks[id] === entry.updatedAt) continue;
+    } else if (localRow && localRow.updatedAt >= entry.updatedAt) {
+      // Skip network when local clock wins. Callers that bump `updatedAt` without user content
+      // (e.g. remap heals) must use `preserveUpdatedAt` so richer remote shards stay pullable.
+      syncedClocks[id] = entry.updatedAt;
+      continue;
+    }
+    let remoteRow: EncoreOriginalSong;
+    try {
+      const raw = await driveGetMedia(accessToken, entry.fileId);
+      remoteRow = normalizeEncoreOriginalSong(
+        JSON.parse(raw) as EncoreOriginalSong & {
+          tags?: string[];
+          status?: string;
+          brainstormMarkdown?: string;
+        },
+      );
+    } catch (e) {
+      if (!isUnreadableShard(e)) throw e;
+      // One missing or corrupt shard must not stop every other song syncing. There is nothing to
+      // merge, so record its version: the push then rewrites the shard from local.
+      console.warn(`[encore-originals] shard for ${id} is missing or unreadable; kept the local copy`, e);
+      if (localRow) syncedClocks[id] = entry.updatedAt;
+      continue;
+    }
     // Content-aware: newer sparse shard must not wipe richer local compound fields (ADR 0019).
     const row = localRow ? mergeOriginalSongPreservingContent(localRow, remoteRow) : remoteRow;
     await encoreDb.originals.put(row);
@@ -279,8 +366,10 @@ export async function pullChangedOriginalsShards(accessToken: string): Promise<n
     if (localRow && JSON.stringify(row) !== JSON.stringify(remoteRow)) {
       await markDirtyRow('original', row.id, 'upsert');
     }
+    syncedClocks[id] = entry.updatedAt;
     pulled += 1;
   }
+  await patchSyncMeta({ originalsSyncedClocks: syncedClocks });
 
   // Deletes are driven by tombstones, never by manifest absence.
   //
