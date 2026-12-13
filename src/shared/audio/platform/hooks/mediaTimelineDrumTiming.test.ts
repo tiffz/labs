@@ -1,0 +1,270 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * When the media-slaved drum layer's hits sound, against a scripted media clock and audio clock.
+ *
+ * The drums are scheduled half a second ahead on animation frames. That horizon has to outlast a
+ * main-thread stall (a Stanza re-render blocks frames for 260-350 ms at 4x CPU throttle; at the old
+ * 250 ms horizon a stall dropped beat 2 on CI), and everything queued inside it has to be called off
+ * when the moment it was timed for stops existing: a pause, a seek, a loop wrap, a Beat 1 drag, a
+ * speed change. Each test below names the case. The e2e twin is
+ * `e2e/smoke/stanza-metronome-drums-grid.spec.ts`.
+ */
+
+type FakeSource = {
+  buffer: unknown;
+  playbackRate: { value: number };
+  onended: (() => void) | null;
+  connect: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+  start: (when?: number) => void;
+  stop: (when?: number) => void;
+  startAt: number | null;
+  stoppedAt: number | null;
+};
+
+class FakeCtx {
+  state: AudioContextState = 'running';
+  currentTime = 0;
+  destination = {};
+  sources: FakeSource[] = [];
+  createGain = vi.fn(() => ({
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+  }));
+  createBufferSource = vi.fn(() => {
+    const source: FakeSource = {
+      buffer: null,
+      playbackRate: { value: 1 },
+      onended: null,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      startAt: null,
+      stoppedAt: null,
+      start: (when) => {
+        source.startAt = when ?? this.currentTime;
+      },
+      stop: (when) => {
+        source.stoppedAt = when ?? this.currentTime;
+      },
+    };
+    this.sources.push(source);
+    return source;
+  });
+  decodeAudioData = vi.fn(async () => ({ duration: 1 }));
+  resume = vi.fn(async () => {
+    this.state = 'running';
+  });
+  close = vi.fn(async () => {
+    this.state = 'closed';
+  });
+  addEventListener = vi.fn();
+  removeEventListener = vi.fn();
+
+  /** Audio times of hits that sound: started, and not stopped before they began. */
+  sounding(): number[] {
+    return this.sources
+      .filter((s) => s.startAt !== null && (s.stoppedAt === null || s.stoppedAt > s.startAt))
+      .map((s) => Math.round(s.startAt! * 1000) / 1000)
+      .sort((a, b) => a - b);
+  }
+}
+
+let ctx: FakeCtx;
+/** The scheduler mints its own context; keep hold of the latest. */
+const registerCtx = (created: FakeCtx): void => {
+  ctx = created;
+};
+const frames: FrameRequestCallback[] = [];
+
+beforeEach(() => {
+  frames.length = 0;
+  vi.stubGlobal(
+    'AudioContext',
+    class extends FakeCtx {
+      constructor() {
+        super();
+        registerCtx(this);
+      }
+    } as unknown as typeof AudioContext,
+  );
+  vi.stubGlobal('fetch', vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) })));
+  vi.stubGlobal(
+    'requestAnimationFrame',
+    vi.fn((cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return frames.length;
+    }),
+  );
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.resetModules();
+});
+
+const FRAME_SEC = 1 / 60;
+
+async function startPlaying(initial: { rate?: number } = {}) {
+  const { createMediaTimelineDrumScheduler } = await import('./useMediaTimelineDrumScheduler');
+  const clock = { media: 0, rate: initial.rate ?? 1 };
+  // Mutated in place, as StanzaWorkspace does.
+  const opts = {
+    bpm: 120,
+    timeSignature: { numerator: 4, denominator: 4 } as const,
+    anchorMediaTime: 0,
+    getMediaTime: () => clock.media,
+    getPlaybackRate: () => clock.rate,
+    isPlaying: true,
+  };
+  const scheduler = createMediaTimelineDrumScheduler(opts);
+  await scheduler.whenReady();
+  // A drum on every beat, the way DrumAccompaniment walks a window.
+  scheduler.setCallback((fromBeat, toBeat, beatZeroAudioTime, tempo) => {
+    for (let beat = Math.ceil(fromBeat); beat < toBeat; beat += 1) {
+      scheduler.playAt('dum', beatZeroAudioTime + (beat * 60) / tempo, 1);
+    }
+  });
+  await scheduler.whenReady();
+  await Promise.resolve();
+
+  /** One animation frame with the clocks at these readings. */
+  const frame = (audioTime: number, mediaTime: number) => {
+    ctx.currentTime = audioTime;
+    clock.media = mediaTime;
+    const next = frames.shift();
+    if (!next) throw new Error('the drum driver stopped requesting frames');
+    next(audioTime * 1000);
+  };
+  /** Steady playback: frames from `fromAudio` to `toAudio`, media following at `clock.rate`. */
+  const play = (fromAudio: number, toAudio: number, mediaAtFrom: number) => {
+    for (let t = fromAudio; t <= toAudio + 1e-9; t += FRAME_SEC) {
+      frame(t, mediaAtFrom + (t - fromAudio) * clock.rate);
+    }
+  };
+  return { scheduler, opts, clock, frame, play };
+}
+
+describe('media-timeline drum timing', () => {
+  it('a main-thread stall does not drop the beat behind it', async () => {
+    const { play, frame } = await startPlaying();
+    play(0, 0.2, 0);
+    // The beat at 0.5 s must be queued BEFORE the frames stop: nothing runs during a stall.
+    expect(ctx.sounding()).toContain(0.5);
+    // A 350 ms stall, then frames resume.
+    frame(0.55, 0.55);
+    play(0.55 + FRAME_SEC, 1.2, 0.55 + FRAME_SEC);
+    expect(ctx.sounding().filter((t) => t <= 1.2)).toEqual([0, 0.5, 1]);
+  });
+
+  /*
+   * Measured at 4x CPU throttle: the first tick reads 0.000, the next, 44 ms later, 0.39 s — the
+   * clock was stale, not stopped — and then a 261 ms long task. Waiting for the clock to look steady
+   * before queueing far ahead lost beat 2 every time this happened.
+   */
+  it('a stale clock that leaps at the start still queues the next beat before a stall', async () => {
+    const { frame, play } = await startPlaying();
+    frame(0, 0);
+    frame(0.044, 0.39);
+    // The long task: no frames until 0.305.
+    play(0.305, 0.8, 0.651);
+    // Beat 0.5 is 0.11 s after the leap; beat 1.0 is 0.61 s after it.
+    expect(ctx.sounding().filter((t) => t <= 0.8)).toEqual([0, 0.154, 0.654]);
+  });
+
+  /*
+   * Measured: two frames read the same audio time while the stale media clock moved 0.000 -> 0.022.
+   * The first queued beat 1 for "now"; the second re-queued from exactly that beat, and it played
+   * twice, 22 ms apart.
+   */
+  it('a clock that catches up between two frames does not play beat 1 twice', async () => {
+    const { frame, play } = await startPlaying();
+    frame(0.747, 0);
+    frame(0.747, 0.022);
+    play(0.757, 1.3, 0.03);
+    expect(ctx.sounding().filter((t) => t <= 1.3)).toEqual([0.747, 1.225]);
+  });
+
+  it('pausing calls off the hits queued ahead', async () => {
+    const { play, opts, scheduler } = await startPlaying();
+    play(0, 0.3, 0);
+    expect(ctx.sounding()).toContain(0.5);
+    opts.isPlaying = false;
+    scheduler.syncPlayback();
+    expect(ctx.sounding()).toEqual([0]);
+  });
+
+  it('a loop wrap calls off the old pass and lands on the new one', async () => {
+    const { play } = await startPlaying();
+    play(0, 2.3, 0);
+    // Queued for the end of the old pass.
+    expect(ctx.sounding()).toContain(2.5);
+    // Wrap back to the start at audio 2.32, then play on.
+    play(2.32, 3.4, 0);
+    const after = ctx.sounding().filter((t) => t >= 2.3 && t <= 3.4);
+    // Beat 0 where the wrap lands, then every half second of the new pass. No 2.5 from the old one.
+    expect(after).toEqual([2.32, 2.82, 3.32]);
+  });
+
+  it('dragging Beat 1 calls off hits timed for the old grid', async () => {
+    const { play, opts } = await startPlaying();
+    play(0, 0.3, 0);
+    expect(ctx.sounding()).toContain(0.5);
+    opts.anchorMediaTime = 0.1;
+    play(0.3 + FRAME_SEC, 1.2, 0.3 + FRAME_SEC);
+    expect(ctx.sounding().filter((t) => t <= 1.2)).toEqual([0, 0.6, 1.1]);
+  });
+
+  it('at half speed the hits land a full second apart on the audio clock', async () => {
+    const { play } = await startPlaying({ rate: 0.5 });
+    play(0, 2.2, 0);
+    // Beats at 0, 0.5 and 1.0 s of song are 0, 1 and 2 s of audio clock at 0.5x.
+    expect(ctx.sounding().filter((t) => t <= 2.2)).toEqual([0, 1, 2]);
+  });
+
+  it('changing speed mid-song retimes the hits already queued', async () => {
+    const { play, clock } = await startPlaying();
+    play(0, 0.3, 0);
+    expect(ctx.sounding()).toContain(0.5);
+    clock.rate = 0.5;
+    // Song 0.3 at audio 0.3; at 0.5x the 0.5 s beat is 0.4 s of audio clock away.
+    play(0.3 + FRAME_SEC, 1.0, 0.3 + FRAME_SEC * 0.5);
+    expect(ctx.sounding().filter((t) => t <= 1.0)).toEqual([0, 0.7]);
+  });
+
+  /*
+   * Measured in Chrome after a loop wrap: the `<audio>` element reads 0.020 s 26 ms after the
+   * seek, then barely moves for the next 40-70 ms while playback catches up. A hit timed half a
+   * second ahead from that first reading sounded 40 ms early.
+   */
+  it('re-times queued hits when the media clock holds after a seek', async () => {
+    const { play, frame } = await startPlaying();
+    play(0, 2.3, 0);
+    // The wrap, as measured: a reading that runs ahead, then a hold.
+    frame(2.4, 0);
+    frame(2.426, 0.02);
+    frame(2.447, 0.026);
+    frame(2.47, 0.026);
+    // Playback proper: from here the clock keeps step, 0.030 s at audio 2.474.
+    play(2.474, 3.1, 0.03);
+    const after = ctx.sounding().filter((t) => t > 2.45 && t < 3.2);
+    // Beat 0.5 is 0.47 s after the clock settled, at 2.944. From the early reading it was 2.906.
+    expect(after).toHaveLength(1);
+    expect(after[0]).toBeCloseTo(2.944, 2);
+  });
+
+  it('in a hidden tab, a loop wrap schedules the next seconds at once', async () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const { frame } = await startPlaying();
+    frame(0, 0);
+    frame(1, 1);
+    frame(2, 2);
+    // Wrap at audio 2.3; the next tick is a second away, so it must cover what comes before it.
+    frame(2.3, 0);
+    expect(ctx.sounding().filter((t) => t >= 2.3 && t < 3.4)).toEqual([2.3, 2.8, 3.3]);
+  });
+});

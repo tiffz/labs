@@ -34,9 +34,9 @@ export function playMetronomeDrumSampleAt(
   audioTime: number,
   volume: number,
   subdivDurationSec?: number,
-): void {
+): AudioBufferSourceNode | undefined {
   const buffer = samples.get(sound);
-  if (!buffer) return;
+  if (!buffer) return undefined;
 
   const source = ctx.createBufferSource();
   source.buffer = buffer;
@@ -66,4 +66,5 @@ export function playMetronomeDrumSampleAt(
   if (buffer.duration > maxPlayDur) {
     source.stop(t + maxPlayDur);
   }
+  return source;
 }

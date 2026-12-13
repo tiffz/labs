@@ -64,6 +64,11 @@ export class DrumAudioPlayerFacade {
     this.player.stopAll();
   }
 
+  /** Stop queued hits that have not started; hits already sounding ring out. */
+  cancelPending(): void {
+    this.player.cancelPendingSounds();
+  }
+
   destroy(): void {
     this.player.destroy();
     this.initialized = false;

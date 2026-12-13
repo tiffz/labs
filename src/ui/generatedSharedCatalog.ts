@@ -747,6 +747,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-metronome-gridmetronomeplayback-ts-mediapolloptions",
+    "name": "MediaPollOptions",
+    "path": "src/shared/audio/metronome/gridMetronomePlayback.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [
+      "chords"
+    ],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-metronome-metronomedrumsamples-ts-loadmetronomedrumsamples",
     "name": "loadMetronomeDrumSamples",
     "path": "src/shared/audio/metronome/metronomeDrumSamples.ts",
@@ -1918,6 +1936,70 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-platform-clocks-index-ts-media-slaved-look-ahead-sec",
+    "name": "MEDIA_SLAVED_LOOK_AHEAD_SEC",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "named",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-mediaclockreading",
+    "name": "MediaClockReading",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-mediaclocktiming",
+    "name": "MediaClockTiming",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "named",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-mediaclockupdate",
+    "name": "MediaClockUpdate",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-platform-clocks-index-ts-mediatimelineclock",
     "name": "MediaTimelineClock",
     "path": "src/shared/audio/platform/clocks/index.ts",
@@ -1995,6 +2077,133 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-ismediaclockjump",
+    "name": "isMediaClockJump",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "True when `next` is a seek or loop wrap from `previous`, not playback.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-backward-jump-sec",
+    "name": "MEDIA_CLOCK_BACKWARD_JUMP_SEC",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Playback never runs backwards; a drop bigger than read jitter is a seek or a loop wrap.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-drift-tolerance-sec",
+    "name": "MEDIA_CLOCK_DRIFT_TOLERANCE_SEC",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "A media clock this far from the reference reading has made the queued hits audibly wrong.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-forward-jump-sec",
+    "name": "MEDIA_CLOCK_FORWARD_JUMP_SEC",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Further ahead than this of where the audio clock says: a forward seek. Smaller leaps are a stale or coarse clock catching up, and are `drifted`.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-slaved-look-ahead-sec",
+    "name": "MEDIA_SLAVED_LOOK_AHEAD_SEC",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How far ahead a media-slaved layer schedules in the foreground, in seconds of AUDIO clock. Both layers use this one value so they always queue the same window. It has to outlast a main-thread stall, which stops animation frames and timers alike. A Stanza re-render blocks the main thread for 260-350 ms at 4x CPU throttle (measured); at the old 250 ms a stall just before a beat dropped it on CI. Pause, seek, loop wrap, Beat 1 and speed changes cancel what is queued, so a longer horizon leaves nothing stale sounding.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-mediaclockreading",
+    "name": "MediaClockReading",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-mediaclocktiming",
+    "name": "MediaClockTiming",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-mediaclockupdate",
+    "name": "MediaClockUpdate",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -2195,7 +2404,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "hook",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Foreground horizon: one rAF frame is ~16ms, so this is generous headroom.",
+    "description": "Foreground horizon, shared with the drum layer so both queue the same window.",
     "tags": [
       "audio",
       "api"

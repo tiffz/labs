@@ -46,7 +46,9 @@ export function scheduleDrumPatternWindow({
   const startSixteenth = Math.max(0, scheduledUpToBeats * 4);
   const endSixteenth = scheduleEndBeats * 4;
 
-  for (let s = Math.ceil(startSixteenth); s <= endSixteenth; s++) {
+  // Half-open [start, end): callers pass back-to-back windows, each starting where the last ended.
+  // An inclusive end put a hit that fell exactly on the boundary in both, and it played twice.
+  for (let s = Math.ceil(startSixteenth); s < endSixteenth; s++) {
     const posInPattern =
       ((s % sixteenthsPerPattern) + sixteenthsPerPattern) % sixteenthsPerPattern;
     const measureIdx = Math.floor(posInPattern / sixteenthsPerMeasure);

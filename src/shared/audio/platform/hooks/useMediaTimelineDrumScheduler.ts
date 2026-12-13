@@ -2,7 +2,7 @@ import type { DrumScheduler } from '../../../components/music/DrumAccompaniment'
 import type { TimeSignature } from '../../../rhythm/types';
 import { labsPlaybackSafeCall, labsPlaybackSafeCallAsync } from '../../../utils/labsPlaybackSafeCall';
 import { createDrumAudioPlayer } from '../players/createDrumAudioPlayer';
-import { MediaTimelineClock } from '../clocks';
+import { MEDIA_SLAVED_LOOK_AHEAD_SEC, MediaClockTiming, MediaTimelineClock } from '../clocks';
 import type { DrumSchedulerCallback } from '../scheduling/scheduleDrumPatternWindow';
 import { DRUM_SAMPLE_URLS } from '../../drumSampleUrls';
 
@@ -11,11 +11,19 @@ export type MediaTimelineDrumSchedulerOptions = {
   timeSignature: TimeSignature;
   anchorMediaTime: number;
   getMediaTime: () => number;
+  /**
+   * Speed the media plays at (`HTMLMediaElement.playbackRate`). At 0.5x a second of song takes two
+   * seconds of audio clock. Omitted means 1.
+   */
+  getPlaybackRate?: () => number;
   isPlaying: boolean;
 };
 
-/** Foreground horizon, in beats. rAF runs at ~60 Hz so this only has to survive a slow frame. */
-const FOREGROUND_LOOK_AHEAD_BEATS = 0.5;
+/** Playback speed, or 1 when the host cannot say. */
+function readPlaybackRate(opts: MediaTimelineDrumSchedulerOptions): number {
+  const rate = opts.getPlaybackRate?.();
+  return rate != null && Number.isFinite(rate) && rate > 0 ? rate : 1;
+}
 
 /**
  * Hidden-tab horizon, in SECONDS. A background tab pauses rAF entirely and throttles timers to
@@ -37,6 +45,9 @@ const BACKGROUND_TICK_INTERVAL_MS = 500;
  * `lateNoteGate.ts` exists to prevent.
  */
 const FIRST_TICK_REACH_BACK_SEC = 0.05;
+
+/** Puts a window's start just past a beat that has already sounded, so it is not queued again. */
+const SOUNDED_BEAT_EPSILON = 1e-6;
 
 /**
  * DrumScheduler for media-slaved hosts (Stanza). Invokes DrumAccompaniment callback with
@@ -69,6 +80,10 @@ export function createMediaTimelineDrumScheduler(
   let raf = 0;
   let backgroundTimer = 0;
   let scheduledUpToBeat = -1;
+  /** The media-clock reading every queued hit is timed from; tells a seek or drift from playback. */
+  const timing = new MediaClockTiming();
+  /** The grid the queued hits were placed on. */
+  let lastGrid: { bpm: number; anchor: number } | null = null;
   /** Resolves once every sample is decoded, so the tick never awaits a load. */
   let assetsReady: Promise<void> | null = null;
   let assetsDecoded = false;
@@ -110,6 +125,8 @@ export function createMediaTimelineDrumScheduler(
 
     labsPlaybackSafeCall('drum scheduler callback', () => {
       const mediaTime = opts.getMediaTime();
+      const audioTime = ctx.currentTime;
+      const rate = readPlaybackRate(opts);
       const clockInstance = clock();
       const beatIndex = clockInstance.mediaTimeToBeatIndex(mediaTime);
       const beatStart = clockInstance.beatIndexToMediaTime(beatIndex);
@@ -117,30 +134,52 @@ export function createMediaTimelineDrumScheduler(
       const frac = mediaTime - beatStart > 0 ? (mediaTime - beatStart) / period : 0;
       const currentBeat = beatIndex + frac;
 
-      const hidden = typeof document !== 'undefined' && document.hidden;
-      const lookAhead = hidden
-        ? BACKGROUND_LOOK_AHEAD_SEC / period
-        : FOREGROUND_LOOK_AHEAD_BEATS;
+      const reachBack = FIRST_TICK_REACH_BACK_SEC / period;
+      const update = timing.observe({ mediaTime, audioTime, rate });
+      const regridded =
+        lastGrid !== null && (lastGrid.bpm !== opts.bpm || lastGrid.anchor !== opts.anchorMediaTime);
+      lastGrid = { bpm: opts.bpm, anchor: opts.anchorMediaTime };
+      // The hits queued ahead were timed for a moment that no longer exists. Drop the ones that have
+      // not started; ones already sounding ring out.
+      if (update.kind === 'jumped') {
+        player.cancelPending();
+        // A seek or loop wrap reaches back for the beat it lands on, as a fresh start does.
+        scheduledUpToBeat = -1;
+      } else if (regridded) {
+        player.cancelPending();
+        // Beat 1 or BPM moved: carry on from the playhead; the beat just passed has sounded.
+        scheduledUpToBeat = currentBeat;
+      } else if (update.kind === 'drifted') {
+        player.cancelPending();
+        // Beats up to and AT `soundedUpTo` started by the old timing; re-queue only the ones after.
+        // (Windows include their start: measured, two frames read the same audio time while the
+        // media clock moved 22 ms, and beat 1, queued "now" by the first, played twice.) When the
+        // clock ran ahead instead, reach back as far as a fresh start would.
+        const soundedBeat = currentBeat + (update.soundedUpTo - mediaTime) / period;
+        scheduledUpToBeat = Math.max(soundedBeat + SOUNDED_BEAT_EPSILON, currentBeat - reachBack);
+      }
 
-      // A loop wrap seeks media time BACKWARDS without pausing, so the monotonic cursor would sit
-      // far ahead of the playhead and `endBeat <= startBeat` would silence the drums for the rest
-      // of the session. Previously the whole scheduler was recreated on every anchor change, which
-      // reset this by accident — making it long-lived to stop the AudioContext leak removed that
-      // accident, so the reset has to be explicit.
-      if (scheduledUpToBeat >= 0 && currentBeat < scheduledUpToBeat - 1) scheduledUpToBeat = -1;
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      const horizonSec = hidden ? BACKGROUND_LOOK_AHEAD_SEC : MEDIA_SLAVED_LOOK_AHEAD_SEC;
+      // The horizon is audio-clock time; at 0.5x it covers half as much song.
+      const lookAhead = (horizonSec * rate) / period;
 
       // A forward skip must not dump the whole skipped span at once: every past-due hit clamps to
       // `now` and fires on the same sample — a loud blast plus hundreds of tracked sources.
-      if (scheduledUpToBeat >= 0 && scheduledUpToBeat < currentBeat) scheduledUpToBeat = currentBeat;
+      if (scheduledUpToBeat >= 0 && scheduledUpToBeat < currentBeat - reachBack) {
+        scheduledUpToBeat = currentBeat - reachBack;
+      }
 
-      const startBeat =
-        scheduledUpToBeat < 0 ? currentBeat - FIRST_TICK_REACH_BACK_SEC / period : scheduledUpToBeat;
+      const startBeat = scheduledUpToBeat < 0 ? currentBeat - reachBack : scheduledUpToBeat;
       const endBeat = currentBeat + lookAhead;
       if (endBeat <= startBeat) return;
 
       const callback = storedCallback;
       if (!callback) return;
-      callback(startBeat, endBeat, ctx.currentTime - currentBeat * period, opts.bpm, ctx);
+      // Every hit is timed from the reference reading, the one `timing` checks the clock against.
+      const beatZeroAudioTime = timing.audioTimeAt(mediaTime - currentBeat * period);
+      // Beats are `period / rate` apart on the audio clock: pass the tempo the listener hears.
+      callback(startBeat, endBeat, beatZeroAudioTime, opts.bpm * rate, ctx);
       scheduledUpToBeat = endBeat;
     });
   };
@@ -174,6 +213,10 @@ export function createMediaTimelineDrumScheduler(
     if (backgroundTimer) window.clearInterval(backgroundTimer);
     backgroundTimer = 0;
     scheduledUpToBeat = -1;
+    lastGrid = null;
+    timing.reset();
+    // Paused or stopped: the hits queued ahead must not sound.
+    player.cancelPending();
   };
 
   return {

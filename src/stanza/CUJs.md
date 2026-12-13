@@ -201,6 +201,10 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 - A hidden tab pauses `requestAnimationFrame` entirely but keeps a media element playing. Any
   rAF-only driver silently desyncs. Drivers need a `document.hidden`-gated timer **and** a wider
   look-ahead horizon, since timers throttle to ~1 Hz when hidden.
+- A visible tab can stall too: a re-render blocks rAF and timers for 260-350 ms at 4x CPU
+  throttle. The foreground horizon (`MEDIA_SLAVED_LOOK_AHEAD_SEC`) must outlast that, or the beat
+  behind the stall drops. See [`docs/SHARED_AUDIO_PLATFORM.md`](../../docs/SHARED_AUDIO_PLATFORM.md)
+  § Media-slaved timing.
 
 ---
 
