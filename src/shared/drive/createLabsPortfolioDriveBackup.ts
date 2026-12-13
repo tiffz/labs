@@ -235,23 +235,31 @@ export function createLabsPortfolioDriveBackup<
           const token = await config.ensureAccess({ interactive: !opts?.silent });
           const refs = await ensureLabsDrivePortfolioProgressLayout(token, config.appFolderName);
           const writeOnce = async () => {
-            const localBeforeUpload = await config.readLocalPayload();
-            if (config.uploadSidecars) {
-              await config.uploadSidecars(token, refs.appFolderId, localBeforeUpload, (label) => {
-                opts?.onUploadLabel?.(label);
-              });
-            }
-            const local = await config.readLocalPayload();
             const metaBefore = await getLabsDriveProgressFileMeta(token, refs.progressFileId);
             // Write only over the version local already includes (red-team #10). A device
             // that pulled an hour ago must merge what another device saved since, not
             // overwrite it. A confirmed replace is the one write that may skip this.
+            // Checked before any sidecar upload: an app's sidecars may rely on progress.json
+            // being the version this device merged (Lyrefly adopts package files on that basis).
             if (
               !opts?.intentionalReplace &&
               labsDriveRemoteMovedSinceBaseline(writeBaselineRef.current, metaBefore)
             ) {
               throw new LabsDriveRemoteChangedError(config.appFolderName);
             }
+            const localBeforeUpload = await config.readLocalPayload();
+            if (config.uploadSidecars) {
+              await config.uploadSidecars(
+                token,
+                refs.appFolderId,
+                localBeforeUpload,
+                (label) => {
+                  opts?.onUploadLabel?.(label);
+                },
+                { intentionalReplace: opts?.intentionalReplace ?? false },
+              );
+            }
+            const local = await config.readLocalPayload();
             const envelope = config.buildEnvelope(local);
             const body = config.serializeEnvelope(envelope);
             // If-Match pins the write to the version just checked.

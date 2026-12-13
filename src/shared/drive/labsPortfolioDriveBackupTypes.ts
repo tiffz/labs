@@ -8,6 +8,13 @@ export type LabsPortfolioDriveSyncMeta = {
   driveAppFolderId?: string;
 };
 
+/**
+ * How a sidecar upload may treat files on Drive. `intentionalReplace` is the user's confirmed
+ * "replace Drive with this device" from the conflict dialog: the one write allowed over versions
+ * this device never merged. Every other upload must leave those alone and let the write pull first.
+ */
+export type LabsDriveSidecarUploadOptions = { intentionalReplace: boolean };
+
 export type LabsPortfolioDriveBackupConflictBase<TEnvelope> = {
   driveModifiedTime: string;
   remoteEnvelope: TEnvelope;
@@ -80,11 +87,16 @@ export type LabsPortfolioDriveBackupConfig<
   readSyncMeta: () => LabsPortfolioDriveSyncMeta;
   writeSyncMeta: (meta: LabsPortfolioDriveSyncMeta) => void;
   subscribeLocalChanges: (onChange: (event: LabsDrivePortfolioLocalChangeEvent) => void) => () => void;
+  /**
+   * Runs inside the write, after the factory has confirmed progress.json is the version this
+   * device merged (or the user confirmed a replace), and before progress.json is written.
+   */
   uploadSidecars?: (
     token: string,
     appFolderId: string,
     local: TPayload,
     onLabel: (label: string) => void,
+    options: LabsDriveSidecarUploadOptions,
   ) => Promise<void>;
   downloadSidecars?: (
     token: string,

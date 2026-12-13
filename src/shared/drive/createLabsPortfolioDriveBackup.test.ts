@@ -222,6 +222,38 @@ describe('flushDriveWrite auto-push choke point (red-team #9/#10/#11/#18)', () =
     expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(1);
   });
 
+  it('tells the sidecar upload whether the user confirmed a replace', async () => {
+    // Lyrefly's package files carry their own write baseline. Only a confirmed replace may write
+    // over versions this device never merged, so the upload has to know which write this is.
+    const uploadSidecars = vi.fn(async () => {});
+    const config = { ...makeFlushConfig(), uploadSidecars };
+    const useBackup = createLabsPortfolioDriveBackup(config);
+    const { result } = renderHook(() => useBackup({ onMergePayload: async () => {} }));
+
+    await act(async () => {
+      await result.current.flushDriveWrite({ intentionalReplace: true });
+    });
+    expect(uploadSidecars).toHaveBeenLastCalledWith(
+      'token',
+      expect.any(String),
+      expect.anything(),
+      expect.any(Function),
+      { intentionalReplace: true },
+    );
+
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+      await result.current.flushDriveWrite();
+    });
+    expect(uploadSidecars).toHaveBeenLastCalledWith(
+      'token',
+      expect.any(String),
+      expect.anything(),
+      expect.any(Function),
+      { intentionalReplace: false },
+    );
+  });
+
   it('writes as before once a reconciling pull has completed (no regression)', async () => {
     const config = makeFlushConfig();
     const useBackup = createLabsPortfolioDriveBackup(config);
@@ -330,6 +362,32 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
     ]);
     expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(1);
     expect(cloud.headItems()).toEqual(['local', 'cloud', 'from-phone']);
+  });
+
+  it('uploads sidecars only after merging what another device saved', async () => {
+    // Lyrefly adopts package files it has no recorded version for, on the strength of this
+    // check. Sidecars written before it would overwrite a package the pull was about to merge.
+    const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+    const events: string[] = [];
+    const config = {
+      ...makeFlushConfig(),
+      uploadSidecars: vi.fn(async () => void events.push('upload')),
+    };
+    const useBackup = createLabsPortfolioDriveBackup(config);
+    const { result } = renderHook(() =>
+      useBackup({ onMergePayload: async (p) => void events.push(`merge ${p.items.join(',')}`) }),
+    );
+
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+    cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['cloud', 'from-phone'] });
+    events.length = 0;
+    await act(async () => {
+      await result.current.flushDriveWrite();
+    });
+
+    expect(events).toEqual(['merge local,cloud,from-phone', 'upload']);
   });
 
   it('refuses to write when the pull that should merge another device stops for a conflict', async () => {

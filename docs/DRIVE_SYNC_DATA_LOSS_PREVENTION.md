@@ -68,6 +68,7 @@ New sync work must use `createLabsPortfolioDriveBackup`; custom hooks require an
 | Content-aware merge (filled > empty) | ✅ ADR 0019 | markers/mix heuristics | sparse-remote test | union + tags     | union + stacks | union      |
 | Conflict UI when stakes are high     | row review  | row review (ADR 0020)  | row review         | row review       | row review     | row review |
 | 412 etag retry on push               | ✅          | ✅                     | ✅                 | ✅               | ✅             | ✅         |
+| Writes only over the version merged  | ✅††        | ✅                     | ✅                 | ✅               | ✅             | ✅††       |
 | Visibility/tab-close push flush      | ✅          | ✅¶                    | ✅¶                | ✅¶              | ✅¶            | ✅¶        |
 | In-app Drive revision recovery       | ✅          | ✅ portfolio MVP       | ✅ portfolio MVP   | ✅ portfolio MVP | ✅             | ✅         |
 | Core CRUD without Google             | ✅          | ✅                     | ✅                 | ❌ (packs)§      | ✅             | ✅         |
@@ -90,6 +91,16 @@ core-CRUD-without-Google) are covered by their own unit/e2e tests, not that pres
 `withLabsDriveSyncLock`, so two Encore tabs can still interleave. Tracked as a gap (see Known gaps);
 the auto-push gate + row-review dialog bound the blast radius. Wire the lock when adopting the
 portfolio Drive factory, then add its assertion to `driveSyncLayerPresence.test.ts`.
+
+†† A device overwrites a Drive file only while Drive still holds the version it last merged or
+wrote; otherwise it pulls and merges first (`labsDriveWriteBaseline.ts`, red-team #10). The envelope
+is not the only file: Lyrefly rewrites every project-package file whole, so each one carries its own
+recorded version (`lyreflyPackageFileBaselines.ts`, red-team #26). A file with no recorded version
+is adopted only for a comic this device holds with no pending pull, after progress.json checks out:
+forcing a merge there would union Drive back in and restore deleted pages. So the factory checks
+progress.json **before** uploading sidecars. Encore Originals records, per song, the manifest
+`updatedAt` it last merged (`originalsSyncedClocks`) and pins the manifest write with If-Match.
+Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBaseline.test.ts`.
 
 § Gesture pack upload/link is Drive-first; tags/source edit Dexie-first. Empty states say Google is required for new collections.
 
@@ -126,6 +137,7 @@ portfolio Drive factory, then add its assertion to `driveSyncLayerPresence.test.
 - [ ] `labsDriveAutoPushAllowed` not bypassed on fresh devices
 - [ ] Debounced push flushed on tab hide (`visibilitychange→hidden`, `pagehide`)
 - [ ] 412 → pull → rewrite envelope (factory pattern)
+- [ ] Every file the push **overwrites** (not just the envelope) is written only over the Drive version this device merged — record the version on pull and on write, refuse and pull when it moved (`labsDriveWriteBaseline.ts`)
 - [ ] Long jobs use `withBlockingJob` + `beforeunload` while active
 
 ---
@@ -214,7 +226,7 @@ do not reintroduce fixed-delay retry loops at call sites. The auto-pull floor
 
 Add rows to [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) when discovered; remove when fixed.
 
-**Red-team (2026-07-21):** a multi-agent adversarial audit produced [`DRIVE_SYNC_REDTEAM_2026-07.md`](DRIVE_SYNC_REDTEAM_2026-07.md) — 32 confirmed findings. Fixed: history-recovery revision ordering (#25), placeholder/`schemaVersion` decoupling (#23). Tracked remainder in `PROCESS_BACKLOG.md` § Drive-sync red-team. **Note:** the 10 layers above defend _data loss_, not _API abuse_ — there is no absolute Drive request-rate governor yet (retries ignore `Retry-After`, no jitter); a shared throttled `driveFetch` wrapper is the tracked fix.
+**Red-team (2026-07-21):** a multi-agent adversarial audit produced [`DRIVE_SYNC_REDTEAM_2026-07.md`](DRIVE_SYNC_REDTEAM_2026-07.md) — 32 confirmed findings. Fixed: history-recovery revision ordering (#25), placeholder/`schemaVersion` decoupling (#23). Tracked remainder in `PROCESS_BACKLOG.md` § Drive-sync red-team. **Note:** the 10 layers above defend _data loss_, not _API abuse_ — that is the request governor's job (§ API rate limiting).
 
 ---
 
