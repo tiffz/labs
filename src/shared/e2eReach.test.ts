@@ -8,6 +8,7 @@ import {
   mergeShards,
   parsePlaywrightArgs,
   playwrightInvocations,
+  shellCommands,
   shellWords,
   unreachedByLane,
   workflowJobSteps,
@@ -110,6 +111,16 @@ describe('e2e reach', () => {
       '--grep-invert',
       '@soak',
     ]);
+  });
+
+  it('splits commands only at separators outside quotes, and rejects an unmatched quote', () => {
+    expect(shellCommands("npm run a -- --grep 'foo;bar' && echo hi")).toEqual([
+      ['npm', 'run', 'a', '--', '--grep', 'foo;bar'],
+      ['echo', 'hi'],
+    ]);
+    // Used to loop forever: indexOf returned -1 and the scan restarted at 0.
+    expect(() => shellCommands("echo 'oops")).toThrow(/unmatched '/);
+    expect(() => shellCommands('echo "oops')).toThrow(/unmatched "/);
   });
 
   it('follows npm scripts through && chains and appends args after --', () => {

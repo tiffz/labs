@@ -61,11 +61,15 @@ Measured on CI's full mode:
 | ----------------------------------------------- | -------------------- | ------- | ---------------- |
 | Dependabot #318, 2026-11-16 (one job)           | 7m12s + playback 21s | 2m19s   | 11m31s           |
 | #332 first run, 2026-12-08 (one job, all specs) | 11m38s (failed)      | not run | ~15m with visual |
+| #332 in legs, 2026-12-08 (run 48005067772)      | 8m04s and 6m21s      | 3m05s   | 8m50s            |
 
 The single job was over the 10-minute budget before the smoke reached every spec. The smoke then
 grew by the 22 newly reached files and the 11 behaviour specs added the same week.
 Parallel legs cost runner minutes, which are free on this public repo, not wall clock
-([`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md)). Each leg adds about 1m20s of setup.
+([`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md)). Each leg adds about 30s of setup on warm caches. The
+`e2e` wall clock runs from the scope job to the aggregator; the slower smoke shard sets it, so
+rebalance with a third shard before it nears 10 minutes. The advisory production-build lane took
+7m08s in the same run and runs beside the legs.
 
 See [`docs/TEST_STRATEGY.md`](TEST_STRATEGY.md) and [`docs/ENGINEERING_HEALTH.md`](ENGINEERING_HEALTH.md).
 

@@ -26,7 +26,7 @@ export const RISKY_DEPENDENCIES = {
     group: 'three',
     tests: {
       'e2e/smoke/forms-intersection-lines.spec.ts': 'intersection lines are painted only over the forms, in canvas pixels',
-      'src/muscle/components/canvas/meshBvhPicking.test.ts': 'canvas picks on every shipped model match three’s own raycast',
+      'src/muscle/components/canvas/meshBvhPicking.regression.test.ts': 'canvas picks on every shipped model match three’s own raycast',
     },
   },
   'three-bvh-csg': {
@@ -41,7 +41,7 @@ export const RISKY_DEPENDENCIES = {
     why: '0.x. Every click on the Muscle canvas picks through its raycast; three-bvh-csg also builds on it.',
     group: 'three',
     tests: {
-      'src/muscle/components/canvas/meshBvhPicking.test.ts': 'accelerated hits and picks equal three’s brute-force raycast',
+      'src/muscle/components/canvas/meshBvhPicking.regression.test.ts': 'accelerated hits and picks equal three’s brute-force raycast',
       'src/muscle/components/canvas/attachmentSites.test.ts': 'origin and insertion land at the right ends on real Z-Anatomy bones',
     },
   },

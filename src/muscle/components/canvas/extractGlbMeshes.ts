@@ -95,7 +95,7 @@ export function extractGlbMeshes(
   // Build each BVH last, on the geometry that is drawn and picked. One built before
   // `applyMatrix4` indexed vertices that had since moved, so clicks on the platysma in the
   // head-and-face view hit nothing; a structure merged from several meshes got no BVH at all.
-  // meshBvhPicking.test.ts compares the picks against three's own raycast.
+  // meshBvhPicking.regression.test.ts compares the picks against three's own raycast.
   const merged = mergeMeshesByNodeId(meshes);
   for (const mesh of merged) prepareAnatomyGeometry(mesh.geometry);
   return merged;

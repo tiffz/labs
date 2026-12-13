@@ -120,44 +120,71 @@ export function workflowJobSteps(yamlText, job) {
   return steps;
 }
 
-/** Split a shell command into words, honouring single and double quotes the way `sh` does. */
-export function shellWords(command) {
-  const words = [];
+/**
+ * Split shell text into commands, and each command into words, the way `sh` does: commands end at
+ * a newline, `;` or `&&` outside quotes, and quotes group words. An unmatched quote throws rather
+ * than guessing, since a guess could hide a lane.
+ */
+export function shellCommands(text) {
+  const commands = [];
+  let words = [];
   let word = null;
+  const endWord = () => {
+    if (word !== null) words.push(word);
+    word = null;
+  };
+  const endCommand = () => {
+    endWord();
+    if (words.length > 0) commands.push(words);
+    words = [];
+  };
   let i = 0;
-  while (i < command.length) {
-    const c = command[i];
-    if (/\s/.test(c)) {
-      if (word !== null) words.push(word);
-      word = null;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '\n' || c === ';') {
+      endCommand();
+      i += 1;
+    } else if (c === '&' && text[i + 1] === '&') {
+      endCommand();
+      i += 2;
+    } else if (/\s/.test(c)) {
+      endWord();
       i += 1;
     } else if (c === "'") {
-      const close = command.indexOf("'", i + 1);
-      word = (word ?? '') + command.slice(i + 1, close);
+      const close = text.indexOf("'", i + 1);
+      if (close === -1) throw new Error(`unmatched ' in: ${text}`);
+      word = (word ?? '') + text.slice(i + 1, close);
       i = close + 1;
     } else if (c === '"') {
       word = word ?? '';
       i += 1;
-      while (i < command.length && command[i] !== '"') {
-        if (command[i] === '\\' && '$`"\\\n'.includes(command[i + 1])) {
-          word += command[i + 1];
+      while (i < text.length && text[i] !== '"') {
+        if (text[i] === '\\' && '$`"\\\n'.includes(text[i + 1])) {
+          word += text[i + 1];
           i += 2;
         } else {
-          word += command[i];
+          word += text[i];
           i += 1;
         }
       }
+      if (i >= text.length) throw new Error(`unmatched " in: ${text}`);
       i += 1;
     } else if (c === '\\') {
-      word = (word ?? '') + command[i + 1];
+      // A backslash-newline continues the line; any other backslash escapes the next character.
+      if (text[i + 1] !== '\n') word = (word ?? '') + text[i + 1];
       i += 2;
     } else {
       word = (word ?? '') + c;
       i += 1;
     }
   }
-  if (word !== null) words.push(word);
-  return words;
+  endCommand();
+  return commands;
+}
+
+/** The words of one command (see `shellCommands`). */
+export function shellWords(command) {
+  return shellCommands(command).flat();
 }
 
 /**
@@ -167,8 +194,7 @@ export function shellWords(command) {
 export function playwrightInvocations(run, scripts, depth = 0) {
   if (depth > 5) throw new Error(`npm script recursion too deep in: ${run}`);
   const out = [];
-  for (const command of run.split(/\n|&&|;/).map((s) => s.trim()).filter(Boolean)) {
-    const words = shellWords(command);
+  for (const words of shellCommands(run)) {
     const pw = words.findIndex((w, i) => w === 'playwright' && words[i + 1] === 'test');
     if (pw !== -1) {
       out.push(words.slice(pw + 2));
