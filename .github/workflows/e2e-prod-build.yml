@@ -1,0 +1,131 @@
+name: e2e prod build (advisory)
+
+# ADVISORY: the e2e smokes against a production build (`vite preview`), not the dev server.
+#
+# Dev StrictMode re-runs every layout effect, which hid an MRT table that drew 0 rows after the
+# card view (#290) — the dev-server `e2e` job passed with the bug in. Minifier- and bundle-only
+# breaks from a dependency bump hide the same way.
+#
+# Builds its own dist/ with VITE_LABS_E2E_HOOKS=1, because the smokes need the seed hooks and the
+# deploy artifact must never carry them (scripts/check-prod-build-mode.mjs).
+#
+# Not a required check yet: its accuracy has no record. A red run nobody watches files an
+# `e2e-prod-build` issue, and a green one closes it (docs/CI_CHECK_VALUE.md § The solo rule;
+# scripts/ciUnattendedRun.mjs decides which runs count). Promotion: docs/ENGINEERING_HEALTH.md.
+#
+# Its own workflow, not a job in ci.yml, so that a newer push never cancels it on main. ci.yml
+# cancels a superseded main run, which keeps an older run from deploying over a newer one, and
+# that cancelled this lane before it could report: two of five main runs on 2026-12-13.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: e2e-prod-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: true
+
+jobs:
+  e2e-prod-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      issues: write
+    env:
+      # NODE_ENV is pinned on the build step only, as in `build`: `npm ci` skips devDependencies
+      # when it is `production`.
+      HUSKY: 0
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    # Decides whether a red run gets written down: yes for a push to main or a Dependabot PR (it
+    # merges itself, and its merge starts no main run), no for a PR someone is looking at.
+    - name: Is anyone watching this run
+      id: watch
+      run: node scripts/ciUnattendedRun.mjs
+
+    - name: Setup project (Node + cached deps)
+      uses: ./.github/actions/setup-project
+
+    - name: Resolve Playwright version
+      id: playwright-version
+      run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Playwright browsers
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+    - name: Install Playwright browsers
+      run: npx playwright install --with-deps chromium
+
+    - name: Production build with e2e hooks (never deployed)
+      env:
+        NODE_ENV: production
+        VITE_APP_ENV: production
+        VITE_LABS_E2E_HOOKS: '1'
+      run: npx vite build
+
+    # Proves the deploy check's hook markers still match the code: a renamed hook would otherwise
+    # leave the `build` job's no-hooks check silently blind.
+    - name: Hooks present in this build
+      run: node scripts/check-prod-build-mode.mjs --expect-e2e-hooks
+
+    - name: Run e2e smokes against vite preview
+      id: smoke
+      env:
+        LABS_E2E_PREVIEW: '1'
+      run: npm run test:e2e:smoke
+
+    # Any red step counts, not only the smoke: a failed hook check skips the smoke, and a lane that
+    # stops early must still say so.
+    - name: File an issue when red and unwatched
+      if: failure() && steps.watch.outputs.unattended == 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        WHERE: ${{ steps.watch.outputs.where }}
+      run: |
+        # `--label` fails when the label does not exist; create it first (see weekly-engineering-health.yml).
+        gh label create e2e-prod-build --force \
+          --color D93F0B \
+          --description "e2e smokes fail against a production build (advisory CI lane)"
+        run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        existing=$(gh issue list --label e2e-prod-build --state open --json number --jq '.[0].number // empty')
+        if [ -z "$existing" ]; then
+          gh issue create \
+            --title "e2e smokes fail against the production build" \
+            --label e2e-prod-build \
+            --body "$(printf 'The e2e-prod-build lane is red on %s.\n\nThe dev-server e2e job can pass while this fails: StrictMode-masked and minifier-only bugs show only here.\n\nRepro: `npm run test:e2e:prod` (or `LABS_E2E_PREVIEW=1 npx playwright test <spec>` after a `VITE_LABS_E2E_HOOKS=1` build).\n\nRun: %s' "$WHERE" "$run_url")"
+        else
+          gh issue comment "$existing" --body "Still red on $WHERE: $run_url"
+        fi
+
+    # Only main closes it: these failures come and go between runs, and a Dependabot PR's one green
+    # run must not mark them fixed. A red Dependabot run still files or comments (above).
+    - name: Close the issue when green on main
+      if: success() && steps.watch.outputs.closes_issue == 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        WHERE: ${{ steps.watch.outputs.where }}
+      run: |
+        for n in $(gh issue list --label e2e-prod-build --state open --json number --jq '.[].number'); do
+          gh issue close "$n" --comment "Green again on $WHERE."
+        done
+
+    - name: Upload e2e-prod-build artifacts
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: e2e-prod-build-artifacts
+        if-no-files-found: ignore
+        path: |
+          playwright-report/**
+          test-results/**
