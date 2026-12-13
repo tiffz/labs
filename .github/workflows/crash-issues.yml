@@ -1,0 +1,57 @@
+name: Crash issues
+
+# Every hour, turn the crash beacon's digest into `prod-crash` issues (ADR 0016).
+#
+# Pull, not push: the worker holds no GitHub token. This job reads the worker's public digest
+# (already scrubbed of query strings, ids, emails and quoted text) and files with the workflow's own
+# GITHUB_TOKEN, so there is no personal token to create or rotate.
+#
+# One issue per crash signature. It refreshes quietly each hour, comments when reports pass 10, 100
+# and 1,000, closes after 14 days with no reports, and reopens if the crash returns. Closing an
+# issue as "not planned" mutes that crash. Rules and tests: scripts/crashIssueSync.mjs,
+# src/shared/crashIssueSync.test.ts.
+#
+# If the digest cannot be read, the worker dropped crashes in the last 3 hours, or a cap held a crash
+# back, a `prod-crash-pipeline` issue says so and the run fails; the next healthy run closes it
+# (docs/CI_CHECK_VALUE.md § The solo rule).
+#
+# Off until the owner sets the repo variable VITE_LABS_CRASH_BEACON_URL, the same one that turns on
+# the client beacon in ci.yml. Unset, the job skips.
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: crash-issues
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: vars.VITE_LABS_CRASH_BEACON_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+
+      # The script has no dependencies: no install step.
+      - name: File, update and close crash issues
+        env:
+          BEACON_URL: ${{ vars.VITE_LABS_CRASH_BEACON_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          export CRASH_DIGEST_URL="${BEACON_URL%/v1/crash}/v1/digest"
+          node scripts/crashIssueSync.mjs

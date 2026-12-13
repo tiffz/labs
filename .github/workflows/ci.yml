@@ -502,6 +502,10 @@ jobs:
         # (session.tiffzhang.com), which needs the DNS zone moved to Cloudflare first; see
         # workers/labs-session-bff/README.md § First-party host.
         VITE_LABS_SESSION_BFF_URL: ${{ secrets.VITE_LABS_SESSION_BFF_URL || 'https://labs-session-bff.tiffz.workers.dev' }}
+        # Crash beacon (ADR 0016). Empty until the owner sets the repo VARIABLE (not secret) of the
+        # same name to the worker's /v1/crash URL; empty means production sends no crash reports.
+        # The same variable switches on crash-issues.yml. workers/labs-crash-beacon/README.md.
+        VITE_LABS_CRASH_BEACON_URL: ${{ vars.VITE_LABS_CRASH_BEACON_URL }}
         VITE_APP_ENV: production
         # Vite derives `isProduction` from NODE_ENV. With any other value (this job used
         # to inherit `test`) it resolves the `development` export condition, so React,

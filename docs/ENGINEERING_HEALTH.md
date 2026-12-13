@@ -50,7 +50,7 @@ Mitigations shipped this pass:
 
 - Strict presubmit: build + scoped e2e + scoped Vitest (docs-only fast path)
 - Pre-push: `presubmit:push` default-on
-- Crash: `LabsErrorBoundary` + IndexedDB log + optional `VITE_LABS_CRASH_BEACON_URL`
+- Crash: `LabsErrorBoundary` + IndexedDB log; production crashes become `prod-crash` issues once the repo variable `VITE_LABS_CRASH_BEACON_URL` is set (ADR 0016 § Phase 2)
 - Layout smokes: Encore, Gesture, Sight, Stanza, Zinebox, Muscle, Drums, Words
 - All micro-apps: `React.StrictMode` on `main.tsx`
 - Playwright CI retries: 0 (fix root cause; see [`FLAKY_TESTS.md`](FLAKY_TESTS.md))
@@ -94,6 +94,18 @@ only output is the issue they file.
   dev-server endpoint. **No test retries:** a retry would pass a page that crashes on every other
   load, so the spec retries only the navigation, on a network error or a 5xx. **Demote or delete**
   under the three-strike rule if it goes red three runs running with no real defect behind it.
+
+- **`prod-crash`** (added 2026-12-13, `crash-issues.yml`, hourly; off until the repo variable
+  `VITE_LABS_CRASH_BEACON_URL` is set). Turns the crash beacon's digest into one issue per crash
+  signature ([ADR 0016](adr/0016-client-crash-telemetry.md) § Phase 2,
+  [`scripts/crashIssueSync.mjs`](../scripts/crashIssueSync.mjs)). **Class:** crashes real visitors
+  hit after boot, in flows no smoke covers. `live-site` only sees boot. **Falsified:**
+  `scripts/crashBeaconE2e.mjs` runs the real worker under `wrangler dev` against a fake GitHub API.
+  Sabotaging the scrubbing, the per-IP limit, the mute rule and the threshold comment turned 11 of its
+  checks red, and dropping the overflow timestamp turned 2 more red (45 checks now). A crash thrown in
+  a production build in Chromium reached the worker, scrubbed.
+  **Its own failure is written down too:** an unreadable digest or a hit cap opens a
+  `prod-crash-pipeline` issue and fails the run.
 
 ## What we stopped doing
 

@@ -1,0 +1,136 @@
+name: Crash beacon worker
+
+# Verify and deploy the crash beacon (workers/labs-crash-beacon, ADR 0016).
+#
+# verify runs on every PR and push that touches the worker or its issue sync: unit tests, the
+# worker typecheck, and scripts/crashBeaconE2e.mjs, which boots the real worker under
+# `wrangler dev` and drives crash → digest → issue against a fake GitHub API.
+#
+# deploy runs ONLY when the owner starts this workflow by hand on main (Actions → Crash beacon
+# worker → Run workflow). Merging never deploys: a new public endpoint on the owner's Cloudflare
+# account is theirs to switch on. Guarded by src/shared/crashBeaconDeployGate.test.ts. It also
+# needs CLOUDFLARE_API_TOKEN (the token deploy-session-bff.yml uses); without it the job skips
+# with a warning. The worker needs no secrets of its own: `wrangler deploy` creates its Durable
+# Object.
+#
+# A deployed worker does nothing until the repo variable VITE_LABS_CRASH_BEACON_URL is set. That
+# one variable turns on the client beacon (ci.yml build) and the hourly issue sync
+# (crash-issues.yml). See workers/labs-crash-beacon/README.md § Switch on.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'workers/labs-crash-beacon/**'
+      - 'scripts/crashIssueSync.mjs'
+      - 'scripts/crashBeaconE2e.mjs'
+      - '.github/workflows/deploy-crash-beacon.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'workers/labs-crash-beacon/**'
+      - 'scripts/crashIssueSync.mjs'
+      - 'scripts/crashBeaconE2e.mjs'
+      - '.github/workflows/deploy-crash-beacon.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# One deploy at a time; never cancel an in-flight deploy mid-publish.
+concurrency:
+  group: crash-beacon-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: verify (unit, typecheck, wrangler dev e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      # Root deps: the worker tests and the sync tests import vitest from the root.
+      - name: Setup project
+        uses: ./.github/actions/setup-project
+
+      - name: Install worker dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: workers/labs-crash-beacon
+
+      - name: Worker unit tests
+        run: npm run test:crash-beacon
+
+      - name: Issue sync unit tests
+        run: npx vitest run src/shared/crashIssueSync.test.ts src/shared/utils/labsCrashLog.test.ts src/shared/crashBeaconDeployGate.test.ts
+
+      - name: Worker typecheck
+        run: npm run typecheck:crash-beacon
+
+      - name: Crash to issue, end to end (wrangler dev + fake GitHub)
+        run: npm run test:crash-beacon:e2e
+
+  deploy:
+    name: wrangler deploy
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check for Cloudflare token
+        id: guard
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::CLOUDFLARE_API_TOKEN not set; skipping crash beacon deploy. Add it under Settings > Secrets and variables > Actions (see workers/labs-crash-beacon/README.md)."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v7
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install worker dependencies
+        if: steps.guard.outputs.skip != 'true'
+        run: npm ci --no-audit --no-fund
+        working-directory: workers/labs-crash-beacon
+
+      - name: Deploy to Cloudflare
+        if: steps.guard.outputs.skip != 'true'
+        working-directory: workers/labs-crash-beacon
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          npx wrangler deploy | tee deploy.log
+          url=$(grep -oE 'https://labs-crash-beacon\.[a-z0-9-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$url" ]; then
+            echo "::warning::wrangler deploy printed no workers.dev URL; skipping the health check."
+            exit 0
+          fi
+          echo "Deployed: $url"
+          {
+            echo "### Crash beacon deployed"
+            echo ""
+            echo "Health: $url/health"
+            echo ""
+            echo "To switch it on, set the repo variable \`VITE_LABS_CRASH_BEACON_URL\` to \`$url/v1/crash\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS "$url/health"; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$url/health did not answer after deploy."
+          exit 1

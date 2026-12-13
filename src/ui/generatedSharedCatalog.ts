@@ -35559,6 +35559,31 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-utils-labscrashlog-ts-crashbeaconpayload",
+    "name": "crashBeaconPayload",
+    "path": "src/shared/utils/labsCrashLog.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The beacon body for one crash, or null when it must not be sent. Pure so tests can reach it: `maybeBeaconCrash` itself never runs under Vitest, where DEV is true. Not sent: - no beacon URL, or one that is not http(s) (a typo in the repo variable must not POST somewhere odd) - past MAX_BEACONS_PER_PAGE - a failure the page is reloading away (`reloading`): a stale lazy chunk after a deploy, which the reload guard below recovers. Reporting it would file an issue per deploy. When the guard declines (a reload ran moments ago and did not help), the failure is real, and it IS sent.",
+    "tags": [
+      "utils"
+    ],
+    "appsUsing": [
+      "cats",
+      "chords",
+      "corp",
+      "drums",
+      "forms",
+      "story",
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-utils-labscrashlog-ts-exportlabscrashlogjson",
     "name": "exportLabsCrashLogJson",
     "path": "src/shared/utils/labsCrashLog.ts",
@@ -35657,6 +35682,32 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "zines"
     ],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-utils-labscrashlog-ts-max-beacons-per-page",
+    "name": "MAX_BEACONS_PER_PAGE",
+    "path": "src/shared/utils/labsCrashLog.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "A crash loop must not turn one visitor into hundreds of reports. The worker limits per IP too.",
+    "tags": [
+      "utils",
+      "api"
+    ],
+    "appsUsing": [
+      "cats",
+      "chords",
+      "corp",
+      "drums",
+      "forms",
+      "story",
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "const",
     "demoId": null
   },
   {
