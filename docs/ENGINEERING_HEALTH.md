@@ -50,7 +50,7 @@ Mitigations shipped this pass:
 
 - Strict presubmit: build + scoped e2e + scoped Vitest (docs-only fast path)
 - Pre-push: `presubmit:push` default-on
-- Crash: `LabsErrorBoundary` + IndexedDB log + optional `VITE_LABS_CRASH_BEACON_URL`
+- Crash: `LabsErrorBoundary` + IndexedDB log; production crashes become `prod-crash` issues once the repo variable `VITE_LABS_CRASH_BEACON_URL` is set (ADR 0016 § Phase 2)
 - Layout smokes: Encore, Gesture, Sight, Stanza, Zinebox, Muscle, Drums, Words
 - All micro-apps: `React.StrictMode` on `main.tsx`
 - Playwright CI retries: 0 (fix root cause; see [`FLAKY_TESTS.md`](FLAKY_TESTS.md))

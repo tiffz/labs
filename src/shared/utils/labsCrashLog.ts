@@ -25,7 +25,12 @@ const MAX_ENTRIES = 50;
 
 function sanitizeRouteForBeacon(route: string): string {
   try {
-    const url = new URL(route, typeof window !== 'undefined' ? window.location.origin : 'https://labs.local');
+    const url = new URL(
+      route,
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : 'https://labs.local'
+    );
     url.search = '';
     url.hash = url.hash.split('?')[0] ?? url.hash;
     return `${url.pathname}${url.hash}`;
@@ -34,20 +39,59 @@ function sanitizeRouteForBeacon(route: string): string {
   }
 }
 
+/** A crash loop must not turn one visitor into hundreds of reports. The worker limits per IP too. */
+export const MAX_BEACONS_PER_PAGE = 20;
+let beaconsSentThisPage = 0;
+
+/**
+ * The beacon body for one crash, or null when it must not be sent. Pure so tests can reach it:
+ * `maybeBeaconCrash` itself never runs under Vitest, where DEV is true.
+ *
+ * Not sent:
+ * - no beacon URL, or one that is not http(s) (a typo in the repo variable must not POST somewhere odd)
+ * - past MAX_BEACONS_PER_PAGE
+ * - a stale lazy chunk outside the error boundary: the reload guard above handles that after every
+ *   deploy, so reporting it would file an issue per deploy. If the reload does not help, the
+ *   error boundary catches it and THAT is reported.
+ */
+export function crashBeaconPayload(
+  entry: LabsCrashLogEntry,
+  beaconUrl: string | undefined,
+  sentThisPage: number
+): string | null {
+  const url = beaconUrl?.trim();
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  if (sentThisPage >= MAX_BEACONS_PER_PAGE) return null;
+  if (
+    entry.source !== 'error-boundary' &&
+    isStaleChunkLoadMessage(entry.message)
+  )
+    return null;
+  return JSON.stringify({
+    appId: entry.appId,
+    source: entry.source,
+    message: entry.message.slice(0, 500),
+    route: sanitizeRouteForBeacon(entry.route),
+    timestamp: entry.timestamp,
+  });
+}
+
 function maybeBeaconCrash(entry: LabsCrashLogEntry): void {
-  const beaconUrl = import.meta.env.VITE_LABS_CRASH_BEACON_URL?.trim();
-  if (!beaconUrl || import.meta.env.DEV || typeof navigator === 'undefined') return;
+  if (
+    import.meta.env.DEV ||
+    typeof navigator === 'undefined' ||
+    typeof navigator.sendBeacon !== 'function'
+  )
+    return;
+  const beaconUrl = import.meta.env.VITE_LABS_CRASH_BEACON_URL;
   try {
-    const payload = JSON.stringify({
-      appId: entry.appId,
-      source: entry.source,
-      message: entry.message.slice(0, 500),
-      route: sanitizeRouteForBeacon(entry.route),
-      timestamp: entry.timestamp,
-    });
-    navigator.sendBeacon(beaconUrl, payload);
+    const payload = crashBeaconPayload(entry, beaconUrl, beaconsSentThisPage);
+    if (payload === null || !beaconUrl) return;
+    // A string body goes as text/plain, which needs no CORS preflight.
+    if (navigator.sendBeacon(beaconUrl.trim(), payload))
+      beaconsSentThisPage += 1;
   } catch {
-    /* ignore beacon failures */
+    /* never let crash reporting throw from inside crash handling */
   }
 }
 
@@ -72,7 +116,10 @@ function maybeWriteCrashToDevServer(entry: LabsCrashLogEntry): void {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       keepalive: true,
-      body: JSON.stringify({ ...entry, route: sanitizeRouteForBeacon(entry.route) }),
+      body: JSON.stringify({
+        ...entry,
+        route: sanitizeRouteForBeacon(entry.route),
+      }),
     }).catch(() => {
       /* dev pipe absent (production build, or preview server) */
     });
@@ -104,7 +151,9 @@ function openDb(): Promise<IDBDatabase | null> {
 async function trimEntries(db: IDBDatabase): Promise<void> {
   const all = await listCrashLogEntries(db);
   if (all.length <= MAX_ENTRIES) return;
-  const toDelete = all.sort((a, b) => a.timestamp - b.timestamp).slice(0, all.length - MAX_ENTRIES);
+  const toDelete = all
+    .sort((a, b) => a.timestamp - b.timestamp)
+    .slice(0, all.length - MAX_ENTRIES);
   await new Promise<void>((resolve) => {
     const tx = db.transaction(STORE, 'readwrite');
     for (const entry of toDelete) tx.objectStore(STORE).delete(entry.id);
@@ -136,12 +185,15 @@ const crashLogLastByKey = new Map<string, number>();
 export function shouldRecordCrashEntry(
   source: string,
   message: string,
-  now: number = Date.now(),
+  now: number = Date.now()
 ): boolean {
   const key = `${source}::${message}`;
   const last = crashLogLastByKey.get(key);
   if (last !== undefined && now - last < CRASH_LOG_DEDUP_MS) return false;
-  while (crashLogRecentWrites.length && now - crashLogRecentWrites[0] > CRASH_LOG_WINDOW_MS) {
+  while (
+    crashLogRecentWrites.length &&
+    now - crashLogRecentWrites[0] > CRASH_LOG_WINDOW_MS
+  ) {
     crashLogRecentWrites.shift();
   }
   // Evict dedup keys past their window. A storm of *distinct-message* errors (IDs/coords in
@@ -168,30 +220,37 @@ export function __crashLogDedupKeyCountForTest(): number {
 }
 
 export async function appendLabsCrashLogEntry(
-  partial: Omit<LabsCrashLogEntry, 'id' | 'timestamp' | 'route'> & { route?: string },
+  partial: Omit<LabsCrashLogEntry, 'id' | 'timestamp' | 'route'> & {
+    route?: string;
+  }
 ): Promise<void> {
   if (!shouldRecordCrashEntry(partial.source, partial.message)) return;
-  const db = await openDb();
-  if (!db) return;
 
   const entry: LabsCrashLogEntry = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
     timestamp: Date.now(),
-    route: partial.route ?? (typeof window !== 'undefined' ? window.location.href : ''),
+    route:
+      partial.route ??
+      (typeof window !== 'undefined' ? window.location.href : ''),
     appId: partial.appId,
     message: partial.message,
     stack: partial.stack,
     source: partial.source,
   };
 
+  // Report before touching IndexedDB. The beacon used to wait for the local write, so a browser
+  // with no IndexedDB (some private modes) or a tab dying mid-write never reported at all.
+  maybeBeaconCrash(entry);
+  maybeWriteCrashToDevServer(entry);
+
+  const db = await openDb();
+  if (!db) return;
   await new Promise<void>((resolve) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put(entry);
     tx.oncomplete = () => resolve();
   });
   await trimEntries(db);
-  maybeBeaconCrash(entry);
-  maybeWriteCrashToDevServer(entry);
 }
 
 export async function readLabsCrashLogEntries(): Promise<LabsCrashLogEntry[]> {
@@ -220,7 +279,7 @@ export const PRELOAD_RELOAD_COOLDOWN_MS = 10_000;
 export function shouldReloadForPreloadError(
   now: number,
   lastReloadAt: number | null,
-  cooldownMs: number = PRELOAD_RELOAD_COOLDOWN_MS,
+  cooldownMs: number = PRELOAD_RELOAD_COOLDOWN_MS
 ): boolean {
   if (lastReloadAt == null || Number.isNaN(lastReloadAt)) return true;
   return now - lastReloadAt >= cooldownMs;
@@ -235,7 +294,9 @@ export function shouldReloadForPreloadError(
  * `source: 'unhandled-rejection'`, not `'window-error'` — so the reload guard never ran and the
  * screen broke instead. Each engine words it differently, hence the list.
  */
-export function isStaleChunkLoadMessage(message: string | undefined | null): boolean {
+export function isStaleChunkLoadMessage(
+  message: string | undefined | null
+): boolean {
   const m = (message ?? '').toLowerCase();
   if (!m) return false;
   return (
@@ -289,7 +350,11 @@ function tryReloadForStaleChunk(): boolean {
 
 function installDynamicImportReloadGuard(appId: string): void {
   window.addEventListener('vite:preloadError', (event) => {
-    void appendLabsCrashLogEntry({ appId, message: preloadErrorMessage(event), source: 'window-error' });
+    void appendLabsCrashLogEntry({
+      appId,
+      message: preloadErrorMessage(event),
+      source: 'window-error',
+    });
     // Prevent Vite from rethrowing (which would also trip the error boundary) before we reload.
     if (tryReloadForStaleChunk()) event.preventDefault();
   });
@@ -308,8 +373,11 @@ function installHeapPressureWatch(appId: string): void {
   let lastReportedRatio: number | null = null;
   const sampleOnce = () => {
     try {
-      const sample = readLabsHeapSample(typeof performance === 'undefined' ? undefined : performance);
-      if (!shouldReportHeapPressure(sample, lastReportedRatio) || !sample) return;
+      const sample = readLabsHeapSample(
+        typeof performance === 'undefined' ? undefined : performance
+      );
+      if (!shouldReportHeapPressure(sample, lastReportedRatio) || !sample)
+        return;
       lastReportedRatio = sample.ratio;
       void appendLabsCrashLogEntry({
         appId,
@@ -321,7 +389,12 @@ function installHeapPressureWatch(appId: string): void {
     }
   };
   // `performance.memory` is Chrome-only; bail before arming a timer that can never report.
-  if (readLabsHeapSample(typeof performance === 'undefined' ? undefined : performance) == null) return;
+  if (
+    readLabsHeapSample(
+      typeof performance === 'undefined' ? undefined : performance
+    ) == null
+  )
+    return;
   window.setInterval(sampleOnce, HEAP_SAMPLE_INTERVAL_MS);
   sampleOnce();
 }
@@ -333,8 +406,9 @@ export function installLabsCrashHandlers(appId: string): void {
   installHeapPressureWatch(appId);
 
   if (import.meta.env.DEV) {
-    (window as Window & { __labsExportCrashLog?: () => Promise<string> }).__labsExportCrashLog =
-      exportLabsCrashLogJson;
+    (
+      window as Window & { __labsExportCrashLog?: () => Promise<string> }
+    ).__labsExportCrashLog = exportLabsCrashLogJson;
   }
 
   window.addEventListener('error', (event) => {
@@ -349,7 +423,11 @@ export function installLabsCrashHandlers(appId: string): void {
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event.reason;
     const message =
-      reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : 'Unhandled rejection';
+      reason instanceof Error
+        ? reason.message
+        : typeof reason === 'string'
+          ? reason
+          : 'Unhandled rejection';
     const stack = reason instanceof Error ? reason.stack : undefined;
     void appendLabsCrashLogEntry({
       appId,
