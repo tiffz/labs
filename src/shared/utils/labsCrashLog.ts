@@ -50,23 +50,20 @@ let beaconsSentThisPage = 0;
  * Not sent:
  * - no beacon URL, or one that is not http(s) (a typo in the repo variable must not POST somewhere odd)
  * - past MAX_BEACONS_PER_PAGE
- * - a stale lazy chunk outside the error boundary: the reload guard above handles that after every
- *   deploy, so reporting it would file an issue per deploy. If the reload does not help, the
- *   error boundary catches it and THAT is reported.
+ * - a failure the page is reloading away (`reloading`): a stale lazy chunk after a deploy, which
+ *   the reload guard below recovers. Reporting it would file an issue per deploy. When the guard
+ *   declines (a reload ran moments ago and did not help), the failure is real, and it IS sent.
  */
 export function crashBeaconPayload(
   entry: LabsCrashLogEntry,
   beaconUrl: string | undefined,
-  sentThisPage: number
+  sentThisPage: number,
+  { reloading = false }: { reloading?: boolean } = {}
 ): string | null {
   const url = beaconUrl?.trim();
   if (!url || !/^https?:\/\//i.test(url)) return null;
   if (sentThisPage >= MAX_BEACONS_PER_PAGE) return null;
-  if (
-    entry.source !== 'error-boundary' &&
-    isStaleChunkLoadMessage(entry.message)
-  )
-    return null;
+  if (reloading) return null;
   return JSON.stringify({
     appId: entry.appId,
     source: entry.source,
@@ -76,7 +73,7 @@ export function crashBeaconPayload(
   });
 }
 
-function maybeBeaconCrash(entry: LabsCrashLogEntry): void {
+function maybeBeaconCrash(entry: LabsCrashLogEntry, reloading: boolean): void {
   if (
     import.meta.env.DEV ||
     typeof navigator === 'undefined' ||
@@ -85,7 +82,9 @@ function maybeBeaconCrash(entry: LabsCrashLogEntry): void {
     return;
   const beaconUrl = import.meta.env.VITE_LABS_CRASH_BEACON_URL;
   try {
-    const payload = crashBeaconPayload(entry, beaconUrl, beaconsSentThisPage);
+    const payload = crashBeaconPayload(entry, beaconUrl, beaconsSentThisPage, {
+      reloading,
+    });
     if (payload === null || !beaconUrl) return;
     // A string body goes as text/plain, which needs no CORS preflight.
     if (navigator.sendBeacon(beaconUrl.trim(), payload))
@@ -222,7 +221,9 @@ export function __crashLogDedupKeyCountForTest(): number {
 export async function appendLabsCrashLogEntry(
   partial: Omit<LabsCrashLogEntry, 'id' | 'timestamp' | 'route'> & {
     route?: string;
-  }
+  },
+  /** `reloading`: the page is about to reload this failure away, so record it but do not report it. */
+  { reloading = false }: { reloading?: boolean } = {}
 ): Promise<void> {
   if (!shouldRecordCrashEntry(partial.source, partial.message)) return;
 
@@ -240,7 +241,7 @@ export async function appendLabsCrashLogEntry(
 
   // Report before touching IndexedDB. The beacon used to wait for the local write, so a browser
   // with no IndexedDB (some private modes) or a tab dying mid-write never reported at all.
-  maybeBeaconCrash(entry);
+  maybeBeaconCrash(entry, reloading);
   maybeWriteCrashToDevServer(entry);
 
   const db = await openDb();
@@ -322,15 +323,18 @@ function preloadErrorMessage(event: Event): string {
  * genuinely-missing asset or an offline device falls through to the error boundary instead of
  * reloading forever.
  */
+let staleChunkReloadStarted = false;
+
 /**
- * Reload once to pick up the new chunk names. Returns true when the reload was taken, so callers
- * can suppress the rethrow that would otherwise trip the error boundary first.
+ * Will a reload recover this stale chunk? Decided BEFORE the failure is logged, so the beacon
+ * reports exactly the failures no reload will fix.
  *
  * Loop-guarded via sessionStorage: a genuinely-missing asset or an offline device falls through to
- * the error boundary rather than reloading forever.
+ * the error boundary rather than reloading forever. Once a reload is under way, every later
+ * stale chunk on this page leaves with it, so those count as reloading too.
  */
-function tryReloadForStaleChunk(): boolean {
-  const now = Date.now();
+function staleChunkWillReload(): boolean {
+  if (staleChunkReloadStarted) return true;
   let lastReloadAt: number | null = null;
   try {
     const raw = sessionStorage.getItem(PRELOAD_RELOAD_KEY);
@@ -338,25 +342,33 @@ function tryReloadForStaleChunk(): boolean {
   } catch {
     lastReloadAt = null;
   }
-  if (!shouldReloadForPreloadError(now, lastReloadAt)) return false;
+  return shouldReloadForPreloadError(Date.now(), lastReloadAt);
+}
+
+/** Reload once to pick up the new chunk names. */
+function reloadForStaleChunk(): void {
+  if (staleChunkReloadStarted) return;
+  staleChunkReloadStarted = true;
   try {
-    sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(now));
+    sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
   } catch {
     /* sessionStorage unavailable (private mode) — reload anyway */
   }
   window.location.reload();
-  return true;
 }
 
 function installDynamicImportReloadGuard(appId: string): void {
   window.addEventListener('vite:preloadError', (event) => {
-    void appendLabsCrashLogEntry({
-      appId,
-      message: preloadErrorMessage(event),
-      source: 'window-error',
-    });
-    // Prevent Vite from rethrowing (which would also trip the error boundary) before we reload.
-    if (tryReloadForStaleChunk()) event.preventDefault();
+    const reloading = staleChunkWillReload();
+    void appendLabsCrashLogEntry(
+      { appId, message: preloadErrorMessage(event), source: 'window-error' },
+      { reloading }
+    );
+    if (reloading) {
+      // Prevent Vite from rethrowing (which would also trip the error boundary) before we reload.
+      event.preventDefault();
+      reloadForStaleChunk();
+    }
   });
 }
 
@@ -429,17 +441,17 @@ export function installLabsCrashHandlers(appId: string): void {
           ? reason
           : 'Unhandled rejection';
     const stack = reason instanceof Error ? reason.stack : undefined;
-    void appendLabsCrashLogEntry({
-      appId,
-      message,
-      stack,
-      source: 'unhandled-rejection',
-    });
-
     // A stale lazy chunk can arrive here instead of via `vite:preloadError`, and this handler used
     // to only write it down. Same deploy, same fix, same loop guard.
-    if (isStaleChunkLoadMessage(message)) {
-      if (tryReloadForStaleChunk()) event.preventDefault();
+    const reloading =
+      isStaleChunkLoadMessage(message) && staleChunkWillReload();
+    void appendLabsCrashLogEntry(
+      { appId, message, stack, source: 'unhandled-rejection' },
+      { reloading }
+    );
+    if (reloading) {
+      event.preventDefault();
+      reloadForStaleChunk();
     }
   });
 }

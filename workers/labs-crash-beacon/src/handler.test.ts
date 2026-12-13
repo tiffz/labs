@@ -30,6 +30,7 @@ function fakeStore(outcome: RecordOutcome = 'new') {
         generatedAt: 0,
         signatures: [],
         overflow: 0,
+        lastOverflowAt: null,
         maxSignatures: 300,
       };
     },

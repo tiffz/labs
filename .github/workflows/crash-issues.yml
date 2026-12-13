@@ -11,8 +11,9 @@ name: Crash issues
 # issue as "not planned" mutes that crash. Rules and tests: scripts/crashIssueSync.mjs,
 # src/shared/crashIssueSync.test.ts.
 #
-# If the digest cannot be read, or the worker is dropping crashes, a `prod-crash-pipeline` issue
-# says so and the run fails; the next healthy run closes it (docs/CI_CHECK_VALUE.md § The solo rule).
+# If the digest cannot be read, the worker dropped crashes in the last 3 hours, or a cap held a crash
+# back, a `prod-crash-pipeline` issue says so and the run fails; the next healthy run closes it
+# (docs/CI_CHECK_VALUE.md § The solo rule).
 #
 # Off until the owner sets the repo variable VITE_LABS_CRASH_BEACON_URL, the same one that turns on
 # the client beacon in ci.yml. Unset, the job skips.

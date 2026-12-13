@@ -59,18 +59,23 @@ crash-issues.yml (hourly, GITHUB_TOKEN) ◀────────────�
 | Grouping                | SHA-256 of app + scrubbed message (16 hex)   | Route and source vary for one bug; the stack is never sent                                                         |
 | Where scrubbing happens | In the worker, on every report               | Anyone can POST; the client's sanitizing is a courtesy, not a boundary                                             |
 
-**Privacy (no PII, and the repo is public).** The worker drops query strings everywhere, folds asset
-hashes, and replaces emails, UUIDs, long ids and tokens, double-quoted text and long numbers. It folds
-id-like route segments to `:id`, strips control and bidi characters, and removes backticks. Visitor IPs
-are only in-memory rate-limit keys and never reach storage. Issue text keeps every digest string inside
-a code span or fence, so a forged report cannot mention, link or format. Tests:
-`workers/labs-crash-beacon/src/*.test.ts`, `scripts/crashBeaconE2e.mjs`.
+**Privacy (the repo is public).** The scrubbing is best effort against known shapes, not a guarantee
+that no personal text gets through. The worker drops query strings everywhere and folds asset hashes.
+It replaces emails, UUIDs, long ids and tokens, random-looking ids, long numbers, and double-quoted
+text, including a quote that truncation left open. It folds id-like route segments to `:id`, strips
+control and bidi characters, and removes backticks. Single-quoted and unquoted words stay, because
+error messages name properties that way (`reading 'title'`), so an app that puts a visitor's own
+words into an error message unquoted would publish them. Error messages should quote user data with
+double quotes. Visitor IPs are only in-memory rate-limit keys and never reach storage. Issue text
+keeps every digest string inside a code span or fence, so a forged report cannot mention, link or
+format. Tests: `workers/labs-crash-beacon/src/*.test.ts`, `scripts/crashBeaconE2e.mjs`.
 
 **Abuse limits.** Origin must be `https://labs.tiffzhang.com` (a filter, not a boundary). Bodies are capped
 at 4 KB, and each field is validated. Limits: 60 reports per IP per hour and 2,000 per hour overall. The
-client sends at most 20 beacons per page load. The store holds at most 300 signatures and counts the
-overflow. The sync opens at most 5 issues a run and 30 at once. When it hits a cap, a
-`prod-crash-pipeline` issue says so. Everything runs on Cloudflare's free plan, which stops serving
+client sends at most 20 beacons per page load. The store holds at most 300 signatures, and it counts
+each report it drops and records when. The sync opens or reopens at most 5 issues a run and keeps at
+most 30 open. When a cap holds a crash back, or the worker dropped a report in the last 3 hours, a
+`prod-crash-pipeline` issue says so and the run fails. Everything runs on Cloudflare's free plan, which stops serving
 rather than billing.
 
 **Issue lifecycle.** An issue refreshes quietly each hour and comments when reports pass 10, 100 and
@@ -79,17 +84,23 @@ it closed. Closing it as _not planned_ mutes that crash for good. A crash missin
 never acted on, because absence is not evidence. An unreadable digest files a `prod-crash-pipeline` issue
 and changes nothing else.
 
-**Not reported.** A stale lazy chunk the reload guard recovers from, which happens after every deploy.
-If the reload fails, the error boundary catches it and that is reported.
+**Not reported.** A stale lazy chunk the reload guard is about to recover by reloading, which happens
+after every deploy. The guard decides before the failure is logged. If it declines, because a reload
+ran moments ago and did not help, the failure is reported.
 
 ### Switching it on
 
 1. The worker deploys from `main` through `deploy-crash-beacon.yml` when `CLOUDFLARE_API_TOKEN` exists.
-2. Set the repo **variable** `VITE_LABS_CRASH_BEACON_URL` to the worker's `/v1/crash` URL. The next
-   Pages build starts beaconing, and `crash-issues.yml` starts filing.
+2. Set the repo **variable** `VITE_LABS_CRASH_BEACON_URL` to the worker's `/v1/crash` URL.
+   `crash-issues.yml` reads it at its next hourly run. The site reads it at build time, so visitors
+   start sending reports only after the next deploy of the site, which follows the next push to
+   `main`.
 
-Deleting the variable switches both off again. The worker keeps nothing that identifies anyone, so
-leaving it deployed is harmless.
+**Switching it off.** Delete the variable: `crash-issues.yml` stops at its next run, and the next
+site deploy stops sending. Pages already open, and the live site until that deploy, keep sending.
+To stop ingestion at once, delete the `labs-crash-beacon` worker in the Cloudflare dashboard (or set
+its `ALLOWED_ORIGINS` to empty, which refuses every report). Delete the variable first, or the
+hourly job files a pipeline issue about the missing worker.
 
 ## Consequences
 

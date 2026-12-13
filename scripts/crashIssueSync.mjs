@@ -8,18 +8,24 @@
  * owner setup and never expires.
  *
  * Per signature:
- *   - no issue yet, seen in the last 14 days  → open one (at most 5 per run, 30 open at once)
+ *   - no issue yet, seen in the last 14 days  → open one
  *   - open                                    → refresh the body quietly; comment when reports
  *                                               pass 10, 100 or 1,000; close after 14 quiet days
  *   - closed as completed, seen again a day or
  *     more after it closed                    → reopen with a comment
  *   - closed as not planned                   → muted; never touched again
+ * Opening and reopening share one budget: at most 5 a run and 30 open at once.
  * A signature missing from the digest is left alone. Absence is not evidence: the worker may have
  * pruned it or the digest may be partial.
  *
- * When the digest cannot be read, or the worker is dropping crashes, one `prod-crash-pipeline`
- * issue says so; it closes on the next healthy run. A pipeline that fails silently is the same as
- * having no pipeline (docs/CI_CHECK_VALUE.md § The solo rule).
+ * When the digest cannot be read, the worker has dropped crashes in the last 3 hours, or a cap
+ * kept a crash from an open issue, one `prod-crash-pipeline` issue says so and the run fails. The
+ * issue closes on the next healthy run. A pipeline that fails silently is the same as having no
+ * pipeline (docs/CI_CHECK_VALUE.md § The solo rule).
+ *
+ * Writes that notify go first. A threshold comment posts before the body records the new count,
+ * and a reopen comment before the reopen, so a failed comment is retried next run rather than
+ * lost behind a checkpoint that already moved.
  *
  * CLI env: CRASH_DIGEST_URL, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (default
  * https://api.github.com), RUN_URL, GITHUB_STEP_SUMMARY. The token is sent only to GITHUB_API_URL
@@ -33,15 +39,21 @@ export const CRASH_LABEL = 'prod-crash';
 export const PIPELINE_LABEL = 'prod-crash-pipeline';
 export const PIPELINE_TITLE = 'Crash beacon pipeline needs attention';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 export const STALE_AFTER_MS = 14 * DAY_MS;
 export const REOPEN_GRACE_MS = DAY_MS;
 export const COMMENT_THRESHOLDS = [10, 100, 1000];
 export const MAX_NEW_PER_RUN = 5;
 export const MAX_OPEN = 30;
+/** A drop this recent counts as current. The job runs hourly, and GitHub can delay a schedule. */
+export const OVERFLOW_RECENT_MS = 3 * HOUR_MS;
 
+// The body opens with the signature and ends with the count, and the message sits between them.
+// A scrubbed message can still hold marker-shaped text, so read the FIRST signature and the LAST
+// count, never whichever comes first.
 const SIGNATURE_MARKER = /<!-- labs-crash-signature: ([0-9a-f]{16}) -->/;
-const COUNT_MARKER = /<!-- labs-crash-count: (\d+) -->/;
+const COUNT_MARKER = /<!-- labs-crash-count: (\d+) -->/g;
 
 /** Format a time for an issue: `2026-12-13 01:45 UTC`. */
 function when(ms) {
@@ -97,7 +109,8 @@ export function issueBody(entry) {
 export function readIssueMarkers(body) {
   const signature = SIGNATURE_MARKER.exec(body ?? '')?.[1];
   if (!signature) return null;
-  const count = Number(COUNT_MARKER.exec(body ?? '')?.[1]);
+  const counts = [...(body ?? '').matchAll(COUNT_MARKER)];
+  const count = counts.length ? Number(counts.at(-1)[1]) : NaN;
   return { signature, count: Number.isFinite(count) ? count : null };
 }
 
@@ -121,9 +134,10 @@ function pickIssue(candidates) {
 /**
  * Decide every write for one run. Pure: same digest and issues in, same actions out.
  *
- * @param {{ digest: { signatures: Array<object>, overflow: number, maxSignatures: number } | null,
+ * @param {{ digest: { signatures: Array<object>, overflow: number, lastOverflowAt: number | null,
+ *   maxSignatures: number } | null,
  *   digestError?: string, issues: Array<object>, now: number, runUrl?: string }} input
- * @returns {{ actions: Array<object>, notes: string[] }}
+ * @returns {{ actions: Array<object>, notes: string[], healthy: boolean }}
  */
 export function planCrashIssueSync({
   digest,
@@ -160,8 +174,9 @@ export function planCrashIssueSync({
       bySignature.set(markers.signature, list);
     }
     let openCount = crashIssues.filter((i) => i.state === 'open').length;
-    let created = 0;
+    let opened = 0; // opened or reopened this run
     let deferred = 0;
+    const budgetLeft = () => opened < MAX_NEW_PER_RUN && openCount < MAX_OPEN;
 
     // Newest first, so a cap defers the oldest crashes, not the one happening now.
     const entries = [...digest.signatures].sort(
@@ -172,7 +187,7 @@ export function planCrashIssueSync({
       const quietFor = now - entry.lastSeen;
       if (!existing) {
         if (quietFor >= STALE_AFTER_MS) continue;
-        if (created >= MAX_NEW_PER_RUN || openCount >= MAX_OPEN) {
+        if (!budgetLeft()) {
           deferred += 1;
           continue;
         }
@@ -182,7 +197,7 @@ export function planCrashIssueSync({
           title: issueTitle(entry),
           body: issueBody(entry),
         });
-        created += 1;
+        opened += 1;
         openCount += 1;
         continue;
       }
@@ -201,9 +216,7 @@ export function planCrashIssueSync({
           });
           continue;
         }
-        // GitHub may hand the body back with CRLF line ends; compare without them.
-        if ((issue.body ?? '').replace(/\r\n/g, '\n') !== body)
-          actions.push({ type: 'update', number: issue.number, body });
+        // The comment goes before the update that moves the body's count past the threshold.
         const crossed = thresholdCrossed(before, entry.count);
         if (crossed !== null) {
           actions.push({
@@ -212,6 +225,9 @@ export function planCrashIssueSync({
             comment: `This crash has now been reported ${plural(entry.count, 'time')} (last ${when(entry.lastSeen)}).`,
           });
         }
+        // GitHub may hand the body back with CRLF line ends; compare without them.
+        if ((issue.body ?? '').replace(/\r\n/g, '\n') !== body)
+          actions.push({ type: 'update', number: issue.number, body });
         continue;
       }
 
@@ -219,6 +235,12 @@ export function planCrashIssueSync({
       const closedAt = Date.parse(issue.closed_at ?? '');
       if (!Number.isFinite(closedAt)) continue;
       if (entry.lastSeen > closedAt + REOPEN_GRACE_MS) {
+        if (!budgetLeft()) {
+          deferred += 1;
+          continue;
+        }
+        opened += 1;
+        openCount += 1;
         const since = before === null ? null : entry.count - before;
         actions.push({
           type: 'reopen',
@@ -231,12 +253,14 @@ export function planCrashIssueSync({
 
     if (deferred > 0) {
       pipelineProblems.push(
-        `${plural(deferred, 'new crash', 'new crashes')} did not get an issue this run: at most ${MAX_NEW_PER_RUN} open per run and ${MAX_OPEN} at once. Close some \`${CRASH_LABEL}\` issues, or wait for the next run.`
+        `${plural(deferred, 'crash', 'crashes')} did not get an open issue this run: at most ${MAX_NEW_PER_RUN} opened or reopened per run and ${MAX_OPEN} open at once. Close some \`${CRASH_LABEL}\` issues, or wait for the next run.`
       );
     }
-    if (digest.overflow > 0) {
+    // `overflow` only grows, so judge health by when the last drop happened, not by the total.
+    const lastDrop = digest.lastOverflowAt;
+    if (typeof lastDrop === 'number' && now - lastDrop < OVERFLOW_RECENT_MS) {
       pipelineProblems.push(
-        `The worker has dropped ${plural(digest.overflow, 'report')} because it already holds ${digest.maxSignatures} distinct crashes. Old ones age out after 90 days with no reports; a sudden jump here may be someone spamming the endpoint.`
+        `The worker is dropping reports because it already holds ${digest.maxSignatures} distinct crashes: ${plural(digest.overflow, 'report')} dropped in all, the last at ${when(lastDrop)}. Old ones age out after 90 days with no reports; a sudden jump here may be someone spamming the endpoint.`
       );
     }
   }
@@ -269,7 +293,7 @@ export function planCrashIssueSync({
     });
   }
 
-  return { actions, notes };
+  return { actions, notes, healthy: pipelineProblems.length === 0 };
 }
 
 /** A tiny GitHub REST client over fetch. Throws on any non-2xx so a half-applied run fails loudly. */
@@ -402,11 +426,12 @@ export async function runCrashIssueSync({
         });
         break;
       case 'reopen':
+        // Comment first: if it fails, the issue stays closed and the next run tries both again.
+        await gh.comment(action.number, action.comment);
         await gh.updateIssue(action.number, {
           body: action.body,
           state: 'open',
         });
-        await gh.comment(action.number, action.comment);
         break;
       case 'pipeline-create':
         await gh.createIssue(action.title, action.body, [PIPELINE_LABEL]);
@@ -449,7 +474,7 @@ async function main() {
     repo: process.env.GITHUB_REPOSITORY,
     runUrl: process.env.RUN_URL,
   });
-  const line = `crashIssueSync: ${summarize(plan)}${plan.digestOk ? '' : ' (digest unreadable)'}`;
+  const line = `crashIssueSync: ${summarize(plan)}${plan.healthy ? '' : ' (pipeline unhealthy)'}`;
   console.log(line);
   for (const note of plan.notes) console.log(`crashIssueSync: ${note}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -459,7 +484,7 @@ async function main() {
     );
   }
   // The pipeline issue is the notification; exit non-zero too so the run shows red.
-  if (!plan.digestOk) process.exit(1);
+  if (!plan.healthy) process.exit(1);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

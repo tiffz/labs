@@ -27,6 +27,7 @@ const WORKER_DIR = path.join(ROOT, 'workers/labs-crash-beacon');
 const ORIGIN = 'https://labs.tiffzhang.com';
 const REPO = 'tiffz/labs';
 const TOKEN = 'fake-token-for-e2e';
+const HOUR_MS = 60 * 60 * 1000;
 
 let failures = 0;
 function check(condition, label) {
@@ -294,6 +295,10 @@ async function main() {
     const digest = JSON.parse(digestText);
     check(digestRes.status === 200 && digest.version === 1, 'the digest reads');
     check(
+      digest.overflow === 0 && digest.lastOverflowAt === null,
+      `nothing dropped yet reads as null, not 0 (got ${digest.overflow}, ${digest.lastOverflowAt})`
+    );
+    check(
       digest.signatures.length === 2,
       `two signatures, not three: the two song crashes group (got ${digest.signatures.length})`
     );
@@ -430,6 +435,15 @@ async function main() {
     check(pipeline?.state === 'closed', 'the next healthy run closes it');
 
     console.log('rate limit');
+    // The worker counts in fixed clock-hour windows. A burst that straddles a boundary gets two
+    // allowances and would read as a broken limiter, so start it well inside one window.
+    const msLeftInHour = HOUR_MS - (Date.now() % HOUR_MS);
+    if (msLeftInHour < 60_000) {
+      console.log(
+        `  waiting ${Math.ceil(msLeftInHour / 1000)}s for the next rate-limit window`
+      );
+      await new Promise((r) => setTimeout(r, msLeftInHour + 1000));
+    }
     const statuses = [];
     for (let i = 0; i < 61; i += 1) {
       statuses.push(
@@ -455,6 +469,41 @@ async function main() {
         )
       ).status === 202,
       'another IP is still taken'
+    );
+
+    console.log('overflow');
+    // Fill the store to its cap with distinct crashes, from several IPs to stay under the per-IP
+    // limit, until the worker drops one.
+    let outcome = '';
+    for (let i = 0; i < 320 && outcome !== 'overflow'; i += 1) {
+      const res = await beacon(
+        base,
+        {
+          appId: 'cats',
+          source: 'window-error',
+          message: `Overflow probe ${i}`,
+          route: '/cats/',
+          timestamp: Date.now(),
+        },
+        { ip: `198.51.100.${1 + Math.floor(i / 50)}` }
+      );
+      outcome = (await res.json()).outcome;
+    }
+    check(
+      outcome === 'overflow',
+      `a full store drops the next new crash (got ${outcome})`
+    );
+    const full = await (await fetch(`${base}/v1/digest`)).json();
+    check(
+      full.overflow === 1 &&
+        typeof full.lastOverflowAt === 'number' &&
+        Math.abs(Date.now() - full.lastOverflowAt) < 60_000,
+      `the digest counts the drop and says when (got ${full.overflow}, ${full.lastOverflowAt})`
+    );
+    plan = await sync();
+    check(
+      !plan.healthy && plan.notes.some((n) => n.includes('dropping reports')),
+      'a fresh drop makes the sync unhealthy and says so'
     );
   } finally {
     child.kill('SIGTERM');

@@ -44,12 +44,17 @@ Deploying changes nothing a visitor sees. To start collecting:
 2. In GitHub, **Settings → Secrets and variables → Actions → Variables → New repository variable**:
    `VITE_LABS_CRASH_BEACON_URL` = `https://labs-crash-beacon.<account>.workers.dev/v1/crash`.
 
-The next Pages build sends beacons, and `crash-issues.yml` files issues within the hour. Delete the
-variable to switch both off.
+`crash-issues.yml` picks the variable up at its next hourly run. The site bakes it in at build time,
+so visitors send reports only after the next site deploy, which follows the next push to `main`.
+
+To switch off, delete the variable. The job stops at once, but the live site keeps sending until its
+next deploy. To stop ingestion right away, also delete the worker in the Cloudflare dashboard, or set
+its `ALLOWED_ORIGINS` to empty, which refuses every report.
 
 ## Triage
 
 - `prod-crash` issue: one crash, all its reports. Fix it and close it; it reopens if the crash returns.
   Close as **not planned** to mute it for good.
-- `prod-crash-pipeline` issue: the digest is unreachable, or crashes are being dropped (a cap was
-  hit). It closes itself on the next healthy run.
+- `prod-crash-pipeline` issue: the digest is unreachable, the worker dropped crashes in the last 3
+  hours, or a cap held a crash back from an open issue. The run fails too. It closes itself on the
+  next healthy run.

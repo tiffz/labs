@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   crashBeaconPayload,
+  installLabsCrashHandlers,
   MAX_BEACONS_PER_PAGE,
   PRELOAD_RELOAD_COOLDOWN_MS,
   shouldReloadForPreloadError,
@@ -122,26 +123,55 @@ describe('crashBeaconPayload (what production sends to the crash beacon, ADR 001
     expect(crashBeaconPayload(entry, URL, MAX_BEACONS_PER_PAGE)).toBeNull();
   });
 
-  it('skips a stale lazy chunk the reload guard handles, but reports one the error boundary caught', () => {
+  it('skips a failure the page is reloading away, and sends the same failure when no reload will run', () => {
     const stale = {
       ...entry,
+      source: 'unhandled-rejection' as const,
       message:
         'Failed to fetch dynamically imported module: https://labs.tiffzhang.com/encore/js/A-x.js',
     };
-    expect(crashBeaconPayload(stale, URL, 0)).toBeNull();
-    expect(
-      crashBeaconPayload(
-        { ...stale, source: 'unhandled-rejection' as const },
-        URL,
-        0
-      )
-    ).toBeNull();
-    expect(
-      crashBeaconPayload(
-        { ...stale, source: 'error-boundary' as const },
-        URL,
-        0
-      )
-    ).not.toBeNull();
+    expect(crashBeaconPayload(stale, URL, 0, { reloading: true })).toBeNull();
+    expect(crashBeaconPayload(stale, URL, 0)).not.toBeNull();
+  });
+});
+
+describe('installLabsCrashHandlers + the beacon (production wiring)', () => {
+  const STALE =
+    'Failed to fetch dynamically imported module: https://labs.tiffzhang.com/drums/js/Export-x.js';
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    sessionStorage.clear();
+  });
+
+  it('reports a stale chunk the reload guard declined, which no error boundary will catch', () => {
+    // A dynamic import with no rejection handler fails again inside the reload cooldown. React
+    // error boundaries never see async errors, so this beacon is the only report there is.
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_LABS_CRASH_BEACON_URL', 'https://beacon.example/v1/crash');
+    const sendBeacon = vi.fn<(url: string, body: string) => boolean>(
+      () => true
+    );
+    Object.defineProperty(navigator, 'sendBeacon', {
+      value: sendBeacon,
+      configurable: true,
+    });
+    sessionStorage.setItem('labs:preload-error-reload-at', String(Date.now()));
+    __resetCrashLogRateLimitForTest();
+    installLabsCrashHandlers('drums');
+
+    const event = Object.assign(
+      new Event('unhandledrejection', { cancelable: true }),
+      {
+        reason: new Error(STALE),
+      }
+    );
+    window.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false); // no reload taken
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(sendBeacon.mock.calls[0]?.[1])).message).toBe(
+      STALE
+    );
   });
 });

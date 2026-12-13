@@ -39,6 +39,11 @@ export type CrashDigest = {
   signatures: DigestEntry[];
   /** Reports dropped because the table held MAX_SIGNATURES. Persisted; never reset. */
   overflow: number;
+  /**
+   * When the last report was dropped, or null if none ever was. `overflow` only grows, so the sync
+   * judges current health by this: one burst months ago must not hold the pipeline issue open.
+   */
+  lastOverflowAt: number | null;
   maxSignatures: number;
 };
 
@@ -140,6 +145,11 @@ export class CrashStore extends DurableObject<StoreEnv> {
           `INSERT INTO counters (name, value) VALUES ('overflow', 1)
            ON CONFLICT(name) DO UPDATE SET value = value + 1`
         );
+        sql.exec(
+          `INSERT INTO counters (name, value) VALUES ('overflow_at', ?)
+           ON CONFLICT(name) DO UPDATE SET value = excluded.value`,
+          now
+        );
         return 'overflow';
       }
       sql.exec(
@@ -184,11 +194,13 @@ export class CrashStore extends DurableObject<StoreEnv> {
         MAX_SIGNATURES
       )
       .toArray();
-    const overflowRow = sql
-      .exec<{ value: number }>(
-        "SELECT value FROM counters WHERE name = 'overflow'"
-      )
-      .toArray()[0];
+    const counter = (name: string): number | null =>
+      sql
+        .exec<{ value: number }>(
+          'SELECT value FROM counters WHERE name = ?',
+          name
+        )
+        .toArray()[0]?.value ?? null;
     return {
       version: 1,
       generatedAt: now,
@@ -202,7 +214,8 @@ export class CrashStore extends DurableObject<StoreEnv> {
         firstSeen: row.first_seen,
         lastSeen: row.last_seen,
       })),
-      overflow: overflowRow?.value ?? 0,
+      overflow: counter('overflow') ?? 0,
+      lastOverflowAt: counter('overflow_at'),
       maxSignatures: MAX_SIGNATURES,
     };
   }

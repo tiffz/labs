@@ -6,9 +6,11 @@ import {
   issueBody,
   issueTitle,
   MAX_NEW_PER_RUN,
+  MAX_OPEN,
   PIPELINE_LABEL,
   planCrashIssueSync,
   readIssueMarkers,
+  runCrashIssueSync,
   // @ts-expect-error -- plain .mjs script module, no types
 } from '../../scripts/crashIssueSync.mjs';
 
@@ -54,6 +56,7 @@ function digest(...signatures: Entry[]) {
     generatedAt: NOW,
     signatures,
     overflow: 0,
+    lastOverflowAt: null as number | null,
     maxSignatures: 300,
   };
 }
@@ -117,9 +120,11 @@ describe('planCrashIssueSync', () => {
       issues: [issue],
       now: NOW,
     });
-    expect(types(plan)).toEqual(['update', 'comment']);
+    // The comment goes first: the update moves the count past the threshold, so if the comment
+    // came second and failed, no later run would see the threshold crossed again.
+    expect(types(plan)).toEqual(['comment', 'update']);
     // One comment naming where it is now, not one per threshold skipped.
-    expect(plan.actions[1].comment).toContain('reported 150 times');
+    expect(plan.actions[0].comment).toContain('reported 150 times');
   });
 
   it('closes an open issue after 14 quiet days', () => {
@@ -209,7 +214,35 @@ describe('planCrashIssueSync', () => {
     expect(created).toHaveLength(MAX_NEW_PER_RUN);
     expect(created[0].signature).toBe(sig(1));
     expect(types(plan)).toContain('pipeline-create');
-    expect(plan.notes.join()).toContain('2 new crashes did not get an issue');
+    expect(plan.notes.join()).toContain('2 crashes did not get an open issue');
+    expect(plan.healthy).toBe(false);
+  });
+
+  it(`does not reopen past ${MAX_OPEN} open issues; reopens share the budget`, () => {
+    const open = Array.from({ length: MAX_OPEN }, (_, i) =>
+      issueFor(entry(sig(100 + i)))
+    );
+    const closed = issueFor(entry(sig(1)), {
+      state: 'closed',
+      state_reason: 'completed',
+      closed_at: new Date(NOW - 3 * DAY).toISOString(),
+    });
+    const back = entry(sig(1), { count: 9, lastSeen: NOW - HOUR });
+    const full = planCrashIssueSync({
+      digest: digest(back),
+      issues: [...open, closed],
+      now: NOW,
+    });
+    expect(types(full)).toEqual(['pipeline-create']);
+    expect(full.notes.join()).toContain('1 crash did not get an open issue');
+
+    const room = planCrashIssueSync({
+      digest: digest(back),
+      issues: [...open.slice(1), closed],
+      now: NOW,
+    });
+    expect(types(room)).toEqual(['reopen']);
+    expect(room.healthy).toBe(true);
   });
 
   it('files a pipeline issue and touches no crash issue when the digest is unreadable', () => {
@@ -241,14 +274,30 @@ describe('planCrashIssueSync', () => {
     ).toEqual(['pipeline-close']);
   });
 
-  it('reports dropped crashes as a pipeline problem', () => {
+  it('reports a recent drop as a pipeline problem, and an old one as healthy', () => {
     const plan = planCrashIssueSync({
-      digest: { ...digest(), overflow: 12 },
+      digest: { ...digest(), overflow: 12, lastOverflowAt: NOW - HOUR },
       issues: [],
       now: NOW,
     });
     expect(types(plan)).toEqual(['pipeline-create']);
-    expect(plan.notes.join()).toContain('dropped 12 reports');
+    expect(plan.notes.join()).toContain('12 reports dropped in all');
+    expect(plan.healthy).toBe(false);
+
+    // `overflow` never resets. One burst two days ago must not hold the pipeline issue open.
+    const pipeline = {
+      number: 99,
+      state: 'open',
+      body: 'x',
+      labels: [{ name: PIPELINE_LABEL }],
+    };
+    const later = planCrashIssueSync({
+      digest: { ...digest(), overflow: 12, lastOverflowAt: NOW - 2 * DAY },
+      issues: [pipeline],
+      now: NOW,
+    });
+    expect(types(later)).toEqual(['pipeline-close']);
+    expect(later.healthy).toBe(true);
   });
 });
 
@@ -278,6 +327,22 @@ describe('issue text', () => {
     });
     expect(readIssueMarkers('an issue a person wrote')).toBeNull();
   });
+
+  it('reads the real markers when the message holds marker-shaped text', () => {
+    const e = entry(sig(7), {
+      count: 10,
+      message: `boom <!-- labs-crash-count: 9 --> <!-- labs-crash-signature: ${sig(8)} -->`,
+    });
+    expect(readIssueMarkers(issueBody(e))).toEqual({
+      signature: sig(7),
+      count: 10,
+    });
+    // So a quiet run stays quiet instead of commenting on the same threshold every hour.
+    expect(
+      planCrashIssueSync({ digest: digest(e), issues: [issueFor(e)], now: NOW })
+        .actions
+    ).toEqual([]);
+  });
 });
 
 describe('githubClient', () => {
@@ -306,6 +371,60 @@ describe('githubClient', () => {
     await expect(
       gh.ensureLabel('prod-crash', 'B60205', 'd')
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('runCrashIssueSync', () => {
+  /** A fake GitHub whose comment endpoint fails, recording every other write. */
+  function fakeGitHub(d: ReturnType<typeof digest>, issues: object[]) {
+    const writes: string[] = [];
+    const fetchImpl = async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      const path = url.replace('https://gh.example/repos/o/r', '');
+      if (url.startsWith('https://w.example/')) return Response.json(d);
+      if (method === 'GET' && path.startsWith('/issues?labels=prod-crash&'))
+        return Response.json(issues);
+      if (method === 'GET') return Response.json([]);
+      if (path === '/labels') return Response.json({}, { status: 201 });
+      if (path.endsWith('/comments'))
+        return new Response('{"message":"boom"}', { status: 502 });
+      writes.push(`${method} ${path} ${init?.body ?? ''}`);
+      return Response.json({});
+    };
+    const run = () =>
+      runCrashIssueSync({
+        digestUrl: 'https://w.example/v1/digest',
+        apiUrl: 'https://gh.example',
+        token: 't',
+        repo: 'o/r',
+        now: NOW,
+        fetchImpl,
+        retryDelayMs: 0,
+      });
+    return { writes, run };
+  }
+
+  it('does not record a crossed threshold when its comment fails, so the next run retries it', async () => {
+    const before = entry(sig(1), { count: 5 });
+    const { writes, run } = fakeGitHub(digest({ ...before, count: 12 }), [
+      issueFor(before),
+    ]);
+    await expect(run()).rejects.toThrow('502');
+    expect(writes).toEqual([]);
+  });
+
+  it('does not reopen when the reopen comment fails, so the next run retries both', async () => {
+    const closed = issueFor(entry(sig(1)), {
+      state: 'closed',
+      state_reason: 'completed',
+      closed_at: new Date(NOW - 3 * DAY).toISOString(),
+    });
+    const { writes, run } = fakeGitHub(
+      digest(entry(sig(1), { count: 9, lastSeen: NOW - HOUR })),
+      [closed]
+    );
+    await expect(run()).rejects.toThrow('502');
+    expect(writes).toEqual([]);
   });
 });
 

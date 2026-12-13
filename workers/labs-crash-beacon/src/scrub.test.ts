@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikeId, normalizeRoute, scrubMessage } from './scrub';
+import {
+  looksLikeId,
+  looksRandom,
+  normalizeRoute,
+  scrubMessage,
+} from './scrub';
 
 /**
  * Everything the worker stores is printed in a PUBLIC GitHub issue. These are the shapes of
@@ -59,6 +64,31 @@ describe('scrubMessage', () => {
     expect(scrubMessage('   ')).toBe('Unknown error');
   });
 
+  it('redacts a quote the client truncation cut off before it closed', () => {
+    // The client caps messages at 500 chars (labsCrashLog.ts), so a long quoted value loses its
+    // closing quote before it gets here.
+    const full = `Save failed for "${'private song '.repeat(60)}"`;
+    expect(scrubMessage(full)).toBe('Save failed for "<text>"');
+    expect(scrubMessage(full.slice(0, 500))).toBe('Save failed for "<text>');
+    expect(scrubMessage('Save failed for \u201cmy private song')).toBe(
+      'Save failed for "<text>'
+    );
+    expect(
+      scrubMessage(
+        "TypeError: Cannot read properties of null (reading 'title')"
+      )
+    ).toBe("TypeError: Cannot read properties of null (reading 'title')");
+  });
+
+  it('folds a random id with no digit, but keeps long camelCase names', () => {
+    expect(
+      scrubMessage('Share failed for file AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfG')
+    ).toBe('Share failed for file <id>');
+    const named =
+      'useLabsKeyboardShortcutsHelp must be used within LabsKeyboardShortcutsProvider';
+    expect(scrubMessage(named)).toBe(named);
+  });
+
   it('folds id segments inside URLs on other hosts too', () => {
     expect(
       scrubMessage(
@@ -81,6 +111,15 @@ describe('normalizeRoute', () => {
     expect(normalizeRoute('/stanza/song/123')).toBe('/stanza/song/:id');
   });
 
+  it('folds a Drive share id even when it holds no digit', () => {
+    expect(
+      normalizeRoute('/encore/#/share/AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfG')
+    ).toBe('/encore/#/share/:id');
+    expect(normalizeRoute('/encore/#/performance-detail-page')).toBe(
+      '/encore/#/performance-detail-page'
+    );
+  });
+
   it('reads an empty or hostile route as the root', () => {
     expect(normalizeRoute('')).toBe('/');
     expect(normalizeRoute('/a/<script>"x"</script>')).toBe('/a/scriptx/script');
@@ -95,5 +134,13 @@ describe('looksLikeId', () => {
     expect(looksLikeId('1AbCdEfGh')).toBe(true);
     expect(looksLikeId('42917')).toBe(true);
     expect(looksLikeId('jane%40example.com')).toBe(true);
+  });
+
+  it('tells a random id from a long name by its mix of cases', () => {
+    expect(looksRandom('AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfG')).toBe(true);
+    expect(looksRandom('useLabsKeyboardShortcutsHelp')).toBe(false);
+    expect(looksRandom('performance-detail-page')).toBe(false);
+    expect(looksRandom('LABS_DEBUG_FULL_ACCESS_TOKEN')).toBe(false);
+    expect(looksRandom('AbCdEfGh')).toBe(false); // too short to judge
   });
 });

@@ -35565,7 +35565,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "The beacon body for one crash, or null when it must not be sent. Pure so tests can reach it: `maybeBeaconCrash` itself never runs under Vitest, where DEV is true. Not sent: - no beacon URL, or one that is not http(s) (a typo in the repo variable must not POST somewhere odd) - past MAX_BEACONS_PER_PAGE - a stale lazy chunk outside the error boundary: the reload guard above handles that after every deploy, so reporting it would file an issue per deploy. If the reload does not help, the error boundary catches it and THAT is reported.",
+    "description": "The beacon body for one crash, or null when it must not be sent. Pure so tests can reach it: `maybeBeaconCrash` itself never runs under Vitest, where DEV is true. Not sent: - no beacon URL, or one that is not http(s) (a typo in the repo variable must not POST somewhere odd) - past MAX_BEACONS_PER_PAGE - a failure the page is reloading away (`reloading`): a stale lazy chunk after a deploy, which the reload guard below recovers. Reporting it would file an issue per deploy. When the guard declines (a reload ran moments ago and did not help), the failure is real, and it IS sent.",
     "tags": [
       "utils"
     ],

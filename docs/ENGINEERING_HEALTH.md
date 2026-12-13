@@ -102,7 +102,8 @@ only output is the issue they file.
   hit after boot, in flows no smoke covers. `live-site` only sees boot. **Falsified:**
   `scripts/crashBeaconE2e.mjs` runs the real worker under `wrangler dev` against a fake GitHub API.
   Sabotaging the scrubbing, the per-IP limit, the mute rule and the threshold comment turned 11 of its
-  41 checks red. A crash thrown in a production build in Chromium reached the worker, scrubbed.
+  checks red, and dropping the overflow timestamp turned 2 more red (45 checks now). A crash thrown in
+  a production build in Chromium reached the worker, scrubbed.
   **Its own failure is written down too:** an unreadable digest or a hit cap opens a
   `prod-crash-pipeline` issue and fails the run.
 
