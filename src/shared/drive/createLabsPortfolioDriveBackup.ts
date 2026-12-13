@@ -4,13 +4,19 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DriveHttpError } from './driveFetch';
 import { labsDriveFolderUrl } from './labsDriveFolderUrl';
 import {
   assertLabsDriveWriteAllowed,
   labsDriveAutoPushAllowed,
 } from './labsDriveSyncGuard';
 import { withLabsDriveSyncLock } from './labsDriveSyncLock';
+import {
+  LabsDriveRemoteChangedError,
+  labsDriveBaselineAt,
+  labsDriveRemoteMovedSinceBaseline,
+  runLabsDriveWriteWithReconcile,
+  type LabsDriveWriteBaseline,
+} from './labsDriveWriteBaseline';
 import {
   formatLabsDriveSyncError,
   LABS_DRIVE_SYNC_PAUSED_IDLE_MESSAGE,
@@ -60,6 +66,11 @@ export class LabsDriveProgressUnreadableError extends Error {
 }
 
 export type UseLabsPortfolioDriveBackupOptions<TPayload> = {
+  /**
+   * Must make `config.readLocalPayload` return `payload` by the time it resolves. A write
+   * that follows a reconciling pull reads local straight away, before React re-renders; a
+   * store that updates only on render makes that write send the pre-merge payload.
+   */
   onMergePayload: (payload: TPayload) => Promise<void>;
   /** When true, skip silent auto-pull (e.g. active practice session). */
   shouldDeferAutoPull?: () => boolean;
@@ -100,6 +111,10 @@ export function createLabsPortfolioDriveBackup<
       (opts?: { silent?: boolean }) => Promise<void>
     >(async () => {});
     const historySnapshotsRef = useRef<PortfolioProgressRevisionSnapshot<TEnvelope>[]>([]);
+    /** The Drive version local state includes; a write over any other version pulls first. */
+    const writeBaselineRef = useRef<LabsDriveWriteBaseline>(null);
+    /** Counts pulls that merged Drive into local, so a write can tell one happened. */
+    const reconciledPullCountRef = useRef(0);
 
     const allowAutoPush = useCallback(
       () => labsDriveAutoPushAllowed(sessionPullSucceededRef.current, manualBackupSucceededRef.current),
@@ -228,14 +243,22 @@ export function createLabsPortfolioDriveBackup<
             }
             const local = await config.readLocalPayload();
             const metaBefore = await getLabsDriveProgressFileMeta(token, refs.progressFileId);
+            // Write only over the version local already includes (red-team #10). A device
+            // that pulled an hour ago must merge what another device saved since, not
+            // overwrite it. A confirmed replace is the one write that may skip this.
+            if (
+              !opts?.intentionalReplace &&
+              labsDriveRemoteMovedSinceBaseline(writeBaselineRef.current, metaBefore)
+            ) {
+              throw new LabsDriveRemoteChangedError(config.appFolderName);
+            }
             const envelope = config.buildEnvelope(local);
             const body = config.serializeEnvelope(envelope);
-            // TODO(red-team #10): use the LAST-PULLED etag as the If-Match precondition,
-            // not this freshly-read current etag, so a device that pulled long ago gets a
-            // 412 → pull → merge instead of a clean overwrite. Deferred: it needs a
-            // lastPulledEtag threaded through readSyncMeta/writeSyncMeta across every app.
-            // The auto-push gate above already blocks the never-pulled overwrite case.
-            await writeLabsDriveProgressJson(token, refs.progressFileId, body, metaBefore.etag);
+            // If-Match pins the write to the version just checked.
+            const written = await writeLabsDriveProgressJson(token, refs.progressFileId, body, metaBefore.etag);
+            // The PATCH response names the version this device wrote. A metadata read after
+            // it could already be another device's save, which local has never seen.
+            writeBaselineRef.current = labsDriveBaselineAt(written.modifiedTime);
             const metaAfter = await getLabsDriveProgressFileMeta(token, refs.progressFileId);
             config.writeSyncMeta({
               lastCloudModifiedTime: metaAfter.modifiedTime,
@@ -248,16 +271,17 @@ export function createLabsPortfolioDriveBackup<
               setMessage(config.messages.saved);
             }
           };
-          try {
-            await writeOnce();
-          } catch (e) {
-            if (e instanceof DriveHttpError && e.status === 412) {
+          await runLabsDriveWriteWithReconcile({
+            appFolderName: config.appFolderName,
+            writeOnce,
+            reconcile: async () => {
+              const before = reconciledPullCountRef.current;
               await pullFromDriveAndMergeRef.current({ silent: true });
-              await writeOnce();
-              return;
-            }
-            throw e;
-          }
+              // A confirmed replace writes whatever the pull found. Every other write
+              // needs the pull to have merged, not stopped for a conflict.
+              return opts?.intentionalReplace === true || reconciledPullCountRef.current > before;
+            },
+          });
         } finally {
           driveSyncInProgressRef.current = false;
         }
@@ -325,7 +349,12 @@ export function createLabsPortfolioDriveBackup<
           lastBackupExportedAt: remoteEnvelope?.exportedAt,
         });
         setSyncMetaTick((n) => n + 1);
+        // `meta` was read before the content, so if Drive moved in between, this baseline
+        // is older than what merged and the next write pulls again. Never the reverse.
+        const pulledBaseline: LabsDriveWriteBaseline = { modifiedTime: meta.modifiedTime };
         if (!remoteEnvelope) {
+          writeBaselineRef.current = pulledBaseline;
+          reconciledPullCountRef.current += 1;
           markPullSucceeded();
           if (!opts?.silent) setMessage(config.messages.emptyPull);
           return;
@@ -356,6 +385,8 @@ export function createLabsPortfolioDriveBackup<
         } finally {
           job?.end();
         }
+        writeBaselineRef.current = pulledBaseline;
+        reconciledPullCountRef.current += 1;
         markPullSucceeded();
         }),
       [applyMerged, markPullSucceeded, snapshotBeforeMerge, startBlockingJob],
@@ -436,6 +467,10 @@ export function createLabsPortfolioDriveBackup<
             (label) => job.updateLabel(label),
           );
           setConflict(null);
+          // Local now includes the version this dialog showed, and only that one: a pull
+          // during the resolve may have found a newer conflict. If Drive moved since, the
+          // flush below pulls first.
+          writeBaselineRef.current = labsDriveBaselineAt(conflict.driveModifiedTime);
           // applyMerged above already reconciled the remote envelope into local, so
           // this session is caught up — mark BEFORE the flush so the choke-point gate
           // permits it (no replace token: this path merged remote, it does not replace it).

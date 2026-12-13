@@ -18253,6 +18253,90 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivebaselineat",
+    "name": "labsDriveBaselineAt",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The baseline at a version this device wrote or a conflict dialog showed. An unknown time gives `null`, so the next write pulls first instead of switching the check off.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdriveremotechangederror",
+    "name": "LabsDriveRemoteChangedError",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Drive moved past this device's baseline. Internal signal: the write path pulls, merges and retries once, so callers only see it if that retry is refused too.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdriveremotemovedsincebaseline",
+    "name": "labsDriveRemoteMovedSinceBaseline",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True when the copy on Drive is not the version in `baseline`. When either side has no `modifiedTime` the answer is unknown. That returns false so the write proceeds under the fresh-etag `If-Match`, the behaviour before this check existed; failing closed would refuse every write forever, because a pull cannot supply the value.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdriveremoteneedsreviewerror",
+    "name": "LabsDriveRemoteNeedsReviewError",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Drive moved, and the pull that should have merged it stopped for a conflict instead. Writing now would overwrite the rows waiting for a choice, so the write is refused.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivewritebaseline",
+    "name": "LabsDriveWriteBaseline",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The version this device's local state includes. `null` means no pull, write or resolved conflict this session has established one, so the next write must pull first.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-runlabsdrivewritewithreconcile",
+    "name": "runLabsDriveWriteWithReconcile",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Run `writeOnce`; when Drive moved first (stale baseline or a 412), pull and merge, then write once more. If the pull stopped for a conflict, refuse instead of writing over it. `reconcile` resolves true only when it merged Drive into local and advanced the baseline.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsportfolioconflictanalysis-ts-analyzeportfoliorows",
     "name": "analyzePortfolioRows",
     "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
