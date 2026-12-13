@@ -93,13 +93,18 @@ const toleranceFor = (beat: number) => (beat === 0 ? LATE_BUDGET_SEC : TOLERANCE
  * always pressed before they decode: Stanza must wait for them, or beat 1 is lost.
  */
 const SAMPLE_DELAY_MS = 400;
+/**
+ * The drum and click samples, by name. A production build adds an 8-character hash
+ * (`dum-ByyThUrk.wav`); without it here the prod lane never delayed them and so never tested this.
+ */
+const SAMPLE_URL = /\/(?:dum|tak|ka|slap2)(?:-[\w-]{8})?\.wav|\/click(?:-[\w-]{8})?\.mp3/;
 
 test.describe('Stanza metronome and drums', () => {
   test('drums and clicks land on the calibrated beat grid from beat 1', async ({
     page,
   }) => {
     await installAudioProbe(page);
-    await page.route(/\/(dum|tak|ka|slap2)\.wav|\/click\.mp3/, async (route) => {
+    await page.route(SAMPLE_URL, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, SAMPLE_DELAY_MS));
       await route.fallback();
     });
