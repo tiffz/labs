@@ -81,6 +81,17 @@ describe('tooling excludes .claude/worktrees from discovery', () => {
     expect(read('eslint.config.js')).toContain('.claude/worktrees/');
   });
 
+  it('ESLint skips .cache/, the gitignored home of tool caches and agent scratch files', async () => {
+    // `npm run lint` is `eslint .`, and flat config does not read .gitignore. A probe script left in
+    // .cache/ failed a pre-push lint stage, and a node_modules renamed aside there would have linted
+    // every vendored file. Behavioural: ask ESLint itself, against real paths.
+    const { ESLint } = await import('eslint');
+    const eslint = new ESLint({ cwd: root });
+    expect(await eslint.isPathIgnored(resolve(root, '.cache/probe/scratch.mjs'))).toBe(true);
+    expect(await eslint.isPathIgnored(resolve(root, '.cache/moved-aside/pkg/index.js'))).toBe(true);
+    expect(await eslint.isPathIgnored(resolve(root, 'scripts/liveSiteIssue.mjs'))).toBe(false);
+  });
+
   it('Playwright testIgnore excludes nested worktree specs but keeps this checkout’s own', async () => {
     const playwrightConfig = await loadPlaywrightConfig();
     // Behavioural, not a string match. The previous version asserted the literal `**/.claude/**`
