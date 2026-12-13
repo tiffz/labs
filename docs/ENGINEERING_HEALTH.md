@@ -76,6 +76,25 @@ proof.
   once 20 consecutive runs show no failure that was not a real defect. **Demote or delete** under
   the three-strike rule if it goes red three `main` pushes running without a real defect.
 
+## Production monitors
+
+Checks that look at the deployed site rather than a build of it. They cannot gate a merge, so their
+only output is the issue they file.
+
+- **`live-site`** (added 2026-12-13, `live-site.yml`). Loads every smoke route in
+  `e2e/routeRegistry.ts` on https://labs.tiffzhang.com, nightly and after each CI/CD run on `main`.
+  A route fails on an HTTP error, a wrong title or missing shell, an uncaught page error, any console
+  error, the shared error screen, or an empty `#root`. A red run opens or comments on one `live-site`
+  issue; two green runs in a row close it ([`scripts/liveSiteIssue.mjs`](../scripts/liveSiteIssue.mjs)).
+  **Class:** breaks that exist only on the live site, such as a missing asset, a Pages or CDN fault,
+  or a dev-only call left in a production build. Nothing else covers it: every other check builds
+  the site itself. **Falsified:** a production build sabotaged four ways (an uncaught error, a render
+  error, an empty `#root`, a missing app) failed exactly those four routes; a base URL with a bad path
+  failed on the real host's 404; and its first run against the live site caught `/ui/` polling a
+  dev-server endpoint. **No test retries:** a retry would pass a page that crashes on every other
+  load, so the spec retries only the navigation, on a network error or a 5xx. **Demote or delete**
+  under the three-strike rule if it goes red three runs running with no real defect behind it.
+
 ## What we stopped doing
 
 _(Record pruned tests, removed duplicate patterns, retired flaky quarantines each quarter.)_

@@ -1,5 +1,6 @@
 /**
- * Single source of truth for app routes used by smoke e2e, visual regression, and docs.
+ * Single source of truth for app routes used by smoke e2e, visual regression, the live-site check
+ * (`e2e/live/liveSite.live.ts`, which loads every `smoke: true` route on the deployed site), and docs.
  * Update REGRESSION_WORKFLOW.md when changing coverage notes — run check:agent-docs.
  */
 export type VisualViewportName = 'desktop' | 'mobile' | 'tablet';
