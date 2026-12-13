@@ -1,0 +1,117 @@
+name: Live site check
+
+# Loads every smoke route on the DEPLOYED site and fails on: an HTTP error, a wrong title or missing
+# shell, an uncaught page error, any console error, the shared error screen, or an empty #root.
+# Spec: e2e/live/liveSite.live.ts. Config: playwright.live.config.ts.
+#
+# Every other check builds the site itself, so nothing looked at production: a break that exists
+# only on the live site could sit for months, as Forms' intersection lines did for four. Its first
+# run found /ui/ polling a dev-server endpoint and logging a 404 once a minute.
+#
+# Runs nightly, and after every CI/CD run for a push to main, which is where the Pages deploy
+# happens. A red run opens one `live-site` issue, or comments on the open one; two green runs in a
+# row close it (scripts/liveSiteIssue.mjs; docs/CI_CHECK_VALUE.md § The solo rule).
+
+on:
+  schedule:
+    # 08:45 UTC, after the nightly portfolio audit.
+    - cron: '45 8 * * *'
+  workflow_run:
+    workflows: ['CI/CD']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Site to check'
+        required: false
+        default: 'https://labs.tiffzhang.com'
+
+permissions:
+  contents: read
+
+# A newer deploy supersedes an older run: check what is live now.
+concurrency:
+  group: live-site
+  cancel-in-progress: true
+
+jobs:
+  live-site:
+    # After CI/CD, only for a push to main that ran: a pull request run deploys nothing, and a
+    # cancelled one was superseded by a newer push that will trigger its own check.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      # `gh run list` below, to find the previous run's result.
+      actions: read
+    env:
+      CI: true
+      HUSKY: 0
+      LABS_LIVE_BASE_URL: ${{ inputs.base_url || 'https://labs.tiffzhang.com' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup project (Node + cached deps)
+        uses: ./.github/actions/setup-project
+
+      - name: Resolve Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Load every route on the live site
+        id: live
+        run: npx playwright test -c playwright.live.config.ts
+
+      # Main only: a manual run from a branch has someone watching it. Runs after any red step, not
+      # only the check: a run that broke before checking anything must still say so.
+      - name: Write the result down
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.live.outcome }}
+          REPORT: test-results/live-report.json
+          BASE_URL: ${{ env.LABS_LIVE_BASE_URL }}
+          TRIGGER: ${{ github.event_name }}
+          BODY_FILE: ${{ runner.temp }}/live-site-issue.md
+        run: |
+          # `--label` fails when the label does not exist; create it first (see weekly-engineering-health.yml).
+          gh label create live-site --force \
+            --color B60205 \
+            --description "The deployed site fails the live-site check"
+          OPEN_ISSUE=$(gh issue list --label live-site --state open --json number --jq '.[0].number // empty')
+          # The newest finished run before this one. Cancelled and skipped runs checked nothing.
+          PREVIOUS_CONCLUSION=$(gh run list --workflow live-site.yml --branch main --status completed --limit 20 \
+            --json databaseId,conclusion \
+            --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID and .conclusion != \"cancelled\" and .conclusion != \"skipped\")][0].conclusion // empty")
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          export OPEN_ISSUE PREVIOUS_CONCLUSION RUN_URL
+          action=$(node scripts/liveSiteIssue.mjs)
+          echo "Issue action: $action (open issue: ${OPEN_ISSUE:-none}, previous run: ${PREVIOUS_CONCLUSION:-none})"
+          case "$action" in
+            create) gh issue create --title "Live site check is failing" --label live-site --body-file "$BODY_FILE" ;;
+            comment) gh issue comment "$OPEN_ISSUE" --body-file "$BODY_FILE" ;;
+            close) gh issue close "$OPEN_ISSUE" --comment "$(cat "$BODY_FILE")" ;;
+          esac
+
+      - name: Upload the report and failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-site-report
+          if-no-files-found: ignore
+          path: test-results/**

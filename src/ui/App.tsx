@@ -1444,6 +1444,9 @@ function App() {
   }, []);
 
   useEffect(() => {
+    // `/__regression/summary` is dev-server middleware (vite.config.ts `debug-logger`). In a
+    // production build the poll only 404s, once a minute, into every visitor's console.
+    if (!import.meta.env.DEV) return;
     void refreshRegressionBadge();
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refreshRegressionBadge();
