@@ -148,6 +148,7 @@ import StanzaTimeline from './StanzaTimeline';
 import StanzaMetronomeStrip from './StanzaMetronomeStrip';
 import StanzaSectionMetronomeRail from './StanzaSectionMetronomeRail';
 import StanzaBeatLane from './StanzaBeatLane';
+import { stanzaSongRestoredByUndo } from '../utils/stanzaSongUndoRestore';
 import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
 import StanzaRailInheritanceHint from './stanzaWorkspace/StanzaRailInheritanceHint';
@@ -480,7 +481,7 @@ export default function StanzaWorkspace() {
           setSelectedId((cur) => (cur === id ? null : cur));
         },
         redo: async () => {
-          await stanzaDb.songs.put(structuredClone(snap));
+          await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
         },
       });
     }
@@ -1165,10 +1166,10 @@ export default function StanzaWorkspace() {
       const nextSnap = structuredClone(next);
       pushUndo({
         undo: async () => {
-          await stanzaDb.songs.put(prevSnap);
+          await stanzaDb.songs.put(stanzaSongRestoredByUndo(prevSnap));
         },
         redo: async () => {
-          await stanzaDb.songs.put(nextSnap);
+          await stanzaDb.songs.put(stanzaSongRestoredByUndo(nextSnap));
         },
       });
     },
@@ -1489,7 +1490,7 @@ export default function StanzaWorkspace() {
           setSelectedId((cur) => (cur === id ? null : cur));
         },
         redo: async () => {
-          await stanzaDb.songs.put(structuredClone(snap));
+          await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
           setSelectedId(id);
         },
       });
@@ -1531,7 +1532,7 @@ export default function StanzaWorkspace() {
             setSelectedId((cur) => (cur === id ? null : cur));
           },
           redo: async () => {
-            await stanzaDb.songs.put(structuredClone(snap));
+            await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
             setSelectedId(id);
           },
         });
@@ -1643,7 +1644,7 @@ export default function StanzaWorkspace() {
       if (!isReplayingRef.current) {
         pushUndo({
           undo: async () => {
-            await stanzaDb.songs.put(prevSnap);
+            await stanzaDb.songs.put(stanzaSongRestoredByUndo(prevSnap));
             for (const t of prevTakes) {
               await stanzaDb.takes.put(t);
             }
@@ -1839,10 +1840,10 @@ export default function StanzaWorkspace() {
     if (!isReplayingRef.current) {
       pushUndo({
         undo: async () => {
-          await stanzaDb.songs.put(prevSnap);
+          await stanzaDb.songs.put(stanzaSongRestoredByUndo(prevSnap));
         },
         redo: async () => {
-          await stanzaDb.songs.put(next);
+          await stanzaDb.songs.put(stanzaSongRestoredByUndo(next));
         },
       });
     }

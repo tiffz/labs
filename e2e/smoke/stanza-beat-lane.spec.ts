@@ -32,8 +32,8 @@ test.describe('Stanza beat lane', () => {
     await page.keyboard.press('Shift+ArrowRight');
     await expect(lane).toHaveAttribute('aria-valuenow', '510');
 
-    // One undo reverts one gesture. Dexie's live query paints a write before it commits, and the
-    // undo entry is pushed on commit — so wait for the stored value, as a person's pause would.
+    // One undo reverts one gesture. The undo entry is pushed when the save commits, so wait for
+    // the stored value before pressing undo.
     await expect
       .poll(() =>
         page.evaluate(async () => {
@@ -50,10 +50,8 @@ test.describe('Stanza beat lane', () => {
         }),
       )
       .toContain(0.51);
-    // Then pause as a person would. An undo inside ~40 ms of a save reaching the screen lets the
-    // live query deliver the pre-undo row last, and the grid sticks on it until reload (measured;
-    // the stored value is right). Undo of a rail edit shares that window — tracked separately.
-    await page.waitForTimeout(250);
+    // No pause after it: an undo right after a save once left the lane on the undone value while
+    // the database held the right one (see `stanzaDbLiveQueryConsistency.test.ts`).
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
     await expect(lane).toHaveAttribute('aria-valuenow', '10');
 

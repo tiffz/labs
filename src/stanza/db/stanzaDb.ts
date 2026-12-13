@@ -176,7 +176,15 @@ export class StanzaDB extends Dexie {
   undoSnapshots!: Table<StanzaDriveUndoSnapshotRow, number>;
 
   constructor() {
-    super('stanza-practice');
+    /*
+     * No optimistic query cache. Dexie's cache paints a write before it commits and orders those
+     * writes by when each REQUEST was issued, but IndexedDB commits in TRANSACTION order. When a
+     * background read-modify-write (`Table.update`) opens first and an undo's `put` issues first,
+     * the live query ends on the update's row while the database holds the undo's — the beat grid
+     * and click then stuck on the undone Beat 1 until reload. With the cache off, every live query
+     * re-reads after commit. Covered by `stanzaDbLiveQueryConsistency.test.ts`.
+     */
+    super('stanza-practice', { cache: 'disabled' });
     this.version(1).stores({
       songs: 'id, updatedAt, title, ytId',
       takes: 'id, songId, segmentId, createdAt, isGuided',
