@@ -14,6 +14,7 @@ import {
   type MaqamAccidentalCode,
   type MaqamLetter,
 } from './maqamAccidentals';
+import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
 export interface StaffNote {
   letter: MaqamLetter;
@@ -127,7 +128,7 @@ function drawStaffNow(
   container.replaceChildren();
 
   const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(options.width, options.height);
+  resizeVexFlowRenderer(renderer, container, options.width, options.height);
   const context = renderer.getContext();
 
   const scale = options.scale && options.scale > 0 ? options.scale : 1;

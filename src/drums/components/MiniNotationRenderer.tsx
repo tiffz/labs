@@ -3,6 +3,7 @@ import { Renderer, Stave, StaveNote, Voice, Formatter, Dot, BarlineType } from '
 import { drawDrumSymbol } from '../../shared/notation/drumSymbols';
 import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicFontReady';
 import type { DrumSound } from '../types';
+import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
 interface MiniNotationRendererProps {
   pattern: string;
@@ -127,7 +128,7 @@ const MiniNotationRenderer: React.FC<MiniNotationRendererProps> = ({
       const renderHeight = height * renderScale;
       
       const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-      renderer.resize(renderWidth, renderHeight);
+      resizeVexFlowRenderer(renderer, containerRef.current, renderWidth, renderHeight);
       const context = renderer.getContext();
 
       // Calculate width - narrower if showing repeats to make room for simile

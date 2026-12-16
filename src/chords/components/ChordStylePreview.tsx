@@ -17,6 +17,7 @@ import {
   suppressBeamedNoteFlags,
 } from '../utils/chordNotationBeams';
 import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicFontReady';
+import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
 interface ChordStylePreviewProps {
   strategy: ChordStylingStrategy;
@@ -113,7 +114,7 @@ const ChordStylePreview: React.FC<ChordStylePreviewProps> = ({
 
       // Create renderer - smaller scale for denser preview
       const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-      renderer.resize(width, height);
+      resizeVexFlowRenderer(renderer, containerRef.current, width, height);
       const context = renderer.getContext();
       
       // Use smaller scale for denser, more compact preview
