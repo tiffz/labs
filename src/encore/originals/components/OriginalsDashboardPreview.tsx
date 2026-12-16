@@ -17,6 +17,8 @@ import { copyTextToClipboard } from '../originalsChartClipboard';
 import { originalsDashboardPreviewActionButtonSx } from '../originalsDashboardUi';
 import { originalTakeDisplayName } from '../originalsTakeDisplay';
 import type { OriginalAudioTake } from '../types';
+import { encoreDownloadTooltip, type EncoreDownloadProps } from '../../drive/encoreResourceDownload';
+import { useEncoreDownloadMenu } from '../../hooks/useEncoreDownloadMenu';
 
 export type OriginalsDashboardPreviewProps = {
   lyrics: string;
@@ -27,10 +29,9 @@ export type OriginalsDashboardPreviewProps = {
   isPlaying: boolean;
   isLoading: boolean;
   playbackError: string | null;
-  downloadDisabled: boolean;
-  downloadDisabledReason?: string;
+  /** `null` when the take has no Drive copy yet. */
+  download: EncoreDownloadProps | null;
   onPlayToggle: () => void;
-  onDownload: () => void;
 };
 
 /** Unified listen + copy toolbar for the song dashboard preview band. */
@@ -43,11 +44,10 @@ export function OriginalsDashboardPreview({
   isPlaying,
   isLoading,
   playbackError,
-  downloadDisabled,
-  downloadDisabledReason,
+  download,
   onPlayToggle,
-  onDownload,
 }: OriginalsDashboardPreviewProps): ReactElement {
+  const downloadMenu = useEncoreDownloadMenu(download);
   const theme = useTheme();
   const actionSx = originalsDashboardPreviewActionButtonSx();
   const [copied, setCopied] = useState<'lyrics' | 'chart' | null>(null);
@@ -118,20 +118,24 @@ export function OriginalsDashboardPreview({
                 Listen
               </Button>
             )}
-            <Tooltip title={downloadDisabledReason ?? 'Download demo take'}>
+            <Tooltip title={encoreDownloadTooltip(download, 'Download demo take')}>
               <span>
                 <Button
                   variant="outlined"
                   size="small"
-                  disabled={downloadDisabled}
+                  {...downloadMenu.triggerProps}
                   aria-label="Download demo take"
-                  onClick={onDownload}
-                  sx={{ ...actionSx, minWidth: 32, px: 0.75 }}
+                                    sx={{ ...actionSx, minWidth: 32, px: 0.75 }}
                 >
-                  <FileDownloadOutlinedIcon sx={{ fontSize: 20 }} />
+                  {downloadMenu.busy ? (
+                    <CircularProgress size={18} color="inherit" />
+                  ) : (
+                    <FileDownloadOutlinedIcon sx={{ fontSize: 20 }} />
+                  )}
                 </Button>
               </span>
             </Tooltip>
+            {downloadMenu.menu}
           </Stack>
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography variant="body2" noWrap sx={{ fontWeight: 700, lineHeight: 1.35 }}>

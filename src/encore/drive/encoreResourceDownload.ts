@@ -6,6 +6,11 @@ import {
 import { triggerBlobDownload } from '../../shared/utils/triggerBlobDownload';
 import type { EncoreMiscResource } from '../types';
 import type { OriginalAudioTake } from '../originals/types';
+import {
+  replaceFileExtension,
+  conversionTarget,
+  type LabsDownloadFormat,
+} from '../../shared/media/convert/mediaDownloadFormats';
 
 export type EncoreResourceDownloadTarget = {
   filename: string;
@@ -117,9 +122,40 @@ async function downloadHttpUrl(url: string, filename: string): Promise<void> {
   anchor.remove();
 }
 
+async function fetchHttpBlob(url: string): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(url);
+  } catch (cause) {
+    throw new Error("We couldn't fetch this link to convert it. Download the original instead.", { cause });
+  }
+  if (!res.ok) throw new Error(`We couldn't fetch this link (${res.status}).`);
+  return res.blob();
+}
+
+/** Save `bytes` as-is, or convert them first. The converter loads only when someone converts. */
+async function saveAs(
+  bytes: Blob,
+  filename: string,
+  format: LabsDownloadFormat,
+): Promise<void> {
+  if (format === 'original') {
+    triggerBlobDownload(bytes, filename);
+    return;
+  }
+  const { convertMediaToAudio } = await import('../../shared/media/convert/convertMediaToAudio');
+  const converted = await convertMediaToAudio(bytes, format);
+  triggerBlobDownload(converted, replaceFileExtension(filename, conversionTarget(format).extension));
+}
+
+/**
+ * Download an Encore file, as uploaded (`original`) or converted to MP3 / WAV. Conversion runs
+ * in the browser: see `src/shared/media/convert/`.
+ */
 export async function triggerEncoreResourceDownload(
   target: EncoreResourceDownloadTarget,
   accessToken: string | null,
+  format: LabsDownloadFormat = 'original',
 ): Promise<void> {
   const driveId = target.driveFileId?.trim();
   const url = target.url?.trim();
@@ -129,12 +165,17 @@ export async function triggerEncoreResourceDownload(
     const buffer = await driveGetMediaArrayBuffer(accessToken, mediaFileId);
     const mime = target.mimeType ?? meta.mimeType ?? 'application/octet-stream';
     const filename = ensureDownloadFilename(target.filename, meta.name, mime);
-    triggerBlobDownload(new Blob([buffer], { type: mime }), filename);
+    await saveAs(new Blob([buffer], { type: mime }), filename, format);
     return;
   }
 
   if (url) {
-    await downloadHttpUrl(url, ensureDownloadFilename(target.filename, undefined, target.mimeType));
+    const filename = ensureDownloadFilename(target.filename, undefined, target.mimeType);
+    if (format === 'original') {
+      await downloadHttpUrl(url, filename);
+      return;
+    }
+    await saveAs(await fetchHttpBlob(url), filename, format);
     return;
   }
 
@@ -143,4 +184,49 @@ export async function triggerEncoreResourceDownload(
   }
 
   throw new Error('No downloadable file attached.');
+}
+
+/**
+ * Everything a download button needs: the click handler, the gate, and what the file is, so the
+ * format menu (`useLabsDownloadFormatMenu`) can offer MP3 / WAV for audio and video.
+ */
+export type EncoreDownloadProps = {
+  onDownload: (format: LabsDownloadFormat) => Promise<void>;
+  disabled: boolean;
+  disabledReason?: string;
+  mimeType?: string;
+  fileName: string;
+  /** Takes are always audio or video, even when no MIME type was recorded. */
+  knownMedia?: boolean;
+};
+
+export function encoreDownloadProps(
+  target: EncoreResourceDownloadTarget,
+  accessToken: string | null,
+  options?: { knownMedia?: boolean },
+): EncoreDownloadProps {
+  const gate = encoreResourceDownloadDisabled(target, accessToken);
+  return {
+    onDownload: (format) => triggerEncoreResourceDownload(target, accessToken, format),
+    disabled: gate.disabled,
+    disabledReason: gate.reason,
+    mimeType: target.mimeType,
+    fileName: target.filename,
+    knownMedia: options?.knownMedia,
+  };
+}
+
+/** Download props for a take, or `null` when it has no Drive copy to download. */
+export function encoreTakeDownloadProps(
+  take: OriginalAudioTake,
+  accessToken: string | null,
+): EncoreDownloadProps | null {
+  const target = encoreResourceDownloadTargetFromTake(take);
+  return target ? encoreDownloadProps(target, accessToken, { knownMedia: true }) : null;
+}
+
+/** Tooltip for a download button: the gate's reason, the action, or why there is nothing yet. */
+export function encoreDownloadTooltip(download: EncoreDownloadProps | null | undefined, action: string): string {
+  if (!download) return 'Download works once this take is backed up to Drive';
+  return (download.disabled ? download.disabledReason : undefined) ?? action;
 }

@@ -28,11 +28,7 @@ import { driveFileWebUrl } from '../drive/driveWebUrls';
 import { encoreMediaHubAddButtonSx, encoreRadius, practiceResourceChipFieldSx } from '../theme/encoreUiTokens';
 import type { EncoreMiscResource } from '../types';
 import { useEncoreAuth } from '../context/EncoreAuthContext';
-import {
-  encoreResourceDownloadDisabled,
-  encoreResourceDownloadTargetFromMisc,
-  triggerEncoreResourceDownload,
-} from '../drive/encoreResourceDownload';
+import { encoreDownloadProps, encoreResourceDownloadTargetFromMisc } from '../drive/encoreResourceDownload';
 import { EncoreStaticResourceHoverCard } from './EncoreStreamingHoverCard';
 import { EncoreMediaLinkRow } from '../ui/EncoreMediaLinkRow';
 import { useEncoreMediaPlaybackHoverProps } from '../hooks/useEncoreMediaPlaybackHoverProps';
@@ -210,7 +206,6 @@ export function EncoreResourceLinksPanel({
     };
 
     const downloadTarget = encoreResourceDownloadTargetFromMisc(resource);
-    const downloadGate = encoreResourceDownloadDisabled(resource, googleAccessToken);
 
     const playback = propsForMiscResource(resource);
 
@@ -228,13 +223,7 @@ export function EncoreResourceLinksPanel({
       ...(resource.driveFileId?.trim()
         ? { driveOpenUrl: driveFileWebUrl(resource.driveFileId.trim()) }
         : {}),
-      ...(downloadTarget
-        ? {
-            onDownload: () => triggerEncoreResourceDownload(downloadTarget, googleAccessToken),
-            downloadDisabled: downloadGate.disabled,
-            downloadDisabledReason: downloadGate.reason,
-          }
-        : {}),
+      ...(downloadTarget ? { download: encoreDownloadProps(downloadTarget, googleAccessToken) } : {}),
     };
 
     if (isHubCard || isPracticeList) {

@@ -365,7 +365,7 @@ export function useOriginalsSongFilesPanel({
               playDisabledReason={
                 playable ? undefined : 'Choose the audio file again to enable playback on this device'
               }
-              {...(download ?? {})}
+              download={download ?? undefined}
             >
               {row}
             </EncoreStaticResourceHoverCard>

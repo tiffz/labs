@@ -19,6 +19,8 @@ export type E2eDriveFiles = Record<string, Record<string, unknown>>;
 export async function stubEncoreSignedInDrive(
   page: Page,
   files: E2eDriveFiles,
+  /** File bytes for `alt=media` reads, keyed by file id. Files without bytes 404. */
+  media: Record<string, Buffer> = {},
 ): Promise<{ copied: string[]; shortcutTargets: string[]; uploads: string[] }> {
   const copied: string[] = [];
   const shortcutTargets: string[] = [];
@@ -56,6 +58,10 @@ export async function stubEncoreSignedInDrive(
     if (id && method === 'POST' && url.includes(`/files/${id}/copy`)) {
       copied.push(id);
       return json({ id: 'e2eCopiedFileInMyDrive0000001', name: (files[id] as { name: string }).name });
+    }
+    if (id && method === 'GET' && url.includes('alt=media') && media[id]) {
+      const mimeType = (files[id] as { mimeType?: string }).mimeType ?? 'application/octet-stream';
+      return route.fulfill({ status: 200, contentType: mimeType, headers: CORS, body: media[id] });
     }
     if (id && method === 'GET' && !url.includes('alt=media')) return json(files[id]);
     if (method === 'POST') {

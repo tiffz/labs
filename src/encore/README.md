@@ -75,6 +75,10 @@ Under **My Drive → `Encore_App/`**:
 
 **Import playlists** — paste Spotify and/or YouTube URLs (one per line). Optional YouTube↔Spotify linking by title similarity. Fields: `spotifyTrackId` / `youtubeVideoId` (also mirrored into `referenceLinks` / `backingLinks` — see ARCHITECTURE).
 
+## Downloads
+
+Every download button goes through `encoreDownloadProps` + `useEncoreDownloadMenu`. Audio and video files open a menu (original, MP3, WAV) and convert in the browser, so a video take downloads as audio only. Shared mechanics: [`SHARED_UI_CONVENTIONS.md`](../shared/SHARED_UI_CONVENTIONS.md) § Download formats.
+
 ## Architecture pointer
 
 Provider stack (outside-in): `LabsUndoProvider` → `EncoreBlockingJobProvider` → Auth → Library → Sync → Actions. Use slice hooks (`useEncoreAuth`, …); `useEncore()` is a back-compat façade. Sync state machine, sharded layout, Dexie tables, and module map: **[`ARCHITECTURE.md`](ARCHITECTURE.md)**. Long jobs: `withBlockingJob`; silent for debounced Drive push / initial sync. Undo: [`src/shared/undo/README.md`](../shared/undo/README.md).

@@ -508,6 +508,18 @@ After a blocking job finishes, **brief success copy** (e.g. `Synced from Drive (
 - **Long-running work** still uses the blocking-job snackbar only; do not duplicate progress UI.
 - **Optional inline action:** pass `action={{ label, onClick }}` to add one button (e.g. `Open`) between the message and the dismiss button. Because the click is a direct user gesture, an `onClick` that opens a new tab is **not** blocked by popup blockers — prefer this over auto-opening a tab after an async export (see Encore practice-exercise Google Doc export). Keep it to a single short verb; the toast is not a place for multiple actions.
 
+## Download formats (`useLabsDownloadFormatMenu`)
+
+Any download button for an audio or video file offers the original plus **MP3** and **WAV**, converted in the browser. Files that are not media keep a one-click download with no menu.
+
+- **Hook:** [`media/convert/useLabsDownloadFormatMenu.tsx`](./media/convert/useLabsDownloadFormatMenu.tsx). Pass `mimeType` and/or `fileName` (and `knownMedia` when the slot only ever holds media). Spread `triggerProps` on your button, render `menu` beside it, show a spinner while `busy`. Inside a hover card, hold the card open while `open` is true or the menu unmounts.
+- **Formats:** [`media/convert/mediaDownloadFormats.ts`](./media/convert/mediaDownloadFormats.ts) decides what to offer (never the format the file already is) and names the result. Add a format there, plus one branch in the converter.
+- **Converter:** [`media/convert/convertMediaToAudio.ts`](./media/convert/convertMediaToAudio.ts) decodes with the browser's own `decodeAudioData`, which reads the audio track out of MP4/MOV/WebM, then encodes at 44.1 kHz. MP3 encodes in a Web Worker so long takes do not freeze the page. Import it lazily (`await import(...)`) from the download path so it stays out of app bundles until someone converts.
+- **Errors** show inside the menu, next to the choice that failed; the menu stays open while a conversion runs.
+- Encore wires every take, recording and attachment through `encoreDownloadProps` / `useEncoreDownloadMenu`; smoke: `e2e/smoke/encore-originals-download-audio.spec.ts`.
+
+No `/ui/` demo: it renders a stock MUI `Menu` with no tokens of its own (see `src/ui/README.md` § When To Update).
+
 ## Related Docs
 
 - [Music Input Token Contracts](./components/music/THEMING_DECISIONS.md)
