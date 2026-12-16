@@ -148,12 +148,12 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 
 ### Automation
 
-| Type       | Artifact                                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------------------- |
-| Smoke      | `e2e/smoke/stanza-metronome-drums-grid.spec.ts` — every drum hit and click on the calibrated grid from beat 1  |
-| Unit       | `src/shared/audio/metronome/gridMetronomePlayback.test.ts` — a slow first poll cannot move clicks off the beat |
-| Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`                                                |
-| Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts`                                               |
+| Type       | Artifact                                                                                                                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Smoke      | `e2e/smoke/stanza-metronome-drums-grid.spec.ts` — every drum hit and click on the calibrated grid from beat 1; one downbeat per section or song wrap (beat 1 at a section start: `test.fixme` until the backlog fix) |
+| Unit       | `src/shared/audio/metronome/gridMetronomePlayback.test.ts` — a slow first poll cannot move clicks off the beat                                                                                                       |
+| Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`                                                                                                                                                      |
+| Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts`                                                                                                                                                     |
 
 ### Known traps
 
@@ -170,6 +170,13 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
   them, at most `STANZA_ACCOMPANIMENT_WAIT_MS` (1 s), then plays without what is missing; loop
   wraps and resumes call `playUnified` directly and never wait. The smoke delays every sample
   0.4 s so this path always runs.
+- A loop wrap seeks, and while seeking the media clock reads the seek target, frozen, for
+  90-400 ms. Both layers used to trust that reading and play beat 1 up to 110 ms before the music
+  came back, after already playing the loop end, which is the next section's beat 1. Now both stop
+  short of the loop end (`resolveStanzaAccompanimentLoopEnd`), and `MediaClockTiming` treats a
+  frozen reading after a jump back as a guess it pushes later each frame until the clock moves.
+- Play re-renders the whole workspace before either layer ticks, so beat 1 at the start position
+  can still be lost on a slow page. See `docs/PROCESS_BACKLOG.md`.
 
 ---
 

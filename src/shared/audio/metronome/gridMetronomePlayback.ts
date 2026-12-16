@@ -1,5 +1,9 @@
 import { CLICK_SAMPLE_URL } from '../drumSampleUrls';
-import { loadClickSample, playClickSampleAt, type LoadedClickSample } from '../clickService';
+import {
+  loadClickSample,
+  playClickSampleAt,
+  type LoadedClickSample,
+} from '../clickService';
 import { ensureAudioContextRunning } from '../../playback/audioContextLifecycle';
 import type { TimeSignature } from '../../rhythm/types';
 import {
@@ -7,7 +11,10 @@ import {
   isCompoundTimeSignature,
 } from '../../rhythm/timeSignatureUtils';
 import { buildSubdivisionGrid, type SubdivGridEntry } from './gridBuilder';
-import { MediaClockTiming } from '../platform/clocks/mediaClockStep';
+import {
+  MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC,
+  MediaClockTiming,
+} from '../platform/clocks/mediaClockStep';
 import {
   resolveRhythmMetronomeClick,
   resolveRhythmMetronomeDrum,
@@ -28,12 +35,15 @@ import {
 } from './types';
 import { scheduleVoiceSampleOnContext } from './scheduleVoiceSample';
 import { VoicePackLoader } from './voicePackLoader';
-import type { MetronomeVisualDot, MetronomeDotTier } from './metronomeVisualDots';
+import type {
+  MetronomeVisualDot,
+  MetronomeDotTier,
+} from './metronomeVisualDots';
 
 export function gridSubdivDurationSec(
   bpm: number,
   timeSignature: TimeSignature,
-  subdivisionLevel: SubdivisionLevel,
+  subdivisionLevel: SubdivisionLevel
 ): number {
   const secsPerQuarter = 60 / bpm;
 
@@ -60,7 +70,10 @@ function tierForEntry(entry: SubdivGridEntry): MetronomeDotTier {
   return 'subdivision';
 }
 
-function dotFromGridEntry(entry: SubdivGridEntry, slotInMeasure: number): MetronomeVisualDot {
+function dotFromGridEntry(
+  entry: SubdivGridEntry,
+  slotInMeasure: number
+): MetronomeVisualDot {
   return {
     positionInSixteenths: slotInMeasure,
     tier: tierForEntry(entry),
@@ -72,7 +85,7 @@ function dotFromGridEntry(entry: SubdivGridEntry, slotInMeasure: number): Metron
 
 function buildGrid(
   timeSignature: TimeSignature,
-  prefs: GridMetronomePlaybackPrefs,
+  prefs: GridMetronomePlaybackPrefs
 ): SubdivGridEntry[] {
   return buildSubdivisionGrid({
     timeSignature,
@@ -86,6 +99,13 @@ function buildGrid(
 export type MediaPollOptions = {
   /** Timeline seconds per audio-clock second (`playbackRate`). Omitted or invalid means 1. */
   rate?: number;
+  /**
+   * Timeline time at which playback wraps back to a loop start, or null when it does not loop. A
+   * click at or past it belongs to the next pass, whose beat 1 is queued after the wrap lands.
+   */
+  loopEnd?: number | null;
+  /** See `MediaClockObserveOptions.trustFrozen`: set for a hidden tab. */
+  trustFrozen?: boolean;
 };
 
 export class GridMetronomeScheduler {
@@ -98,7 +118,8 @@ export class GridMetronomeScheduler {
   private clickSample: LoadedClickSample | null = null;
   private clickLoading: Promise<LoadedClickSample | null> | null = null;
   private drumSamples = new Map<MetronomeDrumSound, AudioBuffer>();
-  private drumLoading: Promise<Map<MetronomeDrumSound, AudioBuffer>> | null = null;
+  private drumLoading: Promise<Map<MetronomeDrumSound, AudioBuffer>> | null =
+    null;
   private grid: SubdivGridEntry[] = [];
   private slotsPerMeasure = 1;
   private slotDurationSec = 0.5;
@@ -114,11 +135,15 @@ export class GridMetronomeScheduler {
     bpm: number,
     timeSignature: TimeSignature,
     prefs: GridMetronomePlaybackPrefs,
-    anchorSec = 0,
+    anchorSec = 0
   ): void {
     const grid = buildGrid(timeSignature, prefs);
     const slotsPerMeasure = Math.max(1, grid.length);
-    const slotDurationSec = gridSubdivDurationSec(bpm, timeSignature, prefs.subdivisionLevel);
+    const slotDurationSec = gridSubdivDurationSec(
+      bpm,
+      timeSignature,
+      prefs.subdivisionLevel
+    );
     const configuredKey = JSON.stringify({
       bpm,
       timeSignature,
@@ -166,11 +191,17 @@ export class GridMetronomeScheduler {
     this.pending = [];
   }
 
-  private track(source: AudioScheduledSourceNode | undefined, startAt: number): void {
+  private track(
+    source: AudioScheduledSourceNode | undefined,
+    startAt: number
+  ): void {
     if (source) this.pending.push({ source, startAt });
   }
 
-  private async ensureAudio(ctx: AudioContext, prefs: GridMetronomePlaybackPrefs): Promise<void> {
+  private async ensureAudio(
+    ctx: AudioContext,
+    prefs: GridMetronomePlaybackPrefs
+  ): Promise<void> {
     await ensureAudioContextRunning(ctx);
     await this.warm(ctx, prefs);
   }
@@ -189,7 +220,10 @@ export class GridMetronomeScheduler {
     );
   }
 
-  async warm(ctx: AudioContext, prefs: GridMetronomePlaybackPrefs): Promise<void> {
+  async warm(
+    ctx: AudioContext,
+    prefs: GridMetronomePlaybackPrefs
+  ): Promise<void> {
     if (prefs.sourceEnabled.voice && !this.voiceLoaded) {
       await this.voicePack.load(ctx);
       this.voiceLoaded = true;
@@ -235,7 +269,7 @@ export class GridMetronomeScheduler {
     legacyMetVolume: number,
     audioLeadSec: number,
     lookAheadSec = 0,
-    media: MediaPollOptions = {},
+    media: MediaPollOptions = {}
   ): Promise<void> {
     if (this.pollInFlight) return;
     if (this.slotsPerMeasure <= 0 || this.slotDurationSec <= 0) return;
@@ -246,7 +280,10 @@ export class GridMetronomeScheduler {
     // the load time.
     const pollAudioTime = ctx.currentTime;
     // Timeline seconds per audio-clock second: at 0.5x a second of song takes two of audio clock.
-    const rate = media.rate != null && Number.isFinite(media.rate) && media.rate > 0 ? media.rate : 1;
+    const rate =
+      media.rate != null && Number.isFinite(media.rate) && media.rate > 0
+        ? media.rate
+        : 1;
     try {
       const adjusted = timelineSec - this.anchorSec;
       const globalSlot = Math.floor(adjusted / this.slotDurationSec + 1e-9);
@@ -259,8 +296,13 @@ export class GridMetronomeScheduler {
        * look-ahead (Chords) none of this runs, and each poll times its clicks from itself.
        */
       const mediaSlaved = lookAheadSec > 0;
+      /** Slots from here the timeline owes since it started moving; they may sound later. */
+      let owedFromSec: number | null = null;
       if (mediaSlaved) {
-        const update = this.timing.observe({ mediaTime: timelineSec, audioTime: pollAudioTime, rate });
+        const update = this.timing.observe(
+          { mediaTime: timelineSec, audioTime: pollAudioTime, rate },
+          { trustFrozen: media.trustFrozen }
+        );
         if (update.kind === 'jumped') {
           this.cancelPending();
           this.lastGlobalSlot = Math.max(-1, globalSlot - 1);
@@ -270,9 +312,13 @@ export class GridMetronomeScheduler {
           // the timeline has since passed is re-queued in the past, and the late gate below drops
           // it unless it is within 50 ms.
           const soundedSlot = Math.floor(
-            (update.soundedUpTo - this.anchorSec) / this.slotDurationSec + 1e-9,
+            (update.soundedUpTo - this.anchorSec) / this.slotDurationSec + 1e-9
           );
-          this.lastGlobalSlot = Math.min(this.lastGlobalSlot, Math.max(-1, soundedSlot));
+          this.lastGlobalSlot = Math.min(
+            this.lastGlobalSlot,
+            Math.max(-1, soundedSlot)
+          );
+          owedFromSec = update.owedFrom ?? null;
         }
       }
       /** Audio time of a timeline moment: by the reference reading when media-slaved. */
@@ -282,9 +328,18 @@ export class GridMetronomeScheduler {
           : pollAudioTime + audioLeadSec + (slotTimelineSec - timelineSec);
 
       // The horizon is audio-clock time; at 0.5x it covers half as much timeline.
-      const horizonSlot = Math.floor(
-        (adjusted + Math.max(0, lookAheadSec) * rate) / this.slotDurationSec + 1e-9,
+      let horizonSlot = Math.floor(
+        (adjusted + Math.max(0, lookAheadSec) * rate) / this.slotDurationSec +
+          1e-9
       );
+      // Stop short of the loop end: a slot exactly on it is the next pass's.
+      if (media.loopEnd != null && Number.isFinite(media.loopEnd)) {
+        const lastBeforeEnd =
+          Math.ceil(
+            (media.loopEnd - this.anchorSec) / this.slotDurationSec - 1e-9
+          ) - 1;
+        horizonSlot = Math.min(horizonSlot, lastBeforeEnd);
+      }
 
       /*
        * Before the anchor this used to `return` on a negative slot, which skipped the look-ahead
@@ -322,21 +377,34 @@ export class GridMetronomeScheduler {
       await this.ensureAudio(ctx, prefs);
 
       // Never emit a negative slot: those are before beat 1 and are not part of the grid.
-      for (let slot = Math.max(0, this.lastGlobalSlot + 1); slot <= horizonSlot; slot++) {
+      for (
+        let slot = Math.max(0, this.lastGlobalSlot + 1);
+        slot <= horizonSlot;
+        slot++
+      ) {
         const entry = this.grid[slot % this.slotsPerMeasure];
         if (!entry) continue;
 
         const slotTimelineSec = this.anchorSec + slot * this.slotDurationSec;
         const audioTime = audioTimeOf(slotTimelineSec);
-        if (audioTime < ctx.currentTime - 0.05) continue;
+        const owed =
+          owedFromSec !== null && slotTimelineSec >= owedFromSec - 1e-6;
+        const lateBudget = owed ? MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC : 0.05;
+        if (audioTime < ctx.currentTime - lateBudget) continue;
 
         const dot = dotFromGridEntry(entry, slot % this.slotsPerMeasure);
 
         const click = resolveRhythmMetronomeClick(dot, prefs, legacyMetVolume);
         if (click && this.clickSample) {
           this.track(
-            playClickSampleAt(ctx, this.clickSample, audioTime, click.volume, click.playbackRate),
-            audioTime,
+            playClickSampleAt(
+              ctx,
+              this.clickSample,
+              audioTime,
+              click.volume,
+              click.playbackRate
+            ),
+            audioTime
           );
         }
 
@@ -345,7 +413,7 @@ export class GridMetronomeScheduler {
           prefs,
           legacyMetVolume,
           this.slotDurationSec,
-          VOICE_SUBDIV_MIN_DUR,
+          VOICE_SUBDIV_MIN_DUR
         );
         if (voice?.sampleId) {
           scheduleVoiceSampleOnContext(
@@ -355,7 +423,7 @@ export class GridMetronomeScheduler {
             audioTime,
             voice.volume,
             this.slotDurationSec / rate,
-            (source) => this.track(source, audioTime),
+            (source) => this.track(source, audioTime)
           );
         }
 
@@ -368,9 +436,9 @@ export class GridMetronomeScheduler {
               drum.sound,
               audioTime,
               drum.volume,
-              this.slotDurationSec / rate,
+              this.slotDurationSec / rate
             ),
-            audioTime,
+            audioTime
           );
         }
       }

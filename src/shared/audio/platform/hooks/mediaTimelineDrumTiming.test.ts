@@ -32,7 +32,11 @@ class FakeCtx {
   createGain = vi.fn(() => ({
     connect: vi.fn(),
     disconnect: vi.fn(),
-    gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+    gain: {
+      value: 1,
+      setValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    },
   }));
   createBufferSource = vi.fn(() => {
     const source: FakeSource = {
@@ -66,7 +70,11 @@ class FakeCtx {
   /** Audio times of hits that sound: started, and not stopped before they began. */
   sounding(): number[] {
     return this.sources
-      .filter((s) => s.startAt !== null && (s.stoppedAt === null || s.stoppedAt > s.startAt))
+      .filter(
+        (s) =>
+          s.startAt !== null &&
+          (s.stoppedAt === null || s.stoppedAt > s.startAt)
+      )
       .map((s) => Math.round(s.startAt! * 1000) / 1000)
       .sort((a, b) => a - b);
   }
@@ -88,15 +96,18 @@ beforeEach(() => {
         super();
         registerCtx(this);
       }
-    } as unknown as typeof AudioContext,
+    } as unknown as typeof AudioContext
   );
-  vi.stubGlobal('fetch', vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) }))
+  );
   vi.stubGlobal(
     'requestAnimationFrame',
     vi.fn((cb: FrameRequestCallback) => {
       frames.push(cb);
       return frames.length;
-    }),
+    })
   );
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
 });
@@ -109,8 +120,12 @@ afterEach(() => {
 
 const FRAME_SEC = 1 / 60;
 
-async function startPlaying(initial: { rate?: number } = {}) {
-  const { createMediaTimelineDrumScheduler } = await import('./useMediaTimelineDrumScheduler');
+/** `audioTime`: the audio clock when playback starts; the driver ticks once then. */
+async function startPlaying(
+  initial: { rate?: number; audioTime?: number } = {}
+) {
+  const { createMediaTimelineDrumScheduler } =
+    await import('./useMediaTimelineDrumScheduler');
   const clock = { media: 0, rate: initial.rate ?? 1 };
   // Mutated in place, as StanzaWorkspace does.
   const opts = {
@@ -119,10 +134,12 @@ async function startPlaying(initial: { rate?: number } = {}) {
     anchorMediaTime: 0,
     getMediaTime: () => clock.media,
     getPlaybackRate: () => clock.rate,
+    getLoopEnd: undefined as (() => number | null) | undefined,
     isPlaying: true,
   };
   const scheduler = createMediaTimelineDrumScheduler(opts);
   await scheduler.whenReady();
+  ctx.currentTime = initial.audioTime ?? 0;
   // A drum on every beat, the way DrumAccompaniment walks a window.
   scheduler.setCallback((fromBeat, toBeat, beatZeroAudioTime, tempo) => {
     for (let beat = Math.ceil(fromBeat); beat < toBeat; beat += 1) {
@@ -182,7 +199,7 @@ describe('media-timeline drum timing', () => {
    * twice, 22 ms apart.
    */
   it('a clock that catches up between two frames does not play beat 1 twice', async () => {
-    const { frame, play } = await startPlaying();
+    const { frame, play } = await startPlaying({ audioTime: 0.747 });
     frame(0.747, 0);
     frame(0.747, 0.022);
     play(0.757, 1.3, 0.03);
@@ -207,7 +224,20 @@ describe('media-timeline drum timing', () => {
     play(2.32, 3.4, 0);
     const after = ctx.sounding().filter((t) => t >= 2.3 && t <= 3.4);
     // Beat 0 where the wrap lands, then every half second of the new pass. No 2.5 from the old one.
-    expect(after).toEqual([2.32, 2.82, 3.32]);
+    // This clock moves the instant it wraps, where Chrome's holds while it seeks, so beat 0 waits
+    // for the guess (40 ms) and is re-timed, owed, by the next frame.
+    expect(after).toEqual([2.337, 2.82, 3.32]);
+  });
+
+  /*
+   * Measured looping a section whose end is the next section's beat 1: that beat was queued ahead,
+   * sounded as the wrap landed, and beat 1 of the new pass sounded 2-80 ms after it.
+   */
+  it("does not play the beat on the loop end: it is the next pass's beat 1", async () => {
+    const { play, opts } = await startPlaying();
+    opts.getLoopEnd = () => 2;
+    play(0, 1.95, 0);
+    expect(ctx.sounding()).toEqual([0, 0.5, 1, 1.5]);
   });
 
   it('dragging Beat 1 calls off hits timed for the old grid', async () => {
@@ -265,6 +295,8 @@ describe('media-timeline drum timing', () => {
     frame(2, 2);
     // Wrap at audio 2.3; the next tick is a second away, so it must cover what comes before it.
     frame(2.3, 0);
-    expect(ctx.sounding().filter((t) => t >= 2.3 && t < 3.4)).toEqual([2.3, 2.8, 3.3]);
+    expect(ctx.sounding().filter((t) => t >= 2.3 && t < 3.4)).toEqual([
+      2.3, 2.8, 3.3,
+    ]);
   });
 });
