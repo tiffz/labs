@@ -32,7 +32,11 @@ import {
   ENCORE_ORIGINALS_SHARD_SONG_FOLDER,
 } from '../../drive/constants';
 import { normalizeEncoreOriginalSong, type EncoreOriginalSong } from '../types';
-import { mergeOriginalSongPreservingContent } from './encoreOriginalsMerge';
+import {
+  mergeOriginalSongPreservingContent,
+  originalSongContentEquals,
+  originalsClockAfter,
+} from './encoreOriginalsMerge';
 import { maxOriginalsClock } from './originalsWire';
 import { escapeDriveQueryLiteral } from '../../../shared/drive/escapeDriveQueryLiteral';
 import { DriveHttpError } from '../../../shared/drive/driveFetchErrors';
@@ -186,9 +190,9 @@ const ORIGINALS_DRIVE_WRITE_LABEL = 'Encore Originals';
  *
  * Writes only over shard versions this device already merged. When another device has saved a
  * row since (or this device never recorded which version it holds), the push pulls and merges
- * that row first, then writes once more. The manifest write is pinned with If-Match, so a manifest
- * save that lands mid-push is pulled, not overwritten. Shard writes carry no If-Match: two devices
- * pushing the same song within seconds can still overwrite each other's shard (PROCESS_BACKLOG).
+ * that row first, then writes once more. Every write is pinned with If-Match: the manifest, so a
+ * manifest save that lands mid-push is pulled, not overwritten; and each shard, so a shard another
+ * device writes between this push's check and its write is merged, whatever the manifest says.
  */
 export async function pushOriginalsDirtyShards(accessToken: string): Promise<number> {
   if ((await takeDirtyRows()).filter(isOriginalDirty).length === 0) return 0;
@@ -207,14 +211,60 @@ export async function pushOriginalsDirtyShards(accessToken: string): Promise<num
   return drained;
 }
 
+/** Drive's `modifiedTime`s, compared as instants. */
+function isAfter(a: string | undefined, b: string | undefined): boolean {
+  if (!a || !b) return false;
+  const at = Date.parse(a);
+  const bt = Date.parse(b);
+  return Number.isFinite(at) && Number.isFinite(bt) && at > bt;
+}
+
+/**
+ * The etag of each dirty song's shard, read at the check, so its write lands only over that
+ * version. Also merges any shard newer than the manifest first: a push writes its shards, then the
+ * manifest, so such a shard is another device's push still in flight (or a push that failed
+ * before its manifest), and the manifest cannot yet say it moved. Merging is safe either way:
+ * merging this device's own bytes back changes nothing.
+ */
+async function checkDirtyShards(
+  accessToken: string,
+  dirty: DirtySyncRow[],
+  manifest: OriginalsManifest,
+  manifestModifiedTime: string | undefined,
+): Promise<Map<string, string | undefined>> {
+  const etags = new Map<string, string | undefined>();
+  const unmerged = new Set<string>();
+  for (const entry of dirty) {
+    const fileId = manifest.originals[entry.rowId]?.fileId;
+    if (entry.op !== 'upsert' || !fileId) continue;
+    try {
+      const meta = await driveGetFileMetadata(accessToken, fileId, 'id,modifiedTime');
+      etags.set(entry.rowId, meta.etag);
+      if (isAfter(meta.modifiedTime, manifestModifiedTime)) unmerged.add(entry.rowId);
+    } catch (e) {
+      // Gone: the write below creates a new shard.
+      if (!(e instanceof DriveHttpError && e.status === 404)) throw e;
+    }
+  }
+  if (unmerged.size > 0) await pullChangedOriginalsShards(accessToken, { mergeIds: unmerged });
+  return etags;
+}
+
 async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDriveLayout): Promise<number> {
-  const dirty = (await takeDirtyRows()).filter(isOriginalDirty);
-  if (dirty.length === 0) return 0;
+  if ((await takeDirtyRows()).filter(isOriginalDirty).length === 0) return 0;
 
   // Version before content: if the manifest moves between the two reads, the If-Match on the
   // write below fails instead of writing over the newer copy.
   const manifestMeta = await driveGetFileMetadata(accessToken, layout.manifestFileId, 'id,modifiedTime');
   const manifest = await readManifest(accessToken, layout.manifestFileId);
+  const shardEtags = await checkDirtyShards(
+    accessToken,
+    (await takeDirtyRows()).filter(isOriginalDirty),
+    manifest,
+    manifestMeta.modifiedTime,
+  );
+  // Read after the check: merging an in-flight shard can mark rows and record versions.
+  const dirty = (await takeDirtyRows()).filter(isOriginalDirty);
   const syncedClocks = { ...((await getSyncMeta()).originalsSyncedClocks ?? {}) };
   for (const entry of dirty) {
     const onDrive = manifest.originals[entry.rowId];
@@ -263,9 +313,15 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
     const existing = manifest.originals[row.id];
     if (existing?.fileId) {
       try {
-        await drivePatchJsonMedia(accessToken, existing.fileId, body, undefined);
+        await drivePatchJsonMedia(accessToken, existing.fileId, body, shardEtags.get(row.id));
         manifest.originals[row.id] = { fileId: existing.fileId, updatedAt: row.updatedAt };
-      } catch {
+      } catch (e) {
+        // Another device wrote the shard after the check. Its manifest may not name it yet, so the
+        // reconcile pull can skip it; the retry's check finds the shard newer than the manifest
+        // and merges it then.
+        if (e instanceof DriveHttpError && e.status === 412) throw e;
+        // Only a shard that is gone gets a new file; any other failure stops the push.
+        if (!(e instanceof DriveHttpError && e.status === 404)) throw e;
         const created = await driveCreateJsonFile(
           accessToken,
           body,
@@ -307,8 +363,14 @@ function isUnreadableShard(e: unknown): boolean {
   return (e instanceof DriveHttpError && e.status === 404) || e instanceof SyntaxError;
 }
 
-/** Incremental pull for originals shards. */
-export async function pullChangedOriginalsShards(accessToken: string): Promise<number> {
+/**
+ * Incremental pull for originals shards. `mergeIds` names songs to fetch and merge whatever the
+ * manifest and clocks say: their shard moved before the manifest could record it.
+ */
+export async function pullChangedOriginalsShards(
+  accessToken: string,
+  opts: { mergeIds?: ReadonlySet<string> } = {},
+): Promise<number> {
   const layout = await ensureOriginalsDriveLayout(accessToken);
   const manifest = await readManifest(accessToken, layout.manifestFileId);
   const local = new Map((await encoreDb.originals.toArray()).map((s) => [s.id, s] as const));
@@ -328,7 +390,9 @@ export async function pullChangedOriginalsShards(accessToken: string): Promise<n
       syncedClocks[id] = entry.updatedAt;
       continue;
     }
-    if (localRow && unpushed.has(id)) {
+    if (localRow && opts.mergeIds?.has(id)) {
+      // Fetch and merge below.
+    } else if (localRow && unpushed.has(id)) {
       // Unpushed edits: the clocks cannot say whether local includes the shard. The local clock
       // is newer only because of this device's own edit, and older after an undo. What says so is
       // whether Drive still holds the version this device last merged. If it does, merging it
@@ -360,12 +424,16 @@ export async function pullChangedOriginalsShards(accessToken: string): Promise<n
       continue;
     }
     // Content-aware: newer sparse shard must not wipe richer local compound fields (ADR 0019).
-    const row = localRow ? mergeOriginalSongPreservingContent(localRow, remoteRow) : remoteRow;
+    const merged = localRow ? mergeOriginalSongPreservingContent(localRow, remoteRow) : remoteRow;
+    // The merge kept content Drive's copy lacks, so push it. It needs a clock after the shard's:
+    // at the shard's own clock, the device that saved that clock would judge it unchanged and
+    // skip it, then write over it with its next edit.
+    const addsToDrive = !originalSongContentEquals(merged, remoteRow);
+    const row = addsToDrive
+      ? { ...merged, updatedAt: originalsClockAfter(merged.updatedAt, remoteRow.updatedAt) }
+      : merged;
     await encoreDb.originals.put(row);
-    // If merge preserved local-only content, push so Drive gets the healed shard.
-    if (localRow && JSON.stringify(row) !== JSON.stringify(remoteRow)) {
-      await markDirtyRow('original', row.id, 'upsert');
-    }
+    if (addsToDrive) await markDirtyRow('original', row.id, 'upsert');
     syncedClocks[id] = entry.updatedAt;
     pulled += 1;
   }
