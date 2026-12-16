@@ -212,42 +212,58 @@ export async function pushOriginalsDirtyShards(accessToken: string): Promise<num
 }
 
 /** Drive's `modifiedTime`s, compared as instants. */
-function isAfter(a: string | undefined, b: string | undefined): boolean {
-  if (!a || !b) return false;
-  const at = Date.parse(a);
-  const bt = Date.parse(b);
-  return Number.isFinite(at) && Number.isFinite(bt) && at > bt;
+function instant(t: string | undefined): number {
+  return t ? Date.parse(t) : NaN;
+}
+
+interface ShardCheck {
+  /** Songs checked (a shard gone from Drive too), so a write without an etag here is unchecked. */
+  checked: Set<string>;
+  /** The etag each shard write must match (undefined if Drive sent none). */
+  etags: Map<string, string | undefined>;
+  /** Songs whose shard another device wrote after the manifest, with that shard's version. */
+  unmerged: Map<string, string | undefined>;
 }
 
 /**
- * The etag of each dirty song's shard, read at the check, so its write lands only over that
- * version. Also merges any shard newer than the manifest first: a push writes its shards, then the
- * manifest, so such a shard is another device's push still in flight (or a push that failed
- * before its manifest), and the manifest cannot yet say it moved. Merging is safe either way:
- * merging this device's own bytes back changes nothing.
+ * Reads each dirty song's shard version. A push writes its shards, then the manifest, so a shard
+ * newer than the manifest is another device's push still in flight (or one that failed before its
+ * manifest), and the manifest cannot yet say it moved. This device's own such write is not:
+ * merging its older bytes back would undo every removal made since.
  */
 async function checkDirtyShards(
   accessToken: string,
-  dirty: DirtySyncRow[],
   manifest: OriginalsManifest,
   manifestModifiedTime: string | undefined,
-): Promise<Map<string, string | undefined>> {
-  const etags = new Map<string, string | undefined>();
-  const unmerged = new Set<string>();
-  for (const entry of dirty) {
+): Promise<ShardCheck> {
+  const ownWrites = (await getSyncMeta()).originalsOwnShardWrites ?? {};
+  const check: ShardCheck = { checked: new Set(), etags: new Map(), unmerged: new Map() };
+  for (const entry of (await takeDirtyRows()).filter(isOriginalDirty)) {
     const fileId = manifest.originals[entry.rowId]?.fileId;
-    if (entry.op !== 'upsert' || !fileId) continue;
+    // A delete may turn out superseded and be written as an edit, so it is checked too.
+    if (!fileId) continue;
+    check.checked.add(entry.rowId);
     try {
       const meta = await driveGetFileMetadata(accessToken, fileId, 'id,modifiedTime');
-      etags.set(entry.rowId, meta.etag);
-      if (isAfter(meta.modifiedTime, manifestModifiedTime)) unmerged.add(entry.rowId);
+      check.etags.set(entry.rowId, meta.etag);
+      const shardAt = instant(meta.modifiedTime);
+      if (shardAt > instant(manifestModifiedTime) && shardAt !== instant(ownWrites[entry.rowId])) {
+        check.unmerged.set(entry.rowId, meta.modifiedTime);
+      }
     } catch (e) {
       // Gone: the write below creates a new shard.
       if (!(e instanceof DriveHttpError && e.status === 404)) throw e;
     }
   }
-  if (unmerged.size > 0) await pullChangedOriginalsShards(accessToken, { mergeIds: unmerged });
-  return etags;
+  return check;
+}
+
+/** Record the shard version this device wrote, at once: a later step of the push can fail. */
+async function recordOwnShardWrite(id: string, modifiedTime: string | undefined): Promise<void> {
+  const ownWrites = { ...((await getSyncMeta()).originalsOwnShardWrites ?? {}) };
+  if (modifiedTime) ownWrites[id] = modifiedTime;
+  else delete ownWrites[id];
+  await patchSyncMeta({ originalsOwnShardWrites: ownWrites });
 }
 
 async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDriveLayout): Promise<number> {
@@ -257,13 +273,21 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
   // write below fails instead of writing over the newer copy.
   const manifestMeta = await driveGetFileMetadata(accessToken, layout.manifestFileId, 'id,modifiedTime');
   const manifest = await readManifest(accessToken, layout.manifestFileId);
-  const shardEtags = await checkDirtyShards(
-    accessToken,
-    (await takeDirtyRows()).filter(isOriginalDirty),
-    manifest,
-    manifestMeta.modifiedTime,
-  );
-  // Read after the check: merging an in-flight shard can mark rows and record versions.
+  let check = await checkDirtyShards(accessToken, manifest, manifestMeta.modifiedTime);
+  if (check.unmerged.size > 0) {
+    const merged = check.unmerged;
+    await pullChangedOriginalsShards(accessToken, { mergeIds: new Set(merged.keys()) });
+    // The pull can mark more rows dirty; check again so every write is pinned.
+    check = await checkDirtyShards(accessToken, manifest, manifestMeta.modifiedTime);
+    // A shard that moved again, or one not merged above, is not in local yet: pull and retry
+    // rather than write over it.
+    for (const [id, version] of check.unmerged) {
+      if (!merged.has(id) || instant(merged.get(id)) !== instant(version)) {
+        throw new LabsDriveRemoteChangedError(ORIGINALS_DRIVE_WRITE_LABEL);
+      }
+    }
+  }
+  const shardEtags = check.etags;
   const dirty = (await takeDirtyRows()).filter(isOriginalDirty);
   const syncedClocks = { ...((await getSyncMeta()).originalsSyncedClocks ?? {}) };
   for (const entry of dirty) {
@@ -312,8 +336,11 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
     const body = JSON.stringify(row);
     const existing = manifest.originals[row.id];
     if (existing?.fileId) {
+      // Marked dirty while the check ran, so no version was read for it: pull, then retry.
+      if (!check.checked.has(row.id)) throw new LabsDriveRemoteChangedError(ORIGINALS_DRIVE_WRITE_LABEL);
       try {
-        await drivePatchJsonMedia(accessToken, existing.fileId, body, shardEtags.get(row.id));
+        const written = await drivePatchJsonMedia(accessToken, existing.fileId, body, shardEtags.get(row.id));
+        await recordOwnShardWrite(row.id, written.modifiedTime);
         manifest.originals[row.id] = { fileId: existing.fileId, updatedAt: row.updatedAt };
       } catch (e) {
         // Another device wrote the shard after the check. Its manifest may not name it yet, so the

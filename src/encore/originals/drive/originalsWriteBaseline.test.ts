@@ -539,6 +539,27 @@ describe('Originals push: a shard write only over the shard version checked', ()
     expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['first', 'mine', 'theirs']);
   });
 
+  it('its own shard left newer than the manifest is not merged back over a later removal', async () => {
+    await syncedHere(song('x', T0, [take('first')]));
+    await editLocally(song('x', T1, [take('first'), take('removed-later')]));
+    // This push writes its shard, then its manifest write fails.
+    state.beforePatch = {
+      fileId: MANIFEST,
+      run: () => {
+        throw new Error('network dropped');
+      },
+    };
+    await expect(pushOriginalsDirtyShards('token')).rejects.toThrow('network dropped');
+    // The user then removes the take. Merging the shard back would restore it.
+    await editLocally(song('x', T2, [take('first')]));
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')!.takes.map((t) => t.id)).toEqual(['first']);
+    const local = (await state.originals.get('x')) as EncoreOriginalSong;
+    expect(local.takes.map((t) => t.id)).toEqual(['first']);
+  });
+
   it('its own shard left newer than the manifest by a failed push does not block the next', async () => {
     await syncedHere(song('x', T0, [take('first')]));
     const shardId = manifest().originals.x!.fileId;

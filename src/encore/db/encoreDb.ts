@@ -49,6 +49,12 @@ export interface SyncMetaRow {
    * means unknown, which counts as moved.
    */
   originalsSyncedClocks?: Record<string, string>;
+  /**
+   * Per original, Drive's `modifiedTime` for the shard version this device last wrote. A shard
+   * newer than the manifest is merged before a push writes over it, unless it is this one: merging
+   * this device's own older bytes back would undo every removal made since.
+   */
+  originalsOwnShardWrites?: Record<string, string>;
 }
 
 /**
