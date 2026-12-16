@@ -398,3 +398,181 @@ describe('Originals push: only over the version this device merged', () => {
     expect(state.syncMeta.originalsSyncedClocks).toEqual({ x: T2 });
   });
 });
+
+/** One device's local state. The Drive fake is shared, as Drive is. */
+interface Device {
+  originals: InMemoryTable<EncoreOriginalSong>;
+  blobs: InMemoryTable<OriginalTakeBlobRow>;
+  extras: InMemoryTable<RepertoireExtrasRow>;
+  dirty: InMemoryTable<DirtySyncRow>;
+  syncMeta: SyncMetaRow;
+}
+
+let onDevice: Device | null = null;
+
+function newDevice(): Device {
+  return {
+    originals: makeTable<EncoreOriginalSong>(),
+    blobs: makeTable<OriginalTakeBlobRow>(),
+    extras: makeTable<RepertoireExtrasRow>(),
+    dirty: makeTable<DirtySyncRow>(),
+    syncMeta: { id: 'default', originalsFolderId: 'originals-folder', originalsManifestFileId: MANIFEST } as SyncMetaRow,
+  };
+}
+
+/** Switch the code under test to `d`'s local state, keeping the current device's. */
+function switchTo(d: Device): void {
+  if (onDevice) onDevice.syncMeta = state.syncMeta;
+  state.originals = d.originals;
+  state.blobs = d.blobs;
+  state.extras = d.extras;
+  state.dirty = d.dirty;
+  state.syncMeta = d.syncMeta;
+  onDevice = d;
+}
+
+async function sync(d: Device): Promise<void> {
+  switchTo(d);
+  await pushOriginalsDirtyShards('token');
+  await pullChangedOriginalsShards('token');
+}
+
+async function takeIdsOn(d: Device, id: string): Promise<string[]> {
+  switchTo(d);
+  const row = (await state.originals.get(id)) as EncoreOriginalSong | undefined;
+  return (row?.takes ?? []).map((t) => t.id).sort();
+}
+
+function withNotes(t: OriginalAudioTake, notes: string): OriginalAudioTake {
+  return { ...t, notes };
+}
+
+describe('Originals merge: Drive gets a clock the device it merged from has not seen', () => {
+  beforeEach(() => {
+    onDevice = null;
+  });
+
+  it('the device that saved the newer clock pulls a merge that added to its save', async () => {
+    const a = newDevice();
+    const b = newDevice();
+    switchTo(a);
+    await syncedHere(song('x', T0, [take('first')]));
+    switchTo(b);
+    await pullChangedOriginalsShards('token');
+    // B edits offline. Its clock is older than A's next save, but its take is new.
+    await editLocally(song('x', T1, [take('first'), take('b-take')]));
+    switchTo(a);
+    await syncedHere(song('x', T2, [take('first'), take('a-take')]));
+
+    switchTo(b);
+    await pushOriginalsDirtyShards('token');
+    expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['a-take', 'b-take', 'first']);
+
+    // Before the fix the merge kept A's clock, so A's pull judged it unchanged and skipped it.
+    switchTo(a);
+    await pullChangedOriginalsShards('token');
+    expect(await takeIdsOn(a, 'x')).toEqual(['a-take', 'b-take', 'first']);
+  });
+
+  it('two devices that merged each other stop rewriting the song', async () => {
+    // The same take edited on both, equally rich: a merge that preferred its own side on a tie
+    // would hand each device a "new" version forever once merges get fresh clocks.
+    const a = newDevice();
+    const b = newDevice();
+    switchTo(a);
+    await syncedHere(song('x', T0, [take('first')]));
+    switchTo(b);
+    await pullChangedOriginalsShards('token');
+    await editLocally(song('x', T1, [withNotes(take('first'), 'b notes'), take('b-take')]));
+    switchTo(a);
+    await syncedHere(song('x', T2, [withNotes(take('first'), 'a notes'), take('a-take')]));
+
+    for (let round = 0; round < 3; round += 1) {
+      await sync(b);
+      await sync(a);
+    }
+    const settled = files().get(MANIFEST)!.version;
+    await sync(b);
+    await sync(a);
+
+    expect(files().get(MANIFEST)!.version).toBe(settled);
+    expect(await takeIdsOn(a, 'x')).toEqual(['a-take', 'b-take', 'first']);
+    expect(await takeIdsOn(b, 'x')).toEqual(['a-take', 'b-take', 'first']);
+    switchTo(a);
+    expect(state.dirty.rows).toEqual([]);
+  });
+});
+
+describe('Originals push: a shard write only over the shard version checked', () => {
+  beforeEach(() => {
+    onDevice = null;
+  });
+
+  it('a shard another device writes after the check is merged, not overwritten', async () => {
+    await syncedHere(song('x', T0, [take('first')]));
+    await editLocally(song('x', T1, [take('first'), take('mine')]));
+    const shardId = manifest().originals.x!.fileId;
+    // Another device's push lands its shard between this push's check and its shard write;
+    // its manifest write has not landed yet.
+    state.beforePatch = {
+      fileId: shardId,
+      run: () => putFile(shardId, JSON.stringify(song('x', T2, [take('first'), take('theirs')]))),
+    };
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['first', 'mine', 'theirs']);
+    const local = (await state.originals.get('x')) as EncoreOriginalSong;
+    expect(local.takes.map((t) => t.id).sort()).toEqual(['first', 'mine', 'theirs']);
+  });
+
+  it('a shard newer than the manifest (another push in flight) is merged before writing', async () => {
+    await syncedHere(song('x', T0, [take('first')]));
+    const shardId = manifest().originals.x!.fileId;
+    // Another device wrote its shard before this push read anything; its manifest is still on
+    // its way, so the manifest names the version this device merged.
+    putFile(shardId, JSON.stringify(song('x', T2, [take('first'), take('theirs')])));
+    await editLocally(song('x', T1, [take('first'), take('mine')]));
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['first', 'mine', 'theirs']);
+  });
+
+  it('its own shard left newer than the manifest is not merged back over a later removal', async () => {
+    await syncedHere(song('x', T0, [take('first')]));
+    await editLocally(song('x', T1, [take('first'), take('removed-later')]));
+    // This push writes its shard, then its manifest write fails.
+    state.beforePatch = {
+      fileId: MANIFEST,
+      run: () => {
+        throw new Error('network dropped');
+      },
+    };
+    await expect(pushOriginalsDirtyShards('token')).rejects.toThrow('network dropped');
+    // The user then removes the take. Merging the shard back would restore it.
+    await editLocally(song('x', T2, [take('first')]));
+
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')!.takes.map((t) => t.id)).toEqual(['first']);
+    const local = (await state.originals.get('x')) as EncoreOriginalSong;
+    expect(local.takes.map((t) => t.id)).toEqual(['first']);
+  });
+
+  it('its own shard left newer than the manifest by a failed push does not block the next', async () => {
+    await syncedHere(song('x', T0, [take('first')]));
+    const shardId = manifest().originals.x!.fileId;
+    const mine = song('x', T1, [take('first'), take('mine')]);
+    await editLocally(mine);
+    // The last push wrote this shard, then failed before the manifest.
+    putFile(shardId, JSON.stringify(mine));
+
+    await pushOriginalsDirtyShards('token');
+    await editLocally(song('x', T2, [take('first'), take('mine'), take('more')]));
+    await pushOriginalsDirtyShards('token');
+
+    expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['first', 'mine', 'more']);
+    expect(state.dirty.rows).toEqual([]);
+  });
+});

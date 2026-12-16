@@ -93,16 +93,26 @@ function takeRichness(take: OriginalAudioTake): number {
   return n;
 }
 
-function mergeTakePair(a: OriginalAudioTake, b: OriginalAudioTake): OriginalAudioTake {
+/**
+ * Ties go to the copy with the newer song clock, never to "whichever is local". A merge Drive must
+ * re-read gets a fresh clock, so a tie that favoured the local side would make each device's merge
+ * differ from the other's, and the two would hand the song back and forth forever.
+ */
+function mergeTakePair(a: OriginalAudioTake, b: OriginalAudioTake, preferAWhenTie: boolean): OriginalAudioTake {
   const aRich = takeRichness(a);
   const bRich = takeRichness(b);
   if (aRich > 0 && bRich === 0) return a;
   if (bRich > 0 && aRich === 0) return b;
   if (aRich !== bRich) return aRich > bRich ? a : b;
-  return a.timestamp >= b.timestamp ? a : b;
+  if (a.timestamp !== b.timestamp) return a.timestamp > b.timestamp ? a : b;
+  return preferAWhenTie ? a : b;
 }
 
-function mergeTakes(local: OriginalAudioTake[], remote: OriginalAudioTake[]): OriginalAudioTake[] {
+function mergeTakes(
+  local: OriginalAudioTake[],
+  remote: OriginalAudioTake[],
+  preferLocalWhenTie: boolean,
+): OriginalAudioTake[] {
   const byId = new Map<string, OriginalAudioTake>();
   const order: string[] = [];
   const consider = (take: OriginalAudioTake) => {
@@ -111,7 +121,7 @@ function mergeTakes(local: OriginalAudioTake[], remote: OriginalAudioTake[]): Or
       byId.set(take.id, take);
       order.push(take.id);
     } else {
-      byId.set(take.id, mergeTakePair(prev, take));
+      byId.set(take.id, mergeTakePair(prev, take, preferLocalWhenTie));
     }
   };
   for (const t of local) consider(t);
@@ -128,16 +138,22 @@ function resourceRichness(r: EncoreMiscResource): number {
   return n;
 }
 
-function mergeResourcePair(a: EncoreMiscResource, b: EncoreMiscResource): EncoreMiscResource {
+function mergeResourcePair(
+  a: EncoreMiscResource,
+  b: EncoreMiscResource,
+  preferAWhenTie: boolean,
+): EncoreMiscResource {
   const aRich = resourceRichness(a);
   const bRich = resourceRichness(b);
   if (aRich !== bRich) return aRich > bRich ? a : b;
-  return a.createdAt >= b.createdAt ? a : b;
+  if (a.createdAt !== b.createdAt) return a.createdAt > b.createdAt ? a : b;
+  return preferAWhenTie ? a : b;
 }
 
 function mergeResources(
   local: EncoreMiscResource[] | undefined,
   remote: EncoreMiscResource[] | undefined,
+  preferLocalWhenTie: boolean,
 ): EncoreMiscResource[] | undefined {
   if (!local?.length && !remote?.length) return undefined;
   const byId = new Map<string, EncoreMiscResource>();
@@ -148,7 +164,7 @@ function mergeResources(
       byId.set(row.id, row);
       order.push(row.id);
     } else {
-      byId.set(row.id, mergeResourcePair(prev, row));
+      byId.set(row.id, mergeResourcePair(prev, row, preferLocalWhenTie));
     }
   };
   for (const r of local ?? []) consider(r);
@@ -178,11 +194,13 @@ function mergeStageCompletion(
 function mergeHistory(
   local: OriginalSongSnapshot[],
   remote: OriginalSongSnapshot[],
+  preferLocalWhenTie: boolean,
 ): OriginalSongSnapshot[] {
   const byTs = new Map<number, OriginalSongSnapshot>();
-  for (const snap of [...local, ...remote]) {
+  // The preferred side goes last, so it wins a tie.
+  for (const snap of preferLocalWhenTie ? [...remote, ...local] : [...local, ...remote]) {
     const prev = byTs.get(snap.timestamp);
-    if (!prev || (snap.lyricsAndChords?.length ?? 0) > (prev.lyricsAndChords?.length ?? 0)) {
+    if (!prev || (snap.lyricsAndChords?.length ?? 0) >= (prev.lyricsAndChords?.length ?? 0)) {
       byTs.set(snap.timestamp, snap);
     }
   }
@@ -215,11 +233,11 @@ export function mergeOriginalSongPreservingContent(
   const lyricsAndChords = pickFilledText(local.lyricsAndChords, remote.lyricsAndChords, preferLocal);
   const brainstormHtml = pickFilledText(local.brainstormHtml, remote.brainstormHtml, preferLocal) || undefined;
 
-  const takes = mergeTakes(local.takes ?? [], remote.takes ?? []);
-  const brainstormResources = mergeResources(local.brainstormResources, remote.brainstormResources);
-  const songReferences = mergeResources(local.songReferences, remote.songReferences);
+  const takes = mergeTakes(local.takes ?? [], remote.takes ?? [], preferLocal);
+  const brainstormResources = mergeResources(local.brainstormResources, remote.brainstormResources, preferLocal);
+  const songReferences = mergeResources(local.songReferences, remote.songReferences, preferLocal);
   const stageCompletion = mergeStageCompletion(local.stageCompletion, remote.stageCompletion);
-  const history = mergeHistory(local.history ?? [], remote.history ?? []);
+  const history = mergeHistory(local.history ?? [], remote.history ?? [], preferLocal);
   const sectionProgressionOverrides = mergeProgressionOverrides(
     local.sectionProgressionOverrides,
     remote.sectionProgressionOverrides,
@@ -257,6 +275,50 @@ export function mergeOriginalSongPreservingContent(
   else delete merged.sectionPlaybackOverrides;
 
   return merged;
+}
+
+/**
+ * JSON with sorted keys, `id`-keyed lists sorted by id, and empty lists and objects dropped: merge
+ * order is not content, and the merge drops the empty fields `normalizeEncoreOriginalSong` adds.
+ */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (key, v: unknown) => {
+    const isEmpty =
+      (Array.isArray(v) && v.length === 0) ||
+      (v !== null && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
+    if (key !== '' && isEmpty) return undefined;
+    if (Array.isArray(v)) {
+      const withIds = v.every((x) => typeof (x as { id?: unknown } | null)?.id === 'string');
+      return withIds && v.length > 1
+        ? [...v].sort((x, y) => ((x as { id: string }).id < (y as { id: string }).id ? -1 : 1))
+        : v;
+    }
+    if (v && typeof v === 'object') {
+      return Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : 1)));
+    }
+    return v;
+  });
+}
+
+/** True when the two copies hold the same song, whatever their clocks or list order. */
+export function originalSongContentEquals(a: EncoreOriginalSong, b: EncoreOriginalSong): boolean {
+  return canonicalJson({ ...a, updatedAt: '' }) === canonicalJson({ ...b, updatedAt: '' });
+}
+
+/**
+ * A clock after every one given. A merge that adds to Drive's copy needs one: kept at the newer
+ * clock, it reads as unchanged to the device that saved that clock, which skips the shard and
+ * later writes over the merge. One millisecond later, not "now", so an edit made before a delete
+ * on another device still loses to that delete.
+ */
+export function originalsClockAfter(...clocks: string[]): string {
+  const latest = clocks.reduce((max, c) => (c > max ? c : max), '');
+  const ms = Date.parse(latest);
+  if (!Number.isFinite(ms)) return new Date().toISOString();
+  const next = new Date(ms + 1).toISOString();
+  // Clocks compare as strings. One written without milliseconds sorts after `.001Z` in the same
+  // second, so step to the next second when the millisecond step does not sort later.
+  return next > latest ? next : new Date(Math.floor(ms / 1000) * 1000 + 1000).toISOString();
 }
 
 /** Union-merge original song lists by id using {@link mergeOriginalSongPreservingContent}. */
