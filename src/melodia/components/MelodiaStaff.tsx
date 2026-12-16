@@ -14,6 +14,7 @@ import { durationToBeats } from '../../shared/music/scoreTypes';
 import { pickMelodyPart } from '../../shared/music/melodiaPipeline/partUtils';
 import { ensureVexFlowFontsLoaded } from '../../shared/vexflow/vexFlowFontExport';
 import { midiToSolfege } from './MelodiaStaff.utils';
+import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
 const VEX_DURATIONS: Record<NoteDuration, string> = {
   whole: 'w',
@@ -91,7 +92,7 @@ function drawStaff(
 ): DrawResult {
   container.innerHTML = '';
   const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(width, height);
+  resizeVexFlowRenderer(renderer, container, width, height);
   const ctx = renderer.getContext();
   const part = pickMelodyPart(score);
   const first = part.measures[0]?.notes ?? [];

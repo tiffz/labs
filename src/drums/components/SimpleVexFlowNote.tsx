@@ -10,6 +10,7 @@ import {
   isAsymmetricTimeSignature,
   isCompoundTimeSignature,
 } from '../utils/timeSignatureUtils';
+import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
 interface SimpleVexFlowNoteProps {
   pattern: string;
@@ -48,7 +49,7 @@ const SimpleVexFlowNote: React.FC<SimpleVexFlowNoteProps> = ({
       
       // Create renderer at larger size
       const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-      renderer.resize(renderWidth, renderHeight);
+      resizeVexFlowRenderer(renderer, containerRef.current, renderWidth, renderHeight);
       const context = renderer.getContext();
 
       // Simple stave - adjust width based on number of notes for better centering

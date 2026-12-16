@@ -5,11 +5,10 @@
 
 import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { Renderer, Stave, StaveNote, Voice, Formatter, StaveConnector, BarlineType, Dot } from 'vexflow';
-import type { ChordProgressionState } from '../types';
+import type { ChordProgressionState, Key } from '../types';
 import { progressionToChordsInSongKey, harmonicModeFromSongKey, songKeyToTonic } from '../../shared/music/chordTheory';
 import type { Chord } from '../../shared/music/chordTypes';
 import { transposeMusicKey } from '../../shared/music/musicInputConstants';
-import type { Key } from '../types';
 import { generateVoicing } from '../../shared/music/chordVoicing';
 import { generateStyledChordNotes } from '../utils/chordStyling';
 import { getKeySignature } from '../utils/keySignature';
@@ -26,6 +25,7 @@ import {
   removeOrphanBeamedFlags,
   suppressBeamedNoteFlags,
 } from '../utils/chordNotationBeams';
+import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
 interface ChordScoreRendererProps {
   state: ChordProgressionState;
@@ -288,7 +288,7 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
       const totalHeight = (lineHeight * numLines) + (lineSpacing * (numLines - 1)) + 40;
       
       const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-      renderer.resize(containerWidth, totalHeight);
+      resizeVexFlowRenderer(renderer, containerRef.current, containerWidth, totalHeight);
       const context = renderer.getContext();
       
       context.scale(finalScale, finalScale);

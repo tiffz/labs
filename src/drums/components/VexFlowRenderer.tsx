@@ -38,6 +38,7 @@ import {
   metronomeDotRadiusPx,
 } from '../../shared/audio/metronome/metronomeVisualDots';
 import type { SubdivisionLevel } from '../../shared/audio/metronome/types';
+import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
 export type { NoteSelectionState } from './VexFlowRendererTypes';
 
@@ -694,7 +695,7 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
 
       // Create SVG renderer
       const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-      renderer.resize(totalWidth, totalHeight);
+      resizeVexFlowRenderer(renderer, containerRef.current, totalWidth, totalHeight);
       const context = renderer.getContext();
 
       // Store references to all StaveNotes for later symbol drawing and highlighting
