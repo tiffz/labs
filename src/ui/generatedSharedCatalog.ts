@@ -21766,6 +21766,277 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-media-convert-convertmediatoaudio-ts-convertmediatoaudio",
+    "name": "convertMediaToAudio",
+    "path": "src/shared/media/convert/convertMediaToAudio.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Extract the audio of any decodable audio/video file and encode it as `format`.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-convertmediatoaudio-ts-encodeaudiobufferas",
+    "name": "encodeAudioBufferAs",
+    "path": "src/shared/media/convert/convertMediaToAudio.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Encode an already-decoded buffer. Exported for callers that render audio themselves.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-convertmediatoaudio-ts-labs-convert-sample-rate",
+    "name": "LABS_CONVERT_SAMPLE_RATE",
+    "path": "src/shared/media/convert/convertMediaToAudio.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "44.1 kHz is the rate every audio tool accepts; the decoder resamples to it.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-convertmediatoaudio-ts-labsmediaconverterror",
+    "name": "LabsMediaConvertError",
+    "path": "src/shared/media/convert/convertMediaToAudio.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "44.1 kHz is the rate every audio tool accepts; the decoder resamples to it.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-conversiontarget",
+    "name": "conversionTarget",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`original` is the file's own bytes; every other id is a conversion target.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-fileextension",
+    "name": "fileExtension",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Lower-case extension without the dot, or `undefined` when the name has none.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-labsaudioconversionformat",
+    "name": "LabsAudioConversionFormat",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`original` is the file's own bytes; every other id is a conversion target.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-labsdownloadformat",
+    "name": "LabsDownloadFormat",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`original` is the file's own bytes; every other id is a conversion target.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-labsdownloadformatoption",
+    "name": "LabsDownloadFormatOption",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`original` is the file's own bytes; every other id is a conversion target.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-labsdownloadformatoptions",
+    "name": "labsDownloadFormatOptions",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The choices to show for a download. Returns `[]` when the file is not audio or video: the caller then downloads the original in one click, with no menu.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-labsdownloadsource",
+    "name": "LabsDownloadSource",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`original` is the file's own bytes; every other id is a conversion target.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-mediakindof",
+    "name": "mediaKindOf",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`audio` / `video` when the source is media we can decode, `undefined` when it is not.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-originalextension",
+    "name": "originalExtension",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Extension of the original file, from its name first, then its MIME type.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mediadownloadformats-ts-replacefileextension",
+    "name": "replaceFileExtension",
+    "path": "src/shared/media/convert/mediaDownloadFormats.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`Take 3.mov` + `mp3` → `Take 3.mp3`; a name without a media extension just gains one, so `Demo v2.1` becomes `Demo v2.1.mp3`, not `Demo v2.mp3`.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mp3encode-worker-ts-mp3encoderequest",
+    "name": "Mp3EncodeRequest",
+    "path": "src/shared/media/convert/mp3Encode.worker.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Off-main-thread MP3 encoding. lamejs runs at roughly 30-50x real time, so a 5-minute take would freeze the page (and its spinner) for several seconds on the main thread.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-mp3encode-worker-ts-mp3encoderesponse",
+    "name": "Mp3EncodeResponse",
+    "path": "src/shared/media/convert/mp3Encode.worker.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Off-main-thread MP3 encoding. lamejs runs at roughly 30-50x real time, so a 5-minute take would freeze the page (and its spinner) for several seconds on the main thread.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-uselabsdownloadformatmenu-tsx-labsdownloadformatmenu",
+    "name": "LabsDownloadFormatMenu",
+    "path": "src/shared/media/convert/useLabsDownloadFormatMenu.tsx",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api",
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-uselabsdownloadformatmenu-tsx-uselabsdownloadformatmenu",
+    "name": "useLabsDownloadFormatMenu",
+    "path": "src/shared/media/convert/useLabsDownloadFormatMenu.tsx",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "One download button, any number of formats. Audio and video files get a menu (original, MP3, WAV); everything else keeps its one-click download. The menu stays open while a conversion runs, so the spinner and any error appear next to the choice that caused them. Formats come from `labsDownloadFormatOptions`; the caller's `onDownload` does the fetching and calls `convertMediaToAudio` for anything but `original`.",
+    "tags": [
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-media-convert-uselabsdownloadformatmenu-tsx-uselabsdownloadformatmenuoptions",
+    "name": "UseLabsDownloadFormatMenuOptions",
+    "path": "src/shared/media/convert/useLabsDownloadFormatMenu.tsx",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api",
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
     "id": "src-shared-media-index-ts-classifywikimedialicense",
     "name": "classifyWikimediaLicense",
     "path": "src/shared/media/index.ts",
@@ -25958,6 +26229,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-mp3encoder-ts-encodemp3frompcm",
+    "name": "encodeMp3FromPcm",
+    "path": "src/shared/music/mp3Encoder.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Encode 1 or 2 channels of float PCM as MP3. Throws on empty input or more than 2 channels: downmix first (see `downmixToStereo`), because lamejs silently writes garbage past stereo.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {

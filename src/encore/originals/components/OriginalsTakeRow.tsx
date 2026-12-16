@@ -18,6 +18,8 @@ import { encoreExternalToolLinkProps } from '../../theme/encoreUiTokens';
 import { originalTakeDisplayName } from '../originalsTakeDisplay';
 import type { TakeStorageStatus } from '../hooks/useOriginalsTakes';
 import type { OriginalAudioTake } from '../types';
+import type { EncoreDownloadProps } from '../../drive/encoreResourceDownload';
+import { useEncoreDownloadMenu } from '../../hooks/useEncoreDownloadMenu';
 
 const STORAGE_STATUS_COPY: Record<TakeStorageStatus, string> = {
   drive: 'Backed up',
@@ -44,9 +46,8 @@ export type OriginalsTakeRowProps = {
   onRemove?: () => void;
   onRename?: (label: string) => void;
   onNotesChange?: (notes: string) => void;
-  onDownload?: () => void | Promise<void>;
-  downloadDisabled?: boolean;
-  downloadDisabledReason?: string;
+  /** Audio and video takes open a format menu (original, MP3, WAV). */
+  download?: EncoreDownloadProps | null;
 };
 
 /**
@@ -73,9 +74,7 @@ export function OriginalsTakeRow(props: OriginalsTakeRowProps): ReactElement {
     onRemove,
     onRename,
     onNotesChange,
-    onDownload,
-    downloadDisabled = false,
-    downloadDisabledReason,
+    download,
   } = props;
 
   const displayName = originalTakeDisplayName(take.label);
@@ -84,7 +83,7 @@ export function OriginalsTakeRow(props: OriginalsTakeRowProps): ReactElement {
   const [titleEditing, setTitleEditing] = useState(false);
   const [notesDraft, setNotesDraft] = useState(notes);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const downloadMenu = useEncoreDownloadMenu(download);
   const notesFieldRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -122,15 +121,6 @@ export function OriginalsTakeRow(props: OriginalsTakeRowProps): ReactElement {
     if (onNotesChange && notesDraft.trim() !== notes) onNotesChange(notesDraft);
   };
 
-  const handleDownload = async () => {
-    if (!onDownload || downloading || downloadDisabled) return;
-    setDownloading(true);
-    try {
-      await onDownload();
-    } finally {
-      setDownloading(false);
-    }
-  };
 
   const playTooltip = isPlaying ? 'Pause' : playable ? 'Play take' : 'Choose the file to play it here';
   const canEditNotes = !readOnly && Boolean(onNotesChange);
@@ -260,16 +250,15 @@ export function OriginalsTakeRow(props: OriginalsTakeRowProps): ReactElement {
               </IconButton>
             </Tooltip>
           ) : null}
-          {onDownload ? (
-            <Tooltip title={downloadDisabled ? (downloadDisabledReason ?? 'Download') : 'Download'}>
+          {download ? (
+            <Tooltip title={download.disabled ? (download.disabledReason ?? 'Download') : 'Download'}>
               <span>
                 <IconButton
                   aria-label="Download take"
-                  disabled={downloadDisabled || downloading}
-                  onClick={() => void handleDownload()}
+                  {...downloadMenu.triggerProps}
                   sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
                 >
-                  {downloading ? (
+                  {downloadMenu.busy ? (
                     <CircularProgress size={18} color="inherit" />
                   ) : (
                     <FileDownloadOutlinedIcon />
@@ -278,6 +267,7 @@ export function OriginalsTakeRow(props: OriginalsTakeRowProps): ReactElement {
               </span>
             </Tooltip>
           ) : null}
+          {downloadMenu.menu}
           {onRemove ? (
             <Tooltip title="Remove take">
               <IconButton

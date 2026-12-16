@@ -10,10 +10,10 @@ import Typography from '@mui/material/Typography';
 import type { ReactElement } from 'react';
 import { useEncoreAuth } from '../../context/EncoreAuthContext';
 import {
-  encoreResourceDownloadDisabled,
-  encoreResourceDownloadTargetFromTake,
-  triggerEncoreResourceDownload,
+  encoreDownloadTooltip,
+  encoreTakeDownloadProps,
 } from '../../drive/encoreResourceDownload';
+import { useEncoreDownloadMenu } from '../../hooks/useEncoreDownloadMenu';
 import { useOriginalTakePlayable } from '../hooks/useOriginalTakePlayable';
 import { originalsLibraryStageChipSx } from '../originalsLibraryUi';
 import type { EncoreOriginalSong } from '../types';
@@ -110,9 +110,8 @@ export function OriginalsTableTakesCell({ song, listActive }: OriginalsTableTake
   const { googleAccessToken } = useEncoreAuth();
   const { playbackTake } = useOriginalTakePlayable(song, listActive);
   const count = song.takes.length;
-  const downloadGate = playbackTake
-    ? encoreResourceDownloadDisabled({ driveFileId: playbackTake.driveFileId }, googleAccessToken)
-    : { disabled: true, reason: 'No demo take' };
+  const download = playbackTake ? encoreTakeDownloadProps(playbackTake, googleAccessToken) : null;
+  const downloadMenu = useEncoreDownloadMenu(download);
 
   return (
     <Stack
@@ -126,24 +125,24 @@ export function OriginalsTableTakesCell({ song, listActive }: OriginalsTableTake
         {count}
       </Typography>
       {playbackTake ? (
-        <Tooltip title={downloadGate.reason ?? 'Download demo take'}>
+        <Tooltip title={encoreDownloadTooltip(download, 'Download demo take')}>
           <span>
             <IconButton
               size="small"
-              disabled={downloadGate.disabled}
               aria-label="Download demo take"
-              onClick={(e) => {
-                e.stopPropagation();
-                const target = encoreResourceDownloadTargetFromTake(playbackTake);
-                if (target) void triggerEncoreResourceDownload(target, googleAccessToken);
-              }}
+              {...downloadMenu.triggerProps}
               sx={{ p: 0.25, color: 'text.secondary' }}
             >
-              <FileDownloadOutlinedIcon sx={{ fontSize: 18 }} />
+              {downloadMenu.busy ? (
+                <CircularProgress size={14} color="inherit" />
+              ) : (
+                <FileDownloadOutlinedIcon sx={{ fontSize: 18 }} />
+              )}
             </IconButton>
           </span>
         </Tooltip>
       ) : null}
+      {downloadMenu.menu}
     </Stack>
   );
 }

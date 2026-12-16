@@ -142,7 +142,7 @@ export function OriginalsTakesWorkspace({
                 onRename={readOnly ? undefined : (label) => takes.rename(take.id, label)}
                 onNotesChange={readOnly ? undefined : (notes) => takes.setNotes(take.id, notes)}
                 onRemove={readOnly ? undefined : () => takes.remove(take.id)}
-                {...(download ?? {})}
+                download={download}
               />
             );
           })}

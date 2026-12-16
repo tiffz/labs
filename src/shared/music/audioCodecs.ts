@@ -1,17 +1,7 @@
-// @ts-expect-error - lamejs package has no maintained types
-import * as lamejs from 'lamejsfixbug121';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
 import type { ExportFormat } from './exportTypes';
-
-interface LameJsEncoder {
-  encodeBuffer(left: Int16Array, right: Int16Array): Int8Array | undefined;
-  flush(): Int8Array | undefined;
-}
-
-interface LameJsLibrary {
-  Mp3Encoder: new (channels: number, sampleRate: number, kbps: number) => LameJsEncoder;
-}
+import { encodeMp3FromPcm } from './mp3Encoder';
 
 let ffmpegInstance: FFmpeg | null = null;
 let ffmpegLoadPromise: Promise<FFmpeg> | null = null;
@@ -77,62 +67,10 @@ export function audioBufferToWav(buffer: AudioBuffer): Blob {
 export function audioBufferToMp3(buffer: AudioBuffer, bitrate = 160): Promise<Blob> {
   return new Promise((resolve, reject) => {
     try {
-      const sampleRate = buffer.sampleRate;
-      const numberOfChannels = buffer.numberOfChannels;
-      const length = buffer.length;
-      if (length === 0) {
-        reject(new Error('Audio buffer is empty'));
-        return;
-      }
-
-      const leftChannel = buffer.getChannelData(0);
-      const rightChannel = numberOfChannels > 1 ? buffer.getChannelData(1) : leftChannel;
-      const leftSamples = new Int16Array(length);
-      const rightSamples = new Int16Array(length);
-      for (let i = 0; i < length; i += 1) {
-        const left = Math.max(-1, Math.min(1, leftChannel[i]));
-        const right = numberOfChannels > 1
-          ? Math.max(-1, Math.min(1, rightChannel[i]))
-          : left;
-        leftSamples[i] = left < 0 ? left * 0x8000 : left * 0x7fff;
-        rightSamples[i] = right < 0 ? right * 0x8000 : right * 0x7fff;
-      }
-
-      const Mp3Encoder = (lamejs as unknown as LameJsLibrary).Mp3Encoder;
-      if (!Mp3Encoder || typeof Mp3Encoder !== 'function') {
-        reject(new Error('MP3 encoder not available'));
-        return;
-      }
-
-      const encoder = new Mp3Encoder(numberOfChannels, sampleRate, bitrate);
-      const sampleBlockSize = 1152;
-      const encoded: Int8Array[] = [];
-
-      for (let i = 0; i < length; i += sampleBlockSize) {
-        const leftChunk = leftSamples.subarray(i, i + sampleBlockSize);
-        const rightChunk = rightSamples.subarray(i, i + sampleBlockSize);
-        const chunk = encoder.encodeBuffer(leftChunk, rightChunk);
-        if (chunk && chunk.length > 0) {
-          encoded.push(chunk);
-        }
-      }
-      const tail = encoder.flush();
-      if (tail && tail.length > 0) {
-        encoded.push(tail);
-      }
-      if (encoded.length === 0) {
-        reject(new Error('MP3 encoding produced no data'));
-        return;
-      }
-
-      const totalLength = encoded.reduce((sum, part) => sum + part.length, 0);
-      const out = new Uint8Array(totalLength);
-      let offset = 0;
-      encoded.forEach((part) => {
-        out.set(new Uint8Array(part.buffer, part.byteOffset, part.byteLength), offset);
-        offset += part.length;
-      });
-      resolve(new Blob([out], { type: 'audio/mp3' }));
+      const channels = [buffer.getChannelData(0)];
+      if (buffer.numberOfChannels > 1) channels.push(buffer.getChannelData(1));
+      const bytes = encodeMp3FromPcm(channels, buffer.sampleRate, bitrate);
+      resolve(new Blob([new Uint8Array(bytes)], { type: 'audio/mp3' }));
     } catch (error) {
       reject(error);
     }

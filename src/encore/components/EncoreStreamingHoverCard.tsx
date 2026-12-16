@@ -16,6 +16,8 @@ import { LABS_POPOVER_CHROME_SX } from '../../shared/components/anchoredPopoverC
 import { GoogleDriveBrandIcon } from './EncoreBrandIcon';
 import { encoreExternalToolLinkProps } from '../theme/encoreUiTokens';
 import { useSuppressEncoreHoverCardWhileDragging } from './useSuppressEncoreHoverCardWhileDragging';
+import type { EncoreDownloadProps } from '../drive/encoreResourceDownload';
+import { useEncoreDownloadMenu } from '../hooks/useEncoreDownloadMenu';
 import { ensureSpotifyAccessToken } from '../spotify/pkce';
 import { fetchSpotifyTrack } from '../spotify/spotifyApi';
 import type { EncoreMediaSource } from '../types';
@@ -551,10 +553,8 @@ export type EncoreStaticResourceHoverCardProps = {
   isPlaying?: boolean;
   playDisabled?: boolean;
   playDisabledReason?: string;
-  /** When set, shows a low-key download control for attached files. */
-  onDownload?: () => void | Promise<void>;
-  downloadDisabled?: boolean;
-  downloadDisabledReason?: string;
+  /** When set, shows a low-key download control; audio and video get a format menu. */
+  download?: EncoreDownloadProps;
   /** When set (resource is stored in Drive), shows an "Open in Drive" link. */
   driveOpenUrl?: string;
   isPrimary?: boolean;
@@ -579,9 +579,7 @@ export function EncoreStaticResourceHoverCard(props: EncoreStaticResourceHoverCa
     isPlaying = false,
     playDisabled = false,
     playDisabledReason,
-    onDownload,
-    downloadDisabled = false,
-    downloadDisabledReason,
+    download,
     driveOpenUrl,
     isPrimary = false,
     onMakePrimary,
@@ -589,7 +587,7 @@ export function EncoreStaticResourceHoverCard(props: EncoreStaticResourceHoverCa
     primaryPromoteLabel = 'Make preferred',
   } = props;
   const [open, setOpen] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const downloadMenu = useEncoreDownloadMenu(download);
   const heading = title.trim() || 'Attachment';
   const resourceEdits = useDeferredHoverCardEdits({
     nickname: editNickname,
@@ -600,16 +598,6 @@ export function EncoreStaticResourceHoverCard(props: EncoreStaticResourceHoverCa
 
   const handleClose = useHoverCardCloseHandler(resourceEdits.editingRef, resourceEdits.commitAll, setOpen);
   const hoverCardOpen = useSuppressEncoreHoverCardWhileDragging(open, setOpen);
-
-  const handleDownload = async () => {
-    if (!onDownload || downloading || downloadDisabled) return;
-    setDownloading(true);
-    try {
-      await onDownload();
-    } finally {
-      setDownloading(false);
-    }
-  };
 
   const tooltipContent = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0, minWidth: 0 }}>
@@ -630,7 +618,7 @@ export function EncoreStaticResourceHoverCard(props: EncoreStaticResourceHoverCa
           </Typography>
         ) : null}
       </Box>
-      {onPlay || onDownload || driveOpenUrl ? (
+      {onPlay || download || driveOpenUrl ? (
         <Box sx={{ mt: 1, display: 'flex', gap: 0.5, alignItems: 'center' }}>
           {onPlay ? (
             <Button
@@ -660,20 +648,19 @@ export function EncoreStaticResourceHoverCard(props: EncoreStaticResourceHoverCa
               </Button>
             </Tooltip>
           ) : null}
-          {onDownload ? (
-            <Tooltip title={downloadDisabled ? downloadDisabledReason : 'Download file'}>
+          {download ? (
+            <Tooltip title={download.disabled ? download.disabledReason : 'Download file'}>
               <span>
                 <IconButton
                   size="small"
                   aria-label="Download file"
-                  disabled={downloadDisabled || downloading}
-                  onClick={() => void handleDownload()}
+                  {...downloadMenu.triggerProps}
                   sx={{
                     color: 'text.secondary',
                     '&:hover': { color: 'text.primary', bgcolor: 'action.hover' },
                   }}
                 >
-                  {downloading ? (
+                  {downloadMenu.busy ? (
                     <CircularProgress size={16} color="inherit" />
                   ) : (
                     <FileDownloadOutlinedIcon fontSize="small" />
@@ -682,6 +669,7 @@ export function EncoreStaticResourceHoverCard(props: EncoreStaticResourceHoverCa
               </span>
             </Tooltip>
           ) : null}
+          {downloadMenu.menu}
         </Box>
       ) : null}
       {onMakePrimary || isPrimary ? (
@@ -709,7 +697,7 @@ export function EncoreStaticResourceHoverCard(props: EncoreStaticResourceHoverCa
       enterDelay={280}
       enterNextDelay={120}
       leaveDelay={resourceEdits.popperPinned ? 900 : 220}
-      open={hoverCardOpen.open}
+      open={hoverCardOpen.open || downloadMenu.open}
       onOpen={() => setOpen(true)}
       onClose={handleClose}
       disableFocusListener
