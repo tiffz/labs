@@ -1,0 +1,85 @@
+name: Deploy stale main
+
+# A Dependabot merge starts no workflow on main (it is a GITHUB_TOKEN push), so it never runs CI/CD
+# and never deploys: wrangler's bump (#362) sat undeployed. Every hour this compares main's head with
+# what Pages serves and, if nothing has tried to deploy head, dispatches CI/CD on main. The dispatched
+# run is the full gate and deploys only when green. Rules: scripts/staleMainDeploy.mjs, tested in
+# src/shared/staleMainDeploy.test.ts.
+#
+# A dispatched run that ends red files one `stale-main-deploy` issue (docs/CI_CHECK_VALUE.md § The
+# solo rule) and is never retried for that sha. The issue closes once head is live.
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  actions: write
+  deployments: read
+  issues: write
+
+concurrency:
+  group: deploy-stale-main
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: scripts
+
+      - name: Decide
+        id: decide
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          # Newest Pages deployment whose latest status is success. Empty when none is found, which
+          # the script reads as "not deployed".
+          deployed=""
+          for row in $(gh api "repos/$GH_REPO/deployments?environment=github-pages&per_page=10" --jq '.[] | "\(.id):\(.sha)"'); do
+            state=$(gh api "repos/$GH_REPO/deployments/${row%%:*}/statuses?per_page=1" --jq '.[0].state // ""')
+            if [ "$state" = "success" ]; then deployed="${row#*:}"; break; fi
+          done
+          runs=$(gh run list --workflow ci.yml --commit "$head" --limit 20 --json event,status,conclusion)
+          echo "head=$head deployed=${deployed:-none}"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          HEAD_SHA="$head" DEPLOYED_SHA="$deployed" RUNS_JSON="$runs" node scripts/staleMainDeploy.mjs
+
+      - name: Start CI/CD on main
+        if: steps.decide.outputs.decision == 'dispatch'
+        run: gh workflow run ci.yml --ref main
+
+      - name: Close the issue once head is live
+        if: steps.decide.outputs.decision == 'deployed'
+        run: |
+          for n in $(gh issue list --label stale-main-deploy --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "main at ${{ steps.decide.outputs.head }} is live."
+          done
+
+      - name: Write a failed deploy down
+        if: steps.decide.outputs.decision == 'failed'
+        env:
+          HEAD: ${{ steps.decide.outputs.head }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/ci.yml?query=event%3Aworkflow_dispatch
+        run: |
+          set -euo pipefail
+          gh label create stale-main-deploy --color B60205 --description "main's head did not deploy" 2>/dev/null || true
+          body="main at \`$HEAD\` merged without a deploy (a Dependabot merge starts no CI), and the CI/CD run this job started for it did not deploy. It will not be retried for this commit; the next merge to main deploys over it. Runs: $RUN_URL"
+          open=$(gh issue list --label stale-main-deploy --state open --json number --jq '.[0].number // ""')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --label stale-main-deploy --title "main did not deploy" --body "$body"
+          fi
+          echo "::error::main at $HEAD did not deploy. See the stale-main-deploy issue."
+          exit 1

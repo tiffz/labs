@@ -36,6 +36,9 @@ on:
       - 'workers/**'
       - 'CNAME'
       - 'LICENSE'
+  # Started by deploy-stale-main.yml when main's head never deployed (a Dependabot merge starts no
+  # workflow). No base ref, so every scope step runs the full gate.
+  workflow_dispatch: {}
   pull_request:
     branches: [ main, master ]
     paths:
@@ -535,7 +538,7 @@ jobs:
     # so it is deliberately NOT here. Guarded by scripts/check-ci-gating.mjs.
     needs: [checks, vitest, e2e, build]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     concurrency:
       group: pages-deploy-${{ github.ref }}
       cancel-in-progress: true

@@ -37,11 +37,11 @@ concurrency:
 
 jobs:
   live-site:
-    # After CI/CD, only for a push to main that ran: a pull request run deploys nothing, and a
+    # After CI/CD, only for a push to main (or a deploy-stale-main.yml dispatch) that ran: a pull request run deploys nothing, and a
     # cancelled one was superseded by a newer push that will trigger its own check.
     if: >-
       github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled')
+      (contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion != 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
