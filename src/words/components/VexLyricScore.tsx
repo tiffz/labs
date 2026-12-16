@@ -26,6 +26,7 @@ import {
 import { unionMetronomeGlyphBoundsVexFlow } from '../../shared/notation/scoreDisplayHelpers';
 import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicFontReady';
 import type { SubdivisionLevel } from '../../shared/audio/metronome/types';
+import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
 interface VexLyricScoreProps {
   rhythm: ParsedRhythm;
@@ -309,7 +310,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
     const totalWidth = Math.max(320, leftPad + maxLineWidth + rightPad);
     const totalHeight = Math.max(180, topPad + lines.length * lineGap + 28);
     const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-    renderer.resize(totalWidth, totalHeight);
+    resizeVexFlowRenderer(renderer, containerRef.current, totalWidth, totalHeight);
     const context = renderer.getContext();
     const svg = containerRef.current.querySelector('svg');
     if (!svg) return;

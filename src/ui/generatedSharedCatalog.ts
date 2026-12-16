@@ -37370,6 +37370,23 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-vexflow-resizevexflowrenderer-ts-resizevexflowrenderer",
+    "name": "resizeVexFlowRenderer",
+    "path": "src/shared/vexflow/resizeVexFlowRenderer.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Size a VexFlow SVG drawing without pinning the element that holds it. `SVGContext.resize` also writes `width` onto the container element and onto the `<svg>`'s inline style. Up to VexFlow 5.0 it wrote them without a unit (`\"634\"`), which the browser drops, so only the `width`/`height` attributes took effect. VexFlow 5.11 writes `\"634px\"`, which sticks: a container styled `width: 100%` gets pinned to the drawing's width, and a surface that lays out from `container.clientWidth` reads its own last drawing back and shrinks on every redraw. Words lost 50px of score width and wrapped a measure that fit. This restores the inline sizes the call overwrote, which is what every surface was written against. Callers that want a sized container set it themselves, after this call.",
+    "tags": [],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-vexflow-vexflowannotation-ts-createvexflowannotation",
     "name": "createVexFlowAnnotation",
     "path": "src/shared/vexflow/vexFlowAnnotation.ts",

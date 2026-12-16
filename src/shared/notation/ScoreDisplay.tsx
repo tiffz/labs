@@ -36,6 +36,7 @@ import {
   unionNoteheadBoundsVexFlow,
 } from './scoreDisplayHelpers';
 import { useVexFlowMusicFontReady } from './useVexFlowMusicFontReady';
+import { resizeVexFlowRenderer } from '../vexflow/resizeVexFlowRenderer';
 
 export interface GhostNote {
   midi: number;
@@ -343,7 +344,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
 
       // Use context.scale for crisp SVG instead of CSS transform
       const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-      renderer.resize(rawContainerWidth, totalHeight * zoomLevel);
+      resizeVexFlowRenderer(renderer, containerRef.current, rawContainerWidth, totalHeight * zoomLevel);
       const context = renderer.getContext();
       context.scale(zoomLevel, zoomLevel);
       containerRef.current.style.height = `${totalHeight * zoomLevel + 60}px`;
