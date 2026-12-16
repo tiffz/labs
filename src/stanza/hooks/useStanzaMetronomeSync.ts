@@ -22,7 +22,7 @@ export interface UseStanzaMetronomeSyncOptions {
   /** Playback speed of the media; clicks are spaced on the audio clock by `1 / rate`. */
   getPlaybackRate?: () => number;
   /** Media time at which a loop wraps back, or null when not looping. */
-  getLoopEnd?: () => number | null;
+  getLoopEnd?: (mediaTime: number) => number | null;
   isPlaying: boolean;
   audioEnabled: boolean;
   /** Linear 0–1 multiplier — maps to platform metronome masterVolume. */

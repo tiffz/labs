@@ -1141,8 +1141,9 @@ export default function StanzaWorkspace() {
   skippedBySegmentIdRef.current = selected?.skippedBySegmentId;
   /** Where a loop wraps, for the metronome and drums: a hit there belongs to the next pass. */
   const readAccompanimentLoopEnd = useCallback(
-    () =>
+    (transportTime: number) =>
       resolveStanzaAccompanimentLoopEnd({
+        transportTime,
         loopMode: loopModeRef.current,
         duration: durationRef.current,
         selectionSpan: effectiveSelectionSpanRef.current,

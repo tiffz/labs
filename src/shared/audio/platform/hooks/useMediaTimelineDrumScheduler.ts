@@ -30,7 +30,7 @@ export type MediaTimelineDrumSchedulerOptions = {
    * at or past it belongs to the next pass: it would sound beside that pass's beat 1, which is
    * queued after the wrap lands. Omitted means no loop.
    */
-  getLoopEnd?: () => number | null;
+  getLoopEnd?: (mediaTime: number) => number | null;
 };
 
 /** Playback speed, or 1 when the host cannot say. */
@@ -196,7 +196,8 @@ export function createMediaTimelineDrumScheduler(
           update.owedFrom === undefined
             ? currentBeat - reachBack
             : Math.max(
-                currentBeat - MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC / period,
+                currentBeat -
+                  (MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC * rate) / period,
                 Math.min(
                   currentBeat - reachBack,
                   (update.owedFrom - opts.anchorMediaTime) / period -
@@ -219,7 +220,7 @@ export function createMediaTimelineDrumScheduler(
       // `now` and fires on the same sample — a loud blast plus hundreds of tracked sources.
       const lateBudget =
         update.kind === 'drifted' && update.owedFrom !== undefined
-          ? MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC / period
+          ? (MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC * rate) / period
           : reachBack;
       if (
         scheduledUpToBeat !== null &&
@@ -230,7 +231,7 @@ export function createMediaTimelineDrumScheduler(
 
       const startBeat = scheduledUpToBeat ?? currentBeat - reachBack;
       // Windows are half-open, so a beat exactly on the loop end is left to the next pass.
-      const loopEnd = opts.getLoopEnd?.() ?? null;
+      const loopEnd = opts.getLoopEnd?.(mediaTime) ?? null;
       const loopEndBeat =
         loopEnd != null && Number.isFinite(loopEnd)
           ? (loopEnd - opts.anchorMediaTime) / period

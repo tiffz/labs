@@ -171,7 +171,12 @@ export class MediaClockTiming {
       }
       // Still frozen. Once the guess has passed, beat 1 has sounded by it: pushing the guess later
       // would owe it again, and it played twice (measured, after a frame gap).
-      if (next.audioTime >= ref.audioTime) return { kind: 'steady' };
+      // A speed change still re-times what follows the guess, from the guess.
+      if (next.audioTime >= ref.audioTime) {
+        if (next.rate === ref.rate) return { kind: 'steady' };
+        this.ref = { ...ref, rate: next.rate };
+        return { kind: 'drifted', soundedUpTo: predicted };
+      }
       // The music cannot resume before about the next frame.
       const guess = Math.max(
         landing.audioTime + MEDIA_CLOCK_START_LATENCY_SEC,

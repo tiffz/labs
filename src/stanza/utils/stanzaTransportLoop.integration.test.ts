@@ -48,7 +48,7 @@ describe('resolveStanzaLoopPlaybackWindow', () => {
 });
 
 describe('resolveStanzaAccompanimentLoopEnd', () => {
-  const base = { duration: 50, segments, skipped: {} };
+  const base = { duration: 50, segments, skipped: {}, transportTime: 12 };
 
   it('stops the metronome and drums where a section loop wraps, so its end beat is not played', () => {
     const end = resolveStanzaAccompanimentLoopEnd({
@@ -78,6 +78,28 @@ describe('resolveStanzaAccompanimentLoopEnd', () => {
       selectionSpan: null,
     });
     expect(end).toBeCloseTo(50 - 0.02 - STANZA_LOOP_WRAP_TOLERANCE_SEC, 9);
+  });
+
+  it('bounds nothing while the whole-song loop plays past a short reported duration', () => {
+    // `loopAll` grows the duration to the playhead each tick until the media stops; a bound one
+    // tick behind the playhead would queue no hits at all.
+    expect(
+      resolveStanzaAccompanimentLoopEnd({
+        ...base,
+        loopMode: 'loopAll',
+        selectionSpan: null,
+        transportTime: 50.016,
+      })
+    ).toBeNull();
+    // At the media end itself the bound holds, so the end beat stays the next pass's beat 1.
+    expect(
+      resolveStanzaAccompanimentLoopEnd({
+        ...base,
+        loopMode: 'loopAll',
+        selectionSpan: null,
+        transportTime: 50,
+      })
+    ).not.toBeNull();
   });
 
   it('is null when playback does not loop', () => {

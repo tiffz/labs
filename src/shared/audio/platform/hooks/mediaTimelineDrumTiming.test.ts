@@ -134,7 +134,7 @@ async function startPlaying(
     anchorMediaTime: 0,
     getMediaTime: () => clock.media,
     getPlaybackRate: () => clock.rate,
-    getLoopEnd: undefined as (() => number | null) | undefined,
+    getLoopEnd: undefined as ((mediaTime: number) => number | null) | undefined,
     isPlaying: true,
   };
   const scheduler = createMediaTimelineDrumScheduler(opts);

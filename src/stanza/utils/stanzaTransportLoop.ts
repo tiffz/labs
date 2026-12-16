@@ -109,7 +109,12 @@ export function resolveStanzaAccompanimentLoopEnd(opts: {
   selectionSpan: StanzaSelectionSpan | null;
   segments: DerivedSegment[];
   skipped: SkippedSegmentSet;
+  /** The playhead. Past the reported duration, that duration is growing and bounds nothing. */
+  transportTime: number;
 }): number | null {
+  // `loopAll` wraps only once the media stops; while it plays past a short reported duration, the
+  // duration grows to the playhead each tick, and a bound there would queue nothing at all.
+  if (opts.transportTime > opts.duration) return null;
   const playable = resolveStanzaLoopPlaybackWindow(opts);
   if (!playable?.loop || !(playable.loopWrapEnd > 0)) return null;
   return playable.loopWrapEnd - STANZA_LOOP_WRAP_TOLERANCE_SEC;

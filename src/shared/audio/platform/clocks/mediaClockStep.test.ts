@@ -111,6 +111,17 @@ describe('MediaClockTiming', () => {
     });
   });
 
+  it('re-times at a new speed while still frozen after the guess passed', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 2.3));
+    timing.observe(at(0.032, 0));
+    // Beat 1 sounded at the guess, 0.072; the speed then halves before the clock moves.
+    const halved = timing.observe(at(0.132, 0, 0.5));
+    expect(halved.kind).toBe('drifted');
+    // From the guess, at the new speed: song 0.05 is 100 ms of audio after it.
+    expect(timing.audioTimeAt(0.05)).toBeCloseTo(0.072 + 0.1, 9);
+  });
+
   it('takes a frozen reading after a wrap at its word in a hidden tab', () => {
     const timing = new MediaClockTiming();
     timing.observe(at(0, 2.3), { trustFrozen: true });

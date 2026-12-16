@@ -75,7 +75,7 @@ export type UsePlatformMediaMetronomeOptions = {
    * Media time at which playback wraps back to a loop start, or null when it does not loop. A click
    * at or past it would sound beside the next pass's beat 1. Omitted means no loop.
    */
-  getLoopEnd?: () => number | null;
+  getLoopEnd?: (mediaTime: number) => number | null;
   isPlaying: boolean;
   audioEnabled: boolean;
   preferences: MetronomePreferences;
@@ -243,7 +243,7 @@ export function usePlatformMediaMetronome(
         lookAheadSec,
         {
           rate: getPlaybackRate?.(),
-          loopEnd: getLoopEndRef.current?.() ?? null,
+          loopEnd: getLoopEndRef.current?.(mediaTime) ?? null,
           trustFrozen: hidden,
         }
       );

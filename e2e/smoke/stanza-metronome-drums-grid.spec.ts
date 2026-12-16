@@ -424,7 +424,8 @@ test.describe('Stanza metronome and drums at section boundaries', () => {
         for (let i = 1; i < clock.length; i++)
           if (clock[i][1] < clock[i - 1][1] - 0.5) seen++;
         const last = clock[clock.length - 1];
-        return seen >= wraps && last != null && last[1] > 2.7;
+        // Past the window `steadyCrossing` reads (up to 1 s after the 2 s restart): it has samples.
+        return seen >= wraps && last != null && last[1] > 3.1;
       },
       WRAPS,
       { timeout: 30_000 }
@@ -510,8 +511,6 @@ test.describe('Stanza metronome and drums at section boundaries', () => {
     }));
     const restartAt = steadyCrossing(clock, VERSE_START_SEC);
     expect(restartAt, 'media clock').not.toBeNull();
-    expectOneDownbeat(hits, restartAt!, START_TOLERANCE_SEC, 'start', [
-      'dum.wav',
-    ]);
+    expectOneDownbeat(hits, restartAt!, START_TOLERANCE_SEC, 'start');
   });
 });
