@@ -112,6 +112,10 @@ export function stanzaKeyboardShortcutSections(): LabsKeyboardShortcutSection[] 
   return [
     labsCommonEditingShortcutSection(),
     {
+      title: 'Playback',
+      shortcuts: [{ id: 'play-pause', label: 'Play or pause', keys: ['Space'] }],
+    },
+    {
       title: 'Sections',
       shortcuts: [
         { id: 'split-playhead', label: 'Split at playhead', keys: ['M'] },

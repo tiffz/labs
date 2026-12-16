@@ -42,6 +42,8 @@ export interface StanzaBeatLaneProps {
 }
 
 const LANE_HEIGHT_PX = 56;
+/** How long a committed anchor outranks the saved one while the save round-trips. */
+const PENDING_ANCHOR_TTL_MS = 600;
 const PHASE_METER_WIDTH_PX = 72;
 /** Onsets below this (relative to the song's strong hits) are clutter in a busy mix. */
 const ONSET_DRAW_FLOOR = 0.2;
@@ -85,10 +87,34 @@ export default function StanzaBeatLane({
   const colorsRef = useRef<LaneColors | null>(null);
   /** Anchor while a drag is in flight; `null` = show the saved one. */
   const [dragAnchor, setDragAnchor] = useState<number | null>(null);
-  const dragRef = useRef<{ pointerId: number; startX: number; startAnchor: number; widthPx: number; spanSec: number } | null>(
-    null,
-  );
-  const shownAnchor = dragAnchor ?? anchorSec;
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startAnchor: number;
+    lastAnchor: number;
+    widthPx: number;
+    spanSec: number;
+  } | null>(null);
+  /**
+   * The anchor this lane last committed, until the saved value catches up. A save takes a few
+   * frames to come back as `anchorSec`; without this, ten quick arrow presses each started from the
+   * stale prop and moved Beat 1 by 20-60 ms instead of 100.
+   */
+  const [pendingAnchor, setPendingAnchor] = useState<number | null>(null);
+  useEffect(() => {
+    if (pendingAnchor == null) return;
+    // Caught up, or something else (an undo, the rail) moved it: either way the prop now leads.
+    const timer = window.setTimeout(() => setPendingAnchor(null), PENDING_ANCHOR_TTL_MS);
+    return () => window.clearTimeout(timer);
+  }, [pendingAnchor, anchorSec]);
+  const baseAnchor =
+    pendingAnchor != null && Math.abs(pendingAnchor - anchorSec) > 1e-6 ? pendingAnchor : anchorSec;
+  const shownAnchor = dragAnchor ?? baseAnchor;
+
+  const commit = (next: number) => {
+    setPendingAnchor(next);
+    onCommitAnchor(next);
+  };
 
   // The rAF loop reads the newest props without restarting each frame.
   const latest = useRef({ bpm, anchor: shownAnchor, envelope, currentTime });
@@ -222,11 +248,12 @@ export default function StanzaBeatLane({
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
-      startAnchor: anchorSec,
+      startAnchor: baseAnchor,
+      lastAnchor: baseAnchor,
       widthPx: canvas.clientWidth,
       spanSec: win.end - win.start,
     };
-    setDragAnchor(anchorSec);
+    setDragAnchor(baseAnchor);
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -234,6 +261,7 @@ export default function StanzaBeatLane({
     if (!d || d.pointerId !== e.pointerId || !(d.widthPx > 0)) return;
     const deltaSec = ((e.clientX - d.startX) / d.widthPx) * d.spanSec;
     const next = shiftBeatOneAnchor(d.startAnchor, deltaSec, bpm, scopeStart);
+    d.lastAnchor = next;
     setDragAnchor(next);
     onPreviewAnchor(next);
   };
@@ -242,9 +270,9 @@ export default function StanzaBeatLane({
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    const final = dragAnchor;
     setDragAnchor(null);
-    if (final != null && Math.abs(final - d.startAnchor) > 1e-4) onCommitAnchor(final);
+    // The ref, not state: a pointerup can arrive before the last move's render.
+    if (Math.abs(d.lastAnchor - d.startAnchor) > 1e-4) commit(d.lastAnchor);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
@@ -252,7 +280,7 @@ export default function StanzaBeatLane({
     e.preventDefault();
     const dir = e.key === 'ArrowRight' ? 1 : -1;
     const step = e.shiftKey ? 60 / bpm : STANZA_BEAT_LANE_NUDGE_SEC;
-    onCommitAnchor(shiftBeatOneAnchor(anchorSec, dir * step, bpm, scopeStart));
+    commit(shiftBeatOneAnchor(baseAnchor, dir * step, bpm, scopeStart));
   };
 
   const beatOneMs = Math.round((shownAnchor - scopeStart) * 1000);
@@ -288,7 +316,7 @@ export default function StanzaBeatLane({
           variant="outlined"
           color="inherit"
           className="stanza-btn-soft-outline stanza-beat-lane__here"
-          onClick={() => onCommitAnchor(beatOneAnchorAt(getMediaTime(), bpm, scopeStart))}
+          onClick={() => commit(beatOneAnchorAt(getMediaTime(), bpm, scopeStart))}
         >
           Beat 1 here
         </Button>

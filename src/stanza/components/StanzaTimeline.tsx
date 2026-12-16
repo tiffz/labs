@@ -110,7 +110,7 @@ export interface StanzaTimelineProps {
   selectionExtendActive?: boolean;
   playbackRate: number;
   onPlaybackRateChange: (rate: number) => void;
-  /** Calibrated BPM for the current playback section (before playback-speed transform). */
+  /** Calibrated BPM for the current playback section (before playback-speed transform); unset = no tempo yet. */
   calibratedBpm?: number;
   /** One beat in seconds for the current selection span (from metronome grid); parent falls back to 120 BPM when unset. */
   selectionSpanBeatDeltaSec?: number;
@@ -159,7 +159,7 @@ export default function StanzaTimeline({
   selectionExtendActive = false,
   playbackRate,
   onPlaybackRateChange,
-  calibratedBpm = 120,
+  calibratedBpm,
   selectionSpanBeatDeltaSec,
   metronomeBySegmentId,
   metronomeSongCalibration,
@@ -213,7 +213,11 @@ export default function StanzaTimeline({
 
   const playbackRateDelta = playbackRate - 1;
   const isPlaybackBpmShifted = Math.abs(playbackRateDelta) > 0.001;
-  const playbackBpmValue = Math.round(calibratedBpm * playbackRate);
+  // No tempo means no BPM to show: a default 120 read as a real tempo (90 at 0.75× on an 89.82 song).
+  const playbackTransformLabel =
+    calibratedBpm != null && calibratedBpm > 0
+      ? `Playback BPM: ${Math.round(calibratedBpm * playbackRate * 10) / 10}`
+      : `Speed: ${Math.round(playbackRate * 100)}%`;
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const scrubbingRef = useRef(false);
@@ -821,7 +825,7 @@ export default function StanzaTimeline({
                 <StanzaPlaybackTransformChip
                   shifted
                   direction={playbackRateDelta > 0 ? 'up' : 'down'}
-                  label={`Playback BPM: ${playbackBpmValue}`}
+                  label={playbackTransformLabel}
                 />
               ) : null}
             </Box>
