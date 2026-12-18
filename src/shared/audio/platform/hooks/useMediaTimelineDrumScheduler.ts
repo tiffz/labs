@@ -7,6 +7,7 @@ import {
 import { createDrumAudioPlayer } from '../players/createDrumAudioPlayer';
 import {
   MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC,
+  MEDIA_CLOCK_LANDING_REACH_SEC,
   MEDIA_SLAVED_LOOK_AHEAD_SEC,
   MediaClockTiming,
   MediaTimelineClock,
@@ -174,9 +175,14 @@ export function createMediaTimelineDrumScheduler(
       lastGrid = { bpm: opts.bpm, anchor: opts.anchorMediaTime };
       // The hits queued ahead were timed for a moment that no longer exists. Drop the ones that have
       // not started; ones already sounding ring out.
-      if (update.kind === 'jumped') {
+      if (update.kind === 'held') {
         player.cancelPending();
-        // A seek or loop wrap reaches back for the beat it lands on, as a fresh start does.
+        scheduledUpToBeat = null;
+        return;
+      }
+      if (update.kind === 'jumped' || update.kind === 'resumed') {
+        player.cancelPending();
+        // A seek reaches back for the beat it lands on, as a fresh start does.
         scheduledUpToBeat = null;
       } else if (regridded) {
         player.cancelPending();
@@ -190,23 +196,9 @@ export function createMediaTimelineDrumScheduler(
         // clock ran ahead instead, reach back as far as a fresh start would.
         const soundedBeat =
           currentBeat + (update.soundedUpTo - mediaTime) / period;
-        // The clock just started moving: a beat from where it started that has not sounded is owed,
-        // a little later than a fresh start would reach.
-        const owedBeat =
-          update.owedFrom === undefined
-            ? currentBeat - reachBack
-            : Math.max(
-                currentBeat -
-                  (MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC * rate) / period,
-                Math.min(
-                  currentBeat - reachBack,
-                  (update.owedFrom - opts.anchorMediaTime) / period -
-                    SOUNDED_BEAT_EPSILON
-                )
-              );
         scheduledUpToBeat = Math.max(
           soundedBeat + SOUNDED_BEAT_EPSILON,
-          owedBeat
+          currentBeat - reachBack
         );
       }
 
@@ -218,15 +210,11 @@ export function createMediaTimelineDrumScheduler(
 
       // A forward skip must not dump the whole skipped span at once: every past-due hit clamps to
       // `now` and fires on the same sample — a loud blast plus hundreds of tracked sources.
-      const lateBudget =
-        update.kind === 'drifted' && update.owedFrom !== undefined
-          ? (MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC * rate) / period
-          : reachBack;
       if (
         scheduledUpToBeat !== null &&
-        scheduledUpToBeat < currentBeat - lateBudget
+        scheduledUpToBeat < currentBeat - reachBack
       ) {
-        scheduledUpToBeat = currentBeat - lateBudget;
+        scheduledUpToBeat = currentBeat - reachBack;
       }
 
       const startBeat = scheduledUpToBeat ?? currentBeat - reachBack;
@@ -246,7 +234,20 @@ export function createMediaTimelineDrumScheduler(
         mediaTime - currentBeat * period
       );
       // Beats are `period / rate` apart on the audio clock: pass the tempo the listener hears.
-      callback(startBeat, endBeat, beatZeroAudioTime, opts.bpm * rate, ctx);
+      const tempo = opts.bpm * rate;
+      if (update.kind === 'resumed') {
+        // The beat the wrap landed on, later than a normal hit may be. Only that one: everything
+        // since would fire on the same sample.
+        const reach = (MEDIA_CLOCK_LANDING_REACH_SEC * rate) / period;
+        const owedBeat = (update.owedFrom - opts.anchorMediaTime) / period;
+        const owedEnd = Math.min(startBeat, owedBeat + 2 * reach);
+        const oldest =
+          currentBeat - (MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC * rate) / period;
+        const owedStart = Math.max(owedBeat, oldest);
+        if (owedStart < owedEnd)
+          callback(owedStart, owedEnd, beatZeroAudioTime, tempo, ctx);
+      }
+      callback(startBeat, endBeat, beatZeroAudioTime, tempo, ctx);
       scheduledUpToBeat = endBeat;
     });
   };

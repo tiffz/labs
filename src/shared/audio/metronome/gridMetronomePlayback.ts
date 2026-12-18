@@ -13,6 +13,7 @@ import {
 import { buildSubdivisionGrid, type SubdivGridEntry } from './gridBuilder';
 import {
   MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC,
+  MEDIA_CLOCK_LANDING_REACH_SEC,
   MediaClockTiming,
 } from '../platform/clocks/mediaClockStep';
 import {
@@ -296,14 +297,30 @@ export class GridMetronomeScheduler {
        * look-ahead (Chords) none of this runs, and each poll times its clicks from itself.
        */
       const mediaSlaved = lookAheadSec > 0;
-      /** Slots from here the timeline owes since it started moving; they may sound later. */
+      /** The slot a jump back landed on is owed from here: it may sound later than the rest. */
       let owedFromSec: number | null = null;
       if (mediaSlaved) {
         const update = this.timing.observe(
           { mediaTime: timelineSec, audioTime: pollAudioTime, rate },
           { trustFrozen: media.trustFrozen }
         );
-        if (update.kind === 'jumped') {
+        if (update.kind === 'held') {
+          // Not playing yet after a jump back: nothing can be timed.
+          this.cancelPending();
+          this.lastGlobalSlot = Math.max(-1, globalSlot - 1);
+          this.lastSeenSlot = globalSlot;
+          return;
+        }
+        if (update.kind === 'resumed') {
+          this.cancelPending();
+          owedFromSec = update.owedFrom;
+          this.lastGlobalSlot = Math.max(
+            -1,
+            Math.ceil(
+              (owedFromSec - this.anchorSec) / this.slotDurationSec - 1e-9
+            ) - 1
+          );
+        } else if (update.kind === 'jumped') {
           this.cancelPending();
           this.lastGlobalSlot = Math.max(-1, globalSlot - 1);
         } else if (update.kind === 'drifted') {
@@ -318,7 +335,6 @@ export class GridMetronomeScheduler {
             this.lastGlobalSlot,
             Math.max(-1, soundedSlot)
           );
-          owedFromSec = update.owedFrom ?? null;
         }
       }
       /** Audio time of a timeline moment: by the reference reading when media-slaved. */
@@ -357,7 +373,7 @@ export class GridMetronomeScheduler {
        */
       if (horizonSlot < 0) return;
 
-      if (this.lastGlobalSlot < 0) {
+      if (this.lastGlobalSlot < 0 && owedFromSec === null) {
         this.lastGlobalSlot = Math.max(-1, globalSlot - 1);
       }
 
@@ -387,8 +403,12 @@ export class GridMetronomeScheduler {
 
         const slotTimelineSec = this.anchorSec + slot * this.slotDurationSec;
         const audioTime = audioTimeOf(slotTimelineSec);
+        // Only the landing's own slot: everything since would fire on the same sample.
         const owed =
-          owedFromSec !== null && slotTimelineSec >= owedFromSec - 1e-6;
+          owedFromSec !== null &&
+          slotTimelineSec >= owedFromSec - 1e-6 &&
+          slotTimelineSec <
+            owedFromSec + 2 * MEDIA_CLOCK_LANDING_REACH_SEC * rate;
         const lateBudget = owed ? MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC : 0.05;
         if (audioTime < ctx.currentTime - lateBudget) continue;
 

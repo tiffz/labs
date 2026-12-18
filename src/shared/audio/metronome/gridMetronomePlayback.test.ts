@@ -467,6 +467,25 @@ describe('media-slaved clicks queued ahead', () => {
     expect(after[0]).toBeCloseTo(2.944, 2);
   });
 
+  // CI run 49910633986; the drum twin explains the trace. This landing is already past the slot.
+  it('after a loop wrap, holds beat 1 through the creep and plays it once', async () => {
+    const { play, poll } = setup();
+    await play(0, 3.85, 0);
+    const trace = [
+      [-96, 2.0086],
+      [-59, 2.0142],
+      [-37, 2.0145],
+      [-24, 2.016],
+      [-1, 2.0161],
+    ];
+    for (const [ms, media] of trace) await poll(4 + ms / 1000, media);
+    expect(sounding().filter((t) => t > 3.6)).toEqual([]);
+    // Playing. The click is asked for at the beat's own time, now just past, so it sounds at once.
+    await poll(4.026, 2.034);
+    await play(4.026 + FRAME_SEC, 4.3, 2.034 + FRAME_SEC);
+    expect(sounding().filter((t) => t > 3.6)).toEqual([3.992, 4.492]);
+  });
+
   it('polling once a second (hidden tab), a loop wrap schedules the next second at once', async () => {
     const { poll } = setup({ lookAheadSec: 4, hidden: true });
     await poll(0, 0);

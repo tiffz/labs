@@ -224,9 +224,9 @@ describe('media-timeline drum timing', () => {
     play(2.32, 3.4, 0);
     const after = ctx.sounding().filter((t) => t >= 2.3 && t <= 3.4);
     // Beat 0 where the wrap lands, then every half second of the new pass. No 2.5 from the old one.
-    // This clock moves the instant it wraps, where Chrome's holds while it seeks, so beat 0 waits
-    // for the guess (40 ms) and is re-timed, owed, by the next frame.
-    expect(after).toEqual([2.337, 2.82, 3.32]);
+    // This clock runs the instant it wraps, with none of Chrome's creep and wait, so it takes 60 ms
+    // to tell from a creep. Beat 0 then sounds at once.
+    expect(after).toEqual([2.387, 2.82, 3.32]);
   });
 
   /*
@@ -283,8 +283,74 @@ describe('media-timeline drum timing', () => {
     play(2.474, 3.1, 0.03);
     const after = ctx.sounding().filter((t) => t > 2.45 && t < 3.2);
     // Beat 0.5 is 0.47 s after the clock settled, at 2.944. From the early reading it was 2.906.
-    expect(after).toHaveLength(1);
-    expect(after[0]).toBeCloseTo(2.944, 2);
+    // Beat 0 was held through the creep, and the music really started at 2.444.
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBeGreaterThanOrEqual(2.444);
+    expect(after[1]).toBeCloseTo(2.944, 2);
+  });
+
+  /*
+   * Two wraps from a CI trace (run 49910633986): [ms from the moment the music really came back,
+   * media time]. The clock creeps 8-31 ms after the seek, stalls for 50-100 ms, then runs; the first
+   * creep even keeps step for one whole frame. Hits timed from the landing or the creep sounded
+   * 58-65 ms BEFORE the music.
+   */
+  it.each([
+    [
+      'one full-speed frame inside the creep',
+      [-102, 2.0],
+      [-55, 2.01],
+      [-36, 2.0295],
+      [-21, 2.0311],
+      [6, 2.0311],
+      [27, 2.0311],
+      [33, 2.0344],
+      [51, 2.0521],
+      [69, 2.0701],
+    ],
+    [
+      'a landing already past the loop start',
+      [-96, 2.0086],
+      [-59, 2.0142],
+      [-37, 2.0145],
+      [-24, 2.016],
+      [-1, 2.0161],
+      [26, 2.034],
+      [49, 2.0574],
+      [72, 2.0812],
+    ],
+  ] as [string, ...[number, number][]][])(
+    'after a loop wrap, beat 1 sounds once, with the music or just after: %s',
+    async (_label, ...trace) => {
+      const { play, frame } = await startPlaying();
+      play(0, 3.85, 0);
+      const before = ctx.sounding().filter((t) => t < 3.9).length;
+      const restart = 4;
+      for (const [ms, media] of trace) frame(restart + ms / 1000, media);
+      const [lastMs, lastMedia] = trace[trace.length - 1];
+      play(restart + lastMs / 1000 + FRAME_SEC, 4.9, lastMedia + FRAME_SEC);
+      const after = ctx
+        .sounding()
+        .filter((t) => t <= 4.9)
+        .slice(before);
+      // Beat 1 and the beat after it.
+      expect(after).toHaveLength(2);
+      expect(after[0] - restart).toBeGreaterThanOrEqual(0);
+      expect(after[0] - restart).toBeLessThan(0.08);
+      expect(after[1] - restart).toBeCloseTo(0.5, 1);
+    }
+  );
+
+  // Measured at 4x CPU throttle: no frame for 372 ms after the wrap. Late, not missing.
+  it('plays beat 1 late rather than not at all when no frame runs after a wrap', async () => {
+    const { play, frame } = await startPlaying();
+    play(0, 3.9, 0);
+    frame(3.95, 2);
+    frame(4.372, 2.372);
+    play(4.372 + FRAME_SEC, 4.6, 2.372 + FRAME_SEC);
+    expect(ctx.sounding().filter((t) => t > 3.9 && t < 4.6)).toEqual([
+      4.372, 4.5,
+    ]);
   });
 
   it('in a hidden tab, a loop wrap schedules the next seconds at once', async () => {

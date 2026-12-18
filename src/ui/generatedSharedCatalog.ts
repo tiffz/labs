@@ -1952,6 +1952,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-platform-clocks-index-ts-media-clock-landing-reach-sec",
+    "name": "MEDIA_CLOCK_LANDING_REACH_SEC",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "named",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-platform-clocks-index-ts-media-slaved-look-ahead-sec",
     "name": "MEDIA_SLAVED_LOOK_AHEAD_SEC",
     "path": "src/shared/audio/platform/clocks/index.ts",
@@ -2127,6 +2143,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-creep-max-sec",
+    "name": "MEDIA_CLOCK_CREEP_MAX_SEC",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "This far past the landing the clock is playing, whether or not a creep and a wait were seen: the creep never got past 43 ms (measured). Covers frames too far apart to see the wait, and a player that reports its time in coarse steps.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-drift-tolerance-sec",
     "name": "MEDIA_CLOCK_DRIFT_TOLERANCE_SEC",
     "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
@@ -2159,29 +2191,13 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-frozen-margin-sec",
-    "name": "MEDIA_CLOCK_FROZEN_MARGIN_SEC",
-    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "A clock still frozen now cannot move before about the next frame. A seek's frozen spell ran 90-400 ms (measured), so a guess that has passed is pushed to here, frame by frame.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-landing-late-budget-sec",
     "name": "MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC",
     "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "How late a loop's beat 1 may still sound once the clock moves after the wrap. A re-render can hold up every frame while the music resumes (measured: no frame for 130 ms across a wrap, dev build), so the first reading that moves may be well past it. Played late it marks the downbeat; dropped, every pass starts on beat 2.",
+    "description": "How late the beat a jump back landed on may still sound. A late beat 1 is wanted over a missing one; at 4x CPU throttle a re-render left no frame for up to 372 ms after a wrap (measured).",
     "tags": [
       "audio",
       "api"
@@ -2191,29 +2207,13 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-motion-eps-sec",
-    "name": "MEDIA_CLOCK_MOTION_EPS_SEC",
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-landing-reach-sec",
+    "name": "MEDIA_CLOCK_LANDING_REACH_SEC",
     "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "A reading that has moved less than this since the clock started or landed is still frozen.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-start-latency-sec",
-    "name": "MEDIA_CLOCK_START_LATENCY_SEC",
-    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "How long after a jump back's first frozen reading to guess the music resumes. `play()` to the music took 33-47 ms (measured on a real song); a seek takes longer, and the guess is pushed back frame by frame while the clock stays frozen. Hits are re-timed from the clock once it moves.",
+    "description": "How far either side of a landing a beat still counts as the one it landed on.",
     "tags": [
       "audio",
       "api"
@@ -2245,7 +2245,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - Before playback starts, and while a seek or loop wrap is still `seeking`, `currentTime` reads the start position and does not move. The music comes back 30-400 ms later (measured on a loop wrap); a hit timed from the frozen reading sounded that much early, so beat 1 of every looped pass landed 30-110 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. After a loop wrap, until the clock moves, the reference is a guess at when it will; it is re-timed as `drifted` like any other.",
+    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - While a seek or loop wrap is still `seeking`, `currentTime` reads the target and does not move. The music comes back 30-400 ms later (measured). - The first motion after that is not playback either. The clock creeps 8-43 ms, often at full speed, waits there for the music to catch up, and from then on keeps step (measured on a Mac and on CI). Beat 1 of a loop pass timed from the landing, the creep or a guess sounded up to 112 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek forward is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. A jump back is `held`: there is no reference, and nothing may be queued, until the clock has proved it is running. Then it is `resumed`, and the beat it landed on is owed: a little late, never early and never dropped.",
     "tags": [
       "audio",
       "api"
@@ -2261,7 +2261,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - Before playback starts, and while a seek or loop wrap is still `seeking`, `currentTime` reads the start position and does not move. The music comes back 30-400 ms later (measured on a loop wrap); a hit timed from the frozen reading sounded that much early, so beat 1 of every looped pass landed 30-110 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. After a loop wrap, until the clock moves, the reference is a guess at when it will; it is re-timed as `drifted` like any other.",
+    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - While a seek or loop wrap is still `seeking`, `currentTime` reads the target and does not move. The music comes back 30-400 ms later (measured). - The first motion after that is not playback either. The clock creeps 8-43 ms, often at full speed, waits there for the music to catch up, and from then on keeps step (measured on a Mac and on CI). Beat 1 of a loop pass timed from the landing, the creep or a guess sounded up to 112 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek forward is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. A jump back is `held`: there is no reference, and nothing may be queued, until the clock has proved it is running. Then it is `resumed`, and the beat it landed on is owed: a little late, never early and never dropped.",
     "tags": [
       "audio",
       "api"
@@ -2277,7 +2277,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - Before playback starts, and while a seek or loop wrap is still `seeking`, `currentTime` reads the start position and does not move. The music comes back 30-400 ms later (measured on a loop wrap); a hit timed from the frozen reading sounded that much early, so beat 1 of every looped pass landed 30-110 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. After a loop wrap, until the clock moves, the reference is a guess at when it will; it is re-timed as `drifted` like any other.",
+    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - While a seek or loop wrap is still `seeking`, `currentTime` reads the target and does not move. The music comes back 30-400 ms later (measured). - The first motion after that is not playback either. The clock creeps 8-43 ms, often at full speed, waits there for the music to catch up, and from then on keeps step (measured on a Mac and on CI). Beat 1 of a loop pass timed from the landing, the creep or a guess sounded up to 112 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek forward is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. A jump back is `held`: there is no reference, and nothing may be queued, until the clock has proved it is running. Then it is `resumed`, and the beat it landed on is owed: a little late, never early and never dropped.",
     "tags": [
       "audio",
       "api"
@@ -2293,7 +2293,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - Before playback starts, and while a seek or loop wrap is still `seeking`, `currentTime` reads the start position and does not move. The music comes back 30-400 ms later (measured on a loop wrap); a hit timed from the frozen reading sounded that much early, so beat 1 of every looped pass landed 30-110 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. After a loop wrap, until the clock moves, the reference is a guess at when it will; it is re-timed as `drifted` like any other.",
+    "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - While a seek or loop wrap is still `seeking`, `currentTime` reads the target and does not move. The music comes back 30-400 ms later (measured). - The first motion after that is not playback either. The clock creeps 8-43 ms, often at full speed, waits there for the music to catch up, and from then on keeps step (measured on a Mac and on CI). Beat 1 of a loop pass timed from the landing, the creep or a guess sounded up to 112 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek forward is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. A jump back is `held`: there is no reference, and nothing may be queued, until the clock has proved it is running. Then it is `resumed`, and the beat it landed on is owed: a little late, never early and never dropped.",
     "tags": [
       "audio",
       "api"

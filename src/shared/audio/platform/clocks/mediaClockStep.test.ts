@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   isMediaClockJump,
-  MEDIA_CLOCK_FROZEN_MARGIN_SEC,
-  MEDIA_CLOCK_START_LATENCY_SEC,
   MediaClockTiming,
   type MediaClockReading,
 } from './mediaClockStep';
@@ -45,81 +43,108 @@ describe('MediaClockTiming', () => {
     expect(timing.observe(at(0.55, 0.55)).kind).toBe('steady');
   });
 
-  it('re-anchors when the clock holds after a seek, reporting what already sounded', () => {
+  /** Feed a wrap's readings ([ms, media time]) and return the kind and time of each update. */
+  const land = (trace: [number, number][], rate = 1) => {
     const timing = new MediaClockTiming();
-    timing.observe(at(0, 2.3));
-    expect(timing.observe(at(0.1, 0)).kind).toBe('jumped');
-    // Measured: 0.020 at 26 ms after the seek, then a hold. The first reading that moves is the
-    // reference; beat 1 of the new pass is owed from where it landed.
-    expect(timing.observe(at(0.126, 0.02))).toMatchObject({
-      kind: 'drifted',
-      owedFrom: 0,
-    });
-    const held = timing.observe(at(0.17, 0.026));
-    expect(held).toEqual({
-      kind: 'drifted',
-      soundedUpTo: expect.closeTo(0.064, 6) as number,
-    });
-    // Re-timed from the held reading: song 0.5 is 0.474 s later.
-    expect(timing.audioTimeAt(0.5)).toBeCloseTo(0.644, 6);
-  });
+    timing.observe(at(0, 3.9, rate));
+    const kinds = trace.map(
+      ([ms, media]) => timing.observe(at(1 + ms / 1000, media, rate)).kind
+    );
+    return { timing, kinds };
+  };
 
   /*
-   * Measured on a looped section of a real song: the wrap lands, the element reads the loop start
-   * while it seeks for 90-400 ms, and the music resumes 11-32 ms after `seeked`. Timed from that
-   * frozen reading, beat 1 sounded 48-112 ms ahead of the music.
+   * Two loop wraps on CI (run 49910633986), in ms from the moment the music really came back. The
+   * clock creeps, stalls, then runs.
    */
-  it('after a loop wrap, times beat 1 from a guess while the clock reads the loop start', () => {
+  it('holds through a creep that keeps step for one frame, until the clock runs', () => {
+    const { timing, kinds } = land([
+      [-102, 2.0],
+      [-55, 2.01],
+      [-36, 2.0295],
+      [-21, 2.0311],
+      [6, 2.0311],
+      [27, 2.0311],
+      [33, 2.0344],
+      [51, 2.0521],
+    ]);
+    expect(kinds.slice(0, -1)).toEqual(Array(7).fill('held'));
+    expect(kinds.at(-1)).toBe('resumed');
+    // 2.0 was at the restart, by the running clock.
+    expect(timing.audioTimeAt(2)).toBeCloseTo(0.999, 3);
+  });
+
+  it('holds through a creep whose landing is already past the loop start', () => {
+    const { timing, kinds } = land([
+      [-96, 2.0086],
+      [-59, 2.0142],
+      [-37, 2.0145],
+      [-24, 2.016],
+      [-1, 2.0161],
+      [26, 2.034],
+    ]);
+    expect(kinds.slice(0, -1)).toEqual(Array(5).fill('held'));
+    expect(kinds.at(-1)).toBe('resumed');
+    expect(timing.audioTimeAt(2)).toBeCloseTo(0.992, 3);
+  });
+
+  it('has no time for a hit while held', () => {
+    const { timing } = land([
+      [0, 2],
+      [100, 2],
+      [200, 2],
+    ]);
+    expect(timing.audioTimeAt(2)).toBeNaN();
+  });
+
+  // The same wrap at 60 Hz on an idle Mac, where the creep keeps step with the audio clock throughout.
+  it('waits out a long creep at full speed, then resumes on the first frame that moves', () => {
+    const { timing, kinds } = land([
+      [-60, 2],
+      [-43, 2],
+      [-26, 2.017],
+      [-8, 2.035],
+      [9, 2.035],
+      [25, 2.035],
+      [42, 2.043],
+    ]);
+    expect(kinds.slice(0, -1)).toEqual(Array(6).fill('held'));
+    expect(kinds.at(-1)).toBe('resumed');
+    expect(timing.audioTimeAt(2)).toBeCloseTo(0.999, 3);
+  });
+
+  it('owes the beat it landed on', () => {
     const timing = new MediaClockTiming();
-    timing.observe(at(0, 2.3));
-    timing.observe(at(0.016, 2.316));
-    expect(timing.observe(at(0.032, 0)).kind).toBe('jumped');
-    expect(timing.audioTimeAt(0)).toBeCloseTo(
-      0.032 + MEDIA_CLOCK_START_LATENCY_SEC,
-      9
+    timing.observe(at(0, 3.9));
+    timing.observe(at(0.1, 2));
+    expect(timing.observe(at(0.5, 2.37))).toEqual({
+      kind: 'resumed',
+      owedFrom: expect.closeTo(1.95, 9) as number,
+    });
+  });
+
+  it('resumes on a clock that only moves in coarse steps', () => {
+    const { kinds } = land([
+      [0, 2],
+      [100, 2],
+      [200, 2],
+      [250, 2.25],
+    ]);
+    expect(kinds).toEqual(['held', 'held', 'held', 'resumed']);
+  });
+
+  it('judges the clock by the playback rate', () => {
+    // At 0.5x, 35 ms of song is 70 ms of playback.
+    const { timing, kinds } = land(
+      [
+        [0, 2],
+        [100, 2],
+        [180, 2.035],
+      ],
+      0.5
     );
-    expect(timing.observe(at(0.048, 0)).kind).toBe('steady');
-    // Still seeking, frame by frame: the guess stays just ahead of now.
-    for (let t = 0.064; t < 0.25; t += 0.016) {
-      timing.observe(at(t, 0));
-      expect(timing.audioTimeAt(0)).toBeCloseTo(
-        Math.max(0.072, t + MEDIA_CLOCK_FROZEN_MARGIN_SEC),
-        9
-      );
-    }
-    // The music resumes at 0.26 and the clock reads it 10 ms later.
-    expect(timing.observe(at(0.27, 0.01))).toMatchObject({
-      kind: 'drifted',
-      owedFrom: 0,
-    });
-    expect(timing.audioTimeAt(0)).toBeCloseTo(0.26, 9);
-  });
-
-  it('stops pushing the guess once beat 1 has sounded by it', () => {
-    const timing = new MediaClockTiming();
-    timing.observe(at(0, 2.3));
-    timing.observe(at(0.016, 2.316));
-    timing.observe(at(0.032, 0));
-    // No frame for 100 ms: beat 1 sounded at the guess, 0.072. Still frozen after.
-    expect(timing.observe(at(0.132, 0)).kind).toBe('steady');
-    // Moving: everything up to 0.06 of song has sounded by the guess, beat 1 included.
-    const moved = timing.observe(at(0.15, 0.01));
-    expect(moved).toEqual({
-      kind: 'drifted',
-      soundedUpTo: expect.closeTo(0.078, 6) as number,
-      owedFrom: 0,
-    });
-  });
-
-  it('re-times at a new speed while still frozen after the guess passed', () => {
-    const timing = new MediaClockTiming();
-    timing.observe(at(0, 2.3));
-    timing.observe(at(0.032, 0));
-    // Beat 1 sounded at the guess, 0.072; the speed then halves before the clock moves.
-    const halved = timing.observe(at(0.132, 0, 0.5));
-    expect(halved.kind).toBe('drifted');
-    // From the guess, at the new speed: song 0.05 is 100 ms of audio after it.
-    expect(timing.audioTimeAt(0.05)).toBeCloseTo(0.072 + 0.1, 9);
+    expect(kinds).toEqual(['held', 'held', 'resumed']);
+    expect(timing.audioTimeAt(2)).toBeCloseTo(1.11, 6);
   });
 
   it('takes a frozen reading after a wrap at its word in a hidden tab', () => {

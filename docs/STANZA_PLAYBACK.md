@@ -36,16 +36,18 @@ The wrap is a seek, and the two scheduled layers must sound exactly one beat 1 p
 - **Stop short of the loop end.** `resolveStanzaAccompanimentLoopEnd` gives the loop end both
   layers read through `getLoopEnd`; neither schedules a hit at or past it. A beat exactly on the
   end belongs to the next section (or past the song), and the wrap plays it as beat 1.
-- **Do not trust the frozen seek reading.** While seeking, `currentTime` reads the target for
-  90-400 ms. `MediaClockTiming` (`src/shared/audio/platform/clocks/mediaClockStep.ts`) treats a
-  jump back as a landing: it guesses the music resumes 40 ms after the reading, pushes the guess
-  later each frozen frame, and stops pushing once beat 1 has started. When the clock moves it
-  re-times from the real reading and owes the beats since the landing (played up to 150 ms late
-  rather than dropped). A forward jump and a hidden tab trust their reading, as before.
+- **Hold beat 1 until the clock is really playing.** While seeking, `currentTime` reads the target,
+  frozen, for 90-400 ms. Then it creeps 8-43 ms, waits for the music to catch up, and only from
+  there keeps step. `MediaClockTiming` (`src/shared/audio/platform/clocks/mediaClockStep.ts`)
+  reports `held` through all of that, and neither layer queues anything. It reports `resumed` on the
+  first motion after the wait, or once the clock is 60 ms past the landing.
+- **Late, never early, never skipped.** The beat it landed on then sounds at once, up to 450 ms late;
+  later beats are on time. Do not time it from a guess: on a slow machine no frame may run before the
+  guess sounds, so nothing can correct it (CI: 58-92 ms early).
 
-Measured with `e2e/smoke/stanza-metronome-drums-grid.spec.ts`: a section wrap lands 34 ms early
-to 17 ms late, a whole-song wrap 16 ms early to 51 ms late; the old code played two downbeats per
-wrap, the first 50-200 ms early.
+A forward jump and a hidden tab trust their reading. Measured with
+`e2e/smoke/stanza-metronome-drums-grid.spec.ts` on a busy Mac: a section wrap lands 33-108 ms late, a
+whole-song wrap 1-19 ms late. Before, each wrap played two downbeats, the first 50-200 ms early.
 
 ## Skipped sections
 

@@ -175,10 +175,15 @@ const SAMPLE_DELAY_MS = 400;
  * (`dum-ByyThUrk.wav`); without it here the prod lane never delayed them and so never tested this.
  */
 /**
- * How far beat 1 may land from the music after a loop wrap. Measured with the fix: 2-36 ms early
- * (dev server); before it, two downbeats 30-110 ms early.
+ * How far beat 1 of a loop pass may sound ahead of the music: read jitter only. It is held until the
+ * media clock is really playing, so an early one was timed from the seek or the creep after it.
  */
-const WRAP_TOLERANCE_SEC = 0.05;
+const WRAP_EARLY_SEC = 0.03;
+/**
+ * How far behind it may sound. Late is the price of never guessing, and the choice over skipping it
+ * on a slow page. Measured over 12 section wraps on a busy Mac: 33 to 108 ms late.
+ */
+const WRAP_LATE_SEC = 0.2;
 /**
  * How far beat 1 may land from the music when playback starts on it. Measured with the fix: 7 ms
  * early to 13 ms late. Both layers start on the render that Play triggers; a slower runner makes
@@ -324,15 +329,9 @@ const VERSE_START_SEC = 2;
 const VERSE_END_SEC = 4;
 const OUTRO_START_SEC = 6;
 const SONG_END_SEC = 8;
-/**
- * The whole-song wrap seeks from the media end, a slower path than a section wrap. Measured with
- * the fix over 9 runs: 16 ms early to 51 ms late. Before it, the song's last beat sounded at the
- * end AND beat 1 sounded again after the wrap.
- */
-const SONG_WRAP_TOLERANCE_SEC = 0.08;
 const SAMPLES = ['dum.wav', 'click.mp3'] as const;
 /** Hits within this of a restart are that restart's downbeat, or a stray copy of it. */
-const DOWNBEAT_WINDOW_SEC = 0.25;
+const DOWNBEAT_WINDOW_SEC = 0.4;
 
 /** Page-clock time the media clock passed `songSec`, by its steady readings just after it. */
 function steadyCrossing(
@@ -360,11 +359,11 @@ function passes(readings: ClockReading[]): ClockReading[][] {
   return out.filter((pass) => pass.length > 0);
 }
 
-/** Each sample sounds exactly once near `restartAt`, within `tolerance` of it. */
+/** Each sample sounds exactly once near `restartAt`, at most `early` before it and `late` after. */
 function expectOneDownbeat(
   hits: ScheduledHit[],
   restartAt: number,
-  tolerance: number,
+  { early, late }: { early: number; late: number },
   label: string
 ): void {
   for (const sample of SAMPLES) {
@@ -377,7 +376,8 @@ function expectOneDownbeat(
       .map((h) => Math.round((h.soundsAt - restartAt) * 1000));
     const what = `${label}: ${sample} at ${near.join(', ')} ms from the music`;
     expect(near, what).toHaveLength(1);
-    expect(Math.abs(near[0]) / 1000, what).toBeLessThan(tolerance);
+    expect(near[0] / 1000, what).toBeGreaterThan(-early);
+    expect(near[0] / 1000, what).toBeLessThan(late);
   }
 }
 
@@ -439,7 +439,12 @@ test.describe('Stanza metronome and drums at section boundaries', () => {
     wrapped.forEach((pass, i) => {
       const restartAt = steadyCrossing(pass, VERSE_START_SEC);
       expect(restartAt, `pass ${i + 2} clock`).not.toBeNull();
-      expectOneDownbeat(hits, restartAt!, WRAP_TOLERANCE_SEC, `wrap ${i + 1}`);
+      expectOneDownbeat(
+        hits,
+        restartAt!,
+        { early: WRAP_EARLY_SEC, late: WRAP_LATE_SEC },
+        `wrap ${i + 1}`
+      );
     });
     // The loop end is the next section's beat 1: it belongs to a pass that never plays.
     for (const sample of SAMPLES) {
@@ -475,7 +480,12 @@ test.describe('Stanza metronome and drums at section boundaries', () => {
     }));
     const restartAt = steadyCrossing(passes(clock)[1], 0);
     expect(restartAt, 'clock after the wrap').not.toBeNull();
-    expectOneDownbeat(hits, restartAt!, SONG_WRAP_TOLERANCE_SEC, 'song wrap');
+    expectOneDownbeat(
+      hits,
+      restartAt!,
+      { early: WRAP_EARLY_SEC, late: WRAP_LATE_SEC },
+      'song wrap'
+    );
     for (const sample of SAMPLES) {
       expect(
         hits.filter(
@@ -511,6 +521,11 @@ test.describe('Stanza metronome and drums at section boundaries', () => {
     }));
     const restartAt = steadyCrossing(clock, VERSE_START_SEC);
     expect(restartAt, 'media clock').not.toBeNull();
-    expectOneDownbeat(hits, restartAt!, START_TOLERANCE_SEC, 'start');
+    expectOneDownbeat(
+      hits,
+      restartAt!,
+      { early: START_TOLERANCE_SEC, late: START_TOLERANCE_SEC },
+      'start'
+    );
   });
 });

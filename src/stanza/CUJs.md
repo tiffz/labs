@@ -173,8 +173,9 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 - A loop wrap seeks, and while seeking the media clock reads the seek target, frozen, for
   90-400 ms. Both layers used to trust that reading and play beat 1 up to 110 ms before the music
   came back, after already playing the loop end, which is the next section's beat 1. Now both stop
-  short of the loop end (`resolveStanzaAccompanimentLoopEnd`), and `MediaClockTiming` treats a
-  frozen reading after a jump back as a guess it pushes later each frame until the clock moves.
+  short of the loop end (`resolveStanzaAccompanimentLoopEnd`), and `MediaClockTiming` holds
+  beat 1 until the clock has crept, waited and moved again, then plays it late rather than early or
+  not at all. See `docs/STANZA_PLAYBACK.md`.
 - Play re-renders the whole workspace before either layer ticks, so beat 1 at the start position
   can still be lost on a slow page. See `docs/PROCESS_BACKLOG.md`.
 

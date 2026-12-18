@@ -13,16 +13,19 @@
  * - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on
  *   together, so nothing is wrong with the timing; the horizon just has to outlast it.
  *
- * - Before playback starts, and while a seek or loop wrap is still `seeking`, `currentTime` reads
- *   the start position and does not move. The music comes back 30-400 ms later (measured on a loop
- *   wrap); a hit timed from the frozen reading sounded that much early, so beat 1 of every looped
- *   pass landed 30-110 ms ahead of the music.
+ * - While a seek or loop wrap is still `seeking`, `currentTime` reads the target and does not move.
+ *   The music comes back 30-400 ms later (measured).
+ * - The first motion after that is not playback either. The clock creeps 8-43 ms, often at full
+ *   speed, waits there for the music to catch up, and from then on keeps step (measured on a Mac and
+ *   on CI). Beat 1 of a loop pass timed from the landing, the creep or a guess sounded up to 112 ms
+ *   ahead of the music.
  *
  * `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading
- * against it. A seek is `jumped`; a clock that has wandered from the reference is `drifted`, and
- * the caller re-queues from the new reading. The horizon stays full the whole time, so a stall
- * never finds a beat unqueued. After a loop wrap, until the clock moves, the reference is a guess at
- * when it will; it is re-timed as `drifted` like any other.
+ * against it. A seek forward is `jumped`; a clock that has wandered from the reference is `drifted`,
+ * and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall
+ * never finds a beat unqueued. A jump back is `held`: there is no reference, and nothing may be
+ * queued, until the clock has proved it is running. Then it is `resumed`, and the beat it landed on
+ * is owed: a little late, never early and never dropped.
  */
 
 export type MediaClockReading = {
@@ -57,50 +60,53 @@ export const MEDIA_CLOCK_FORWARD_JUMP_SEC = 0.3;
 /** A media clock this far from the reference reading has made the queued hits audibly wrong. */
 export const MEDIA_CLOCK_DRIFT_TOLERANCE_SEC = 0.015;
 
-/** A reading that has moved less than this since the clock started or landed is still frozen. */
-export const MEDIA_CLOCK_MOTION_EPS_SEC = 0.0005;
+/** Less motion than this between readings is a clock standing still. */
+const STILL_SEC = 0.003;
+/** More than this is a clock moving. The audio clock it is compared with ticks in 3-10 ms steps. */
+const MOVING_SEC = 0.005;
+/** Standing still this long after a creep is the wait for the music, not a frame that read twice. */
+const STALL_SEC = 0.02;
+/** A moving clock this close to the audio clock is in step with it. */
+const IN_STEP_SEC = 0.012;
 
 /**
- * How long after a jump back's first frozen reading to guess the music resumes. `play()` to the
- * music took 33-47 ms (measured on a real song); a seek takes longer, and the guess is pushed back
- * frame by frame while the clock stays frozen. Hits are re-timed from the clock once it moves.
+ * This far past the landing the clock is playing, whether or not a creep and a wait were seen: the
+ * creep never got past 43 ms (measured). Covers frames too far apart to see the wait, and a player
+ * that reports its time in coarse steps.
  */
-export const MEDIA_CLOCK_START_LATENCY_SEC = 0.04;
+export const MEDIA_CLOCK_CREEP_MAX_SEC = 0.06;
+
+/** How far either side of a landing a beat still counts as the one it landed on. */
+export const MEDIA_CLOCK_LANDING_REACH_SEC = 0.05;
 
 /**
- * A clock still frozen now cannot move before about the next frame. A seek's frozen spell ran
- * 90-400 ms (measured), so a guess that has passed is pushed to here, frame by frame.
+ * How late the beat a jump back landed on may still sound. A late beat 1 is wanted over a missing
+ * one; at 4x CPU throttle a re-render left no frame for up to 372 ms after a wrap (measured).
  */
-export const MEDIA_CLOCK_FROZEN_MARGIN_SEC = 0.02;
-
-/**
- * How late a loop's beat 1 may still sound once the clock moves after the wrap. A re-render can
- * hold up every frame while the music resumes (measured: no frame for 130 ms across a wrap, dev
- * build), so the first reading that moves may be well past it. Played late it marks the downbeat;
- * dropped, every pass starts on beat 2.
- */
-export const MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC = 0.15;
+export const MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC = 0.45;
 
 export type MediaClockUpdate =
   /** No reference yet: this reading is it. */
   | { kind: 'fresh' }
   /** The queued hits still line up. */
   | { kind: 'steady' }
-  /**
-   * A seek or loop wrap: the queued hits belong to the old position. A jump back times hits from a
-   * guess until the clock moves; see `land`.
-   */
+  /** A seek: the queued hits belong to the old position. */
   | { kind: 'jumped' }
   /**
-   * The clock wandered from the reference, the speed changed, or a frozen clock moved or stayed
-   * frozen past the guess. Hits up to media time `soundedUpTo` have started by the old timing; the
-   * rest must be re-queued from the new reference.
-   *
-   * `owedFrom` is set when the clock has just moved for the first time since a jump back landed
-   * there: hits from that media time that have not sounded are owed, up to
-   * `MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC` late.
+   * A jump back landed and the clock is not playing yet. Drop the queued hits and queue none:
+   * `audioTimeAt` has no answer.
    */
-  | { kind: 'drifted'; soundedUpTo: number; owedFrom?: number };
+  | { kind: 'held' }
+  /**
+   * The clock is playing again after `held`. Queue from here, and play the beat at or just after
+   * media time `owedFrom` even if it is up to `MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC` late.
+   */
+  | { kind: 'resumed'; owedFrom: number }
+  /**
+   * The clock wandered from the reference, or the speed changed. Hits up to media time
+   * `soundedUpTo` have started by the old timing; the rest must be re-queued from the new reference.
+   */
+  | { kind: 'drifted'; soundedUpTo: number };
 
 /** True when `next` is a seek or loop wrap from `previous`, not playback. */
 export function isMediaClockJump(
@@ -118,7 +124,7 @@ export function isMediaClockJump(
 export type MediaClockObserveOptions = {
   /**
    * Take a frozen reading after a jump at its word. For a hidden tab, which ticks about once a
-   * second: a guess cannot be re-timed before it sounds, and the reading is as good as any.
+   * second: holding until the next tick would leave a second of silence.
    */
   trustFrozen?: boolean;
 };
@@ -127,10 +133,14 @@ export class MediaClockTiming {
   private last: MediaClockReading | null = null;
   private ref: MediaClockReading | null = null;
   /**
-   * Where a jump back landed, while the clock has not moved from it. The reference is then a guess
-   * at when it will, and hits from this position are owed.
+   * Where a jump back landed, while the clock has not proved it is playing. `from` is the reading the
+   * next one is compared with; `waited` is set once the clock has crept and then stood still.
    */
-  private landing: MediaClockReading | null = null;
+  private landing: {
+    at: MediaClockReading;
+    from: MediaClockReading;
+    waited: boolean;
+  } | null = null;
 
   /** Classify `next` and move the reference when the queued hits no longer line up. */
   observe(
@@ -140,7 +150,7 @@ export class MediaClockTiming {
     const previous = this.last;
     const ref = this.ref;
     this.last = next;
-    if (!previous || !ref) {
+    if (!previous || (!ref && !this.landing)) {
       this.ref = next;
       return { kind: 'fresh' };
     }
@@ -148,49 +158,18 @@ export class MediaClockTiming {
       // A jump back lands frozen: a loop wrap or a rewind reads the target while it seeks. Forward,
       // it may be a stale clock catching up (measured: 0.000, then 0.39 s 44 ms later), already
       // moving.
-      const lands = !trustFrozen && next.mediaTime < previous.mediaTime;
-      this.landing = lands ? next : null;
-      this.ref = lands
-        ? { ...next, audioTime: next.audioTime + MEDIA_CLOCK_START_LATENCY_SEC }
-        : next;
+      if (!trustFrozen && next.mediaTime < previous.mediaTime) {
+        this.landing = { at: next, from: next, waited: false };
+        this.ref = null;
+        return { kind: 'held' };
+      }
+      this.landing = null;
+      this.ref = next;
       return { kind: 'jumped' };
     }
+    if (this.landing || !ref) return this.observeLanding(next);
     const predicted =
       ref.mediaTime + (next.audioTime - ref.audioTime) * ref.rate;
-    const landing = this.landing;
-    if (landing) {
-      if (next.mediaTime - landing.mediaTime > MEDIA_CLOCK_MOTION_EPS_SEC) {
-        // Moving: the clock itself now says when the music plays.
-        this.landing = null;
-        this.ref = next;
-        return {
-          kind: 'drifted',
-          soundedUpTo: predicted,
-          owedFrom: landing.mediaTime,
-        };
-      }
-      // Still frozen. Once the guess has passed, beat 1 has sounded by it: pushing the guess later
-      // would owe it again, and it played twice (measured, after a frame gap).
-      // A speed change still re-times what follows the guess, from the guess.
-      if (next.audioTime >= ref.audioTime) {
-        if (next.rate === ref.rate) return { kind: 'steady' };
-        this.ref = { ...ref, rate: next.rate };
-        return { kind: 'drifted', soundedUpTo: predicted };
-      }
-      // The music cannot resume before about the next frame.
-      const guess = Math.max(
-        landing.audioTime + MEDIA_CLOCK_START_LATENCY_SEC,
-        next.audioTime + MEDIA_CLOCK_FROZEN_MARGIN_SEC
-      );
-      if (guess === ref.audioTime && next.rate === ref.rate)
-        return { kind: 'steady' };
-      this.ref = {
-        mediaTime: landing.mediaTime,
-        audioTime: guess,
-        rate: next.rate,
-      };
-      return { kind: 'drifted', soundedUpTo: predicted };
-    }
     if (
       next.rate !== ref.rate ||
       Math.abs(next.mediaTime - predicted) > MEDIA_CLOCK_DRIFT_TOLERANCE_SEC
@@ -201,7 +180,40 @@ export class MediaClockTiming {
     return { kind: 'steady' };
   }
 
-  /** Audio time at which the media clock reaches `mediaTime`, by the reference reading. */
+  private observeLanding(next: MediaClockReading): MediaClockUpdate {
+    const landing = this.landing;
+    if (!landing) return { kind: 'held' };
+    const { at, from } = landing;
+    const advanced = (next.mediaTime - from.mediaTime) / next.rate;
+    const elapsed = next.audioTime - from.audioTime;
+    const inStep = Math.abs(advanced - elapsed) <= IN_STEP_SEC;
+    const playing =
+      (next.mediaTime - at.mediaTime) / next.rate > MEDIA_CLOCK_CREEP_MAX_SEC ||
+      (landing.waited && advanced >= MOVING_SEC && inStep);
+    if (!playing) {
+      if (landing.waited) {
+        // Compare with the last reading that stood still, so the wait does not count as lost step.
+        if (advanced < STILL_SEC || !inStep) landing.from = next;
+      } else if (advanced >= STILL_SEC) {
+        landing.from = next;
+      } else if (
+        elapsed >= STALL_SEC &&
+        (from.mediaTime - at.mediaTime) / next.rate >= MOVING_SEC
+      ) {
+        landing.waited = true;
+        landing.from = next;
+      }
+      return { kind: 'held' };
+    }
+    this.landing = null;
+    this.ref = next;
+    return {
+      kind: 'resumed',
+      owedFrom: at.mediaTime - MEDIA_CLOCK_LANDING_REACH_SEC * next.rate,
+    };
+  }
+
+  /** Audio time at which the media clock reaches `mediaTime`; NaN while `held`. */
   audioTimeAt(mediaTime: number): number {
     const ref = this.ref;
     if (!ref) return Number.NaN;
