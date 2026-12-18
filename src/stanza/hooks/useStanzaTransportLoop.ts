@@ -53,7 +53,8 @@ export type UseStanzaTransportLoopOptions = {
 };
 
 export function useStanzaTransportLoop(opts: UseStanzaTransportLoopOptions): {
-  handleLoopAtMediaEnd: () => void;
+  /** Wraps if the loop mode says so. True when playback goes on from the loop start. */
+  handleLoopAtMediaEnd: () => boolean;
   handleLocalMediaEnded: () => void;
 } {
   const { refsRef, readLiveTransportTime, getLocalMainMedia, setPlayback } = opts;
@@ -75,10 +76,14 @@ export function useStanzaTransportLoop(opts: UseStanzaTransportLoopOptions): {
   const performLoopWrap = useCallback((seekTarget: number) => {
     if (!loopWrapGuardRef.current.tryPerform()) return;
     refsRef.current.seekUnifiedRef.current(seekTarget, { flushPlaybackState: true });
-    requestAnimationFrame(() => refsRef.current.playUnifiedRef.current());
+    // The song's end paused the element. Restart it now: a frame can be 200-460 ms away on a slow
+    // page (measured on CI), all of it silence.
+    const main = refsRef.current.isYoutubeRef.current ? null : getLocalMainMedia();
+    if (main?.paused) refsRef.current.playUnifiedRef.current();
+    else requestAnimationFrame(() => refsRef.current.playUnifiedRef.current());
     loopWrapPrevTimeRef.current = null;
     loopWrapStallFramesRef.current = 0;
-  }, [refsRef]);
+  }, [getLocalMainMedia, refsRef]);
 
   const resolveReportedTransportDuration = useCallback((): number => {
     const refs = refsRef.current;
@@ -144,35 +149,54 @@ export function useStanzaTransportLoop(opts: UseStanzaTransportLoopOptions): {
     return true;
   }, [getLocalMainMedia, refsRef, setPlayback]);
 
-  const handleLoopAtMediaEnd = useCallback(() => {
+  /** `ended`: the element itself says it is at its end, so the stored playhead has no say. */
+  const loopAtEnd = useCallback((ended: boolean): boolean => {
     const refs = refsRef.current;
     const mode = refs.loopModeRef.current;
     const span = refs.effectiveSelectionSpanRef.current;
     const effective = resolveEffectiveStanzaLoopMode({ loopMode: mode, selectionSpan: span });
     const segs = refs.segmentsRef.current;
     const skipped = refs.skippedBySegmentIdRef.current;
-    if (effective === 'through') return;
+    if (effective === 'through') return false;
     if (effective === 'loopAll') {
       const d = resolveReportedTransportDuration();
       const t = refs.timeRef.current;
-      if (d > 0 && t < d - STANZA_LOOP_WRAP_TOLERANCE_SEC * 2) {
-        return;
+      if (!ended && d > 0 && t < d - STANZA_LOOP_WRAP_TOLERANCE_SEC * 2) {
+        return false;
       }
-      if (!(d > 0)) return;
+      if (!(d > 0)) return false;
       const { start } = resolvePlayableWindowAnchors(segs, skipped, 0, d);
       performLoopWrap(start);
-      return;
+      return true;
     }
     if (effective === 'loopSelection' && span != null && span.end - span.start >= STANZA_MIN_LOOP_SPAN_SEC) {
       const { start } = resolvePlayableWindowAnchors(segs, skipped, span.start, span.end);
       performLoopWrap(start);
+      return true;
     }
+    return false;
   }, [performLoopWrap, refsRef, resolveReportedTransportDuration]);
 
+  const handleLoopAtMediaEnd = useCallback(() => loopAtEnd(false), [loopAtEnd]);
+
   const handleLocalMediaEnded = useCallback(() => {
+    const refs = refsRef.current;
+    const el = getLocalMainMedia();
+    const looping =
+      resolveEffectiveStanzaLoopMode({
+        loopMode: refs.loopModeRef.current,
+        selectionSpan: refs.effectiveSelectionSpanRef.current,
+      }) !== 'through';
+    if (looping && el?.ended === false) {
+      // The frame loop wrapped before this event arrived: the song is already on its next pass.
+      if (el.paused) refs.playUnifiedRef.current();
+      return;
+    }
     if (tryResumePastPrematureLocalEnd()) return;
-    handleLoopAtMediaEnd();
-  }, [handleLoopAtMediaEnd, tryResumePastPrematureLocalEnd]);
+    if (loopAtEnd(el?.ended === true)) return;
+    // The song is over. `StanzaLocalMainMedia` leaves the `pause` that comes with `ended` to us.
+    setPlayback((p) => (p.isPlaying ? { ...p, isPlaying: false } : p));
+  }, [getLocalMainMedia, loopAtEnd, refsRef, setPlayback, tryResumePastPrematureLocalEnd]);
 
   useEffect(() => {
     let raf = 0;
