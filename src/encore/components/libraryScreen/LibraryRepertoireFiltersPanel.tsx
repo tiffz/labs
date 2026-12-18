@@ -346,8 +346,8 @@ export function LibraryRepertoireFiltersPanel(props: LibraryRepertoireFiltersPan
               size="small"
               fullWidth
               placeholder="Search title, artist, venue, key…"
-              value={searchQuery}
-              onChange={(e) => onSearchQueryChange(e.target.value)}
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
               sx={{ flex: 1, minWidth: 0 }}
               slotProps={{
                 input: {
