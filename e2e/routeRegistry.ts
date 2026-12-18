@@ -334,6 +334,8 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
     route: '/words/',
     title: /Words in Rhythm/i,
     visibleSelector: '#root',
+    // Nothing renders until a 3.6 MB dictionary loads, which outlasts the default 5 s on a busy machine.
+    smokeVisibleTimeoutMs: 15_000,
     smoke: true,
     visual: true,
     visualId: 'words',
