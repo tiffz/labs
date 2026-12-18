@@ -38,9 +38,8 @@ if [ "$LABS_SKIP_PRESUBMIT_PUSH" = "1" ]; then
   exit 0
 fi
 
-# `npm run presubmit` waits for a lock shared by every checkout on this machine, keeps the Mac awake,
-# and starts its own dev server on a free port, so a leftover one cannot answer for it
-# (scripts/with-gate-lock.mjs).
+# On macOS, `npm run presubmit` waits for a lock shared by every checkout on this machine, keeps the
+# Mac awake, and gives e2e a free port unless LABS_E2E_PORT is set (scripts/with-gate-lock.mjs).
 
 # Default: presubmit (lint, typecheck, build, Vitest, and SCOPED e2e for changed
 # apps) — low memory and reliable on a laptop. The FULL cross-app e2e smoke +

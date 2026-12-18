@@ -100,10 +100,15 @@ export function LibraryRepertoireFiltersPanel(props: LibraryRepertoireFiltersPan
    * used to live in LibraryScreen (2,652 lines), so every keystroke re-rendered that whole tree —
    * 27 long tasks for 26 characters at a realistic library size. See `useDebouncedSearchDraft`.
    */
-  const { draft: searchDraft, setDraft: setSearchDraft } = useDebouncedSearchDraft(
-    searchQuery,
-    onSearchQueryChange,
-  );
+  const {
+    draft: searchDraft,
+    setDraft: setSearchDraft,
+    discardPending: discardPendingSearch,
+  } = useDebouncedSearchDraft(searchQuery, onSearchQueryChange);
+  const clearAllFilters = useCallback(() => {
+    discardPendingSearch();
+    onClearAllFilters();
+  }, [discardPendingSearch, onClearAllFilters]);
 
   const [savedSearchMenuAnchor, setSavedSearchMenuAnchor] = useState<null | HTMLElement>(null);
   const savedSearchMenuOpen = Boolean(savedSearchMenuAnchor);
@@ -174,6 +179,7 @@ export function LibraryRepertoireFiltersPanel(props: LibraryRepertoireFiltersPan
             <MenuItem
               key={s.id}
               onClick={() => {
+                discardPendingSearch();
                 onApplySavedSearch(s);
                 closeSavedSearchMenu();
               }}
@@ -299,7 +305,7 @@ export function LibraryRepertoireFiltersPanel(props: LibraryRepertoireFiltersPan
               onVisibleFieldIdsChange={onVisibleRepertoireFilterIdsChange}
               defaultPinnedFieldIds={[...defaultPinnedFieldIds]}
               hasActiveFilters={hasActiveFilters}
-              onClearAll={onClearAllFilters}
+              onClearAll={clearAllFilters}
             />
           </Box>
         </Box>
@@ -385,7 +391,7 @@ export function LibraryRepertoireFiltersPanel(props: LibraryRepertoireFiltersPan
             onVisibleFieldIdsChange={onVisibleRepertoireFilterIdsChange}
             defaultPinnedFieldIds={[...defaultPinnedFieldIds]}
             hasActiveFilters={hasActiveFilters}
-            onClearAll={onClearAllFilters}
+            onClearAll={clearAllFilters}
           />
         </Stack>
         <Stack
