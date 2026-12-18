@@ -45,9 +45,12 @@ The wrap is a seek, and the two scheduled layers must sound exactly one beat 1 p
   later beats are on time. Do not time it from a guess: on a slow machine no frame may run before the
   guess sounds, so nothing can correct it (CI: 58-92 ms early).
 
-A forward jump and a hidden tab trust their reading. Measured with
-`e2e/smoke/stanza-metronome-drums-grid.spec.ts` on a busy Mac: a section wrap lands 33-108 ms late, a
-whole-song wrap 1-19 ms late. Before, each wrap played two downbeats, the first 50-200 ms early.
+The whole-song wrap goes through `ended`, which stops and resets both layers between passes. The
+clock remembers where it stopped, so playback that comes back further down the song is held too.
+
+A forward jump, a plain Play and a hidden tab trust their reading. Measured with
+`e2e/smoke/stanza-metronome-drums-grid.spec.ts` on a production build: section and whole-song wraps
+land 37-66 ms late. Before, each wrap played two downbeats, the first 50-200 ms early.
 
 ## Skipped sections
 

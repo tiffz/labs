@@ -341,6 +341,36 @@ describe('media-timeline drum timing', () => {
     }
   );
 
+  // CI, production build (run 50371133017): `ended` stops playback between passes, so the layer
+  // starts afresh on the creep. Beat 1 sounded 70 ms before the music.
+  it('a whole-song wrap through a stop holds beat 1 for the music too', async () => {
+    const { play, frame, opts, clock, scheduler } = await startPlaying();
+    play(0, 3.7, 0);
+    opts.isPlaying = false;
+    scheduler.syncPlayback();
+    frames.length = 0;
+    const restart = 4;
+    ctx.currentTime = restart - 0.07;
+    clock.media = 0.0262;
+    opts.isPlaying = true;
+    scheduler.syncPlayback();
+    for (const [ms, media] of [
+      [-67, 0.0288],
+      [-6, 0.0296],
+      [-1, 0.0296],
+      [30, 0.0299],
+      [59, 0.0586],
+      [89, 0.0893],
+    ])
+      frame(restart + ms / 1000, media);
+    play(restart + 0.089 + FRAME_SEC, 4.6, 0.0893 + FRAME_SEC);
+    const after = ctx.sounding().filter((t) => t > 3.7 && t < 4.6);
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBeGreaterThanOrEqual(restart);
+    expect(after[0]).toBeLessThan(restart + 0.1);
+    expect(after[1]).toBeCloseTo(restart + 0.5, 2);
+  });
+
   // Measured at 4x CPU throttle: no frame for 372 ms after the wrap. Late, not missing.
   it('plays beat 1 late rather than not at all when no frame runs after a wrap', async () => {
     const { play, frame } = await startPlaying();

@@ -142,6 +142,13 @@ export class MediaClockTiming {
     waited: boolean;
   } | null = null;
 
+  /**
+   * Media time of the last reading before a reset, or Infinity when the reset cut a hold short.
+   * Playback that comes back below it has jumped back: a song that loops fires `ended`, which stops
+   * the layers between passes, and the clock creeps after that seek like any other.
+   */
+  private stoppedAt: number | null = null;
+
   /** Classify `next` and move the reference when the queued hits no longer line up. */
   observe(
     next: MediaClockReading,
@@ -151,6 +158,14 @@ export class MediaClockTiming {
     const ref = this.ref;
     this.last = next;
     if (!previous || (!ref && !this.landing)) {
+      const stoppedAt = this.stoppedAt;
+      this.stoppedAt = null;
+      if (
+        !trustFrozen &&
+        stoppedAt !== null &&
+        next.mediaTime < stoppedAt - MEDIA_CLOCK_BACKWARD_JUMP_SEC
+      )
+        return this.land(next);
       this.ref = next;
       return { kind: 'fresh' };
     }
@@ -158,11 +173,8 @@ export class MediaClockTiming {
       // A jump back lands frozen: a loop wrap or a rewind reads the target while it seeks. Forward,
       // it may be a stale clock catching up (measured: 0.000, then 0.39 s 44 ms later), already
       // moving.
-      if (!trustFrozen && next.mediaTime < previous.mediaTime) {
-        this.landing = { at: next, from: next, waited: false };
-        this.ref = null;
-        return { kind: 'held' };
-      }
+      if (!trustFrozen && next.mediaTime < previous.mediaTime)
+        return this.land(next);
       this.landing = null;
       this.ref = next;
       return { kind: 'jumped' };
@@ -178,6 +190,12 @@ export class MediaClockTiming {
       return { kind: 'drifted', soundedUpTo: predicted };
     }
     return { kind: 'steady' };
+  }
+
+  private land(at: MediaClockReading): MediaClockUpdate {
+    this.landing = { at, from: at, waited: false };
+    this.ref = null;
+    return { kind: 'held' };
   }
 
   private observeLanding(next: MediaClockReading): MediaClockUpdate {
@@ -220,8 +238,11 @@ export class MediaClockTiming {
     return ref.audioTime + (mediaTime - ref.mediaTime) / ref.rate;
   }
 
-  /** Playback stopped: the next reading starts from scratch. */
+  /** Playback stopped: the next reading starts from scratch, or is held if it is further back. */
   reset(): void {
+    // Two resets can come before the next reading; the second must not forget where it stopped.
+    if (this.landing) this.stoppedAt = Number.POSITIVE_INFINITY;
+    else if (this.last) this.stoppedAt = this.last.mediaTime;
     this.last = null;
     this.ref = null;
     this.landing = null;

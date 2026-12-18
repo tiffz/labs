@@ -169,6 +169,43 @@ describe('MediaClockTiming', () => {
     expect(timing.audioTimeAt(0.516)).toBeCloseTo(1.016, 6);
   });
 
+  /*
+   * A whole-song wrap on a production build in CI (run 50371133017). The element fires `ended`, so
+   * the app counts as stopped for a moment and both layers reset before the next pass.
+   */
+  it('holds after a stop too, when playback comes back further down the song', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0.734, 8));
+    timing.reset();
+    const kinds = [
+      [-70, 0.0262],
+      [-6, 0.0296],
+      [-1, 0.0296],
+      [30, 0.0299],
+      [59, 0.0586],
+      [89, 0.0893],
+    ].map(([ms, media]) => timing.observe(at(1 + ms / 1000, media)).kind);
+    // The first reading is already past the creep, which looks like a frozen seek: only the distance
+    // from it can tell.
+    expect(kinds).toEqual([...Array<string>(5).fill('held'), 'resumed']);
+    expect(timing.audioTimeAt(0)).toBeCloseTo(1, 3);
+  });
+
+  it('keeps holding when a layer resets before the clock is playing', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 3.9));
+    expect(timing.observe(at(0.1, 2)).kind).toBe('held');
+    timing.reset();
+    expect(timing.observe(at(0.116, 2)).kind).toBe('held');
+  });
+
+  it('a pause and resume in place is a plain start', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 2));
+    timing.reset();
+    expect(timing.observe(at(5, 2)).kind).toBe('fresh');
+  });
+
   it('starts over after reset', () => {
     const timing = new MediaClockTiming();
     timing.observe(at(0, 0));
