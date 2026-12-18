@@ -1,3 +1,10 @@
+---
+description: Review every screenshot diff against the rubric before touching a visual baseline
+globs:
+  - 'e2e/visual/**'
+  - 'scripts/*visual*'
+---
+
 # Visual regression (agents)
 
 Read skill [`labs-visual-judge`](../skills/labs-visual-judge/SKILL.md) (diff triage + rubric) and [`labs-visual-regression`](../skills/labs-visual-regression/SKILL.md) (baseline mechanics) before updating `e2e/visual/apps.visual.spec.ts-snapshots/`.

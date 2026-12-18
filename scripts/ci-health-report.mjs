@@ -8,6 +8,7 @@
  *   npm run report:ci-health
  */
 import { execSync } from 'node:child_process';
+import { formatRepeatFailures, readFailedSpecs } from './lib/ciFailureSpecs.mjs';
 
 const args = process.argv.slice(2);
 const days = Number(args.find((_, i, a) => a[i - 1] === '--days') ?? 30);
@@ -88,6 +89,17 @@ if (failure.length > 0) {
     console.log(`- run ${run.databaseId} (${run.headBranch}, ${run.event}) — ${run.createdAt.slice(0, 10)}`);
     console.log(`  Triage: node scripts/ci-failure-summary.mjs ${run.databaseId}`);
   }
+}
+
+/** Enough to see a repeat, few enough that the weekly job stays quick. */
+const MAX_RUNS_READ = 25;
+
+if (failure.length > 0) {
+  const { read, unreadable } = await readFailedSpecs(failure.slice(0, MAX_RUNS_READ));
+  console.log('\n## Tests that failed in more than one run\n');
+  console.log(formatRepeatFailures(read));
+  console.log(`\nRead the logs of ${read.length} of ${failure.length} failed run(s).`);
+  for (const { runId, reason } of unreadable) console.log(`- run ${runId}: logs not read (${reason})`);
 }
 
 console.log('\nTarget: >90% success rate (excl. cancelled). See docs/ENGINEERING_HEALTH.md');

@@ -1,6 +1,10 @@
 ---
 description: Before adding, keeping, or deleting a CI check — decide its placement deliberately, and give every non-blocking check a way to write itself down
-alwaysApply: true
+globs:
+  - '.github/**'
+  - 'scripts/check-*'
+  - 'scripts/presubmit*'
+  - '.husky/**'
 ---
 
 # Does this check earn its place?

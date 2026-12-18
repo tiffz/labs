@@ -148,16 +148,7 @@ Do not turn every typo fix into a process initiative. Scale effort to session co
 
 ## Session throughput (cut wall-clock and tokens)
 
-Long multi-bug sessions burn cost when agents thrash without a falsifying spike. Defaults:
-
-1. **One spike first** — for visual/CSS bugs: one Playwright/CDP repro (computed style or pixel pad) before editing more than one file. Prefer numbers over screenshot captions (vision captions over-report clipping when primed).
-2. **Name the cascade class early** — after Tailwind/`@layer`/MUI work, check `cascade-layer-token-override` before inventing new FOUC geometry.
-3. **Batch spot-check apps, then stop** — after a toolchain upgrade, timebox a 5-app smoke (drums / words / zines / chords / encore). File remaining issues; do not keep expanding the same chat indefinitely.
-4. **Scoped verify → then presubmit** — unit/e2e for the touched surface first; full `presubmit` once. Ignore unrelated dirty-tree failures unless they block the PR.
-5. **Split when >2 root-cause classes** — ship or hand off a PR per class (`labs-split-to-prs`) instead of one mega-session.
-6. **Codify on second hit in-session** — do not re-discover `@layer` vs unlayered three times; land the guard/doc in the same turn.
-
-Always-on reminder: [`.cursor/rules/session-throughput.mdc`](../.cursor/rules/session-throughput.mdc).
+Always-on rule: [`.agents/rules/session-throughput.md`](../.agents/rules/session-throughput.md). Background: [`SESSION_THROUGHPUT.md`](SESSION_THROUGHPUT.md).
 
 ## Examples already in the repo
 

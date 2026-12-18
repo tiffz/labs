@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Classify a GitHub Actions run failure by step name.
+ * Classify a GitHub Actions run failure by step name, then say for each failed browser test whether
+ * it also failed in other recent runs. That answers "is this my change?" before anyone debugs.
  *
  * Usage:
  *   node scripts/ci-failure-summary.mjs <run-id>
  *   npm run report:ci-failure -- <run-id>
  */
 import { execSync } from 'node:child_process';
+import { groupRepeatFailures, readFailedSpecs } from './lib/ciFailureSpecs.mjs';
 
 const runId = process.argv[2];
 if (!runId) {
@@ -119,6 +121,35 @@ if (installJobId != null && bucketsSeen.size === 1 && bucketsSeen.has('install')
   const detail = describeInstallFailure(installJobId);
   console.log(detail ?? 'Could not read the install log; open the job and look for `npm error`.');
   console.log('');
+}
+
+if (bucketsSeen.has('e2e') || bucketsSeen.has('visual')) {
+  const recent = ghJson('gh run list --workflow=ci.yml --status=failure --limit 20 --json databaseId,headBranch');
+  const others = recent.filter((r) => String(r.databaseId) !== String(runId));
+  const { read, unreadable } = await readFailedSpecs([
+    { databaseId: Number(runId), headBranch: run.headBranch },
+    ...others,
+  ]);
+  const mine = read.find((r) => r.runId === Number(runId));
+  console.log('## Failed tests, compared with other recent failed runs\n');
+  if (!mine) {
+    console.log('Could not read this run’s logs, so there is no verdict. Open the job log.');
+  } else if (mine.specs.length === 0) {
+    console.log('No Playwright failure in the logs. The step died before or after the tests; open the job log.');
+  } else {
+    const othersRead = read.length - 1;
+    const mineKeys = new Set(mine.specs.map((s) => s.key));
+    for (const g of groupRepeatFailures(read).filter((group) => mineKeys.has(group.key))) {
+      const elsewhere = g.runIds.filter((id) => id !== Number(runId));
+      console.log(`- \`${g.key}\``);
+      if (elsewhere.length > 0) console.log(`  ${g.advice}`);
+      else if (othersRead === 0) console.log('  No other failed run could be read, so there is nothing to compare with.');
+      else console.log('  Not seen in the other failed runs: suspect this change.');
+      if (elsewhere.length > 0) console.log(`  Also failed in: ${elsewhere.join(', ')}`);
+    }
+  }
+  const missed = unreadable.filter((u) => u.runId !== Number(runId)).length;
+  console.log(`\nCompared with ${read.length - (mine ? 1 : 0)} other failed run(s)${missed ? `; ${missed} more had unreadable logs` : ''}.\n`);
 }
 
 console.log('See docs/CI_RELIABILITY.md and docs/FLAKY_TEST_REGISTRY.md for triage playbooks.');

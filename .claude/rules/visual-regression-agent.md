@@ -1,4 +1,12 @@
+---
+paths:
+  - 'e2e/visual/**'
+  - 'scripts/*visual*'
+---
+
 <!-- AUTO-GENERATED from .agents/rules/visual-regression-agent.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
+
+> Review every screenshot diff against the rubric before touching a visual baseline
 
 # Visual regression (agents)
 

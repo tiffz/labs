@@ -1,3 +1,11 @@
+---
+paths:
+  - 'src/muscle/components/canvas/**/*'
+  - 'src/muscle/store/**'
+  - 'src/muscle/canvasPerfGuardrails.test.ts'
+  - 'src/muscle/muscleAssetPerfBudget.test.ts'
+---
+
 <!-- AUTO-GENERATED from .agents/rules/muscle-canvas-perf.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
 > Muscle Memory 3D canvas performance guardrails

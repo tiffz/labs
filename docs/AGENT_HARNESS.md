@@ -1,0 +1,63 @@
+# Agent harness
+
+What steers coding agents in this repo, where each kind of instruction belongs, and the numbers behind
+the choices. Read it before you add a rule, skill, hook or gate.
+
+## Where an instruction belongs
+
+| It is…                                              | Put it in                            | Why                                            |
+| --------------------------------------------------- | ------------------------------------ | ---------------------------------------------- |
+| Something that must happen, or never happen         | A hook, a test or a `check:` script  | Prose is advice. Agents skip it under pressure |
+| A fact every session needs                          | `AGENTS.md` or an `alwaysApply` rule | Costs every session, so it has a size budget   |
+| A constraint on some files                          | A rule with `globs:`                 | Loads only when a matching file is touched     |
+| A procedure with steps                              | A skill                              | Loads only when used                           |
+| Work a script can decide (count, compare, classify) | A script the skill or workflow calls | Same answer every time, and no tokens          |
+| The story behind a rule                             | `docs/`, linked from the rule        | Useful once, costly every time                 |
+
+## What runs, in order
+
+1. **Before a tool call:** [`scripts/agent-hooks/`](../scripts/agent-hooks/pre-tool-use.mjs), wired in
+   `.claude/settings.json`. It denies hand edits to generated files and asks
+   the owner before the common ways to skip the git hooks (`git commit --no-verify` is denied
+   outright). Claude Code only; Cursor and others rely on the git hooks. A session reads its hooks
+   when it starts, so test a hook change in a new one.
+2. **Before a commit or push:** `.husky/`. Run one heavy gate at a time on this machine:
+   [`CI_RELIABILITY.md`](CI_RELIABILITY.md).
+3. **On the pull request:** `ci.yml`.
+4. **When CI is red:** `npm run report:ci-failure -- <run-id>` compares each failed browser test with other
+   recent runs; for anything else, open the job log. `npm run report:ci-health` ranks repeat failures, and the weekly job posts that ranking to the
+   `ci-health` issue.
+
+## The baseline (measured 2026-12-18)
+
+| Measure                                                          | Value                  |
+| ---------------------------------------------------------------- | ---------------------- |
+| `ci.yml` runs that passed, last 30 days, cancelled excluded      | 60 of 80 (75%)         |
+| Failed runs whose failing step was a browser test                | 20 of 20               |
+| Failed runs that hit one of just two tests                       | 11 of 20               |
+| Agent pushes that set `LABS_SKIP_PRESUBMIT_PUSH=1`, last 60 days | 37 of 226 (16%)        |
+| Local presubmit failures in the e2e stage, same window           | 38, in 16 sessions     |
+| Guidance loaded before any code is read                          | 82,169 → ~36,000 chars |
+
+The push and presubmit rows are counts from this machine's Claude Code transcripts, so a failure log
+read twice counts twice. The rest comes from GitHub.
+Measure again before you credit a change here with an improvement.
+
+## What we chose not to add
+
+- **Lint or typecheck after every edit.** Often recommended. Here those checks failed presubmit about
+  seven times in 60 days and failed no CI run in the last 30, so it would add delay to every edit for little.
+- **A hook that blocks an agent from finishing until checks pass.** Same reason: the cheap checks are
+  not what breaks. Add one if "said done, was not" shows up in a retrospective.
+- **Playwright retries.** They would turn repeat failures green and hide the signal above.
+
+## What the research supports
+
+- Two studies of repository context files found no significant gain in task success from them
+  ([Gloaguen et al.](https://arxiv.org/abs/2602.11988), 438 tasks;
+  [Khatri](https://arxiv.org/abs/2607.27250), 17 tasks). The first measured over 20% more cost. It
+  still finds them useful for non-standard practices. Both used Python repos, and the second is too
+  small to see effects under about 10 points. So: keep always-on text short and specific to us, and
+  do not expect trimming it to fix CI.
+- [Claude Code's guidance](https://code.claude.com/docs/en/best-practices) is to use a hook or a deny
+  rule for anything that must happen every time, and to keep `CLAUDE.md` for guidelines.

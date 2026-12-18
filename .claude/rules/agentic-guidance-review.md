@@ -3,6 +3,8 @@ paths:
   - '.agents/rules/**'
   - '.agents/skills/**'
   - '.claude/agents/**'
+  - '.claude/settings.json'
+  - 'scripts/agent-hooks/**'
 ---
 
 <!-- AUTO-GENERATED from .agents/rules/agentic-guidance-review.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
@@ -14,7 +16,7 @@ paths:
 Agent instructions are load-bearing — a vague trigger misfires, a duplicated policy
 drifts, a bloated rule crowds context. When you add or change a subagent
 (`.claude/agents/*.md`), a skill (`.agents/skills/*`), or a rule
-(`.agents/rules/*.md`), review the guidance itself and keep the generated copies in
+(`.agents/rules/*.md`), check [`docs/AGENT_HARNESS.md`](../../docs/AGENT_HARNESS.md) for where it belongs, review the guidance itself and keep the generated copies in
 sync.
 
 ## Do
