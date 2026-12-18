@@ -21,6 +21,8 @@ export interface UseStanzaMetronomeSyncOptions {
   getMediaTime: () => number;
   /** Playback speed of the media; clicks are spaced on the audio clock by `1 / rate`. */
   getPlaybackRate?: () => number;
+  /** Media time at which a loop wraps back, or null when not looping. */
+  getLoopEnd?: (mediaTime: number) => number | null;
   isPlaying: boolean;
   audioEnabled: boolean;
   /** Linear 0–1 multiplier — maps to platform metronome masterVolume. */
@@ -36,11 +38,11 @@ export interface UseStanzaMetronomeSyncOptions {
  * @deprecated Import usePlatformMediaMetronome directly for new code.
  */
 export function useStanzaMetronomeSync(
-  opts: UseStanzaMetronomeSyncOptions,
+  opts: UseStanzaMetronomeSyncOptions
 ): PlatformMediaMetronomeReadiness {
   const timeSignature = useMemo(
     () => opts.timeSignature ?? { numerator: 4, denominator: 4 },
-    [opts.timeSignature],
+    [opts.timeSignature]
   );
   const preferences = useMemo(() => {
     const base =
@@ -58,6 +60,7 @@ export function useStanzaMetronomeSync(
     anchorMediaTime: opts.anchorMediaTime,
     getMediaTime: opts.getMediaTime,
     getPlaybackRate: opts.getPlaybackRate,
+    getLoopEnd: opts.getLoopEnd,
     isPlaying: opts.isPlaying,
     audioEnabled: opts.audioEnabled,
     preferences,

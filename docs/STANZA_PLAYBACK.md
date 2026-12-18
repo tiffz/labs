@@ -29,6 +29,26 @@ Wrap triggers (coalesced via `stanzaLoopWrapGuard`):
 
 Both paths share the same guard so duplicate seeks do not fire in the same turn.
 
+### Metronome and drums at a wrap
+
+The wrap is a seek, and the two scheduled layers must sound exactly one beat 1 per pass:
+
+- **Stop short of the loop end.** `resolveStanzaAccompanimentLoopEnd` gives the loop end both
+  layers read through `getLoopEnd`; neither schedules a hit at or past it. A beat exactly on the
+  end belongs to the next section (or past the song), and the wrap plays it as beat 1.
+- **Hold beat 1 until the clock is really playing.** While seeking, `currentTime` reads the target,
+  frozen, for 90-400 ms. Then it creeps 8-43 ms, waits for the music to catch up, and only from
+  there keeps step. `MediaClockTiming` (`src/shared/audio/platform/clocks/mediaClockStep.ts`)
+  reports `held` through all of that, and neither layer queues anything. It reports `resumed` on the
+  first motion after the wait, or once the clock is 60 ms past the landing.
+- **Late, never early, never skipped.** The beat it landed on then sounds at once, up to 450 ms late;
+  later beats are on time. Do not time it from a guess: on a slow machine no frame may run before the
+  guess sounds, so nothing can correct it (CI: 58-92 ms early).
+
+A forward jump and a hidden tab trust their reading. Measured with
+`e2e/smoke/stanza-metronome-drums-grid.spec.ts` on a busy Mac: a section wrap lands 33-108 ms late, a
+whole-song wrap 1-19 ms late. Before, each wrap played two downbeats, the first 50-200 ms early.
+
 ## Skipped sections
 
 - **Manual seeks** (`userSeekUnified`) may land inside skipped sections; honored until the playhead leaves that section.

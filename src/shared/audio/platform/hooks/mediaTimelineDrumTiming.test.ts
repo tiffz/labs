@@ -32,7 +32,11 @@ class FakeCtx {
   createGain = vi.fn(() => ({
     connect: vi.fn(),
     disconnect: vi.fn(),
-    gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+    gain: {
+      value: 1,
+      setValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    },
   }));
   createBufferSource = vi.fn(() => {
     const source: FakeSource = {
@@ -66,7 +70,11 @@ class FakeCtx {
   /** Audio times of hits that sound: started, and not stopped before they began. */
   sounding(): number[] {
     return this.sources
-      .filter((s) => s.startAt !== null && (s.stoppedAt === null || s.stoppedAt > s.startAt))
+      .filter(
+        (s) =>
+          s.startAt !== null &&
+          (s.stoppedAt === null || s.stoppedAt > s.startAt)
+      )
       .map((s) => Math.round(s.startAt! * 1000) / 1000)
       .sort((a, b) => a - b);
   }
@@ -88,15 +96,18 @@ beforeEach(() => {
         super();
         registerCtx(this);
       }
-    } as unknown as typeof AudioContext,
+    } as unknown as typeof AudioContext
   );
-  vi.stubGlobal('fetch', vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) }))
+  );
   vi.stubGlobal(
     'requestAnimationFrame',
     vi.fn((cb: FrameRequestCallback) => {
       frames.push(cb);
       return frames.length;
-    }),
+    })
   );
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
 });
@@ -109,8 +120,12 @@ afterEach(() => {
 
 const FRAME_SEC = 1 / 60;
 
-async function startPlaying(initial: { rate?: number } = {}) {
-  const { createMediaTimelineDrumScheduler } = await import('./useMediaTimelineDrumScheduler');
+/** `audioTime`: the audio clock when playback starts; the driver ticks once then. */
+async function startPlaying(
+  initial: { rate?: number; audioTime?: number } = {}
+) {
+  const { createMediaTimelineDrumScheduler } =
+    await import('./useMediaTimelineDrumScheduler');
   const clock = { media: 0, rate: initial.rate ?? 1 };
   // Mutated in place, as StanzaWorkspace does.
   const opts = {
@@ -119,10 +134,12 @@ async function startPlaying(initial: { rate?: number } = {}) {
     anchorMediaTime: 0,
     getMediaTime: () => clock.media,
     getPlaybackRate: () => clock.rate,
+    getLoopEnd: undefined as ((mediaTime: number) => number | null) | undefined,
     isPlaying: true,
   };
   const scheduler = createMediaTimelineDrumScheduler(opts);
   await scheduler.whenReady();
+  ctx.currentTime = initial.audioTime ?? 0;
   // A drum on every beat, the way DrumAccompaniment walks a window.
   scheduler.setCallback((fromBeat, toBeat, beatZeroAudioTime, tempo) => {
     for (let beat = Math.ceil(fromBeat); beat < toBeat; beat += 1) {
@@ -182,7 +199,7 @@ describe('media-timeline drum timing', () => {
    * twice, 22 ms apart.
    */
   it('a clock that catches up between two frames does not play beat 1 twice', async () => {
-    const { frame, play } = await startPlaying();
+    const { frame, play } = await startPlaying({ audioTime: 0.747 });
     frame(0.747, 0);
     frame(0.747, 0.022);
     play(0.757, 1.3, 0.03);
@@ -207,7 +224,20 @@ describe('media-timeline drum timing', () => {
     play(2.32, 3.4, 0);
     const after = ctx.sounding().filter((t) => t >= 2.3 && t <= 3.4);
     // Beat 0 where the wrap lands, then every half second of the new pass. No 2.5 from the old one.
-    expect(after).toEqual([2.32, 2.82, 3.32]);
+    // This clock runs the instant it wraps, with none of Chrome's creep and wait, so it takes 60 ms
+    // to tell from a creep. Beat 0 then sounds at once.
+    expect(after).toEqual([2.387, 2.82, 3.32]);
+  });
+
+  /*
+   * Measured looping a section whose end is the next section's beat 1: that beat was queued ahead,
+   * sounded as the wrap landed, and beat 1 of the new pass sounded 2-80 ms after it.
+   */
+  it("does not play the beat on the loop end: it is the next pass's beat 1", async () => {
+    const { play, opts } = await startPlaying();
+    opts.getLoopEnd = () => 2;
+    play(0, 1.95, 0);
+    expect(ctx.sounding()).toEqual([0, 0.5, 1, 1.5]);
   });
 
   it('dragging Beat 1 calls off hits timed for the old grid', async () => {
@@ -253,8 +283,74 @@ describe('media-timeline drum timing', () => {
     play(2.474, 3.1, 0.03);
     const after = ctx.sounding().filter((t) => t > 2.45 && t < 3.2);
     // Beat 0.5 is 0.47 s after the clock settled, at 2.944. From the early reading it was 2.906.
-    expect(after).toHaveLength(1);
-    expect(after[0]).toBeCloseTo(2.944, 2);
+    // Beat 0 was held through the creep, and the music really started at 2.444.
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBeGreaterThanOrEqual(2.444);
+    expect(after[1]).toBeCloseTo(2.944, 2);
+  });
+
+  /*
+   * Two wraps from a CI trace (run 49910633986): [ms from the moment the music really came back,
+   * media time]. The clock creeps 8-31 ms after the seek, stalls for 50-100 ms, then runs; the first
+   * creep even keeps step for one whole frame. Hits timed from the landing or the creep sounded
+   * 58-65 ms BEFORE the music.
+   */
+  it.each([
+    [
+      'one full-speed frame inside the creep',
+      [-102, 2.0],
+      [-55, 2.01],
+      [-36, 2.0295],
+      [-21, 2.0311],
+      [6, 2.0311],
+      [27, 2.0311],
+      [33, 2.0344],
+      [51, 2.0521],
+      [69, 2.0701],
+    ],
+    [
+      'a landing already past the loop start',
+      [-96, 2.0086],
+      [-59, 2.0142],
+      [-37, 2.0145],
+      [-24, 2.016],
+      [-1, 2.0161],
+      [26, 2.034],
+      [49, 2.0574],
+      [72, 2.0812],
+    ],
+  ] as [string, ...[number, number][]][])(
+    'after a loop wrap, beat 1 sounds once, with the music or just after: %s',
+    async (_label, ...trace) => {
+      const { play, frame } = await startPlaying();
+      play(0, 3.85, 0);
+      const before = ctx.sounding().filter((t) => t < 3.9).length;
+      const restart = 4;
+      for (const [ms, media] of trace) frame(restart + ms / 1000, media);
+      const [lastMs, lastMedia] = trace[trace.length - 1];
+      play(restart + lastMs / 1000 + FRAME_SEC, 4.9, lastMedia + FRAME_SEC);
+      const after = ctx
+        .sounding()
+        .filter((t) => t <= 4.9)
+        .slice(before);
+      // Beat 1 and the beat after it.
+      expect(after).toHaveLength(2);
+      expect(after[0] - restart).toBeGreaterThanOrEqual(0);
+      expect(after[0] - restart).toBeLessThan(0.08);
+      expect(after[1] - restart).toBeCloseTo(0.5, 1);
+    }
+  );
+
+  // Measured at 4x CPU throttle: no frame for 372 ms after the wrap. Late, not missing.
+  it('plays beat 1 late rather than not at all when no frame runs after a wrap', async () => {
+    const { play, frame } = await startPlaying();
+    play(0, 3.9, 0);
+    frame(3.95, 2);
+    frame(4.372, 2.372);
+    play(4.372 + FRAME_SEC, 4.6, 2.372 + FRAME_SEC);
+    expect(ctx.sounding().filter((t) => t > 3.9 && t < 4.6)).toEqual([
+      4.372, 4.5,
+    ]);
   });
 
   it('in a hidden tab, a loop wrap schedules the next seconds at once', async () => {
@@ -265,6 +361,8 @@ describe('media-timeline drum timing', () => {
     frame(2, 2);
     // Wrap at audio 2.3; the next tick is a second away, so it must cover what comes before it.
     frame(2.3, 0);
-    expect(ctx.sounding().filter((t) => t >= 2.3 && t < 3.4)).toEqual([2.3, 2.8, 3.3]);
+    expect(ctx.sounding().filter((t) => t >= 2.3 && t < 3.4)).toEqual([
+      2.3, 2.8, 3.3,
+    ]);
   });
 });

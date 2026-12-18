@@ -60,10 +60,14 @@ import {
   stanzaSongTitleFromFileName,
 } from '../db/stanzaLocalAudioImport';
 import { getStanzaLocalMainMediaElement } from '../utils/stanzaLocalMainMediaElement';
+import { resolveStanzaAccompanimentLoopEnd } from '../utils/stanzaTransportLoop';
 import { runStanzaLibraryDedupeMigrationOnce } from '../db/stanzaConsolidateLocalLibrary';
 import { useStanzaFileDrop } from '../hooks/useStanzaFileDrop';
 import { useStanzaUploadStaging } from '../hooks/useStanzaUploadStaging';
-import { canResolveYoutubePaste, resolveYoutubePaste } from '../utils/youtubePasteImport';
+import {
+  canResolveYoutubePaste,
+  resolveYoutubePaste,
+} from '../utils/youtubePasteImport';
 import {
   areContiguousSegmentIndices,
   deletableBoundaryMarkerAtTime,
@@ -73,7 +77,8 @@ import {
   sanitizeStanzaMarkers,
   STANZA_TIME_EPS,
 } from '../utils/segments';
-import { stanzaSegmentLayoutDuration,
+import {
+  stanzaSegmentLayoutDuration,
   stanzaMediaDurationForMarkerTrim,
 } from '../utils/stanzaSegmentLayoutDuration';
 import { pickRandomSectionIndex } from '../utils/pickRandomSectionIndex';
@@ -85,15 +90,19 @@ import {
   type StanzaPlaybackLoopMode,
   type StanzaSectionSelectionExtend,
 } from '../utils/stanzaPlaybackLoop';
-import {
-  resolveStanzaTimelineTransport,
-} from '../utils/stanzaPlayheadDisplayTime';
+import { resolveStanzaTimelineTransport } from '../utils/stanzaPlayheadDisplayTime';
 import {
   resolveStanzaSkipTarget,
   type StanzaPlaybackFocus,
 } from '../utils/stanzaPlaybackFocus';
-import { snapSegmentBoundaryMarkersToBeats, commitSelectionSpanToHullBoundaryMarkers } from '../utils/stanzaBeatGrid';
-import { canPlaceMarkerAtTime, markerTimesEqual } from '../utils/stanzaMarkerSpacing';
+import {
+  snapSegmentBoundaryMarkersToBeats,
+  commitSelectionSpanToHullBoundaryMarkers,
+} from '../utils/stanzaBeatGrid';
+import {
+  canPlaceMarkerAtTime,
+  markerTimesEqual,
+} from '../utils/stanzaMarkerSpacing';
 import { recordDeletedMarkerIds } from '../utils/stanzaMarkerTombstones';
 import { useStanzaLiveBeatTime } from '../hooks/useStanzaLiveBeatTime';
 import type { StanzaMarkersChangeContext } from './StanzaTimeline';
@@ -104,9 +113,19 @@ import {
   stanzaStemBlobIdentityKeySorted,
   stanzaStemUrlKeyFromSong,
 } from '../utils/stanzaPlaybackBlobUrlKeys';
-import { readBestKnownMediaDurationSec, resolveStickyTransportDurationSec } from '../utils/stanzaMediaDuration';
-import { primaryPlaybackMuted, stanzaSanitizeLinearBusGain, stemPlaybackMuted } from '../utils/stanzaPlaybackMute';
-import { pruneStanzaSkippedBySegmentId, stanzaSkippedMapsEqual } from '../utils/stanzaSkippedMapPrune';
+import {
+  readBestKnownMediaDurationSec,
+  resolveStickyTransportDurationSec,
+} from '../utils/stanzaMediaDuration';
+import {
+  primaryPlaybackMuted,
+  stanzaSanitizeLinearBusGain,
+  stemPlaybackMuted,
+} from '../utils/stanzaPlaybackMute';
+import {
+  pruneStanzaSkippedBySegmentId,
+  stanzaSkippedMapsEqual,
+} from '../utils/stanzaSkippedMapPrune';
 import { migrateStanzaSongSegmentKeysIfNeeded } from '../utils/stanzaSegmentMigration';
 import { resolveStanzaRailCalibrationIndex } from '../utils/stanzaRailCalibrationTarget';
 import {
@@ -131,7 +150,10 @@ import {
   addStanzaDriveTombstone,
   clearStanzaDriveTombstone,
 } from '../drive/stanzaDriveTombstones';
-import { addStanzaYoutubeTombstone, clearStanzaYoutubeTombstone } from '../drive/stanzaYoutubeTombstones';
+import {
+  addStanzaYoutubeTombstone,
+  clearStanzaYoutubeTombstone,
+} from '../drive/stanzaYoutubeTombstones';
 import {
   findStanzaSongByMediaFingerprint,
   resolveStanzaPlaybackUrlParamsForSong,
@@ -142,7 +164,9 @@ import {
   STANZA_DRIVE_FILE_QUERY,
 } from '../utils/stanzaDriveUrlParams';
 import { stripStanzaYoutubeSearchParamPreservingDrive } from '../utils/stanzaUrlYoutube';
-import StanzaYouTubePlayer, { type StanzaYouTubeController } from './StanzaYouTubePlayer';
+import StanzaYouTubePlayer, {
+  type StanzaYouTubeController,
+} from './StanzaYouTubePlayer';
 import { StanzaViewerErrorBoundary } from './StanzaViewerErrorBoundary';
 import StanzaTimeline from './StanzaTimeline';
 import StanzaMetronomeStrip from './StanzaMetronomeStrip';
@@ -153,14 +177,21 @@ import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
 import StanzaRailInheritanceHint from './stanzaWorkspace/StanzaRailInheritanceHint';
 import { StanzaViewerLayout } from './StanzaViewerLayout';
-import { primeStanzaMetronomeAudio, useStanzaMetronomeSync } from '../hooks/useStanzaMetronomeSync';
+import {
+  primeStanzaMetronomeAudio,
+  useStanzaMetronomeSync,
+} from '../hooks/useStanzaMetronomeSync';
 import { useMetronomePreferences } from '../../shared/audio/platform/metronome';
 import { useStanzaMetronomePersistence } from '../hooks/useStanzaMetronomePersistence';
 import { createMediaTimelineDrumScheduler } from '../../shared/audio/platform/hooks/useMediaTimelineDrumScheduler';
 import DrumAccompaniment from '../../shared/components/music/DrumAccompaniment';
 import { useLabsConfirm } from '../../shared/components/useLabsConfirm';
 import type { MusicKey } from '../../shared/music/musicInputConstants';
-import { transposeSongKey, formatSongKeyButtonLabel, formatSongKeyDisplay } from '../../shared/music/songKeyFormat';
+import {
+  transposeSongKey,
+  formatSongKeyButtonLabel,
+  formatSongKeyDisplay,
+} from '../../shared/music/songKeyFormat';
 import { useStanzaLocalStemMixer } from '../hooks/useStanzaLocalStemMixer';
 import { useStanzaSongKeyDetection } from '../hooks/useStanzaSongAnalysis';
 import { StanzaLocalTransposeMirror } from '../audio/stanzaLocalTransposeMirror';
@@ -225,12 +256,24 @@ const STANZA_EMPTY_STEMS: StanzaStemTrack[] = [];
  */
 const STANZA_ACCOMPANIMENT_WAIT_MS = 1000;
 export default function StanzaWorkspace() {
-  const songs = useLiveQuery(() => stanzaDb.songs.orderBy('updatedAt').reverse().toArray(), []);
-  const { push: pushUndo, isReplayingRef, clear: clearUndoStack } = useLabsUndo();
+  const songs = useLiveQuery(
+    () => stanzaDb.songs.orderBy('updatedAt').reverse().toArray(),
+    []
+  );
+  const {
+    push: pushUndo,
+    isReplayingRef,
+    clear: clearUndoStack,
+  } = useLabsUndo();
   const [initialViewerIntent] = useState(readInitialStanzaViewerIntent);
-  const [selectedId, setSelectedId] = useState<string | null>(initialViewerIntent.initialSelectedId);
-  const [viewerShellPending, setViewerShellPending] = useState(initialViewerIntent.expectViewerShell);
-  const { notice: beatLibraryNotice, dismissNotice: dismissBeatLibraryNotice } = useBeatLibraryMigration();
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialViewerIntent.initialSelectedId
+  );
+  const [viewerShellPending, setViewerShellPending] = useState(
+    initialViewerIntent.expectViewerShell
+  );
+  const { notice: beatLibraryNotice, dismissNotice: dismissBeatLibraryNotice } =
+    useBeatLibraryMigration();
 
   /*
    * One-shot: give every stored marker a permanent id.
@@ -251,15 +294,22 @@ export default function StanzaWorkspace() {
   selectedIdRef.current = selectedId;
   const [ytPaste, setYtPaste] = useState('');
   const [loopMode, setLoopMode] = useState<StanzaPlaybackLoopMode>('through');
-  const [selectedSegmentIndices, setSelectedSegmentIndices] = useState<number[]>([]);
+  const [selectedSegmentIndices, setSelectedSegmentIndices] = useState<
+    number[]
+  >([]);
   /** Selected time span vs marker-defined section edges (markers unchanged). */
-  const [sectionSelectionExtend, setSectionSelectionExtend] = useState<StanzaSectionSelectionExtend>({
-    startDelta: 0,
-    endDelta: 0,
-  });
+  const [sectionSelectionExtend, setSectionSelectionExtend] =
+    useState<StanzaSectionSelectionExtend>({
+      startDelta: 0,
+      endDelta: 0,
+    });
   /** Anchor for Shift+click range selection (last non-Shift section click). */
-  const [segmentSelectionAnchor, setSegmentSelectionAnchor] = useState<number | null>(null);
-  const [lastClickedSegmentIndex, setLastClickedSegmentIndex] = useState<number | null>(null);
+  const [segmentSelectionAnchor, setSegmentSelectionAnchor] = useState<
+    number | null
+  >(null);
+  const [lastClickedSegmentIndex, setLastClickedSegmentIndex] = useState<
+    number | null
+  >(null);
   const [playback, setPlayback] = useState({
     currentTime: 0,
     duration: 0,
@@ -267,7 +317,11 @@ export default function StanzaWorkspace() {
     playbackRate: 1,
   });
   const ytControllerRef = useRef<StanzaYouTubeController | null>(null);
-  const pendingYoutubeBootstrapRef = useRef<{ songId: string; seekSec?: number; rate?: number } | null>(null);
+  const pendingYoutubeBootstrapRef = useRef<{
+    songId: string;
+    seekSec?: number;
+    rate?: number;
+  } | null>(null);
   const localAudioRef = useRef<HTMLAudioElement | null>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   /** Bumped when Web Audio releases a hijacked `<video>` / `<audio>` so HTML output works again. */
@@ -284,8 +338,11 @@ export default function StanzaWorkspace() {
    * True when metronome is on but the resolved BPM/anchor isn't usable yet (no calibration).
    * Surfaced inline on the metronome strip rather than as a full Alert (see ADR 0009 condense pass).
    */
-  const [metronomeNeedsCalibration, setMetronomeNeedsCalibration] = useState(false);
-  const [transposeBuffer, setTransposeBuffer] = useState<AudioBuffer | null>(null);
+  const [metronomeNeedsCalibration, setMetronomeNeedsCalibration] =
+    useState(false);
+  const [transposeBuffer, setTransposeBuffer] = useState<AudioBuffer | null>(
+    null
+  );
   const [transposeStemMixPackage, setTransposeStemMixPackage] = useState<{
     main: AudioBuffer;
     stems: Map<string, AudioBuffer>;
@@ -295,7 +352,9 @@ export default function StanzaWorkspace() {
     stems: Map<string, AudioBuffer>;
   } | null>(null);
   const [transposeDecodeBusy, setTransposeDecodeBusy] = useState(false);
-  const [transposeDecodeError, setTransposeDecodeError] = useState<string | null>(null);
+  const [transposeDecodeError, setTransposeDecodeError] = useState<
+    string | null
+  >(null);
   const [transposeDraftSemitones, setTransposeDraftSemitones] = useState(0);
   const [transposeStepperEditing, setTransposeStepperEditing] = useState(false);
   const transposePersistTimerRef = useRef<number | null>(null);
@@ -305,37 +364,67 @@ export default function StanzaWorkspace() {
   const transposeStemBusRef = useRef<StanzaLocalTransposeStemBus | null>(null);
   const transposeDraftRef = useRef(0);
   transposeDraftRef.current = transposeDraftSemitones;
-  const [removeConfirmSong, setRemoveConfirmSong] = useState<StanzaSong | null>(null);
-  const [stemDropConfirm, setStemDropConfirm] = useState<StanzaStemDropConfirm | null>(null);
+  const [removeConfirmSong, setRemoveConfirmSong] = useState<StanzaSong | null>(
+    null
+  );
+  const [stemDropConfirm, setStemDropConfirm] =
+    useState<StanzaStemDropConfirm | null>(null);
   /** Inline mix-rail label edit (stem id + draft value). */
-  const [stemInlineEdit, setStemInlineEdit] = useState<{ stemId: string; value: string } | null>(null);
+  const [stemInlineEdit, setStemInlineEdit] = useState<{
+    stemId: string;
+    value: string;
+  } | null>(null);
   const viewerMainColumnRef = useRef<HTMLDivElement>(null);
-  const [stemReorderDragId, setStemReorderDragId] = useState<string | null>(null);
-  const [stemReorderOverId, setStemReorderOverId] = useState<string | null>(null);
+  const [stemReorderDragId, setStemReorderDragId] = useState<string | null>(
+    null
+  );
+  const [stemReorderOverId, setStemReorderOverId] = useState<string | null>(
+    null
+  );
   /**
    * Mix sliders stay smooth while dragging: MUI Slider is controlled from Dexie via live query,
    * which updates after `persistSong` awaits — without local drafts the thumb can stick or jump.
    */
-  const [mixPrimaryGainDraft, setMixPrimaryGainDraft] = useState<number | null>(null);
-  const [mixStemGainDraftById, setMixStemGainDraftById] = useState<Record<string, number>>({});
-  const [mixMetronomeGainDraft, setMixMetronomeGainDraft] = useState<number | null>(null);
-  const [mixDrumsGainDraft, setMixDrumsGainDraft] = useState<number | null>(null);
-  const [libraryMenu, setLibraryMenu] = useState<{ anchor: HTMLElement; songId: string } | null>(null);
+  const [mixPrimaryGainDraft, setMixPrimaryGainDraft] = useState<number | null>(
+    null
+  );
+  const [mixStemGainDraftById, setMixStemGainDraftById] = useState<
+    Record<string, number>
+  >({});
+  const [mixMetronomeGainDraft, setMixMetronomeGainDraft] = useState<
+    number | null
+  >(null);
+  const [mixDrumsGainDraft, setMixDrumsGainDraft] = useState<number | null>(
+    null
+  );
+  const [libraryMenu, setLibraryMenu] = useState<{
+    anchor: HTMLElement;
+    songId: string;
+  } | null>(null);
   const [suggestSectionsOpen, setSuggestSectionsOpen] = useState(false);
   const oembedAttemptedRef = useRef(new Set<string>());
   const [localUploadError, setLocalUploadError] = useState<string | null>(null);
-  const [youtubePlayerErrorCode, setYoutubePlayerErrorCode] = useState<number | null>(null);
+  const [youtubePlayerErrorCode, setYoutubePlayerErrorCode] = useState<
+    number | null
+  >(null);
   const lastPlaybackUrlSyncKey = useRef<string | undefined>(undefined);
 
-  const selected = useMemo(() => songs?.find((s) => s.id === selectedId) ?? null, [songs, selectedId]);
+  const selected = useMemo(
+    () => songs?.find((s) => s.id === selectedId) ?? null,
+    [songs, selectedId]
+  );
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const isYoutube = Boolean(selected?.ytId);
   const practiceSource = resolveStanzaPracticeSource(selected);
   const hasDualPracticeSources = songHasDualPracticeSources(selected);
   const usesYoutubeTransport = practiceSource === 'youtube';
-  const showYoutubePlayer = Boolean(selected?.ytId && practiceSource === 'youtube');
-  const showLocalPlayer = Boolean(selected?.localAudioBlob && practiceSource === 'local');
+  const showYoutubePlayer = Boolean(
+    selected?.ytId && practiceSource === 'youtube'
+  );
+  const showLocalPlayer = Boolean(
+    selected?.localAudioBlob && practiceSource === 'local'
+  );
   isYoutubeForSeekRef.current = usesYoutubeTransport;
 
   /** Identifies local media for beat-analysis cache (same song + same file → reuse analysis). */
@@ -343,7 +432,10 @@ export default function StanzaWorkspace() {
     if (!selected?.id) return '';
     const b = selected.localAudioBlob;
     if (!b) return `${selected.id}:no-local-blob`;
-    const lm = typeof (b as File).lastModified === 'number' ? (b as File).lastModified : 0;
+    const lm =
+      typeof (b as File).lastModified === 'number'
+        ? (b as File).lastModified
+        : 0;
     return `${selected.id}:${b.size}:${b.type}:${lm}`;
   }, [selected?.id, selected?.localAudioBlob]);
 
@@ -375,14 +467,20 @@ export default function StanzaWorkspace() {
   }, [selectedId]);
 
   const isLocalVideo = Boolean(
-    selected?.localAudioBlob && isStanzaBlobLikeVideo(selected.localAudioBlob, selected.title),
+    selected?.localAudioBlob &&
+    isStanzaBlobLikeVideo(selected.localAudioBlob, selected.title)
   );
   const isLocalVideoRef = useRef(isLocalVideo);
   isLocalVideoRef.current = isLocalVideo;
 
   const getLocalMainMedia = useCallback(
-    () => getStanzaLocalMainMediaElement(isLocalVideoRef.current, localAudioRef, localVideoRef),
-    [],
+    () =>
+      getStanzaLocalMainMediaElement(
+        isLocalVideoRef.current,
+        localAudioRef,
+        localVideoRef
+      ),
+    []
   );
 
   const bumpMainMediaRemount = useCallback(() => {
@@ -423,7 +521,11 @@ export default function StanzaWorkspace() {
   useEffect(() => {
     if (!selectedId || !songs) return;
     const row = songs.find((s) => s.id === selectedId);
-    if (!row?.localAudioBlob || !isStanzaBlobLikeVideo(row.localAudioBlob, row.title)) return;
+    if (
+      !row?.localAudioBlob ||
+      !isStanzaBlobLikeVideo(row.localAudioBlob, row.title)
+    )
+      return;
     if (row.localVideoThumbnailBlob) return;
     void backfillStanzaVideoThumbnailIfNeeded(selectedId);
   }, [selectedId, songs]);
@@ -432,7 +534,12 @@ export default function StanzaWorkspace() {
     | 'none'
     | 'pending'
     | { kind: 'yt'; youtubeId: string }
-    | { kind: 'local'; driveFileId: string | null; driveTitle: string | null; mediaFingerprint: string | null };
+    | {
+        kind: 'local';
+        driveFileId: string | null;
+        driveTitle: string | null;
+        mediaFingerprint: string | null;
+      };
 
   const urlSyncState = useMemo((): UrlSyncState => {
     if (!selectedId) return 'none';
@@ -458,42 +565,52 @@ export default function StanzaWorkspace() {
     return copy;
   }, [songs]);
 
-  const ensureYoutubeSongByVideoId = useCallback(async (videoId: string): Promise<string> => {
-    const existing = await stanzaDb.songs.where('ytId').equals(videoId).first();
-    if (existing) return existing.id;
-    const rowId = crypto.randomUUID();
-    const row: StanzaSong = {
-      id: rowId,
-      ytId: videoId,
-      title: `YouTube · ${videoId}`,
-      markers: [],
-      stats: {},
-      updatedAt: Date.now(),
-    };
-    await stanzaDb.songs.put(row);
-    if (!isReplayingRef.current) {
-      const id = rowId;
-      const snap = structuredClone(row);
-      pushUndo({
-        undo: async () => {
-          await stanzaDb.takes.where('songId').equals(id).delete();
-          await stanzaDb.songs.delete(id);
-          setSelectedId((cur) => (cur === id ? null : cur));
-        },
-        redo: async () => {
-          await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
-        },
-      });
-    }
-    void (async () => {
-      const t = await fetchYoutubeOEmbedTitle(videoId);
-      if (!t) return;
-      const latest = await stanzaDb.songs.get(rowId);
-      if (!latest) return;
-      await stanzaDb.songs.put({ ...latest, title: t, updatedAt: Date.now() });
-    })();
-    return rowId;
-  }, [isReplayingRef, pushUndo]);
+  const ensureYoutubeSongByVideoId = useCallback(
+    async (videoId: string): Promise<string> => {
+      const existing = await stanzaDb.songs
+        .where('ytId')
+        .equals(videoId)
+        .first();
+      if (existing) return existing.id;
+      const rowId = crypto.randomUUID();
+      const row: StanzaSong = {
+        id: rowId,
+        ytId: videoId,
+        title: `YouTube · ${videoId}`,
+        markers: [],
+        stats: {},
+        updatedAt: Date.now(),
+      };
+      await stanzaDb.songs.put(row);
+      if (!isReplayingRef.current) {
+        const id = rowId;
+        const snap = structuredClone(row);
+        pushUndo({
+          undo: async () => {
+            await stanzaDb.takes.where('songId').equals(id).delete();
+            await stanzaDb.songs.delete(id);
+            setSelectedId((cur) => (cur === id ? null : cur));
+          },
+          redo: async () => {
+            await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
+          },
+        });
+      }
+      void (async () => {
+        const t = await fetchYoutubeOEmbedTitle(videoId);
+        if (!t) return;
+        const latest = await stanzaDb.songs.get(rowId);
+        if (!latest) return;
+        await stanzaDb.songs.put({
+          ...latest,
+          title: t,
+          updatedAt: Date.now(),
+        });
+      })();
+      return rowId;
+    },
+    [isReplayingRef, pushUndo]
+  );
 
   const {
     driveDeepLinkError,
@@ -552,12 +669,18 @@ export default function StanzaWorkspace() {
     const key = `${youtubeId ?? ''}\0${driveFileId ?? ''}\0${driveTitle ?? ''}\0${mediaFingerprint ?? ''}`;
     if (lastPlaybackUrlSyncKey.current === key) return;
     lastPlaybackUrlSyncKey.current = key;
-    replaceStanzaPlaybackUrlSearchParams({ youtubeId, driveFileId, driveTitle, mediaFingerprint });
+    replaceStanzaPlaybackUrlSearchParams({
+      youtubeId,
+      driveFileId,
+      driveTitle,
+      mediaFingerprint,
+    });
   }, [urlSyncState]);
 
   useEffect(() => {
     const p = pendingYoutubeBootstrapRef.current;
-    if (p && selectedId != null && p.songId !== selectedId) pendingYoutubeBootstrapRef.current = null;
+    if (p && selectedId != null && p.songId !== selectedId)
+      pendingYoutubeBootstrapRef.current = null;
   }, [selectedId]);
 
   useEffect(() => {
@@ -571,7 +694,7 @@ export default function StanzaWorkspace() {
   const primaryLocalBlobKey = useMemo(
     () => stanzaPrimaryLocalBlobKey(selected),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Dexie churns `selected` reference; key uses stable id/size/yt.
-    [selected?.id, selected?.ytId, selected?.localAudioBlob?.size],
+    [selected?.id, selected?.ytId, selected?.localAudioBlob?.size]
   );
 
   /** Sorted id:size list. stable across stem row order from Dexie / UI reorder. */
@@ -579,7 +702,7 @@ export default function StanzaWorkspace() {
   const stemUrlKey = useMemo(
     () => stanzaStemUrlKeyFromSong(selected),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `stemBlobIdentityKey` captures stem bytes identity; avoids stems[] ref churn.
-    [selected?.id, selected?.ytId, stemBlobIdentityKey],
+    [selected?.id, selected?.ytId, stemBlobIdentityKey]
   );
 
   /**
@@ -611,7 +734,13 @@ export default function StanzaWorkspace() {
     const t = song?.localTransposeSemitones ?? 0;
     const blob = song?.localAudioBlob;
     const stems = song?.stems ?? [];
-    if (!song?.id || resolveStanzaPracticeSource(song) !== 'local' || t === 0 || !blob || !localUrl) {
+    if (
+      !song?.id ||
+      resolveStanzaPracticeSource(song) !== 'local' ||
+      t === 0 ||
+      !blob ||
+      !localUrl
+    ) {
       transposeMirrorRef.current?.setBuffer(null);
       transposeStemBusRef.current?.setBuffers(null, new Map());
       setTransposeBuffer(null);
@@ -639,7 +768,9 @@ export default function StanzaWorkspace() {
         for (const st of stems) {
           const mediaUrl = stemUrlById[st.id];
           if (!mediaUrl) {
-            throw new Error('Stem audio URLs are not ready yet. Try again in a moment.');
+            throw new Error(
+              'Stem audio URLs are not ready yet. Try again in a moment.'
+            );
           }
           const sb = await decodeStanzaLocalBlobForPlayback({
             blob: st.localBlob,
@@ -651,10 +782,16 @@ export default function StanzaWorkspace() {
           stemMap.set(st.id, sb);
         }
         if (cancelled) return;
-        transposeMirrorRef.current?.setBuffer(stems.length === 0 ? mainBuf : null);
-        transposeStemBusRef.current?.setBuffers(stems.length > 0 ? mainBuf : null, stemMap);
+        transposeMirrorRef.current?.setBuffer(
+          stems.length === 0 ? mainBuf : null
+        );
+        transposeStemBusRef.current?.setBuffers(
+          stems.length > 0 ? mainBuf : null,
+          stemMap
+        );
         setTransposeBuffer(stems.length === 0 ? mainBuf : null);
-        const pack = stems.length > 0 ? { main: mainBuf, stems: stemMap } : null;
+        const pack =
+          stems.length > 0 ? { main: mainBuf, stems: stemMap } : null;
         transposeStemMixPackageRef.current = pack;
         setTransposeStemMixPackage(pack);
       } catch (e) {
@@ -664,7 +801,11 @@ export default function StanzaWorkspace() {
           setTransposeBuffer(null);
           setTransposeStemMixPackage(null);
           transposeStemMixPackageRef.current = null;
-          setTransposeDecodeError(e instanceof Error ? e.message : 'Could not decode audio for pitch shift.');
+          setTransposeDecodeError(
+            e instanceof Error
+              ? e.message
+              : 'Could not decode audio for pitch shift.'
+          );
         }
       } finally {
         if (!cancelled) setTransposeDecodeBusy(false);
@@ -673,7 +814,15 @@ export default function StanzaWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [localUrl, isLocalVideo, stemUrlById, transposeBuffersWanted, primaryLocalBlobKey, stemUrlKey, selectedId]);
+  }, [
+    localUrl,
+    isLocalVideo,
+    stemUrlById,
+    transposeBuffersWanted,
+    primaryLocalBlobKey,
+    stemUrlKey,
+    selectedId,
+  ]);
 
   /** New song — reset transport; avoid carrying the previous track's duration into `timeupdate` NaN windows. */
   useEffect(() => {
@@ -695,47 +844,58 @@ export default function StanzaWorkspace() {
   }, [primaryLocalBlobKey]);
 
   /** Mix slider drafts apply to audible output immediately; Dexie persists on commit. */
-  const playbackPrimaryGain = stanzaSanitizeLinearBusGain(mixPrimaryGainDraft ?? selected?.primaryGain);
+  const playbackPrimaryGain = stanzaSanitizeLinearBusGain(
+    mixPrimaryGainDraft ?? selected?.primaryGain
+  );
   const playbackStems = useMemo((): StanzaStemTrack[] => {
     const stems = selected?.stems ?? STANZA_EMPTY_STEMS;
     if (Object.keys(mixStemGainDraftById).length === 0) return stems;
     return stems.map((s) =>
       mixStemGainDraftById[s.id] != null
-        ? { ...s, gain: stanzaSanitizeLinearBusGain(mixStemGainDraftById[s.id]) }
-        : s,
+        ? {
+            ...s,
+            gain: stanzaSanitizeLinearBusGain(mixStemGainDraftById[s.id]),
+          }
+        : s
     );
   }, [selected?.stems, mixStemGainDraftById]);
 
   const playbackMixRef = useRef({ primaryGain: 1, stems: STANZA_EMPTY_STEMS });
-  playbackMixRef.current = { primaryGain: playbackPrimaryGain, stems: playbackStems };
+  playbackMixRef.current = {
+    primaryGain: playbackPrimaryGain,
+    stems: playbackStems,
+  };
 
   const primaryMixKey = `${primaryPlaybackMuted(selected) ? 1 : 0}:${playbackPrimaryGain}`;
   const stemMixKey = playbackStems
-    .map((s) => `${s.id}:${stemPlaybackMuted(s) ? 1 : 0}:${stanzaSanitizeLinearBusGain(s.gain)}`)
+    .map(
+      (s) =>
+        `${s.id}:${stemPlaybackMuted(s) ? 1 : 0}:${stanzaSanitizeLinearBusGain(s.gain)}`
+    )
     .join('|');
 
   const stemWebAudioMixerEnabled = Boolean(
     selected &&
-      !usesYoutubeTransport &&
-      (selected.stems?.length ?? 0) > 0 &&
-      Boolean(stemUrlKey) &&
-      (selected.localTransposeSemitones ?? 0) === 0,
+    !usesYoutubeTransport &&
+    (selected.stems?.length ?? 0) > 0 &&
+    Boolean(stemUrlKey) &&
+    (selected.localTransposeSemitones ?? 0) === 0
   );
 
   const transposeMirrorPlaybackActive = Boolean(
     selected &&
-      !usesYoutubeTransport &&
-      (selected.stems?.length ?? 0) === 0 &&
-      (selected.localTransposeSemitones ?? 0) !== 0 &&
-      transposeBuffer != null,
+    !usesYoutubeTransport &&
+    (selected.stems?.length ?? 0) === 0 &&
+    (selected.localTransposeSemitones ?? 0) !== 0 &&
+    transposeBuffer != null
   );
 
   const transposeStemBusPlaybackActive = Boolean(
     selected &&
-      !usesYoutubeTransport &&
-      (selected.stems?.length ?? 0) > 0 &&
-      (selected.localTransposeSemitones ?? 0) !== 0 &&
-      transposeStemMixPackage != null,
+    !usesYoutubeTransport &&
+    (selected.stems?.length ?? 0) > 0 &&
+    (selected.localTransposeSemitones ?? 0) !== 0 &&
+    transposeStemMixPackage != null
   );
 
   /** If Web Audio graph setup fails (or is abandoned), restore audible levels on the underlying media elements. */
@@ -754,21 +914,25 @@ export default function StanzaWorkspace() {
     }
   }, [selected, usesYoutubeTransport, getLocalMainMedia]);
 
-  const { webAudioMixReady, prepareStemMixerForPlaySync, finalizeStemMixerResume, abandonWebAudioMix } =
-    useStanzaLocalStemMixer({
-      enabled: stemWebAudioMixerEnabled,
-      stemUrlKey,
-      expectedStemCount: selected?.stems?.length ?? 0,
-      primaryMuted: primaryPlaybackMuted(selected),
-      primaryGain: playbackPrimaryGain,
-      stems: playbackStems,
-      localVideoRef,
-      localAudioRef,
-      isLocalVideo,
-      stemAudioRefs,
-      onMixGraphReleased: bumpMainMediaRemount,
-      onMixResumeFailed: restoreHtmlStemVolumes,
-    });
+  const {
+    webAudioMixReady,
+    prepareStemMixerForPlaySync,
+    finalizeStemMixerResume,
+    abandonWebAudioMix,
+  } = useStanzaLocalStemMixer({
+    enabled: stemWebAudioMixerEnabled,
+    stemUrlKey,
+    expectedStemCount: selected?.stems?.length ?? 0,
+    primaryMuted: primaryPlaybackMuted(selected),
+    primaryGain: playbackPrimaryGain,
+    stems: playbackStems,
+    localVideoRef,
+    localAudioRef,
+    isLocalVideo,
+    stemAudioRefs,
+    onMixGraphReleased: bumpMainMediaRemount,
+    onMixResumeFailed: restoreHtmlStemVolumes,
+  });
 
   useEffect(() => {
     if (!selected || usesYoutubeTransport) return;
@@ -863,7 +1027,7 @@ export default function StanzaWorkspace() {
         playbackDuration: playback.duration,
         localMediaFingerprint: selected?.localMediaFingerprint,
       }),
-    [selected?.markers, selected?.localMediaFingerprint, playback.duration],
+    [selected?.markers, selected?.localMediaFingerprint, playback.duration]
   );
 
   /**
@@ -878,7 +1042,11 @@ export default function StanzaWorkspace() {
         localMediaFingerprint: selected?.localMediaFingerprint,
         decodedLocalDurationSec,
       }),
-    [playback.duration, selected?.localMediaFingerprint, decodedLocalDurationSec],
+    [
+      playback.duration,
+      selected?.localMediaFingerprint,
+      decodedLocalDurationSec,
+    ]
   );
   const knownHorizonSecRef = useRef(0);
   knownHorizonSecRef.current = markerTrimDuration;
@@ -888,9 +1056,14 @@ export default function StanzaWorkspace() {
   useEffect(() => {
     if (!(decodedLocalDurationSec > 0)) return;
     setPlayback((p) =>
-      p.duration >= decodedLocalDurationSec - 0.01 ? p : { ...p, duration: decodedLocalDurationSec },
+      p.duration >= decodedLocalDurationSec - 0.01
+        ? p
+        : { ...p, duration: decodedLocalDurationSec }
     );
-    durationRef.current = Math.max(durationRef.current, decodedLocalDurationSec);
+    durationRef.current = Math.max(
+      durationRef.current,
+      decodedLocalDurationSec
+    );
   }, [decodedLocalDurationSec]);
 
   useEffect(() => {
@@ -923,14 +1096,17 @@ export default function StanzaWorkspace() {
     () =>
       deriveSegments(
         selected?.markers ?? [],
-        Math.max(sectionLayoutDuration, playback.duration > 0 ? playback.duration : 0),
+        Math.max(
+          sectionLayoutDuration,
+          playback.duration > 0 ? playback.duration : 0
+        )
       ),
-    [selected?.markers, sectionLayoutDuration, playback.duration],
+    [selected?.markers, sectionLayoutDuration, playback.duration]
   );
 
   const segmentSelectionLoopHull = useMemo(
     () => computeLoopHull(segments, selectedSegmentIndices),
-    [segments, selectedSegmentIndices],
+    [segments, selectedSegmentIndices]
   );
 
   const effectiveSelectionSpan = useMemo(() => {
@@ -938,7 +1114,7 @@ export default function StanzaWorkspace() {
     return applySectionSelectionExtend(
       segmentSelectionLoopHull,
       sectionSelectionExtend,
-      playback.duration,
+      playback.duration
     );
   }, [segmentSelectionLoopHull, sectionSelectionExtend, playback.duration]);
 
@@ -947,7 +1123,7 @@ export default function StanzaWorkspace() {
       loopMode,
       selectionSpan: effectiveSelectionSpan,
     }),
-    [effectiveSelectionSpan, loopMode],
+    [effectiveSelectionSpan, loopMode]
   );
 
   const loopModeRef = useRef(loopMode);
@@ -963,14 +1139,33 @@ export default function StanzaWorkspace() {
   /** Mirrored early so unified transport can read skips without ordering issues. */
   const skippedBySegmentIdRef = useRef(selected?.skippedBySegmentId);
   skippedBySegmentIdRef.current = selected?.skippedBySegmentId;
+  /** Where a loop wraps, for the metronome and drums: a hit there belongs to the next pass. */
+  const readAccompanimentLoopEnd = useCallback(
+    (transportTime: number) =>
+      resolveStanzaAccompanimentLoopEnd({
+        transportTime,
+        loopMode: loopModeRef.current,
+        duration: durationRef.current,
+        selectionSpan: effectiveSelectionSpanRef.current,
+        segments: segmentsRef.current,
+        skipped: skippedBySegmentIdRef.current ?? {},
+      }),
+    []
+  );
 
   const playbackSegIdx = useMemo(
-    () => (segments.length > 0 ? findSegmentIndexAtTime(segments, playback.currentTime) : null),
-    [segments, playback.currentTime],
+    () =>
+      segments.length > 0
+        ? findSegmentIndexAtTime(segments, playback.currentTime)
+        : null,
+    [segments, playback.currentTime]
   );
-  const playbackMetSeg = playbackSegIdx != null ? segments[playbackSegIdx]! : null;
+  const playbackMetSeg =
+    playbackSegIdx != null ? segments[playbackSegIdx]! : null;
   const playbackMetCal =
-    playbackMetSeg && selected ? selected.metronomeBySegmentId?.[playbackMetSeg.id] : undefined;
+    playbackMetSeg && selected
+      ? selected.metronomeBySegmentId?.[playbackMetSeg.id]
+      : undefined;
 
   const railCalibSegIdx = useMemo(
     () =>
@@ -980,10 +1175,16 @@ export default function StanzaWorkspace() {
         selectedIndices: selectedSegmentIndices,
         playbackIndex: playbackSegIdx,
       }),
-    [segments.length, lastClickedSegmentIndex, selectedSegmentIndices, playbackSegIdx],
+    [
+      segments.length,
+      lastClickedSegmentIndex,
+      selectedSegmentIndices,
+      playbackSegIdx,
+    ]
   );
 
-  const railCalibSeg = railCalibSegIdx != null ? segments[railCalibSegIdx]! : null;
+  const railCalibSeg =
+    railCalibSegIdx != null ? segments[railCalibSegIdx]! : null;
 
   const [railLiveTiming, setRailLiveTiming] = useState<{
     segmentId: string;
@@ -992,9 +1193,12 @@ export default function StanzaWorkspace() {
   } | null>(null);
 
   /** Tempo suggestion dialog: hear metronome clicks even when the strip toggle is off (does not persist). */
-  const [stanzaBeatAnalysisModalOpen, setStanzaBeatAnalysisModalOpen] = useState(false);
-  const [stanzaTapMetronomePreviewActive, setStanzaTapMetronomePreviewActive] = useState(false);
-  const [stanzaTapMetronomeTapActive, setStanzaTapMetronomeTapActive] = useState(false);
+  const [stanzaBeatAnalysisModalOpen, setStanzaBeatAnalysisModalOpen] =
+    useState(false);
+  const [stanzaTapMetronomePreviewActive, setStanzaTapMetronomePreviewActive] =
+    useState(false);
+  const [stanzaTapMetronomeTapActive, setStanzaTapMetronomeTapActive] =
+    useState(false);
   const handleBeatAnalysisModalOpenChange = useCallback((open: boolean) => {
     setStanzaBeatAnalysisModalOpen(open);
   }, []);
@@ -1011,7 +1215,10 @@ export default function StanzaWorkspace() {
     }
   }, [stanzaBeatAnalysisModalOpen, stanzaTapMetronomePreviewActive]);
 
-  const metronomeRailScopeRef = useRef<{ songId: string; scope: StanzaMetronomeTimingScope } | null>(null);
+  const metronomeRailScopeRef = useRef<{
+    songId: string;
+    scope: StanzaMetronomeTimingScope;
+  } | null>(null);
 
   useEffect(() => {
     if (!selected) {
@@ -1026,9 +1233,12 @@ export default function StanzaWorkspace() {
     if (prev.scope !== scope) setRailLiveTiming(null);
   }, [selected]);
 
-  const handleRailLiveTiming = useCallback((info: { segmentId: string; bpm: number; anchorMediaTime: number }) => {
-    setRailLiveTiming(info);
-  }, []);
+  const handleRailLiveTiming = useCallback(
+    (info: { segmentId: string; bpm: number; anchorMediaTime: number }) => {
+      setRailLiveTiming(info);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!railCalibSeg) setRailLiveTiming(null);
@@ -1050,7 +1260,10 @@ export default function StanzaWorkspace() {
         gridEl.style.removeProperty('--stanza-viewer-rail-max-height');
         return;
       }
-      gridEl.style.setProperty('--stanza-viewer-rail-max-height', `${mainEl.offsetHeight}px`);
+      gridEl.style.setProperty(
+        '--stanza-viewer-rail-max-height',
+        `${mainEl.offsetHeight}px`
+      );
     };
     syncRailHeight();
     const ro = new ResizeObserver(syncRailHeight);
@@ -1099,7 +1312,7 @@ export default function StanzaWorkspace() {
         touchUpdatedAt?: boolean;
         /** When dragging a boundary, undo restores to pointer-down markers (not DB mid-drag). */
         markerUndoBaseline?: StanzaMarker[];
-      },
+      }
     ) => {
       const row = await stanzaDb.songs.get(patch.id);
       if (!row) return;
@@ -1110,7 +1323,10 @@ export default function StanzaWorkspace() {
         patch.markers != null
           ? // Media duration only. Trimming against the marker-derived layout duration deleted
             // the newest section on save (see `stanzaMediaDurationForMarkerTrim`).
-            sanitizeStanzaMarkers(ensureMarkerIds(patch.markers), markerTrimDurationRef.current)
+            sanitizeStanzaMarkers(
+              ensureMarkerIds(patch.markers),
+              markerTrimDurationRef.current
+            )
           : row.markers;
       const now = Date.now();
       const next: StanzaSong = {
@@ -1133,7 +1349,9 @@ export default function StanzaWorkspace() {
       };
       const markersOnlyPatch =
         patch.markers != null &&
-        (Object.keys(patch) as (keyof typeof patch)[]).every((k) => k === 'id' || k === 'markers');
+        (Object.keys(patch) as (keyof typeof patch)[]).every(
+          (k) => k === 'id' || k === 'markers'
+        );
 
       await stanzaDb.songs.put(next);
 
@@ -1143,7 +1361,7 @@ export default function StanzaWorkspace() {
         const prevMarkers = structuredClone(
           opts?.markerUndoBaseline != null
             ? ensureMarkerIds(opts.markerUndoBaseline)
-            : prevSnap.markers,
+            : prevSnap.markers
         );
         const nextMarkersSnap = structuredClone(nextMarkers);
         if (markerTimesEqual(prevMarkers, nextMarkersSnap)) return;
@@ -1152,12 +1370,20 @@ export default function StanzaWorkspace() {
           undo: async () => {
             const r = await stanzaDb.songs.get(songId);
             if (!r) return;
-            await stanzaDb.songs.put({ ...r, markers: prevMarkers, updatedAt: Date.now() });
+            await stanzaDb.songs.put({
+              ...r,
+              markers: prevMarkers,
+              updatedAt: Date.now(),
+            });
           },
           redo: async () => {
             const r = await stanzaDb.songs.get(songId);
             if (!r) return;
-            await stanzaDb.songs.put({ ...r, markers: nextMarkersSnap, updatedAt: Date.now() });
+            await stanzaDb.songs.put({
+              ...r,
+              markers: nextMarkersSnap,
+              updatedAt: Date.now(),
+            });
           },
         });
         return;
@@ -1173,7 +1399,7 @@ export default function StanzaWorkspace() {
         },
       });
     },
-    [isReplayingRef, pushUndo],
+    [isReplayingRef, pushUndo]
   );
 
   /** One-time cleanup for redundant 0:00 / track-end markers left from older builds or hover rename. */
@@ -1183,22 +1409,27 @@ export default function StanzaWorkspace() {
     // `markerTrimDuration` may be 0 (YouTube player still loading, or errored). That is fine and
     // deliberate: it disables the end-trim while leaving the 0:00 ghost trim this effect exists
     // for. Gating the whole effect on a known duration would be the same bug in reverse.
-    const clean = sanitizeStanzaMarkers(ensureMarkerIds(raw), markerTrimDuration);
+    const clean = sanitizeStanzaMarkers(
+      ensureMarkerIds(raw),
+      markerTrimDuration
+    );
     if (!markerTimesEqual(raw, clean)) {
-      void persistSong({ id: selected.id, markers: clean }, { recordUndo: false });
+      void persistSong(
+        { id: selected.id, markers: clean },
+        { recordUndo: false }
+      );
     }
   }, [selected, markerTrimDuration, persistSong]);
-
 
   const commitMarkers = useCallback(
     async (markers: StanzaMarker[], context?: StanzaMarkersChangeContext) => {
       if (!selected) return;
       await persistSong(
         { id: selected.id, markers },
-        { markerUndoBaseline: context?.dragBaseline },
+        { markerUndoBaseline: context?.dragBaseline }
       );
     },
-    [persistSong, selected],
+    [persistSong, selected]
   );
 
   const [markerEditNotice, setMarkerEditNotice] = useState<string | null>(null);
@@ -1209,7 +1440,8 @@ export default function StanzaWorkspace() {
     return () => window.clearTimeout(t);
   }, [markerEditNotice]);
 
-  const { saveSegmentMetronome, saveSongMetronome } = useStanzaMetronomePersistence(selected ?? undefined, persistSong);
+  const { saveSegmentMetronome, saveSongMetronome } =
+    useStanzaMetronomePersistence(selected ?? undefined, persistSong);
 
   const clearRailSegmentMetronome = useCallback(() => {
     if (!selected || !railCalibSeg) return;
@@ -1239,7 +1471,9 @@ export default function StanzaWorkspace() {
     (pattern: string) => {
       if (!selected) return;
       const trimmed = pattern.trim();
-      setDrumPatternDraft(trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN);
+      setDrumPatternDraft(
+        trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN
+      );
       const timingScope = selected.metronomeTimingScope ?? 'song';
       if (drumPatternPersistTimerRef.current != null) {
         window.clearTimeout(drumPatternPersistTimerRef.current);
@@ -1248,7 +1482,8 @@ export default function StanzaWorkspace() {
         drumPatternPersistTimerRef.current = null;
         if (timingScope === 'section' && railCalibSeg) {
           const songPattern = stanzaSongDrumPattern(selected);
-          const normalized = trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN;
+          const normalized =
+            trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN;
           if (!stanzaDrumPatternsDiffer(normalized, songPattern)) {
             clearRailSegmentDrumPattern();
             return;
@@ -1268,7 +1503,7 @@ export default function StanzaWorkspace() {
         });
       }, 420);
     },
-    [clearRailSegmentDrumPattern, persistSong, railCalibSeg, selected],
+    [clearRailSegmentDrumPattern, persistSong, railCalibSeg, selected]
   );
 
   useEffect(() => {
@@ -1279,7 +1514,7 @@ export default function StanzaWorkspace() {
     const timingScope = selected.metronomeTimingScope ?? 'song';
     if (timingScope === 'section' && railCalibSeg) {
       setDrumPatternDraft(
-        stanzaEffectiveDrumPatternForSection(selected, railCalibSeg.id).pattern,
+        stanzaEffectiveDrumPatternForSection(selected, railCalibSeg.id).pattern
       );
       return;
     }
@@ -1311,7 +1546,7 @@ export default function StanzaWorkspace() {
         });
       }, 420);
     },
-    [persistSong, selected],
+    [persistSong, selected]
   );
 
   const commitSongTitle = useCallback(
@@ -1327,7 +1562,7 @@ export default function StanzaWorkspace() {
         });
       }
     },
-    [persistSong, selected],
+    [persistSong, selected]
   );
 
   const finishStemInlineEdit = useCallback(
@@ -1340,10 +1575,12 @@ export default function StanzaWorkspace() {
       if (!row) return;
       await persistSong({
         id: row.id,
-        stems: (row.stems ?? []).map((s) => (s.id === stemId ? { ...s, label: nextLabel } : s)),
+        stems: (row.stems ?? []).map((s) =>
+          s.id === stemId ? { ...s, label: nextLabel } : s
+        ),
       });
     },
-    [persistSong, selectedId],
+    [persistSong, selectedId]
   );
 
   const reorderStemsPersist = useCallback(
@@ -1354,17 +1591,21 @@ export default function StanzaWorkspace() {
       const next = reorderStemsById(row.stems, fromId, toId);
       await persistSong({ id: row.id, stems: next });
     },
-    [persistSong, selectedId],
+    [persistSong, selectedId]
   );
 
   const addStemFromFile = useCallback(
     async (file: File) => {
       if (!selected) return;
       if (!isLocalMediaFileForStanza(file)) {
-        setLocalUploadError(`Not a supported recording: ${file.name || 'unnamed file'}`);
+        setLocalUploadError(
+          `Not a supported recording: ${file.name || 'unnamed file'}`
+        );
         return;
       }
-      const blob = new Blob([await file.arrayBuffer()], { type: file.type || 'audio/mpeg' });
+      const blob = new Blob([await file.arrayBuffer()], {
+        type: file.type || 'audio/mpeg',
+      });
       const stem: StanzaStemTrack = {
         id: crypto.randomUUID(),
         label: stanzaSongTitleFromFileName(file.name),
@@ -1372,9 +1613,12 @@ export default function StanzaWorkspace() {
         gain: 1,
         muted: false,
       };
-      await persistSong({ id: selected.id, stems: [...(selected.stems ?? []), stem] });
+      await persistSong({
+        id: selected.id,
+        stems: [...(selected.stems ?? []), stem],
+      });
     },
-    [selected, persistSong],
+    [selected, persistSong]
   );
 
   const appendStemsFromFiles = useCallback(
@@ -1384,7 +1628,9 @@ export default function StanzaWorkspace() {
       const newStems: StanzaStemTrack[] = [];
       for (const file of files) {
         if (!isLocalMediaFileForStanza(file)) continue;
-        const blob = new Blob([await file.arrayBuffer()], { type: file.type || 'audio/mpeg' });
+        const blob = new Blob([await file.arrayBuffer()], {
+          type: file.type || 'audio/mpeg',
+        });
         newStems.push({
           id: crypto.randomUUID(),
           label: stanzaSongTitleFromFileName(file.name),
@@ -1394,12 +1640,17 @@ export default function StanzaWorkspace() {
         });
       }
       if (newStems.length === 0) {
-        setLocalUploadError('No supported audio or video files to add as layers.');
+        setLocalUploadError(
+          'No supported audio or video files to add as layers.'
+        );
         return;
       }
-      await persistSong({ id: songId, stems: [...(row.stems ?? []), ...newStems] });
+      await persistSong({
+        id: songId,
+        stems: [...(row.stems ?? []), ...newStems],
+      });
     },
-    [persistSong],
+    [persistSong]
   );
 
   const attachLocalPracticeAudio = useCallback(
@@ -1419,7 +1670,7 @@ export default function StanzaWorkspace() {
         setLocalUploadError(e instanceof Error ? e.message : String(e));
       }
     },
-    [persistSong],
+    [persistSong]
   );
 
   const addYoutubeSong = useCallback(async () => {
@@ -1429,12 +1680,19 @@ export default function StanzaWorkspace() {
     // Dedupe by ytId so pasting the same video on two devices doesn't create two library cards
     // pointing at the same source. Without this, Drive auto-sync would faithfully merge both
     // rows together and the user would see obvious-looking duplicates side by side.
-    const existing = await stanzaDb.songs.where('ytId').equals(imp.videoId).first();
+    const existing = await stanzaDb.songs
+      .where('ytId')
+      .equals(imp.videoId)
+      .first();
     if (existing) {
-      const boot: { songId: string; seekSec?: number; rate?: number } = { songId: existing.id };
+      const boot: { songId: string; seekSec?: number; rate?: number } = {
+        songId: existing.id,
+      };
       if (imp.seekSec != null) boot.seekSec = imp.seekSec;
-      if (imp.playbackRate != null && Math.abs(imp.playbackRate - 1) > 0.0001) boot.rate = imp.playbackRate;
-      pendingYoutubeBootstrapRef.current = boot.seekSec != null || boot.rate != null ? boot : null;
+      if (imp.playbackRate != null && Math.abs(imp.playbackRate - 1) > 0.0001)
+        boot.rate = imp.playbackRate;
+      pendingYoutubeBootstrapRef.current =
+        boot.seekSec != null || boot.rate != null ? boot : null;
       // Carry forward fresh markers from the paste only when the existing row has none yet —
       // never clobber user-edited markers on a song they've been practicing.
       if (imp.markers.length > 0 && (existing.markers?.length ?? 0) === 0) {
@@ -1456,10 +1714,14 @@ export default function StanzaWorkspace() {
     }
 
     const rowId = crypto.randomUUID();
-    const boot: { songId: string; seekSec?: number; rate?: number } = { songId: rowId };
+    const boot: { songId: string; seekSec?: number; rate?: number } = {
+      songId: rowId,
+    };
     if (imp.seekSec != null) boot.seekSec = imp.seekSec;
-    if (imp.playbackRate != null && Math.abs(imp.playbackRate - 1) > 0.0001) boot.rate = imp.playbackRate;
-    pendingYoutubeBootstrapRef.current = boot.seekSec != null || boot.rate != null ? boot : null;
+    if (imp.playbackRate != null && Math.abs(imp.playbackRate - 1) > 0.0001)
+      boot.rate = imp.playbackRate;
+    pendingYoutubeBootstrapRef.current =
+      boot.seekSec != null || boot.rate != null ? boot : null;
 
     const row: StanzaSong = {
       id: rowId,
@@ -1504,46 +1766,58 @@ export default function StanzaWorkspace() {
     })();
   }, [ytPaste, isReplayingRef, pushUndo, persistSong]);
 
-  const addLocalSong = useCallback(async (file: File) => {
-    setLocalUploadError(null);
-    try {
-      const row = await buildLocalAudioStanzaSong(file);
-      const fp = row.localMediaFingerprint?.trim();
-      if (fp) {
-        const existing = await findStanzaSongByMediaFingerprint(fp);
-        if (existing) {
-          pushStanzaPlaybackUrlSearchParams(resolveStanzaPlaybackUrlParamsForSong(existing));
-          setSelectedId(existing.id);
-          return;
+  const addLocalSong = useCallback(
+    async (file: File) => {
+      setLocalUploadError(null);
+      try {
+        const row = await buildLocalAudioStanzaSong(file);
+        const fp = row.localMediaFingerprint?.trim();
+        if (fp) {
+          const existing = await findStanzaSongByMediaFingerprint(fp);
+          if (existing) {
+            pushStanzaPlaybackUrlSearchParams(
+              resolveStanzaPlaybackUrlParamsForSong(existing)
+            );
+            setSelectedId(existing.id);
+            return;
+          }
         }
+        await stanzaDb.songs.put(row);
+        // Push a real history entry so a subsequent browser Back returns to the library hero
+        // instead of leaving Stanza for whatever site preceded it.
+        pushStanzaPlaybackUrlSearchParams(
+          resolveStanzaPlaybackUrlParamsForSong(row)
+        );
+        setSelectedId(row.id);
+        if (!isReplayingRef.current) {
+          const id = row.id;
+          const snap = structuredClone(row);
+          pushUndo({
+            undo: async () => {
+              await stanzaDb.takes.where('songId').equals(id).delete();
+              await stanzaDb.songs.delete(id);
+              setSelectedId((cur) => (cur === id ? null : cur));
+            },
+            redo: async () => {
+              await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
+              setSelectedId(id);
+            },
+          });
+        }
+      } catch (e) {
+        setLocalUploadError(e instanceof Error ? e.message : String(e));
       }
-      await stanzaDb.songs.put(row);
-      // Push a real history entry so a subsequent browser Back returns to the library hero
-      // instead of leaving Stanza for whatever site preceded it.
-      pushStanzaPlaybackUrlSearchParams(resolveStanzaPlaybackUrlParamsForSong(row));
-      setSelectedId(row.id);
-      if (!isReplayingRef.current) {
-        const id = row.id;
-        const snap = structuredClone(row);
-        pushUndo({
-          undo: async () => {
-            await stanzaDb.takes.where('songId').equals(id).delete();
-            await stanzaDb.songs.delete(id);
-            setSelectedId((cur) => (cur === id ? null : cur));
-          },
-          redo: async () => {
-            await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
-            setSelectedId(id);
-          },
-        });
-      }
-    } catch (e) {
-      setLocalUploadError(e instanceof Error ? e.message : String(e));
-    }
-  }, [isReplayingRef, pushUndo]);
+    },
+    [isReplayingRef, pushUndo]
+  );
 
   // Picks and drops stage for review; they are added on confirm (ADR 0030).
-  const { stageSongFiles, saveSongFiles, stageStemFiles, panels: stagedUploadPanels } = useStanzaUploadStaging({
+  const {
+    stageSongFiles,
+    saveSongFiles,
+    stageStemFiles,
+    panels: stagedUploadPanels,
+  } = useStanzaUploadStaging({
     addLocalSong,
     addStemFromFile,
     openSongTitle: selected?.title ?? null,
@@ -1574,9 +1848,11 @@ export default function StanzaWorkspace() {
           files.map(async (file) => ({
             file,
             dur: await probeFileAudioDurationSeconds(file),
-          })),
+          }))
         );
-        const matching = probed.filter((p) => p.dur != null && Math.abs(p.dur - refDur) <= eps);
+        const matching = probed.filter(
+          (p) => p.dur != null && Math.abs(p.dur - refDur) <= eps
+        );
 
         if (matching.length === 0) {
           saveSongFiles(files);
@@ -1586,7 +1862,10 @@ export default function StanzaWorkspace() {
         setStemDropConfirm({
           songId: row!.id,
           files: matching.map((m) => m.file),
-          rows: matching.map((m) => ({ name: m.file.name, durationSec: m.dur! })),
+          rows: matching.map((m) => ({
+            name: m.file.name,
+            durationSec: m.dur!,
+          })),
           refSec: refDur,
           hasYoutube: Boolean(row?.ytId),
         });
@@ -1594,7 +1873,7 @@ export default function StanzaWorkspace() {
         setLocalUploadError(e instanceof Error ? e.message : String(e));
       }
     },
-    [saveSongFiles],
+    [saveSongFiles]
   );
 
   const fileDropDisabled = Boolean(stemDropConfirm);
@@ -1609,7 +1888,9 @@ export default function StanzaWorkspace() {
       const row = await stanzaDb.songs.get(id);
       if (!row) return;
       const prevSnap = structuredClone(row);
-      const prevTakes = (await stanzaDb.takes.where('songId').equals(id).toArray()).map((t) => structuredClone(t));
+      const prevTakes = (
+        await stanzaDb.takes.where('songId').equals(id).toArray()
+      ).map((t) => structuredClone(t));
       const wasSelected = selectedId === id;
       await stanzaDb.takes.where('songId').equals(id).delete();
       await stanzaDb.songs.delete(id);
@@ -1664,7 +1945,7 @@ export default function StanzaWorkspace() {
         });
       }
     },
-    [selectedId, isReplayingRef, pushUndo],
+    [selectedId, isReplayingRef, pushUndo]
   );
 
   const {
@@ -1733,10 +2014,10 @@ export default function StanzaWorkspace() {
       if (!songId) return;
       void persistSong(
         { id: songId, playbackRate: clampStanzaPlaybackRate(rate) },
-        { recordUndo: false, touchUpdatedAt: false },
+        { recordUndo: false, touchUpdatedAt: false }
       );
     },
-    [applyPlaybackRate, persistSong],
+    [applyPlaybackRate, persistSong]
   );
 
   /*
@@ -1770,7 +2051,7 @@ export default function StanzaWorkspace() {
       setPlayback((p) => ({ ...p, isPlaying: false }));
       await persistSong({ id: selected.id, practiceSource: source });
     },
-    [persistSong, practiceSource, selected, pauseUnified],
+    [persistSong, practiceSource, selected, pauseUnified]
   );
 
   useEffect(() => {
@@ -1812,14 +2093,17 @@ export default function StanzaWorkspace() {
       }));
     };
 
-    const id = window.requestAnimationFrame(() => window.requestAnimationFrame(run));
+    const id = window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(run)
+    );
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(id);
     };
   }, [practiceSource, selected, getLocalMainMedia, seekUnifiedRef]);
 
-  const { confirm: confirmRemoveAudio, dialog: confirmRemoveAudioDialog } = useLabsConfirm();
+  const { confirm: confirmRemoveAudio, dialog: confirmRemoveAudioDialog } =
+    useLabsConfirm();
   const removeUploadedPracticeAudio = useCallback(async () => {
     if (!selected?.localAudioBlob) return;
     if (
@@ -1859,8 +2143,9 @@ export default function StanzaWorkspace() {
 
   const skippedBySegmentId = selected?.skippedBySegmentId;
   const hasAnySkippedSection = useMemo(
-    () => Boolean(skippedBySegmentId && Object.keys(skippedBySegmentId).length > 0),
-    [skippedBySegmentId],
+    () =>
+      Boolean(skippedBySegmentId && Object.keys(skippedBySegmentId).length > 0),
+    [skippedBySegmentId]
   );
 
   // Refs that mirror frequently-changing values consumed by the playback RAF.
@@ -1907,12 +2192,13 @@ export default function StanzaWorkspace() {
     transposeStemBusStopRef,
   };
 
-  const { handleLoopAtMediaEnd, handleLocalMediaEnded } = useStanzaTransportLoop({
-    refsRef: transportLoopRefsRef,
-    readLiveTransportTime,
-    getLocalMainMedia,
-    setPlayback,
-  });
+  const { handleLoopAtMediaEnd, handleLocalMediaEnded } =
+    useStanzaTransportLoop({
+      refsRef: transportLoopRefsRef,
+      readLiveTransportTime,
+      getLocalMainMedia,
+      setPlayback,
+    });
 
   useStanzaPlaybackWakeLock(playback.isPlaying);
 
@@ -1936,7 +2222,7 @@ export default function StanzaWorkspace() {
     const existing = ensureMarkerIds(selected.markers ?? []);
     if (!canPlaceMarkerAtTime(at, existing, d)) {
       setMarkerEditNotice(
-        'A split already exists near the playhead. Scrub elsewhere or drag the nearby boundary.',
+        'A split already exists near the playhead. Scrub elsewhere or drag the nearby boundary.'
       );
       return;
     }
@@ -1962,7 +2248,7 @@ export default function StanzaWorkspace() {
       merged.sort((a, b) => a.time - b.time);
       void persistSong({ id: selected.id, markers: ensureMarkerIds(merged) });
     },
-    [persistSong, playback.duration, selected],
+    [persistSong, playback.duration, selected]
   );
 
   useEffect(() => {
@@ -1989,14 +2275,16 @@ export default function StanzaWorkspace() {
         const anchor = segmentSelectionAnchor ?? i;
         const lo = Math.min(anchor, i);
         const hi = Math.max(anchor, i);
-        setSelectedSegmentIndices(Array.from({ length: hi - lo + 1 }, (_, k) => lo + k));
+        setSelectedSegmentIndices(
+          Array.from({ length: hi - lo + 1 }, (_, k) => lo + k)
+        );
       } else {
         setSegmentSelectionAnchor(i);
         setSelectedSegmentIndices([i]);
         userSeekUnified(seg.start);
       }
     },
-    [segmentSelectionAnchor, segments, userSeekUnified],
+    [segmentSelectionAnchor, segments, userSeekUnified]
   );
 
   const practiceRandomSection = useCallback(() => {
@@ -2030,36 +2318,49 @@ export default function StanzaWorkspace() {
     }
   }, [loopMode, selectedSegmentIndices.length]);
 
-  const nudgeSectionSelectionExtend = useCallback((axis: 'start' | 'end', deltaSec: number) => {
-    setSectionSelectionExtend((prev) =>
-      axis === 'start'
-        ? { ...prev, startDelta: prev.startDelta + deltaSec }
-        : { ...prev, endDelta: prev.endDelta + deltaSec },
-    );
-  }, []);
+  const nudgeSectionSelectionExtend = useCallback(
+    (axis: 'start' | 'end', deltaSec: number) => {
+      setSectionSelectionExtend((prev) =>
+        axis === 'start'
+          ? { ...prev, startDelta: prev.startDelta + deltaSec }
+          : { ...prev, endDelta: prev.endDelta + deltaSec }
+      );
+    },
+    []
+  );
 
   const applyMusicalSelectionPad = useCallback(() => {
     const pad = suggestMusicalLoopPadSec(
       selectedSegmentIndices,
       segments,
       selected?.metronomeBySegmentId,
-      selected?.metronomeSongCalibration,
+      selected?.metronomeSongCalibration
     );
     setSectionSelectionExtend((prev) => ({
       startDelta: prev.startDelta - pad,
       endDelta: prev.endDelta + pad,
     }));
-  }, [selected?.metronomeBySegmentId, selected?.metronomeSongCalibration, selectedSegmentIndices, segments]);
+  }, [
+    selected?.metronomeBySegmentId,
+    selected?.metronomeSongCalibration,
+    selectedSegmentIndices,
+    segments,
+  ]);
 
   const selectionSpanBeatDeltaSec = useMemo(() => {
     const bpm = effectiveBpmForSelectedSpan(
       selectedSegmentIndices,
       segments,
       selected?.metronomeBySegmentId,
-      selected?.metronomeSongCalibration,
+      selected?.metronomeSongCalibration
     );
     return 60 / bpm;
-  }, [selected?.metronomeBySegmentId, selected?.metronomeSongCalibration, selectedSegmentIndices, segments]);
+  }, [
+    selected?.metronomeBySegmentId,
+    selected?.metronomeSongCalibration,
+    selectedSegmentIndices,
+    segments,
+  ]);
 
   const snapHoveredSectionBoundariesToBeat = useCallback(
     (segmentIndex: number) => {
@@ -2070,7 +2371,7 @@ export default function StanzaWorkspace() {
         selected.markers ?? [],
         playback.duration,
         selected.metronomeBySegmentId,
-        selected.metronomeSongCalibration,
+        selected.metronomeSongCalibration
       );
       if (!result) return;
       // Apply markers + (when present) the re-anchored section calibration in a
@@ -2089,7 +2390,7 @@ export default function StanzaWorkspace() {
       }
       void persistSong(patch);
     },
-    [persistSong, playback.duration, segments, selected],
+    [persistSong, playback.duration, segments, selected]
   );
 
   const resetSectionSelectionExtend = useCallback(() => {
@@ -2097,20 +2398,27 @@ export default function StanzaWorkspace() {
   }, []);
 
   const selectionCommitControl = useMemo(() => {
-    if (!selected || !segmentSelectionLoopHull || !effectiveSelectionSpan || selectedSegmentIndices.length === 0) {
+    if (
+      !selected ||
+      !segmentSelectionLoopHull ||
+      !effectiveSelectionSpan ||
+      selectedSegmentIndices.length === 0
+    ) {
       return null;
     }
     const h = segmentSelectionLoopHull;
     const e = effectiveSelectionSpan;
     const hasNonZeroExtend =
-      Math.abs(sectionSelectionExtend.startDelta) > 1e-9 || Math.abs(sectionSelectionExtend.endDelta) > 1e-9;
+      Math.abs(sectionSelectionExtend.startDelta) > 1e-9 ||
+      Math.abs(sectionSelectionExtend.endDelta) > 1e-9;
     const differs =
-      Math.abs(e.start - h.start) > STANZA_TIME_EPS || Math.abs(e.end - h.end) > STANZA_TIME_EPS;
+      Math.abs(e.start - h.start) > STANZA_TIME_EPS ||
+      Math.abs(e.end - h.end) > STANZA_TIME_EPS;
     const preview = commitSelectionSpanToHullBoundaryMarkers(
       selected.markers ?? [],
       playback.duration,
       h,
-      e,
+      e
     );
     const needsNudge = !hasNonZeroExtend && !differs;
     if (needsNudge) {
@@ -2142,18 +2450,25 @@ export default function StanzaWorkspace() {
   ]);
 
   const commitSelectionSpanToSectionBoundaries = useCallback(() => {
-    if (!selected || !segmentSelectionLoopHull || !effectiveSelectionSpan) return;
+    if (!selected || !segmentSelectionLoopHull || !effectiveSelectionSpan)
+      return;
     const next = commitSelectionSpanToHullBoundaryMarkers(
       selected.markers ?? [],
       playback.duration,
       segmentSelectionLoopHull,
-      effectiveSelectionSpan,
+      effectiveSelectionSpan
     );
     if (next) {
       void persistSong({ id: selected.id, markers: next });
       setSectionSelectionExtend({ startDelta: 0, endDelta: 0 });
     }
-  }, [effectiveSelectionSpan, persistSong, playback.duration, segmentSelectionLoopHull, selected]);
+  }, [
+    effectiveSelectionSpan,
+    persistSong,
+    playback.duration,
+    segmentSelectionLoopHull,
+    selected,
+  ]);
 
   const onLoopModeChange = useCallback(
     (m: StanzaPlaybackLoopMode) => {
@@ -2166,7 +2481,7 @@ export default function StanzaWorkspace() {
         });
       }
     },
-    [segments],
+    [segments]
   );
 
   const deleteMarkerById = useCallback(
@@ -2174,14 +2489,17 @@ export default function StanzaWorkspace() {
       if (!selected) return;
       void persistSong({
         id: selected.id,
-        markers: ensureMarkerIds(selected.markers ?? []).filter((m) => m.id !== markerId),
+        markers: ensureMarkerIds(selected.markers ?? []).filter(
+          (m) => m.id !== markerId
+        ),
       });
     },
-    [persistSong, selected],
+    [persistSong, selected]
   );
 
   const joinSelectedContiguousSections = useCallback(() => {
-    if (!selected || !areContiguousSegmentIndices(selectedSegmentIndices)) return;
+    if (!selected || !areContiguousSegmentIndices(selectedSegmentIndices))
+      return;
     const d = playback.duration;
     if (!(d > 0)) return;
     const markers = ensureMarkerIds(selected.markers ?? []);
@@ -2202,7 +2520,13 @@ export default function StanzaWorkspace() {
     void persistSong({ id: selected.id, markers: next });
     setSelectedSegmentIndices([i0]);
     setSegmentSelectionAnchor(i0);
-  }, [persistSong, playback.duration, segments, selected, selectedSegmentIndices]);
+  }, [
+    persistSong,
+    playback.duration,
+    segments,
+    selected,
+    selectedSegmentIndices,
+  ]);
 
   useEffect(() => {
     if (!selected) return;
@@ -2211,17 +2535,24 @@ export default function StanzaWorkspace() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.repeat) return;
       const el = e.target as HTMLElement | null;
-      if (el?.closest('input, textarea, [contenteditable="true"], button')) return;
+      if (el?.closest('input, textarea, [contenteditable="true"], button'))
+        return;
       if (selectedSegmentIndices.length === 0) return;
       const d = playback.duration;
       if (!(d > 0)) return;
       const i = Math.min(...selectedSegmentIndices);
       const seg = segments[i];
       if (!seg) return;
-      const m = deletableBoundaryMarkerAtTime(seg.start, ensureMarkerIds(selected.markers ?? []), d);
+      const m = deletableBoundaryMarkerAtTime(
+        seg.start,
+        ensureMarkerIds(selected.markers ?? []),
+        d
+      );
       if (!m?.id) return;
       e.preventDefault();
-      const next = ensureMarkerIds(selected.markers ?? []).filter((x) => x.id !== m.id);
+      const next = ensureMarkerIds(selected.markers ?? []).filter(
+        (x) => x.id !== m.id
+      );
       void persistSong({ id: selected.id, markers: next });
     };
     window.addEventListener('keydown', onKey, true);
@@ -2243,14 +2574,20 @@ export default function StanzaWorkspace() {
       if (!trimmed || trimmed === seg.label) return;
       const d = playback.duration;
       const sorted = sanitizeStanzaMarkers(
-        [...ensureMarkerIds(selected.markers ?? [])].sort((a, b) => a.time - b.time),
-        d,
+        [...ensureMarkerIds(selected.markers ?? [])].sort(
+          (a, b) => a.time - b.time
+        ),
+        d
       );
-      const at = sorted.find((m) => Math.abs(m.time - seg.start) < STANZA_TIME_EPS);
+      const at = sorted.find(
+        (m) => Math.abs(m.time - seg.start) < STANZA_TIME_EPS
+      );
       if (at) {
         void persistSong({
           id: selected.id,
-          markers: sorted.map((m) => (m.id === at.id ? { ...m, label: trimmed } : m)),
+          markers: sorted.map((m) =>
+            m.id === at.id ? { ...m, label: trimmed } : m
+          ),
         });
         return;
       }
@@ -2258,28 +2595,35 @@ export default function StanzaWorkspace() {
         // First section has no interior start marker; only persist a custom label at 0:00.
         void persistSong({
           id: selected.id,
-          markers: [{ id: crypto.randomUUID(), time: 0, label: trimmed }, ...sorted],
+          markers: [
+            { id: crypto.randomUUID(), time: 0, label: trimmed },
+            ...sorted,
+          ],
         });
         return;
       }
       void persistSong({
         id: selected.id,
-        markers: [...sorted, { id: crypto.randomUUID(), time: seg.start, label: trimmed }].sort(
-          (a, b) => a.time - b.time,
-        ),
+        markers: [
+          ...sorted,
+          { id: crypto.randomUUID(), time: seg.start, label: trimmed },
+        ].sort((a, b) => a.time - b.time),
       });
     },
-    [persistSong, playback.duration, selected, segments],
+    [persistSong, playback.duration, selected, segments]
   );
 
   /** Drop orphaned skip flags when section ids change (duration / dual-source layout). */
   useEffect(() => {
     if (!selected) return;
-    const pruned = pruneStanzaSkippedBySegmentId(selected.skippedBySegmentId, segments);
+    const pruned = pruneStanzaSkippedBySegmentId(
+      selected.skippedBySegmentId,
+      segments
+    );
     if (stanzaSkippedMapsEqual(pruned, selected.skippedBySegmentId)) return;
     void persistSong(
       { id: selected.id, skippedBySegmentId: pruned },
-      { recordUndo: false },
+      { recordUndo: false }
     );
   }, [persistSong, segments, selected]);
 
@@ -2306,7 +2650,7 @@ export default function StanzaWorkspace() {
       }
       void persistSong({ id: selected.id, skippedBySegmentId: nextMap });
     },
-    [persistSong, selected],
+    [persistSong, selected]
   );
 
   const skipToLoopStart = useCallback(() => {
@@ -2330,7 +2674,9 @@ export default function StanzaWorkspace() {
   }, [playbackFocus, segments, selected?.skippedBySegmentId, userSeekUnified]);
 
   const metronomeEnabledForPlayback =
-    Boolean(selected?.metronomeEnabled) || stanzaBeatAnalysisModalOpen || stanzaTapMetronomePreviewActive;
+    Boolean(selected?.metronomeEnabled) ||
+    stanzaBeatAnalysisModalOpen ||
+    stanzaTapMetronomePreviewActive;
 
   const timingGridSource = useMemo(() => {
     const r = resolveStanzaMetronomeGridSync({
@@ -2364,18 +2710,32 @@ export default function StanzaWorkspace() {
   const beatLaneTarget = useMemo(() => {
     if (!selected || !metronomeEnabledForPlayback) return null;
     const { bpm, anchor } = timingGridSource;
-    if (bpm == null || !(bpm > 0) || anchor == null || !Number.isFinite(anchor)) return null;
+    if (bpm == null || !(bpm > 0) || anchor == null || !Number.isFinite(anchor))
+      return null;
     if (playbackMetSeg && playbackMetCal && playbackMetCal.bpm > 0) {
-      return { segment: playbackMetSeg, cal: playbackMetCal, bpm, anchor, scopeStart: playbackMetSeg.start };
+      return {
+        segment: playbackMetSeg,
+        cal: playbackMetCal,
+        bpm,
+        anchor,
+        scopeStart: playbackMetSeg.start,
+      };
     }
     const songCal = selected.metronomeSongCalibration;
-    if (songCal && songCal.bpm > 0) return { segment: null, cal: songCal, bpm, anchor, scopeStart: 0 };
+    if (songCal && songCal.bpm > 0)
+      return { segment: null, cal: songCal, bpm, anchor, scopeStart: 0 };
     return null;
-  }, [metronomeEnabledForPlayback, playbackMetCal, playbackMetSeg, selected, timingGridSource]);
+  }, [
+    metronomeEnabledForPlayback,
+    playbackMetCal,
+    playbackMetSeg,
+    selected,
+    timingGridSource,
+  ]);
 
   const beatLaneEnvelope = useStanzaOnsetEnvelope(
     practiceSource === 'local' ? selected?.localAudioBlob : undefined,
-    beatLaneTarget != null,
+    beatLaneTarget != null
   );
 
   const previewBeatLaneAnchor = useCallback(
@@ -2387,7 +2747,7 @@ export default function StanzaWorkspace() {
         anchorMediaTime,
       });
     },
-    [beatLaneTarget],
+    [beatLaneTarget]
   );
 
   const commitBeatLaneAnchor = useCallback(
@@ -2406,19 +2766,28 @@ export default function StanzaWorkspace() {
         confidence: cal.confidence,
         analyzedAt: cal.analyzedAt,
       });
-      const saved = segment ? saveSegmentMetronome(segment.id, next) : saveSongMetronome(next);
+      const saved = segment
+        ? saveSegmentMetronome(segment.id, next)
+        : saveSongMetronome(next);
       // Once saved, the calibration carries this anchor: drop the preview, or it would keep
       // overriding the saved value — and an undo would change the database but not the click.
       void Promise.resolve(saved).then(() =>
         setRailLiveTiming((live) =>
-          live != null && live.anchorMediaTime === anchorMediaTime && live.bpm === bpm ? null : live,
-        ),
+          live != null &&
+          live.anchorMediaTime === anchorMediaTime &&
+          live.bpm === bpm
+            ? null
+            : live
+        )
       );
     },
-    [beatLaneTarget, saveSegmentMetronome, saveSongMetronome],
+    [beatLaneTarget, saveSegmentMetronome, saveSongMetronome]
   );
 
-  const metronomeUserGain = stanzaSanitizeLinearBusGain(mixMetronomeGainDraft ?? selected?.metronomeGain, 1);
+  const metronomeUserGain = stanzaSanitizeLinearBusGain(
+    mixMetronomeGainDraft ?? selected?.metronomeGain,
+    1
+  );
   const metronomeUserMuted = selected?.metronomeMuted === true;
   const {
     preferences: stanzaMetronomePreferences,
@@ -2437,8 +2806,11 @@ export default function StanzaWorkspace() {
    * Both now read and write the per-song `metronomeGain`, and the gain is applied exactly once.
    */
   const metronomePanelPreferences = useMemo(
-    () => ({ ...stanzaMetronomePreferences, masterVolume: Math.round(metronomeUserGain * 100) }),
-    [stanzaMetronomePreferences, metronomeUserGain],
+    () => ({
+      ...stanzaMetronomePreferences,
+      masterVolume: Math.round(metronomeUserGain * 100),
+    }),
+    [stanzaMetronomePreferences, metronomeUserGain]
   );
 
   const handleMetronomePreferencesChange = useCallback(
@@ -2462,17 +2834,20 @@ export default function StanzaWorkspace() {
       setMixMetronomeGainDraft,
       setStanzaMetronomePreferences,
       stanzaMetronomePreferences,
-    ],
+    ]
   );
 
   const stanzaMetronomeReadiness = useStanzaMetronomeSync({
     enabled: Boolean(
-      metronomeEnabledForPlayback && metronomeSyncSource.bpm != null && metronomeSyncSource.bpm > 0,
+      metronomeEnabledForPlayback &&
+      metronomeSyncSource.bpm != null &&
+      metronomeSyncSource.bpm > 0
     ),
     bpm: metronomeSyncSource.bpm,
     anchorMediaTime: metronomeSyncSource.anchor,
     getMediaTime: getTime,
     getPlaybackRate: readLivePlaybackRate,
+    getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: playback.isPlaying,
     audioEnabled: true,
     // `metronomePanelPreferences.masterVolume` already carries the user's level, so the bus gain
@@ -2487,7 +2862,10 @@ export default function StanzaWorkspace() {
    * scale at the boundary. Sliding the Mix slider updates this immediately via a draft, and the
    * persisted value is what we hand the drum component.
    */
-  const drumsUserGain = stanzaSanitizeLinearBusGain(mixDrumsGainDraft ?? selected?.drumsGain, 0.7);
+  const drumsUserGain = stanzaSanitizeLinearBusGain(
+    mixDrumsGainDraft ?? selected?.drumsGain,
+    0.7
+  );
   const drumsUserMuted = selected?.drumsMuted === true;
   /**
    * Drums follow the same BPM + Beat 1 grid as the metronome calibration, but audible playback
@@ -2503,7 +2881,9 @@ export default function StanzaWorkspace() {
     timingGridSource.bpm && timingGridSource.bpm > 0
       ? timingGridSource.bpm
       : STANZA_DRUMS_DEFAULT_BPM;
-  const drumsAnchorMediaTime = drumsHasGrid ? (timingGridSource.anchor as number) : 0;
+  const drumsAnchorMediaTime = drumsHasGrid
+    ? (timingGridSource.anchor as number)
+    : 0;
   /**
    * Read from the live transport clock — the SAME `getTime` the drum scheduler uses — not from
    * `playback.currentTime`, which the media element only refreshes on `timeupdate` (~4 Hz). Two
@@ -2517,7 +2897,9 @@ export default function StanzaWorkspace() {
     fallbackTime: playback.currentTime,
   });
   const drumsBeatPeriod = 60 / drumsBpm;
-  const drumsAbsoluteBeat = drumsHasGrid ? Math.floor(drumsCurrentBeatTime / drumsBeatPeriod) : 0;
+  const drumsAbsoluteBeat = drumsHasGrid
+    ? Math.floor(drumsCurrentBeatTime / drumsBeatPeriod)
+    : 0;
   /** Beat index within the measure (0-based) for mini-notation metronome dots. */
   const drumsCurrentBeat = drumsHasGrid
     ? ((drumsAbsoluteBeat % STANZA_DRUMS_DEFAULT_TIME_SIGNATURE.numerator) +
@@ -2527,7 +2909,8 @@ export default function StanzaWorkspace() {
   const drumsPlaybackPattern = useMemo(() => {
     if (!selected) return STANZA_DRUMS_DEFAULT_PATTERN;
     if (playbackMetSeg) {
-      return stanzaEffectiveDrumPatternForSection(selected, playbackMetSeg.id).pattern;
+      return stanzaEffectiveDrumPatternForSection(selected, playbackMetSeg.id)
+        .pattern;
     }
     return stanzaSongDrumPattern(selected);
   }, [playbackMetSeg, selected]);
@@ -2535,7 +2918,10 @@ export default function StanzaWorkspace() {
   const practiceTimingScope = selected?.metronomeTimingScope ?? 'song';
   const railSectionHasCustomDrums =
     selected && railCalibSeg
-      ? stanzaSectionHasCustomDrumPattern(railCalibSeg.id, selected.drumPatternBySegmentId)
+      ? stanzaSectionHasCustomDrumPattern(
+          railCalibSeg.id,
+          selected.drumPatternBySegmentId
+        )
       : false;
   const drumInheritanceMode =
     selected && railCalibSeg
@@ -2548,10 +2934,10 @@ export default function StanzaWorkspace() {
 
   const drumsActuallyPlaying = Boolean(
     selected?.drumsEnabled &&
-      playback.isPlaying &&
-      !drumsUserMuted &&
-      // Silence the groove during tap-tempo count-in/tapping (metronome clicks are muted too).
-      !stanzaTapMetronomeTapActive,
+    playback.isPlaying &&
+    !drumsUserMuted &&
+    // Silence the groove during tap-tempo count-in/tapping (metronome clicks are muted too).
+    !stanzaTapMetronomeTapActive
   );
 
   /**
@@ -2574,6 +2960,7 @@ export default function StanzaWorkspace() {
     anchorMediaTime: drumsAnchorMediaTime,
     getMediaTime: getTime,
     getPlaybackRate: readLivePlaybackRate,
+    getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: drumsActuallyPlaying,
   });
   drumSchedulerOptsRef.current.bpm = drumsBpm;
@@ -2584,13 +2971,18 @@ export default function StanzaWorkspace() {
 
   const stanzaDrumScheduler = useMemo(
     () => createMediaTimelineDrumScheduler(drumSchedulerOptsRef.current),
-    [],
+    []
   );
 
   // Start/stop the driver when playback state changes, without recreating the scheduler.
   useEffect(() => {
     stanzaDrumScheduler.syncPlayback();
-  }, [stanzaDrumScheduler, drumsActuallyPlaying, drumsBpm, drumsAnchorMediaTime]);
+  }, [
+    stanzaDrumScheduler,
+    drumsActuallyPlaying,
+    drumsBpm,
+    drumsAnchorMediaTime,
+  ]);
 
   // Release the context and decoded samples when the workspace unmounts.
   useEffect(() => () => stanzaDrumScheduler.destroy(), [stanzaDrumScheduler]);
@@ -2615,10 +3007,15 @@ export default function StanzaWorkspace() {
   }, [selected?.id]);
   const playWhenAccompanimentReady = useCallback(() => {
     const waits: Promise<void>[] = [];
-    if (selected?.drumsEnabled && !drumsUserMuted && !stanzaDrumScheduler.isReady()) {
+    if (
+      selected?.drumsEnabled &&
+      !drumsUserMuted &&
+      !stanzaDrumScheduler.isReady()
+    ) {
       waits.push(stanzaDrumScheduler.whenReady());
     }
-    if (!stanzaMetronomeReadiness.isReady()) waits.push(stanzaMetronomeReadiness.whenReady());
+    if (!stanzaMetronomeReadiness.isReady())
+      waits.push(stanzaMetronomeReadiness.whenReady());
     if (waits.length === 0) {
       playUnified();
       return;
@@ -2630,7 +3027,7 @@ export default function StanzaWorkspace() {
     const token = Date.now();
     accompanimentWaitRef.current = token;
     const cap = new Promise<void>((resolve) =>
-      window.setTimeout(resolve, STANZA_ACCOMPANIMENT_WAIT_MS),
+      window.setTimeout(resolve, STANZA_ACCOMPANIMENT_WAIT_MS)
     );
     void Promise.race([Promise.all(waits), cap]).then(() => {
       // Another song opened while waiting.
@@ -2652,7 +3049,8 @@ export default function StanzaWorkspace() {
     if (!analysisAudioContextRef.current) {
       const Ctx =
         window.AudioContext ||
-        (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        (window as typeof window & { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
       if (Ctx) analysisAudioContextRef.current = new Ctx();
     }
     return analysisAudioContextRef.current;
@@ -2666,10 +3064,11 @@ export default function StanzaWorkspace() {
       void analysisAudioContextRef.current?.close();
       analysisAudioContextRef.current = null;
     },
-    [],
+    []
   );
 
-  const stanzaCanAnalyze = practiceSource === 'local' && Boolean(selected?.localAudioBlob && localUrl);
+  const stanzaCanAnalyze =
+    practiceSource === 'local' && Boolean(selected?.localAudioBlob && localUrl);
   const stanzaAnalysisDisabledReason =
     practiceSource !== 'local' && isYoutube
       ? 'Switch to your uploaded file or add one to use pitch and key tools.'
@@ -2695,7 +3094,9 @@ export default function StanzaWorkspace() {
     return transposeSongKey(selected.localOriginalKey, transposeDraftSemitones);
   }, [selected?.localOriginalKey, transposeDraftSemitones]);
 
-  const showPlaybackKeyChip = Boolean(selected?.localOriginalKey && playbackMusicKey);
+  const showPlaybackKeyChip = Boolean(
+    selected?.localOriginalKey && playbackMusicKey
+  );
   const playbackKeyChipLabel = showPlaybackKeyChip
     ? transposeDraftSemitones === 0
       ? `Playback key: ${formatSongKeyDisplay(playbackMusicKey!)}`
@@ -2718,7 +3119,11 @@ export default function StanzaWorkspace() {
       typeof metronomeSyncSource.anchor === 'number' &&
       Number.isFinite(metronomeSyncSource.anchor);
     setMetronomeNeedsCalibration(!hasClicks);
-  }, [selected?.metronomeEnabled, metronomeSyncSource.bpm, metronomeSyncSource.anchor]);
+  }, [
+    selected?.metronomeEnabled,
+    metronomeSyncSource.bpm,
+    metronomeSyncSource.anchor,
+  ]);
 
   /**
    * User-initiated navigation to a song. Pushes a real history entry so the **browser Back
@@ -2729,7 +3134,9 @@ export default function StanzaWorkspace() {
    * resolution) should keep using `setSelectedId` directly so they don't stack history.
    */
   const navigateToSong = useCallback((song: StanzaSong) => {
-    pushStanzaPlaybackUrlSearchParams(resolveStanzaPlaybackUrlParamsForSong(song));
+    pushStanzaPlaybackUrlSearchParams(
+      resolveStanzaPlaybackUrlParamsForSong(song)
+    );
     setSelectedId(song.id);
   }, []);
 
@@ -2738,12 +3145,20 @@ export default function StanzaWorkspace() {
    * song the user just left, mirroring `navigateToSong`.
    */
   const goHome = useCallback(() => {
-    pushStanzaPlaybackUrlSearchParams({ youtubeId: null, driveFileId: null, driveTitle: null, mediaFingerprint: null });
+    pushStanzaPlaybackUrlSearchParams({
+      youtubeId: null,
+      driveFileId: null,
+      driveTitle: null,
+      mediaFingerprint: null,
+    });
     setSelectedId(null);
   }, []);
 
-  const libraryMenuSong = libraryMenu ? songs?.find((x) => x.id === libraryMenu.songId) : null;
-  const showLandingHero = !viewerShellPending && !selectedId && songs !== undefined;
+  const libraryMenuSong = libraryMenu
+    ? songs?.find((x) => x.id === libraryMenu.songId)
+    : null;
+  const showLandingHero =
+    !viewerShellPending && !selectedId && songs !== undefined;
 
   const driveDeepLinkAlerts = (
     <StanzaDriveDeepLinkAlerts
@@ -2752,7 +3167,9 @@ export default function StanzaWorkspace() {
       localUploadError={localUploadError}
       onDismissLocalUploadError={() => setLocalUploadError(null)}
       fingerprintDeepLinkError={fingerprintDeepLinkError}
-      onDismissFingerprintDeepLinkError={() => setFingerprintDeepLinkError(null)}
+      onDismissFingerprintDeepLinkError={() =>
+        setFingerprintDeepLinkError(null)
+      }
       driveDeepLinkBusy={driveDeepLinkBusy}
       driveDeepLinkError={driveDeepLinkError}
       onDismissDriveDeepLinkError={() => setDriveDeepLinkError(null)}
@@ -2777,7 +3194,9 @@ export default function StanzaWorkspace() {
         bgcolor: 'transparent',
       }}
     >
-      {isFileDragging ? <StanzaFileDropOverlay viewerOpen={Boolean(selected)} /> : null}
+      {isFileDragging ? (
+        <StanzaFileDropOverlay viewerOpen={Boolean(selected)} />
+      ) : null}
       {viewerShellPending && !selected ? (
         <Box
           sx={{
@@ -2794,7 +3213,12 @@ export default function StanzaWorkspace() {
       ) : null}
       {showLandingHero && (
         <StanzaLandingHero
-          alerts={<>{driveDeepLinkAlerts}{stagedUploadPanels}</>}
+          alerts={
+            <>
+              {driveDeepLinkAlerts}
+              {stagedUploadPanels}
+            </>
+          }
           ytPaste={ytPaste}
           onYtPasteChange={setYtPaste}
           canLoadYoutube={canResolveYoutubePaste(ytPaste)}
@@ -2804,48 +3228,67 @@ export default function StanzaWorkspace() {
           libraryCount={songs?.length ?? 0}
           selectedId={selectedId}
           onNavigateToSong={navigateToSong}
-          onOpenLibraryMenu={(anchor, songId) => setLibraryMenu({ anchor, songId })}
+          onOpenLibraryMenu={(anchor, songId) =>
+            setLibraryMenu({ anchor, songId })
+          }
         />
       )}
       {selected && (
         <StanzaViewerErrorBoundary>
-        <StanzaViewerLayout
-          alerts={<>{driveDeepLinkAlerts}{stagedUploadPanels}</>}
-          header={
-          <StanzaViewerHeaderBar
-            song={selected}
-            practiceSource={practiceSource}
-            hasDualPracticeSources={hasDualPracticeSources}
-            playbackRate={playback.playbackRate}
-            transposeSemitones={transposeDraftSemitones}
-            durationSec={playback.duration > 0 ? playback.duration : undefined}
-            primaryGain={playbackPrimaryGain}
-            stems={playbackStems}
-            onCommitTitle={(t) => void commitSongTitle(t)}
-            onBack={goHome}
-            onChangePracticeSource={(source) => void setPracticeSource(source)}
-            onRemoveUpload={() => void removeUploadedPracticeAudio()}
-          />
-          }
-          footer={
-          <StanzaLibraryFooterPanel
-            ytPaste={ytPaste}
-            onYtPasteChange={setYtPaste}
-            canAddYoutube={canResolveYoutubePaste(ytPaste)}
-            onAddYoutube={() => void addYoutubeSong()}
-            onUploadFile={(f) => stageSongFiles([f])}
-            librarySongs={sortedLibrarySongs}
-            libraryCount={songs?.length ?? 0}
-            selectedId={selectedId}
-            onNavigateToSong={navigateToSong}
-            onOpenLibraryMenu={(anchor, songId) => setLibraryMenu({ anchor, songId })}
-          />
-          }
-        >
-              <Box ref={viewerMainColumnRef} className="stanza-viewer-main-column">
+          <StanzaViewerLayout
+            alerts={
+              <>
+                {driveDeepLinkAlerts}
+                {stagedUploadPanels}
+              </>
+            }
+            header={
+              <StanzaViewerHeaderBar
+                song={selected}
+                practiceSource={practiceSource}
+                hasDualPracticeSources={hasDualPracticeSources}
+                playbackRate={playback.playbackRate}
+                transposeSemitones={transposeDraftSemitones}
+                durationSec={
+                  playback.duration > 0 ? playback.duration : undefined
+                }
+                primaryGain={playbackPrimaryGain}
+                stems={playbackStems}
+                onCommitTitle={(t) => void commitSongTitle(t)}
+                onBack={goHome}
+                onChangePracticeSource={(source) =>
+                  void setPracticeSource(source)
+                }
+                onRemoveUpload={() => void removeUploadedPracticeAudio()}
+              />
+            }
+            footer={
+              <StanzaLibraryFooterPanel
+                ytPaste={ytPaste}
+                onYtPasteChange={setYtPaste}
+                canAddYoutube={canResolveYoutubePaste(ytPaste)}
+                onAddYoutube={() => void addYoutubeSong()}
+                onUploadFile={(f) => stageSongFiles([f])}
+                librarySongs={sortedLibrarySongs}
+                libraryCount={songs?.length ?? 0}
+                selectedId={selectedId}
+                onNavigateToSong={navigateToSong}
+                onOpenLibraryMenu={(anchor, songId) =>
+                  setLibraryMenu({ anchor, songId })
+                }
+              />
+            }
+          >
+            <Box
+              ref={viewerMainColumnRef}
+              className="stanza-viewer-main-column"
+            >
               <Box className="stanza-viewer-media-stack">
-                  <Box className="stanza-video-column">
-                    {isYoutube && selected.ytId && youtubePlayerErrorCode != null && practiceSource === 'youtube' && (
+                <Box className="stanza-video-column">
+                  {isYoutube &&
+                    selected.ytId &&
+                    youtubePlayerErrorCode != null &&
+                    practiceSource === 'youtube' && (
                       <Alert severity="warning" sx={{ mb: 1.5 }}>
                         <Typography variant="body2" sx={{ mb: 0.75 }}>
                           {describeYoutubePlayerError(youtubePlayerErrorCode)}
@@ -2861,81 +3304,83 @@ export default function StanzaWorkspace() {
                         </Link>
                       </Alert>
                     )}
-                    {showYoutubePlayer && selected.ytId && (
-                      <StanzaYouTubePlayer
-                        videoId={selected.ytId}
-                        onPlayerError={setYoutubePlayerErrorCode}
-                        onEnded={usesYoutubeTransport ? handleLoopAtMediaEnd : undefined}
-                        onControllerReady={(c) => {
-                          ytControllerRef.current = c;
-                          if (!c) return;
-                          applyStanzaYoutubeControllerMix(c, {
-                            muted: primaryPlaybackMuted(selected),
-                            linearGain: playbackPrimaryGain,
-                          });
-                          const p = pendingYoutubeBootstrapRef.current;
-                          if (p && p.songId === selected.id) {
-                            if (p.seekSec != null) c.seekTo(p.seekSec);
-                            if (p.rate != null) c.setPlaybackRate(p.rate);
-                            pendingYoutubeBootstrapRef.current = null;
-                            if (p.seekSec != null || p.rate != null) {
-                              setPlayback((prev) => ({
-                                ...prev,
-                                currentTime: p.seekSec ?? prev.currentTime,
-                                playbackRate: p.rate ?? prev.playbackRate,
-                              }));
-                            }
+                  {showYoutubePlayer && selected.ytId && (
+                    <StanzaYouTubePlayer
+                      videoId={selected.ytId}
+                      onPlayerError={setYoutubePlayerErrorCode}
+                      onEnded={
+                        usesYoutubeTransport ? handleLoopAtMediaEnd : undefined
+                      }
+                      onControllerReady={(c) => {
+                        ytControllerRef.current = c;
+                        if (!c) return;
+                        applyStanzaYoutubeControllerMix(c, {
+                          muted: primaryPlaybackMuted(selected),
+                          linearGain: playbackPrimaryGain,
+                        });
+                        const p = pendingYoutubeBootstrapRef.current;
+                        if (p && p.songId === selected.id) {
+                          if (p.seekSec != null) c.seekTo(p.seekSec);
+                          if (p.rate != null) c.setPlaybackRate(p.rate);
+                          pendingYoutubeBootstrapRef.current = null;
+                          if (p.seekSec != null || p.rate != null) {
+                            setPlayback((prev) => ({
+                              ...prev,
+                              currentTime: p.seekSec ?? prev.currentTime,
+                              playbackRate: p.rate ?? prev.playbackRate,
+                            }));
                           }
-                        }}
-                        onStateChange={(s) => {
-                          if (!usesYoutubeTransport) return;
-                          labsPlaybackSafeCall('YouTube onStateChange', () => {
-                            setPlayback((p) => mergeStanzaPlaybackSnapshot(p, s));
-                            if (!s.isPlaying) {
-                              pauseStemAudios();
-                            } else if ((selected.stems?.length ?? 0) > 0) {
-                              scheduleAlignStemAudiosToMain();
-                            }
-                          });
-                        }}
-                      />
-                    )}
-                    {showLocalPlayer && localUrl && (
-                      <StanzaLocalMainMedia
-                        songId={selected.id}
-                        remountKey={mainMediaRemountKey}
-                        localUrl={localUrl}
-                        isLocalVideo={isLocalVideo}
-                        videoRef={localVideoRef}
-                        audioRef={localAudioRef}
-                        knownHorizonSecRef={knownHorizonSecRef}
-                        setPlayback={setPlayback}
-                        onRequestPlay={playWhenAccompanimentReady}
-                        onRequestPause={pauseUnified}
-                        onMainPlay={() => {
-                          snapStemsToMainAndPlay();
-                          scheduleAlignStemAudiosToMain();
-                          syncTransposeMirrorFromMain();
-                        }}
-                        onMainPause={() => {
-                          transposeMirrorRef.current?.stop();
-                          transposeStemBusRef.current?.stop();
-                          pauseStemAudios();
-                        }}
-                        onMainEnded={() => {
-                          transposeMirrorRef.current?.stop();
-                          transposeStemBusRef.current?.stop();
-                          handleLocalMediaEnded();
-                        }}
-                      />
-                    )}
-                    <StanzaHiddenStemAudios
-                      stems={selected.stems ?? STANZA_EMPTY_STEMS}
-                      stemUrlById={stemUrlById}
-                      stemAudioRefs={stemAudioRefs}
+                        }
+                      }}
+                      onStateChange={(s) => {
+                        if (!usesYoutubeTransport) return;
+                        labsPlaybackSafeCall('YouTube onStateChange', () => {
+                          setPlayback((p) => mergeStanzaPlaybackSnapshot(p, s));
+                          if (!s.isPlaying) {
+                            pauseStemAudios();
+                          } else if ((selected.stems?.length ?? 0) > 0) {
+                            scheduleAlignStemAudiosToMain();
+                          }
+                        });
+                      }}
                     />
-                  </Box>
+                  )}
+                  {showLocalPlayer && localUrl && (
+                    <StanzaLocalMainMedia
+                      songId={selected.id}
+                      remountKey={mainMediaRemountKey}
+                      localUrl={localUrl}
+                      isLocalVideo={isLocalVideo}
+                      videoRef={localVideoRef}
+                      audioRef={localAudioRef}
+                      knownHorizonSecRef={knownHorizonSecRef}
+                      setPlayback={setPlayback}
+                      onRequestPlay={playWhenAccompanimentReady}
+                      onRequestPause={pauseUnified}
+                      onMainPlay={() => {
+                        snapStemsToMainAndPlay();
+                        scheduleAlignStemAudiosToMain();
+                        syncTransposeMirrorFromMain();
+                      }}
+                      onMainPause={() => {
+                        transposeMirrorRef.current?.stop();
+                        transposeStemBusRef.current?.stop();
+                        pauseStemAudios();
+                      }}
+                      onMainEnded={() => {
+                        transposeMirrorRef.current?.stop();
+                        transposeStemBusRef.current?.stop();
+                        handleLocalMediaEnded();
+                      }}
+                    />
+                  )}
+                  <StanzaHiddenStemAudios
+                    stems={selected.stems ?? STANZA_EMPTY_STEMS}
+                    stemUrlById={stemUrlById}
+                    stemAudioRefs={stemAudioRefs}
+                  />
                 </Box>
+              </Box>
 
               <Box className="stanza-viewer-timeline-slot">
                 {markerEditNotice ? (
@@ -2958,7 +3403,10 @@ export default function StanzaWorkspace() {
                         isPlaying={playback.isPlaying}
                         getMediaTime={getTime}
                         envelope={beatLaneEnvelope}
-                        showPhaseMeter={practiceSource === 'local' && Boolean(selected.localAudioBlob)}
+                        showPhaseMeter={
+                          practiceSource === 'local' &&
+                          Boolean(selected.localAudioBlob)
+                        }
                         onPreviewAnchor={previewBeatLaneAnchor}
                         onCommitAnchor={commitBeatLaneAnchor}
                       />
@@ -2968,7 +3416,7 @@ export default function StanzaWorkspace() {
                   currentTime={playback.currentTime}
                   transportTime={resolveStanzaTimelineTransport(
                     playback.currentTime,
-                    seekDisplayPendingRef.current,
+                    seekDisplayPendingRef.current
                   )}
                   markers={selected.markers ?? []}
                   selectedSegmentIndices={selectedSegmentIndices}
@@ -2992,57 +3440,72 @@ export default function StanzaWorkspace() {
                       : undefined
                   }
                   onJoinSections={joinSelectedContiguousSections}
-                  joinSectionsEnabled={areContiguousSegmentIndices(selectedSegmentIndices)}
+                  joinSectionsEnabled={areContiguousSegmentIndices(
+                    selectedSegmentIndices
+                  )}
                   onClearSegmentSelection={clearSegmentSelection}
                   playbackRate={playback.playbackRate}
                   onPlaybackRateChange={applyAndPersistPlaybackRate}
                   selectionTimeSpan={
                     selectedSegmentIndices.length > 0
-                      ? (effectiveSelectionSpan ?? segmentSelectionLoopHull ?? undefined)
+                      ? (effectiveSelectionSpan ??
+                        segmentSelectionLoopHull ??
+                        undefined)
                       : undefined
                   }
                   selectionSpanBeatDeltaSec={selectionSpanBeatDeltaSec}
                   metronomeBySegmentId={selected.metronomeBySegmentId}
                   metronomeSongCalibration={selected.metronomeSongCalibration}
-                  onSnapSectionBoundariesToBeat={snapHoveredSectionBoundariesToBeat}
+                  onSnapSectionBoundariesToBeat={
+                    snapHoveredSectionBoundariesToBeat
+                  }
                   skippedBySegmentId={selected.skippedBySegmentId}
                   onSegmentSkippedChange={setSegmentSkipped}
                   onSelectionSpanNudge={nudgeSectionSelectionExtend}
                   onSelectionMusicalPad={applyMusicalSelectionPad}
                   onResetSelectionSpan={resetSectionSelectionExtend}
                   onCommitSelectionToBoundaries={
-                    selectionCommitControl ? commitSelectionSpanToSectionBoundaries : undefined
+                    selectionCommitControl
+                      ? commitSelectionSpanToSectionBoundaries
+                      : undefined
                   }
-                  commitSelectionToBoundariesDisabled={selectionCommitControl?.disabled ?? false}
-                  commitSelectionToBoundariesTitle={selectionCommitControl?.title}
+                  commitSelectionToBoundariesDisabled={
+                    selectionCommitControl?.disabled ?? false
+                  }
+                  commitSelectionToBoundariesTitle={
+                    selectionCommitControl?.title
+                  }
                   selectionExtendActive={
-                    sectionSelectionExtend.startDelta !== 0 || sectionSelectionExtend.endDelta !== 0
+                    sectionSelectionExtend.startDelta !== 0 ||
+                    sectionSelectionExtend.endDelta !== 0
                   }
                 />
               </Box>
-              </Box>
+            </Box>
 
-              <Paper
-                className="stanza-panel stanza-practice-rail stanza-practice-rail--dense stanza-viewer-rail-slot"
-                elevation={0}
+            <Paper
+              className="stanza-panel stanza-practice-rail stanza-practice-rail--dense stanza-viewer-rail-slot"
+              elevation={0}
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                minHeight: 0,
+                overflow: 'hidden',
+                p: { xs: 1, md: 1.25 },
+              }}
+            >
+              <Box
                 sx={{
-                  display: 'flex',
-                  flexDirection: 'column',
                   minHeight: 0,
-                  overflow: 'hidden',
-                  p: { xs: 1, md: 1.25 },
+                  flex: '1 1 auto',
+                  overflowY: 'auto',
+                  overflowX: 'hidden',
                 }}
               >
-                <Box
-                  sx={{
-                    minHeight: 0,
-                    flex: '1 1 auto',
-                    overflowY: 'auto',
-                    overflowX: 'hidden',
-                  }}
-                >
                 <Stack className="stanza-rail-stack" spacing={0}>
-                  {isYoutube && practiceSource === 'youtube' && hasDualPracticeSources ? (
+                  {isYoutube &&
+                  practiceSource === 'youtube' &&
+                  hasDualPracticeSources ? (
                     <StanzaYoutubeLocalFeaturesNotice
                       hasUploadedFile
                       onSwitchToUploaded={() => void setPracticeSource('local')}
@@ -3055,7 +3518,10 @@ export default function StanzaWorkspace() {
                         if (!selected.metronomeEnabled) {
                           primeStanzaMetronomeAudio();
                         }
-                        void persistSong({ id: selected.id, metronomeEnabled: !selected.metronomeEnabled });
+                        void persistSong({
+                          id: selected.id,
+                          metronomeEnabled: !selected.metronomeEnabled,
+                        });
                       }}
                       bpm={metronomeSyncSource.bpm}
                       anchorMediaTime={metronomeSyncSource.anchor}
@@ -3072,7 +3538,9 @@ export default function StanzaWorkspace() {
                         timingScope={selected.metronomeTimingScope ?? 'song'}
                         songDurationSec={playback.duration}
                         songCalibration={selected.metronomeSongCalibration}
-                        segmentCalibration={selected.metronomeBySegmentId?.[railCalibSeg.id]}
+                        segmentCalibration={
+                          selected.metronomeBySegmentId?.[railCalibSeg.id]
+                        }
                         canAnalyze={stanzaCanAnalyze}
                         analyzeDisabledReason={stanzaAnalysisDisabledReason}
                         localAudioBlob={selected.localAudioBlob}
@@ -3083,39 +3551,74 @@ export default function StanzaWorkspace() {
                         getMediaTime={getTime}
                         beatAnalysisCacheKey={stanzaBeatAnalysisCacheKey}
                         analysisCache={selected.analysisCache}
-                        onPersistAnalysisCache={(cache) => void persistSong({ id: selected.id, analysisCache: cache })}
-                        onAnalysisModalOpenChange={handleBeatAnalysisModalOpenChange}
-                        onTapMetronomePreviewChange={handleTapMetronomePreviewChange}
-                        onTapMetronomeTapActiveChange={handleTapMetronomeTapActiveChange}
+                        onPersistAnalysisCache={(cache) =>
+                          void persistSong({
+                            id: selected.id,
+                            analysisCache: cache,
+                          })
+                        }
+                        onAnalysisModalOpenChange={
+                          handleBeatAnalysisModalOpenChange
+                        }
+                        onTapMetronomePreviewChange={
+                          handleTapMetronomePreviewChange
+                        }
+                        onTapMetronomeTapActiveChange={
+                          handleTapMetronomeTapActiveChange
+                        }
                         onRequestPlay={playWhenAccompanimentReady}
                         onRequestPause={pauseUnified}
                         onRequestSeek={(t) => {
                           void userSeekUnified(t, { flushPlaybackState: true });
                         }}
                         onLiveTimingChange={handleRailLiveTiming}
-                        onPersistSongCalibration={(cal, opts) => void saveSongMetronome(cal, opts)}
-                        onPersistSegmentCalibration={(cal, opts) => void saveSegmentMetronome(railCalibSeg.id, cal, opts)}
+                        onPersistSongCalibration={(cal, opts) =>
+                          void saveSongMetronome(cal, opts)
+                        }
+                        onPersistSegmentCalibration={(cal, opts) =>
+                          void saveSegmentMetronome(railCalibSeg.id, cal, opts)
+                        }
                         onClearSegmentCalibration={clearRailSegmentMetronome}
                         onSnapSectionBoundariesToBeat={
-                          railCalibSegIdx != null ? () => snapHoveredSectionBoundariesToBeat(railCalibSegIdx) : undefined
+                          railCalibSegIdx != null
+                            ? () =>
+                                snapHoveredSectionBoundariesToBeat(
+                                  railCalibSegIdx
+                                )
+                            : undefined
                         }
                         onPrimeMetronomeAudio={primeStanzaMetronomeAudio}
                         scopeHeader={
                           <StanzaScopeInheritanceControl
-                            timingScope={selected.metronomeTimingScope ?? 'song'}
-                            onTimingScopeChange={(scope) =>
-                              void persistSong({ id: selected.id, metronomeTimingScope: scope })
+                            timingScope={
+                              selected.metronomeTimingScope ?? 'song'
                             }
-                            sectionDisplayName={railCalibSeg.label || `Section ${railCalibSeg.index + 1}`}
-                            sectionToggleLabel={railCalibSeg.label || `Section ${railCalibSeg.index + 1}`}
-                            segmentCalibration={selected.metronomeBySegmentId?.[railCalibSeg.id]}
+                            onTimingScopeChange={(scope) =>
+                              void persistSong({
+                                id: selected.id,
+                                metronomeTimingScope: scope,
+                              })
+                            }
+                            sectionDisplayName={
+                              railCalibSeg.label ||
+                              `Section ${railCalibSeg.index + 1}`
+                            }
+                            sectionToggleLabel={
+                              railCalibSeg.label ||
+                              `Section ${railCalibSeg.index + 1}`
+                            }
+                            segmentCalibration={
+                              selected.metronomeBySegmentId?.[railCalibSeg.id]
+                            }
                             songCalibration={selected.metronomeSongCalibration}
                             liveRailBpm={
                               railLiveTiming?.segmentId === railCalibSeg.id
                                 ? railLiveTiming.bpm
                                 : undefined
                             }
-                            sectionHasCustomDrumPattern={railSectionHasCustomDrums}
+                            sectionHasCustomDrumPattern={
+                              railSectionHasCustomDrums
+                            }
                           />
                         }
                         grooveFooter={
@@ -3132,7 +3635,10 @@ export default function StanzaWorkspace() {
                                       if (enabled) {
                                         primeStanzaMetronomeAudio();
                                       }
-                                      void persistSong({ id: selected.id, drumsEnabled: enabled });
+                                      void persistSong({
+                                        id: selected.id,
+                                        drumsEnabled: enabled,
+                                      });
                                     }}
                                     sx={{ p: 0.25 }}
                                   />
@@ -3145,18 +3651,25 @@ export default function StanzaWorkspace() {
                                 <DrumAccompaniment
                                   {...STANZA_DRUM_PANEL_UX}
                                   bpm={drumsBpm}
-                                  timeSignature={STANZA_DRUMS_DEFAULT_TIME_SIGNATURE}
+                                  timeSignature={
+                                    STANZA_DRUMS_DEFAULT_TIME_SIGNATURE
+                                  }
                                   isPlaying={drumsActuallyPlaying}
                                   currentBeatTime={drumsCurrentBeatTime}
                                   currentBeat={drumsCurrentBeat}
-                                  metronomeEnabled={Boolean(selected.metronomeEnabled)}
+                                  metronomeEnabled={Boolean(
+                                    selected.metronomeEnabled
+                                  )}
                                   volume={Math.round(drumsUserGain * 100)}
                                   notationValue={
                                     drumsActuallyPlaying
                                       ? drumsPlaybackPattern
-                                      : drumPatternDraft ?? STANZA_DRUMS_DEFAULT_PATTERN
+                                      : (drumPatternDraft ??
+                                        STANZA_DRUMS_DEFAULT_PATTERN)
                                   }
-                                  onNotationValueChange={schedulePersistDrumPattern}
+                                  onNotationValueChange={
+                                    schedulePersistDrumPattern
+                                  }
                                   notationWidth={STANZA_DRUMS_NOTATION_WIDTH}
                                   notationHeight={STANZA_DRUMS_NOTATION_HEIGHT}
                                   notationStyle={STANZA_DRUMS_NOTATION_STYLE}
@@ -3165,17 +3678,20 @@ export default function StanzaWorkspace() {
                                     practiceTimingScope === 'section'
                                       ? 'stanza-rail-groove-drums__pattern-shell'
                                       : '',
-                                    practiceTimingScope === 'section' && drumInheritanceMode === 'inherit'
+                                    practiceTimingScope === 'section' &&
+                                    drumInheritanceMode === 'inherit'
                                       ? 'stanza-rail-groove-drums__pattern-shell--inherit'
                                       : '',
-                                    practiceTimingScope === 'section' && drumInheritanceMode === 'custom'
+                                    practiceTimingScope === 'section' &&
+                                    drumInheritanceMode === 'custom'
                                       ? 'stanza-rail-groove-drums__pattern-shell--custom'
                                       : '',
                                   ]
                                     .filter(Boolean)
                                     .join(' ')}
                                   notationToolbarLeading={
-                                    practiceTimingScope === 'section' && drumInheritanceMode === 'inherit' ? (
+                                    practiceTimingScope === 'section' &&
+                                    drumInheritanceMode === 'inherit' ? (
                                       <StanzaRailInheritanceHint
                                         mode="inherit"
                                         inheritLabel="From whole song"
@@ -3184,10 +3700,13 @@ export default function StanzaWorkspace() {
                                     ) : undefined
                                   }
                                   notationToolbarExtra={
-                                    practiceTimingScope === 'section' && drumInheritanceMode === 'custom' ? (
+                                    practiceTimingScope === 'section' &&
+                                    drumInheritanceMode === 'custom' ? (
                                       <StanzaRailInheritanceHint
                                         mode="custom"
-                                        onResetToParent={clearRailSegmentDrumPattern}
+                                        onResetToParent={
+                                          clearRailSegmentDrumPattern
+                                        }
                                         resetLabel="Use song pattern"
                                         showCustomStatus={false}
                                       />
@@ -3204,23 +3723,38 @@ export default function StanzaWorkspace() {
                   </Box>
 
                   {isYoutube && practiceSource === 'youtube' ? (
-                    hasDualPracticeSources ? null : <StanzaYoutubeLocalFeaturesNotice />
+                    hasDualPracticeSources ? null : (
+                      <StanzaYoutubeLocalFeaturesNotice />
+                    )
                   ) : (
                     <StanzaPracticePitchSection
                       selected={selected}
                       stanzaCanAnalyze={stanzaCanAnalyze}
-                      stanzaAnalysisDisabledReason={stanzaAnalysisDisabledReason ?? null}
+                      stanzaAnalysisDisabledReason={
+                        stanzaAnalysisDisabledReason ?? null
+                      }
                       keyDetectBusy={keyDetection.keyDetectBusy}
                       keyDetectError={keyDetection.keyDetectError}
-                      onDismissKeyDetectError={() => keyDetection.setKeyDetectError(null)}
-                      onDetectOriginalKey={() => keyDetection.runDetectOriginalKey()}
-                      onOriginalKeyChange={(key) => void persistSong({ id: selected.id, localOriginalKey: key })}
+                      onDismissKeyDetectError={() =>
+                        keyDetection.setKeyDetectError(null)
+                      }
+                      onDetectOriginalKey={() =>
+                        keyDetection.runDetectOriginalKey()
+                      }
+                      onOriginalKeyChange={(key) =>
+                        void persistSong({
+                          id: selected.id,
+                          localOriginalKey: key,
+                        })
+                      }
                       transposeDraftSemitones={transposeDraftSemitones}
                       transposeInputStr={transposeInputStr}
                       transposeStepperEditing={transposeStepperEditing}
                       transposeDecodeBusy={transposeDecodeBusy}
                       transposeDecodeError={transposeDecodeError}
-                      onDismissTransposeDecodeError={() => setTransposeDecodeError(null)}
+                      onDismissTransposeDecodeError={() =>
+                        setTransposeDecodeError(null)
+                      }
                       onTransposeInputChange={(raw) => {
                         if (!/^-?\d*$/.test(raw)) return;
                         setTransposeInputStr(raw);
@@ -3229,7 +3763,9 @@ export default function StanzaWorkspace() {
                         if (!Number.isFinite(n)) return;
                         schedulePersistTransposeSemitones(n);
                       }}
-                      onTransposeInputFocus={() => setTransposeStepperEditing(true)}
+                      onTransposeInputFocus={() =>
+                        setTransposeStepperEditing(true)
+                      }
                       onTransposeInputBlur={() => {
                         setTransposeStepperEditing(false);
                         const n = Number.parseInt(transposeInputStr, 10);
@@ -3241,13 +3777,21 @@ export default function StanzaWorkspace() {
                       }}
                       onTransposeInputKeyDown={(key) => {
                         if (key === 'ArrowUp') {
-                          schedulePersistTransposeSemitones(transposeDraftRef.current + 1);
+                          schedulePersistTransposeSemitones(
+                            transposeDraftRef.current + 1
+                          );
                         }
                         if (key === 'ArrowDown') {
-                          schedulePersistTransposeSemitones(transposeDraftRef.current - 1);
+                          schedulePersistTransposeSemitones(
+                            transposeDraftRef.current - 1
+                          );
                         }
                       }}
-                      onTransposeBump={(delta) => schedulePersistTransposeSemitones(transposeDraftRef.current + delta)}
+                      onTransposeBump={(delta) =>
+                        schedulePersistTransposeSemitones(
+                          transposeDraftRef.current + delta
+                        )
+                      }
                       onResetTranspose={() => {
                         if (transposePersistTimerRef.current != null) {
                           window.clearTimeout(transposePersistTimerRef.current);
@@ -3255,7 +3799,10 @@ export default function StanzaWorkspace() {
                         }
                         setTransposeDraftSemitones(0);
                         setTransposeInputStr('0');
-                        void persistSong({ id: selected.id, localTransposeSemitones: undefined });
+                        void persistSong({
+                          id: selected.id,
+                          localTransposeSemitones: undefined,
+                        });
                       }}
                       showPlaybackKeyChip={showPlaybackKeyChip}
                       playbackKeyChipLabel={playbackKeyChipLabel}
@@ -3264,21 +3811,33 @@ export default function StanzaWorkspace() {
                   )}
                   <StanzaPracticeMixSection
                     selected={selected}
-                    primaryTrackKind={practiceSource === 'youtube' ? 'video' : 'file'}
+                    primaryTrackKind={
+                      practiceSource === 'youtube' ? 'video' : 'file'
+                    }
                     metronomeUserMuted={metronomeUserMuted}
                     metronomeUserGain={metronomeUserGain}
                     mixMetronomeGainDraft={mixMetronomeGainDraft}
-                    onMetronomeMutedChange={(muted) => void persistSong({ id: selected.id, metronomeMuted: muted })}
+                    onMetronomeMutedChange={(muted) =>
+                      void persistSong({
+                        id: selected.id,
+                        metronomeMuted: muted,
+                      })
+                    }
                     onMetronomeGainDraftChange={setMixMetronomeGainDraft}
                     onMetronomeGainCommit={async (gain) => {
-                      await persistSong({ id: selected.id, metronomeGain: gain });
+                      await persistSong({
+                        id: selected.id,
+                        metronomeGain: gain,
+                      });
                       setMixMetronomeGainDraft(null);
                     }}
                     drumsEnabled={Boolean(selected.drumsEnabled)}
                     drumsUserMuted={drumsUserMuted}
                     drumsUserGain={drumsUserGain}
                     mixDrumsGainDraft={mixDrumsGainDraft}
-                    onDrumsMutedChange={(muted) => void persistSong({ id: selected.id, drumsMuted: muted })}
+                    onDrumsMutedChange={(muted) =>
+                      void persistSong({ id: selected.id, drumsMuted: muted })
+                    }
                     onDrumsGainDraftChange={setMixDrumsGainDraft}
                     onDrumsGainCommit={async (gain) => {
                       await persistSong({ id: selected.id, drumsGain: gain });
@@ -3290,16 +3849,23 @@ export default function StanzaWorkspace() {
                       await persistSong({ id: selected.id, primaryGain: gain });
                       setMixPrimaryGainDraft(null);
                     }}
-                    onPrimaryMutedChange={(muted) => void persistSong({ id: selected.id, primaryMuted: muted })}
+                    onPrimaryMutedChange={(muted) =>
+                      void persistSong({ id: selected.id, primaryMuted: muted })
+                    }
                     stems={selected.stems ?? STANZA_EMPTY_STEMS}
                     mixStemGainDraftById={mixStemGainDraftById}
                     onStemGainDraftChange={(stemId, gain) =>
-                      setMixStemGainDraftById((prev) => ({ ...prev, [stemId]: gain }))
+                      setMixStemGainDraftById((prev) => ({
+                        ...prev,
+                        [stemId]: gain,
+                      }))
                     }
                     onStemGainCommit={async (stemId, gain) => {
                       await persistSong({
                         id: selected.id,
-                        stems: (selected.stems ?? []).map((s) => (s.id === stemId ? { ...s, gain } : s)),
+                        stems: (selected.stems ?? []).map((s) =>
+                          s.id === stemId ? { ...s, gain } : s
+                        ),
                       });
                       setMixStemGainDraftById((prev) => {
                         const next = { ...prev };
@@ -3310,13 +3876,17 @@ export default function StanzaWorkspace() {
                     onStemMutedChange={(stemId, muted) =>
                       void persistSong({
                         id: selected.id,
-                        stems: (selected.stems ?? []).map((s) => (s.id === stemId ? { ...s, muted } : s)),
+                        stems: (selected.stems ?? []).map((s) =>
+                          s.id === stemId ? { ...s, muted } : s
+                        ),
                       })
                     }
                     onRemoveStem={(stemId) =>
                       void persistSong({
                         id: selected.id,
-                        stems: (selected.stems ?? []).filter((s) => s.id !== stemId),
+                        stems: (selected.stems ?? []).filter(
+                          (s) => s.id !== stemId
+                        ),
                       })
                     }
                     stemInlineEdit={stemInlineEdit}
@@ -3326,29 +3896,34 @@ export default function StanzaWorkspace() {
                     stemReorderOverId={stemReorderOverId}
                     onStemReorderDragIdChange={setStemReorderDragId}
                     onStemReorderOverIdChange={setStemReorderOverId}
-                    onStemDragLeave={(stemId) => setStemReorderOverId((id) => (id === stemId ? null : id))}
+                    onStemDragLeave={(stemId) =>
+                      setStemReorderOverId((id) => (id === stemId ? null : id))
+                    }
                     onReorderStems={reorderStemsPersist}
                     stemFileInputRef={stemFileInputRef}
                     onAddStemFromFile={(f) => stageStemFiles([f])}
                   />
                 </Stack>
-                </Box>
-              </Paper>
-          {selected.localAudioBlob && practiceSource === 'local' ? (
-            <StanzaSuggestSectionsDialog
-              open={suggestSectionsOpen}
-              onClose={() => setSuggestSectionsOpen(false)}
-              localAudioBlob={selected.localAudioBlob}
-              localSongTitle={selected.title}
-              mediaUrl={localUrl ?? ''}
-              isLocalVideo={isLocalVideo}
-              songDurationSec={playback.duration}
-              bpm={selected.metronomeSongCalibration?.bpm ?? selected.analysisCache?.beat.bpm}
-              existingMarkerCount={selected.markers?.length ?? 0}
-              onApplyMarkers={applySuggestedSectionMarkers}
-            />
-          ) : null}
-        </StanzaViewerLayout>
+              </Box>
+            </Paper>
+            {selected.localAudioBlob && practiceSource === 'local' ? (
+              <StanzaSuggestSectionsDialog
+                open={suggestSectionsOpen}
+                onClose={() => setSuggestSectionsOpen(false)}
+                localAudioBlob={selected.localAudioBlob}
+                localSongTitle={selected.title}
+                mediaUrl={localUrl ?? ''}
+                isLocalVideo={isLocalVideo}
+                songDurationSec={playback.duration}
+                bpm={
+                  selected.metronomeSongCalibration?.bpm ??
+                  selected.analysisCache?.beat.bpm
+                }
+                existingMarkerCount={selected.markers?.length ?? 0}
+                onApplyMarkers={applySuggestedSectionMarkers}
+              />
+            ) : null}
+          </StanzaViewerLayout>
         </StanzaViewerErrorBoundary>
       )}
       <StanzaWorkspaceDialogs
@@ -3386,7 +3961,10 @@ export default function StanzaWorkspace() {
         onStemDropReplaceYoutube={() => {
           const p = stemDropConfirm;
           setStemDropConfirm(null);
-          if (p?.files[0]) void attachLocalPracticeAudio(p.songId, p.files[0], { replaceYoutube: true });
+          if (p?.files[0])
+            void attachLocalPracticeAudio(p.songId, p.files[0], {
+              replaceYoutube: true,
+            });
         }}
       />
       {confirmRemoveAudioDialog}
