@@ -138,6 +138,13 @@ hits `MEDIA_SLAVED_LOOK_AHEAD_SEC` (0.5 s of audio clock) ahead, from one refere
 Tests: `platform/hooks/mediaTimelineDrumTiming.test.ts`, `metronome/gridMetronomePlayback.test.ts`,
 `e2e/smoke/stanza-metronome-drums-grid.spec.ts` (stall and half-speed cases).
 
+### Transposed media (Stanza, Encore)
+
+`MediaTransposeMirror` plays a decoded track transposed beside a silent media element, at the
+element's speed and position. Never use `detune` for this: it changes speed too. See
+[`STANZA_PLAYBACK.md`](STANZA_PLAYBACK.md) § Transposed playback. Tests: `transposeFollow.test.ts`,
+`mediaTransposeMirror.test.ts`, `e2e/smoke/{stanza,encore}-transpose-tempo.spec.ts`.
+
 ### Screen wake lock (phone practice)
 
 Use `usePlaybackWakeLock(active)` while transport/metronome audio is running so the phone

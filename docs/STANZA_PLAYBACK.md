@@ -49,6 +49,29 @@ A forward jump and a hidden tab trust their reading. Measured with
 `e2e/smoke/stanza-metronome-drums-grid.spec.ts` on a busy Mac: a section wrap lands 33-108 ms late, a
 whole-song wrap 1-19 ms late. Before, each wrap played two downbeats, the first 50-200 ms early.
 
+## Transposed playback (local files)
+
+`AudioBufferSourceNode` cannot shift pitch without shifting speed: it plays at
+`playbackRate * 2^(detune / 1200)`. A transposed song therefore plays through a time-stretch
+worklet ([Signalsmith Stretch](https://www.npmjs.com/package/signalsmith-stretch), MIT, loaded on
+first use), which takes speed and pitch separately. The element stays the transport clock, silent.
+
+- `TransposeStretchFollower` (`src/shared/audio/transposeStretchFollower.ts`) reads the element every
+  20 ms and keeps the worklet on it. Speed changes, seeks, stalls and loop wraps need no restart.
+- `TransposeFollow` (`transposeFollow.ts`) holds the maths. It nudges the speed to close a small
+  error, moves past 30 ms, and goes silent past 150 ms or while the element is not moving. It uses
+  `MediaClockTiming`, so the music waits for the same proof of playback as the click.
+- The worklet plays decoded buffers, not live input. It reads ahead and cancels its own latency;
+  live input would put the music a block (50-120 ms) behind the click.
+- Export renders through the same library (`renderTransposedOffline.ts`).
+
+Measured for a minute at each of 1x, 0.75x and 0.5x with +/-2 and +/-5 semitones: at most 1.8 ms of
+drift a minute. Measure again after changing any of this:
+
+```bash
+LABS_TRANSPOSE_DRIFT_SEC=60 npx playwright test e2e/smoke/stanza-transpose-tempo.spec.ts --workers=1
+```
+
 ## Skipped sections
 
 - **Manual seeks** (`userSeekUnified`) may land inside skipped sections; honored until the playhead leaves that section.

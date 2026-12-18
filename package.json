@@ -176,6 +176,7 @@
     "react": "^19.2.9",
     "react-dom": "^19.2.9",
     "react-markdown": "^10.1.0",
+    "signalsmith-stretch": "^1.3.2",
     "syllable": "^5.0.1",
     "three": "^0.187.0",
     "three-bvh-csg": "^0.0.19",

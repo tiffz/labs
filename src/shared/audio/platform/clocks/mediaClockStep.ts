@@ -127,6 +127,11 @@ export type MediaClockObserveOptions = {
    * second: holding until the next tick would leave a second of silence.
    */
   trustFrozen?: boolean;
+  /**
+   * The caller knows the clock is not playing yet: the element says `seeking`, or playback only just
+   * started. Hold until it proves it runs, as after a jump back.
+   */
+  landed?: boolean;
 };
 
 export class MediaClockTiming {
@@ -145,11 +150,16 @@ export class MediaClockTiming {
   /** Classify `next` and move the reference when the queued hits no longer line up. */
   observe(
     next: MediaClockReading,
-    { trustFrozen = false }: MediaClockObserveOptions = {}
+    { trustFrozen = false, landed = false }: MediaClockObserveOptions = {}
   ): MediaClockUpdate {
     const previous = this.last;
     const ref = this.ref;
     this.last = next;
+    if (landed) {
+      this.landing = { at: next, from: next, waited: false };
+      this.ref = null;
+      return { kind: 'held' };
+    }
     if (!previous || (!ref && !this.landing)) {
       this.ref = next;
       return { kind: 'fresh' };

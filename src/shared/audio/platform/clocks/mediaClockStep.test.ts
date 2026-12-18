@@ -43,6 +43,16 @@ describe('MediaClockTiming', () => {
     expect(timing.observe(at(0.55, 0.55)).kind).toBe('steady');
   });
 
+  it('holds a first reading the caller says is not playing yet, until the clock runs', () => {
+    const timing = new MediaClockTiming();
+    expect(timing.observe(at(0, 2), { landed: true }).kind).toBe('held');
+    expect(timing.audioTimeAt(2)).toBeNaN();
+    // Frozen while it seeks: still no answer, where an unflagged start would be `fresh`.
+    expect(timing.observe(at(0.1, 2)).kind).toBe('held');
+    expect(timing.observe(at(0.2, 2.07)).kind).toBe('resumed');
+    expect(timing.audioTimeAt(2.17)).toBeCloseTo(0.3, 9);
+  });
+
   /** Feed a wrap's readings ([ms, media time]) and return the kind and time of each update. */
   const land = (trace: [number, number][], rate = 1) => {
     const timing = new MediaClockTiming();
