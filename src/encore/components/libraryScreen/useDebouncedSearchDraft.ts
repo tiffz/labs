@@ -24,15 +24,24 @@ export function useDebouncedSearchDraft(
   external: string,
   publish: (next: string) => void,
   delayMs: number = LIBRARY_SEARCH_DEBOUNCE_MS,
-): { draft: string; setDraft: (next: string) => void } {
+): { draft: string; setDraft: (next: string) => void; discardPending: () => void } {
   const [draft, setDraftState] = useState(external);
   const publishedRef = useRef(external);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const publishRef = useRef(publish);
   publishRef.current = publish;
 
+  /** Drop typing the parent has not heard yet. Call before the parent clears or replaces the search. */
+  const discardPending = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    setDraftState(publishedRef.current);
+  }, []);
+
   useEffect(() => {
     if (external !== publishedRef.current) {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = null;
       publishedRef.current = external;
       setDraftState(external);
     }
@@ -55,5 +64,5 @@ export function useDebouncedSearchDraft(
     [delayMs],
   );
 
-  return { draft, setDraft };
+  return { draft, setDraft, discardPending };
 }

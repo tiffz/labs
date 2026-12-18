@@ -945,7 +945,9 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
   });
 
   const repertoireListChrome = repertoireSongs.length > 0;
-  const repertoireTableMode = repertoireListChrome && viewMode === 'table';
+  // From the library, never from the search results: keyed to results, a search with no matches swapped
+  // the toolbar and rebuilt the search box mid-word, so focus and every later keystroke were lost.
+  const repertoireTableMode = songs.length > 0 && viewMode === 'table';
 
   const repertoireStatsCaption = useMemo(() => {
     if (!songsHydrated || songs.length === 0) return undefined;

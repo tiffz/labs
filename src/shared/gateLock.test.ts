@@ -1,0 +1,137 @@
+// @vitest-environment node
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+/** `scripts/with-gate-lock.mjs`: one heavy gate at a time across every checkout on a machine. */
+
+const root = resolve(__dirname, '../..');
+const WRAPPER = join(root, 'scripts/with-gate-lock.mjs');
+
+// macOS only: Linux CI has no `lockf`, and one job per machine. The wiring tests below run everywhere.
+describe.skipIf(!existsSync('/usr/bin/lockf'))('with-gate-lock', () => {
+  let dir: string;
+  let log: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'gate-lock-test-'));
+    log = join(dir, 'log');
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  function start(script: string) {
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      LABS_GATE_LOCK_FILE: join(dir, 'lock'),
+      LOG: log,
+    };
+    // This suite itself runs under the lock in presubmit.
+    delete env.LABS_GATE_LOCK_HELD;
+    delete env.CI;
+    const child = spawn(process.execPath, [WRAPPER, 'sh', '-c', script], {
+      env,
+    });
+    let stderr = '';
+    child.stderr.on('data', (d) => (stderr += d));
+    const done = new Promise<{ code: number | null; stderr: string }>((r) =>
+      child.on('close', (code) => r({ code, stderr }))
+    );
+    return { child, done, stderr: () => stderr };
+  }
+  const lines = () =>
+    existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
+  const waitForLine = (line: string) =>
+    expect.poll(lines, { timeout: 10_000 }).toContain(line);
+
+  it('makes a second gate wait for the first, and says who holds it', async () => {
+    const first = start(
+      'echo a-start >> "$LOG"; until [ -f "$LOG.go" ]; do sleep 0.05; done; echo a-end >> "$LOG"'
+    );
+    await waitForLine('a-start');
+    const second = start('echo b-start >> "$LOG"');
+    await expect
+      .poll(second.stderr, { timeout: 10_000 })
+      .toContain('waiting for');
+    writeFileSync(`${log}.go`, '');
+    await Promise.all([first.done, second.done]);
+    expect(lines()).toEqual(['a-start', 'a-end', 'b-start']);
+  }, 20_000);
+
+  it('runs a nested gate straight through instead of deadlocking', async () => {
+    const outer = start(
+      `"${process.execPath}" "${WRAPPER}" sh -c 'echo inner >> "$LOG"'`
+    );
+    expect((await outer.done).code).toBe(0);
+    expect(lines()).toEqual(['inner']);
+  }, 20_000);
+
+  it.each([0, 1, 75])(
+    'passes exit code %i through and runs once',
+    async (code) => {
+      expect((await start(`echo ran >> "$LOG"; exit ${code}`).done).code).toBe(
+        code
+      );
+      expect(lines()).toEqual(['ran']);
+    },
+    20_000
+  );
+
+  it('stops everything the gate started and frees the lock when terminated', async () => {
+    // The survivor would be a grandchild, as Vitest is under presubmit.
+    const first = start(`sh -c 'echo $$ >> "$LOG"; exec sleep 60'; true`);
+    await expect.poll(lines, { timeout: 10_000 }).toHaveLength(1);
+    const grandchild = Number(lines()[0]);
+    expect(() => process.kill(grandchild, 0)).not.toThrow();
+    first.child.kill('SIGTERM');
+    await first.done;
+    expect(() => process.kill(grandchild, 0)).toThrow();
+    expect((await start('echo b-start >> "$LOG"').done).code).toBe(0);
+  }, 20_000);
+});
+
+it('marks the command as covered even where there is no lock, so the pre-commit hook runs once', () => {
+  // CI and Linux take this path. Unmarked, the hook re-ran itself forever.
+  const env: NodeJS.ProcessEnv = { ...process.env, CI: '1' };
+  delete env.LABS_GATE_LOCK_HELD;
+  const out = execFileSync(
+    process.execPath,
+    [WRAPPER, 'sh', '-c', 'echo "held=$LABS_GATE_LOCK_HELD"'],
+    {
+      env,
+      encoding: 'utf8',
+    }
+  );
+  expect(out.trim()).toBe('held=1');
+});
+
+describe('heavy gates go through the lock', () => {
+  const { scripts } = JSON.parse(
+    readFileSync(join(root, 'package.json'), 'utf8')
+  ) as {
+    scripts: Record<string, string>;
+  };
+
+  it.each([
+    'presubmit',
+    'test:fast',
+    'test:e2e:smoke',
+    'typecheck:full',
+    'check:react-hooks-ratchet',
+  ])('npm run %s', (name) => {
+    expect(scripts[name]).toContain('node scripts/with-gate-lock.mjs ');
+  });
+
+  it('the pre-commit hook', () => {
+    expect(readFileSync(join(root, '.husky/pre-commit'), 'utf8')).toMatch(
+      /^\s*exec node scripts\/with-gate-lock\.mjs sh -e "\$0"$/m
+    );
+  });
+});
