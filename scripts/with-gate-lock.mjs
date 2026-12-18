@@ -207,9 +207,10 @@ async function acquireAndRun(command, args) {
           // `lockf` swallows SIGTERM, so a cancelled gate kept running. Signal the process inside it.
         ],
         process.env,
-        (child) => [
-          existsSync(marker) ? Number(readFileSync(marker, 'utf8')) : child.pid,
-        ]
+        (child) =>
+          existsSync(marker)
+            ? [Number(readFileSync(marker, 'utf8'))]
+            : processTree(child.pid)
       );
       // The command itself may exit 75, so the marker, not the code, says whether it ran.
       if (existsSync(marker) || code !== LOCK_BUSY) return code;
@@ -236,5 +237,8 @@ const [command, ...args] = argv;
 const direct =
   process.env[HELD] === '1' || process.env.CI || !existsSync(LOCKF);
 process.exit(
-  await (direct ? run(command, args) : acquireAndRun(command, args))
+  await (direct
+    ? // Marked here too: the pre-commit hook re-runs itself through this script until it sees the mark.
+      run(command, args, { ...process.env, [HELD]: '1' })
+    : acquireAndRun(command, args))
 );

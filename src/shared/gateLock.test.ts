@@ -1,6 +1,12 @@
 // @vitest-environment node
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -38,7 +44,7 @@ describe.skipIf(!existsSync('/usr/bin/lockf'))('with-gate-lock', () => {
     const done = new Promise<{ code: number | null; stderr: string }>((r) =>
       child.on('close', (code) => r({ code, stderr }))
     );
-    return { child, done };
+    return { child, done, stderr: () => stderr };
   }
   const lines = () =>
     existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
@@ -47,12 +53,15 @@ describe.skipIf(!existsSync('/usr/bin/lockf'))('with-gate-lock', () => {
 
   it('makes a second gate wait for the first, and says who holds it', async () => {
     const first = start(
-      'echo a-start >> "$LOG"; sleep 1; echo a-end >> "$LOG"'
+      'echo a-start >> "$LOG"; until [ -f "$LOG.go" ]; do sleep 0.05; done; echo a-end >> "$LOG"'
     );
     await waitForLine('a-start');
     const second = start('echo b-start >> "$LOG"');
-    expect((await second.done).stderr).toContain('waiting for');
-    await first.done;
+    await expect
+      .poll(second.stderr, { timeout: 10_000 })
+      .toContain('waiting for');
+    writeFileSync(`${log}.go`, '');
+    await Promise.all([first.done, second.done]);
     expect(lines()).toEqual(['a-start', 'a-end', 'b-start']);
   }, 20_000);
 
@@ -75,20 +84,32 @@ describe.skipIf(!existsSync('/usr/bin/lockf'))('with-gate-lock', () => {
     20_000
   );
 
-  it('stops the gate and frees the lock when it is terminated', async () => {
-    // The survivor is a grandchild, as Vitest is under presubmit.
-    const first = start(
-      'sh -c \'echo a-start >> "$LOG"; sleep 3; echo a-survived >> "$LOG"\'; true'
-    );
-    await waitForLine('a-start');
-    const killedAt = Date.now();
+  it('stops everything the gate started and frees the lock when terminated', async () => {
+    // The survivor would be a grandchild, as Vitest is under presubmit.
+    const first = start(`sh -c 'echo $$ >> "$LOG"; exec sleep 60'; true`);
+    await expect.poll(lines, { timeout: 10_000 }).toHaveLength(1);
+    const grandchild = Number(lines()[0]);
+    expect(() => process.kill(grandchild, 0)).not.toThrow();
     first.child.kill('SIGTERM');
-    expect((await first.done).code).not.toBe(0);
-    expect(Date.now() - killedAt).toBeLessThan(2_000);
-    expect((await start('echo b-start >> "$LOG"; sleep 3').done).code).toBe(0);
-    // `b` outlasts what was left of `a`, so a survivor would have written its line by now.
-    expect(lines()).toEqual(['a-start', 'b-start']);
+    await first.done;
+    expect(() => process.kill(grandchild, 0)).toThrow();
+    expect((await start('echo b-start >> "$LOG"').done).code).toBe(0);
   }, 20_000);
+});
+
+it('marks the command as covered even where there is no lock, so the pre-commit hook runs once', () => {
+  // CI and Linux take this path. Unmarked, the hook re-ran itself forever.
+  const env: NodeJS.ProcessEnv = { ...process.env, CI: '1' };
+  delete env.LABS_GATE_LOCK_HELD;
+  const out = execFileSync(
+    process.execPath,
+    [WRAPPER, 'sh', '-c', 'echo "held=$LABS_GATE_LOCK_HELD"'],
+    {
+      env,
+      encoding: 'utf8',
+    }
+  );
+  expect(out.trim()).toBe('held=1');
 });
 
 describe('heavy gates go through the lock', () => {
