@@ -152,6 +152,74 @@ describe('mergeDriveRowsIntoLocalLibrary', () => {
     expect(nextRows[0].primaryGain).toBe(0.5);
   });
 
+  describe('section deletes made on another device (marker tombstones)', () => {
+    const intro = { id: 'm-intro', time: 0, label: 'Intro' };
+    const verse = { id: 'm-verse', time: 10, label: 'Verse' };
+
+    // One per path through `mergeOneSong`: YouTube and Drive-linked rows go through
+    // `stanzaSongFromDriveRow`; a keyless upload takes the fallback branch.
+    const sources = [
+      { name: 'YouTube', source: { ytId: 'yt' } },
+      { name: 'Drive-linked', source: { ytId: null, driveSourceFileId: 'file-1' } },
+      { name: 'keyless upload', source: { ytId: null, localMediaFingerprint: '10:20' } },
+    ];
+
+    it.each(sources)('applies a newer remote delete and keeps its tombstone ($name)', ({ source }) => {
+      const local = song({ id: 's', title: 'Song', updatedAt: 1000, markers: [intro, verse], ...source });
+      const remote = song({
+        id: 's',
+        title: 'Song',
+        updatedAt: 2000,
+        markers: [intro],
+        deletedMarkerIds: { 'm-verse': 2000 },
+        ...source,
+      }) as StanzaSongDriveRow;
+
+      const { nextRows } = mergeDriveRowsIntoLocalLibrary([local], [remote]);
+
+      expect(nextRows).toHaveLength(1);
+      expect(nextRows[0].markers.map((m) => m.id)).toEqual(['m-intro']);
+      // Without the tombstone this device would push a row that lets a third device undo the delete.
+      expect(nextRows[0].deletedMarkerIds).toEqual({ 'm-verse': 2000 });
+    });
+
+    it('keeps the tombstone when the row first arrives from Drive', () => {
+      const remote = song({
+        id: 's',
+        ytId: 'yt',
+        title: 'Song',
+        updatedAt: 2000,
+        markers: [intro],
+        deletedMarkerIds: { 'm-verse': 2000 },
+      }) as StanzaSongDriveRow;
+
+      const { nextRows } = mergeDriveRowsIntoLocalLibrary([], [remote]);
+
+      expect(nextRows[0].deletedMarkerIds).toEqual({ 'm-verse': 2000 });
+    });
+
+    it('keeps the tombstone when the user picks the Drive copy in conflict review', () => {
+      const local = song({ id: 's', ytId: 'yt', title: 'Song', updatedAt: 1000, markers: [intro, verse] });
+      const remote = song({
+        id: 's',
+        ytId: 'yt',
+        title: 'Song',
+        updatedAt: 2000,
+        markers: [intro],
+        deletedMarkerIds: { 'm-verse': 2000 },
+      }) as StanzaSongDriveRow;
+
+      const { nextRows } = applyStanzaConflictChoices({
+        localRows: [local],
+        remoteSongs: [remote],
+        choices: new Map([['s', 'remote']]),
+      });
+
+      expect(nextRows[0].markers.map((m) => m.id)).toEqual(['m-intro']);
+      expect(nextRows[0].deletedMarkerIds).toEqual({ 'm-verse': 2000 });
+    });
+  });
+
   it('materializes remote-only stems with driveFileId for later hydration', () => {
     const remote: StanzaSongDriveRow[] = [
       {
