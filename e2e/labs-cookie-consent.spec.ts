@@ -56,11 +56,12 @@ test.describe('Cookie consent (localhost preview)', () => {
       page.waitForRequest((req) => req.url().includes('/scripts/analytics.js'), { timeout: 15_000 }),
       page.getByRole('button', { name: 'Accept' }).click(),
     ]);
-    await page.waitForRequest(
-      (req) => hostnameEndsWith(req.url(), 'googletagmanager.com'),
-      { timeout: 20_000 },
-    );
-    expect(hits.some((u) => hostnameEndsWith(u, 'googletagmanager.com'))).toBe(true);
+    // Poll the recorded requests, not waitForRequest: analytics.js can inject the GTM tag before a
+    // waitForRequest registered after the Accept click starts listening, and that race failed the
+    // nightly audit. `hits` has listened since the start of the test.
+    await expect
+      .poll(() => hits.some((u) => hostnameEndsWith(u, 'googletagmanager.com')), { timeout: 20_000 })
+      .toBe(true);
   });
 
   test('stored Accept loads analytics on repeat visit (still with preview flag)', async ({

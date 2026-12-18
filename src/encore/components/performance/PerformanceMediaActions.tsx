@@ -1,6 +1,8 @@
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
@@ -8,6 +10,44 @@ import type { ReactElement } from 'react';
 import type { EncoreHoverCardPlayProps } from '../../media/encoreMediaPlaybackTargets';
 import { performanceVideoOpenLabel, performanceVideoOpenUrl } from '../../utils/performanceVideoUrl';
 import type { EncorePerformance } from '../../types';
+import { useEncoreAuth } from '../../context/EncoreAuthContext';
+import { encoreDownloadProps, encoreDownloadTooltip } from '../../drive/encoreResourceDownload';
+import { useEncoreDownloadMenu } from '../../hooks/useEncoreDownloadMenu';
+import { getPrimaryPerformanceVideo } from '../../utils/performanceVideoModel';
+
+/** Drive id of the performance's main video, or `null` for YouTube / external links. */
+function primaryDriveVideoId(performance: EncorePerformance): string | null {
+  const video = getPrimaryPerformanceVideo(performance);
+  return video?.videoTargetDriveFileId?.trim() || video?.videoShortcutDriveFileId?.trim() || null;
+}
+
+/** Download the video, or only its audio (MP3 / WAV) for tools that take audio files. */
+function PerformanceVideoDownloadButton({ driveFileId }: { driveFileId: string }): ReactElement {
+  const { googleAccessToken } = useEncoreAuth();
+  // An empty name keeps the file's own Drive name ("My gig.mov").
+  const download = {
+    ...encoreDownloadProps({ filename: '', driveFileId }, googleAccessToken),
+    // Performances only hold video; this names the original "Original video" in the menu.
+    mimeType: 'video/*',
+  };
+  const menu = useEncoreDownloadMenu(download);
+  return (
+    <>
+      <Tooltip title={encoreDownloadTooltip(download, 'Download')}>
+        <span>
+          <IconButton size="small" aria-label="Download performance video" {...menu.triggerProps}>
+            {menu.busy ? (
+              <CircularProgress size={14} color="inherit" />
+            ) : (
+              <FileDownloadOutlinedIcon sx={{ fontSize: 18 }} />
+            )}
+          </IconButton>
+        </span>
+      </Tooltip>
+      {menu.menu}
+    </>
+  );
+}
 
 export type PerformanceMediaActionsProps = {
   performance: EncorePerformance;
@@ -23,7 +63,9 @@ export function PerformanceMediaActions(props: PerformanceMediaActionsProps): Re
   const openUrl = performanceVideoOpenUrl(performance);
   const openLabel = performanceVideoOpenLabel(performance);
   const canPlay = Boolean(playProps.onPlay) && !hidePlay;
+  const driveVideoId = primaryDriveVideoId(performance);
   if (!canPlay && !openUrl) return null;
+  const downloadButton = driveVideoId ? <PerformanceVideoDownloadButton driveFileId={driveVideoId} /> : null;
 
   if (compact) {
     return (
@@ -59,6 +101,7 @@ export function PerformanceMediaActions(props: PerformanceMediaActionsProps): Re
             </IconButton>
           </Tooltip>
         ) : null}
+        {downloadButton}
       </Stack>
     );
   }
@@ -97,6 +140,7 @@ export function PerformanceMediaActions(props: PerformanceMediaActionsProps): Re
           Open
         </Button>
       ) : null}
+      {downloadButton}
     </Stack>
   );
 }

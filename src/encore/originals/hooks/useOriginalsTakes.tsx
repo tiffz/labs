@@ -4,11 +4,7 @@ import { useDriveBackupFailures } from './useDriveBackupFailures';
 import { useOriginalsTakeStaging } from './useOriginalsTakeStaging';
 import { useEncoreAuth } from '../../context/EncoreAuthContext';
 import { useEncoreDriveUploadDedup } from '../../context/EncoreDriveUploadDedupContext';
-import {
-  encoreResourceDownloadDisabled,
-  encoreResourceDownloadTargetFromTake,
-  triggerEncoreResourceDownload,
-} from '../../drive/encoreResourceDownload';
+import { encoreTakeDownloadProps, type EncoreDownloadProps } from '../../drive/encoreResourceDownload';
 import { driveFileWebUrl } from '../../drive/driveWebUrls';
 import { inferMediaMimeType } from '../../../shared/drive/inferMediaMimeType';
 import { useEncoreOriginalsPlayback } from '../context/EncoreOriginalsPlaybackContext';
@@ -38,12 +34,6 @@ import {
  */
 export type TakeStorageStatus = 'drive' | 'local' | 'backup-failed' | 'missing';
 
-export type TakeDownloadProps = {
-  onDownload: () => void | Promise<void>;
-  downloadDisabled: boolean;
-  downloadDisabledReason?: string;
-};
-
 /**
  * Everything a surface needs to render and mutate one original's demo takes.
  *
@@ -65,7 +55,7 @@ export type OriginalsTakesController = {
   /** Re-upload from the local copy. No-op unless signed in and not already backed up. */
   retryBackup: (takeId: string) => Promise<void>;
   driveOpenUrl: (take: OriginalAudioTake) => string | undefined;
-  downloadProps: (take: OriginalAudioTake) => TakeDownloadProps | null;
+  downloadProps: (take: OriginalAudioTake) => EncoreDownloadProps | null;
   /** Play, or re-pick the file when the audio is not on this device. */
   play: (take: OriginalAudioTake) => void;
   setPreferred: (takeId: string) => void;
@@ -420,16 +410,8 @@ export function useOriginalsTakes({
   );
 
   const downloadProps = useCallback(
-    (take: OriginalAudioTake): TakeDownloadProps | null => {
-      const target = encoreResourceDownloadTargetFromTake(take);
-      if (!target) return null;
-      const gate = encoreResourceDownloadDisabled({ driveFileId: take.driveFileId }, googleAccessToken);
-      return {
-        onDownload: () => triggerEncoreResourceDownload(target, googleAccessToken),
-        downloadDisabled: gate.disabled,
-        downloadDisabledReason: gate.reason,
-      };
-    },
+    (take: OriginalAudioTake): EncoreDownloadProps | null =>
+      encoreTakeDownloadProps(take, googleAccessToken),
     [googleAccessToken],
   );
 

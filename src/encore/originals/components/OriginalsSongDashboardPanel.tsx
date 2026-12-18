@@ -13,9 +13,7 @@ import { useTheme } from '@mui/material/styles';
 import { memo, useCallback, useMemo, type ReactElement } from 'react';
 import { useEncoreAuth } from '../../context/EncoreAuthContext';
 import {
-  encoreResourceDownloadDisabled,
-  encoreResourceDownloadTargetFromTake,
-  triggerEncoreResourceDownload,
+  encoreTakeDownloadProps,
 } from '../../drive/encoreResourceDownload';
 import { EncoreBpmChip } from '../../ui/EncoreBpmChip';
 import { EncoreKeyChip } from '../../ui/EncoreKeyChip';
@@ -76,11 +74,7 @@ export const OriginalsSongDashboardPanel = memo(function OriginalsSongDashboardP
       ? errorMessage
       : null;
 
-  const downloadTarget = playbackTake ? encoreResourceDownloadTargetFromTake(playbackTake) : null;
-  const downloadGate = encoreResourceDownloadDisabled(
-    { driveFileId: playbackTake?.driveFileId },
-    googleAccessToken,
-  );
+  const download = playbackTake ? encoreTakeDownloadProps(playbackTake, googleAccessToken) : null;
 
   const patchSong = useCallback(
     (patch: Partial<EncoreOriginalSong>) => onSaveSong({ ...song, ...patch }),
@@ -239,14 +233,8 @@ export const OriginalsSongDashboardPanel = memo(function OriginalsSongDashboardP
                 isPlaying={preferredIsPlaying}
                 isLoading={preferredIsLoading}
                 playbackError={playbackErrorForPreferred}
-                downloadDisabled={downloadGate.disabled}
-                downloadDisabledReason={downloadGate.reason}
+                download={download}
                 onPlayToggle={onPreferredPlayClick}
-                onDownload={() => {
-                  if (downloadTarget) {
-                    void triggerEncoreResourceDownload(downloadTarget, googleAccessToken);
-                  }
-                }}
               />
             </Box>
           </OriginalsDashboardSection>

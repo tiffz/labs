@@ -17,9 +17,7 @@ import { EncoreTimeSignatureChip } from '../../ui/EncoreTimeSignatureChip';
 import { InlineChipDate } from '../../ui/InlineEditChip';
 import { useEncoreAuth } from '../../context/EncoreAuthContext';
 import {
-  encoreResourceDownloadDisabled,
-  encoreResourceDownloadTargetFromTake,
-  triggerEncoreResourceDownload,
+  encoreTakeDownloadProps,
 } from '../../drive/encoreResourceDownload';
 import { encoreMaxWidthPage } from '../../theme/encoreUiTokens';
 import { encorePageSectionGap } from '../../theme/encoreM3Layout';
@@ -108,11 +106,7 @@ export function OriginalsSongViewMode({
       ? errorMessage
       : null;
 
-  const downloadTarget = playbackTake ? encoreResourceDownloadTargetFromTake(playbackTake) : null;
-  const downloadGate = encoreResourceDownloadDisabled(
-    { driveFileId: playbackTake?.driveFileId },
-    googleAccessToken,
-  );
+  const download = playbackTake ? encoreTakeDownloadProps(playbackTake, googleAccessToken) : null;
 
   const onPreferredPlayClick = () => {
     if (!playbackTake || !canPlayPlaybackTake) return;
@@ -201,14 +195,8 @@ export function OriginalsSongViewMode({
                   isPlaying={preferredIsPlaying}
                   isLoading={preferredIsLoading}
                   errorMessage={playbackErrorForPreferred}
-                  downloadDisabled={downloadGate.disabled}
-                  downloadDisabledReason={downloadGate.reason}
+                  download={download}
                   onPlayToggle={onPreferredPlayClick}
-                  onDownload={() => {
-                    if (downloadTarget) {
-                      void triggerEncoreResourceDownload(downloadTarget, googleAccessToken);
-                    }
-                  }}
                 />
               ) : null}
               <Box sx={{ mt: 1 }}>

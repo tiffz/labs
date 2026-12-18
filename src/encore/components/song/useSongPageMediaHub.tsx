@@ -72,9 +72,9 @@ import { EncoreSpotifyConnectionChip } from '../../ui/EncoreSpotifyConnectionChi
 import { EncoreStaticResourceHoverCard, EncoreStreamingHoverCard } from '../EncoreStreamingHoverCard';
 import { EncoreMediaLinkRow } from '../../ui/EncoreMediaLinkRow';
 import {
-  encoreResourceDownloadDisabled,
+  encoreDownloadProps,
   encoreResourceDownloadTargetFromDriveFile,
-  triggerEncoreResourceDownload,
+  type EncoreDownloadProps,
 } from '../../drive/encoreResourceDownload';
 import { EncoreAudioResourceNotesWrapper } from '../../ui/EncoreAudioResourceNotesWrapper';
 import {
@@ -109,21 +109,20 @@ import { inferMediaMimeType } from '../../../shared/drive/inferMediaMimeType';
 import type { SongMediaUploadSlot } from './songMediaUploadSlot';
 
 
+/**
+ * Download props for a hover card. `knownMedia` marks audio/video slots (reference, backing,
+ * recordings) so they get the MP3 / WAV menu even when the file name has no extension.
+ */
 function staticHoverCardDownloadProps(
   filename: string,
   driveFileId: string | undefined,
   googleAccessToken: string | null,
-  mimeType?: string,
-) {
+  options?: { knownMedia?: boolean },
+): { download?: EncoreDownloadProps } {
   const id = driveFileId?.trim();
   if (!id) return {};
-  const target = encoreResourceDownloadTargetFromDriveFile(filename, id, mimeType);
-  const gate = encoreResourceDownloadDisabled({ driveFileId: id }, googleAccessToken);
-  return {
-    onDownload: () => triggerEncoreResourceDownload(target, googleAccessToken),
-    downloadDisabled: gate.disabled,
-    downloadDisabledReason: gate.reason,
-  };
+  const target = encoreResourceDownloadTargetFromDriveFile(filename, id);
+  return { download: encoreDownloadProps(target, googleAccessToken, options) };
 }
 
 /** Persist nickname/notes while typing: trimming on every keystroke strips spaces before the user finishes. */
@@ -1419,6 +1418,7 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
                                     formatMediaLinkCaption(link),
                                     link.driveFileId,
                                     googleAccessToken,
+                                    { knownMedia: true },
                                   )}
                                   {...referencePrimaryHover}
                                 >
@@ -1641,6 +1641,7 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
                                     formatMediaLinkCaption(link),
                                     link.driveFileId,
                                     googleAccessToken,
+                                    { knownMedia: true },
                                   )}
                                   {...backingPrimaryHover}
                                 >
@@ -1934,7 +1935,9 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
                                 return { ...d, attachments: next };
                               })
                             }
-                            {...staticHoverCardDownloadProps(a.label ?? 'Take', a.driveFileId, googleAccessToken)}
+                            {...staticHoverCardDownloadProps(a.label ?? 'Take', a.driveFileId, googleAccessToken, {
+                              knownMedia: true,
+                            })}
                           >
                             {strip}
                           </EncoreStaticResourceHoverCard>

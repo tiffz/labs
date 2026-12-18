@@ -19,6 +19,7 @@ import {
   resolveDarbukaTrainerHref,
 } from '../rhythm/buildDarbukaEditUrl';
 import '../components/music/darbukaTrainerIconLink.css';
+import { resizeVexFlowRenderer } from '../vexflow/resizeVexFlowRenderer';
 
 /**
  * ARCHITECTURE DECISION: DrumNotationMini vs VexFlowRenderer
@@ -642,7 +643,7 @@ const DrumNotationMini: React.FC<DrumNotationMiniProps> = ({
       });
 
       const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-      renderer.resize(renderWidth, renderHeight);
+      resizeVexFlowRenderer(renderer, containerRef.current, renderWidth, renderHeight);
       const context = renderer.getContext();
       containerRef.current.style.minWidth = `${renderWidth}px`;
       containerRef.current.style.width = `${renderWidth}px`;

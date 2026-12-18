@@ -2,6 +2,7 @@ import { Formatter, Renderer, Stave, StaveNote, Voice } from 'vexflow';
 import type { NoteDuration, PianoScore, ScoreNote } from './scoreTypes';
 import { pickMelodyPart } from './melodiaPipeline/partUtils';
 import { ensureVexFlowFontsLoaded } from '../vexflow/vexFlowFontExport';
+import { resizeVexFlowRenderer } from '../vexflow/resizeVexFlowRenderer';
 
 const DUR_VEX: Record<NoteDuration, string> = {
   whole: 'w',
@@ -44,7 +45,7 @@ export async function drawMelodiaFirstMeasurePreview(
   await ensureVexFlowFontsLoaded(['Bravura', 'Academico']);
   container.innerHTML = '';
   const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(width, height);
+  resizeVexFlowRenderer(renderer, container, width, height);
   const ctx = renderer.getContext();
   const part = pickMelodyPart(score);
   const first = part.measures[0]?.notes ?? [];
