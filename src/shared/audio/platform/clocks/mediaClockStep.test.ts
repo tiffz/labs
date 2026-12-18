@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { isMediaClockJump, MediaClockTiming, type MediaClockReading } from './mediaClockStep';
+import {
+  isMediaClockJump,
+  MediaClockTiming,
+  type MediaClockReading,
+} from './mediaClockStep';
 
-const at = (audioTime: number, mediaTime: number, rate = 1): MediaClockReading => ({
+const at = (
+  audioTime: number,
+  mediaTime: number,
+  rate = 1
+): MediaClockReading => ({
   audioTime,
   mediaTime,
   rate,
@@ -30,20 +38,127 @@ describe('MediaClockTiming', () => {
   it('keeps the reference through steady playback and a stall', () => {
     const timing = new MediaClockTiming();
     timing.observe(at(0, 0));
-    for (let t = 0.016; t <= 0.2; t += 0.016) expect(timing.observe(at(t, t)).kind).toBe('steady');
+    for (let t = 0.016; t <= 0.2; t += 0.016)
+      expect(timing.observe(at(t, t)).kind).toBe('steady');
     expect(timing.observe(at(0.55, 0.55)).kind).toBe('steady');
   });
 
-  it('re-anchors when the clock holds after a seek, reporting what already sounded', () => {
+  /** Feed a wrap's readings ([ms, media time]) and return the kind and time of each update. */
+  const land = (trace: [number, number][], rate = 1) => {
     const timing = new MediaClockTiming();
-    timing.observe(at(0, 2.3));
-    expect(timing.observe(at(0.1, 0)).kind).toBe('jumped');
-    // Measured: 0.020 at 26 ms after the seek, then a hold.
-    expect(timing.observe(at(0.126, 0.02)).kind).toBe('steady');
-    const held = timing.observe(at(0.17, 0.026));
-    expect(held).toEqual({ kind: 'drifted', soundedUpTo: expect.closeTo(0.07, 6) as number });
-    // Re-timed from the held reading: song 0.5 is 0.474 s later.
-    expect(timing.audioTimeAt(0.5)).toBeCloseTo(0.644, 6);
+    timing.observe(at(0, 3.9, rate));
+    const kinds = trace.map(
+      ([ms, media]) => timing.observe(at(1 + ms / 1000, media, rate)).kind
+    );
+    return { timing, kinds };
+  };
+
+  /*
+   * Two loop wraps on CI (run 49910633986), in ms from the moment the music really came back. The
+   * clock creeps, stalls, then runs.
+   */
+  it('holds through a creep that keeps step for one frame, until the clock runs', () => {
+    const { timing, kinds } = land([
+      [-102, 2.0],
+      [-55, 2.01],
+      [-36, 2.0295],
+      [-21, 2.0311],
+      [6, 2.0311],
+      [27, 2.0311],
+      [33, 2.0344],
+      [51, 2.0521],
+    ]);
+    expect(kinds.slice(0, -1)).toEqual(Array(7).fill('held'));
+    expect(kinds.at(-1)).toBe('resumed');
+    // 2.0 was at the restart, by the running clock.
+    expect(timing.audioTimeAt(2)).toBeCloseTo(0.999, 3);
+  });
+
+  it('holds through a creep whose landing is already past the loop start', () => {
+    const { timing, kinds } = land([
+      [-96, 2.0086],
+      [-59, 2.0142],
+      [-37, 2.0145],
+      [-24, 2.016],
+      [-1, 2.0161],
+      [26, 2.034],
+    ]);
+    expect(kinds.slice(0, -1)).toEqual(Array(5).fill('held'));
+    expect(kinds.at(-1)).toBe('resumed');
+    expect(timing.audioTimeAt(2)).toBeCloseTo(0.992, 3);
+  });
+
+  it('has no time for a hit while held', () => {
+    const { timing } = land([
+      [0, 2],
+      [100, 2],
+      [200, 2],
+    ]);
+    expect(timing.audioTimeAt(2)).toBeNaN();
+  });
+
+  // The same wrap at 60 Hz on an idle Mac, where the creep keeps step with the audio clock throughout.
+  it('waits out a long creep at full speed, then resumes on the first frame that moves', () => {
+    const { timing, kinds } = land([
+      [-60, 2],
+      [-43, 2],
+      [-26, 2.017],
+      [-8, 2.035],
+      [9, 2.035],
+      [25, 2.035],
+      [42, 2.043],
+    ]);
+    expect(kinds.slice(0, -1)).toEqual(Array(6).fill('held'));
+    expect(kinds.at(-1)).toBe('resumed');
+    expect(timing.audioTimeAt(2)).toBeCloseTo(0.999, 3);
+  });
+
+  it('owes the beat it landed on', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 3.9));
+    timing.observe(at(0.1, 2));
+    expect(timing.observe(at(0.5, 2.37))).toEqual({
+      kind: 'resumed',
+      owedFrom: expect.closeTo(1.95, 9) as number,
+    });
+  });
+
+  it('resumes on a clock that only moves in coarse steps', () => {
+    const { kinds } = land([
+      [0, 2],
+      [100, 2],
+      [200, 2],
+      [250, 2.25],
+    ]);
+    expect(kinds).toEqual(['held', 'held', 'held', 'resumed']);
+  });
+
+  it('judges the clock by the playback rate', () => {
+    // At 0.5x, 35 ms of song is 70 ms of playback.
+    const { timing, kinds } = land(
+      [
+        [0, 2],
+        [100, 2],
+        [180, 2.035],
+      ],
+      0.5
+    );
+    expect(kinds).toEqual(['held', 'held', 'resumed']);
+    expect(timing.audioTimeAt(2)).toBeCloseTo(1.11, 6);
+  });
+
+  it('takes a frozen reading after a wrap at its word in a hidden tab', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 2.3), { trustFrozen: true });
+    expect(timing.observe(at(1, 0), { trustFrozen: true }).kind).toBe('jumped');
+    expect(timing.audioTimeAt(0.5)).toBeCloseTo(1.5, 9);
+  });
+
+  it('trusts a forward leap: a stale clock catching up is already moving', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 0));
+    expect(timing.observe(at(0.044, 0.39)).kind).toBe('jumped');
+    expect(timing.audioTimeAt(0.5)).toBeCloseTo(0.154, 9);
   });
 
   it('re-anchors on a speed change', () => {

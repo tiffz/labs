@@ -47,7 +47,8 @@ function sharedPlatformMetronomeContext(): AudioContext | null {
   if (!sharedClickCtx || sharedClickCtx.state === 'closed') {
     const Ctor =
       window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
     if (!Ctor) return null;
     sharedClickCtx = new Ctor();
   }
@@ -70,6 +71,11 @@ export type UsePlatformMediaMetronomeOptions = {
    * click at 0.5x sounds early by the whole horizon.
    */
   getPlaybackRate?: () => number;
+  /**
+   * Media time at which playback wraps back to a loop start, or null when it does not loop. A click
+   * at or past it would sound beside the next pass's beat 1. Omitted means no loop.
+   */
+  getLoopEnd?: (mediaTime: number) => number | null;
   isPlaying: boolean;
   audioEnabled: boolean;
   preferences: MetronomePreferences;
@@ -88,7 +94,7 @@ export type PlatformMediaMetronomeReadiness = {
  * Media-slaved metronome with look-ahead click/voice scheduling on the subdivision grid.
  */
 export function usePlatformMediaMetronome(
-  opts: UsePlatformMediaMetronomeOptions,
+  opts: UsePlatformMediaMetronomeOptions
 ): PlatformMediaMetronomeReadiness {
   const {
     enabled,
@@ -97,11 +103,17 @@ export function usePlatformMediaMetronome(
     anchorMediaTime,
     getMediaTime,
     getPlaybackRate,
+    getLoopEnd,
     isPlaying,
     audioEnabled,
     preferences,
     muted,
   } = opts;
+  // Read at tick time, so a new loop span needs no restart of the poll loop.
+  const getLoopEndRef = useRef(getLoopEnd);
+  useEffect(() => {
+    getLoopEndRef.current = getLoopEnd;
+  }, [getLoopEnd]);
 
   const clockRef = useRef<MediaTimelineClock | null>(null);
   const schedulerRef = useRef(new GridMetronomeScheduler());
@@ -111,7 +123,12 @@ export function usePlatformMediaMetronome(
   mutedRef.current = muted;
 
   useEffect(() => {
-    if (!bpm || bpm <= 0 || anchorMediaTime === undefined || !Number.isFinite(anchorMediaTime)) {
+    if (
+      !bpm ||
+      bpm <= 0 ||
+      anchorMediaTime === undefined ||
+      !Number.isFinite(anchorMediaTime)
+    ) {
       clockRef.current = null;
       return;
     }
@@ -122,12 +139,22 @@ export function usePlatformMediaMetronome(
       getMediaTime,
     });
     clockRef.current.resyncBeatTracking();
-    schedulerRef.current.configure(bpm, timeSignature, prefsRef.current, anchorMediaTime);
+    schedulerRef.current.configure(
+      bpm,
+      timeSignature,
+      prefsRef.current,
+      anchorMediaTime
+    );
   }, [anchorMediaTime, bpm, timeSignature, getMediaTime]);
 
   useEffect(() => {
     if (!bpm || bpm <= 0 || anchorMediaTime === undefined) return;
-    schedulerRef.current.configure(bpm, timeSignature, preferences, anchorMediaTime);
+    schedulerRef.current.configure(
+      bpm,
+      timeSignature,
+      preferences,
+      anchorMediaTime
+    );
   }, [anchorMediaTime, bpm, timeSignature, preferences]);
 
   useEffect(() => {
@@ -146,17 +173,22 @@ export function usePlatformMediaMetronome(
     () => ({
       isReady: () =>
         !activeRef.current ||
-        schedulerRef.current.isWarm(prefsRef.current as GridMetronomePlaybackPrefs),
+        schedulerRef.current.isWarm(
+          prefsRef.current as GridMetronomePlaybackPrefs
+        ),
       whenReady: async () => {
         if (!activeRef.current) return;
         const ctx = sharedPlatformMetronomeContext();
         if (!ctx) return;
         await labsPlaybackSafeCallAsync('metronome warm samples', () =>
-          schedulerRef.current.warm(ctx, prefsRef.current as GridMetronomePlaybackPrefs),
+          schedulerRef.current.warm(
+            ctx,
+            prefsRef.current as GridMetronomePlaybackPrefs
+          )
         );
       },
     }),
-    [],
+    []
   );
 
   useEffect(() => {
@@ -199,7 +231,9 @@ export function usePlatformMediaMetronome(
        * what keeps the two aux layers on the same beat.
        */
       const hidden = typeof document !== 'undefined' && document.hidden;
-      const lookAheadSec = hidden ? METRONOME_BACKGROUND_LOOK_AHEAD_SEC : METRONOME_LOOK_AHEAD_SEC;
+      const lookAheadSec = hidden
+        ? METRONOME_BACKGROUND_LOOK_AHEAD_SEC
+        : METRONOME_LOOK_AHEAD_SEC;
       await schedulerRef.current.pollTimeline(
         ctx,
         mediaTime,
@@ -207,7 +241,11 @@ export function usePlatformMediaMetronome(
         legacyMetVolume,
         0,
         lookAheadSec,
-        { rate: getPlaybackRate?.() },
+        {
+          rate: getPlaybackRate?.(),
+          loopEnd: getLoopEndRef.current?.(mediaTime) ?? null,
+          trustFrozen: hidden,
+        }
       );
     };
 
@@ -238,7 +276,16 @@ export function usePlatformMediaMetronome(
       window.cancelAnimationFrame(raf);
       window.clearInterval(backgroundTimer);
     };
-  }, [enabled, bpm, anchorMediaTime, isPlaying, audioEnabled, getMediaTime, getPlaybackRate, muted]);
+  }, [
+    enabled,
+    bpm,
+    anchorMediaTime,
+    isPlaying,
+    audioEnabled,
+    getMediaTime,
+    getPlaybackRate,
+    muted,
+  ]);
 
   return readiness;
 }

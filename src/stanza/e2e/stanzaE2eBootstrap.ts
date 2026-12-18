@@ -173,6 +173,30 @@ async function buildE2eSongWithSoakPlayback(): Promise<StanzaSong> {
   };
 }
 
+export const STANZA_E2E_SECTION_BEATS_SONG_ID = '__stanza_e2e_section_beats__';
+export const STANZA_E2E_SECTION_BEATS_SONG_TITLE = 'E2E Section Beats Song';
+
+/**
+ * The soak fixture's grid (120 BPM from 0, metronome and drums on) with sections that start on a
+ * beat: Verse spans beats 4-8 (2-4 s). Looping it puts the next section's beat 1 exactly on the
+ * loop end, and playing from it puts a beat exactly on the start position. Both used to go wrong
+ * there (CUJ-005).
+ */
+async function buildE2eSongWithSectionBeats(): Promise<StanzaSong> {
+  return {
+    ...(await buildE2eSongWithSoakPlayback()),
+    id: STANZA_E2E_SECTION_BEATS_SONG_ID,
+    title: STANZA_E2E_SECTION_BEATS_SONG_TITLE,
+    localAudioBlob: createMinimalWavBlobForStanzaE2e(8),
+    markers: [
+      { id: 'e2e_intro', time: 0, label: 'Intro' },
+      { id: 'e2e_verse', time: 2, label: 'Verse' },
+      { id: 'e2e_chorus', time: 4, label: 'Chorus' },
+      { id: 'e2e_outro', time: 6, label: 'Outro' },
+    ],
+  };
+}
+
 /** ~3s local WAV for play-through / premature-metadata e2e. */
 async function buildE2eSongWithPlaythrough(): Promise<StanzaSong> {
   const durationSec = 3;
@@ -217,6 +241,7 @@ export type StanzaE2eWindowHooks = {
   seedSongWithDrumsPlayback: () => Promise<string>;
   seedSongWithLoopPlayback: () => Promise<string>;
   seedSongWithSoakPlayback: () => Promise<string>;
+  seedSongWithSectionBeats: () => Promise<string>;
   seedSongWithPlaythrough: () => Promise<string>;
   seedSongWithPracticeRail: () => Promise<string>;
   seedSongWithDualSources: () => Promise<string>;
@@ -254,6 +279,12 @@ export function installStanzaE2eHooks(): void {
     },
     async seedSongWithSoakPlayback() {
       const row = await buildE2eSongWithSoakPlayback();
+      await stanzaDb.songs.put(row);
+      writeStanzaLastSelectedSongId(row.id);
+      return row.id;
+    },
+    async seedSongWithSectionBeats() {
+      const row = await buildE2eSongWithSectionBeats();
       await stanzaDb.songs.put(row);
       writeStanzaLastSelectedSongId(row.id);
       return row.id;
