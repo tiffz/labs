@@ -50,6 +50,8 @@ describe('groupRepeatFailures', () => {
   it('does not call different diffs of the same baseline the same change', () => {
     const [group] = groupRepeatFailures([run(1, 'a', visualLog(24210)), run(2, 'b', visualLog(900))]);
     expect(group.verdict).toBe('many-branches');
+    // The same test can fail for two reasons, so the count alone must not clear a PR.
+    expect(group.advice).toContain('Compare the errors');
   });
 
   it('matches a test across edits that moved its line', () => {

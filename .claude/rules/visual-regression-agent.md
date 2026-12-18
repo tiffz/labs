@@ -2,6 +2,10 @@
 paths:
   - 'e2e/visual/**'
   - 'scripts/*visual*'
+  - 'src/ui/**'
+  - 'src/shared/ui/**'
+  - 'src/shared/components/**'
+  - 'src/shared/**/*.css'
 ---
 
 <!-- AUTO-GENERATED from .agents/rules/visual-regression-agent.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->

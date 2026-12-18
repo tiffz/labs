@@ -147,6 +147,20 @@ function clusterHasN(word) {
   return false;
 }
 
+/** `git commit` options whose value is the next word, such as `-m`, `-am` or `--message`. */
+const COMMIT_VALUE_OPTION = /^(?:-[^-mFCctuS]*[mFCct]|--(?:message|file|author|date|template|trailer))$/;
+
+/** Reads options only: a message or a path that looks like a flag is not one. */
+function skipFlag(subcommand, args) {
+  for (let i = 0; i < args.length && args[i] !== '--'; i++) {
+    if (args[i] === '--no-verify') return '--no-verify skips the git hooks';
+    if (subcommand !== 'commit') continue;
+    if (clusterHasN(args[i])) return 'git commit -n skips the git hooks';
+    if (COMMIT_VALUE_OPTION.test(args[i])) i += 1;
+  }
+  return null;
+}
+
 /** @returns {string | null} how this one command skips the git hooks */
 function bypassIn(words) {
   let i = 0;
@@ -178,9 +192,7 @@ function bypassIn(words) {
     return at >= 0 && !reads ? 'core.hooksPath redirects the git hooks' : null;
   }
   if (subcommand !== 'commit' && subcommand !== 'push') return null;
-  if (args.includes('--no-verify')) return '--no-verify skips the git hooks';
-  if (subcommand === 'commit' && args.some(clusterHasN)) return 'git commit -n skips the git hooks';
-  return null;
+  return skipFlag(subcommand, args);
 }
 
 function findBypass(command) {

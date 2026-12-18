@@ -84,7 +84,7 @@ function judge({ runIds, branches, pixels }) {
   if (branches.size > 1) {
     return {
       verdict: 'many-branches',
-      advice: `Fails on ${branches.size} branches, so no single PR caused it. Fix the test or what it checks at the root (docs/FLAKY_TESTS.md).`,
+      advice: `Fails on ${branches.size} branches. Compare the errors: the same one on branches that share no change means the test or the code on main is at fault (docs/FLAKY_TESTS.md).`,
     };
   }
   if (runIds.length > 1) {

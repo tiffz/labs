@@ -3,6 +3,10 @@ description: Review every screenshot diff against the rubric before touching a v
 globs:
   - 'e2e/visual/**'
   - 'scripts/*visual*'
+  - 'src/ui/**'
+  - 'src/shared/ui/**'
+  - 'src/shared/components/**'
+  - 'src/shared/**/*.css'
 ---
 
 # Visual regression (agents)
