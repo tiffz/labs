@@ -103,12 +103,13 @@ export default function StanzaBeatLane({
   const [pendingAnchor, setPendingAnchor] = useState<number | null>(null);
   useEffect(() => {
     if (pendingAnchor == null) return;
-    // Caught up, or something else (an undo, the rail) moved it: either way the prop now leads.
+    // Fallback for a save that never lands; the usual case clears on catching up, below.
     const timer = window.setTimeout(() => setPendingAnchor(null), PENDING_ANCHOR_TTL_MS);
     return () => window.clearTimeout(timer);
   }, [pendingAnchor, anchorSec]);
-  const baseAnchor =
-    pendingAnchor != null && Math.abs(pendingAnchor - anchorSec) > 1e-6 ? pendingAnchor : anchorSec;
+  // Caught up: the saved value leads again, so an undo right after shows at once.
+  if (pendingAnchor != null && Math.abs(pendingAnchor - anchorSec) <= 1e-6) setPendingAnchor(null);
+  const baseAnchor = pendingAnchor ?? anchorSec;
   const shownAnchor = dragAnchor ?? baseAnchor;
 
   const commit = (next: number) => {

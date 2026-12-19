@@ -173,6 +173,7 @@ import StanzaMetronomeStrip from './StanzaMetronomeStrip';
 import StanzaSectionMetronomeRail from './StanzaSectionMetronomeRail';
 import StanzaBeatLane from './StanzaBeatLane';
 import { stanzaTransportHotkeyFor } from '../utils/stanzaTransportHotkeys';
+import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 import { stanzaSongRestoredByUndo } from '../utils/stanzaSongUndoRestore';
 import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
@@ -1315,48 +1316,48 @@ export default function StanzaWorkspace() {
         markerUndoBaseline?: StanzaMarker[];
       }
     ) => {
-      const row = await stanzaDb.songs.get(patch.id);
-      if (!row) return;
       const recordUndo = opts?.recordUndo !== false && !isReplayingRef.current;
       const touchUpdatedAt = opts?.touchUpdatedAt !== false;
-      const prevSnap = recordUndo ? structuredClone(row) : null;
-      const nextMarkers =
-        patch.markers != null
-          ? // Media duration only. Trimming against the marker-derived layout duration deleted
-            // the newest section on save (see `stanzaMediaDurationForMarkerTrim`).
-            sanitizeStanzaMarkers(
-              ensureMarkerIds(patch.markers),
-              markerTrimDurationRef.current
-            )
-          : row.markers;
       const now = Date.now();
-      const next: StanzaSong = {
-        ...row,
-        ...patch,
-        markers: nextMarkers,
-        // Record section deletions HERE, at the one write every delete path funnels through
-        // (per-marker delete, join-sections, the Delete key). Recording at each call site would
-        // let a future delete path silently regress sync back to the count heuristic.
-        deletedMarkerIds:
+      // One transaction, so a second quick edit starts from the first one's result.
+      const saved = await updateStanzaSongRow(patch.id, (row) => {
+        const nextMarkers =
           patch.markers != null
-            ? recordDeletedMarkerIds({
-                previousMarkers: row.markers,
-                nextMarkers,
-                existing: row.deletedMarkerIds,
-                now,
-              })
-            : row.deletedMarkerIds,
-        updatedAt: touchUpdatedAt ? now : row.updatedAt,
-      };
+            ? // Media duration only. Trimming against the marker-derived layout duration deleted
+              // the newest section on save (see `stanzaMediaDurationForMarkerTrim`).
+              sanitizeStanzaMarkers(
+                ensureMarkerIds(patch.markers),
+                markerTrimDurationRef.current
+              )
+            : row.markers;
+        return {
+          ...row,
+          ...patch,
+          markers: nextMarkers,
+          // Record section deletions HERE, at the one write every delete path funnels through
+          // (per-marker delete, join-sections, the Delete key). Recording at each call site would
+          // let a future delete path silently regress sync back to the count heuristic.
+          deletedMarkerIds:
+            patch.markers != null
+              ? recordDeletedMarkerIds({
+                  previousMarkers: row.markers,
+                  nextMarkers,
+                  existing: row.deletedMarkerIds,
+                  now,
+                })
+              : row.deletedMarkerIds,
+          updatedAt: touchUpdatedAt ? now : row.updatedAt,
+        };
+      });
+      if (!recordUndo || !saved) return;
+      const prevSnap = structuredClone(saved.prev);
+      const { next } = saved;
+      const nextMarkers = next.markers;
       const markersOnlyPatch =
         patch.markers != null &&
         (Object.keys(patch) as (keyof typeof patch)[]).every(
           (k) => k === 'id' || k === 'markers'
         );
-
-      await stanzaDb.songs.put(next);
-
-      if (!recordUndo || !prevSnap) return;
 
       if (markersOnlyPatch) {
         const prevMarkers = structuredClone(
