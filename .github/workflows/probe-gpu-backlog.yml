@@ -1,0 +1,45 @@
+name: probe gpu backlog (throwaway)
+# Never merged. Asks whether a closed Muscle Memory page starves the next page of frames.
+on:
+  push:
+    branches: [ probe/gpu-backlog ]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        neighbour: [ 'no', 'yes' ]
+        replica: [ 1, 2 ]
+    env:
+      CI: true
+      HUSKY: 0
+    steps:
+    - uses: actions/checkout@v7
+    - uses: ./.github/actions/setup-project
+    - run: npx playwright install --with-deps chromium
+    - run: npx vite build
+      env:
+        NODE_ENV: production
+        VITE_APP_ENV: production
+        VITE_LABS_E2E_HOOKS: '1'
+    - name: Measure
+      run: |
+        npx vite preview --host 127.0.0.1 --strictPort --port=5180 > preview.log 2>&1 &
+        for _ in $(seq 120); do curl -sf -o /dev/null http://127.0.0.1:5180/drums/ && break; sleep 0.5; done
+        curl -sf -o /dev/null http://127.0.0.1:5180/drums/
+        if [ "${{ matrix.neighbour }}" = yes ]; then
+          # One ordinary test worker beside the probe, as in the real job.
+          LABS_E2E_PREVIEW=1 LABS_E2E_PORT=5190 npx playwright test e2e/smoke/encore-*.spec.ts \
+            --project=e2e --workers=1 --repeat-each=20 > neighbour.log 2>&1 &
+          for _ in $(seq 240); do grep -q '✓' neighbour.log && break; sleep 0.5; done
+          grep -q '✓' neighbour.log || { echo 'neighbour never started'; tail -20 neighbour.log; exit 1; }
+        fi
+        BASE=http://127.0.0.1:5180 ROUNDS=6 node .github/probe/backlog.mjs | sed "s/^PROBE/PROBE neighbour=${{ matrix.neighbour }} replica=${{ matrix.replica }}/"
+        if [ "${{ matrix.neighbour }}" = yes ]; then
+          grep -c '✓' neighbour.log
+          jobs -r | grep -q playwright && echo 'neighbour ran throughout' || echo 'NEIGHBOUR ENDED EARLY'
+        fi
