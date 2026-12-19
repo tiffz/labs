@@ -36,6 +36,17 @@ async function markerCount(page: Page): Promise<number> {
   });
 }
 
+/** Park the paused playhead. Splits closer than 0.5 s are refused, so a test picks its spots. */
+async function seekTo(page: Page, sec: number): Promise<void> {
+  const media = page.locator('audio.stanza-local-audio');
+  await media.evaluate((el, t) => {
+    (el as HTMLMediaElement).currentTime = t;
+  }, sec);
+  await expect
+    .poll(() => media.evaluate((el) => !(el as HTMLMediaElement).seeking && (el as HTMLMediaElement).currentTime))
+    .toBeCloseTo(sec, 2);
+}
+
 test.describe('Stanza practice journey', () => {
   test('a new YouTube link opens the viewer when the library already has songs', async ({ page }) => {
     await seedSoakSong(page);
@@ -58,30 +69,29 @@ test.describe('Stanza practice journey', () => {
     const play = page.getByRole('button', { name: 'Play', exact: true });
     await expect(play).toBeVisible({ timeout: 15_000 });
 
+    // The seed song is 2.5 s. Looping keeps it from ending mid-test on a slow machine.
+    await page.getByRole('button', { name: 'Loop whole song' }).click();
+
     // Clicking gives the button focus — the state a drummer leaves the page in.
     await play.click();
     const pause = page.getByRole('button', { name: 'Pause', exact: true });
     await expect(pause).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(600);
-
-    const before = await markerCount(page);
-    await page.keyboard.press('m');
-    await expect.poll(() => markerCount(page)).toBe(before + 1);
-
     await page.keyboard.press('Space');
     await expect(play).toBeVisible();
+
+    const before = await markerCount(page);
+    await seekTo(page, 0.8);
+    await page.keyboard.press('m');
+    await expect.poll(() => markerCount(page)).toBe(before + 1);
+    await expect(page.getByRole('separator', { name: /at 0\.8 seconds/ })).toBeVisible();
+
     await page.keyboard.press('Space');
     await expect(pause).toBeVisible();
     await page.keyboard.press('Space');
     await expect(play).toBeVisible();
 
     // Space after clicking "Split at playhead" toggles play; it must not split a second time.
-    // The seed song is 2.5 s, so park the playhead well clear of the first split and the end.
-    await page.evaluate(() => {
-      const m = document.querySelector('audio, video') as HTMLMediaElement;
-      m.currentTime = 1.7;
-    });
-    await page.waitForTimeout(300);
+    await seekTo(page, 1.7);
     await page.getByRole('button', { name: 'Split at playhead' }).first().click();
     const afterSplit = before + 2;
     await expect.poll(() => markerCount(page)).toBe(afterSplit);
