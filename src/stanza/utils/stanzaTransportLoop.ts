@@ -1,6 +1,9 @@
 import type { StanzaPlaybackLoopMode } from './stanzaPlaybackLoop';
 import { resolveEffectiveStanzaLoopMode } from './stanzaPlaybackFocus';
-import { shouldWrapLoopSelection, STANZA_LOOP_WRAP_TOLERANCE_SEC } from './stanzaPlaybackLoop';
+import {
+  shouldWrapLoopSelection,
+  STANZA_LOOP_WRAP_TOLERANCE_SEC,
+} from './stanzaPlaybackLoop';
 import {
   decideStanzaLoopWrap,
   STANZA_LOOP_TRANSPORT_ADVANCE_EPS_SEC,
@@ -44,20 +47,34 @@ export function resolveStanzaLoopPlaybackWindow(opts: {
   skipped: SkippedSegmentSet;
 }): StanzaLoopPlaybackWindow | null {
   const { loopMode, duration, selectionSpan, segments, skipped } = opts;
-  const effectiveLoopMode = resolveEffectiveStanzaLoopMode({ loopMode, selectionSpan });
+  const effectiveLoopMode = resolveEffectiveStanzaLoopMode({
+    loopMode,
+    selectionSpan,
+  });
   if (effectiveLoopMode === 'loopAll' && duration > 0) {
-    const { start, end } = resolvePlayableWindowAnchors(segments, skipped, 0, duration);
+    const { start, end } = resolvePlayableWindowAnchors(
+      segments,
+      skipped,
+      0,
+      duration
+    );
     const loopWrapEnd = hasSkippedSections(skipped)
       ? end
       : Math.max(start, duration - STANZA_TIME_EPS);
-    return { windowStart: 0, windowEnd: duration, loop: true, loopWrapStart: start, loopWrapEnd };
+    return {
+      windowStart: 0,
+      windowEnd: duration,
+      loop: true,
+      loopWrapStart: start,
+      loopWrapEnd,
+    };
   }
   if (effectiveLoopMode === 'loopSelection' && selectionSpan) {
     const { start, end } = resolvePlayableWindowAnchors(
       segments,
       skipped,
       selectionSpan.start,
-      selectionSpan.end,
+      selectionSpan.end
     );
     return {
       windowStart: selectionSpan.start,
@@ -69,9 +86,38 @@ export function resolveStanzaLoopPlaybackWindow(opts: {
   }
   if (effectiveLoopMode === 'through') {
     const windowEnd = duration > 0 ? duration : 0;
-    return { windowStart: 0, windowEnd, loop: false, loopWrapStart: 0, loopWrapEnd: windowEnd };
+    return {
+      windowStart: 0,
+      windowEnd,
+      loop: false,
+      loopWrapStart: 0,
+      loopWrapEnd: windowEnd,
+    };
   }
   return null;
+}
+
+/**
+ * Song time at which the metronome and drums stop queueing hits for this pass, or null when
+ * playback does not loop: the point where the wrap fires (`shouldWrapLoopSelection`,
+ * `decideStanzaLoopWrap`). A beat there is the next pass's beat 1 — queued ahead, it sounded beside
+ * the real beat 1 after the wrap, 2-145 ms apart.
+ */
+export function resolveStanzaAccompanimentLoopEnd(opts: {
+  loopMode: StanzaPlaybackLoopMode;
+  duration: number;
+  selectionSpan: StanzaSelectionSpan | null;
+  segments: DerivedSegment[];
+  skipped: SkippedSegmentSet;
+  /** The playhead. Past the reported duration, that duration is growing and bounds nothing. */
+  transportTime: number;
+}): number | null {
+  // `loopAll` wraps only once the media stops; while it plays past a short reported duration, the
+  // duration grows to the playhead each tick, and a bound there would queue nothing at all.
+  if (opts.transportTime > opts.duration) return null;
+  const playable = resolveStanzaLoopPlaybackWindow(opts);
+  if (!playable?.loop || !(playable.loopWrapEnd > 0)) return null;
+  return playable.loopWrapEnd - STANZA_LOOP_WRAP_TOLERANCE_SEC;
 }
 
 export type StanzaTransportLoopTickInput = {
@@ -112,7 +158,9 @@ export type StanzaTransportLoopTickResult = {
  * Pure one-tick evaluation mirroring the Stanza transport RAF (skip advance + loop wrap).
  * Used for characterization tests and {@link useStanzaTransportLoop}.
  */
-export function evaluateStanzaTransportLoopTick(input: StanzaTransportLoopTickInput): StanzaTransportLoopTickResult {
+export function evaluateStanzaTransportLoopTick(
+  input: StanzaTransportLoopTickInput
+): StanzaTransportLoopTickResult {
   const {
     transportTime: tLive,
     duration: d,
@@ -126,7 +174,10 @@ export function evaluateStanzaTransportLoopTick(input: StanzaTransportLoopTickIn
   } = input;
 
   let clearUserEnteredSection = false;
-  const effectiveLoopMode = resolveEffectiveStanzaLoopMode({ loopMode, selectionSpan: span });
+  const effectiveLoopMode = resolveEffectiveStanzaLoopMode({
+    loopMode,
+    selectionSpan: span,
+  });
 
   if (hasSkippedSections(skipped)) {
     const idx = findSegmentIndexAtTime(segs, tLive);
@@ -134,7 +185,11 @@ export function evaluateStanzaTransportLoopTick(input: StanzaTransportLoopTickIn
     if (seg && userEnteredSectionId && seg.id !== userEnteredSectionId) {
       clearUserEnteredSection = true;
     }
-    if (seg && userEnteredSectionId !== seg.id && isSegmentSkipped(seg, skipped)) {
+    if (
+      seg &&
+      userEnteredSectionId !== seg.id &&
+      isSegmentSkipped(seg, skipped)
+    ) {
       let windowStart = 0;
       let windowEnd = d > 0 ? d : seg.end;
       let loop = false;
@@ -197,17 +252,27 @@ export function evaluateStanzaTransportLoopTick(input: StanzaTransportLoopTickIn
       previousTransportTime,
       stalledFrames,
     });
-    const grownDuration = wrapDecision.duration > d ? wrapDecision.duration : null;
+    const grownDuration =
+      wrapDecision.duration > d ? wrapDecision.duration : null;
     const loopDuration = Math.max(d, wrapDecision.duration);
-    const { start } = resolvePlayableWindowAnchors(segs, skipped, 0, loopDuration);
+    const { start } = resolvePlayableWindowAnchors(
+      segs,
+      skipped,
+      0,
+      loopDuration
+    );
     return {
       skipSeekTarget: null,
       skipExhaustedPause: false,
       wrapSeekTarget: wrapDecision.shouldWrap ? start : null,
       seekBeforeLoopStart: null,
       grownDuration,
-      nextPreviousTransportTime: wrapDecision.shouldWrap ? null : wrapDecision.previousTransportTime,
-      nextStalledFrames: wrapDecision.shouldWrap ? 0 : wrapDecision.stalledFrames,
+      nextPreviousTransportTime: wrapDecision.shouldWrap
+        ? null
+        : wrapDecision.previousTransportTime,
+      nextStalledFrames: wrapDecision.shouldWrap
+        ? 0
+        : wrapDecision.stalledFrames,
       clearUserEnteredSection,
       transportClockStalled: false,
     };
@@ -215,7 +280,12 @@ export function evaluateStanzaTransportLoopTick(input: StanzaTransportLoopTickIn
 
   if (effectiveLoopMode === 'loopSelection' && span && playbackWindow) {
     const loopWrapEnd = playbackWindow.loopWrapEnd;
-    const { start } = resolvePlayableWindowAnchors(segs, skipped, span.start, span.end);
+    const { start } = resolvePlayableWindowAnchors(
+      segs,
+      skipped,
+      span.start,
+      span.end
+    );
 
     if (shouldWrapLoopSelection(tLive, loopWrapEnd)) {
       return {
@@ -252,7 +322,8 @@ export function evaluateStanzaTransportLoopTick(input: StanzaTransportLoopTickIn
       tLive < previousTransportTime - STANZA_IMPLAUSIBLE_BACK_JUMP_SEC;
 
     const clockSuspect =
-      jumpedBackImplausibly || nextStalledFrames >= STANZA_LOOP_TRANSPORT_STALL_FRAME_THRESHOLD;
+      jumpedBackImplausibly ||
+      nextStalledFrames >= STANZA_LOOP_TRANSPORT_STALL_FRAME_THRESHOLD;
 
     return {
       skipSeekTarget: null,
@@ -260,11 +331,15 @@ export function evaluateStanzaTransportLoopTick(input: StanzaTransportLoopTickIn
       wrapSeekTarget: null,
       // Only pre-roll to the loop start from a position we believe.
       seekBeforeLoopStart:
-        !clockSuspect && tLive < start - STANZA_LOOP_WRAP_TOLERANCE_SEC ? start : null,
+        !clockSuspect && tLive < start - STANZA_LOOP_WRAP_TOLERANCE_SEC
+          ? start
+          : null,
       grownDuration: null,
       // Keep the last believable reading; adopting a bogus one would make the NEXT tick think the
       // clock had resumed advancing from it.
-      nextPreviousTransportTime: jumpedBackImplausibly ? previousTransportTime : tLive,
+      nextPreviousTransportTime: jumpedBackImplausibly
+        ? previousTransportTime
+        : tLive,
       nextStalledFrames,
       clearUserEnteredSection,
       transportClockStalled: clockSuspect,

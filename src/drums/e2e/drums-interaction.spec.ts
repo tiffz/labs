@@ -12,6 +12,8 @@ test.describe('Darbuka Rhythm Trainer - User Interactions', () => {
       ].join(', '),
     );
     await expect(icons.first()).toBeVisible();
+    // Until the font loads, `icons-pending` clips each icon to a fixed box on purpose (materialIcons.css).
+    await expect(page.locator('html')).toHaveClass(/icons-ready/);
     // Mirrors materialIconCssWouldClipInk (page.evaluate cannot import app modules).
     const clipped = await page.evaluate(() => {
       const selectors = [

@@ -7,6 +7,11 @@ if [ -z "$INITIAL_STAGED_FILES" ]; then
   exit 0
 fi
 
+# One heavy gate at a time across every checkout on this machine (scripts/with-gate-lock.mjs).
+if [ "${LABS_GATE_LOCK_HELD:-}" != "1" ]; then
+  exec node scripts/with-gate-lock.mjs sh -e "$0"
+fi
+
 # Gates below run what is installed; match the lockfile first (npm ci when drifted, ~15s).
 npm run --silent check:node-modules-sync
 
