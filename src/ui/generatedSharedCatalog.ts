@@ -372,21 +372,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-getcompensateddetune-ts-getcompensateddetune",
-    "name": "getCompensatedDetune",
-    "path": "src/shared/audio/getCompensatedDetune.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Compensate pitch shift induced by playback-rate changes on an `AudioBufferSourceNode`. `AudioBufferSourceNode.detune` is in cents; changing `playbackRate` also shifts perceived pitch by `1200 * log2(rate)` cents. This returns the detune value so net pitch matches `transposeSemitones` at the given playback rate (same formula as Find the Beat / `useBeatSync`).",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-index-ts-audioplayer",
     "name": "AudioPlayer",
     "path": "src/shared/audio/index.ts",
@@ -637,7 +622,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Plays a decoded local track through `AudioBufferSourceNode` (detune) while the `<audio>` / `<video>` element stays the transport clock (often silent: `volume = 0`).",
+    "description": "Plays a decoded local track transposed, while the `<audio>` / `<video>` element stays the transport clock (often silent: `volume = 0`). Tempo follows the element and pitch follows `transposeSemitones`, independently. The element's rate, seeks and stalls are picked up on their own; owners only start, stop and set gain.",
     "tags": [
       "audio",
       "api"
@@ -1936,22 +1921,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-index-ts-media-clock-landing-late-budget-sec",
-    "name": "MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-index-ts-media-clock-landing-reach-sec",
     "name": "MEDIA_CLOCK_LANDING_REACH_SEC",
     "path": "src/shared/audio/platform/clocks/index.ts",
@@ -1978,6 +1947,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio",
       "api"
+    ],
+    "appsUsing": [],
+    "exportType": "named",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-mediaclocklandinglatebudgetsec",
+    "name": "mediaClockLandingLateBudgetSec",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio"
     ],
     "appsUsing": [],
     "exportType": "named",
@@ -2018,6 +2002,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-audio-platform-clocks-index-ts-mediaclockupdate",
     "name": "MediaClockUpdate",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-medialoopbounds",
+    "name": "MediaLoopBounds",
     "path": "src/shared/audio/platform/clocks/index.ts",
     "kind": "model",
     "stability": "stable",
@@ -2191,22 +2191,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-landing-late-budget-sec",
-    "name": "MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC",
-    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "How late the beat a jump back landed on may still sound. A late beat 1 is wanted over a missing one; at 4x CPU throttle a re-render left no frame for up to 372 ms after a wrap (measured).",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-landing-reach-sec",
     "name": "MEDIA_CLOCK_LANDING_REACH_SEC",
     "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
@@ -2236,6 +2220,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-mediaclocklandinglatebudgetsec",
+    "name": "mediaClockLandingLateBudgetSec",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How late, on the audio clock, the beat a jump back landed on may still sound. A late beat 1 is wanted over a missing one, so it may be late until the next beat is due, and by 0.45 s at fast tempos. Measured on a slow CI runner: no frame for 467 ms after a wrap (run 50382786943).",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -2294,6 +2293,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "playback-core",
     "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - While a seek or loop wrap is still `seeking`, `currentTime` reads the target and does not move. The music comes back 30-400 ms later (measured). - The first motion after that is not playback either. The clock creeps 8-43 ms, often at full speed, waits there for the music to catch up, and from then on keeps step (measured on a Mac and on CI). Beat 1 of a loop pass timed from the landing, the creep or a guess sounded up to 112 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek forward is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. A jump back is `held`: there is no reference, and nothing may be queued, until the clock has proved it is running. Then it is `resumed`, and the beat it landed on is owed: a little late, never early and never dropped.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-medialoopbounds",
+    "name": "MediaLoopBounds",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Where a loop wraps (`end`) and the media time it seeks to (`start`).",
     "tags": [
       "audio",
       "api"
@@ -4762,6 +4777,37 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-rendertransposedoffline-ts-rendertransposedoffline",
+    "name": "renderTransposedOffline",
+    "path": "src/shared/audio/renderTransposedOffline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Render tracks mixed at `playbackRate` (tempo) and `transposeSemitones` (pitch), independently. The output lasts `longest / playbackRate`, so an export matches what the practice view played.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-rendertransposedoffline-ts-transposedofflinetrack",
+    "name": "TransposedOfflineTrack",
+    "path": "src/shared/audio/renderTransposedOffline.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-reverb-ts-convertreverbstrengthtowetlevel",
     "name": "convertReverbStrengthToWetLevel",
     "path": "src/shared/audio/reverb.ts",
@@ -5078,6 +5124,210 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-stretchnode-ts-createsignalsmithstretchnode",
+    "name": "createSignalsmithStretchNode",
+    "path": "src/shared/audio/stretchNode.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Load the library on first use: no transpose, no download.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-stretchnode-ts-loadbufferintostretchnode",
+    "name": "loadBufferIntoStretchNode",
+    "path": "src/shared/audio/stretchNode.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Copy a buffer's channels into the node; the copies move across without a second copy. The node counts samples at the context's rate, so a buffer at another rate is resampled first: played as it is, it would change both speed and pitch.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-stretchnode-ts-preloadstretchlibrary",
+    "name": "preloadStretchLibrary",
+    "path": "src/shared/audio/stretchNode.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Prove that pitch shift works here, ahead of playback. Owners await this before they silence the element, so a failure shows as an error and the song stays audible. It starts a real node: a library that downloads can still fail inside the worklet.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-stretchnode-ts-stretchnodefactory",
+    "name": "StretchNodeFactory",
+    "path": "src/shared/audio/stretchNode.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "The slice of the Signalsmith Stretch node (MIT, `signalsmith-stretch`) that Labs uses. It is an `AudioWorkletNode` that plays buffers it holds, time-stretched and pitch-shifted independently. In buffer mode it reads ahead and compensates its own latency, so a schedule for context time T is heard at T. That is why Labs uses buffer mode and not a live-input shifter behind a `MediaElementSourceNode`: live input would put the music a block late against the click.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-stretchnode-ts-stretchnodelike",
+    "name": "StretchNodeLike",
+    "path": "src/shared/audio/stretchNode.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "The slice of the Signalsmith Stretch node (MIT, `signalsmith-stretch`) that Labs uses. It is an `AudioWorkletNode` that plays buffers it holds, time-stretched and pitch-shifted independently. In buffer mode it reads ahead and compensates its own latency, so a schedule for context time T is heard at T. That is why Labs uses buffer mode and not a live-input shifter behind a `MediaElementSourceNode`: live input would put the music a block late against the click.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-stretchnode-ts-stretchschedule",
+    "name": "StretchSchedule",
+    "path": "src/shared/audio/stretchNode.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "The slice of the Signalsmith Stretch node (MIT, `signalsmith-stretch`) that Labs uses. It is an `AudioWorkletNode` that plays buffers it holds, time-stretched and pitch-shifted independently. In buffer mode it reads ahead and compensates its own latency, so a schedule for context time T is heard at T. That is why Labs uses buffer mode and not a live-input shifter behind a `MediaElementSourceNode`: live input would put the music a block late against the click.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-transposefollow-ts-stretchanchor",
+    "name": "StretchAnchor",
+    "path": "src/shared/audio/transposeFollow.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "What the stretch node was last told: at context time `output`, play buffer time `input`.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-transposefollow-ts-stretchinputat",
+    "name": "stretchInputAt",
+    "path": "src/shared/audio/transposeFollow.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Buffer position the node is playing at `ctxTime`.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-transposefollow-ts-transportclock",
+    "name": "TransportClock",
+    "path": "src/shared/audio/transposeFollow.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "The media element, or anything that reads like one.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-transposefollow-ts-transposefollow",
+    "name": "TransposeFollow",
+    "path": "src/shared/audio/transposeFollow.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Follows one element. `anchor` is the line the nodes should be on, or `null` for silence; it is the same object until it changes. An anchor starts at the reading that made it, so applying it never rewrites the past.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-transposefollow-ts-transposefollowreading",
+    "name": "TransposeFollowReading",
+    "path": "src/shared/audio/transposeFollow.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Clock maths for transposed playback that follows a media element. A time-stretch node plays a decoded buffer, and its position is a straight line in AudioContext time: `input + (ctxTime - output) * rate`. The `<audio>` / `<video>` element is the transport clock. keeps the line on the element: it holds, nudges the rate a little, moves the line, or stays silent while the element is not playing yet. Tempo and pitch are separate here on purpose. The previous mirror played an `AudioBufferSourceNode` whose effective speed is `playbackRate * 2^(detune / 1200)`, so any transpose also changed tempo: +2 semitones ran 12% fast at every speed setting.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-transposestretchfollower-ts-transposestretchfollower",
+    "name": "TransposeStretchFollower",
+    "path": "src/shared/audio/transposeStretchFollower.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Plays decoded buffers transposed, at the media element's tempo and position. The element stays the transport clock (usually silent). Every tick the follower reads its time, rate and paused state and keeps each stretch node on it: rate changes, seeks and stalls all land without the owner having to restart anything.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-transposestretchfollower-ts-transposestretchfolloweroptions",
+    "name": "TransposeStretchFollowerOptions",
+    "path": "src/shared/audio/transposeStretchFollower.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
     "demoId": null
   },
   {

@@ -45,9 +45,45 @@ The wrap is a seek, and the two scheduled layers must sound exactly one beat 1 p
   later beats are on time. Do not time it from a guess: on a slow machine no frame may run before the
   guess sounds, so nothing can correct it (CI: 58-92 ms early).
 
-A forward jump and a hidden tab trust their reading. Measured with
-`e2e/smoke/stanza-metronome-drums-grid.spec.ts` on a busy Mac: a section wrap lands 33-108 ms late, a
-whole-song wrap 1-19 ms late. Before, each wrap played two downbeats, the first 50-200 ms early.
+A looping song never reports a stop. At its end the element fires `pause`, then `ended`, and
+`handleLocalMediaEnded` restarts it in the same turn with `isPlaying` left true. Reporting the stop
+re-rendered the workspace twice as the next pass began: on a slow CI runner no frame ran for its
+first 467 ms, and beat 1 was lost. `ended` from the element also outranks the stored playhead, which
+can be 0.2 s old; trusting the playhead stopped 7 of 30 songs at their end (4x CPU throttle).
+
+Both layers get the loop's start and end. If no frame ran until well into a pass, the start tells
+them which beat 1 they owe, and it sounds at once, up to one beat late. If playback did stop, the
+clock remembers where, so coming back further down the song is held too.
+
+A forward jump, a plain Play and a hidden tab trust their reading. Measured at 4x CPU throttle over
+56 wraps, dev server and production build: beat 1 lands 27-105 ms late, never early or missing.
+
+## Transposed playback (local files)
+
+`AudioBufferSourceNode` cannot shift pitch without shifting speed: it plays at
+`playbackRate * 2^(detune / 1200)`. A transposed song therefore plays through a time-stretch
+worklet ([Signalsmith Stretch](https://www.npmjs.com/package/signalsmith-stretch), MIT, loaded on
+first use), which takes speed and pitch separately. The element stays the transport clock, silent.
+
+- `TransposeStretchFollower` (`src/shared/audio/transposeStretchFollower.ts`) reads the element every
+  20 ms and keeps the worklet on it. Speed changes, seeks, stalls and loop wraps need no restart.
+- `TransposeFollow` (`transposeFollow.ts`) holds the maths. It nudges the speed to close a small
+  error, moves past 30 ms, and goes silent past 150 ms or while the element is not moving. It uses
+  `MediaClockTiming`, so the music waits for the same proof of playback as the click.
+- The worklet plays decoded buffers, not live input. It reads ahead and cancels its own latency;
+  live input would put the music a block (50-120 ms) behind the click.
+- The worklet loads from the library's own file (`moduleUrl`, `stretchNode.ts`). Left to itself the
+  library builds it from its functions' source text, which minifying breaks: silent in production,
+  fine on the dev server. The app starts a real node before it silences the element, so a failure
+  shows an error and the song plays on in its own key. Check changes here on a production build.
+- Export renders through the same library (`renderTransposedOffline.ts`).
+
+Measured for a minute at each of 1x, 0.75x and 0.5x with +/-2 and +/-5 semitones: at most 1.8 ms of
+drift a minute. Measure again after changing any of this:
+
+```bash
+LABS_TRANSPOSE_DRIFT_SEC=60 npx playwright test e2e/smoke/stanza-transpose-tempo.spec.ts --workers=1
+```
 
 ## Skipped sections
 

@@ -12,8 +12,8 @@ import { defineConfig } from '@playwright/test';
  * (`e2e/labsTest.ts`); reaching the real host is this check's whole point.
  *
  * No test retries (docs/FLAKY_TESTS.md): a retry would also pass a page that crashes on every other
- * load. The spec instead retries only the navigation, and only on a network error or a 5xx, which
- * is the CDN failing rather than the site. The workflow closes its issue after two green runs in a
+ * load. The spec instead loads a route a second time only when our own host failed a request on the
+ * first (a network error or a 5xx), which is the CDN failing rather than the site. The workflow closes its issue after two green runs in a
  * row, so one bad night does not flap it.
  */
 const LIVE_BASE_URL = process.env.LABS_LIVE_BASE_URL?.trim() || 'https://labs.tiffzhang.com';
@@ -22,7 +22,8 @@ export default defineConfig({
   testDir: 'e2e/live',
   testMatch: '**/*.live.ts',
   outputDir: 'test-results/live',
-  timeout: 60_000,
+  // Room for two visits to one route.
+  timeout: 120_000,
   retries: 0,
   workers: process.env.CI ? 4 : 2,
   reporter: [['list'], ['json', { outputFile: 'test-results/live-report.json' }]],

@@ -10,6 +10,7 @@ import {
   mergeStanzaSongWithRemotePreference,
 } from '../utils/stanzaSongMetadataMerge';
 import { consolidateStanzaSongDuplicates } from '../utils/stanzaSongDeduplication';
+import { STANZA_SONG_MERGED_FIELDS } from '../utils/stanzaSongMergePolicy';
 import { mergeStanzaStemTracks } from '../utils/stanzaStemMerge';
 import type { StanzaSongDriveRow, StanzaStemDriveRow } from './stanzaDriveEnvelope';
 
@@ -72,28 +73,27 @@ function stemsFromDriveRowMetadata(
   return mergeStanzaStemTracks(undefined, remoteStems);
 }
 
-function stanzaPracticeFieldsFromDriveRow(row: StanzaSongDriveRow): Omit<
-  StanzaSong,
-  'id' | 'ytId' | 'title' | 'markers' | 'stats' | 'updatedAt' | 'stems' | 'localMediaFingerprint'
-> {
+/**
+ * Rebuild a `StanzaSong` from its Drive row, taking every field the merge policy calls `merged`.
+ *
+ * Derived from the policy, not listed here. This was a hand-kept list, and it silently dropped
+ * `deletedMarkerIds` (so section deletes from a newer remote row came back), `playbackRate`,
+ * `encoreSongId` and `driveMainMediaBytesFingerprint`.
+ */
+function songFieldsFromDriveRow(row: StanzaSongDriveRow): StanzaSong {
+  const synced: Partial<Record<keyof StanzaSong, unknown>> = {};
+  for (const field of STANZA_SONG_MERGED_FIELDS) {
+    if (row[field] !== undefined) synced[field] = row[field];
+  }
   return {
-    primaryGain: row.primaryGain,
-    primaryMuted: row.primaryMuted,
-    metronomeBySegmentId: row.metronomeBySegmentId,
-    metronomeSongCalibration: row.metronomeSongCalibration,
-    metronomeTimingScope: row.metronomeTimingScope,
-    metronomeEnabled: row.metronomeEnabled,
-    metronomeGain: row.metronomeGain,
-    metronomeMuted: row.metronomeMuted,
-    drumsEnabled: row.drumsEnabled,
-    drumPattern: row.drumPattern,
-    drumPatternBySegmentId: row.drumPatternBySegmentId,
-    drumsGain: row.drumsGain,
-    drumsMuted: row.drumsMuted,
-    localTransposeSemitones: row.localTransposeSemitones,
-    localOriginalKey: row.localOriginalKey,
-    skippedBySegmentId: row.skippedBySegmentId,
-    practiceSource: row.practiceSource,
+    ...(synced as Partial<StanzaSong>),
+    id: row.id,
+    ytId: row.ytId || null,
+    title: row.title,
+    markers: row.markers ?? [],
+    stats: row.stats ?? {},
+    updatedAt: row.updatedAt,
+    stems: stemsFromDriveRowMetadata(row.stems),
   };
 }
 
@@ -113,50 +113,13 @@ function stanzaLocalUploadPracticeRowFromDriveMetadata(row: StanzaSongDriveRow):
     row.localOriginalKey != null ||
     (row.localTransposeSemitones ?? 0) !== 0;
   if (!hasPractice) return null;
-  return {
-    id: row.id,
-    ytId: null,
-    title: row.title,
-    markers: row.markers ?? [],
-    stats: row.stats ?? {},
-    updatedAt: row.updatedAt,
-    localMediaFingerprint: fp,
-    stems: stemsFromDriveRowMetadata(row.stems),
-    ...stanzaPracticeFieldsFromDriveRow(row),
-  };
+  return { ...songFieldsFromDriveRow(row), localMediaFingerprint: fp };
 }
 
 /** Build a playable row from Drive metadata (YouTube or Drive-linked audio only). */
 export function stanzaSongFromDriveRow(row: StanzaSongDriveRow): StanzaSong | null {
-  if (row.ytId) {
-    return {
-      id: row.id,
-      ytId: row.ytId,
-      title: row.title,
-      markers: row.markers ?? [],
-      stats: row.stats ?? {},
-      updatedAt: row.updatedAt,
-      driveSourceFileId: row.driveSourceFileId,
-      stems: stemsFromDriveRowMetadata(row.stems),
-      localMediaFingerprint: row.localMediaFingerprint,
-      ...stanzaPracticeFieldsFromDriveRow(row),
-    };
-  }
-  if (row.driveSourceFileId?.trim()) {
-    return {
-      id: row.id,
-      ytId: null,
-      title: row.title,
-      markers: row.markers ?? [],
-      stats: row.stats ?? {},
-      updatedAt: row.updatedAt,
-      driveSourceFileId: row.driveSourceFileId,
-      stems: stemsFromDriveRowMetadata(row.stems),
-      localMediaFingerprint: row.localMediaFingerprint,
-      ...stanzaPracticeFieldsFromDriveRow(row),
-    };
-  }
-  return null;
+  if (!row.ytId && !row.driveSourceFileId?.trim()) return null;
+  return songFieldsFromDriveRow(row);
 }
 
 function mergeOneSong(
@@ -189,6 +152,8 @@ function mergeOneSong(
         drumsGain: remote.drumsGain ?? local.drumsGain,
         drumsMuted: remote.drumsMuted ?? local.drumsMuted,
         localTransposeSemitones: remote.localTransposeSemitones ?? local.localTransposeSemitones,
+        localOriginalKey: remote.localOriginalKey ?? local.localOriginalKey,
+        playbackRate: remote.playbackRate ?? local.playbackRate,
         stems: stemMetaFromRemote(local.stems, remote.stems),
         localAudioBlob: local.localAudioBlob,
         localVideoThumbnailBlob: local.localVideoThumbnailBlob,

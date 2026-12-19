@@ -236,7 +236,67 @@ async function buildE2eSongWithDualSources(): Promise<StanzaSong> {
   };
 }
 
+export const STANZA_E2E_TRANSPOSED_SONG_ID = '__stanza_e2e_transposed__';
+export const STANZA_E2E_TRANSPOSED_SONG_TITLE = 'E2E Transposed Song';
+/** A burst of noise starts on each beat: 120 BPM from 0. */
+export const STANZA_E2E_TRANSPOSED_BEAT_SEC = 0.5;
+
+/** Silence with a 40 ms decaying burst of noise on every beat, so a recording can be timed. */
+export async function createBeatWavBlob(durationSec: number): Promise<Blob> {
+  const silent = createMinimalWavBlobForStanzaE2e(durationSec);
+  const bytes = new Uint8Array(await silent.arrayBuffer());
+  const sampleRate = 8000;
+  let seed = 1;
+  for (
+    let beat = 0;
+    beat < durationSec - 0.1;
+    beat += STANZA_E2E_TRANSPOSED_BEAT_SEC
+  ) {
+    for (let i = 0; i < 320; i++) {
+      seed = (seed * 16807) % 2147483647;
+      const noise = (seed / 2147483647) * 2 - 1;
+      bytes[44 + Math.round(beat * sampleRate) + i] =
+        128 + Math.round(noise * 110 * Math.exp(-i / 80));
+    }
+  }
+  return new Blob([bytes], { type: 'audio/wav' });
+}
+
+export type StanzaE2eTransposedSongOptions = {
+  semitones: number;
+  durationSec: number;
+  stems?: number;
+};
+
+async function buildE2eTransposedSong({
+  semitones,
+  durationSec,
+  stems = 0,
+}: StanzaE2eTransposedSongOptions): Promise<StanzaSong> {
+  const beats = await createBeatWavBlob(durationSec);
+  return {
+    id: STANZA_E2E_TRANSPOSED_SONG_ID,
+    ytId: null,
+    title: STANZA_E2E_TRANSPOSED_SONG_TITLE,
+    markers: [],
+    stats: {},
+    updatedAt: Date.now(),
+    localAudioBlob: beats,
+    localTransposeSemitones: semitones,
+    stems: Array.from({ length: stems }, (_, i) => ({
+      id: `__stanza_e2e_transposed_stem_${i}__`,
+      label: `E2E beat stem ${i + 1}`,
+      localBlob: beats,
+      gain: 0.5,
+      muted: false,
+    })),
+  };
+}
+
 export type StanzaE2eWindowHooks = {
+  seedTransposedSong: (
+    options: StanzaE2eTransposedSongOptions
+  ) => Promise<string>;
   seedSongWithStems: () => Promise<string>;
   seedSongWithDrumsPlayback: () => Promise<string>;
   seedSongWithLoopPlayback: () => Promise<string>;
@@ -297,6 +357,12 @@ export function installStanzaE2eHooks(): void {
     },
     async seedSongWithPracticeRail() {
       const row = await buildE2eSongWithPracticeRail();
+      await stanzaDb.songs.put(row);
+      writeStanzaLastSelectedSongId(row.id);
+      return row.id;
+    },
+    async seedTransposedSong(options) {
+      const row = await buildE2eTransposedSong(options);
       await stanzaDb.songs.put(row);
       writeStanzaLastSelectedSongId(row.id);
       return row.id;

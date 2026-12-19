@@ -41,7 +41,6 @@ export type UseStanzaUnifiedTransportOptions = {
   transposeStemBusRef: MutableRefObject<StanzaLocalTransposeStemBus | null>;
   transposeStemMixPackageRef: MutableRefObject<{
     main: AudioBuffer;
-    stems: Map<string, AudioBuffer>;
   } | null>;
   playbackMixRef: MutableRefObject<{ primaryGain: number; stems: StanzaStemTrack[] }>;
   timeRef: MutableRefObject<number>;
@@ -156,11 +155,8 @@ export function useStanzaUnifiedTransport(
         mirror.stop();
         return;
       }
-      if (mirror.hasActiveSource()) {
-        mirror.setLinearGain(linear);
-        return;
-      }
-      mirror.startOrRestart(main.currentTime, main.playbackRate, transpose, linear);
+      // Idempotent: the mirror follows the element's rate and seeks itself.
+      mirror.startOrRestart(main, transpose, linear);
       return;
     }
     mirror?.stop();
@@ -176,13 +172,8 @@ export function useStanzaUnifiedTransport(
       bus.stop();
       return;
     }
-    if (bus.hasActiveSources()) {
-      bus.updateMix(primaryMuted, mix.primaryGain, mix.stems);
-      return;
-    }
     bus.startOrRestart(
-      main.currentTime,
-      main.playbackRate,
+      main,
       transpose,
       primaryMuted,
       mix.primaryGain,
@@ -491,6 +482,8 @@ export function useStanzaUnifiedTransport(
             paused: main.paused,
           });
           pauseStemAudios();
+          // A refused play fires no `pause`, so a loop restart that fails must say it stopped.
+          if (main.paused) setPlayback((p) => (p.isPlaying ? { ...p, isPlaying: false } : p));
           if (stemWebAudioMixerEnabled && stemMixerPrepared) {
             abandonWebAudioMix();
             restoreHtmlStemVolumes();
@@ -523,6 +516,7 @@ export function useStanzaUnifiedTransport(
     segmentsRef,
     skippedBySegmentIdRef,
     ytControllerRef,
+    setPlayback,
   ]);
 
   const playUnifiedRef = useRef(playUnified);

@@ -1,5 +1,6 @@
-import { test, expect, type Page } from './labsTest';
+import { test, expect, type Locator, type Page } from './labsTest';
 import { enterEncoreApp } from './helpers/enterEncoreApp';
+import { enterWordsApp } from './helpers/enterWordsApp';
 import { clickStanzaLibraryCard } from './helpers/stanzaLibrary';
 
 const ENCORE_CHORD_PLAYBACK_SETTINGS_KEY = 'encore-originals-chord-playback-settings';
@@ -50,10 +51,43 @@ async function seedEncoreOriginalWithChords(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Left edge of the highlighted note, or null when none is drawn right now.
+ *
+ * Finds and measures it in ONE page call. Every highlight change redraws the notation, so a locator
+ * that resolves the note first and measures it second can measure a detached node (width 0). On a
+ * slow CI runner that happened four polls in a row, until the song ended.
+ */
+function readHighlightLeft(notation: Locator): Promise<number | null> {
+  return notation.evaluate((frame) => {
+    const box = frame.querySelector('[data-highlighted="true"]')?.getBoundingClientRect();
+    return box && box.width > 0 ? box.left : null;
+  });
+}
+
+/** The highlight shows, then shows somewhere else. A highlight that only vanishes has not moved. */
+async function expectHighlightMoves(notation: Locator, timeout: number): Promise<void> {
+  let firstLeft: number | null = null;
+  await expect
+    .poll(async () => (firstLeft = await readHighlightLeft(notation)), {
+      timeout,
+      message: 'drum highlight should appear',
+    })
+    .not.toBeNull();
+  await expect
+    .poll(
+      async () => {
+        const left = await readHighlightLeft(notation);
+        return left !== null && left !== firstLeft;
+      },
+      { timeout, message: 'drum highlight should move during playback' },
+    )
+    .toBe(true);
+}
+
 test.describe('Playback UI regressions', () => {
   test('Words chord sound menu uses words appearance on portaled paper', async ({ page }) => {
-    await page.goto('/words/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Words in Rhythm');
+    await enterWordsApp(page);
 
     await page.getByRole('button', { name: 'Sound settings' }).click();
     await page.getByRole('button', { name: 'Chord sound' }).click();
@@ -87,27 +121,9 @@ test.describe('Playback UI regressions', () => {
     ).toBeVisible({ timeout: 15_000 });
     await drumEditor.getByRole('button', { name: /^Done$/i }).click();
 
-    const readHighlightLeft = async (): Promise<number | null> =>
-      notation.locator('[data-highlighted="true"]').first().evaluate((el) => {
-        const box = el.getBoundingClientRect();
-        return box.width > 0 ? box.left : null;
-      });
-
-    // Wider poll windows: the highlight is driven by real-time audio playback,
-    // which starts and advances slowly under CI's CPU contention (a recurring
-    // pre-push flake). More time is the honest accommodation for a real-time
-    // clock — it cannot be sped up — and stays inside the 60s test budget.
-    await expect
-      .poll(readHighlightLeft, { timeout: 20_000, message: 'highlight should appear' })
-      .not.toBeNull();
-
-    const firstLeft = await readHighlightLeft();
-    await expect
-      .poll(readHighlightLeft, {
-        timeout: 20_000,
-        message: 'highlight should move during playback',
-      })
-      .not.toBe(firstLeft);
+    // 20s: the highlight follows real-time audio, which starts and advances slowly under CI's CPU
+    // contention. Inside the 90s test budget.
+    await expectHighlightMoves(notation, 20_000);
   });
 
   test('Stanza drums enabled: pattern input visible and notation highlight moves during playback', async ({
@@ -144,32 +160,17 @@ test.describe('Playback UI regressions', () => {
     await drumEditor.getByRole('button', { name: /^Done$/i }).click();
     await expect(page.getByRole('button', { name: /Edit drum pattern/i })).toBeVisible();
 
+    // The fixture song lasts 4 s. Loop it, so the highlight cannot end before a slow runner reads it.
+    await page.getByRole('button', { name: 'Loop whole song' }).click();
     await page.locator('button.stanza-play-btn').click();
     const notation = page.locator('.stanza-drums-notation-frame');
     await expect(notation).toBeVisible({ timeout: 10_000 });
 
-    const readHighlightLeft = async (): Promise<number | null> =>
-      notation.locator('[data-highlighted="true"]').first().evaluate((el) => {
-        const box = el.getBoundingClientRect();
-        return box.width > 0 ? box.left : null;
-      });
-
-    await expect
-      .poll(readHighlightLeft, { timeout: 12_000, message: 'drum highlight should appear' })
-      .not.toBeNull();
-
-    const firstLeft = await readHighlightLeft();
-    await expect
-      .poll(readHighlightLeft, {
-        timeout: 10_000,
-        message: 'drum highlight should move during playback',
-      })
-      .not.toBe(firstLeft);
+    await expectHighlightMoves(notation, 12_000);
   });
 
   test('Words section settings: host rhythm input + DrumAccompaniment preset row', async ({ page }) => {
-    await page.goto('/words/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Words in Rhythm');
+    await enterWordsApp(page);
 
     await page.getByRole('button', { name: 'Verse settings' }).click();
     await expect(page.getByPlaceholder('D---T---D-D-T---')).toBeVisible({ timeout: 5_000 });

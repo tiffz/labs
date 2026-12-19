@@ -26,3 +26,13 @@ declare module 'jest-axe' {
 declare module '@fontsource/material-icons';
 declare module '@fontsource/noto-music';
 declare module 'material-symbols/outlined.css';
+
+/** No bundled types. Labs narrows the node in `src/shared/audio/stretchNode.ts`. */
+declare module 'signalsmith-stretch' {
+  const SignalsmithStretch: {
+    (context: BaseAudioContext, options?: AudioWorkletNodeOptions): Promise<AudioWorkletNode>;
+    /** Where to load the worklet from, in place of a blob of the library's own source text. */
+    moduleUrl?: string;
+  };
+  export default SignalsmithStretch;
+}
