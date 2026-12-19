@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { startTransition, useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 
 import { labsPlaybackSafeCall } from '../../shared/utils/labsPlaybackSafeCall';
 
@@ -75,7 +75,11 @@ export function useStanzaTransportLoop(opts: UseStanzaTransportLoopOptions): {
 
   const performLoopWrap = useCallback((seekTarget: number) => {
     if (!loopWrapGuardRef.current.tryPerform()) return;
-    refsRef.current.seekUnifiedRef.current(seekTarget, { flushPlaybackState: true });
+    // The seek runs now. Only the render it asks for is a transition: beat 1 is due within 100 ms,
+    // and an urgent render of the page would hold it up.
+    startTransition(() => {
+      refsRef.current.seekUnifiedRef.current(seekTarget, { flushPlaybackState: true });
+    });
     // The song's end paused the element. Restart it now: a frame can be 200-460 ms away on a slow
     // page (measured on CI), all of it silence.
     const main = refsRef.current.isYoutubeRef.current ? null : getLocalMainMedia();

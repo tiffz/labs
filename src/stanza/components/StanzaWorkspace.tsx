@@ -104,7 +104,6 @@ import {
   markerTimesEqual,
 } from '../utils/stanzaMarkerSpacing';
 import { recordDeletedMarkerIds } from '../utils/stanzaMarkerTombstones';
-import { useStanzaLiveBeatTime } from '../hooks/useStanzaLiveBeatTime';
 import type { StanzaMarkersChangeContext } from './StanzaTimeline';
 import { useStanzaLocalDecodedDuration } from '../hooks/useStanzaLocalDecodedDuration';
 import { useStanzaLocalPlaybackObjectUrls } from '../hooks/useStanzaLocalPlaybackObjectUrls';
@@ -189,7 +188,7 @@ import {
 import { useMetronomePreferences } from '../../shared/audio/platform/metronome';
 import { useStanzaMetronomePersistence } from '../hooks/useStanzaMetronomePersistence';
 import { createMediaTimelineDrumScheduler } from '../../shared/audio/platform/hooks/useMediaTimelineDrumScheduler';
-import DrumAccompaniment from '../../shared/components/music/DrumAccompaniment';
+import StanzaLiveDrums from './stanzaWorkspace/StanzaLiveDrums';
 import { useLabsConfirm } from '../../shared/components/useLabsConfirm';
 import type { MusicKey } from '../../shared/music/musicInputConstants';
 import {
@@ -2876,28 +2875,6 @@ export default function StanzaWorkspace() {
   const drumsAnchorMediaTime = drumsHasGrid
     ? (timingGridSource.anchor as number)
     : 0;
-  /**
-   * Read from the live transport clock — the one the drum scheduler uses — not from
-   * `playback.currentTime`, which the media element only refreshes on `timeupdate` (~4 Hz). Two
-   * clocks for one playhead put the highlight up to half a beat behind the sound at 120 BPM.
-   */
-  const drumsCurrentBeatTime = useStanzaLiveBeatTime({
-    isPlaying: playback.isPlaying,
-    getTime,
-    anchorMediaTime: drumsAnchorMediaTime,
-    bpm: drumsBpm,
-    fallbackTime: playback.currentTime,
-  });
-  const drumsBeatPeriod = 60 / drumsBpm;
-  const drumsAbsoluteBeat = drumsHasGrid
-    ? Math.floor(drumsCurrentBeatTime / drumsBeatPeriod)
-    : 0;
-  /** Beat index within the measure (0-based) for mini-notation metronome dots. */
-  const drumsCurrentBeat = drumsHasGrid
-    ? ((drumsAbsoluteBeat % STANZA_DRUMS_DEFAULT_TIME_SIGNATURE.numerator) +
-        STANZA_DRUMS_DEFAULT_TIME_SIGNATURE.numerator) %
-      STANZA_DRUMS_DEFAULT_TIME_SIGNATURE.numerator
-    : 0;
   const drumsPlaybackPattern = useMemo(() => {
     if (!selected) return STANZA_DRUMS_DEFAULT_PATTERN;
     if (playbackMetSeg) {
@@ -3723,15 +3700,18 @@ export default function StanzaWorkspace() {
                             </Box>
                             {selected.drumsEnabled ? (
                               <Box className="stanza-drums-panel">
-                                <DrumAccompaniment
+                                <StanzaLiveDrums
                                   {...STANZA_DRUM_PANEL_UX}
                                   bpm={drumsBpm}
                                   timeSignature={
                                     STANZA_DRUMS_DEFAULT_TIME_SIGNATURE
                                   }
                                   isPlaying={drumsActuallyPlaying}
-                                  currentBeatTime={drumsCurrentBeatTime}
-                                  currentBeat={drumsCurrentBeat}
+                                  transportPlaying={playback.isPlaying}
+                                  getTime={getTime}
+                                  anchorMediaTime={drumsAnchorMediaTime}
+                                  hasGrid={drumsHasGrid}
+                                  pausedTime={playback.currentTime}
                                   metronomeEnabled={Boolean(
                                     selected.metronomeEnabled
                                   )}

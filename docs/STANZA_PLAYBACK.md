@@ -10,7 +10,7 @@ Related ADRs: [0003](../docs/adr/0003-stanza-multi-stem-playback.md) (stems), [0
 | -------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
 | **Live transport**   | YouTube IFrame `getCurrentTime()` or `HTMLMediaElement.currentTime` | Loop RAF, metronome while playing (`getTime()`), skip advance |
 | **`timeRef`**        | Mirrored from React + seek writes                                   | Metronome while paused, marker placement helpers              |
-| **`playback` state** | `timeupdate` / YouTube poll (40ms merge epsilon)                    | Timeline paint, drums beat index                              |
+| **`playback` state** | `timeupdate` / YouTube poll (40ms merge epsilon)                    | Timeline paint                                                |
 
 Display paint may clamp the playhead in **loop selection** mode (`stanzaPlayheadDisplayTime`); audible transport follows live DOM unless programmatically seeked.
 
@@ -74,6 +74,18 @@ until 50 ms (1x CPU) or 370 ms (4x) into the music, and beat 1 was lost. So:
 
 Measured over 48 starts, both builds, 1x and 4x CPU throttle: both layers sound beat 1 every time,
 41 ms early to 4 ms late. YouTube songs are not cued; they still wait for the render.
+
+**Renders while playing.** No frame can queue a beat while the page renders, so a render that spans
+the loop wrap makes beat 1 late by its own length. React's dev build makes about two renders a second
+3-4 times slower: it records a stack for the first 10,000 elements of each second. So:
+
+- State that moves with the beat lives in a leaf: the drum highlight is in `StanzaLiveDrums`. In
+  `StanzaWorkspace` it rendered the whole page 8 times a second.
+- The playing `timeupdate` and the loop wrap's playhead jump are transitions. A paused seek is urgent.
+- The last `timeupdate` of a song has `paused` set, with `pause` and `ended` still to come. It is not
+  a stop: `ended` decides.
+
+Dev server, 4x CPU throttle, 20 wraps each: the worst beat 1 went from 340 ms late to 76 ms.
 
 ## Transposed playback (local files)
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useRef, useState } from 'react';
+import { Suspense, use, useRef, useState } from 'react';
 import {
   act,
   fireEvent,
@@ -127,6 +127,59 @@ describe('the song end', () => {
     const { playUnified, isPlaying } = setup('through');
     expect(playUnified).not.toHaveBeenCalled();
     expect(isPlaying).toBe(false);
+  });
+});
+
+describe('the render a loop wrap asks for', () => {
+  const never = new Promise<never>(() => {});
+  function Page({ time }: { time: number }) {
+    if (time === 0) use(never);
+    return <p>old page</p>;
+  }
+
+  // An urgent update that suspends shows the fallback; a transition keeps the old page.
+  it('is a transition, so it cannot hold up beat 1', async () => {
+    const el = { duration: SONG_END, currentTime: SONG_END, paused: true, ended: true };
+    function Host() {
+      const [time, setTime] = useState(SONG_END);
+      const refs = {
+        durationRef: ref(SONG_END),
+        knownHorizonSecRef: ref(SONG_END),
+        timeRef: ref(SONG_END),
+        loopModeRef: ref('loopAll'),
+        effectiveSelectionSpanRef: ref(null),
+        segmentsRef: ref([]),
+        skippedBySegmentIdRef: ref({}),
+        hasAnySkippedSectionRef: ref(false),
+        isYoutubeRef: ref(false),
+        playingRef: ref(false),
+        seekUnifiedRef: ref((t: number) => {
+          el.currentTime = t;
+          setTime(t);
+        }),
+        playUnifiedRef: ref(() => {}),
+      } as unknown as UseStanzaTransportLoopRefs;
+      const { handleLocalMediaEnded } = useStanzaTransportLoop({
+        refsRef: ref(refs),
+        readLiveTransportTime: () => el.currentTime,
+        getLocalMainMedia: () => el as HTMLMediaElement,
+        setPlayback: () => {},
+      });
+      return (
+        <>
+          <button onClick={handleLocalMediaEnded}>end</button>
+          <Suspense fallback={<p>blocked</p>}>
+            <Page time={time} />
+          </Suspense>
+        </>
+      );
+    }
+    render(<Host />);
+    await act(async () => {
+      fireEvent.click(screen.getByText('end'));
+    });
+    expect(el.currentTime).toBe(0);
+    expect(screen.queryByText('blocked')).toBeNull();
   });
 });
 
