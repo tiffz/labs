@@ -1,3 +1,4 @@
+import type { MediaLoopBounds } from '../../shared/audio/platform/clocks/mediaClockStep';
 import type { StanzaPlaybackLoopMode } from './stanzaPlaybackLoop';
 import { resolveEffectiveStanzaLoopMode } from './stanzaPlaybackFocus';
 import {
@@ -98,10 +99,11 @@ export function resolveStanzaLoopPlaybackWindow(opts: {
 }
 
 /**
- * Song time at which the metronome and drums stop queueing hits for this pass, or null when
- * playback does not loop: the point where the wrap fires (`shouldWrapLoopSelection`,
+ * The loop as the metronome and drums see it, or null when playback does not loop. They stop
+ * queueing hits for this pass at `end`: the point where the wrap fires (`shouldWrapLoopSelection`,
  * `decideStanzaLoopWrap`). A beat there is the next pass's beat 1 — queued ahead, it sounded beside
- * the real beat 1 after the wrap, 2-145 ms apart.
+ * the real beat 1 after the wrap, 2-145 ms apart. `start` tells them which beat 1 that is when no
+ * frame ran as the wrap landed.
  */
 export function resolveStanzaAccompanimentLoopEnd(opts: {
   loopMode: StanzaPlaybackLoopMode;
@@ -111,13 +113,16 @@ export function resolveStanzaAccompanimentLoopEnd(opts: {
   skipped: SkippedSegmentSet;
   /** The playhead. Past the reported duration, that duration is growing and bounds nothing. */
   transportTime: number;
-}): number | null {
+}): MediaLoopBounds | null {
   // `loopAll` wraps only once the media stops; while it plays past a short reported duration, the
   // duration grows to the playhead each tick, and a bound there would queue nothing at all.
   if (opts.transportTime > opts.duration) return null;
   const playable = resolveStanzaLoopPlaybackWindow(opts);
   if (!playable?.loop || !(playable.loopWrapEnd > 0)) return null;
-  return playable.loopWrapEnd - STANZA_LOOP_WRAP_TOLERANCE_SEC;
+  return {
+    start: playable.loopWrapStart,
+    end: playable.loopWrapEnd - STANZA_LOOP_WRAP_TOLERANCE_SEC,
+  };
 }
 
 export type StanzaTransportLoopTickInput = {
