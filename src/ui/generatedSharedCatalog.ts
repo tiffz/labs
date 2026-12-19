@@ -1936,22 +1936,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-index-ts-media-clock-landing-late-budget-sec",
-    "name": "MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-index-ts-media-clock-landing-reach-sec",
     "name": "MEDIA_CLOCK_LANDING_REACH_SEC",
     "path": "src/shared/audio/platform/clocks/index.ts",
@@ -1978,6 +1962,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio",
       "api"
+    ],
+    "appsUsing": [],
+    "exportType": "named",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-mediaclocklandinglatebudgetsec",
+    "name": "mediaClockLandingLateBudgetSec",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio"
     ],
     "appsUsing": [],
     "exportType": "named",
@@ -2018,6 +2017,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-audio-platform-clocks-index-ts-mediaclockupdate",
     "name": "MediaClockUpdate",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-medialoopbounds",
+    "name": "MediaLoopBounds",
     "path": "src/shared/audio/platform/clocks/index.ts",
     "kind": "model",
     "stability": "stable",
@@ -2191,22 +2206,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-landing-late-budget-sec",
-    "name": "MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC",
-    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "How late the beat a jump back landed on may still sound. A late beat 1 is wanted over a missing one; at 4x CPU throttle a re-render left no frame for up to 372 ms after a wrap (measured).",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-media-clock-landing-reach-sec",
     "name": "MEDIA_CLOCK_LANDING_REACH_SEC",
     "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
@@ -2236,6 +2235,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-mediaclocklandinglatebudgetsec",
+    "name": "mediaClockLandingLateBudgetSec",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How late, on the audio clock, the beat a jump back landed on may still sound. A late beat 1 is wanted over a missing one, so it may be late until the next beat is due, and by 0.45 s at fast tempos. Measured on a slow CI runner: no frame for 467 ms after a wrap (run 50382786943).",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -2294,6 +2308,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "playback-core",
     "description": "Timing hits ahead of a media clock (Stanza's drums and metronome). Both layers turn \"media time now\" into audio-clock times for hits up to half a second ahead. That holds only while the media clock keeps step with the audio clock, and in Chrome it often does not: - After a seek or loop wrap the `<audio>` element reads 0.020 s 26 ms later, then barely moves for 40-70 ms while playback catches up (measured). A hit timed from the first reading sounds 40 ms early. - With the main thread starved (4x CPU throttle), `currentTime` reads 0.000 at the first tick of playback and 0.39 s 44 ms later (measured): it was stale, not stopped. - A main-thread stall stops every tick for 260-350 ms at 4x throttle. Both clocks move on together, so nothing is wrong with the timing; the horizon just has to outlast it. - While a seek or loop wrap is still `seeking`, `currentTime` reads the target and does not move. The music comes back 30-400 ms later (measured). - The first motion after that is not playback either. The clock creeps 8-43 ms, often at full speed, waits there for the music to catch up, and from then on keeps step (measured on a Mac and on CI). Beat 1 of a loop pass timed from the landing, the creep or a guess sounded up to 112 ms ahead of the music. `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading against it. A seek forward is `jumped`; a clock that has wandered from the reference is `drifted`, and the caller re-queues from the new reading. The horizon stays full the whole time, so a stall never finds a beat unqueued. A jump back is `held`: there is no reference, and nothing may be queued, until the clock has proved it is running. Then it is `resumed`, and the beat it landed on is owed: a little late, never early and never dropped.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediaclockstep-ts-medialoopbounds",
+    "name": "MediaLoopBounds",
+    "path": "src/shared/audio/platform/clocks/mediaClockStep.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Where a loop wraps (`end`) and the media time it seeks to (`start`).",
     "tags": [
       "audio",
       "api"

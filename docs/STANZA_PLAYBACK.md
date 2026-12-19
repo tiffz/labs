@@ -45,9 +45,18 @@ The wrap is a seek, and the two scheduled layers must sound exactly one beat 1 p
   later beats are on time. Do not time it from a guess: on a slow machine no frame may run before the
   guess sounds, so nothing can correct it (CI: 58-92 ms early).
 
-A forward jump and a hidden tab trust their reading. Measured with
-`e2e/smoke/stanza-metronome-drums-grid.spec.ts` on a busy Mac: a section wrap lands 33-108 ms late, a
-whole-song wrap 1-19 ms late. Before, each wrap played two downbeats, the first 50-200 ms early.
+A looping song never reports a stop. At its end the element fires `pause`, then `ended`, and
+`handleLocalMediaEnded` restarts it in the same turn with `isPlaying` left true. Reporting the stop
+re-rendered the workspace twice as the next pass began: on a slow CI runner no frame ran for its
+first 467 ms, and beat 1 was lost. `ended` from the element also outranks the stored playhead, which
+can be 0.2 s old; trusting the playhead stopped 7 of 30 songs at their end (4x CPU throttle).
+
+Both layers get the loop's start and end. If no frame ran until well into a pass, the start tells
+them which beat 1 they owe, and it sounds at once, up to one beat late. If playback did stop, the
+clock remembers where, so coming back further down the song is held too.
+
+A forward jump, a plain Play and a hidden tab trust their reading. Measured at 4x CPU throttle over
+56 wraps, dev server and production build: beat 1 lands 27-105 ms late, never early or missing.
 
 ## Skipped sections
 

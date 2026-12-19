@@ -134,7 +134,9 @@ async function startPlaying(
     anchorMediaTime: 0,
     getMediaTime: () => clock.media,
     getPlaybackRate: () => clock.rate,
-    getLoopEnd: undefined as ((mediaTime: number) => number | null) | undefined,
+    getLoopEnd: undefined as
+      | ((mediaTime: number) => { start: number; end: number } | null)
+      | undefined,
     isPlaying: true,
   };
   const scheduler = createMediaTimelineDrumScheduler(opts);
@@ -235,7 +237,7 @@ describe('media-timeline drum timing', () => {
    */
   it("does not play the beat on the loop end: it is the next pass's beat 1", async () => {
     const { play, opts } = await startPlaying();
-    opts.getLoopEnd = () => 2;
+    opts.getLoopEnd = () => ({ start: 0, end: 2 });
     play(0, 1.95, 0);
     expect(ctx.sounding()).toEqual([0, 0.5, 1, 1.5]);
   });
@@ -341,6 +343,36 @@ describe('media-timeline drum timing', () => {
     }
   );
 
+  // CI, production build (run 50371133017): `ended` stops playback between passes, so the layer
+  // starts afresh on the creep. Beat 1 sounded 70 ms before the music.
+  it('a whole-song wrap through a stop holds beat 1 for the music too', async () => {
+    const { play, frame, opts, clock, scheduler } = await startPlaying();
+    play(0, 3.7, 0);
+    opts.isPlaying = false;
+    scheduler.syncPlayback();
+    frames.length = 0;
+    const restart = 4;
+    ctx.currentTime = restart - 0.07;
+    clock.media = 0.0262;
+    opts.isPlaying = true;
+    scheduler.syncPlayback();
+    for (const [ms, media] of [
+      [-67, 0.0288],
+      [-6, 0.0296],
+      [-1, 0.0296],
+      [30, 0.0299],
+      [59, 0.0586],
+      [89, 0.0893],
+    ])
+      frame(restart + ms / 1000, media);
+    play(restart + 0.089 + FRAME_SEC, 4.6, 0.0893 + FRAME_SEC);
+    const after = ctx.sounding().filter((t) => t > 3.7 && t < 4.6);
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBeGreaterThanOrEqual(restart);
+    expect(after[0]).toBeLessThan(restart + 0.1);
+    expect(after[1]).toBeCloseTo(restart + 0.5, 2);
+  });
+
   // Measured at 4x CPU throttle: no frame for 372 ms after the wrap. Late, not missing.
   it('plays beat 1 late rather than not at all when no frame runs after a wrap', async () => {
     const { play, frame } = await startPlaying();
@@ -351,6 +383,20 @@ describe('media-timeline drum timing', () => {
     expect(ctx.sounding().filter((t) => t > 3.9 && t < 4.6)).toEqual([
       4.372, 4.5,
     ]);
+  });
+
+  // CI run 50382786943: no frame for the first 467 ms of the pass, 33 ms before beat 2 was due.
+  it('still plays beat 1 when the first frame after a wrap is 467 ms in', async () => {
+    const { play, frame, opts } = await startPlaying();
+    opts.getLoopEnd = () => ({ start: 0, end: 3.4 });
+    play(0, 3.391, 0);
+    frame(4.467, 0.4674);
+    frame(4.49, 0.4896);
+    frame(4.559, 0.5586);
+    const after = ctx.sounding().filter((t) => t > 4 && t < 4.6);
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBeCloseTo(4.467, 3);
+    expect(after[1]).toBeCloseTo(4.5, 2);
   });
 
   it('in a hidden tab, a loop wrap schedules the next seconds at once', async () => {

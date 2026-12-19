@@ -6,11 +6,12 @@ import {
 } from '../../../utils/labsPlaybackSafeCall';
 import { createDrumAudioPlayer } from '../players/createDrumAudioPlayer';
 import {
-  MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC,
   MEDIA_CLOCK_LANDING_REACH_SEC,
   MEDIA_SLAVED_LOOK_AHEAD_SEC,
   MediaClockTiming,
   MediaTimelineClock,
+  mediaClockLandingLateBudgetSec,
+  type MediaLoopBounds,
 } from '../clocks';
 import type { DrumSchedulerCallback } from '../scheduling/scheduleDrumPatternWindow';
 import { DRUM_SAMPLE_URLS } from '../../drumSampleUrls';
@@ -27,11 +28,10 @@ export type MediaTimelineDrumSchedulerOptions = {
   getPlaybackRate?: () => number;
   isPlaying: boolean;
   /**
-   * Media time at which playback wraps back to a loop start, or null when it does not loop. A hit
-   * at or past it belongs to the next pass: it would sound beside that pass's beat 1, which is
+   * The loop playback is in, or null when it does not loop. A hit at or past its end belongs to the next pass: it would sound beside that pass's beat 1, which is
    * queued after the wrap lands. Omitted means no loop.
    */
-  getLoopEnd?: (mediaTime: number) => number | null;
+  getLoopEnd?: (mediaTime: number) => MediaLoopBounds | null;
 };
 
 /** Playback speed, or 1 when the host cannot say. */
@@ -165,9 +165,10 @@ export function createMediaTimelineDrumScheduler(
 
       const reachBack = FIRST_TICK_REACH_BACK_SEC / period;
       const hidden = typeof document !== 'undefined' && document.hidden;
+      const loop = opts.getLoopEnd?.(mediaTime) ?? null;
       const update = timing.observe(
         { mediaTime, audioTime, rate },
-        { trustFrozen: hidden }
+        { trustFrozen: hidden, loop }
       );
       const regridded =
         lastGrid !== null &&
@@ -219,10 +220,9 @@ export function createMediaTimelineDrumScheduler(
 
       const startBeat = scheduledUpToBeat ?? currentBeat - reachBack;
       // Windows are half-open, so a beat exactly on the loop end is left to the next pass.
-      const loopEnd = opts.getLoopEnd?.(mediaTime) ?? null;
       const loopEndBeat =
-        loopEnd != null && Number.isFinite(loopEnd)
-          ? (loopEnd - opts.anchorMediaTime) / period
+        loop !== null && Number.isFinite(loop.end)
+          ? (loop.end - opts.anchorMediaTime) / period
           : Number.POSITIVE_INFINITY;
       const endBeat = Math.min(currentBeat + lookAhead, loopEndBeat);
       if (endBeat <= startBeat) return;
@@ -242,7 +242,8 @@ export function createMediaTimelineDrumScheduler(
         const owedBeat = (update.owedFrom - opts.anchorMediaTime) / period;
         const owedEnd = Math.min(startBeat, owedBeat + 2 * reach);
         const oldest =
-          currentBeat - (MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC * rate) / period;
+          currentBeat -
+          (mediaClockLandingLateBudgetSec(period / rate) * rate) / period;
         const owedStart = Math.max(owedBeat, oldest);
         if (owedStart < owedEnd)
           callback(owedStart, owedEnd, beatZeroAudioTime, tempo, ctx);
