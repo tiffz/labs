@@ -133,6 +133,11 @@ export type MediaClockObserveOptions = {
    * second: holding until the next tick would leave a second of silence.
    */
   trustFrozen?: boolean;
+  /**
+   * The caller knows the clock is not playing yet: the element says `seeking`, or playback only just
+   * started. Hold until it proves it runs, as after a jump back.
+   */
+  landed?: boolean;
   /** The loop playback is in, or null when it does not loop. */
   loop?: MediaLoopBounds | null;
 };
@@ -160,11 +165,16 @@ export class MediaClockTiming {
   /** Classify `next` and move the reference when the queued hits no longer line up. */
   observe(
     next: MediaClockReading,
-    { trustFrozen = false, loop = null }: MediaClockObserveOptions = {}
+    {
+      trustFrozen = false,
+      landed = false,
+      loop = null,
+    }: MediaClockObserveOptions = {}
   ): MediaClockUpdate {
     const previous = this.last;
     const ref = this.ref;
     this.last = next;
+    if (landed) return this.land(next);
     if (!previous || (!ref && !this.landing)) {
       const stoppedAt = this.stoppedAt;
       this.stoppedAt = null;

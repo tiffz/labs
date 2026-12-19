@@ -142,6 +142,7 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 
 - The click and the drum layer are **audible from the first beat**, not after a delay.
 - Both stay in phase with the recording for the whole section — no cumulative drift.
+- A transposed song keeps its speed and stays on the click, at any speed setting.
 - The drum highlight in the notation matches what you hear.
 - Enabling drums on a song that has **never been calibrated** still produces sound
   (falls back to `STANZA_DRUMS_DEFAULT_BPM`, anchor 0).
@@ -151,6 +152,7 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 | Type       | Artifact                                                                                                                                                                                                             |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Smoke      | `e2e/smoke/stanza-metronome-drums-grid.spec.ts` — every drum hit and click on the calibrated grid from beat 1; one downbeat per section or song wrap (beat 1 at a section start: `test.fixme` until the backlog fix) |
+| Smoke      | `e2e/smoke/stanza-transpose-tempo.spec.ts` — the sound of a transposed song against its media element: slowed, with stems, and across loop wraps                                                                     |
 | Unit       | `src/shared/audio/metronome/gridMetronomePlayback.test.ts` — a slow first poll cannot move clicks off the beat                                                                                                       |
 | Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`                                                                                                                                                      |
 | Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts`                                                                                                                                                     |

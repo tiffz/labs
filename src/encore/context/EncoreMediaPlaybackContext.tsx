@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import { MediaTransposeMirror } from '../../shared/audio/mediaTransposeMirror';
+import { preloadStretchLibrary } from '../../shared/audio/stretchNode';
 import {
   describeYoutubePlayerError,
   isYoutubeEmbedBlockedError,
@@ -414,8 +415,8 @@ export function EncoreMediaPlaybackProvider({ children }: { children: ReactNode 
       mirror.stop();
       return;
     }
-    if (mirror.hasActiveSource()) return;
-    mirror.startOrRestart(media.currentTime, media.playbackRate, semitones, 1);
+    // Idempotent: the mirror follows the element's rate and seeks itself.
+    mirror.startOrRestart(media, semitones, 1);
   }, []);
   const syncTransposeMirrorRef = useRef(syncTransposeMirror);
   syncTransposeMirrorRef.current = syncTransposeMirror;
@@ -465,6 +466,8 @@ export function EncoreMediaPlaybackProvider({ children }: { children: ReactNode 
           if (isDriveVideo) return;
           throw new Error('Could not decode audio.');
         }
+        // Before the element is silenced: if this fails, the track plays on in its own key.
+        if (webAudioMirrorRef.current || transposeSemitones !== 0) await preloadStretchLibrary();
         if (loadIdRef.current !== loadId) return;
         audioBufferRef.current = buf;
         if (!transposeMirrorRef.current) {

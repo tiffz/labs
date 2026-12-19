@@ -196,6 +196,7 @@ import { useStanzaLocalStemMixer } from '../hooks/useStanzaLocalStemMixer';
 import { useStanzaSongKeyDetection } from '../hooks/useStanzaSongAnalysis';
 import { StanzaLocalTransposeMirror } from '../audio/stanzaLocalTransposeMirror';
 import { StanzaLocalTransposeStemBus } from '../audio/stanzaLocalTransposeStemBus';
+import { preloadStretchLibrary } from '../../shared/audio/stretchNode';
 import { decodeStanzaLocalBlobForPlayback } from '../audio/decodeStanzaLocalBlob';
 import { getStanzaLocalMainDecodedBuffer } from '../audio/stanzaLocalMainDecodeCache';
 import { readInitialStanzaViewerIntent } from '../utils/readInitialStanzaViewerIntent';
@@ -345,11 +346,9 @@ export default function StanzaWorkspace() {
   );
   const [transposeStemMixPackage, setTransposeStemMixPackage] = useState<{
     main: AudioBuffer;
-    stems: Map<string, AudioBuffer>;
   } | null>(null);
   const transposeStemMixPackageRef = useRef<{
     main: AudioBuffer;
-    stems: Map<string, AudioBuffer>;
   } | null>(null);
   const [transposeDecodeBusy, setTransposeDecodeBusy] = useState(false);
   const [transposeDecodeError, setTransposeDecodeError] = useState<
@@ -781,6 +780,8 @@ export default function StanzaWorkspace() {
           if (cancelled) return;
           stemMap.set(st.id, sb);
         }
+        // Before the element is silenced: if this fails, the song plays on in its own key.
+        await preloadStretchLibrary();
         if (cancelled) return;
         transposeMirrorRef.current?.setBuffer(
           stems.length === 0 ? mainBuf : null
@@ -790,8 +791,8 @@ export default function StanzaWorkspace() {
           stemMap
         );
         setTransposeBuffer(stems.length === 0 ? mainBuf : null);
-        const pack =
-          stems.length > 0 ? { main: mainBuf, stems: stemMap } : null;
+        // Not the stems: the bus copies them to its nodes, and a second copy of every layer adds up.
+        const pack = stems.length > 0 ? { main: mainBuf } : null;
         transposeStemMixPackageRef.current = pack;
         setTransposeStemMixPackage(pack);
       } catch (e) {

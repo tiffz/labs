@@ -58,6 +58,33 @@ clock remembers where, so coming back further down the song is held too.
 A forward jump, a plain Play and a hidden tab trust their reading. Measured at 4x CPU throttle over
 56 wraps, dev server and production build: beat 1 lands 27-105 ms late, never early or missing.
 
+## Transposed playback (local files)
+
+`AudioBufferSourceNode` cannot shift pitch without shifting speed: it plays at
+`playbackRate * 2^(detune / 1200)`. A transposed song therefore plays through a time-stretch
+worklet ([Signalsmith Stretch](https://www.npmjs.com/package/signalsmith-stretch), MIT, loaded on
+first use), which takes speed and pitch separately. The element stays the transport clock, silent.
+
+- `TransposeStretchFollower` (`src/shared/audio/transposeStretchFollower.ts`) reads the element every
+  20 ms and keeps the worklet on it. Speed changes, seeks, stalls and loop wraps need no restart.
+- `TransposeFollow` (`transposeFollow.ts`) holds the maths. It nudges the speed to close a small
+  error, moves past 30 ms, and goes silent past 150 ms or while the element is not moving. It uses
+  `MediaClockTiming`, so the music waits for the same proof of playback as the click.
+- The worklet plays decoded buffers, not live input. It reads ahead and cancels its own latency;
+  live input would put the music a block (50-120 ms) behind the click.
+- The worklet loads from the library's own file (`moduleUrl`, `stretchNode.ts`). Left to itself the
+  library builds it from its functions' source text, which minifying breaks: silent in production,
+  fine on the dev server. The app starts a real node before it silences the element, so a failure
+  shows an error and the song plays on in its own key. Check changes here on a production build.
+- Export renders through the same library (`renderTransposedOffline.ts`).
+
+Measured for a minute at each of 1x, 0.75x and 0.5x with +/-2 and +/-5 semitones: at most 1.8 ms of
+drift a minute. Measure again after changing any of this:
+
+```bash
+LABS_TRANSPOSE_DRIFT_SEC=60 npx playwright test e2e/smoke/stanza-transpose-tempo.spec.ts --workers=1
+```
+
 ## Skipped sections
 
 - **Manual seeks** (`userSeekUnified`) may land inside skipped sections; honored until the playhead leaves that section.
