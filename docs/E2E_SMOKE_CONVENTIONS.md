@@ -14,6 +14,14 @@ which would send the request past the block. Blocked hosts show up as a `blocked
 annotation in the report. [`src/shared/e2eNetworkIsolation.test.ts`](../src/shared/e2eNetworkIsolation.test.ts)
 enforces the import and the `fallback`.
 
+## `goto` waits for the app
+
+In a Labs spec, `page.goto` and `page.reload` return once the app has drawn something in `#root`, or
+fail after 15 s and say so ([`e2e/helpers/appReady.ts`](../e2e/helpers/appReady.ts)). That first
+render can be a loading screen, so still wait for the element you need. To check the page before the
+app draws, pass `waitUntil`. Two cases get no wait: a page you open with `context.newPage()`, and one
+with no `#root`, such as the home page.
+
 ## When to add a smoke
 
 | Change                                            | Smoke                                                        |
@@ -129,6 +137,7 @@ Never enable seed hooks in production builds (`import.meta.env.DEV` guard).
 ## CI
 
 - Full suite: `npm run test:e2e:smoke` on shared/cross-app changes.
+- New or changed specs run up to 10 times on the PR (`e2e (repeat)`, [`FLAKY_TESTS.md`](FLAKY_TESTS.md)).
 - App-scoped PRs: `node scripts/run-scoped-e2e.mjs` (see [`CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md)).
 
 ### WebGL pixel checks: verify on CI's renderer

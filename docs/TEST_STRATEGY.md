@@ -19,7 +19,7 @@ How we keep test coverage high without runtimes growing exponentially.
 2. **Pure logic → Vitest `*Core.ts`** — merge rules, heuristics, invariants.
 3. **No new full-suite tests** without PR justification ("what cheaper test was rejected and why").
 4. **Shared helpers over duplicate specs** — `horizontalScrollHeuristicCore`, `layoutHeuristicsCore`, `interactionLatency`.
-5. **Quarantine flakes** — `*.flaky.test.ts` excluded from fast path; registry row + 7-day fix deadline.
+5. **Quarantine flakes** for 7 days at most, by the rules in [`FLAKY_TESTS.md`](FLAKY_TESTS.md) § Quarantine policy.
 
 ## Low-ROI test removal (be aggressive)
 
@@ -59,7 +59,7 @@ Measure: `npm run presubmit` logs duration; `npm run report:test-duration`.
 
 1. Run `npm run report:test-duration` — flag apps > 2× median duration.
 2. Run `npm run report:ci-health` — target >90% success (excl. cancelled).
-3. Review [`FLAKY_TEST_REGISTRY.md`](FLAKY_TEST_REGISTRY.md) — zero open quarantines.
+3. Review [`FLAKY_TEST_REGISTRY.md`](FLAKY_TEST_REGISTRY.md) and the GitHub issue labelled `e2e-quarantine` — zero open quarantines.
 4. Prune or split tests with low bug-catch rate (document in [`ENGINEERING_HEALTH.md`](ENGINEERING_HEALTH.md)).
 
 ## Mandatory feature-test matrix

@@ -119,25 +119,67 @@ looking for a race. If it is above ~50%, the margin is the bug.
 | Regression / audit / stress / benchmark | in filename                     | Full `npm test`, CI, nightly       |
 | BPM benchmark                           | `bpmDetectionBenchmark.test.ts` | `INCLUDE_BEAT_BENCHMARK=true` only |
 
-| Quarantined (fix in 7 days) | `*.flaky.test.ts` or `@flaky` in title | Excluded from `test:fast`; row in [`FLAKY_TEST_REGISTRY.md`](FLAKY_TEST_REGISTRY.md) |
+| Quarantined (fix in 7 days) | `*.flaky.test.ts`; browser tests use the `@flaky` tag | Excluded from `test:fast` and PR browser runs (§ Quarantine policy) |
 
 Add new **slow** tests using these conventions so pre-commit stays fast.
 
+## New and changed browser tests run up to 10 times
+
+The `e2e (repeat)` leg runs every browser spec a PR adds or changes up to 10 times, and the PR cannot
+merge until they all pass. A Stanza test passed all 3 CI runs on its own PR, merged, then failed 9 of
+the next 21. When this leg fails, find what varies between runs. Do not rerun it until it is green,
+and do not quarantine a test in the PR that adds it: fix it or leave it out.
+
+The leg skips `@soak`, `@flaky` and visual specs. When the changed spec files hold more than 50 tests
+in all, it repeats none of them and prints a warning.
+
+A fix in app code changes no spec, so the leg has nothing to repeat. Prove that fix yourself. Remove
+any `@flaky` tag first, because the command skips tagged tests:
+
+```bash
+npm run test:e2e:repeat -- e2e/smoke/<spec>.spec.ts
+```
+
+Your Mac is faster than CI's runner. If a test already on `main` failed only on CI, put the fix and
+an edit to its spec in one PR, so that CI repeats it there.
+
 ## Quarantine policy
 
-1. Rename to `*.flaky.test.ts` or tag `@flaky` in the test title.
+Quarantine buys time to find the cause. It does not replace the diagnosis above. If the test found a
+real bug, such as lost data or a dropped beat, fix the app instead.
+
+**Browser test (Playwright).** Set it aside the same day when it has failed with the same error on two
+branches that share no change, **and** passed on the same code. A test that fails every time on `main`
+is a bug, not a flake. Put the reason on the test:
+
+```ts
+test('beat 1 lands', { tag: '@flaky', annotation: { type: 'quarantine', description: '2026-12-19: why, or a link' } }, …)
+```
+
+PRs and pushes skip it. The nightly runs it and keeps one GitHub issue that names each test and its
+7-day deadline. `check:e2e-reach` rejects a tag with no dated reason. To bring the test back, fix the
+cause and delete the tag and annotation. That changes the spec, so CI repeats it on that PR. Do not
+move the date. Visual specs have no quarantine; judge the diff (skill `labs-visual-judge`).
+
+**Unit test (Vitest).** The same two conditions apply. This keeps the test out of `test:fast` and
+pre-commit only. CI's `vitest` check still runs it, so it can still block a merge.
+
+1. Rename to `*.flaky.test.ts`.
 2. Add a row to [`FLAKY_TEST_REGISTRY.md`](FLAKY_TEST_REGISTRY.md) with a **7-day fix deadline**.
-3. Do **not** rely on Playwright retries (`playwright.config.ts` uses `retries: 0`).
-4. Vitest CI may use `--retry=1` only for documented worker-teardown class until eliminated.
-5. After deadline: fix root cause or delete the test.
+3. Vitest CI may use `--retry=1` only for documented worker-teardown class until eliminated.
+
+**Both.** After the deadline, fix the root cause or delete the test. Do **not** rely on Playwright
+retries (`playwright.config.ts` uses `retries: 0`).
 
 ## Agent checklist when a test flakes
 
 1. Reproduce once with the **smallest** command (single file, not whole presubmit)
 2. Read failure: timeout vs assertion vs worker teardown
 3. Fix root cause (preload, mock, cleanup, deterministic fixture)
-4. Run the file **3×** in a row: `for i in 1 2 3; do npx vitest run path/to/file.test.ts || break; done`
+4. Run the file **3×** in a row: `for i in 1 2 3; do npx vitest run path/to/file.test.ts || break; done`.
+   Browser spec: `npm run test:e2e:repeat -- <spec>`
 5. If full-suite only: check timer/BroadcastChannel leaks in `afterEach`
+6. If you cannot fix it now: § Quarantine policy
 
 ## Related
 

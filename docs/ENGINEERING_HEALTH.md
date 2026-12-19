@@ -21,7 +21,7 @@ When the weekly report warns (or `npm run report:ci-health` shows < 90%), **flak
 | --------------------------------- | --------- | ---------------------------------------------------- |
 | CI success rate (excl. cancelled) | > 90%     | **68.8%** (32 actionable runs, 7d window 2026-06-29) |
 | Presubmit duration                | ≤ 8 min   | ~5 min (strict gates)                                |
-| Open flaky registry rows          | 0         | 0 open (see registry)                                |
+| Open quarantines                  | 0         | 0 (registry rows + the `e2e-quarantine` issue)       |
 | Apps with CUJ doc                 | ≥ 12 / 21 | **22 / 22** (`src/*/CUJs.md`)                        |
 | Apps with layout smoke            | ≥ 8       | 8 + `layout-advisory.spec.ts` (Tier 3)               |
 | PROCESS_BACKLOG P1 open           | 0         | Run manual audit                                     |
@@ -75,6 +75,16 @@ proof.
   required check (add it to `deploy.needs`, `scripts/check-ci-gating.mjs` and branch protection)
   once 20 consecutive runs show no failure that was not a real defect. **Demote or delete** under
   the three-strike rule if it goes red three `main` pushes running without a real defect.
+
+## Newest blocking check
+
+**`e2e (repeat)`** (added 2026-12-18, inside the required `e2e` check). **Class:** a browser test that
+passes only sometimes, caught on the PR that adds or changes it. Nothing else covers it, because every
+other lane runs a spec once. **Why it blocks:** an advisory result would let the test merge, and then
+it blocks everyone. **Falsified:** a spec holding only `expect(Math.random()).toBeGreaterThan(9 / 24)`
+failed 3 of its 10 repeats, and the command exited 1 (run locally, 2026-12-18). **Cost:** at most 150
+test runs, about 6 minutes at CI's 2.3 s a test; replace this estimate with CI's own time. **Review**
+after 10 failures, or if it becomes the slowest leg.
 
 ## Production monitors
 
