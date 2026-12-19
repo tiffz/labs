@@ -58,19 +58,30 @@ export default function StanzaLocalMainMedia({
   onMainEnded,
 }: StanzaLocalMainMediaProps) {
   const handleTimeUpdate = (el: HTMLMediaElement) => {
-    const fd = readBestKnownMediaDurationSec(el);
-    setPlayback((p) =>
-      mergeStanzaPlaybackSnapshot(p, {
-        currentTime: el.currentTime,
-        duration: resolveStickyTransportDurationSec({
-          previousDurationSec: p.duration,
-          elementDurationSec: fd,
-          knownHorizonSec: knownHorizonSecRef.current,
-        }),
-        isPlaying: !el.paused,
-        playbackRate: el.playbackRate,
-      })
-    );
+    // Read now: a transition can run the updater after the song has stopped or wrapped.
+    const { currentTime, playbackRate, paused, ended } = el;
+    const elementDurationSec = readBestKnownMediaDurationSec(el);
+    const knownHorizonSec = knownHorizonSecRef.current;
+    const update = () => {
+      setPlayback((p) =>
+        mergeStanzaPlaybackSnapshot(p, {
+          currentTime,
+          duration: resolveStickyTransportDurationSec({
+            previousDurationSec: p.duration,
+            elementDurationSec,
+            knownHorizonSec,
+          }),
+          // At its end the element is already paused here, with `pause` and `ended` still to come.
+          // `ended` decides: a looping song never stops.
+          isPlaying: ended ? p.isPlaying : !paused,
+          playbackRate,
+        })
+      );
+    };
+    // Playing, this renders the whole page about 4 times a second. A transition lets React yield to
+    // the frames that queue beats. A paused seek has no beats to protect and shows at once.
+    if (paused && !ended) update();
+    else startTransition(update);
   };
 
   const handleLoadedMetadata = (el: HTMLMediaElement) => {
