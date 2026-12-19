@@ -1,0 +1,46 @@
+name: probe muscle trace (throwaway)
+# Never merged. The whole production-build smoke suite, with main's e2e folder and with the fix.
+on:
+  push:
+    branches: [probe/muscle-trace]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [0, 1, 2, 3, 4, 5]
+    env:
+      CI: true
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-project
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite build
+        env:
+          NODE_ENV: production
+          VITE_APP_ENV: production
+          VITE_LABS_E2E_HOOKS: '1'
+      - name: Measure
+        env:
+          LABS_E2E_PREVIEW: '1'
+          REPLICA: ${{ matrix.replica }}
+          BASE_SHA: 8c1b68fe0c26de6e6ea44ee998100e7cb1cc2a55
+        run: |
+          git fetch -q --depth=1 origin "$BASE_SHA"
+          arms=(before after)
+          for i in 0 1; do
+            arm=${arms[$(( (i + REPLICA) % 2 ))]}
+            rm -rf e2e
+            if [ "$arm" = before ]; then git checkout -q "$BASE_SHA" -- e2e; else git checkout -q "$GITHUB_SHA" -- e2e; fi
+            test "$arm" = before -o -f e2e/smoke/muscle-boot.spec.ts
+            start=$SECONDS
+            npx playwright test --project=e2e --grep-invert @soak > run.log 2>&1 || echo "ROUND-FAILED $arm"
+            echo "PROBE-TOTAL replica=$REPLICA arm=$arm seconds=$((SECONDS - start)) $(grep -E '^ +[0-9]+ (passed|failed|skipped)' run.log | tr -s ' \n' ' ')"
+            grep -E '✓|✘' run.log | sed "s/^/PROBE replica=$REPLICA arm=$arm /" || { echo "no tests ran"; tail -30 run.log; exit 1; }
+            grep -E '^ +[0-9]+\) |^ +Error:' run.log | sed "s/^/PROBE-ERR $arm /" || true
+          done
