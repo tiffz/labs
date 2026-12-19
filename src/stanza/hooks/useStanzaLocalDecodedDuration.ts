@@ -20,13 +20,13 @@ export function useStanzaLocalDecodedDuration(opts: {
   isVideo: boolean;
 }): number {
   const { enabled, mediaKey, blob, mediaUrl, title, isVideo } = opts;
-  const [durationSec, setDurationSec] = useState(0);
+  // Tagged with the file it measured. A bare number outlived its file: after a song switch it still
+  // said the old length until the new decode finished, the transport grew to it, and the clock is
+  // grow-only — so Unwritten (3:45) kept Michael Jackson's 4:41 and "Loop whole song" never wrapped.
+  const [measured, setMeasured] = useState<{ key: string; durationSec: number } | null>(null);
 
   useEffect(() => {
-    if (!enabled || !mediaKey || !blob || !mediaUrl) {
-      setDurationSec(0);
-      return;
-    }
+    if (!enabled || !mediaKey || !blob || !mediaUrl) return;
 
     let cancelled = false;
     void (async () => {
@@ -40,11 +40,11 @@ export function useStanzaLocalDecodedDuration(opts: {
         });
         if (cancelled) return;
         const d = buf.duration;
-        setDurationSec(Number.isFinite(d) && d > 0 ? d : 0);
+        setMeasured({ key: mediaKey, durationSec: Number.isFinite(d) && d > 0 ? d : 0 });
       } catch (err) {
         if (!cancelled) {
           console.warn('[stanza] local duration decode failed', err);
-          setDurationSec(0);
+          setMeasured({ key: mediaKey, durationSec: 0 });
         }
       }
     })();
@@ -60,5 +60,6 @@ export function useStanzaLocalDecodedDuration(opts: {
     };
   }, [mediaKey]);
 
-  return durationSec;
+  // Derived, not stored: a measurement of another file, or of this file while disabled, is no answer.
+  return enabled && measured != null && measured.key === mediaKey ? measured.durationSec : 0;
 }

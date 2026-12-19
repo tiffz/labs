@@ -18,6 +18,9 @@ play a drum groove that follows the metronome BPM.
   song edits go through `persistSong` with the shared Labs undo stack (⌘Z / Ctrl+Z).
   Boundary drags record undo from where the drag started. The stack resets when you
   open a different song. See **Keyboard shortcuts** (⌘? / Ctrl+?) for the full list.
+- **Transport keys:** Space (or K) plays and pauses, and M splits, even after a click left a
+  button focused, so a foot pedal that sends Space works. Text fields, sliders and menus keep their
+  keys, and a button reached with Tab keeps Space (`stanzaTransportHotkeys.ts`).
 - **Playback focus:** Loop mode + section selection form one focus object (`stanzaPlaybackFocus.ts`).
   Loop-selection without a selected span falls back to play-through; skip-to-start/end and
   transport loop math all derive from that effective focus (not raw `loopMode` alone).

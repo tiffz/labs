@@ -25,6 +25,8 @@ export interface StanzaSuggestSectionsDialogProps {
   isLocalVideo: boolean;
   songDurationSec: number;
   bpm?: number;
+  /** Song Beat 1 (media seconds). Suggested boundaries snap to bars counted from here. */
+  beatOneSec?: number;
   existingMarkerCount: number;
   onApplyMarkers: (markers: StanzaMarker[]) => void;
 }
@@ -44,6 +46,7 @@ export default function StanzaSuggestSectionsDialog({
   isLocalVideo,
   songDurationSec,
   bpm,
+  beatOneSec,
   existingMarkerCount,
   onApplyMarkers,
 }: StanzaSuggestSectionsDialogProps) {
@@ -64,7 +67,9 @@ export default function StanzaSuggestSectionsDialog({
       });
       const result = await detectSections(buffer, [], {
         bpm: bpm && bpm > 0 ? bpm : 120,
-        musicStartTime: 0,
+        // The bar grid starts at Beat 1. From 0 s it put every boundary mid-bar whenever the song
+        // has a pickup or silence (two beats early on the reporting song).
+        musicStartTime: beatOneSec != null && Number.isFinite(beatOneSec) && beatOneSec >= 0 ? beatOneSec : 0,
       });
       const suggested = sectionsToSuggestedMarkers(result.sections);
       if (suggested.length === 0) {
@@ -77,7 +82,7 @@ export default function StanzaSuggestSectionsDialog({
     } finally {
       setBusy(false);
     }
-  }, [bpm, isLocalVideo, localAudioBlob, localSongTitle, mediaUrl]);
+  }, [beatOneSec, bpm, isLocalVideo, localAudioBlob, localSongTitle, mediaUrl]);
 
   useEffect(() => {
     if (!open) {

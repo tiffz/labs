@@ -318,17 +318,31 @@ export function useStanzaPlaybackBootstrap(params: UseStanzaPlaybackBootstrapPar
     if (hasStanzaDriveDeepLinkQuery() && !selectedId) return;
     if (hasStanzaMediaFingerprintDeepLinkQuery() && !fingerprintBootstrapAttemptedRef.current) return;
 
+    const finish = () => {
+      if (lastSelectedRestoreAttemptedRef.current) setViewerShellPending(false);
+    };
+
     if (selectedId && !songs.some((s) => s.id === selectedId)) {
-      const remapped = readStanzaLastSelectedSongId();
-      if (remapped && remapped !== selectedId && songs.some((s) => s.id === remapped)) {
-        setSelectedId(remapped);
-        return;
-      }
-      setSelectedId(null);
+      // A song added a moment ago (paste a link, add an upload) is selected before the live query
+      // lists it. Dropping the selection then left the user on the library with no player. Ask the
+      // database: only a row that is really gone loses the selection.
+      const missingId = selectedId;
+      let cancelled = false;
+      void stanzaDb.songs.get(missingId).then((row) => {
+        if (cancelled || row) return;
+        const remapped = readStanzaLastSelectedSongId();
+        if (remapped && remapped !== missingId && songs.some((s) => s.id === remapped)) {
+          setSelectedId(remapped);
+          return;
+        }
+        setSelectedId(null);
+        finish();
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-    if (lastSelectedRestoreAttemptedRef.current) {
-      setViewerShellPending(false);
-    }
+    finish();
   }, [
     driveDeepLinkError,
     fingerprintDeepLinkError,

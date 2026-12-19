@@ -132,7 +132,7 @@ import {
   resolveStanzaMetronomeGridSync,
   STANZA_SONG_METRONOME_LIVE_ID,
 } from '../utils/stanzaMetronomeResolution';
-import { buildStanzaSegmentCalibration } from '../utils/stanzaMetronome';
+import { buildStanzaSegmentCalibration, calibrationEffectiveAnchorMediaTime } from '../utils/stanzaMetronome';
 import {
   resolveStanzaDrumInheritanceMode,
   stanzaDrumPatternsDiffer,
@@ -172,6 +172,8 @@ import StanzaTimeline from './StanzaTimeline';
 import StanzaMetronomeStrip from './StanzaMetronomeStrip';
 import StanzaSectionMetronomeRail from './StanzaSectionMetronomeRail';
 import StanzaBeatLane from './StanzaBeatLane';
+import { stanzaTransportHotkeyFor } from '../utils/stanzaTransportHotkeys';
+import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 import { stanzaSongRestoredByUndo } from '../utils/stanzaSongUndoRestore';
 import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
@@ -1315,48 +1317,48 @@ export default function StanzaWorkspace() {
         markerUndoBaseline?: StanzaMarker[];
       }
     ) => {
-      const row = await stanzaDb.songs.get(patch.id);
-      if (!row) return;
       const recordUndo = opts?.recordUndo !== false && !isReplayingRef.current;
       const touchUpdatedAt = opts?.touchUpdatedAt !== false;
-      const prevSnap = recordUndo ? structuredClone(row) : null;
-      const nextMarkers =
-        patch.markers != null
-          ? // Media duration only. Trimming against the marker-derived layout duration deleted
-            // the newest section on save (see `stanzaMediaDurationForMarkerTrim`).
-            sanitizeStanzaMarkers(
-              ensureMarkerIds(patch.markers),
-              markerTrimDurationRef.current
-            )
-          : row.markers;
       const now = Date.now();
-      const next: StanzaSong = {
-        ...row,
-        ...patch,
-        markers: nextMarkers,
-        // Record section deletions HERE, at the one write every delete path funnels through
-        // (per-marker delete, join-sections, the Delete key). Recording at each call site would
-        // let a future delete path silently regress sync back to the count heuristic.
-        deletedMarkerIds:
+      // One transaction, so a second quick edit starts from the first one's result.
+      const saved = await updateStanzaSongRow(patch.id, (row) => {
+        const nextMarkers =
           patch.markers != null
-            ? recordDeletedMarkerIds({
-                previousMarkers: row.markers,
-                nextMarkers,
-                existing: row.deletedMarkerIds,
-                now,
-              })
-            : row.deletedMarkerIds,
-        updatedAt: touchUpdatedAt ? now : row.updatedAt,
-      };
+            ? // Media duration only. Trimming against the marker-derived layout duration deleted
+              // the newest section on save (see `stanzaMediaDurationForMarkerTrim`).
+              sanitizeStanzaMarkers(
+                ensureMarkerIds(patch.markers),
+                markerTrimDurationRef.current
+              )
+            : row.markers;
+        return {
+          ...row,
+          ...patch,
+          markers: nextMarkers,
+          // Record section deletions HERE, at the one write every delete path funnels through
+          // (per-marker delete, join-sections, the Delete key). Recording at each call site would
+          // let a future delete path silently regress sync back to the count heuristic.
+          deletedMarkerIds:
+            patch.markers != null
+              ? recordDeletedMarkerIds({
+                  previousMarkers: row.markers,
+                  nextMarkers,
+                  existing: row.deletedMarkerIds,
+                  now,
+                })
+              : row.deletedMarkerIds,
+          updatedAt: touchUpdatedAt ? now : row.updatedAt,
+        };
+      });
+      if (!recordUndo || !saved) return;
+      const prevSnap = structuredClone(saved.prev);
+      const { next } = saved;
+      const nextMarkers = next.markers;
       const markersOnlyPatch =
         patch.markers != null &&
         (Object.keys(patch) as (keyof typeof patch)[]).every(
           (k) => k === 'id' || k === 'markers'
         );
-
-      await stanzaDb.songs.put(next);
-
-      if (!recordUndo || !prevSnap) return;
 
       if (markersOnlyPatch) {
         const prevMarkers = structuredClone(
@@ -2252,21 +2254,6 @@ export default function StanzaWorkspace() {
     [persistSong, playback.duration, selected]
   );
 
-  useEffect(() => {
-    if (!selected) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyM') return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.repeat) return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest('input, textarea, [contenteditable=true], button')) return;
-      e.preventDefault();
-      void addMarkerAtCurrentTime();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [addMarkerAtCurrentTime, selected]);
-
   const handleSelectSegments = useCallback(
     (i: number, event: React.MouseEvent) => {
       const seg = segments[i];
@@ -3045,6 +3032,61 @@ export default function StanzaWorkspace() {
     playUnifiedRef,
   ]);
 
+  // Space / K play-pause and M split — see `stanzaTransportHotkeyFor` for who keeps their keys.
+  const transportHotkeyHandlersRef = useRef({
+    play: playWhenAccompanimentReady,
+    pause: pauseUnified,
+    split: addMarkerAtCurrentTime,
+  });
+  useEffect(() => {
+    transportHotkeyHandlersRef.current = {
+      play: playWhenAccompanimentReady,
+      pause: pauseUnified,
+      split: addMarkerAtCurrentTime,
+    };
+  }, [addMarkerAtCurrentTime, pauseUnified, playWhenAccompanimentReady]);
+  const hasSelectedSong = selected != null;
+  useEffect(() => {
+    if (!hasSelectedSong) return;
+    let swallowSpaceKeyUp = false;
+    // How focus last moved. `:focus-visible` cannot say: Chromium turns it on for a clicked button
+    // the moment any key is pressed, so a clicked Play read as tabbed-to and kept Space.
+    let focusMovedByPointer = false;
+    const onPointerDown = () => {
+      focusMovedByPointer = true;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Tab') focusMovedByPointer = false;
+      const action = stanzaTransportHotkeyFor(e, { focusMovedByPointer });
+      if (!action) return;
+      e.preventDefault();
+      if (action === 'toggle-play') {
+        // A clicked button would otherwise also fire on Space's keyup.
+        swallowSpaceKeyUp = e.code === 'Space';
+        if (e.repeat) return;
+        const h = transportHotkeyHandlersRef.current;
+        if (playingRef.current) h.pause();
+        else h.play();
+        return;
+      }
+      if (e.repeat) return;
+      void transportHotkeyHandlersRef.current.split();
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || !swallowSpaceKeyUp) return;
+      swallowSpaceKeyUp = false;
+      e.preventDefault();
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+    };
+  }, [hasSelectedSong]);
+
   const analysisAudioContextRef = useRef<AudioContext | null>(null);
   const getAnalysisAudioContext = useCallback((): AudioContext | null => {
     if (!analysisAudioContextRef.current) {
@@ -3394,6 +3436,7 @@ export default function StanzaWorkspace() {
                   </Alert>
                 ) : null}
                 <StanzaTimeline
+                  calibratedBpm={timingGridSource.bpm}
                   beatLane={
                     beatLaneTarget ? (
                       <StanzaBeatLane
@@ -3919,6 +3962,14 @@ export default function StanzaWorkspace() {
                 bpm={
                   selected.metronomeSongCalibration?.bpm ??
                   selected.analysisCache?.beat.bpm
+                }
+                beatOneSec={
+                  selected.metronomeSongCalibration
+                    ? calibrationEffectiveAnchorMediaTime(
+                        0,
+                        selected.metronomeSongCalibration
+                      )
+                    : undefined
                 }
                 existingMarkerCount={selected.markers?.length ?? 0}
                 onApplyMarkers={applySuggestedSectionMarkers}
