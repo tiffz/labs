@@ -16,6 +16,7 @@ Full merge bar unchanged for cross-cutting changes: presubmit + full CI on `src/
 | `npm run presubmit:push`                    | Before **push** — presubmit + full e2e smoke                 |
 | `node scripts/run-scoped-e2e.mjs`           | Faster e2e when only one app changed                         |
 | `npm run report:ci-health`                  | Weekly CI success rate baseline                              |
+| `npm run report:ci-minutes`                 | Runner minutes by workflow (last 7 days)                     |
 | `npm run report:test-duration`              | Quarterly test ROI audit                                     |
 | `node scripts/diff-change-class.mjs --json` | Inspect presubmit scope (docs-only / e2e-only / default)     |
 
@@ -65,7 +66,7 @@ Measured on CI's full mode:
 
 The single job was over the 10-minute budget before the smoke reached every spec. The smoke then
 grew by the 22 newly reached files and the 11 behaviour specs added the same week.
-Parallel legs cost runner minutes, which are free on this public repo, not wall clock
+Parallel legs cost runner minutes ([§ Runner budget](#runner-budget)), not wall clock
 ([`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md)). Each leg adds about 30s of setup on warm caches. The
 `e2e` wall clock runs from the scope job to the aggregator; the slower smoke shard sets it, so
 rebalance with a third shard before it nears 10 minutes. The advisory production-build lane took
@@ -81,7 +82,8 @@ The workflow detects changed paths (PR base or push parent):
 | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
 | `src/shared/**`, `src/types/**`, `vite.config.*`, `vitest.config.*`, `package*.json`, workflows | Full `npm test`                                                               | Full smoke: every spec, minus `@soak`         | Full matrix, **blocking**                        |
 | 1–3 apps `src/<app>/**` only (no shared)                                                        | Scoped via `run-changed-app-tests.mjs` (`--retry=1` in CI) + repo-wide guards | Scoped e2e via `run-scoped-e2e.mjs` (≤3 apps) | Scoped via `run-scoped-visual.mts`, **blocking** |
-| Docs / `.cursor` only                                                                           | Skipped locally (`docs-only` presubmit); CI unchanged                         | Full smoke (still fast)                       | Nightly full matrix (advisory)                   |
+| Only `*.md` files                                                                               | Skipped locally (`docs-only` presubmit); CI runs it, since guards read docs   | Skipped: no page loads a `.md` file           | Skipped                                          |
+| Push to `main` with code a pull request already passed on                                       | Skipped                                                                       | Skipped                                       | Skipped                                          |
 
 Vitest scoping mirrors local `npm run test:changed-apps` in CI when the diff touches ≤3 apps and not `src/shared/**`. E2e changes still trigger full smoke via cross-cutting detection in the workflow.
 
@@ -131,6 +133,42 @@ Visual specs need no exemption: their own `test:e2e:visual` step counts. Unit te
 **Where to put a new spec:** anywhere Playwright discovers it. It runs on full-mode CI and nightly by
 existing. To also run it on its own app's scoped PRs, name it `e2e/smoke/<app>-*.spec.ts` or list it
 in `APP_SMOKE_SPECS`.
+
+## Runner budget
+
+This repo is public, so GitHub's standard runners are free and the billing page shows $0 billable.
+The budget exists to notice waste, not to save money. Budget: **3,500 runner minutes in 7 days**.
+
+Over the 30 days to 2026-12-18 CI used 5,583 minutes. Two thirds was pull request and nightly work
+that found things. The rest repeated work already done:
+
+| Waste                                                       | Minutes | What stops it now                                                          |
+| ----------------------------------------------------------- | ------- | -------------------------------------------------------------------------- |
+| 29 of 36 `main` runs tested code their PR had just passed   | 903     | [`ciTestedTree.mjs`](../scripts/ciTestedTree.mjs): skips Vitest and e2e    |
+| 17 of 30 nightlies audited a commit that had already passed | 718     | [`nightlyNeeded.mjs`](../scripts/nightlyNeeded.mjs): skips, weekly minimum |
+| Markdown-only changes ran every browser test                | ~120    | `scope` sets `e2e_mode=skip`                                               |
+| 9 GB of artifacts kept for the default 90 days              | none    | `retention-days`, at most 14                                               |
+
+Replaying the same 30 days under the first two rules gives 4,360 minutes, 22% less.
+
+**Same code on `main`.** The `scope` job uploads an artifact named after the git tree hash, which
+identifies the exact contents of every file. A push to `main` looks for a green pull request run with
+the same hash. `checks` and `build` still run, and the deploy still needs all four required jobs. If
+`main` moved since the pull request ran, the hash differs and everything runs. If the lookup fails,
+everything runs. A manual or `deploy-stale-main` run always tests everything.
+
+Skip **steps**, never the `vitest` or `e2e-legs` jobs: GitHub skips a job when any job above it was
+skipped, so a skipped test job would silently skip the deploy.
+
+**Guardrails.** `check:workflows` (presubmit and CI) runs
+[`workflowCost.mjs`](../scripts/workflowCost.mjs). It fails on a runner that is not known to be free,
+a job without `timeout-minutes` (a hung job runs 6 hours by default), an artifact without
+`retention-days`, a pull request workflow that does not cancel superseded runs, and a schedule that
+fires more than once an hour.
+
+**Alarm.** `weekly-engineering-health.yml` adds up the last 7 days and opens a `ci-cost` issue when
+they pass the budget, then closes it when they do not. The busiest 7 days in the sample used 3,709
+minutes before these rules and would use about 3,200 after. Raise the number only for work you chose to add.
 
 ## Adding an app to scoped e2e map
 

@@ -25,6 +25,7 @@ jobs:
   deploy:
     name: wrangler deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # Skip cleanly (green, with a warning) until the deploy token is configured, so merging
       # this workflow never produces a red failure before the secret exists.
