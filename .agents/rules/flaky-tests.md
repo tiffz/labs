@@ -3,6 +3,7 @@ description: Fix flaky tests at the root cause — never only retry or widen tim
 globs:
   - '**/*.test.ts'
   - '**/*.test.tsx'
+  - '**/*.spec.ts'
   - '**/setupTests.ts'
   - 'vite.config.ts'
 ---
@@ -18,7 +19,8 @@ Read [`docs/FLAKY_TESTS.md`](../../docs/FLAKY_TESTS.md) when a test fails interm
 3. **Never** "fix" flakes by adding Playwright retries — `playwright.config.ts` uses `retries: 0`.
    3b. Vitest `--retry=1` in CI is allowed only for documented worker-teardown flakes until eliminated.
 4. **Verify** with three consecutive runs: `for i in 1 2 3; do npx vitest run <file> || break; done`
-5. **Quarantine** only with a row in [`docs/FLAKY_TEST_REGISTRY.md`](../../docs/FLAKY_TEST_REGISTRY.md) and `*.flaky.test.ts` naming.
+   Browser test: `npm run test:e2e:repeat -- <spec>`, up to 10 in a row. CI does the same to every spec a PR changes.
+5. **Quarantine** for 7 days at most ([policy](../../docs/FLAKY_TESTS.md#quarantine-policy)). Browser test: `@flaky` tag and a dated reason on the test. Unit test: `*.flaky.test.ts` and a row in [`docs/FLAKY_TEST_REGISTRY.md`](../../docs/FLAKY_TEST_REGISTRY.md).
 
 ## Slow tests
 

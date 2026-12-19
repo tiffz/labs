@@ -6,7 +6,10 @@ Track known flaky tests so they get fixed or quarantined — not masked with ret
 
 ## Quarantine convention
 
-1. Rename to `*.flaky.test.ts` **or** add `@flaky` in the test title.
+`quarantined` rows are for unit tests only. A quarantined browser test carries its own reason and date
+([`FLAKY_TESTS.md`](FLAKY_TESTS.md) § Quarantine policy). The other statuses cover both kinds.
+
+1. Rename to `*.flaky.test.ts`.
 2. Add a row below with status `quarantined` and a **7-day fix deadline**.
 3. Quarantined tests are excluded from `test:fast` and pre-commit (`vite.config.ts` exclude pattern).
 4. After deadline: **fix root cause** or **delete the test** — do not extend quarantine without a new registry row.

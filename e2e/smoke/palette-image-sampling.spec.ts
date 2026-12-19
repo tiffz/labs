@@ -21,10 +21,13 @@ function bandsImage(): Buffer {
   return pngFromPixels(160, 120, (x) => BANDS[Math.floor(x / 40)]!);
 }
 
-/** The colours of the stripes on screen, left to right. */
+/**
+ * The colours of the stripes on screen, left to right. Finds and reads them in one step: a locator's
+ * `evaluateAll` does it in two, and a stripe redrawn in between has no colour to read.
+ */
 function stripeColours(page: Page): Promise<Rgb[]> {
-  return page.locator('.palettegen-bleed__stripe').evaluateAll((stripes) =>
-    stripes.map((el) => {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.palettegen-bleed__stripe')].map((el) => {
       const m = getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number);
       return [m[0], m[1], m[2]] as [number, number, number];
     })

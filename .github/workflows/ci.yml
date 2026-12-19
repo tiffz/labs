@@ -358,6 +358,7 @@ jobs:
   # and the smoke grew once it reached every spec. Parallel jobs cost runner minutes, not wall clock.
   #   full mode:   smoke-1 and smoke-2 each run half the smoke (--shard); visual runs the matrix.
   #   scoped mode: smoke-1 runs the scoped e2e, visual the scoped visual; smoke-2 has nothing to do.
+  #   either mode: on a PR, repeat runs each new or changed spec several times (scripts/e2eRepeat.mjs).
   # The shard steps stay literal (not --shard=${{ matrix... }}) so check:e2e-reach can read them and
   # fail if a shard goes missing.
   e2e-legs:
@@ -368,7 +369,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [smoke-1, smoke-2, visual]
+        leg: [smoke-1, smoke-2, visual, repeat]
     env:
       NODE_ENV: test
       HUSKY: 0
@@ -412,6 +413,11 @@ jobs:
         else
           node scripts/run-scoped-e2e.mjs "${{ github.event.before }}"
         fi
+
+    # A test that passes only sometimes must fail on the PR that adds it, not on everyone else's.
+    - name: Repeat new and changed browser tests
+      if: matrix.leg == 'repeat' && github.event_name == 'pull_request'
+      run: node scripts/run-repeat-e2e.mjs "origin/${{ github.base_ref }}"
 
     # Audio regression hashes are already covered by Vitest
     # (src/shared/beat/regression/syntheticAudioGenerator.audio-regression.test.ts); no
