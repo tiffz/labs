@@ -2,6 +2,9 @@ import { test, expect } from '../labsTest';
 import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScrollHeuristic';
 import { runContrastAuditInBrowser } from '../helpers/contrastAudit';
 import { runTouchTargetHeuristicInBrowser } from '../helpers/touchTargetHeuristic';
+import { MUSCLE_TRACE } from '../helpers/muscleTrace';
+
+test.use({ trace: MUSCLE_TRACE });
 
 test.describe('Muscle layout heuristics', () => {
   test('shell main has no horizontal overflow', async ({ page }) => {
