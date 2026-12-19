@@ -53,11 +53,13 @@ Track known flaky tests so they get fixed or quarantined — not masked with ret
 
 ### Resolved (archive)
 
-| File / spec                        | Symptom                                              | Fixed in                                |
-| ---------------------------------- | ---------------------------------------------------- | --------------------------------------- |
-| `e2e/helpers/gestureScrollPerf.ts` | Scroll perf counted intentional `stepDelayMs` pacing | Measurement fix per `CI_RELIABILITY.md` |
-| `src/story/App.test.tsx`           | Cold dynamic imports vs 10s Vitest cap on CI         | Preload + explicit timeout              |
-| `setupTests.ts` BroadcastChannel   | Worker teardown flake under full `test:fast` load    | `MockBroadcastChannel` in global setup  |
+| File / spec                                                 | Symptom                                                                                                               | Fixed in                                                      |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `e2e/helpers/gestureScrollPerf.ts`                          | Scroll perf counted intentional `stepDelayMs` pacing                                                                  | Measurement fix per `CI_RELIABILITY.md`                       |
+| `src/story/App.test.tsx`                                    | Cold dynamic imports vs 10s Vitest cap on CI                                                                          | Preload + explicit timeout                                    |
+| `setupTests.ts` BroadcastChannel                            | Worker teardown flake under full `test:fast` load                                                                     | `MockBroadcastChannel` in global setup                        |
+| `e2e/playback-ui-regressions.spec.ts` Stanza drum highlight | Measured the note after a redraw had detached it, until the 4 s song ended; blocked a `main` deploy (run 49888136218) | Find and measure in one page call; loop the song (2026-12-18) |
+| `/words/` boot in `playback-ui-regressions`, `words-init`   | Heading not found in 5 s: Words renders only after a 3.6 MB dictionary loads                                          | `e2e/helpers/enterWordsApp.ts` waits for boot (2026-12-18)    |
 
 ## Workflow
 

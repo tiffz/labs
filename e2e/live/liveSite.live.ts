@@ -13,8 +13,8 @@
  * - the shared error screen (`LabsErrorBoundary`)
  * - an empty `#root`
  */
-import { expect, test, type Page } from '@playwright/test';
-import { SMOKE_ROUTE_SPECS } from '../routeRegistry';
+import { expect, test, type BrowserContext } from '@playwright/test';
+import { SMOKE_ROUTE_SPECS, type RouteSpec } from '../routeRegistry';
 
 /**
  * GA4 counts every page load as a visit. Answering its hosts here keeps a nightly run out of the
@@ -45,76 +45,92 @@ function liveUrl(baseUrl: string, route: string): string {
   return `${baseUrl.replace(/\/+$/, '')}${head}${head.includes('?') ? '&' : '?'}${CACHE_BUST}${hash}`;
 }
 
-/**
- * Load the page, once more if the network or the CDN failed it (a thrown navigation or a 5xx).
- * Anything the page itself does wrong is never retried: a crash on every other load must fail.
- * `problems` is cleared before the second try so the first try's failed loads do not count.
- * Returns the HTTP status, or 0 when both tries failed to navigate.
- */
-async function gotoThroughNetworkBlips(page: Page, url: string, problems: string[]): Promise<number> {
-  let lastError = '';
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    problems.length = 0;
-    try {
-      const status = (await page.goto(url))?.status() ?? 0;
-      if (status < 500 || attempt === 2) return status;
-      lastError = `HTTP ${status}`;
-    } catch (err) {
-      lastError = (err as Error).message.split('\n')[0];
-    }
-  }
-  problems.push(`the page did not load: ${lastError}`);
-  return 0;
-}
+/** Pause before the second try, for a CDN fault to pass. */
+const RETRY_DELAY_MS = 5_000;
 
 /** Annotation type `scripts/liveSiteIssue.mjs` reads back out of the JSON report. */
 const PROBLEM_ANNOTATION = 'live-problem';
 
+type Visit = {
+  /** One plain sentence per problem: these become the issue body, so they are written for a person. */
+  problems: string[];
+  /** Requests to our own host that the network or the CDN failed: a 5xx, or no response at all. */
+  hostFaults: string[];
+};
+
+/** Load the route once, in its own page, and write down everything wrong with it. */
+async function visit(context: BrowserContext, baseUrl: string, spec: RouteSpec): Promise<Visit> {
+  const page = await context.newPage();
+  const url = liveUrl(baseUrl, spec.route);
+  const host = new URL(url).host;
+  const problems: string[] = [];
+  const hostFaults: string[] = [];
+  page.on('pageerror', (err) => problems.push(`uncaught error: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    // "Failed to load resource" names no URL in its text; the location does.
+    const at = msg.location().url;
+    problems.push(`console error: ${msg.text()}${at ? ` (${at})` : ''}`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 500 && new URL(res.url()).host === host) hostFaults.push(`HTTP ${res.status()} ${res.url()}`);
+  });
+  page.on('requestfailed', (req) => {
+    const reason = req.failure()?.errorText ?? 'failed';
+    // The page itself aborts requests it no longer wants; that is not the host failing.
+    if (reason !== 'net::ERR_ABORTED' && new URL(req.url()).host === host) hostFaults.push(`${reason} ${req.url()}`);
+  });
+  const unless = async (problem: string, check: Promise<unknown>) => {
+    try {
+      await check;
+    } catch {
+      problems.push(problem);
+    }
+  };
+
+  try {
+    const status = (await page.goto(url))?.status() ?? 0;
+    if (status >= 400) problems.push(`the page returned HTTP ${status}`);
+  } catch (err) {
+    problems.push(`the page did not load: ${(err as Error).message.split('\n')[0]}`);
+  }
+  await unless(`the title does not match ${spec.title}`, expect(page).toHaveTitle(spec.title));
+  await unless(
+    `${spec.visibleSelector} never became visible`,
+    expect(page.locator(spec.visibleSelector).first()).toBeVisible({
+      timeout: spec.smokeVisibleTimeoutMs ?? DEFAULT_VISIBLE_TIMEOUT_MS,
+    }),
+  );
+
+  await page.waitForTimeout(SETTLE_MS);
+
+  const errorScreen = page.locator('.labs-error-boundary-page');
+  if ((await errorScreen.count()) > 0) {
+    const text = (await errorScreen.first().innerText()).replace(/\s+/g, ' ').trim();
+    problems.push(`the error screen is showing: ${text.slice(0, 300)}`);
+  }
+  const rootChildren = await page.evaluate(() => document.getElementById('root')?.childElementCount ?? null);
+  if (rootChildren === 0) problems.push('#root is empty');
+  return { problems, hostFaults };
+}
+
 for (const spec of SMOKE_ROUTE_SPECS) {
-  test(`${spec.route} boots clean`, async ({ page, context, baseURL }) => {
+  test(`${spec.route} boots clean`, async ({ context, baseURL }) => {
     await context.route(ANALYTICS_HOSTS, (route) => route.fulfill({ status: 204, body: '' }));
 
-    // One plain sentence per problem: these lines become the issue body, so they are written for
-    // a person, not as an assertion diff.
-    const problems: string[] = [];
-    page.on('pageerror', (err) => problems.push(`uncaught error: ${err.message}`));
-    page.on('console', (msg) => {
-      if (msg.type() !== 'error') return;
-      // "Failed to load resource" names no URL in its text; the location does.
-      const url = msg.location().url;
-      problems.push(`console error: ${msg.text()}${url ? ` (${url})` : ''}`);
-    });
-    const unless = async (problem: string, check: Promise<unknown>) => {
-      try {
-        await check;
-      } catch {
-        problems.push(problem);
-      }
-    };
-
-    const status = await gotoThroughNetworkBlips(page, liveUrl(baseURL ?? '', spec.route), problems);
-    if (status >= 400) problems.push(`the page returned HTTP ${status}`);
-    await unless(`the title does not match ${spec.title}`, expect(page).toHaveTitle(spec.title));
-    await unless(
-      `${spec.visibleSelector} never became visible`,
-      expect(page.locator(spec.visibleSelector).first()).toBeVisible({
-        timeout: spec.smokeVisibleTimeoutMs ?? DEFAULT_VISIBLE_TIMEOUT_MS,
-      }),
-    );
-
-    await page.waitForTimeout(SETTLE_MS);
-
-    const errorScreen = page.locator('.labs-error-boundary-page');
-    if ((await errorScreen.count()) > 0) {
-      const text = (await errorScreen.first().innerText()).replace(/\s+/g, ' ').trim();
-      problems.push(`the error screen is showing: ${text.slice(0, 300)}`);
+    let result = await visit(context, baseURL ?? '', spec);
+    // GitHub Pages now and then answers one script or font with a 503 (three nights in four,
+    // December 2026). Look again, once, only when our host failed a request: a page that breaks on
+    // files it did receive is never retried, so a crash on every other load still fails.
+    if (result.problems.length > 0 && result.hostFaults.length > 0) {
+      console.log(`${spec.route}: retrying after ${result.hostFaults.join(', ')}`);
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      result = await visit(context, baseURL ?? '', spec);
     }
-    const rootChildren = await page.evaluate(() => document.getElementById('root')?.childElementCount ?? null);
-    if (rootChildren === 0) problems.push('#root is empty');
 
-    for (const problem of problems) {
+    for (const problem of result.problems) {
       test.info().annotations.push({ type: PROBLEM_ANNOTATION, description: problem });
     }
-    expect(problems, `${spec.route} should boot with no problems`).toEqual([]);
+    expect(result.problems, `${spec.route} should boot with no problems`).toEqual([]);
   });
 }

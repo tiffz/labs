@@ -8,7 +8,8 @@ export {
   type MediaTimelineClockOptions,
 } from './MediaTimelineClock';
 export {
-  MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC,
+  mediaClockLandingLateBudgetSec,
+  type MediaLoopBounds,
   MEDIA_CLOCK_LANDING_REACH_SEC,
   MEDIA_SLAVED_LOOK_AHEAD_SEC,
   MediaClockTiming,

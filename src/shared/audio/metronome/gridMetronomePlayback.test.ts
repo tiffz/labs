@@ -405,7 +405,7 @@ describe('media-slaved clicks queued ahead', () => {
 
   it("does not play the click on the loop end: it is the next pass's beat 1", async () => {
     const { play, media } = setup();
-    Object.assign(media, { loopEnd: 2 });
+    Object.assign(media, { loop: { start: 0, end: 2 } });
     await play(0, 1.95, 0);
     expect(sounding()).toEqual([0, 0.5, 1, 1.5]);
   });
@@ -484,6 +484,20 @@ describe('media-slaved clicks queued ahead', () => {
     await poll(4.026, 2.034);
     await play(4.026 + FRAME_SEC, 4.3, 2.034 + FRAME_SEC);
     expect(sounding().filter((t) => t > 3.6)).toEqual([3.992, 4.492]);
+  });
+
+  // CI run 50382786943, as the drum twin: no frame for the first 467 ms of the pass.
+  it('still plays beat 1 when the first poll after a wrap is 467 ms in', async () => {
+    const { play, poll, media } = setup();
+    Object.assign(media, { loop: { start: 0, end: 3.4 } });
+    await play(0, 3.391, 0);
+    await poll(4.467, 0.4674);
+    await poll(4.49, 0.4896);
+    const after = sounding().filter((t) => t > 3.95 && t < 4.6);
+    expect(after).toHaveLength(2);
+    // Asked for at the beat's own time, long past, so it sounds at once.
+    expect(after[0]).toBeCloseTo(4, 2);
+    expect(after[1]).toBeCloseTo(4.5, 2);
   });
 
   it('polling once a second (hidden tab), a loop wrap schedules the next second at once', async () => {
