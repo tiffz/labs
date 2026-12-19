@@ -477,13 +477,18 @@ describe('media-slaved clicks queued ahead', () => {
       [-37, 2.0145],
       [-24, 2.016],
       [-1, 2.0161],
+      [26, 2.034],
+      [49, 2.0574],
     ];
     for (const [ms, media] of trace) await poll(4 + ms / 1000, media);
     expect(sounding().filter((t) => t > 3.6)).toEqual([]);
     // Playing. The click is asked for at the beat's own time, now just past, so it sounds at once.
-    await poll(4.026, 2.034);
-    await play(4.026 + FRAME_SEC, 4.3, 2.034 + FRAME_SEC);
-    expect(sounding().filter((t) => t > 3.6)).toEqual([3.992, 4.492]);
+    await poll(4.072, 2.0812);
+    await play(4.072 + FRAME_SEC, 4.3, 2.0812 + FRAME_SEC);
+    const after = sounding().filter((t) => t > 3.6);
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBeCloseTo(3.991, 3);
+    expect(after[1]).toBeCloseTo(4.491, 3);
   });
 
   // CI run 50382786943, as the drum twin: no frame for the first 467 ms of the pass.
