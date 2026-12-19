@@ -169,6 +169,70 @@ describe('MediaClockTiming', () => {
     expect(timing.audioTimeAt(0.516)).toBeCloseTo(1.016, 6);
   });
 
+  /*
+   * A whole-song wrap on a production build in CI (run 50371133017). The element fires `ended`, so
+   * the app counts as stopped for a moment and both layers reset before the next pass.
+   */
+  it('holds after a stop too, when playback comes back further down the song', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0.734, 8));
+    timing.reset();
+    const kinds = [
+      [-70, 0.0262],
+      [-6, 0.0296],
+      [-1, 0.0296],
+      [30, 0.0299],
+      [59, 0.0586],
+      [89, 0.0893],
+    ].map(([ms, media]) => timing.observe(at(1 + ms / 1000, media)).kind);
+    // The first reading is already past the creep, which looks like a frozen seek: only the distance
+    // from it can tell.
+    expect(kinds).toEqual([...Array<string>(5).fill('held'), 'resumed']);
+    expect(timing.audioTimeAt(0)).toBeCloseTo(1, 3);
+  });
+
+  describe('a jump back whose first reading is well into the pass (loop 2-4 s)', () => {
+    const first = (gapSec: number, media: number, loop = true) => {
+      const timing = new MediaClockTiming();
+      timing.observe(at(0, 3.99));
+      return timing.observe(
+        at(gapSec, media),
+        loop ? { loop: { start: 2, end: 4 } } : {}
+      );
+    };
+
+    it('is the wrap when there was time to play that far: beat 1 is owed at once', () => {
+      const update = first(0.7, 2.467);
+      expect(update.kind).toBe('resumed');
+      if (update.kind === 'resumed')
+        expect(update.owedFrom).toBeCloseTo(1.95, 6);
+    });
+    it('is held when the reading may still be the creep', () => {
+      expect(first(0.1, 2.03).kind).toBe('held');
+    });
+    it('is a seek when there was no time to play that far', () => {
+      expect(first(0.1, 2.467).kind).toBe('held');
+    });
+    it('is a seek when nothing loops', () => {
+      expect(first(0.7, 2.467, false).kind).toBe('held');
+    });
+  });
+
+  it('keeps holding when a layer resets before the clock is playing', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 3.9));
+    expect(timing.observe(at(0.1, 2)).kind).toBe('held');
+    timing.reset();
+    expect(timing.observe(at(0.116, 2)).kind).toBe('held');
+  });
+
+  it('a pause and resume in place is a plain start', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 2));
+    timing.reset();
+    expect(timing.observe(at(5, 2)).kind).toBe('fresh');
+  });
+
   it('starts over after reset', () => {
     const timing = new MediaClockTiming();
     timing.observe(at(0, 0));

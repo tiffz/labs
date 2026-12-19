@@ -27,7 +27,7 @@ type StanzaLocalMainMediaProps = {
   onMainPlay: () => void;
   /** Fires on media `pause`: stop transpose mirrors, pause stems. */
   onMainPause: () => void;
-  /** Fires on media `ended`: stop transpose mirrors, run loop end-handling. */
+  /** Fires on media `ended`: stop transpose mirrors, then loop or report the stop. */
   onMainEnded: () => void;
 };
 
@@ -64,7 +64,7 @@ export default function StanzaLocalMainMedia({
         }),
         isPlaying: !el.paused,
         playbackRate: el.playbackRate,
-      }),
+      })
     );
   };
 
@@ -96,12 +96,19 @@ export default function StanzaLocalMainMedia({
 
   const handlePlay = () => {
     onMainPlay();
-    setPlayback((p) => ({ ...p, isPlaying: true }));
+    setPlayback((p) => (p.isPlaying ? p : { ...p, isPlaying: true }));
   };
 
   const handlePause = () => {
+    // At the media end `ended` follows in the same task and decides: a looping song never stops.
+    // Reporting a stop here re-rendered the workspace twice just as the next pass began, and on a
+    // slow page no beat could be queued until both were done.
+    const el = isLocalVideo ? videoRef.current : audioRef.current;
+    // `!paused`: the frame loop restarted the song before this event arrived.
+    if (el && !el.paused) return;
     onMainPause();
-    setPlayback((p) => ({ ...p, isPlaying: false }));
+    if (el?.ended) return;
+    setPlayback((p) => (p.isPlaying ? { ...p, isPlaying: false } : p));
   };
 
   if (isLocalVideo) {
