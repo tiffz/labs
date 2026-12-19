@@ -25,8 +25,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
-          node scripts/ci-health-report.mjs --days 7 --fail-below 90
+          node scripts/ci-health-report.mjs --days 7 --fail-below 90 > ci-health.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat ci-health.md
 
       # This used to emit only `::warning`, which meant the CI health monitor was warning into a
       # log during the same ten days the nightly audit sat red — the monitor and the thing it was
@@ -49,9 +50,12 @@ jobs:
             gh issue create \
               --title "CI success rate below 90%" \
               --label ci-health \
-              --body "$(printf 'The weekly gate measured CI success below the 90%% target.\n\nPer docs/ENGINEERING_HEALTH.md, flake triage is the first task of the next working session, before feature work:\n\n1. `npm run report:ci-health` to list failed run ids.\n2. `npm run report:ci-failure -- <run-id>` per failure; bucket each (e2e / vitest / build / infra).\n3. Fix the top recurring bucket at root cause per docs/FLAKY_TESTS.md — no retries, no quarantine-and-forget.\n\nRun: %s/%s/actions/runs/%s' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+              --body "$(printf 'The weekly gate measured CI success below the 90%% target.\n\nPer docs/ENGINEERING_HEALTH.md, triage is the first task of the next working session, before feature work. Start with the test at the top of "failed in more than one run": one fix there clears the most red. Triage any run the list cannot rank with `npm run report:ci-failure -- <run-id>`. Fix it at the root (docs/FLAKY_TESTS.md), with no retries and no quarantine-and-forget.\n\n%s\n\nRun: %s/%s/actions/runs/%s' "$(cat ci-health.md)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
           else
-            echo "Open ci-health issue already exists; skipping duplicate."
+            # Say what is failing this week. Skipping here left #178 with no new facts while one
+            # baseline failed six runs in a row.
+            number=$(gh issue list --label ci-health --state open --json number --jq '.[0].number')
+            gh issue comment "$number" --body-file ci-health.md
           fi
 
       - name: Fail the job so the advisory is visible

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { mergeStanzaRicherSongMetadataWithReport } from './stanzaSongMetadataMerge';
-import { STANZA_SONG_MERGE_POLICY } from './stanzaSongMergePolicy';
+import {
+  STANZA_SONG_MERGE_POLICY,
+  STANZA_SONG_MERGED_FIELDS,
+  type StanzaSongMergedField,
+} from './stanzaSongMergePolicy';
 import type { StanzaSong } from '../db/stanzaDb';
+import { mergeDriveRowsIntoLocalLibrary } from '../drive/stanzaDriveMerge';
+import type { StanzaSongDriveRow } from '../drive/stanzaDriveEnvelope';
 
 /**
  * Field-coverage contract for the song merge.
@@ -36,6 +42,60 @@ function song(overrides: Partial<StanzaSong> = {}): StanzaSong {
     ...overrides,
   } as StanzaSong;
 }
+
+/** A distinguishable value per merged field. The type makes a missing one a compile error. */
+const REMOTE_VALUES: Required<Pick<StanzaSong, StanzaSongMergedField>> = {
+  title: 'Remote title',
+  markers: [{ id: 'm1', time: 3, label: 'Remote section' }],
+  stats: { seg: { playCount: 4 } } as unknown as StanzaSong['stats'],
+  updatedAt: 20,
+  driveSourceFileId: 'remote-file',
+  encoreSongId: 'remote-encore',
+  driveMainMediaBytesFingerprint: 'remote-fp',
+  localMediaFingerprint: 'remote-media-fp',
+  primaryGain: 0.33,
+  primaryMuted: true,
+  metronomeBySegmentId: { seg: { bpm: 91 } } as unknown as Required<StanzaSong>['metronomeBySegmentId'],
+  metronomeSongCalibration: { bpm: 92 } as unknown as Required<StanzaSong>['metronomeSongCalibration'],
+  localTransposeSemitones: 7,
+  practiceSource: 'local',
+  localOriginalKey: 'Am' as Required<StanzaSong>['localOriginalKey'],
+  metronomeTimingScope: 'section',
+  metronomeEnabled: true,
+  metronomeGain: 0.42,
+  metronomeMuted: true,
+  drumsEnabled: true,
+  drumPattern: 'K---K---K---K---',
+  drumPatternBySegmentId: { seg: 'D---D---' },
+  drumsGain: 0.21,
+  drumsMuted: true,
+  skippedBySegmentId: { seg: true },
+  deletedMarkerIds: { gone: 15 },
+  playbackRate: 0.75,
+};
+
+/** Settings where the newer row's value replaces the older one, whatever the song's source. */
+const LOCAL_VALUES = {
+  primaryGain: 0.9,
+  primaryMuted: false,
+  localTransposeSemitones: -2,
+  localOriginalKey: 'C major',
+  metronomeTimingScope: 'song',
+  metronomeGain: 0.8,
+  metronomeMuted: false,
+  drumPattern: 'T---T---',
+  drumsGain: 0.6,
+  drumsMuted: false,
+  playbackRate: 1.25,
+} as const;
+const NEWEST_WINS_FIELDS = Object.keys(LOCAL_VALUES) as (keyof typeof LOCAL_VALUES)[];
+
+/** One per way `stanzaDriveMerge` rebuilds a remote row. */
+const SOURCES: { name: string; source: Partial<StanzaSong> }[] = [
+  { name: 'YouTube song', source: { ytId: 'yt' } },
+  { name: 'Drive-linked song', source: { driveSourceFileId: 'file-1' } },
+  { name: 'keyless upload', source: { ytId: null } },
+];
 
 describe('song merge field coverage', () => {
   it('adopts the remote main-media bytes fingerprint so the file is not re-uploaded', () => {
@@ -93,50 +153,59 @@ describe('song merge field coverage', () => {
     }
   });
 
-  it('every field marked `merged` actually resolves from remote when remote is newer', () => {
-    // Catches the drift directly: a field classified `merged` but forgotten in the merge body.
-    // Uses sentinel values so "unchanged local" is distinguishable from "adopted remote".
-    const mergedFields = (
-      Object.entries(STANZA_SONG_MERGE_POLICY) as [keyof StanzaSong, string][]
-    )
-      .filter(([, d]) => d === 'merged')
-      // Structured/among-both fields have their own dedicated merge tests; this sweep covers the
-      // scalar "local ?? remote" ones, where silent drift is the failure mode.
-      .filter(([f]) => !['markers', 'stats', 'updatedAt', 'title', 'id'].includes(f as string));
+  it('has a remote value for every field marked `merged`', () => {
+    // The sweeps below used to SKIP a field with no sentinel, so `deletedMarkerIds` and
+    // `playbackRate` were classified `merged`, never checked, and never merged.
+    expect(Object.keys(REMOTE_VALUES).sort()).toEqual([...STANZA_SONG_MERGED_FIELDS].sort());
+  });
 
-    const unresolved: string[] = [];
-    for (const field of mergedFields) {
-      const [name] = field;
-      const local = song({ updatedAt: 10 });
-      const remote = song({ updatedAt: 20, [name]: SENTINEL[name as string] } as Partial<StanzaSong>);
-      if (SENTINEL[name as string] === undefined) continue;
-      const merged = mergeStanzaRicherSongMetadataWithReport(local, remote).song;
-      if ((merged as unknown as Record<string, unknown>)[name as string] !== SENTINEL[name as string]) {
-        unresolved.push(name as string);
-      }
-    }
-    expect(unresolved, 'classified `merged` but the merge body never reads remote').toEqual([]);
+  it.each(STANZA_SONG_MERGED_FIELDS)('the richer merge adopts a remote `%s`', (field) => {
+    const local = song({ updatedAt: 10 });
+    const remote = song({ updatedAt: 20, [field]: REMOTE_VALUES[field] });
+
+    const merged = mergeStanzaRicherSongMetadataWithReport(local, remote).song;
+
+    expect(merged[field]).toEqual(REMOTE_VALUES[field]);
+  });
+
+  /*
+   * The same sweep through the entry point a Drive pull calls. The richer merge alone is the wrong
+   * thing to measure: when the remote row is newer, `mergeDriveRowsIntoLocalLibrary` first rebuilds
+   * it as a `StanzaSong`, and any field that rebuild drops never reaches the richer merge at all.
+   */
+  describe.each(SOURCES)('Drive pull, $name', ({ source }) => {
+    it.each(STANZA_SONG_MERGED_FIELDS)('a newer remote row delivers `%s`', (field) => {
+      const local = song({ updatedAt: 10, ...source });
+      const remote = song({ updatedAt: 20, ...source, [field]: REMOTE_VALUES[field] });
+
+      const { nextRows } = mergeDriveRowsIntoLocalLibrary([local], [remote as StanzaSongDriveRow]);
+
+      expect(nextRows).toHaveLength(1);
+      expect(nextRows[0][field]).toEqual(REMOTE_VALUES[field]);
+    });
+
+    it('a row new to this device arrives with every merged field', () => {
+      // `driveSourceFileId` would turn the other two sources into Drive-linked rows.
+      const values: Partial<StanzaSong> = { ...REMOTE_VALUES };
+      delete values.driveSourceFileId;
+      const remote = song({ ...values, ...source });
+
+      const { nextRows } = mergeDriveRowsIntoLocalLibrary([], [remote as StanzaSongDriveRow]);
+
+      expect(nextRows).toHaveLength(1);
+      expect(nextRows[0]).toMatchObject({ ...values, ...source });
+    });
+
+    it.each(NEWEST_WINS_FIELDS)('a newer remote `%s` replaces the local one', (field) => {
+      const local = song({ updatedAt: 10, ...source, [field]: LOCAL_VALUES[field] });
+      const remote = song({ updatedAt: 20, ...source, [field]: REMOTE_VALUES[field] });
+
+      const { nextRows } = mergeDriveRowsIntoLocalLibrary([local], [remote as StanzaSongDriveRow]);
+
+      expect(nextRows[0][field]).toEqual(REMOTE_VALUES[field]);
+    });
   });
 });
-
-/** Distinguishable non-default values per field; omitted fields are skipped by the sweep. */
-const SENTINEL: Record<string, unknown> = {
-  driveSourceFileId: 'remote-file',
-  encoreSongId: 'remote-encore',
-  driveMainMediaBytesFingerprint: 'remote-fp',
-  localMediaFingerprint: 'remote-media-fp',
-  primaryGain: 0.33,
-  primaryMuted: true,
-  localTransposeSemitones: 7,
-  practiceSource: 'local',
-  localOriginalKey: 'Am',
-  metronomeTimingScope: 'section',
-  metronomeGain: 0.42,
-  metronomeMuted: true,
-  drumPattern: 'K---K---K---K---',
-  drumsGain: 0.21,
-  drumsMuted: true,
-};
 
 describe('playbackRate', () => {
   it('is merged, not local-only', () => {

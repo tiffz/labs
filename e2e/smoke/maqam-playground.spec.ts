@@ -382,7 +382,7 @@ test.describe('Maqam Playground', () => {
      * This test used to load ONE url — saba_d/thirds — and assert it fitted.
      * It did. So did the guard, while 29 of the 72 combinations clipped their
      * stems, the default screen among them. The set it looked at was not the
-     * set it governed: `guardrails-must-be-falsifiable.md`, fourth shape. The
+     * set it governed: `docs/GUARDRAIL_SHAPES.md`, fourth shape. The
      * maqamat and patterns come from the app's own menus now, so a new one is
      * enrolled by existing rather than by someone remembering.
      *
