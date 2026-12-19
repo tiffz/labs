@@ -113,7 +113,12 @@ export default defineConfig({
     // trace at all — the single biggest e2e triage tax. `retain-on-failure`
     // does not need retries and does not mask flakes.
     screenshot: process.env.CI ? 'only-on-failure' : 'off',
-    trace: process.env.CI ? 'retain-on-failure' : 'off',
+    trace: process.env.CI
+      ? {
+          mode: 'retain-on-failure',
+          screenshots: process.env.LABS_PROBE_TRACE_SHOTS === '1',
+        }
+      : 'off',
     viewport: { width: 1440, height: 900 },
   },
   projects: [
