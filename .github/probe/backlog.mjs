@@ -1,5 +1,7 @@
 // Throwaway probe, never merged. Opens a page, closes its context, then times how long Drums waits
 // for frames. Arms are interleaved and their order rotates, so drift on the runner hits all three.
+/* global console, window, performance, requestAnimationFrame -- the page callbacks run in the browser */
+import process from 'node:process';
 import { chromium } from '@playwright/test';
 
 const base = process.env.BASE;
