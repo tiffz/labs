@@ -32,33 +32,64 @@ export type StretchNodeFactory = (
   context: BaseAudioContext
 ) => Promise<StretchNodeLike>;
 
+/** Covers a slow download. A worklet that crashes on start never answers, so this is its only sign. */
+const READY_TIMEOUT_MS = 20_000;
+
+let preloaded: Promise<void> | null = null;
+
 /**
- * Fetch the library ahead of playback. Owners await this before they silence the element, so a
- * failed download shows as an error and the song stays audible.
+ * Prove that pitch shift works here, ahead of playback. Owners await this before they silence the
+ * element, so a failure shows as an error and the song stays audible. It starts a real node: a
+ * library that downloads can still fail inside the worklet.
  */
-export async function preloadStretchLibrary(): Promise<void> {
-  try {
-    await import('signalsmith-stretch');
-  } catch {
-    throw new Error(
-      'Could not load pitch shift. Check your connection and try again.'
-    );
-  }
+export function preloadStretchLibrary(): Promise<void> {
+  preloaded ??= createSignalsmithStretchNode(
+    new OfflineAudioContext(2, 1, 44100)
+  ).then(
+    (node) => node.disconnect(),
+    () => {
+      preloaded = null;
+      throw new Error(
+        'Could not load pitch shift. Check your connection and try again.'
+      );
+    }
+  );
+  return preloaded;
 }
 
 /** Load the library on first use: no transpose, no download. */
 export const createSignalsmithStretchNode: StretchNodeFactory = async (
   context
 ) => {
-  const { default: SignalsmithStretch } = await import('signalsmith-stretch');
-  const node = await SignalsmithStretch(context, {
-    // Left unconnected. With 0 inputs the library's idle path reads `undefined.length` and the
-    // processor dies.
-    numberOfInputs: 1,
-    numberOfOutputs: 1,
-    outputChannelCount: [2],
-  });
-  return node as unknown as StretchNodeLike;
+  const [{ default: SignalsmithStretch }, { default: moduleUrl }] =
+    await Promise.all([
+      import('signalsmith-stretch'),
+      import('signalsmith-stretch?url'),
+    ]);
+  // Without this the library builds its worklet from its own functions' source text. Minifying
+  // renames a variable that text needs, and the production build was silent.
+  SignalsmithStretch.moduleUrl = moduleUrl;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const node = await Promise.race([
+      SignalsmithStretch(context, {
+        // Left unconnected. With 0 inputs the library's idle path reads `undefined.length` and the
+        // processor dies.
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('The pitch shift worklet did not start.')),
+          READY_TIMEOUT_MS
+        );
+      }),
+    ]);
+    return node as unknown as StretchNodeLike;
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 /**

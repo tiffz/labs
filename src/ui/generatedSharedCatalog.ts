@@ -5133,7 +5133,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Fetch the library ahead of playback. Owners await this before they silence the element, so a failed download shows as an error and the song stays audible.",
+    "description": "Prove that pitch shift works here, ahead of playback. Owners await this before they silence the element, so a failure shows as an error and the song stays audible. It starts a real node: a library that downloads can still fail inside the worklet.",
     "tags": [
       "audio"
     ],

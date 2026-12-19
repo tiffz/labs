@@ -40,3 +40,48 @@ describe('loadBufferIntoStretchNode', () => {
     });
   }
 });
+
+describe('preloadStretchLibrary', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.doUnmock('signalsmith-stretch');
+    vi.doUnmock('signalsmith-stretch?url');
+    vi.resetModules();
+  });
+
+  async function withLibrary(start: () => Promise<unknown>) {
+    vi.resetModules();
+    const library = Object.assign(vi.fn(start), { moduleUrl: undefined });
+    vi.doMock('signalsmith-stretch', () => ({ default: library }));
+    vi.doMock('signalsmith-stretch?url', () => ({ default: '/stretch.mjs' }));
+    vi.stubGlobal('OfflineAudioContext', function () {});
+    const { preloadStretchLibrary } = await import('./stretchNode');
+    return { library, preloadStretchLibrary };
+  }
+
+  it('starts one real node, from the library file and not its minified source', async () => {
+    const { library, preloadStretchLibrary } = await withLibrary(async () => ({
+      disconnect() {},
+    }));
+    await preloadStretchLibrary();
+    await preloadStretchLibrary();
+    expect(library).toHaveBeenCalledTimes(1);
+    expect(library.moduleUrl).toBe('/stretch.mjs');
+  });
+
+  it('fails when the worklet never starts, and tries again next time', async () => {
+    const { library, preloadStretchLibrary } = await withLibrary(
+      () => new Promise(() => {})
+    );
+    vi.useFakeTimers();
+    for (const attempt of [1, 2]) {
+      const failed = expect(preloadStretchLibrary()).rejects.toThrow(
+        'Could not load pitch shift'
+      );
+      await vi.waitFor(() => expect(library).toHaveBeenCalledTimes(attempt));
+      await vi.advanceTimersByTimeAsync(20_000);
+      await failed;
+    }
+  });
+});
