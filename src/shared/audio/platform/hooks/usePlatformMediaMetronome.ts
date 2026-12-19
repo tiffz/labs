@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { ensureAudioContextRunning } from '../../../playback/audioContextLifecycle';
 import { labsPlaybackSafeCallAsync } from '../../../utils/labsPlaybackSafeCall';
 import { MediaTimelineClock } from '../clocks';
@@ -90,6 +90,13 @@ export type PlatformMediaMetronomeReadiness = {
   isReady: () => boolean;
   /** Decode what the metronome needs (once) and resolve when done; at once when it is off. */
   whenReady: () => Promise<void>;
+  /**
+   * Playback is starting: poll from now, without waiting for the host to render `isPlaying`. That
+   * render can outlast the start of beat 1. Call from the media `play` event.
+   */
+  cue: () => void;
+  /** Playback stopped before the host rendered `isPlaying`. */
+  uncue: () => void;
 };
 
 /**
@@ -159,7 +166,16 @@ export function usePlatformMediaMetronome(
     );
   }, [anchorMediaTime, bpm, timeSignature, preferences]);
 
+  /** Polling ahead of `isPlaying`; see `cue`. */
+  const cuedRef = useRef(false);
+  const isPlayingRef = useRef(isPlaying);
   useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  useEffect(() => {
+    // The cue already queued this playback's first clicks: a reset would call them off.
+    if (cuedRef.current) return;
     clockRef.current?.resyncBeatTracking();
     schedulerRef.current.reset();
   }, [enabled, isPlaying, anchorMediaTime, muted]);
@@ -171,7 +187,7 @@ export function usePlatformMediaMetronome(
    */
   /** Whether the metronome will sound; kept in step by the effect below, never during render. */
   const activeRef = useRef(false);
-  const readiness = useMemo<PlatformMediaMetronomeReadiness>(
+  const samples = useMemo(
     () => ({
       isReady: () =>
         !activeRef.current ||
@@ -195,22 +211,18 @@ export function usePlatformMediaMetronome(
 
   useEffect(() => {
     activeRef.current = enabled && audioEnabled && !muted;
-    if (activeRef.current) void readiness.whenReady();
-  }, [enabled, audioEnabled, muted, readiness]);
+    if (activeRef.current) void samples.whenReady();
+  }, [enabled, audioEnabled, muted, samples]);
 
-  useEffect(() => {
-    if (
-      !enabled ||
-      !bpm ||
-      bpm <= 0 ||
-      anchorMediaTime === undefined ||
-      !Number.isFinite(anchorMediaTime) ||
-      !isPlaying ||
-      muted
-    ) {
-      return;
-    }
+  /** Stops the running poll loop, or null when none runs. */
+  const stopPollingRef = useRef<(() => void) | null>(null);
+  const stopPolling = useCallback(() => {
+    stopPollingRef.current?.();
+    stopPollingRef.current = null;
+  }, []);
 
+  const startPolling = useCallback(() => {
+    if (stopPollingRef.current) return;
     let raf = 0;
     // `poll()` really awaits (context resume polls for up to 400ms; first-use sample fetches). If
     // cleanup runs while it is suspended, the `finally` below would schedule a frame into a dead
@@ -247,6 +259,7 @@ export function usePlatformMediaMetronome(
           rate: getPlaybackRate?.(),
           loop: getLoopEndRef.current?.(mediaTime) ?? null,
           trustFrozen: hidden,
+          starting: cuedRef.current,
         }
       );
     };
@@ -273,21 +286,58 @@ export function usePlatformMediaMetronome(
       void labsPlaybackSafeCallAsync('metronome background tick', poll);
     }, 500);
 
-    return () => {
+    stopPollingRef.current = () => {
       disposed = true;
       window.cancelAnimationFrame(raf);
       window.clearInterval(backgroundTimer);
     };
+  }, [audioEnabled, getMediaTime, getPlaybackRate]);
+
+  const uncue = useCallback(() => {
+    if (!cuedRef.current) return;
+    cuedRef.current = false;
+    stopPolling();
+    schedulerRef.current.reset();
+  }, [stopPolling]);
+
+  useEffect(() => {
+    // Not playing yet: leave a cue running.
+    if (!isPlaying) return;
+    if (
+      !enabled ||
+      !bpm ||
+      bpm <= 0 ||
+      anchorMediaTime === undefined ||
+      !Number.isFinite(anchorMediaTime) ||
+      muted
+    ) {
+      uncue();
+      return;
+    }
+    // Takes over the cued loop when there is one.
+    startPolling();
+    cuedRef.current = false;
+    return stopPolling;
   }, [
     enabled,
     bpm,
     anchorMediaTime,
     isPlaying,
-    audioEnabled,
-    getMediaTime,
-    getPlaybackRate,
     muted,
+    startPolling,
+    stopPolling,
+    uncue,
   ]);
 
-  return readiness;
+  useEffect(() => stopPolling, [stopPolling]);
+
+  const cue = useCallback(() => {
+    if (isPlayingRef.current || cuedRef.current) return;
+    // `clockRef` is null without a tempo and a Beat 1.
+    if (!activeRef.current || !clockRef.current) return;
+    cuedRef.current = true;
+    startPolling();
+  }, [startPolling]);
+
+  return useMemo(() => ({ ...samples, cue, uncue }), [samples, cue, uncue]);
 }

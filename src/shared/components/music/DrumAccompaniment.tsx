@@ -312,10 +312,9 @@ const DrumAccompaniment: React.FC<DrumAccompanimentProps> = ({
   timeSignatureRef.current = timeSignature;
 
   useEffect(() => {
-    if (!scheduler || !isPlaying) {
-      scheduler?.setCallback(null);
-      return;
-    }
+    // Installed while paused too: the scheduler decides when to play, and Play must not wait for a
+    // render to hand it the pattern.
+    if (!scheduler) return;
 
     scheduler.setCallback((scheduledUpTo, scheduleEnd, startTime, tempo) => {
       const rhythm = parsedRhythmRef.current;
@@ -336,7 +335,7 @@ const DrumAccompaniment: React.FC<DrumAccompanimentProps> = ({
     });
 
     return () => { scheduler.setCallback(null); };
-  }, [scheduler, isPlaying]);
+  }, [scheduler]);
 
   const playbackPointer = useMemo(() => {
     if (!isPlaying || currentBeatTime < 0) return null;

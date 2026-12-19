@@ -57,9 +57,23 @@ Both layers get the loop's start and end. If no frame ran until well into a pass
 them which beat 1 they owe, and it sounds at once, up to one beat late. If playback did stop, the
 clock remembers where, so coming back further down the song is held too.
 
-A forward jump, a plain Play and a hidden tab trust their reading. Measured on a Mac over
-76 wraps, dev server and production build, 1x and 3x CPU throttle: beat 1 lands 60-79 ms late, never
-early or missing.
+A forward jump, a plain Play and a hidden tab trust their reading. Measured on a Mac at 1x and 3x
+CPU throttle, beat 1 is never early or missing: 60-79 ms late over 76 wraps on the production build,
+60-119 ms over 36 on the dev server.
+
+**Play on a beat.** Play re-renders the workspace, which on the dev server used to block the page
+until 50 ms (1x CPU) or 370 ms (4x) into the music, and beat 1 was lost. So:
+
+- The media `play` event cues both layers (`cueAccompaniment`). They tick from there, hold while the
+  clock is frozen at the start, and play the beat it began on at the first motion. If the page blocks
+  anyway, that beat sounds late rather than never.
+- `isPlaying` is set in a transition, so React yields to those ticks. The render takes the running
+  loops over; it must not reset them.
+- The layers read the element (`readLiveTransportTime`), not `getTime`, which is a stored playhead
+  until `isPlaying` renders.
+
+Measured over 48 starts, both builds, 1x and 4x CPU throttle: both layers sound beat 1 every time,
+41 ms early to 4 ms late. YouTube songs are not cued; they still wait for the render.
 
 ## Transposed playback (local files)
 

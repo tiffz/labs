@@ -132,7 +132,10 @@ import {
   resolveStanzaMetronomeGridSync,
   STANZA_SONG_METRONOME_LIVE_ID,
 } from '../utils/stanzaMetronomeResolution';
-import { buildStanzaSegmentCalibration, calibrationEffectiveAnchorMediaTime } from '../utils/stanzaMetronome';
+import {
+  buildStanzaSegmentCalibration,
+  calibrationEffectiveAnchorMediaTime,
+} from '../utils/stanzaMetronome';
 import {
   resolveStanzaDrumInheritanceMode,
   stanzaDrumPatternsDiffer,
@@ -2833,7 +2836,8 @@ export default function StanzaWorkspace() {
     ),
     bpm: metronomeSyncSource.bpm,
     anchorMediaTime: metronomeSyncSource.anchor,
-    getMediaTime: getTime,
+    // Not `getTime`: that is a stored playhead until `isPlaying` renders, and the cue ticks before.
+    getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: playback.isPlaying,
@@ -2873,7 +2877,7 @@ export default function StanzaWorkspace() {
     ? (timingGridSource.anchor as number)
     : 0;
   /**
-   * Read from the live transport clock — the SAME `getTime` the drum scheduler uses — not from
+   * Read from the live transport clock — the one the drum scheduler uses — not from
    * `playback.currentTime`, which the media element only refreshes on `timeupdate` (~4 Hz). Two
    * clocks for one playhead put the highlight up to half a beat behind the sound at 120 BPM.
    */
@@ -2946,14 +2950,14 @@ export default function StanzaWorkspace() {
     bpm: drumsBpm,
     timeSignature: STANZA_DRUMS_DEFAULT_TIME_SIGNATURE,
     anchorMediaTime: drumsAnchorMediaTime,
-    getMediaTime: getTime,
+    getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: drumsActuallyPlaying,
   });
   drumSchedulerOptsRef.current.bpm = drumsBpm;
   drumSchedulerOptsRef.current.anchorMediaTime = drumsAnchorMediaTime;
-  drumSchedulerOptsRef.current.getMediaTime = getTime;
+  drumSchedulerOptsRef.current.getMediaTime = readLiveTransportTime;
   drumSchedulerOptsRef.current.getPlaybackRate = readLivePlaybackRate;
   drumSchedulerOptsRef.current.isPlaying = drumsActuallyPlaying;
 
@@ -2964,9 +2968,12 @@ export default function StanzaWorkspace() {
 
   // Start/stop the driver when playback state changes, without recreating the scheduler.
   useEffect(() => {
+    // Rendered: `drumsActuallyPlaying` decides from here, not the cue.
+    if (playback.isPlaying) stanzaDrumScheduler.uncue();
     stanzaDrumScheduler.syncPlayback();
   }, [
     stanzaDrumScheduler,
+    playback.isPlaying,
     drumsActuallyPlaying,
     drumsBpm,
     drumsAnchorMediaTime,
@@ -2979,6 +2986,28 @@ export default function StanzaWorkspace() {
   useEffect(() => {
     if (selected?.drumsEnabled) void stanzaDrumScheduler.whenReady();
   }, [selected?.drumsEnabled, stanzaDrumScheduler]);
+
+  /** Start both layers at the media `play` event, ahead of the render that says it is playing. */
+  const cueAccompaniment = useCallback(() => {
+    if (playingRef.current) return;
+    stanzaMetronomeReadiness.cue();
+    if (
+      selected?.drumsEnabled &&
+      !drumsUserMuted &&
+      !stanzaTapMetronomeTapActive
+    )
+      stanzaDrumScheduler.cue();
+  }, [
+    selected?.drumsEnabled,
+    drumsUserMuted,
+    stanzaTapMetronomeTapActive,
+    stanzaDrumScheduler,
+    stanzaMetronomeReadiness,
+  ]);
+  const uncueAccompaniment = useCallback(() => {
+    stanzaMetronomeReadiness.uncue();
+    stanzaDrumScheduler.uncue();
+  }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
 
   /**
    * Play once the click and drum samples are decoded, waiting at most
@@ -3401,11 +3430,13 @@ export default function StanzaWorkspace() {
                       onRequestPlay={playWhenAccompanimentReady}
                       onRequestPause={pauseUnified}
                       onMainPlay={() => {
+                        cueAccompaniment();
                         snapStemsToMainAndPlay();
                         scheduleAlignStemAudiosToMain();
                         syncTransposeMirrorFromMain();
                       }}
                       onMainPause={() => {
+                        uncueAccompaniment();
                         transposeMirrorRef.current?.stop();
                         transposeStemBusRef.current?.stop();
                         pauseStemAudios();

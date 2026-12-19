@@ -74,6 +74,13 @@ const SOUNDED_BEAT_EPSILON = 1e-6;
  * multitasking is a core use case, so a timer drives the hidden case with a wider horizon.
  */
 export type MediaTimelineDrumScheduler = DrumScheduler & {
+  /**
+   * Playback is starting: tick from now, without waiting for the host to render `isPlaying`. That
+   * render can outlast the start of beat 1. Call from the media `play` event.
+   */
+  cue(): void;
+  /** The cue is over: the host rendered `isPlaying`, or playback stopped before it could. */
+  uncue(): void;
   /** Re-evaluate `opts.isPlaying` and start or stop the driver. Call after mutating `opts`. */
   syncPlayback(): void;
   /** Release the AudioContext and decoded samples. MUST be called on unmount. */
@@ -94,6 +101,9 @@ export function createMediaTimelineDrumScheduler(
   let storedCallback: DrumSchedulerCallback | null = null;
   let raf = 0;
   let backgroundTimer = 0;
+  /** Ticking ahead of `opts.isPlaying`; see `cue`. */
+  let cued = false;
+  const playing = (): boolean => opts.isPlaying || cued;
   /**
    * Beat up to which hits are queued, or null when nothing is: the next tick reaches back from the
    * playhead. Not -1: a beat before 0 is a real position when Beat 1 is ahead of the playhead.
@@ -140,7 +150,7 @@ export function createMediaTimelineDrumScheduler(
   const runTick = (): void => {
     if (
       !storedCallback ||
-      !opts.isPlaying ||
+      !playing() ||
       !(opts.bpm > 0) ||
       !Number.isFinite(opts.bpm)
     )
@@ -168,7 +178,7 @@ export function createMediaTimelineDrumScheduler(
       const loop = opts.getLoopEnd?.(mediaTime) ?? null;
       const update = timing.observe(
         { mediaTime, audioTime, rate },
-        { trustFrozen: hidden, loop }
+        { trustFrozen: hidden, starting: cued, loop }
       );
       const regridded =
         lastGrid !== null &&
@@ -254,7 +264,7 @@ export function createMediaTimelineDrumScheduler(
   };
 
   const rafTick = (): void => {
-    if (!storedCallback || !opts.isPlaying) {
+    if (!storedCallback || !playing()) {
       raf = 0;
       return;
     }
@@ -264,7 +274,7 @@ export function createMediaTimelineDrumScheduler(
 
   const startDriver = (): void => {
     const begin = (): void => {
-      if (!storedCallback || !opts.isPlaying || raf) return;
+      if (!storedCallback || !playing() || raf) return;
       // Tick now, as the metronome does, rather than a promise and a frame from now: by then the
       // playhead was 120-160 ms past a section start (measured), and its beat 1 was gone.
       runTick();
@@ -294,8 +304,18 @@ export function createMediaTimelineDrumScheduler(
   };
 
   return {
+    cue: () => {
+      if (!storedCallback || playing()) return;
+      cued = true;
+      startDriver();
+    },
+    uncue: () => {
+      if (!cued) return;
+      cued = false;
+      if (!opts.isPlaying) stopDriver();
+    },
     syncPlayback: () => {
-      if (storedCallback && opts.isPlaying) startDriver();
+      if (storedCallback && playing()) startDriver();
       else stopDriver();
     },
     destroy: () => {
@@ -314,7 +334,7 @@ export function createMediaTimelineDrumScheduler(
     },
     setCallback: (cb) => {
       storedCallback = cb;
-      if (cb && opts.isPlaying) {
+      if (cb && playing()) {
         scheduledUpToBeat = null;
         startDriver();
       } else {

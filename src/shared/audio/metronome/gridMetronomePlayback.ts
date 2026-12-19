@@ -107,6 +107,8 @@ export type MediaPollOptions = {
   loop?: MediaLoopBounds | null;
   /** See `MediaClockObserveOptions.trustFrozen`: set for a hidden tab. */
   trustFrozen?: boolean;
+  /** See `MediaClockObserveOptions.starting`: set while the layer is cued. */
+  starting?: boolean;
 };
 
 export class GridMetronomeScheduler {
@@ -305,7 +307,11 @@ export class GridMetronomeScheduler {
       if (mediaSlaved) {
         const update = this.timing.observe(
           { mediaTime: timelineSec, audioTime: pollAudioTime, rate },
-          { trustFrozen: media.trustFrozen, loop: media.loop }
+          {
+            trustFrozen: media.trustFrozen,
+            starting: media.starting,
+            loop: media.loop,
+          }
         );
         if (update.kind === 'held') {
           // Not playing yet after a jump back: nothing can be timed.
