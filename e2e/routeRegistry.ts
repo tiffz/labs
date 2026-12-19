@@ -18,6 +18,8 @@ export type RouteSpec = {
   route: string;
   title: RegExp;
   visibleSelector: string;
+  /** Spec that boots this route instead of app-shells.spec.ts, when it needs its own browser. */
+  ownBootSpec?: string;
   /** Included in e2e/smoke app-shells.spec.ts */
   smoke: boolean;
   /** Included in e2e/visual/apps.visual.spec.ts */
@@ -273,6 +275,7 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
     // (swiftshader); give the shell-visible wait extra headroom so the
     // responsive/smoke scans run after it settles, not against it.
     smokeVisibleTimeoutMs: 35_000,
+    ownBootSpec: 'e2e/smoke/muscle-boot.spec.ts',
     smoke: true,
     visual: false,
     notes: 'WIP — shell + study journey smokes; visual via seeded muscle row below',

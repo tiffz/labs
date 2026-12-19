@@ -1,5 +1,8 @@
 import { test, expect } from '../labsTest';
 import { expectMuscleCanvasReady } from '../helpers/muscleCanvas';
+import { MUSCLE_TRACE } from '../helpers/muscleTrace';
+
+test.use({ trace: MUSCLE_TRACE });
 
 test.describe('Muscle Memory shell', () => {
   test.describe.configure({ timeout: 90_000 });
