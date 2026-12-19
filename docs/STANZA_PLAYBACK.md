@@ -37,10 +37,12 @@ The wrap is a seek, and the two scheduled layers must sound exactly one beat 1 p
   layers read through `getLoopEnd`; neither schedules a hit at or past it. A beat exactly on the
   end belongs to the next section (or past the song), and the wrap plays it as beat 1.
 - **Hold beat 1 until the clock is really playing.** While seeking, `currentTime` reads the target,
-  frozen, for 90-400 ms. Then it creeps 8-43 ms, waits for the music to catch up, and only from
-  there keeps step. `MediaClockTiming` (`src/shared/audio/platform/clocks/mediaClockStep.ts`)
-  reports `held` through all of that, and neither layer queues anything. It reports `resumed` on the
-  first motion after the wait, or once the clock is 60 ms past the landing.
+  frozen, for 90-400 ms. Then it creeps up to 43 ms, in one go or in several with stalls between
+  them, waits for the music to catch up, and only from there keeps step. `MediaClockTiming`
+  (`src/shared/audio/platform/clocks/mediaClockStep.ts`) reports `held` through all of that, and
+  neither layer queues anything. It reports `resumed` once the clock is 60 ms past the landing. Only
+  the distance can tell: a second creep can keep step for a whole frame, and taking it for playback
+  put beat 1 32-40 ms early on CI.
 - **Late, never early, never skipped.** The beat it landed on then sounds at once, up to 450 ms late;
   later beats are on time. Do not time it from a guess: on a slow machine no frame may run before the
   guess sounds, so nothing can correct it (CI: 58-92 ms early).
@@ -55,8 +57,9 @@ Both layers get the loop's start and end. If no frame ran until well into a pass
 them which beat 1 they owe, and it sounds at once, up to one beat late. If playback did stop, the
 clock remembers where, so coming back further down the song is held too.
 
-A forward jump, a plain Play and a hidden tab trust their reading. Measured at 4x CPU throttle over
-56 wraps, dev server and production build: beat 1 lands 27-105 ms late, never early or missing.
+A forward jump, a plain Play and a hidden tab trust their reading. Measured on a Mac over
+76 wraps, dev server and production build, 1x and 3x CPU throttle: beat 1 lands 60-79 ms late, never
+early or missing.
 
 ## Transposed playback (local files)
 
