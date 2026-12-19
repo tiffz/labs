@@ -15,10 +15,10 @@
  *
  * - While a seek or loop wrap is still `seeking`, `currentTime` reads the target and does not move.
  *   The music comes back 30-400 ms later (measured).
- * - The first motion after that is not playback either. The clock creeps 8-43 ms, often at full
- *   speed, waits there for the music to catch up, and from then on keeps step (measured on a Mac and
- *   on CI). Beat 1 of a loop pass timed from the landing, the creep or a guess sounded up to 112 ms
- *   ahead of the music.
+ * - The first motion after that is not playback either. The clock creeps up to 43 ms, in one go or in
+ *   several with stalls between them, often at full speed, then waits for the music to catch up, and
+ *   from then on keeps step (measured on a Mac and on CI). Beat 1 of a loop pass timed from the
+ *   landing, the creep or a guess sounded up to 112 ms ahead of the music.
  *
  * `MediaClockTiming` times every queued hit from ONE reference reading, and checks each new reading
  * against it. A seek forward is `jumped`; a clock that has wandered from the reference is `drifted`,
@@ -60,19 +60,10 @@ export const MEDIA_CLOCK_FORWARD_JUMP_SEC = 0.3;
 /** A media clock this far from the reference reading has made the queued hits audibly wrong. */
 export const MEDIA_CLOCK_DRIFT_TOLERANCE_SEC = 0.015;
 
-/** Less motion than this between readings is a clock standing still. */
-const STILL_SEC = 0.003;
-/** More than this is a clock moving. The audio clock it is compared with ticks in 3-10 ms steps. */
-const MOVING_SEC = 0.005;
-/** Standing still this long after a creep is the wait for the music, not a frame that read twice. */
-const STALL_SEC = 0.02;
-/** A moving clock this close to the audio clock is in step with it. */
-const IN_STEP_SEC = 0.012;
-
 /**
- * This far past the landing the clock is playing, whether or not a creep and a wait were seen: the
- * creep never got past 43 ms (measured). Covers frames too far apart to see the wait, and a player
- * that reports its time in coarse steps.
+ * This far past the landing the clock is playing: the creep never got past 43 ms (measured). Only the
+ * distance can tell. A creep can stall and start again, and keep step with the audio clock for a
+ * whole frame: releasing on motion after a stall put beat 1 32-40 ms early on CI.
  */
 export const MEDIA_CLOCK_CREEP_MAX_SEC = 0.06;
 
@@ -145,15 +136,8 @@ export type MediaClockObserveOptions = {
 export class MediaClockTiming {
   private last: MediaClockReading | null = null;
   private ref: MediaClockReading | null = null;
-  /**
-   * Where a jump back landed, while the clock has not proved it is playing. `from` is the reading the
-   * next one is compared with; `waited` is set once the clock has crept and then stood still.
-   */
-  private landing: {
-    at: MediaClockReading;
-    from: MediaClockReading;
-    waited: boolean;
-  } | null = null;
+  /** Where a jump back landed, while the clock has not proved it is playing. */
+  private landing: MediaClockReading | null = null;
 
   /**
    * Media time of the last reading before a reset, or Infinity when the reset cut a hold short.
@@ -224,7 +208,7 @@ export class MediaClockTiming {
   }
 
   private land(at: MediaClockReading): MediaClockUpdate {
-    this.landing = { at, from: at, waited: false };
+    this.landing = at;
     this.ref = null;
     return { kind: 'held' };
   }
@@ -232,33 +216,13 @@ export class MediaClockTiming {
   private observeLanding(next: MediaClockReading): MediaClockUpdate {
     const landing = this.landing;
     if (!landing) return { kind: 'held' };
-    const { at, from } = landing;
-    const advanced = (next.mediaTime - from.mediaTime) / next.rate;
-    const elapsed = next.audioTime - from.audioTime;
-    const inStep = Math.abs(advanced - elapsed) <= IN_STEP_SEC;
-    const playing =
-      (next.mediaTime - at.mediaTime) / next.rate > MEDIA_CLOCK_CREEP_MAX_SEC ||
-      (landing.waited && advanced >= MOVING_SEC && inStep);
-    if (!playing) {
-      if (landing.waited) {
-        // Compare with the last reading that stood still, so the wait does not count as lost step.
-        if (advanced < STILL_SEC || !inStep) landing.from = next;
-      } else if (advanced >= STILL_SEC) {
-        landing.from = next;
-      } else if (
-        elapsed >= STALL_SEC &&
-        (from.mediaTime - at.mediaTime) / next.rate >= MOVING_SEC
-      ) {
-        landing.waited = true;
-        landing.from = next;
-      }
-      return { kind: 'held' };
-    }
+    const past = (next.mediaTime - landing.mediaTime) / next.rate;
+    if (past <= MEDIA_CLOCK_CREEP_MAX_SEC) return { kind: 'held' };
     this.landing = null;
     this.ref = next;
     return {
       kind: 'resumed',
-      owedFrom: at.mediaTime - MEDIA_CLOCK_LANDING_REACH_SEC * next.rate,
+      owedFrom: landing.mediaTime - MEDIA_CLOCK_LANDING_REACH_SEC * next.rate,
     };
   }
 
