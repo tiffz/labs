@@ -181,7 +181,7 @@ const SAMPLE_DELAY_MS = 400;
 const WRAP_EARLY_SEC = 0.03;
 /**
  * How far behind it may sound. Late is the price of never guessing, and the choice over skipping it
- * on a slow page. Measured over 12 section wraps on a busy Mac: 33 to 108 ms late.
+ * on a slow page. Measured over 76 wraps on a Mac, up to 3x CPU throttle: 60 to 79 ms late.
  */
 const WRAP_LATE_SEC = 0.2;
 /**

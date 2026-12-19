@@ -77,8 +77,9 @@ describe('MediaClockTiming', () => {
       [27, 2.0311],
       [33, 2.0344],
       [51, 2.0521],
+      [69, 2.0701],
     ]);
-    expect(kinds.slice(0, -1)).toEqual(Array(7).fill('held'));
+    expect(kinds.slice(0, -1)).toEqual(Array(8).fill('held'));
     expect(kinds.at(-1)).toBe('resumed');
     // 2.0 was at the restart, by the running clock.
     expect(timing.audioTimeAt(2)).toBeCloseTo(0.999, 3);
@@ -92,11 +93,74 @@ describe('MediaClockTiming', () => {
       [-24, 2.016],
       [-1, 2.0161],
       [26, 2.034],
+      [49, 2.0574],
+      [72, 2.0812],
     ]);
-    expect(kinds.slice(0, -1)).toEqual(Array(5).fill('held'));
+    expect(kinds.slice(0, -1)).toEqual(Array(7).fill('held'));
     expect(kinds.at(-1)).toBe('resumed');
-    expect(timing.audioTimeAt(2)).toBeCloseTo(0.992, 3);
+    expect(timing.audioTimeAt(2)).toBeCloseTo(0.991, 3);
   });
+
+  /*
+   * CI runs 50423363550 and 50423917648: the clock creeps, stalls, creeps AGAIN and stalls again.
+   * The second creep can keep step for a whole frame (21 ms in 22 ms), so motion after a stall
+   * proves nothing. Beat 1 sounded 32-40 ms early.
+   */
+  it.each([
+    [
+      'song wrap, dev server',
+      [
+        [-84, 2.012],
+        [-60, 2.012],
+        [-40, 2.024],
+        [-19, 2.024],
+        [-1, 2.031],
+        [18, 2.031],
+        [36, 2.036],
+        [56, 2.056],
+        [74, 2.074],
+      ],
+    ],
+    [
+      'song wrap, production build',
+      [
+        [-86, 2.011],
+        [-54, 2.011],
+        [-32, 2.032],
+        [-4, 2.033],
+        [27, 2.033],
+        [52, 2.053],
+        [81, 2.08],
+      ],
+    ],
+    [
+      'section wrap, production build',
+      [
+        [-81, 2.015],
+        [-61, 2.023],
+        [-48, 2.023],
+        [-33, 2.031],
+        [-16, 2.032],
+        [4, 2.032],
+        [20, 2.032],
+        [41, 2.041],
+        [69, 2.069],
+      ],
+    ],
+  ] as [string, [number, number][]][])(
+    'holds through a second creep: %s',
+    (_label, trace) => {
+      const timing = new MediaClockTiming();
+      const look = { loop: { start: 2, end: 4 } };
+      timing.observe(at(0.83, 3.99), look);
+      const kinds = trace.map(
+        ([ms, media]) => timing.observe(at(1 + ms / 1000, media), look).kind
+      );
+      expect(kinds.slice(0, -1)).toEqual(Array(trace.length - 1).fill('held'));
+      expect(kinds.at(-1)).toBe('resumed');
+      expect(Math.abs(timing.audioTimeAt(2) - 1)).toBeLessThan(0.002);
+    }
+  );
 
   it('has no time for a hit while held', () => {
     const { timing } = land([
@@ -108,7 +172,7 @@ describe('MediaClockTiming', () => {
   });
 
   // The same wrap at 60 Hz on an idle Mac, where the creep keeps step with the audio clock throughout.
-  it('waits out a long creep at full speed, then resumes on the first frame that moves', () => {
+  it('waits out a long creep at full speed', () => {
     const { timing, kinds } = land([
       [-60, 2],
       [-43, 2],
@@ -117,8 +181,10 @@ describe('MediaClockTiming', () => {
       [9, 2.035],
       [25, 2.035],
       [42, 2.043],
+      [58, 2.059],
+      [76, 2.077],
     ]);
-    expect(kinds.slice(0, -1)).toEqual(Array(6).fill('held'));
+    expect(kinds.slice(0, -1)).toEqual(Array(8).fill('held'));
     expect(kinds.at(-1)).toBe('resumed');
     expect(timing.audioTimeAt(2)).toBeCloseTo(0.999, 3);
   });
