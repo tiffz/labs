@@ -2,8 +2,9 @@
  * The `test` every Labs spec imports, in place of `@playwright/test`'s.
  *
  * It adds two things. `page.goto` and `page.reload` return when the app is on screen, not when its
- * HTML has loaded (`helpers/appReady.ts`). And no request leaves the machine: a test that reaches a real service races it,
- * and the race shows up as a flake that has nothing to do with the change under test. Encore's
+ * HTML has loaded (`helpers/appReady.ts`). And no request leaves the machine: a test that reaches a
+ * real service races it, and the race shows up as a flake that has nothing to do with the change
+ * under test. Encore's
  * sign-in spec failed on `main` twice in October 2026 because the real Google Identity script
  * sometimes loaded before the stub and sometimes after (docs/CI_RELIABILITY.md § Failure audit).
  *

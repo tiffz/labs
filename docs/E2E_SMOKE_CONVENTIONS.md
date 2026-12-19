@@ -22,6 +22,14 @@ render can be a loading screen, so still wait for the element you need. To check
 app draws, pass `waitUntil`. Two cases get no wait: a page you open with `context.newPage()`, and one
 with no `#root`, such as the home page.
 
+## Read a list in one step
+
+A locator's `evaluateAll` finds the elements first and reads them second. If the app replaces one in
+between, the test reads a removed element: no colour, no size. When the app may still redraw, find and
+read inside one `page.evaluate` with `querySelectorAll`. On a page that redraws nonstop, `evaluateAll`
+read removed elements 300 times in 300, and one `page.evaluate` never did. Example:
+`stripeColours` in [`palette-image-sampling.spec.ts`](../e2e/smoke/palette-image-sampling.spec.ts).
+
 ## When to add a smoke
 
 | Change                                            | Smoke                                                        |
