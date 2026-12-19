@@ -95,9 +95,41 @@ function rewriteRuleLinksForCursor(body, knownRuleNames) {
 
 // ---- Rules ----
 
+/**
+ * A rule's path scope, or `null` when it applies to every session.
+ *
+ * Throws when a rule says neither. Claude Code loads a rule without `paths` at every launch, so an
+ * unscoped rule looks fine and costs every session: `globs:` written on one line instead of as a
+ * list put the Muscle canvas rule into all of them.
+ */
+function ruleGlobs(baseName, frontmatter) {
+  const raw = frontmatter.get('globs');
+  const globs = (Array.isArray(raw) ? raw : [raw]).filter(Boolean);
+  if (frontmatter.get('alwaysApply') === 'true') return null;
+  if (globs.length === 0) {
+    throw new Error(`.agents/rules/${baseName}.md has no scope. Add \`globs:\`, or \`alwaysApply: true\` if every session needs it.`);
+  }
+  return globs;
+}
+
+/**
+ * Most characters of guidance a session may load before it reads any code (AGENTS.md plus every
+ * always-on rule). It was 82,169 on 2026-12-18. Raise this only with a reason in the commit: the
+ * usual fix is to scope a rule or move its examples to docs/.
+ */
+const ALWAYS_ON_BUDGET_CHARS = 38_000;
+
+function alwaysOnGuidance(claudeRuleFiles) {
+  const parts = [['AGENTS.md', fs.readFileSync(path.join(repoRoot, 'AGENTS.md'), 'utf8').length]];
+  for (const [name, content] of claudeRuleFiles) {
+    if (!content.startsWith('---\npaths:')) parts.push([`.agents/rules/${name}`, content.length]);
+  }
+  return parts.sort((a, b) => b[1] - a[1]);
+}
+
 function generateRuleForCursor(baseName, frontmatter, body, knownRuleNames) {
   const description = frontmatter.get('description');
-  const globs = Array.isArray(frontmatter.get('globs')) ? frontmatter.get('globs') : null;
+  const globs = ruleGlobs(baseName, frontmatter);
   const alwaysApply = frontmatter.has('alwaysApply') ? frontmatter.get('alwaysApply') : null;
 
   const parts = ['---'];
@@ -115,12 +147,10 @@ function generateRuleForCursor(baseName, frontmatter, body, knownRuleNames) {
 
 function generateRuleForClaude(baseName, frontmatter, body) {
   const description = frontmatter.get('description');
-  const globs = Array.isArray(frontmatter.get('globs')) ? frontmatter.get('globs') : null;
-  const alwaysApply = frontmatter.get('alwaysApply') === 'true';
-  const hasPaths = globs && globs.length > 0 && !alwaysApply;
+  const globs = ruleGlobs(baseName, frontmatter);
 
   const parts = [];
-  if (hasPaths) {
+  if (globs) {
     parts.push('---', 'paths:');
     // Single quotes match what prettier rewrites YAML frontmatter to. Emitting
     // double quotes here made `check:agent-guidance` unwinnable: the pre-commit
@@ -288,7 +318,15 @@ if (checkMode) {
     console.error('Run: npm run generate:agent-guidance');
     process.exit(1);
   }
-  console.log('.cursor/ and .claude/ are up to date with .agents/.');
+  const alwaysOn = alwaysOnGuidance(rules.claudeFiles);
+  const total = alwaysOn.reduce((sum, [, chars]) => sum + chars, 0);
+  if (total > ALWAYS_ON_BUDGET_CHARS) {
+    console.error(`Always-on agent guidance is ${total} characters; the budget is ${ALWAYS_ON_BUDGET_CHARS}. Largest first:`);
+    for (const [name, chars] of alwaysOn) console.error(`  ${String(chars).padStart(6)}  ${name}`);
+    console.error('Scope a rule with `globs:`, or move examples to docs/ and link them.');
+    process.exit(1);
+  }
+  console.log(`.cursor/ and .claude/ are up to date with .agents/. Always-on guidance: ${total} of ${ALWAYS_ON_BUDGET_CHARS} characters.`);
   process.exit(0);
 }
 

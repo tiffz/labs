@@ -1,3 +1,11 @@
+---
+paths:
+  - 'src/**/*.ts'
+  - 'src/**/*.tsx'
+  - 'scripts/**'
+  - 'workers/**'
+---
+
 <!-- AUTO-GENERATED from .agents/rules/no-failure-as-valid-value.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
 > Never encode "unknown", "failed", or "stale" as a value that reads as legitimate
@@ -65,7 +73,7 @@ Two more shapes of the same mistake:
   finding nothing usually means the bytes are gzipped, not that the deploy is stale. Check
   `curl -sI` for the header, then decompress before searching.
 - **Your own dev server.** If the unreachable thing is local, that is a bug to fix, not an
-  excuse to ask a human to look — see `session-throughput.md` item 11
+  excuse to ask a human to look — see `session-throughput.md`, "Fix a broken dev setup"
   (`verification-offloaded`). Reaching for someone else's screen is only legitimate for
   hosts genuinely outside the sandbox.
 

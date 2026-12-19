@@ -56,12 +56,7 @@ How Labs packages guidance for AI agents ([Agent Skills](https://agentskills.io/
 | **Domain discovery**   | `src/<app>/AGENTS.md`                                                           | Agent reads app being edited     | App pitfalls + test entry points (no cross-app policy)           |
 | **Human canonical**    | `DEVELOPMENT.md`, ADRs, `STYLE_GUIDE.md`, app READMEs                           | Tier B or skill `references/`    | Durable why + contracts; enforced by CI/tests                    |
 
-**Where to put new agent guidance:**
-
-- **Universal never/always** → root `AGENTS.md` (keep lean)
-- **File-path invariant** → new `.mdc` rule + row in rules README
-- **Multi-step workflow with gates** → new `.cursor/skills/<name>/SKILL.md` + skills README row
-- **Deep policy or rationale** → human doc; skill/rule **links** with a one-line pointer file in `references/`
+**Where to put new agent guidance:** [`AGENT_HARNESS.md`](AGENT_HARNESS.md) § Where an instruction belongs.
 
 **Anti-pattern:** duplicating `DEVELOPMENT.md` or playback checklists in AGENTS.md, app AGENTS.md, _and_ a skill — pick one activation layer + one canonical doc.
 
