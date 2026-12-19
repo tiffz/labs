@@ -1,4 +1,9 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import {
+  startTransition,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react';
 import {
   readBestKnownMediaDurationSec,
   resolveStickyTransportDurationSec,
@@ -23,9 +28,9 @@ type StanzaLocalMainMediaProps = {
   setPlayback: Dispatch<SetStateAction<StanzaPlaybackViewState>>;
   onRequestPlay: () => void;
   onRequestPause: () => void;
-  /** Fires on media `play`: snap stems, schedule alignment, sync transpose mirror. */
+  /** Fires on media `play`: cue the click and drums, snap stems, schedule alignment, sync transpose mirror. */
   onMainPlay: () => void;
-  /** Fires on media `pause`: stop transpose mirrors, pause stems. */
+  /** Fires on media `pause`: drop the cue, stop transpose mirrors, pause stems. */
   onMainPause: () => void;
   /** Fires on media `ended`: stop transpose mirrors, then loop or report the stop. */
   onMainEnded: () => void;
@@ -96,7 +101,11 @@ export default function StanzaLocalMainMedia({
 
   const handlePlay = () => {
     onMainPlay();
-    setPlayback((p) => (p.isPlaying ? p : { ...p, isPlaying: true }));
+    // A transition, so React yields to the frames that queue beat 1. Rendered at once, the workspace
+    // blocked the page from before the music started until 50 ms (dev, 1x CPU) or 370 ms (4x) after.
+    startTransition(() => {
+      setPlayback((p) => (p.isPlaying ? p : { ...p, isPlaying: true }));
+    });
   };
 
   const handlePause = () => {

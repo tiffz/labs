@@ -122,7 +122,7 @@ const FRAME_SEC = 1 / 60;
 
 /** `audioTime`: the audio clock when playback starts; the driver ticks once then. */
 async function startPlaying(
-  initial: { rate?: number; audioTime?: number } = {}
+  initial: { rate?: number; audioTime?: number; cued?: boolean } = {}
 ) {
   const { createMediaTimelineDrumScheduler } =
     await import('./useMediaTimelineDrumScheduler');
@@ -137,7 +137,7 @@ async function startPlaying(
     getLoopEnd: undefined as
       | ((mediaTime: number) => { start: number; end: number } | null)
       | undefined,
-    isPlaying: true,
+    isPlaying: !initial.cued,
   };
   const scheduler = createMediaTimelineDrumScheduler(opts);
   await scheduler.whenReady();
@@ -150,6 +150,7 @@ async function startPlaying(
   });
   await scheduler.whenReady();
   await Promise.resolve();
+  if (initial.cued) scheduler.cue();
 
   /** One animation frame with the clocks at these readings. */
   const frame = (audioTime: number, mediaTime: number) => {
@@ -169,6 +170,46 @@ async function startPlaying(
 }
 
 describe('media-timeline drum timing', () => {
+  /*
+   * Play re-renders the Stanza workspace, and the drums used to wait for it. Measured on the dev
+   * server: the render outlasted the start of the music by 50 ms at 1x CPU and 370 ms at 4x.
+   */
+  describe('cued at Play, before the host renders', () => {
+    it('plays beat 1 as the frozen clock starts to move, and once only', async () => {
+      const { scheduler, opts, frame, play } = await startPlaying({
+        cued: true,
+      });
+      frame(0.02, 0);
+      frame(0.04, 0);
+      expect(ctx.sounding()).toEqual([]);
+      frame(0.06, 0.013);
+      expect(ctx.sounding()).toEqual([0.06, 0.547]);
+      // The host renders: the drums carry on.
+      opts.isPlaying = true;
+      scheduler.uncue();
+      scheduler.syncPlayback();
+      play(0.077, 0.8, 0.03);
+      expect(ctx.sounding().filter((t) => t <= 0.8)).toEqual([0.06, 0.547]);
+    });
+
+    it('plays beat 1 late rather than never when the page blocks over it', async () => {
+      const { frame } = await startPlaying({ cued: true });
+      frame(0.43, 0.37);
+      expect(ctx.sounding()).toEqual([0.43, 0.56]);
+    });
+
+    it('stops when playback stops before the host renders', async () => {
+      const { scheduler, frame } = await startPlaying({ cued: true });
+      frame(0.06, 0.013);
+      ctx.currentTime = 0.1;
+      scheduler.uncue();
+      expect(ctx.sounding()).toEqual([0.06]);
+      frame(0.12, 0.07);
+      expect(ctx.sounding()).toEqual([0.06]);
+      expect(frames).toHaveLength(0);
+    });
+  });
+
   it('a main-thread stall does not drop the beat behind it', async () => {
     const { play, frame } = await startPlaying();
     play(0, 0.2, 0);

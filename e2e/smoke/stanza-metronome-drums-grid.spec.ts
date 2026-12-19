@@ -181,13 +181,14 @@ const SAMPLE_DELAY_MS = 400;
 const WRAP_EARLY_SEC = 0.03;
 /**
  * How far behind it may sound. Late is the price of never guessing, and the choice over skipping it
- * on a slow page. Measured over 76 wraps on a Mac, up to 3x CPU throttle: 60 to 79 ms late.
+ * on a slow page. Measured on a Mac, up to 3x CPU throttle: 60 to 79 ms late
+ * over 76 wraps on the production build, 60 to 119 ms over 36 on the dev server.
  */
 const WRAP_LATE_SEC = 0.2;
 /**
- * How far beat 1 may land from the music when playback starts on it. Measured with the fix: 7 ms
- * early to 13 ms late. Both layers start on the render that Play triggers; a slower runner makes
- * that render, and so the first hit, later. Before the fix the drum was dropped.
+ * How far beat 1 may land from the music when playback starts on it. Measured over
+ * 48 starts on a Mac, both builds, 1x and 4x CPU throttle: 41 ms early to 4 ms late. Early because
+ * the media clock creeps ahead of the music as it starts, and a plain start trusts its first motion.
  */
 const START_TOLERANCE_SEC = 0.1;
 const SAMPLE_URL =
@@ -497,14 +498,11 @@ test.describe('Stanza metronome and drums at section boundaries', () => {
   });
 
   /*
-   * Play re-renders the workspace, and each layer's first tick waits for that render, so beat 1 at
-   * the start position is behind the playhead by the time either layer looks. The drum now ticks
-   * the moment it starts and reaches back for it, which keeps it on an idle machine (-7..+7 ms over
-   * 20 runs), but not under load: the pre-push run, with every smoke in parallel, lost it. The
-   * click lost it in 2 of 3 runs of this spec. Both need hits queued at Play, before the render
-   * (docs/PROCESS_BACKLOG.md, "lose beat 1 when Play starts on a beat"). Turn this on with that fix.
+   * Play re-renders the workspace. While each layer waited for that render, beat 1 at the start
+   * position was behind the playhead by the time either looked. Both are now cued by the media
+   * `play` event and tick from there.
    */
-  test.fixme('playing from a section that starts on a beat sounds that beat', async ({
+  test('playing from a section that starts on a beat sounds that beat', async ({
     page,
   }) => {
     await openSection(page);

@@ -67,6 +67,9 @@ export const MEDIA_CLOCK_DRIFT_TOLERANCE_SEC = 0.015;
  */
 export const MEDIA_CLOCK_CREEP_MAX_SEC = 0.06;
 
+/** Less motion than this is a clock still frozen at the start position. */
+const START_MOTION_SEC = 0.001;
+
 /** How far either side of a landing a beat still counts as the one it landed on. */
 export const MEDIA_CLOCK_LANDING_REACH_SEC = 0.05;
 
@@ -129,6 +132,12 @@ export type MediaClockObserveOptions = {
    * started. Hold until it proves it runs, as after a jump back.
    */
   landed?: boolean;
+  /**
+   * Play was just pressed. When this is the first reading, hold while the clock is frozen at the
+   * start, then owe the beat it started on from the first motion. A plain start is trusted from
+   * there: holding for the creep as well would put every beat 1 about 65 ms late.
+   */
+  starting?: boolean;
   /** The loop playback is in, or null when it does not loop. */
   loop?: MediaLoopBounds | null;
 };
@@ -138,6 +147,8 @@ export class MediaClockTiming {
   private ref: MediaClockReading | null = null;
   /** Where a jump back landed, while the clock has not proved it is playing. */
   private landing: MediaClockReading | null = null;
+  /** How far past `landing` the clock must be to count as playing. */
+  private landingCreepSec = MEDIA_CLOCK_CREEP_MAX_SEC;
 
   /**
    * Media time of the last reading before a reset, or Infinity when the reset cut a hold short.
@@ -152,6 +163,7 @@ export class MediaClockTiming {
     {
       trustFrozen = false,
       landed = false,
+      starting = false,
       loop = null,
     }: MediaClockObserveOptions = {}
   ): MediaClockUpdate {
@@ -168,6 +180,7 @@ export class MediaClockTiming {
         next.mediaTime < stoppedAt - MEDIA_CLOCK_BACKWARD_JUMP_SEC
       )
         return this.land(next);
+      if (starting && !trustFrozen) return this.land(next, START_MOTION_SEC);
       this.ref = next;
       return { kind: 'fresh' };
     }
@@ -190,6 +203,9 @@ export class MediaClockTiming {
         this.land({ ...next, mediaTime: loop.start });
         return this.observeLanding(next);
       }
+      // At a start the same leap is the frozen clock catching up: the beat it began on is still owed.
+      if (this.landing && this.landingCreepSec === START_MOTION_SEC)
+        return this.observeLanding(next);
       this.landing = null;
       this.ref = next;
       return { kind: 'jumped' };
@@ -207,8 +223,12 @@ export class MediaClockTiming {
     return { kind: 'steady' };
   }
 
-  private land(at: MediaClockReading): MediaClockUpdate {
+  private land(
+    at: MediaClockReading,
+    creepSec = MEDIA_CLOCK_CREEP_MAX_SEC
+  ): MediaClockUpdate {
     this.landing = at;
+    this.landingCreepSec = creepSec;
     this.ref = null;
     return { kind: 'held' };
   }
@@ -217,7 +237,7 @@ export class MediaClockTiming {
     const landing = this.landing;
     if (!landing) return { kind: 'held' };
     const past = (next.mediaTime - landing.mediaTime) / next.rate;
-    if (past <= MEDIA_CLOCK_CREEP_MAX_SEC) return { kind: 'held' };
+    if (past <= this.landingCreepSec) return { kind: 'held' };
     this.landing = null;
     this.ref = next;
     return {

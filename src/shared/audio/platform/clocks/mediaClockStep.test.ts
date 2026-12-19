@@ -53,6 +53,36 @@ describe('MediaClockTiming', () => {
     expect(timing.audioTimeAt(2.17)).toBeCloseTo(0.3, 9);
   });
 
+  it('at a start, holds while the clock is frozen, then owes the beat it began on', () => {
+    const timing = new MediaClockTiming();
+    const starting = { starting: true };
+    expect(timing.observe(at(1, 2), starting).kind).toBe('held');
+    expect(timing.observe(at(1.05, 2), starting).kind).toBe('held');
+    // The first motion is enough: a plain start does not wait out the creep.
+    expect(timing.observe(at(1.07, 2.013), starting)).toEqual({
+      kind: 'resumed',
+      owedFrom: 1.95,
+    });
+    expect(timing.audioTimeAt(2)).toBeCloseTo(1.057, 9);
+  });
+
+  it('at a start, a frozen clock that leaps is playback, not a seek', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 2), { starting: true });
+    expect(timing.observe(at(0.044, 2.39), { starting: true })).toEqual({
+      kind: 'resumed',
+      owedFrom: 1.95,
+    });
+  });
+
+  it('ignores `starting` once the clock has a reference', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 0));
+    expect(timing.observe(at(0.02, 0.02), { starting: true }).kind).toBe(
+      'steady'
+    );
+  });
+
   /** Feed a wrap's readings ([ms, media time]) and return the kind and time of each update. */
   const land = (trace: [number, number][], rate = 1) => {
     const timing = new MediaClockTiming();
