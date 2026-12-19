@@ -51,33 +51,45 @@ describe('resolveStanzaAccompanimentLoopEnd', () => {
   const base = { duration: 50, segments, skipped: {}, transportTime: 12 };
 
   it('stops the metronome and drums where a section loop wraps, so its end beat is not played', () => {
-    const end = resolveStanzaAccompanimentLoopEnd({
+    const loop = resolveStanzaAccompanimentLoopEnd({
       ...base,
       loopMode: 'loopSelection',
       selectionSpan: { start: 10, end: 20 },
     });
     // The wrap fires here (`shouldWrapLoopSelection` on the playable end, just inside the section);
     // a beat at 20 is the next pass's beat 1.
-    expect(end).toBeCloseTo(20 - 0.02 - STANZA_LOOP_WRAP_TOLERANCE_SEC, 9);
+    expect(loop?.end).toBeCloseTo(
+      20 - 0.02 - STANZA_LOOP_WRAP_TOLERANCE_SEC,
+      9
+    );
+    expect(loop?.start).toBe(10);
   });
 
   it('stops before a skipped tail, where the wrap really happens', () => {
-    const end = resolveStanzaAccompanimentLoopEnd({
+    const loop = resolveStanzaAccompanimentLoopEnd({
       ...base,
       loopMode: 'loopSelection',
       selectionSpan: { start: 20, end: 50 },
       skipped: { 'seg-3': true, 'seg-4': true },
     });
-    expect(end).toBeCloseTo(30 - 0.02 - STANZA_LOOP_WRAP_TOLERANCE_SEC, 9);
+    expect(loop?.end).toBeCloseTo(
+      30 - 0.02 - STANZA_LOOP_WRAP_TOLERANCE_SEC,
+      9
+    );
+    expect(loop?.start).toBe(20);
   });
 
   it('stops at the end of the track when the whole song loops', () => {
-    const end = resolveStanzaAccompanimentLoopEnd({
+    const loop = resolveStanzaAccompanimentLoopEnd({
       ...base,
       loopMode: 'loopAll',
       selectionSpan: null,
     });
-    expect(end).toBeCloseTo(50 - 0.02 - STANZA_LOOP_WRAP_TOLERANCE_SEC, 9);
+    expect(loop?.end).toBeCloseTo(
+      50 - 0.02 - STANZA_LOOP_WRAP_TOLERANCE_SEC,
+      9
+    );
+    expect(loop?.start).toBe(0);
   });
 
   it('bounds nothing while the whole-song loop plays past a short reported duration', () => {

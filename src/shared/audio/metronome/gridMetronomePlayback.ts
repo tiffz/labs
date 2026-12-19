@@ -12,9 +12,10 @@ import {
 } from '../../rhythm/timeSignatureUtils';
 import { buildSubdivisionGrid, type SubdivGridEntry } from './gridBuilder';
 import {
-  MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC,
   MEDIA_CLOCK_LANDING_REACH_SEC,
   MediaClockTiming,
+  mediaClockLandingLateBudgetSec,
+  type MediaLoopBounds,
 } from '../platform/clocks/mediaClockStep';
 import {
   resolveRhythmMetronomeClick,
@@ -101,10 +102,9 @@ export type MediaPollOptions = {
   /** Timeline seconds per audio-clock second (`playbackRate`). Omitted or invalid means 1. */
   rate?: number;
   /**
-   * Timeline time at which playback wraps back to a loop start, or null when it does not loop. A
-   * click at or past it belongs to the next pass, whose beat 1 is queued after the wrap lands.
+   * The loop playback is in, or null when it does not loop. A click at or past its end belongs to the next pass, whose beat 1 is queued after the wrap lands.
    */
-  loopEnd?: number | null;
+  loop?: MediaLoopBounds | null;
   /** See `MediaClockObserveOptions.trustFrozen`: set for a hidden tab. */
   trustFrozen?: boolean;
 };
@@ -124,6 +124,8 @@ export class GridMetronomeScheduler {
   private grid: SubdivGridEntry[] = [];
   private slotsPerMeasure = 1;
   private slotDurationSec = 0.5;
+  /** A quarter note in timeline seconds, as the drum layer counts beats. */
+  private beatSec = 0.5;
   private anchorSec = 0;
   private configuredKey = '';
   private pollInFlight = false;
@@ -165,6 +167,7 @@ export class GridMetronomeScheduler {
     this.grid = grid;
     this.slotsPerMeasure = slotsPerMeasure;
     this.slotDurationSec = slotDurationSec;
+    this.beatSec = 60 / bpm;
     this.anchorSec = anchorSec;
   }
 
@@ -302,7 +305,7 @@ export class GridMetronomeScheduler {
       if (mediaSlaved) {
         const update = this.timing.observe(
           { mediaTime: timelineSec, audioTime: pollAudioTime, rate },
-          { trustFrozen: media.trustFrozen }
+          { trustFrozen: media.trustFrozen, loop: media.loop }
         );
         if (update.kind === 'held') {
           // Not playing yet after a jump back: nothing can be timed.
@@ -349,10 +352,10 @@ export class GridMetronomeScheduler {
           1e-9
       );
       // Stop short of the loop end: a slot exactly on it is the next pass's.
-      if (media.loopEnd != null && Number.isFinite(media.loopEnd)) {
+      if (media.loop && Number.isFinite(media.loop.end)) {
         const lastBeforeEnd =
           Math.ceil(
-            (media.loopEnd - this.anchorSec) / this.slotDurationSec - 1e-9
+            (media.loop.end - this.anchorSec) / this.slotDurationSec - 1e-9
           ) - 1;
         horizonSlot = Math.min(horizonSlot, lastBeforeEnd);
       }
@@ -409,7 +412,9 @@ export class GridMetronomeScheduler {
           slotTimelineSec >= owedFromSec - 1e-6 &&
           slotTimelineSec <
             owedFromSec + 2 * MEDIA_CLOCK_LANDING_REACH_SEC * rate;
-        const lateBudget = owed ? MEDIA_CLOCK_LANDING_LATE_BUDGET_SEC : 0.05;
+        const lateBudget = owed
+          ? mediaClockLandingLateBudgetSec(this.beatSec / rate)
+          : 0.05;
         if (audioTime < ctx.currentTime - lateBudget) continue;
 
         const dot = dotFromGridEntry(entry, slot % this.slotsPerMeasure);

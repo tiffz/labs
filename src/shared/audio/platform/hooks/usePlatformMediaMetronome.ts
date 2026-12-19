@@ -8,7 +8,10 @@ import {
   GridMetronomeScheduler,
   type GridMetronomePlaybackPrefs,
 } from '../../metronome/gridMetronomePlayback';
-import { MEDIA_SLAVED_LOOK_AHEAD_SEC } from '../clocks/mediaClockStep';
+import {
+  MEDIA_SLAVED_LOOK_AHEAD_SEC,
+  type MediaLoopBounds,
+} from '../clocks/mediaClockStep';
 
 /** Foreground horizon, shared with the drum layer so both queue the same window. */
 const METRONOME_LOOK_AHEAD_SEC = MEDIA_SLAVED_LOOK_AHEAD_SEC;
@@ -72,10 +75,9 @@ export type UsePlatformMediaMetronomeOptions = {
    */
   getPlaybackRate?: () => number;
   /**
-   * Media time at which playback wraps back to a loop start, or null when it does not loop. A click
-   * at or past it would sound beside the next pass's beat 1. Omitted means no loop.
+   * The loop playback is in, or null when it does not loop. A click at or past its end would sound beside the next pass's beat 1. Omitted means no loop.
    */
-  getLoopEnd?: (mediaTime: number) => number | null;
+  getLoopEnd?: (mediaTime: number) => MediaLoopBounds | null;
   isPlaying: boolean;
   audioEnabled: boolean;
   preferences: MetronomePreferences;
@@ -243,7 +245,7 @@ export function usePlatformMediaMetronome(
         lookAheadSec,
         {
           rate: getPlaybackRate?.(),
-          loopEnd: getLoopEndRef.current?.(mediaTime) ?? null,
+          loop: getLoopEndRef.current?.(mediaTime) ?? null,
           trustFrozen: hidden,
         }
       );

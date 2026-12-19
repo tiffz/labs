@@ -92,7 +92,10 @@ only output is the issue they file.
   error, an empty `#root`, a missing app) failed exactly those four routes; a base URL with a bad path
   failed on the real host's 404; and its first run against the live site caught `/ui/` polling a
   dev-server endpoint. **No test retries:** a retry would pass a page that crashes on every other
-  load, so the spec retries only the navigation, on a network error or a 5xx. **Demote or delete**
+  load. The spec loads a route a second time only when our own host failed a request on the first (a
+  network error or a 5xx on the page or any of its files): GitHub Pages 503s turned it red three
+  times in December 2026. **Falsified** through a proxy: one 503 passes, a lasting 503 fails, and a
+  crash on every other load fails. **Demote or delete**
   under the three-strike rule if it goes red three runs running with no real defect behind it.
 
 - **`prod-crash`** (added 2026-12-13, `crash-issues.yml`, hourly; off until the repo variable

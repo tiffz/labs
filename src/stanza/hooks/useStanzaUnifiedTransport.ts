@@ -482,6 +482,8 @@ export function useStanzaUnifiedTransport(
             paused: main.paused,
           });
           pauseStemAudios();
+          // A refused play fires no `pause`, so a loop restart that fails must say it stopped.
+          if (main.paused) setPlayback((p) => (p.isPlaying ? { ...p, isPlaying: false } : p));
           if (stemWebAudioMixerEnabled && stemMixerPrepared) {
             abandonWebAudioMix();
             restoreHtmlStemVolumes();
@@ -514,6 +516,7 @@ export function useStanzaUnifiedTransport(
     segmentsRef,
     skippedBySegmentIdRef,
     ytControllerRef,
+    setPlayback,
   ]);
 
   const playUnifiedRef = useRef(playUnified);
