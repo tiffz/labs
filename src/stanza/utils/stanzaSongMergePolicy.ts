@@ -18,6 +18,9 @@ import type { StanzaSong } from '../db/stanzaDb';
  * classifies it. Encore's `SONG_MERGE_POLICY` / `PERFORMANCE_MERGE_POLICY` use the same guard;
  * Stanza had none, which is why the drift went unnoticed.
  *
+ * `stanzaDriveMerge` also reads this table to decide which fields to take off a Drive row, so a
+ * `merged` field cannot be lost before the merge sees it.
+ *
  * Behavioural coverage lives in `stanzaSongMergeFieldCoverage.test.ts` — the type guard proves a
  * decision was RECORDED, the test proves the merge body HONORS it.
  */
@@ -96,3 +99,16 @@ export const STANZA_SONG_MERGE_POLICY = {
   /** Stem bytes; synced separately via `stem_audio/` with their own metadata merge. */
   stems: 'local-blob',
 } satisfies Record<keyof StanzaSong, StanzaSongMergeDisposition>;
+
+type Policy = typeof STANZA_SONG_MERGE_POLICY;
+
+export type StanzaSongMergedField = {
+  [K in keyof Policy]: Policy[K] extends 'merged' ? K : never;
+}[keyof Policy];
+
+/** Every field a Drive merge must carry from the remote row. */
+export const STANZA_SONG_MERGED_FIELDS = (
+  Object.keys(STANZA_SONG_MERGE_POLICY) as (keyof Policy)[]
+).filter(
+  (field): field is StanzaSongMergedField => STANZA_SONG_MERGE_POLICY[field] === 'merged',
+);
