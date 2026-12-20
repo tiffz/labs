@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -41,6 +42,7 @@ export const LANE_EXEMPT_TAGS = {
   'CI full mode (Dependabot, src/shared, workflows, package.json)': {
     '@soak':
       'heap soaks and giant-asset loads take minutes each and need a quiet machine; they run nightly in test:e2e:soak (docs/CI_PATH_SCOPING.md)',
+    '@flaky': 'quarantined for up to a week; the nightly still runs them and tracks them in an issue (e2eQuarantine.mjs)',
   },
 };
 
@@ -313,6 +315,17 @@ export function invocationSelects(parsed, test) {
   return true;
 }
 
+/** Every test Playwright discovers under `root`, in every project. */
+export function playwrightTests(root) {
+  const json = execFileSync('npx', ['playwright', 'test', '--list', '--reporter=json'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  return listedTests(JSON.parse(json), root);
+}
+
 /** Flatten `playwright test --list --reporter=json` output into one record per (project, test). */
 export function listedTests(report, root) {
   const out = [];
@@ -327,7 +340,10 @@ export function listedTests(report, root) {
           file,
           absFile: path.join(root, file),
           title: [...here, spec.title].join(' › '),
+          ownTitle: spec.title,
           grepTitle: [t.projectName, file, ...here, spec.title, ...tags].join(' '),
+          tags,
+          annotations: t.annotations ?? [],
         });
       }
     }

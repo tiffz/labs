@@ -1,0 +1,59 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error -- plain .mjs script module, no types
+import { MAX_TEST_RUNS, changedSpecs, e2eLegs, fileFilter, repeatableSpecs, repeatsFor } from '../../scripts/e2eRepeat.mjs';
+// @ts-expect-error -- plain .mjs script module, no types
+import { workflowJobSteps } from '../../scripts/e2eReach.mjs';
+
+describe('repeating new and changed browser tests', () => {
+  it('picks browser specs wherever they live, and nothing else', () => {
+    const specs = ['e2e/smoke/a.spec.ts', 'e2e/b.spec.ts', 'src/cats/e2e/c.spec.ts', 'src/cats/editor/e2e/d.spec.ts'];
+    const others = [
+      'e2e/visual/apps.visual.spec.ts',
+      'e2e/helpers/appReady.ts',
+      'e2e/live/liveSite.live.ts',
+      'src/cats/App.test.ts',
+    ];
+    expect(repeatableSpecs([...others, ...specs])).toEqual(specs);
+  });
+
+  it('runs a few tests ten times, more tests fewer times, and never just once or twice', () => {
+    expect(repeatsFor(1)).toBe(10);
+    expect(repeatsFor(15)).toBe(10);
+    expect(repeatsFor(30)).toBe(5);
+    expect(repeatsFor(50)).toBe(3);
+    expect(repeatsFor(51)).toBe(0);
+    expect(repeatsFor(0)).toBe(0);
+    for (let n = 1; n <= 400; n += 1) expect(n * repeatsFor(n)).toBeLessThanOrEqual(MAX_TEST_RUNS);
+  });
+
+  it('names a spec so that Playwright matches that file and no other', () => {
+    const file = 'e2e/smoke/palette[upload].spec.ts';
+    expect(new RegExp(fileFilter(file)).test(`/repo/${file}`)).toBe(true);
+    expect(new RegExp(fileFilter('e2e/a.spec.ts')).test('/repo/e2e/a-spec.ts')).toBe(false);
+  });
+
+  it('starts a runner only when there is a spec to repeat', () => {
+    expect(e2eLegs([])).toEqual(['smoke-1', 'smoke-2', 'visual']);
+    expect(e2eLegs(['e2e/smoke/a.spec.ts'])).toEqual(['smoke-1', 'smoke-2', 'visual', 'repeat']);
+  });
+
+  it('does not read a failed diff as "no specs changed"', () => {
+    expect(() => changedSpecs('no-such-ref')).toThrow();
+  });
+
+  it('runs in the job the required e2e check waits for', () => {
+    const ci = readFileSync(path.resolve(__dirname, '../../.github/workflows/ci.yml'), 'utf8');
+    const step = (job: string, script: string) =>
+      workflowJobSteps(ci, job).find((s: { run: string }) => s.run.includes(script));
+    expect(step('e2e-legs', 'run-repeat-e2e.mjs').if).toBe(
+      "needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'repeat'"
+    );
+    // The matrix, the job output and the step id must join up, or the leg never starts.
+    expect(ci).toContain('leg: ${{ fromJSON(needs.scope.outputs.e2e_legs) }}');
+    expect(ci).toContain('e2e_legs: ${{ steps.e2e-legs.outputs.legs }}');
+    expect(ci).toMatch(/id: e2e-legs\n +run: node scripts\/ciE2eLegs\.mjs/);
+    expect(step('scope', 'ciE2eLegs.mjs').run).toContain("github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)");
+  });
+});

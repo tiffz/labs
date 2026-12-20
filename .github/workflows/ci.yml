@@ -90,6 +90,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       beat_changed: ${{ steps.beat-changes.outputs.beat_changed }}
+      e2e_legs: ${{ steps.e2e-legs.outputs.legs }}
       # `skip` = nothing to test: a pull request already passed on this exact code. Steps skip, not
       # jobs: a skipped job anywhere above `deploy` would make GitHub skip the deploy too.
       e2e_mode: ${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.e2e-scope.outputs.mode }}
@@ -140,6 +141,10 @@ jobs:
           echo "beat_changed=false" >> $GITHUB_OUTPUT
           echo "No shared tempo analysis file changes - will skip benchmarks"
         fi
+
+    - name: Pick the e2e legs
+      id: e2e-legs
+      run: node scripts/ciE2eLegs.mjs "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
 
     - name: Detect e2e smoke scope
       id: e2e-scope
@@ -390,6 +395,8 @@ jobs:
   # and the smoke grew once it reached every spec. Parallel jobs cost runner minutes, not wall clock.
   #   full mode:   smoke-1 and smoke-2 each run half the smoke (--shard); visual runs the matrix.
   #   scoped mode: smoke-1 runs the scoped e2e, visual the scoped visual; smoke-2 has nothing to do.
+  #   either mode: a PR that adds or changes a spec also starts repeat, which runs it several times
+  #   (scripts/e2eRepeat.mjs).
   # The shard steps stay literal (not --shard=${{ matrix... }}) so check:e2e-reach can read them and
   # fail if a shard goes missing.
   e2e-legs:
@@ -400,7 +407,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [smoke-1, smoke-2, visual]
+        leg: ${{ fromJSON(needs.scope.outputs.e2e_legs) }}
     env:
       NODE_ENV: test
       HUSKY: 0
@@ -449,6 +456,11 @@ jobs:
         else
           node scripts/run-scoped-e2e.mjs "${{ github.event.before }}"
         fi
+
+    # A test that passes only sometimes must fail on the PR that adds it, not on everyone else's.
+    - name: Repeat new and changed browser tests
+      if: needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'repeat'
+      run: node scripts/run-repeat-e2e.mjs "origin/${{ github.base_ref }}"
 
     # Audio regression hashes are already covered by Vitest
     # (src/shared/beat/regression/syntheticAudioGenerator.audio-regression.test.ts); no

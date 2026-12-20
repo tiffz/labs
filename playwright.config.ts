@@ -97,6 +97,9 @@ export default defineConfig({
     ? undefined
     : Number(process.env.LABS_E2E_WORKERS) || 2,
   expect: {
+    // Playwright gives an assertion 5 s of a 30 s test. A CI runner or a busy Mac can be slower than
+    // that and still be right. A passing check returns at once, so only a failing one waits longer.
+    timeout: 10_000,
     toHaveScreenshot: {
       animations: 'disabled',
       caret: 'hide',

@@ -8,7 +8,8 @@
  * Guard: src/shared/ciScopeGuardrails.test.ts
  */
 import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { QUARANTINE_TAG, skipQuarantined } from './e2eQuarantine.mjs';
 import { scopedSpecsForApp } from './scopedE2eSpecs.mjs';
 
 /**
@@ -147,6 +148,15 @@ const APP_SMOKE_SPECS = {
   ],
 };
 
+/** Quarantined tests run nightly only (docs/FLAKY_TESTS.md § Quarantine policy). */
+function runSpec(file, grep) {
+  const only = grep ? ` --grep "${grep}"` : '';
+  const source = readFileSync(file, 'utf8');
+  // Quarantine may empty this run, so first fail on a grep that matches nothing at all.
+  if (source.includes(QUARANTINE_TAG)) execSync(`npx playwright test --list "${file}"${only}`, { stdio: 'inherit' });
+  execSync(`npx playwright test ${skipQuarantined(source)} "${file}"${only}`, { stdio: 'inherit' });
+}
+
 function gitRef(base) {
   if (base) return base;
   try {
@@ -242,9 +252,9 @@ console.log(`run-scoped-e2e: apps=${apps.join(',')} specs=${uniqueArgs.join(' ')
 for (const app of apps) {
   for (const entry of scopedSpecsForApp(app, APP_SMOKE_SPECS[app] ?? [])) {
     if (typeof entry === 'string') {
-      execSync(`npx playwright test "${entry}"`, { stdio: 'inherit' });
+      runSpec(entry);
     } else if (entry.grep) {
-      execSync(`npx playwright test "${entry.file}" --grep "${entry.grep}"`, { stdio: 'inherit' });
+      runSpec(entry.file, entry.grep);
     }
   }
 }
@@ -259,7 +269,7 @@ const playbackAdjacent = (f) =>
   f.startsWith('src/shared/notation/') ||
   f.startsWith('src/shared/audio/');
 if (files.some(playbackAdjacent)) {
-  execSync('npx playwright test e2e/playback-ui-regressions.spec.ts', { stdio: 'inherit' });
+  runSpec('e2e/playback-ui-regressions.spec.ts');
 }
 
 console.log('run-scoped-e2e: ok');

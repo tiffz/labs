@@ -88,9 +88,16 @@ jobs:
   playwright-cold:
     name: Playwright (smoke + visual)
     needs: needed
+    # Two runs at once could each open a quarantine issue, and only one would ever be closed.
+    concurrency:
+      group: nightly-playwright
+      cancel-in-progress: false
     if: needs.needed.outputs.run != 'false'
     timeout-minutes: 45
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write # the quarantine issue
     env:
       CI: true
 
@@ -138,8 +145,26 @@ jobs:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/visual
         run: npm run test:e2e:visual -- --output=test-results/visual
 
+      # Known to fail, so a failure here does not turn the nightly red. The issue records it.
+      - name: Run quarantined specs
+        id: quarantine
+        if: '!cancelled()'
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/quarantine
+        run: npm run test:e2e:quarantine -- --output=test-results/quarantine
+
+      # Only main: a manual run of another branch must not close or rewrite main's issue.
+      - name: Update the quarantine issue
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIGHTLY_OUTCOME: ${{ steps.quarantine.outcome }}
+        run: node scripts/e2e-quarantine-report.mjs
+
       - name: Upload Playwright report on failure
-        if: failure()
+        # A quarantined failure leaves the job green, and its trace is what the fix needs.
+        if: failure() || (!cancelled() && steps.quarantine.outcome == 'failure')
         uses: actions/upload-artifact@v7
         with:
           name: playwright-nightly-report

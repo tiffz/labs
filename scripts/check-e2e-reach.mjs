@@ -15,18 +15,18 @@
  * Exemptions are by tag, per lane, with a reason: `LANE_EXEMPT_TAGS` in `e2eReach.mjs`.
  * Unit tests for the parsing: `src/shared/e2eReach.test.ts`.
  */
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { quarantinedTests } from './e2eQuarantine.mjs';
 import {
   CI_LANES,
   LANE_EXEMPT_TAGS,
   listSpecFilesOnDisk,
-  listedTests,
   mergeShards,
   parsePlaywrightArgs,
   playwrightInvocations,
+  playwrightTests,
   unreachedByLane,
   workflowJobSteps,
 } from './e2eReach.mjs';
@@ -52,15 +52,7 @@ const lanes = CI_LANES.map((lane) => {
   return { name: lane.name, invocations };
 });
 
-const report = JSON.parse(
-  execFileSync('npx', ['playwright', 'test', '--list', '--reporter=json'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'ignore'],
-  }),
-);
-const tests = listedTests(report, ROOT);
+const tests = playwrightTests(ROOT);
 if (tests.length < 100) {
   failures.push(`playwright --list reported only ${tests.length} tests; expected hundreds. The listing broke, not the lanes.`);
 }
@@ -75,6 +67,11 @@ for (const file of listSpecFilesOnDisk(ROOT)) {
 for (const [laneName, missed] of Object.entries(unreachedByLane(tests, lanes))) {
   const files = [...new Set(missed.map((t) => `${t.file} [${t.project}]`))].sort();
   for (const file of files) failures.push(`${laneName} never runs ${file}`);
+}
+
+// A missed deadline does not fail here: that would turn every PR red on a date. The nightly's issue names it.
+for (const q of quarantinedTests(tests, new Date().toISOString().slice(0, 10))) {
+  if (q.problem) failures.push(`${q.name} ${q.problem}`);
 }
 
 if (failures.length > 0) {
