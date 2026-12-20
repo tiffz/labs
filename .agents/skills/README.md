@@ -16,6 +16,7 @@ This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/ski
 | [`labs-ux-journey`](labs-ux-journey/SKILL.md)                           | New/major UI; journey hierarchy; gestalt, redundancy, visual weight                               |
 | [`labs-mobile-ux`](labs-mobile-ux/SKILL.md)                             | App looks wrong on a phone or tablet; width ladder, contact sheets, smell list                    |
 | [`labs-babysit-pr`](labs-babysit-pr/SKILL.md)                           | Keep a PR merge-ready (comments, CI, conflicts); merge when user asks                             |
+| [`labs-ci-failure`](labs-ci-failure/SKILL.md)                           | Find out why a CI run failed, record the cause, and fix what let it happen                        |
 | [`labs-local-review`](labs-local-review/SKILL.md)                       | Pre-merge "second opinion" — 3 read-only reviewer subagents, verify, gate                         |
 | [`labs-pm-review`](labs-pm-review/SKILL.md)                             | Proposal gate — senior PM judges audience, scope, portfolio fit (go/refine/no-go)                 |
 | [`labs-architecture-review`](labs-architecture-review/SKILL.md)         | Design gate — senior architect reviews a major technical design before build                      |

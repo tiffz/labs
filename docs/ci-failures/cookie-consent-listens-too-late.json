@@ -1,0 +1,50 @@
+{
+  "title": "The cookie-consent test began listening after the request had gone out",
+  "kind": "test",
+  "class": "test-races-app",
+  "workflows": [
+    "CI/CD",
+    "e2e prod build (advisory)",
+    "Nightly Portfolio Audit"
+  ],
+  "runs": [49080730436, 49712073684],
+  "rate": {
+    "red": 2,
+    "of": 99
+  },
+  "match": [
+    {
+      "test": "labs-cookie-consent.spec.ts",
+      "error": "page\\.waitForRequest: Timeout"
+    }
+  ],
+  "whys": {
+    "Why did the request never arrive?": [
+      {
+        "because": "It was sent before the test listened for it.",
+        "level": "event",
+        "basis": "read",
+        "source": "PR 367"
+      },
+      {
+        "because": "The listener went on after the click on Accept had started, and the script can be added in between.",
+        "level": "code",
+        "basis": "read",
+        "source": "PR 367"
+      },
+      {
+        "because": "A wait for an event only works if it starts first, and a test that gets the order wrong still passes on most runs.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "All seven other waits for a request, download or event in e2e/ start before the action.",
+  "wrongIf": "The recorded requests lack the tag in a run that fails.",
+  "fix": {
+    "prs": [367],
+    "scope": "case",
+    "change": "Record every request from the start, and poll the record.",
+    "guard": "e2e/labs-cookie-consent.spec.ts"
+  }
+}

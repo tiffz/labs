@@ -1,0 +1,46 @@
+{
+  "title": "Beat 1 of a Stanza loop came over 200 ms late on a slow page",
+  "kind": "product",
+  "class": "main-thread-jank",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [50404468674, 50422382579],
+  "rate": {
+    "red": 2,
+    "of": 68
+  },
+  "match": [
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "dum\\.wav at [2-9]\\d\\d ms from the music"
+    }
+  ],
+  "whys": {
+    "Why was beat 1 late?": [
+      {
+        "because": "Beat 1 sounded 218 and 248 ms after the music. The test allows 200.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the errors of these runs"
+      },
+      {
+        "because": "While a song played, the whole workspace, about 1,190 components, rendered 11 to 12 times a second. No beat can be queued while that runs.",
+        "level": "code",
+        "basis": "read",
+        "source": "PR 383, measured on a throttled Mac; not reproduced on CI"
+      },
+      {
+        "because": "No test or budget counts how much a playing song renders, so the cost grew unseen until a slow CI machine turned it into sound.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "The YouTube playhead in Stanza still renders at full rate (PR 383 says so). Drums and Encore playback were not checked.",
+  "wrongIf": "A late beat shows up in a run whose trace has no long render across the loop jump.",
+  "fix": {
+    "prs": [383],
+    "scope": "case",
+    "change": "The highlight renders only its own panel, and playhead updates yield to frames.",
+    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
+  }
+}

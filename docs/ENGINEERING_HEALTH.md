@@ -2,43 +2,31 @@
 
 Quarterly snapshot of development-system quality. Update after each audit.
 
-**Commands:** `npm run report:ci-health` · `npm run report:ci-health -- --fail-below 90` · `npm run report:test-duration` · `npm run report:bundle-size` · `npm run audit:lighthouse -- --smoke-all --production` · **Nightly Portfolio Audit** workflow (Vitest + Playwright + Lighthouse)
+**Commands:** `npm run report:ci-health` · `npm run ci:causes` · `npm run report:test-duration` · `npm run report:bundle-size` · `npm run audit:lighthouse -- --smoke-all --production` · **Nightly Portfolio Audit** workflow (Vitest + Playwright + Lighthouse)
 
-Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml) (Mondays 09:00 UTC). **Advisory only** — emits a GitHub warning when below target; does not fail the scheduled workflow. Triage with `npm run report:ci-health`.
+Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml) (Mondays 09:00 UTC). Fails, and files or updates the `ci-health` issue, when `npm run ci:causes` has something to do; closes the issue when it has nothing. The success rate is in the issue, but no longer gates it.
 
-## Response protocol: CI success rate below 90%
+## Response protocol: the weekly health job is red
 
-When the weekly report warns (or `npm run report:ci-health` shows < 90%), **flake triage becomes the first task of the next working session** — before feature work:
+**Its list becomes the first task of the next working session**, before feature work:
 
-1. `npm run report:ci-health` → list failed run ids for the window.
-2. `npm run report:ci-failure -- <run-id>` per failure; bucket each (e2e / vitest / build / infra).
-3. Fix the top recurring bucket at root cause per [`FLAKY_TESTS.md`](FLAKY_TESTS.md) (no retries, no quarantine-and-forget).
-4. Log the failure class + fix in the triage table below; file anything deferred in [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md).
+1. `npm run ci:causes` lists what to do: failures nobody has explained, fixes that did not hold, and causes
+   still open.
+2. Take the top one through skill `labs-ci-failure` ([`CI_FAILURE_LOOP.md`](CI_FAILURE_LOOP.md)).
 
 ## Targets (3-month)
 
-| Metric                            | Target    | Last measured (2026-06-22)                           |
-| --------------------------------- | --------- | ---------------------------------------------------- |
-| CI success rate (excl. cancelled) | > 90%     | **68.8%** (32 actionable runs, 7d window 2026-06-29) |
-| Presubmit duration                | ≤ 8 min   | ~5 min (strict gates)                                |
-| Open quarantines                  | 0         | 0 (registry rows + the `e2e-quarantine` issue)       |
-| Apps with CUJ doc                 | ≥ 12 / 21 | **22 / 22** (`src/*/CUJs.md`)                        |
-| Apps with layout smoke            | ≥ 8       | 8 + `layout-advisory.spec.ts` (Tier 3)               |
-| PROCESS_BACKLOG P1 open           | 0         | Run manual audit                                     |
+| Metric                                                            | Target             | Last measured (2026-06-22)                                         |
+| ----------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------ |
+| CI success rate (excl. cancelled), reported, not gated            | > 90%              | **68.8%** (32 actionable runs, 7d window 2026-06-29)               |
+| Runs red for a reason other than the change (`npm run ci:causes`) | Falling each month | **24%** of 140 runs, week to 2026-12-20; 9% without one flaky test |
+| Presubmit duration                                                | ≤ 8 min            | ~5 min (strict gates)                                              |
+| Open quarantines                                                  | 0                  | 0 (registry rows + the `e2e-quarantine` issue)                     |
+| Apps with CUJ doc                                                 | ≥ 12 / 21          | **22 / 22** (`src/*/CUJs.md`)                                      |
+| Apps with layout smoke                                            | ≥ 8                | 8 + `layout-advisory.spec.ts` (Tier 3)                             |
+| PROCESS_BACKLOG P1 open                                           | 0                  | Run manual audit                                                   |
 
-## CI failure triage (2026-06-22)
-
-Recent failures (`npm run report:ci-health`) cluster in **e2e** (full smoke, playback regressions) — not lint/knip/build.
-
-| Run ID      | Bucket | Notes                                        |
-| ----------- | ------ | -------------------------------------------- |
-| 27930307153 | e2e    | Full smoke — addressed via queue seed helper |
-| 27891049140 | e2e    | Playback UI regressions                      |
-| 27889665336 | e2e    | Full smoke                                   |
-
-**Next:** run `npm run report:ci-failure -- <run-id>` on new failures; track weekly until >90%.
-
-Mitigations shipped this pass:
+## Mitigations (2026-06-22)
 
 - Docs-only / e2e-only presubmit scoping
 - Deterministic Encore Originals e2e seed helper
@@ -123,6 +111,12 @@ only output is the issue they file.
 ## What we stopped doing
 
 _(Record pruned tests, removed duplicate patterns, retired flaky quarantines each quarter.)_
+
+- **The weekly 90% success-rate gate** (2026-12-20). A pass rate cannot tell a branch CI rightly
+  stopped from a flaky test, so it kept the `ci-health` issue open with nothing to act on. **Now
+  covered by:** `ci:causes --check`, which fails on any red run nobody has explained, and on any fix
+  that came back. **Class now uncovered:** a rise in branches whose own faults only CI caught, which
+  costs runner minutes but not stability. The rate is still in the issue and the job summary.
 
 - **Re-testing unchanged code** (2026-12-18). A push to `main` skips Vitest and e2e when a pull
   request run passed on identical files, and the nightly skips a commit it already passed in full, for

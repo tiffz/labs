@@ -1,0 +1,73 @@
+{
+  "title": "The CI browser stops drawing frames, and whichever test is running fails",
+  "kind": "ci",
+  "class": "heavy-page-ci-flake",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [47419358340, 50424329733, 50595832201, 50672249500],
+  "rate": {
+    "red": 4,
+    "of": 204
+  },
+  "match": [
+    {
+      "test": "e2e/",
+      "error": "The browser drew no frame for"
+    }
+  ],
+  "whys": {
+    "Why did four unrelated tests fail?": [
+      {
+        "because": "The browser drew no frame: none in 16 s for Words, none for the first 26 s of the Drums test, and none after 2 s of a 60 s Words screenshot test, and none in 16 s for Words again on 2026-12-20. Playwright clicks and waits need frames.",
+        "level": "event",
+        "basis": "measured",
+        "source": "frame times in the traces of all three runs"
+      },
+      {
+        "because": "In three of the four, the 3D Muscle Memory page had just run in the same browser: on 2026-12-20 it booted two tests before Words. Playwright traces copy its page at every step, and CI draws it in software.",
+        "level": "code",
+        "basis": "measured",
+        "source": "PR 380, which measured the copying but never reproduced the stall; test order in the report of run 50672249500"
+      },
+      {
+        "because": "In the other one, no 3D page had run in that browser, so Muscle Memory is not the whole cause. What stopped that one is unknown.",
+        "level": "code",
+        "basis": "measured",
+        "source": "test order in run 47419358340"
+      },
+      {
+        "because": "All apps share one browser, and nothing said when it stopped drawing, so each stall was filed under the test it happened to hit.",
+        "level": "system",
+        "basis": "measured",
+        "source": "issue 178 listed the third as \"possible flake, seen once\""
+      }
+    ],
+    "Why did the Words failure say the page was empty?": [
+      {
+        "because": "The wait for the app gave up after 15 s and reported an empty page. The page snapshot shows the whole app.",
+        "level": "event",
+        "basis": "measured",
+        "source": "error-context.md of run 50595832201"
+      },
+      {
+        "because": "The wait looked only when a frame was drawn, then assumed why it had failed instead of looking again.",
+        "level": "code",
+        "basis": "measured",
+        "source": "e2e/smoke/app-ready-wait.spec.ts gives the same message when frames are stopped"
+      },
+      {
+        "because": "The wait was tested with a slow app but never with a stalled browser, so its message was checked for one cause and printed for every cause.",
+        "level": "system",
+        "basis": "read",
+        "source": "PR 381"
+      }
+    ]
+  },
+  "siblings": "About 40 other waitForFunction calls in e2e/ also look only on frames, and every click needs one. They time out with a true message, so they are left alone; the stall report names the cause for all of them.",
+  "wrongIf": "The stall keeps coming after PR 380 in runs where no 3D page ran first. Then the cause is the runner or the browser, not Muscle Memory.",
+  "fix": {
+    "prs": [380, "this"],
+    "scope": "case",
+    "change": "PR 380 keeps page copies of Muscle Memory out of traces and gives it its own browser. This record’s PR makes the boot wait independent of frames, and makes a failing test say when the browser is not drawing.",
+    "guard": "e2e/smoke/app-ready-wait.spec.ts"
+  }
+}

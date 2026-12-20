@@ -106,7 +106,7 @@ Also fixed: the `lighthouse-nightly-reports` artifact was absent from every rece
 
 | Item                     | Cadence                                  | Notes                                                    |
 | ------------------------ | ---------------------------------------- | -------------------------------------------------------- |
-| CI success ≥90%          | Weekly — `weekly-engineering-health.yml` | `npm run report:ci-health -- --fail-below 90`            |
+| Every red run explained  | Weekly — `weekly-engineering-health.yml` | `npm run ci:causes -- --check`                           |
 | Sight LCP advisory flake | When touching `layout-advisory`          | Warmup or CI-aware budget if parallel LCP exceeds 3000ms |
 | Knip unused exports      | Per-symbol when touching a module        | Avoid bulk delete of Gesture/Drive test helpers          |
 

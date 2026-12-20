@@ -1,8 +1,9 @@
 /**
  * The `test` every Labs spec imports, in place of `@playwright/test`'s.
  *
- * It adds two things. `page.goto` and `page.reload` return when the app is on screen, not when its
- * HTML has loaded (`helpers/appReady.ts`). And no request leaves the machine: a test that reaches a
+ * It adds three things. `page.goto` and `page.reload` return when the app is on screen, not when its
+ * HTML has loaded (`helpers/appReady.ts`). A test that fails while the browser is drawing nothing
+ * says so (`helpers/frameStall.ts`). And no request leaves the machine: a test that reaches a
  * real service races it, and the race shows up as a flake that has nothing to do with the change
  * under test. Encore's
  * sign-in spec failed on `main` twice in October 2026 because the real Google Identity script
@@ -19,6 +20,7 @@
  */
 import { test as base, type Request, type Route } from '@playwright/test';
 import { waitForAppOnLoad } from './helpers/appReady';
+import { reportFrameStall } from './helpers/frameStall';
 
 export { expect } from '@playwright/test';
 export type { Locator, Page, TestInfo } from '@playwright/test';
@@ -59,8 +61,9 @@ function isBlockedExternalUrl(url: string): boolean {
 }
 
 export const test = base.extend<{ blockExternalHosts: void }>({
-  page: async ({ page }, use) => {
+  page: async ({ page }, use, testInfo) => {
     await use(waitForAppOnLoad(page));
+    if (testInfo.status !== testInfo.expectedStatus) await reportFrameStall(page);
   },
   blockExternalHosts: [
     async ({ context }, use, testInfo) => {

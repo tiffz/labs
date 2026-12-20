@@ -25,8 +25,9 @@ the choices. Read it before you add a rule, skill, hook or gate.
    [`CI_RELIABILITY.md`](CI_RELIABILITY.md).
 3. **On the pull request:** `ci.yml`.
 4. **When CI is red:** `npm run report:ci-failure -- <run-id>` compares each failed browser test with other
-   recent runs; for anything else, open the job log. `npm run report:ci-health` ranks repeat failures, and the weekly job posts that ranking to the
-   `ci-health` issue.
+   recent runs and names the recorded cause it matches.
+5. **After the fix:** `npm run ci:causes` works out from later runs whether it held. The weekly job posts
+   what is left to do to the `ci-health` issue ([`CI_FAILURE_LOOP.md`](CI_FAILURE_LOOP.md)).
 
 ## The baseline (measured 2026-12-18)
 

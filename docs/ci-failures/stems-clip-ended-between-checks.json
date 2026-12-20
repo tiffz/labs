@@ -1,0 +1,46 @@
+{
+  "title": "The Stanza stems test looked for playing sound after a 50 ms clip had ended",
+  "kind": "test",
+  "class": "test-races-app",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [49082073767],
+  "rate": {
+    "red": 1,
+    "of": 31
+  },
+  "match": [
+    {
+      "test": "stanza-stems-blob-urls.spec.ts",
+      "error": "never fired `playing`"
+    }
+  ],
+  "whys": {
+    "Why was nothing playing?": [
+      {
+        "because": "The clip had already finished: 75 ms of playing, and the first check came 220 ms after Play.",
+        "level": "event",
+        "basis": "read",
+        "source": "PR 350"
+      },
+      {
+        "because": "The test asked \"is it playing now?\" about a state that ends by itself.",
+        "level": "code",
+        "basis": "read",
+        "source": "PR 350"
+      },
+      {
+        "because": "The clip was made as short as possible to keep the test quick, with no minimum tied to how often the test looks.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "Other Stanza fixtures last 2.5 to 4 s. The soak song ends at 2.5 s, which is why stanza-practice-journey now loops it.",
+  "wrongIf": "It fails again with the 3 s clip and a recorded playing event.",
+  "fix": {
+    "prs": [350],
+    "scope": "case",
+    "change": "A 3 s clip, and the test waits for the playing event, which cannot be missed.",
+    "guard": "e2e/stanza-stems-blob-urls.spec.ts"
+  }
+}

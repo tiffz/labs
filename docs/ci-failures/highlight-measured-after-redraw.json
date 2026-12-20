@@ -1,0 +1,46 @@
+{
+  "title": "The drum highlight test measured a note the page had already replaced",
+  "kind": "test",
+  "class": "test-races-app",
+  "workflows": ["CI/CD"],
+  "runs": [49888136218, 50404468674, 50417808422],
+  "rate": {
+    "red": 3,
+    "of": 66
+  },
+  "match": [
+    {
+      "test": "playback-ui-regressions.spec.ts",
+      "error": "drum highlight should appear"
+    }
+  ],
+  "whys": {
+    "Why did the highlight never appear?": [
+      {
+        "because": "It did appear. Each check found the highlighted note, then measured it after a redraw had removed it, until the 4 s song ended.",
+        "level": "event",
+        "basis": "read",
+        "source": "PR 371, from the CI trace"
+      },
+      {
+        "because": "Finding and measuring were two calls to the page, and the page redraws between them.",
+        "level": "code",
+        "basis": "read",
+        "source": "PR 371"
+      },
+      {
+        "because": "Two calls read as one step in a test, and it works on a fast machine. Nothing warns about it.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "maqam-playground.spec.ts had the same race with a hovered staff; the registry lists it as fixed.",
+  "wrongIf": "It fails again with one page call per check.",
+  "fix": {
+    "prs": [371],
+    "scope": "case",
+    "change": "Find and measure in one page call, and loop the song.",
+    "guard": "e2e/playback-ui-regressions.spec.ts"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "title": "CI caught a fault in the change it was testing",
+  "kind": "caught",
+  "runs": [
+    45785665975, 47401563982, 47416450026, 47997386155, 49096820714,
+    49906625560, 49906625617, 49910633932, 49910633986, 50437600500
+  ],
+  "notes": {
+    "45785665975": "Forms: intersection lines, fixed on the branch",
+    "47401563982": "Drums: phone toolbar screenshot, fixed on the branch",
+    "47416450026": "New audio tests, red while being written",
+    "47997386155": "Production-build lane, red while being written",
+    "49096820714": "The live check’s first run found /ui/ calling a dev-only address",
+    "49906625560": "PR 368, red while its Stanza test was being written",
+    "49906625617": "PR 368, same",
+    "49910633932": "PR 368, same",
+    "49910633986": "PR 368, same",
+    "50437600500": "PR 375: the new split test clicked within 0.5 s of an existing split. Fixed on the branch by choosing the positions"
+  }
+}

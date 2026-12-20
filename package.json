@@ -105,6 +105,7 @@
     "report:ci-health": "node scripts/ci-health-report.mjs",
     "report:ci-minutes": "node scripts/ciMinutes.mjs",
     "report:ci-failure": "node scripts/ci-failure-summary.mjs",
+    "ci:causes": "node scripts/ci-causes.mjs",
     "report:test-duration": "node scripts/test-duration-report.mjs",
     "report:bundle-size": "node scripts/bundle-size-report.mjs",
     "diff:class": "node scripts/diff-change-class.mjs --json",

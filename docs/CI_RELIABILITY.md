@@ -70,6 +70,10 @@ Skill: **`labs-babysit-pr`**. When adding checks, prefer extending the matching 
 
 ## Failure triage
 
+Start with `npm run report:ci-failure -- <run-id>`, then skill `labs-ci-failure`
+([`CI_FAILURE_LOOP.md`](CI_FAILURE_LOOP.md)). New causes go in [`docs/ci-failures/`](ci-failures), not in
+this table, which keeps older symptoms.
+
 | Symptom                                                         | Likely cause                                                                                                   | Fix                                                                                                                                                                                                                                          |
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `in progress deployment` on **deploy**                          | Two deploys raced (historical) or external Pages activity                                                      | Deploy job auto-retries after 90s / 120s; confirm single deploy path                                                                                                                                                                         |
