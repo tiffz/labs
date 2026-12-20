@@ -6,13 +6,17 @@
  *   npm run test:e2e:repeat -- e2e/smoke/x.spec.ts        these specs, to prove a flake is fixed
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { MAX_TEST_RUNS, MIN_REPEATS, REPEATS, changedSpecs, repeatableSpecs, repeatsFor } from './e2eRepeat.mjs';
+import { newQuarantines } from './e2eQuarantine.mjs';
+import { MAX_TEST_RUNS, MIN_REPEATS, REPEATS, changedSpecs, fileFilter, repeatableSpecs, repeatsFor } from './e2eRepeat.mjs';
 import { listedTests } from './e2eReach.mjs';
 
 /** Quarantined tests are known to fail; soaks take minutes each and run nightly. */
-const SELECT = ['playwright', 'test', '--project=e2e', '--grep-invert', '@soak|@flaky', '--pass-with-no-tests'];
+const SET_ASIDE = '@soak|@flaky';
+const PLAYWRIGHT = ['playwright', 'test', '--project=e2e'];
+
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 const args = process.argv.slice(2);
 if (args.length === 0) {
@@ -33,12 +37,34 @@ function nothingToRun(why) {
 }
 if (specs.length === 0) nothingToRun(named ? 'visual specs are not repeated.' : 'no new or changed browser specs.');
 
-const listing = execFileSync('npx', [...SELECT, '--list', '--reporter=json', ...specs], {
+const files = specs.map(fileFilter);
+const listing = execFileSync('npx', [...PLAYWRIGHT, '--list', '--reporter=json', ...files], {
   encoding: 'utf8',
   maxBuffer: 64 * 1024 * 1024,
   stdio: ['ignore', 'pipe', 'inherit'],
 });
-const count = listedTests(JSON.parse(listing), process.cwd()).length;
+const tests = listedTests(JSON.parse(listing), process.cwd());
+
+if (!named) {
+  const base = git('merge-base', args[0], 'HEAD').trim();
+  const { added, unknown } = newQuarantines(
+    tests,
+    (file) => (git('ls-tree', '--name-only', base, '--', file) === '' ? null : git('show', `${base}:${file}`)),
+    (file) => readFileSync(file, 'utf8'),
+  );
+  if (unknown.length > 0) {
+    console.log(`::warning title=Is this quarantined test new?::Its title is built at run time, so CI cannot tell: ${unknown.join(', ')}`);
+  }
+  if (added.length > 0) {
+    console.error(
+      `run-repeat-e2e: a new test cannot start in quarantine: ${added.join(', ')}.` +
+        ' Fix it or leave it out. To quarantine a test already on main, keep its title and file name (docs/FLAKY_TESTS.md).',
+    );
+    process.exit(1);
+  }
+}
+
+const count = tests.filter((t) => !new RegExp(SET_ASIDE, 'i').test(t.grepTitle)).length;
 console.log(`run-repeat-e2e: ${count} test(s) in ${specs.join(', ')}`);
 if (count === 0) nothingToRun('every test there is tagged @flaky or @soak. Remove the tag to prove a fix.');
 const repeats = named ? REPEATS : repeatsFor(count);
@@ -51,7 +77,7 @@ if (repeats === 0) {
 }
 
 console.log(`run-repeat-e2e: each must pass ${repeats} times in a row.`);
-const run = spawnSync('npx', [...SELECT, `--repeat-each=${repeats}`, ...specs], { stdio: 'inherit' });
+const run = spawnSync('npx', [...PLAYWRIGHT, '--grep-invert', SET_ASIDE, `--repeat-each=${repeats}`, ...files], { stdio: 'inherit' });
 if (run.status !== 0) {
   console.error(
     `\nrun-repeat-e2e: a test that passes only sometimes fails here before it can fail for everyone else.` +

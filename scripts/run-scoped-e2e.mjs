@@ -9,7 +9,7 @@
  */
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { skipQuarantined } from './e2eQuarantine.mjs';
+import { QUARANTINE_TAG, skipQuarantined } from './e2eQuarantine.mjs';
 import { scopedSpecsForApp } from './scopedE2eSpecs.mjs';
 
 /**
@@ -151,7 +151,10 @@ const APP_SMOKE_SPECS = {
 /** Quarantined tests run nightly only (docs/FLAKY_TESTS.md § Quarantine policy). */
 function runSpec(file, grep) {
   const only = grep ? ` --grep "${grep}"` : '';
-  execSync(`npx playwright test ${skipQuarantined(readFileSync(file, 'utf8'))} "${file}"${only}`, { stdio: 'inherit' });
+  const source = readFileSync(file, 'utf8');
+  // Quarantine may empty this run, so first fail on a grep that matches nothing at all.
+  if (source.includes(QUARANTINE_TAG)) execSync(`npx playwright test --list "${file}"${only}`, { stdio: 'inherit' });
+  execSync(`npx playwright test ${skipQuarantined(source)} "${file}"${only}`, { stdio: 'inherit' });
 }
 
 function gitRef(base) {

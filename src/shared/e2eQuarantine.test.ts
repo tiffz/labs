@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
-import { quarantinedTests, quarantineIssue, skipQuarantined } from '../../scripts/e2eQuarantine.mjs';
+import { newQuarantines, quarantinedTests, quarantineIssue, skipQuarantined } from '../../scripts/e2eQuarantine.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
-import { listedTests, unreachedByLane } from '../../scripts/e2eReach.mjs';
+import { listedTests, unreachedByLane, workflowJobSteps } from '../../scripts/e2eReach.mjs';
 
 /** One test as `playwright test --list --reporter=json` reports it. */
 const listed = (description?: string, { projectName = 'e2e', tags = ['flaky'] } = {}) =>
@@ -48,6 +50,7 @@ describe('quarantined browser tests', () => {
     ['no date', 'flaky on CI'],
     ['a date and nothing else', '2026-12-18: '],
     ['an impossible date', '2026-13-40: x'],
+    ['a day that month does not have', '2026-02-30: x'],
     ['a date in the future, which would move the deadline', '2027-12-18: x'],
   ])('rejects %s', (_, description) => {
     expect(judge(description).problem).toBeTruthy();
@@ -55,6 +58,24 @@ describe('quarantined browser tests', () => {
 
   it('rejects a visual test: a screenshot diff needs a verdict, not a week off', () => {
     expect(judge('2026-12-18: x', { projectName: 'visual' }).problem).toContain('no quarantine');
+  });
+
+  it('refuses a test the base branch does not have, and says when it cannot tell', () => {
+    const name = 'e2e/smoke/x.spec.ts › beat 1';
+    const onBranch = () => "test('beat 1', …)";
+    const judgeNew = (base: string | null, head = onBranch) =>
+      newQuarantines(listed('2026-12-18: x'), () => base, head);
+    expect(judgeNew("test('beat 1', …)")).toEqual({ added: [], unknown: [] });
+    expect(judgeNew(null)).toEqual({ added: [name], unknown: [] });
+    expect(judgeNew("test('beat 1 at the loop', …)")).toEqual({ added: [name], unknown: [] });
+    expect(judgeNew('test(`beat ${n}`, …)', () => 'test(`beat ${n}`, …)')).toEqual({ added: [], unknown: [name] });
+    expect(newQuarantines(listed(undefined, { tags: [] }), () => null, onBranch)).toEqual({ added: [], unknown: [] });
+  });
+
+  it("lets only main's nightly write the issue", () => {
+    const nightly = readFileSync(path.resolve(__dirname, '../../.github/workflows/nightly-portfolio-audit.yml'), 'utf8');
+    const step = workflowJobSteps(nightly, 'playwright-cold').find((s: { run: string }) => s.run.includes('e2e-quarantine-report.mjs'));
+    expect(step.if).toBe("${{ !cancelled() && github.ref == 'refs/heads/main' }}");
   });
 
   it('puts overdue tests in the issue title, and has no issue when nothing is quarantined', () => {

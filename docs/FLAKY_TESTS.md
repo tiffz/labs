@@ -128,7 +128,8 @@ Add new **slow** tests using these conventions so pre-commit stays fast.
 The `e2e (repeat)` leg runs every browser spec a PR adds or changes up to 10 times, and the PR cannot
 merge until they all pass. A Stanza test passed all 3 CI runs on its own PR, merged, then failed 9 of
 the next 21. When this leg fails, find what varies between runs. Do not rerun it until it is green,
-and do not quarantine a test in the PR that adds it: fix it or leave it out.
+and do not quarantine a test in the PR that adds it: fix it or leave it out. The leg fails a PR that
+tries.
 
 The leg skips `@soak`, `@flaky` and visual specs. When the changed spec files hold more than 50 tests
 in all, it repeats none of them and prints a warning.
@@ -139,6 +140,8 @@ any `@flaky` tag first, because the command skips tagged tests:
 ```bash
 npm run test:e2e:repeat -- e2e/smoke/<spec>.spec.ts
 ```
+
+It skips `@soak` and visual specs too. Run those with `npx playwright test --repeat-each=10 <spec>`.
 
 Your Mac is faster than CI's runner. If a test already on `main` failed only on CI, put the fix and
 an edit to its spec in one PR, so that CI repeats it there.
@@ -163,7 +166,8 @@ cause and delete the tag and annotation. That changes the spec, so CI repeats it
 move the date. Visual specs have no quarantine; judge the diff (skill `labs-visual-judge`).
 
 **Unit test (Vitest).** The same two conditions apply. This keeps the test out of `test:fast` and
-pre-commit only. CI's `vitest` check still runs it, so it can still block a merge.
+most pre-commit runs. CI's `vitest` check still runs it, so it can still block a merge. So does
+pre-commit when you stage a Cats file, a regression test or a BPM benchmark file.
 
 1. Rename to `*.flaky.test.ts`.
 2. Add a row to [`FLAKY_TEST_REGISTRY.md`](FLAKY_TEST_REGISTRY.md) with a **7-day fix deadline**.

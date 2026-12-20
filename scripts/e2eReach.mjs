@@ -340,6 +340,7 @@ export function listedTests(report, root) {
           file,
           absFile: path.join(root, file),
           title: [...here, spec.title].join(' › '),
+          ownTitle: spec.title,
           grepTitle: [t.projectName, file, ...here, spec.title, ...tags].join(' '),
           tags,
           annotations: t.annotations ?? [],

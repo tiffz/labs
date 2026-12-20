@@ -40,13 +40,37 @@ export function quarantinedTests(tests, today) {
       if (t.project !== 'e2e') {
         return { name, problem: `is in the ${t.project} project, which has no quarantine. Judge the diff instead.` };
       }
-      if (!since || Number.isNaN(Date.parse(since))) {
+      // Date.parse turns 2026-02-30 into March 2, which would move the deadline.
+      if (!since || Number.isNaN(Date.parse(since)) || addDays(since, 0) !== since) {
         return { name, problem: `needs annotation: { type: 'quarantine', description: 'YYYY-MM-DD: why' }.` };
       }
       if (since > today) return { name, problem: `is quarantined from ${since}, which is in the future.` };
       const fixBy = addDays(since, QUARANTINE_DAYS);
       return { name, since, reason, fixBy, overdue: today > fixBy };
     });
+}
+
+/**
+ * Quarantined tests that are not on the base branch. Without this, tagging a new test `@flaky` would
+ * merge it with no run at all. `unknown` holds titles built at run time, which no source text shows.
+ *
+ * @param {ReturnType<typeof import('./e2eReach.mjs').listedTests>} tests
+ * @param {(file: string) => string | null} baseSource null when the base branch has no such file
+ * @param {(file: string) => string} headSource
+ */
+export function newQuarantines(tests, baseSource, headSource) {
+  const added = [];
+  const unknown = [];
+  for (const t of tests.filter((t) => t.tags.includes(QUARANTINE_TAG))) {
+    const name = `${t.file} › ${t.title}`;
+    const shows = (source) => ["'", '"', '`'].some((q) => source.includes(`${q}${t.ownTitle}${q}`));
+    const base = baseSource(t.file);
+    if (base === null) added.push(name);
+    else if (shows(base)) continue;
+    else if (shows(headSource(t.file))) added.push(name);
+    else unknown.push(name);
+  }
+  return { added, unknown };
 }
 
 /**

@@ -16,9 +16,9 @@ export const MIN_REPEATS = 3;
 /** About 7 minutes at CI's 2.9 s a run, inside the smoke legs it runs beside. Covers every spec file today. */
 export const MAX_TEST_RUNS = 150;
 
-/** Specs in the Playwright `e2e` project. A screenshot either matches or not, so visual specs stay out. */
+/** Specs in the Playwright `e2e` project (its `testMatch`). A screenshot either matches or not, so visual specs stay out. */
 export function repeatableSpecs(files) {
-  return files.filter((f) => /^(e2e|src\/[^/]+\/e2e)\/.*\.spec\.ts$/.test(f) && !f.endsWith('.visual.spec.ts'));
+  return files.filter((f) => /^(e2e|src\/(.+\/)?e2e)\/.*\.spec\.ts$/.test(f) && !f.endsWith('.visual.spec.ts'));
 }
 
 /** Repeatable specs added or changed since `baseRef`. Throws when git cannot tell, which is not "none". */
@@ -26,6 +26,9 @@ export function changedSpecs(baseRef) {
   const diff = execFileSync('git', ['diff', '--name-only', '--diff-filter=d', `${baseRef}...HEAD`], { encoding: 'utf8' });
   return repeatableSpecs(diff.split('\n').filter(Boolean));
 }
+
+/** Playwright reads a file argument as a regular expression, so `a[b].spec.ts` would match nothing and pass. */
+export const fileFilter = (file) => file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The e2e legs CI starts. `repeat` costs a runner, so it starts only when it has a spec to run. */
 export function e2eLegs(specsToRepeat) {

@@ -30,7 +30,7 @@ export type RouteSpec = {
   visualTitle?: RegExp;
   /** Optional visibility timeout for smoke shell boot (default: `expect.timeout` in playwright.config.ts). */
   smokeVisibleTimeoutMs?: number;
-  /** Optional visibility timeout for visual regression (default: `expect.timeout` in playwright.config.ts). */
+  /** Optional visibility timeout for visual regression (default: 5 s in visualTestUtils.ts). */
   visualVisibleTimeoutMs?: number;
   /** Viewports to capture (default desktop + mobile; add tablet for layout-sensitive shells). */
   visualViewports?: VisualViewportName[];

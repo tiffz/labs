@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
-import { MAX_TEST_RUNS, changedSpecs, e2eLegs, repeatableSpecs, repeatsFor } from '../../scripts/e2eRepeat.mjs';
+import { MAX_TEST_RUNS, changedSpecs, e2eLegs, fileFilter, repeatableSpecs, repeatsFor } from '../../scripts/e2eRepeat.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { workflowJobSteps } from '../../scripts/e2eReach.mjs';
 
 describe('repeating new and changed browser tests', () => {
   it('picks browser specs wherever they live, and nothing else', () => {
-    const specs = ['e2e/smoke/a.spec.ts', 'e2e/b.spec.ts', 'src/cats/e2e/c.spec.ts'];
+    const specs = ['e2e/smoke/a.spec.ts', 'e2e/b.spec.ts', 'src/cats/e2e/c.spec.ts', 'src/cats/editor/e2e/d.spec.ts'];
     const others = [
       'e2e/visual/apps.visual.spec.ts',
       'e2e/helpers/appReady.ts',
@@ -26,6 +26,12 @@ describe('repeating new and changed browser tests', () => {
     expect(repeatsFor(51)).toBe(0);
     expect(repeatsFor(0)).toBe(0);
     for (let n = 1; n <= 400; n += 1) expect(n * repeatsFor(n)).toBeLessThanOrEqual(MAX_TEST_RUNS);
+  });
+
+  it('names a spec so that Playwright matches that file and no other', () => {
+    const file = 'e2e/smoke/palette[upload].spec.ts';
+    expect(new RegExp(fileFilter(file)).test(`/repo/${file}`)).toBe(true);
+    expect(new RegExp(fileFilter('e2e/a.spec.ts')).test('/repo/e2e/a-spec.ts')).toBe(false);
   });
 
   it('starts a runner only when there is a spec to repeat', () => {
