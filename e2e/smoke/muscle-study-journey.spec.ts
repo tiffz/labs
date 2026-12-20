@@ -1,5 +1,8 @@
 import { test, expect } from '../labsTest';
 import { expectMuscleCanvasReady } from '../helpers/muscleCanvas';
+import { MUSCLE_TRACE } from '../helpers/muscleTrace';
+
+test.use({ trace: MUSCLE_TRACE });
 
 async function setLayerPeelDepth(page: import('@playwright/test').Page, depth: 0 | 1 | 2 | 3) {
   await page.getByRole('slider', { name: 'Depth' }).fill(String(depth));

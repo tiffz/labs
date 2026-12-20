@@ -91,7 +91,7 @@ const APP_SMOKE_SPECS = {
   ],
   muscle: [
     'e2e/smoke/layout-heuristics-muscle.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/muscle/' },
+    'e2e/smoke/muscle-boot.spec.ts',
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/muscle/' },
   ],
   midi: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/midi/' }],

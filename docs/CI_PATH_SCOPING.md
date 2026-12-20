@@ -184,7 +184,7 @@ Edit [`scripts/run-scoped-e2e.mjs`](../scripts/run-scoped-e2e.mjs) `APP_SMOKE_SP
 muscle: [
   'e2e/smoke/muscle-shell.spec.ts',
   'e2e/smoke/muscle-study-journey.spec.ts',
-  { grep: '/muscle/', file: 'e2e/smoke/app-shells.spec.ts' },
+  'e2e/smoke/muscle-boot.spec.ts',
 ],
 ```
 
