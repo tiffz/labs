@@ -143,7 +143,7 @@ function overlayChordsOnLyric(chordLine: string, lyricLine: string): LyricLine {
       charIndex: Math.max(0, charIndex - leadingTrim),
     }),
   );
-  chords.sort((a, b) => a.charIndex - b.charIndex || a.chordName.localeCompare(b.chordName));
+  chords.sort((a, b) => a.charIndex - b.charIndex);
   return { lineId: newLineId(), text, chords };
 }
 
@@ -277,7 +277,7 @@ function parseChordOverLyricsChart(text: string): ChartLayout {
         continue;
       }
       if (looksLikeLyricLine(nextTrimmed)) {
-        current!.lines.push(overlayChordsOnLyric(trimmed, nextLine));
+        current!.lines.push(overlayChordsOnLyric(line, nextLine));
         i = nextIdx;
         continue;
       }

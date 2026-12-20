@@ -35,7 +35,8 @@ export function describeYoutubePlayerError(
     return 'YouTube reported a playback error in the embedded player.';
   }
   if (code === 2) {
-    return 'YouTube reported invalid playback parameters.';
+    // The player answers 2 when the id itself is malformed or does not exist.
+    return "YouTube can't find this video. Check the link and try again.";
   }
   return `YouTube reported playback error ${code}.`;
 }

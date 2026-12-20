@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
+import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { useEncoreOriginalsActions } from '../../context/EncoreOriginalsActionsContext';
@@ -59,6 +60,7 @@ export function OriginalSongPage({ id, isNew }: OriginalSongPageProps): ReactEle
   const [workflowStage, setWorkflowStage] = useState<OriginalsWorkflowStage>(
     () => readSessionWorkflowStage(id) ?? 'brainstorm',
   );
+  const [chartPasteSnack, setChartPasteSnack] = useState<string | null>(null);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestChartRef = useRef('');
   const saveChainRef = useRef(Promise.resolve());
@@ -414,6 +416,7 @@ export function OriginalSongPage({ id, isNew }: OriginalSongPageProps): ReactEle
       onChartChange={onChartChange}
       onSongChange={(patch) => update(patch)}
       onPersist={(next) => persistStructural(next)}
+      onChartPasteMessage={setChartPasteSnack}
     />
   );
 
@@ -490,6 +493,12 @@ export function OriginalSongPage({ id, isNew }: OriginalSongPageProps): ReactEle
         />
       ) : null}
       {confirmDeleteDialog}
+      <Snackbar
+        open={Boolean(chartPasteSnack)}
+        autoHideDuration={chartPasteSnack?.includes('left out') ? 7000 : 4500}
+        message={chartPasteSnack ?? ''}
+        onClose={() => setChartPasteSnack(null)}
+      />
     </Box>
   );
 }

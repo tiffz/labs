@@ -112,3 +112,48 @@ test.describe('Stanza practice journey', () => {
     await expect(lane).toHaveAttribute('aria-valuenow', '100');
   });
 });
+
+test.describe('Stanza on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('a finger can drag a section boundary', async ({ page }) => {
+    const reactErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && msg.text().includes('Cannot update a component')) reactErrors.push(msg.text());
+    });
+    await seedSoakSong(page);
+    await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 15_000 });
+    const before = await markerCount(page);
+    await seekTo(page, 0.8);
+    await page.keyboard.press('m');
+    await expect.poll(() => markerCount(page)).toBe(before + 1);
+
+    const boundary = page.getByRole('separator', { name: /at 0\.8 seconds/ });
+    await boundary.scrollIntoViewIfNeeded();
+    const line = (await boundary.boundingBox())!;
+    // Start beside the 2px line, where a finger really lands.
+    const x = line.x + 9;
+    const touch = await page.context().newCDPSession(page);
+    const dragFinger = async (y: number) => {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let step = 1; step <= 6; step += 1) {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + step * 10, y }] });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+
+    // The split left the playhead on the boundary. Its knob scrubs; the line below moves the boundary.
+    const seconds = () => page.locator('audio.stanza-local-audio').evaluate((el) => (el as HTMLMediaElement).currentTime);
+    await dragFinger(line.y - 3);
+    await expect.poll(seconds).toBeGreaterThan(0.9);
+    await expect(boundary).toHaveCount(1);
+
+    await seekTo(page, 0.8);
+    await dragFinger(line.y + line.height / 2);
+
+    await expect(page.getByRole('separator', { name: /at 0\.8 seconds/ })).toHaveCount(0);
+    expect(await markerCount(page)).toBe(before + 1);
+    expect(reactErrors).toEqual([]);
+  });
+});

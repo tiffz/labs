@@ -6,9 +6,10 @@ import {
   looksLikePastedChart,
   parsePastedChartToChartLayout,
 } from './pastedChartImport';
-import { serializeChartLayoutToChordPro } from './chordChartLayout';
+import { parseChordProToChartLayout, serializeChartLayoutToChordPro } from './chordChartLayout';
 import { MEET_ME_AROUND_LYRIC, MEET_ME_MOON_PASTE } from './fixtures';
 import { GEORGIA_COAST_PASTE } from './georgiaCoastPaste.fixture';
+import { RADIO_PLUTO_PASTE } from './radioPlutoPaste.fixture';
 
 const MEET_ME_MOON = MEET_ME_MOON_PASTE;
 
@@ -394,5 +395,54 @@ describe('long charts are not truncated on import', () => {
     expect(excerpted).toBe(true);
     expect(text).not.toContain('Some note about the song');
     expect(text.split('\n')[0]).toBe('[Verse 1]');
+  });
+});
+
+describe('chord lines with extended chords', () => {
+  const imported = () => importPastedChartFromClipboard(RADIO_PLUTO_PASTE);
+
+  it('imports every chord and leaves no chord line in the lyrics', () => {
+    const lines = imported().layout!.sections.flatMap((s) => s.lines);
+    expect(lines.map((l) => [l.text, l.chords.map((c) => c.chordName).join(' ')])).toEqual([
+      ['A dark and lonely room', 'Am G6'],
+      ['You filled my empty dreams', 'Fmaj7 Fm'],
+      ['Radio Pluto', 'Fmaj7 Esus4 E'],
+      ['Pulls me in', 'Am C/G'],
+      ['To the ice', 'Fmaj7 Dm9'],
+      ['From a place I cannot know', 'E Am'],
+      ['Get out, get out, get out', 'Fmaj7 C/E'],
+      ['And a plan that won’t survive the stars', 'Esus4 E'],
+    ]);
+  });
+
+  it('keeps chords on one word in the order written, through save and reload', () => {
+    const saved = serializeChartLayoutToChordPro(imported().layout!);
+    expect(saved).toContain('[Esus4][E]Pluto');
+    const reloaded = parseChordProToChartLayout(saved);
+    expect(serializeChartLayoutToChordPro(reloaded)).toBe(saved);
+  });
+
+  it('reads an unspaced key name', () => {
+    expect(imported().metadata?.key).toBe('Am');
+  });
+
+  it.each(['Cmaj9', 'CM7', 'Am11', 'G13', 'G7sus4', 'Bm7b5', 'Cdim7', 'C+', 'C6/9', 'E7#9', 'AmMaj7', 'Cm(maj7)', 'C5', 'F#m9/C#', 'Cadd9', 'C°'])(
+    'recognizes %s on a chord line',
+    (symbol) => {
+      expect(isChordOnlyLine(`Am   ${symbol}   F`)).toBe(true);
+    },
+  );
+
+  it.each(['A dark and lonely room', 'Add a little more', 'Go', 'Bed', 'Am I dreaming', 'Get out'])(
+    'still treats "%s" as lyrics',
+    (line) => {
+      expect(isChordOnlyLine(line)).toBe(false);
+    },
+  );
+
+  it('keeps chords in place when the chord line is indented', () => {
+    const chart = '[Verse]\n         G\nOne two three\nC\nFour\n';
+    const line = parsePastedChartToChartLayout(chart).sections[0]!.lines[0]!;
+    expect(line.chords[0]?.charIndex).toBe('One two '.length);
   });
 });

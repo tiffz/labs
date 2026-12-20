@@ -1,5 +1,6 @@
 import { isStanzaBlobLikeVideo } from '../db/stanzaLocalAudioImport';
 import { stanzaDb } from '../db/stanzaDb';
+import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 
 const thumbBackfillInFlight = new Set<string>();
 
@@ -150,10 +151,11 @@ export async function backfillStanzaVideoThumbnailIfNeeded(songId: string): Prom
       (await captureVideoThumbnailAsJpeg(media, { filenameHint: hint, seekFraction: 0.25 })) ??
       (await captureVideoThumbnailAsJpeg(media, { filenameHint: hint, seekSec: THUMB_EARLY_FALLBACK_SEC }));
     if (!thumb) return;
-    const row = await stanzaDb.songs.get(songId);
-    if (!row?.localAudioBlob || !isStanzaBlobLikeVideo(row.localAudioBlob, row.title)) return;
-    if (row.localVideoThumbnailBlob) return;
-    await stanzaDb.songs.put({ ...row, localVideoThumbnailBlob: thumb });
+    await updateStanzaSongRow(songId, (row) =>
+      row.localAudioBlob && isStanzaBlobLikeVideo(row.localAudioBlob, row.title) && !row.localVideoThumbnailBlob
+        ? { ...row, localVideoThumbnailBlob: thumb }
+        : row,
+    );
   } finally {
     thumbBackfillInFlight.delete(songId);
   }

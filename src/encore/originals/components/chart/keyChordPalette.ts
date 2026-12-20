@@ -1,5 +1,10 @@
-import type { ChordQuality, Key, RomanNumeral } from '../../../../shared/music/chordTypes';
-import { progressionToChords } from '../../../../shared/music/chordTheory';
+import type { ChordQuality, RomanNumeral } from '../../../../shared/music/chordTypes';
+import {
+  harmonicModeFromSongKey,
+  progressionToChords,
+  songKeyToTonic,
+} from '../../../../shared/music/chordTheory';
+import { transposeSongKey } from '../../../../shared/music/songKeyFormat';
 import { parseChordSymbolToken } from '../../../../shared/music/chordProgressionText';
 import { spellRootForKey } from '../../../../shared/music/theory/pitchClass';
 import type { Key as KeyType } from '../../../../shared/music/chordTypes';
@@ -16,14 +21,12 @@ const QUALITY_SUFFIX: Record<ChordQuality, string> = {
   minor7: 'm7',
 };
 
-const PALETTE_ROMANS: RomanNumeral[] = ['I', 'IV', 'V', 'vi', 'ii', 'iii'];
+const MAJOR_PALETTE_ROMANS: RomanNumeral[] = ['I', 'IV', 'V', 'vi', 'ii', 'iii'];
+/** `V` is borrowed from harmonic minor: songs in A minor use E as often as Em. */
+const MINOR_PALETTE_ROMANS: RomanNumeral[] = ['i', 'iv', 'v', 'V', 'III', 'VI', 'VII'];
 
 function chordToSymbol(chord: { root: string; quality: ChordQuality }): string {
   return `${chord.root}${QUALITY_SUFFIX[chord.quality] ?? ''}`;
-}
-
-function harmonicMode(key: string): 'major' | 'minor' {
-  return key.endsWith('m') ? 'minor' : 'major';
 }
 
 function spellKey(key: string): KeyType {
@@ -32,10 +35,20 @@ function spellKey(key: string): KeyType {
 
 /** Diatonic chord symbols for the song key — Paint Mode palette defaults. */
 export function keyChordPalette(songKey: string): string[] {
-  const key = songKey as Key;
-  const mode = harmonicMode(songKey);
-  const chords = progressionToChords(PALETTE_ROMANS, key, mode);
-  const symbols = chords.map(chordToSymbol);
+  // Split the mode off first: `Am` is not a pitch name, and looking it up gave C's chords.
+  const tonic = songKeyToTonic(songKey);
+  if (harmonicModeFromSongKey(songKey) === 'major') {
+    return [...new Set(progressionToChords(MAJOR_PALETTE_ROMANS, tonic, 'major').map(chordToSymbol))];
+  }
+  // A minor key is spelled like its relative major (C minor has Eb, not D#).
+  const relativeMajor = transposeSongKey(tonic, 3) as KeyType;
+  const symbols = progressionToChords(MINOR_PALETTE_ROMANS, tonic, 'minor').map((chord, i) =>
+    chordToSymbol({
+      root: spellRootForKey(chord.root, relativeMajor),
+      // The shared helper reads `VII` as the major key's diminished seventh degree.
+      quality: MINOR_PALETTE_ROMANS[i] === 'VII' ? 'major' : chord.quality,
+    }),
+  );
   return [...new Set(symbols)];
 }
 

@@ -4,19 +4,18 @@ export function parseYoutubeVideoId(input: string): string | null {
   if (!s) return null;
   if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
   try {
-    const u = new URL(s);
+    // Phones and chat apps often drop the scheme: `youtube.com/watch?v=…`.
+    const u = new URL(/^https?:/i.test(s) ? s : `https://${s.replace(/^\/\//, '')}`);
     const host = u.hostname.toLowerCase();
     if (host === 'youtu.be') {
       const id = u.pathname.replace(/^\//, '').split('/')[0] ?? '';
       return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
     }
-    if (host === 'www.youtube.com' || host === 'youtube.com' || host === 'm.youtube.com') {
+    if (/^(?:(?:www|m|music)\.)?youtube(?:-nocookie)?\.com$/.test(host)) {
       const v = u.searchParams.get('v');
       if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
-      const embed = u.pathname.match(/^\/embed\/([a-zA-Z0-9_-]{11})/);
-      if (embed?.[1]) return embed[1];
-      const shorts = u.pathname.match(/^\/shorts\/([a-zA-Z0-9_-]{11})/);
-      if (shorts?.[1]) return shorts[1];
+      const inPath = u.pathname.match(/^\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})(?:\/|$)/);
+      if (inPath?.[1]) return inPath[1];
     }
   } catch {
     /* invalid URL */
