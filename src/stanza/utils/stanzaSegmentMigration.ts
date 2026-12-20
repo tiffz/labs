@@ -1,4 +1,5 @@
 import { stanzaDb, type StanzaMarker, type StanzaSong } from '../db/stanzaDb';
+import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 import {
   deriveSegments,
   ensureMarkerIds,
@@ -65,14 +66,9 @@ export async function migrateStanzaSongSegmentKeysIfNeeded(song: StanzaSong, dur
 
   if (!needsMarkerIds && !needsStatsRemap) return;
 
-  let nextStats = song.stats ?? {};
-  let segmentIdMap = new Map<string, string>();
-
-  if (needsStatsRemap) {
-    const mapped = mapLegacyStatsToNew(song, withIds, duration);
-    nextStats = mapped.stats;
-    segmentIdMap = mapped.segmentIdMap;
-  }
+  const segmentIdMap = needsStatsRemap
+    ? mapLegacyStatsToNew(song, withIds, duration).segmentIdMap
+    : new Map<string, string>();
 
   if (needsStatsRemap && segmentIdMap.size > 0) {
     const takes = await stanzaDb.takes.where('songId').equals(song.id).toArray();
@@ -84,10 +80,13 @@ export async function migrateStanzaSongSegmentKeysIfNeeded(song: StanzaSong, dur
     }
   }
 
-  await stanzaDb.songs.put({
-    ...song,
-    markers: withIds,
-    stats: nextStats,
-    updatedAt: song.updatedAt,
+  // Onto the row as it is now: `song` is the copy on screen, and an edit may have landed since.
+  await updateStanzaSongRow(song.id, (fresh) => {
+    const markers = ensureMarkerIds(fresh.markers ?? []);
+    return {
+      ...fresh,
+      markers,
+      stats: songHasLegacySegmentStats(fresh) ? mapLegacyStatsToNew(fresh, markers, duration).stats : fresh.stats,
+    };
   });
 }

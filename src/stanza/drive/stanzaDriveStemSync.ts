@@ -8,6 +8,7 @@ import {
 } from '../../shared/drive/driveFetch';
 import { inferMediaMimeType } from '../../shared/drive/inferMediaMimeType';
 import { stanzaDb, type StanzaSong, type StanzaStemTrack } from '../db/stanzaDb';
+import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
 
 /** Child folder under `Tiff Zhang Labs/Stanza` for mix-layer audio bytes. */
@@ -88,21 +89,24 @@ export async function syncStanzaLibraryStemsToDrive(
   let uploaded = 0;
   for (const row of rows) {
     if (!(row.stems?.length)) continue;
-    const nextStems: StanzaStemTrack[] = [];
-    let changed = false;
+    const uploadedById = new Map<string, StanzaStemTrack>();
     for (const stem of row.stems) {
-      if (!stemNeedsDriveUpload(stem)) {
-        nextStems.push(stem);
-        continue;
-      }
-      nextStems.push(await uploadOneStem(accessToken, stemsFolderId, row.id, stem));
-      changed = true;
+      if (!stemNeedsDriveUpload(stem)) continue;
+      uploadedById.set(stem.id, await uploadOneStem(accessToken, stemsFolderId, row.id, stem));
       uploaded += 1;
     }
-    if (changed) {
-      const fresh = await stanzaDb.songs.get(row.id);
-      if (!fresh) continue;
-      await stanzaDb.songs.put({ ...fresh, stems: nextStems, updatedAt: fresh.updatedAt });
+    if (uploadedById.size > 0) {
+      // Only the Drive fields, onto the layers as they are now: a layer muted, re-mixed, added or
+      // removed during the upload keeps that change.
+      await updateStanzaSongRow(row.id, (fresh) => ({
+        ...fresh,
+        stems: fresh.stems?.map((stem) => {
+          const done = uploadedById.get(stem.id);
+          return done
+            ? { ...stem, driveFileId: done.driveFileId, driveStemBytesFingerprint: done.driveStemBytesFingerprint }
+            : stem;
+        }),
+      }));
     }
   }
   return uploaded;
@@ -121,8 +125,7 @@ export async function hydrateStanzaSongStems(opts: {
 }): Promise<StanzaSong> {
   const { accessToken, row } = opts;
   if (!stanzaSongStemsNeedHydration(row)) return row;
-  const nextStems: StanzaStemTrack[] = [];
-  let changed = false;
+  const downloadedByFileId = new Map<string, Blob>();
   for (const stem of row.stems ?? []) {
     const fid = stem.driveFileId?.trim();
     if (fid && (!stem.localBlob || stem.localBlob.size === 0)) {
@@ -133,20 +136,21 @@ export async function hydrateStanzaSongStems(opts: {
           meta.mimeType && meta.mimeType !== 'application/octet-stream'
             ? meta.mimeType
             : 'audio/mpeg';
-        nextStems.push({ ...stem, localBlob: new Blob([buf], { type: mime }) });
-        changed = true;
-        continue;
+        downloadedByFileId.set(fid, new Blob([buf], { type: mime }));
       } catch {
-        nextStems.push(stem);
-        continue;
+        // Leave this layer without audio; the next pull tries again.
       }
     }
-    nextStems.push(stem);
   }
-  if (!changed) return row;
-  const next = { ...row, stems: nextStems };
-  await stanzaDb.songs.put({ ...next, updatedAt: row.updatedAt });
-  return next;
+  if (downloadedByFileId.size === 0) return row;
+  const saved = await updateStanzaSongRow(row.id, (fresh) => ({
+    ...fresh,
+    stems: fresh.stems?.map((stem) => {
+      const blob = downloadedByFileId.get(stem.driveFileId?.trim() ?? '');
+      return blob && !stem.localBlob?.size ? { ...stem, localBlob: blob } : stem;
+    }),
+  }));
+  return saved?.next ?? row;
 }
 
 /** After a Drive metadata pull or snapshot restore, fetch any missing mix-layer audio. */

@@ -175,7 +175,10 @@ import StanzaMetronomeStrip from './StanzaMetronomeStrip';
 import StanzaSectionMetronomeRail from './StanzaSectionMetronomeRail';
 import StanzaBeatLane from './StanzaBeatLane';
 import { stanzaTransportHotkeyFor } from '../utils/stanzaTransportHotkeys';
-import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
+import {
+  fillYoutubePlaceholderTitle,
+  updateStanzaSongRow,
+} from '../db/updateStanzaSongRow';
 import { stanzaSongRestoredByUndo } from '../utils/stanzaSongUndoRestore';
 import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
@@ -602,13 +605,7 @@ export default function StanzaWorkspace() {
       void (async () => {
         const t = await fetchYoutubeOEmbedTitle(videoId);
         if (!t) return;
-        const latest = await stanzaDb.songs.get(rowId);
-        if (!latest) return;
-        await stanzaDb.songs.put({
-          ...latest,
-          title: t,
-          updatedAt: Date.now(),
-        });
+        await fillYoutubePlaceholderTitle(rowId, t);
       })();
       return rowId;
     },
@@ -1302,9 +1299,7 @@ export default function StanzaWorkspace() {
       void (async () => {
         const t = await fetchYoutubeOEmbedTitle(s.ytId!);
         if (!t) return;
-        const row = await stanzaDb.songs.get(s.id);
-        if (!row || row.title !== `YouTube · ${row.ytId}`) return;
-        await stanzaDb.songs.put({ ...row, title: t, updatedAt: Date.now() });
+        await fillYoutubePlaceholderTitle(s.id, t);
       })();
     }
   }, [songs]);
@@ -1765,11 +1760,9 @@ export default function StanzaWorkspace() {
     void (async () => {
       const t = await fetchYoutubeOEmbedTitle(imp.videoId);
       if (!t) return;
-      const latest = await stanzaDb.songs.get(rowId);
-      if (!latest) return;
-      void persistSong({ id: latest.id, title: t }, { recordUndo: false });
+      await fillYoutubePlaceholderTitle(rowId, t);
     })();
-  }, [ytPaste, isReplayingRef, pushUndo, persistSong]);
+  }, [ytPaste, isReplayingRef, pushUndo]);
 
   const addLocalSong = useCallback(
     async (file: File) => {

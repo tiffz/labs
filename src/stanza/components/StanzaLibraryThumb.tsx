@@ -26,7 +26,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useLabsObjectUrl } from '../../shared/utils/useLabsObjectUrl';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { stanzaDb, type StanzaSong } from '../db/stanzaDb';
+import type { StanzaSong } from '../db/stanzaDb';
+import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 import { isStanzaBlobLikeVideo } from '../db/stanzaLocalAudioImport';
 import { pickThumbnailSeekSec } from '../utils/stanzaVideoThumbnail';
 
@@ -48,13 +49,11 @@ function StanzaLibraryJpegThumb({ songId, blob, onInvalidate }: StanzaLibraryJpe
     if (!el) return;
     const onErr = () => {
       onInvalidate();
-      void (async () => {
-        const row = await stanzaDb.songs.get(songId);
-        if (!row?.localVideoThumbnailBlob) return;
+      void updateStanzaSongRow(songId, (row) => {
         const { localVideoThumbnailBlob, ...rest } = row;
         void localVideoThumbnailBlob;
-        await stanzaDb.songs.put({ ...rest });
-      })();
+        return rest;
+      });
     };
     el.addEventListener('error', onErr);
     return () => el.removeEventListener('error', onErr);
