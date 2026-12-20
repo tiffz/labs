@@ -114,6 +114,11 @@ only output is the issue they file.
 
 _(Record pruned tests, removed duplicate patterns, retired flaky quarantines each quarter.)_
 
+- **Re-testing unchanged code** (2026-12-18). A push to `main` skips Vitest and e2e when a pull
+  request run passed on identical files, and the nightly skips a commit it already passed in full, for
+  up to a week. No check was removed. **Class now seen less often:** a flaky test, which these repeat
+  runs sometimes caught by luck. Pull requests and every nightly on new code still catch it. Details:
+  [`CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md) § Runner budget.
 - Encore app-local Snackbar toasts for blocking-adjacent flows → `LabsFeedbackToast`
 - StrictMode opt-out list (all apps migrated)
 - **`check:tsc-ratchet` + `scripts/tsc-error-baseline.json`** (2026-08-21). Burned down from 172

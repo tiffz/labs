@@ -1,0 +1,286 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error -- plain .mjs script module, no types
+import { findGreenRun, testedTreeArtifact } from '../../scripts/ciTestedTree.mjs';
+// @ts-expect-error -- plain .mjs script module, no types
+import { formatReport, jobMinutes, minutesByWorkflow } from '../../scripts/ciMinutes.mjs';
+// @ts-expect-error -- plain .mjs script module, no types
+import { workflowJobSteps } from '../../scripts/e2eReach.mjs';
+// @ts-expect-error -- plain .mjs script module, no types
+import { findCoveringAudit } from '../../scripts/nightlyNeeded.mjs';
+// @ts-expect-error -- plain .mjs script module, no types
+import { workflowProblems } from '../../scripts/workflowCost.mjs';
+
+/**
+ * CI must not repeat work, run unbounded, or use a paid runner (docs/CI_PATH_SCOPING.md § Runner
+ * budget). The skips matter most: one that fires wrongly deploys code nothing tested, so most of
+ * these tests are cases that must NOT skip.
+ */
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const WORKFLOWS = path.join(ROOT, '.github/workflows');
+const CI = readFileSync(path.join(WORKFLOWS, 'ci.yml'), 'utf8');
+const NIGHTLY = readFileSync(path.join(WORKFLOWS, 'nightly-portfolio-audit.yml'), 'utf8');
+
+type Step = { name: string; if: string; run: string };
+type Routes = Record<string, unknown>;
+
+/** A fake GitHub API. An unexpected path throws, as a real 404 would. */
+const api = (routes: Routes) => async (url: string) => {
+  const hit = Object.entries(routes).find(([key]) => url.includes(key));
+  if (!hit) throw new Error(`unexpected request: ${url}`);
+  return hit[1];
+};
+
+/** One job's lines, from `  name:` to the next job. */
+function jobText(workflow: string, job: string): string {
+  const [, rest] = workflow.split(new RegExp(`^ {2}${job}:$`, 'm'));
+  if (rest === undefined) throw new Error(`no job ${job}`);
+  return rest.split(/^ {2}[\w-]+:$/m)[0];
+}
+
+describe('skipping tests on main: has a pull request passed on this exact code?', () => {
+  const artifact = {
+    expired: false,
+    workflow_run: { id: 7, repository_id: 1, head_repository_id: 1 },
+  };
+  const green = {
+    id: 7,
+    path: '.github/workflows/ci.yml',
+    event: 'pull_request',
+    status: 'completed',
+    conclusion: 'success',
+  };
+  const lookup = (artifacts: unknown[], run: unknown) =>
+    findGreenRun({
+      repo: 'o/r',
+      tree: 'abc',
+      get: api({ [`name=${testedTreeArtifact('abc')}&`]: { artifacts }, 'runs/7': run }),
+    });
+
+  it('yes, when the run behind the matching artifact ended green', async () => {
+    expect(await lookup([artifact], green)).toEqual(green);
+  });
+
+  it.each([
+    ['nothing tested this code', [], green],
+    ['the run failed', [artifact], { ...green, conclusion: 'failure' }],
+    ['the run was cancelled', [artifact], { ...green, conclusion: 'cancelled' }],
+    ['the run is still going', [artifact], { ...green, status: 'in_progress', conclusion: null }],
+    ['the run was not for a pull request', [artifact], { ...green, event: 'push' }],
+    ['another workflow used the name', [artifact], { ...green, path: '.github/workflows/x.yml' }],
+    ['the artifact expired', [{ ...artifact, expired: true }], green],
+    [
+      'the run came from a fork',
+      [{ ...artifact, workflow_run: { ...artifact.workflow_run, head_repository_id: 2 } }],
+      green,
+    ],
+  ])('no, when %s', async (_why, artifacts, run) => {
+    expect(await lookup(artifacts, run)).toBeNull();
+  });
+
+  it('answers tested=false when GitHub cannot be reached', () => {
+    const out = path.join(mkdtempSync(path.join(tmpdir(), 'ci-cost-')), 'output');
+    execFileSync('node', [path.join(ROOT, 'scripts/ciTestedTree.mjs')], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_REPOSITORY: 'o/r',
+        GITHUB_OUTPUT: out,
+        // Replaces fetch before the script loads, so the test needs no network and no waiting.
+        NODE_OPTIONS:
+          '--import=data:text/javascript,globalThis.fetch=async()=>({ok:false,status:403})',
+      },
+    });
+    expect(readFileSync(out, 'utf8')).toMatch(/^artifact=tested-tree-[0-9a-f]{40}\ntested=false\n$/);
+  });
+});
+
+describe('ci.yml skips steps, never jobs', () => {
+  it.each(['vitest', 'e2e-legs', 'e2e'])('%s always starts, so the deploy can follow it', (job) => {
+    // GitHub skips a job when any job above it was skipped. `always()` is the one safe condition.
+    const condition = jobText(CI, job).match(/^ {4}if: (.*)$/m)?.[1];
+    expect([undefined, 'always()']).toContain(condition);
+  });
+
+  it.each([
+    ['vitest', 'vitest_mode'],
+    ['e2e-legs', 'e2e_mode'],
+  ])('every step of %s that does work is off in skip mode', (job, mode) => {
+    const steps: Step[] = workflowJobSteps(CI, job);
+    expect(steps.length).toBeGreaterThan(4);
+    const on = steps.filter(
+      (s) =>
+        !new RegExp(`needs\\.scope\\.outputs\\.${mode} (!= 'skip'|== 'full'|== 'scoped')`).test(s.if) &&
+        !s.name.startsWith('Upload '),
+    );
+    expect(on.map((s) => s.name)).toEqual([]);
+  });
+
+  it('still runs the static checks and the build every time', () => {
+    for (const job of ['checks', 'build']) expect(jobText(CI, job)).not.toContain('needs.scope');
+  });
+
+  describe('the e2e scope step', () => {
+    const steps: Step[] = workflowJobSteps(CI, 'scope');
+    const script = steps.find((s) => s.name === 'Detect e2e smoke scope')?.run ?? '';
+
+    const modeFor = (changed: string[]) => {
+      const out = path.join(mkdtempSync(path.join(tmpdir(), 'ci-scope-')), 'output');
+      const stub = `git() { printf '%s\\n' "$FAKE_DIFF"; }\n`;
+      // `bash -e` is what GitHub runs when a step names no shell.
+      execFileSync('bash', ['-e', '-c', stub + script.replace(/\$\{\{.*?\}\}/g, 'x')], {
+        env: { ...process.env, GITHUB_OUTPUT: out, FAKE_DIFF: changed.join('\n') },
+      });
+      return readFileSync(out, 'utf8').trim();
+    };
+
+    it.each([
+      ['only Markdown', ['docs/a.md', 'src/shared/README.md'], 'mode=skip'],
+      ['Markdown and one app', ['docs/a.md', 'src/drums/App.tsx'], 'mode=scoped'],
+      ['Markdown and shared code', ['docs/a.md', 'src/shared/x.ts'], 'mode=full'],
+      ['a docs file that is data', ['docs/app-quality-tiers.json'], 'mode=full'],
+      ['a workflow', ['.github/workflows/ci.yml'], 'mode=full'],
+      ['an unreadable diff', [], 'mode=full'],
+    ])('%s', (_what, changed, mode) => {
+      expect(modeFor(changed)).toBe(mode);
+    });
+  });
+});
+
+describe('skipping the nightly: has this commit already passed in full?', () => {
+  const now = new Date('2026-12-18T08:15:00Z');
+  const run = {
+    id: 9,
+    head_sha: 'abc',
+    event: 'schedule',
+    conclusion: 'success',
+    created_at: '2026-12-17T08:15:00Z',
+  };
+  const passed = [{ conclusion: 'success' }, { conclusion: 'success' }];
+  const covering = (runs: unknown[], jobs: unknown[] = passed) =>
+    findCoveringAudit({
+      repo: 'o/r',
+      headSha: 'abc',
+      now,
+      get: api({ 'workflows/': { workflow_runs: runs }, 'runs/9/jobs': { jobs } }),
+    });
+
+  it('yes, after a full green run last night', async () => {
+    expect(await covering([run])).toEqual(run);
+  });
+
+  it.each([
+    ['there is no earlier run', [], passed],
+    ['it was red', [{ ...run, conclusion: 'failure' }], passed],
+    ['it was another commit', [{ ...run, head_sha: 'def' }], passed],
+    ['it was over a week ago', [{ ...run, created_at: '2026-12-11T08:00:00Z' }], passed],
+    // A skipped night ends green too. Counting it would skip every night after it.
+    ['that night was itself skipped', [run], [{ conclusion: 'success' }, { conclusion: 'skipped' }]],
+    ['its jobs are unknown', [run], []],
+  ])('no, when %s', async (_why, runs, jobs) => {
+    expect(await covering(runs, jobs)).toBeNull();
+  });
+
+  it('every audit job asks first, and a skipped night reports nothing', () => {
+    const names = [...NIGHTLY.split(/^jobs:$/m)[1].matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
+    const audits = names.filter((n) => n !== 'needed' && n !== 'notify');
+    expect(audits.length).toBeGreaterThan(3);
+    for (const job of audits) {
+      expect(jobText(NIGHTLY, job), job).toMatch(/^ {4}needs: needed$/m);
+      expect(jobText(NIGHTLY, job), job).toMatch(/^ {4}if: needs\.needed\.outputs\.run != 'false'$/m);
+      expect(jobText(NIGHTLY, 'notify').match(/^ {4}needs: \[(.*)\]$/m)?.[1].split(', ')).toContain(job);
+    }
+    expect(jobText(NIGHTLY, 'notify')).toMatch(/^ {4}if: .*needs\.needed\.outputs\.run != 'false'$/m);
+  });
+});
+
+describe('workflowProblems', () => {
+  const good = [
+    'name: x',
+    'on:',
+    '  pull_request:',
+    '  schedule:',
+    "    - cron: '17 * * * *'",
+    'concurrency:',
+    '  group: x',
+    '  cancel-in-progress: true',
+    'jobs:',
+    '  a:',
+    '    runs-on: ubuntu-latest # free',
+    '    timeout-minutes: 5',
+    '    steps:',
+    '      - name: Keep the report',
+    '        uses: actions/upload-artifact@v7',
+    '        with:',
+    '          retention-days: 7',
+    '      - run: echo done',
+  ].join('\n');
+
+  it('accepts a bounded workflow', () => {
+    expect(workflowProblems(good)).toEqual([]);
+  });
+
+  it.each([
+    ['a paid runner', 'ubuntu-latest # free', 'ubuntu-latest-16-cores', /runs-on is ubuntu-latest-16-cores/],
+    ['a runner picked at run time', 'ubuntu-latest # free', '${{ matrix.os }}', /runs-on is \$/],
+    ['a runner on several lines', 'runs-on: ubuntu-latest # free', 'runs-on:\n      group: big', /missing or not on one line/],
+    ['no timeout', '    timeout-minutes: 5\n', '', /needs timeout-minutes/],
+    ['a commented-out timeout', '    timeout-minutes: 5', '    # timeout-minutes: 5', /needs timeout-minutes/],
+    ['a step timeout only', '    timeout-minutes: 5\n    steps:', '    steps:\n      - timeout-minutes: 5', /needs timeout-minutes/],
+    ['a huge timeout', 'timeout-minutes: 5', 'timeout-minutes: 360', /timeout-minutes is 360/],
+    ['an artifact with no expiry', '          retention-days: 7\n', '', /needs retention-days/],
+    ['an artifact kept 90 days', 'retention-days: 7', 'retention-days: 90', /retention-days is 90/],
+    ['superseded PR runs left going', 'cancel-in-progress: true', 'cancel-in-progress: false', /concurrency/],
+    ['a cron every 5 minutes', '17 * * * *', '*/5 * * * *', /more than once an hour/],
+    ['a cron twice an hour', '17 * * * *', '0,30 * * * *', /more than once an hour/],
+    ['a job it cannot read', '  a:\n', '  a: { runs-on: big }\n', /cannot read/],
+  ])('rejects %s', (_what, from, to, message) => {
+    expect(good).toContain(from);
+    expect(workflowProblems(good.replace(from, to)).join('\n')).toMatch(message);
+  });
+
+  it('finds every job in the real workflows', () => {
+    const files = readdirSync(WORKFLOWS).filter((f) => f.endsWith('.yml'));
+    expect(files.length).toBeGreaterThan(8);
+    for (const f of files) {
+      const text = readFileSync(path.join(WORKFLOWS, f), 'utf8');
+      expect(workflowProblems(text), f).toEqual([]);
+      // Independent count: without its timeouts, a file must report one problem per job.
+      const jobs = text.split(/^jobs:$/m)[1].match(/^ {2}[\w-]+:$/gm) ?? [];
+      const bare = text.replace(/^ {4}timeout-minutes:.*\n/gm, '');
+      expect(workflowProblems(bare).length, f).toBe(jobs.length);
+    }
+  });
+});
+
+describe('runner minutes', () => {
+  const job = (seconds: number, conclusion = 'success') => ({
+    conclusion,
+    started_at: '2026-12-18T00:00:00Z',
+    completed_at: new Date(Date.UTC(2026, 11, 18) + seconds * 1000).toISOString(),
+  });
+
+  it('rounds each job up, as the billing page does, and ignores skipped ones', () => {
+    expect([1, 60, 61].map((s) => jobMinutes(job(s)))).toEqual([1, 1, 2]);
+    expect(jobMinutes(job(300, 'skipped'))).toBe(0);
+    expect(jobMinutes({ conclusion: null, started_at: '2026-12-18T00:00:00Z', completed_at: null })).toBe(0);
+  });
+
+  it('adds up by workflow, largest first, with Dependabot runs together', () => {
+    const rows = minutesByWorkflow([
+      { name: 'npm in / - Update #1', event: 'dynamic', jobs: [job(60)] },
+      { name: 'npm in / - Update #2', event: 'dynamic', jobs: [job(60)] },
+      { name: 'CI/CD', event: 'push', jobs: [job(90), job(600)] },
+    ]);
+    expect(rows).toEqual([
+      { workflow: 'CI/CD', runs: 1, minutes: 12 },
+      { workflow: 'Dependabot updates', runs: 2, minutes: 2 },
+    ]);
+    expect(formatReport({ rows, days: 7, budget: 10 })).toContain('**14 runner minutes in 7 days** (budget 10), $0.08');
+  });
+});

@@ -114,4 +114,5 @@ jobs:
         with:
           name: live-site-report
           if-no-files-found: ignore
+          retention-days: 14
           path: test-results/**
