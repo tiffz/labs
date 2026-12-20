@@ -12,7 +12,7 @@ describe('parseChartMetadataHeader', () => {
 
   it.each([
     ['Key: Cm', { key: 'Cm' }],
-    ['key: f#', { key: 'f#' }],
+    ['key: f#', { key: 'F#' }],
     ['Tempo: 120', { bpm: 120 }],
     ['{key: C}', { key: 'C' }],
     ['{tempo: 96}', { bpm: 96 }],

@@ -26,6 +26,18 @@ export interface ChartMetadataHeader {
   recognized: string[];
 }
 
+/**
+ * Store the key the way the key picker writes it: `Am`, not `Aminor` or `a minor`. `parseSongKey`
+ * reads an unspaced `Aminor` as C major.
+ */
+function parseKeyValue(raw: string): { field: 'key'; value: string } | null {
+  const match = /^([A-G])(#|b)?\s*(m|min|minor|maj|major)?$/i.exec(raw);
+  if (!match) return null;
+  const mode = match[3] ?? '';
+  const isMinor = mode !== 'M' && /^m(?:in(?:or)?)?$/i.test(mode);
+  return { field: 'key', value: `${match[1]!.toUpperCase()}${match[2]?.toLowerCase() ?? ''}${isMinor ? 'm' : ''}` };
+}
+
 /** `Key: C` / `{key: C}` / `Tempo: 84`. Returns null when the line is not metadata. */
 function parseMetadataLine(line: string): { field: string; value: string } | null {
   const trimmed = line.trim().replace(/^\{\s*/, '').replace(/\s*\}$/, '');
@@ -40,7 +52,7 @@ function parseMetadataLine(line: string): { field: string; value: string } | nul
 
   switch (field) {
     case 'key':
-      return /^[A-G](?:#|b)?\s*(?:m|min|minor|maj|major)?$/i.test(value) ? { field: 'key', value } : null;
+      return parseKeyValue(value);
     case 'bpm':
     case 'tempo':
       return /^\d{2,3}$/.test(value) ? { field: 'bpm', value } : null;

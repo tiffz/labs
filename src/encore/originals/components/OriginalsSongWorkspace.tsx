@@ -60,6 +60,8 @@ export type OriginalsSongWorkspaceProps = {
   onChartChange: (chordPro: string) => void;
   onSongChange: (patch: Partial<EncoreOriginalSong>) => void;
   onPersist: (next: EncoreOriginalSong) => void | Promise<void>;
+  /** Shown by the page: an import changes stage, which remounts this workspace. */
+  onChartPasteMessage: (message: string) => void;
 };
 
 export function OriginalsSongWorkspace({
@@ -72,6 +74,7 @@ export function OriginalsSongWorkspace({
   onChartChange,
   onSongChange,
   onPersist,
+  onChartPasteMessage,
 }: OriginalsSongWorkspaceProps): ReactElement {
   const theme = useTheme();
   const [storedStage, setStage] = useState<OriginalsWorkflowStage>(
@@ -79,7 +82,6 @@ export function OriginalsSongWorkspace({
   );
   // An instrumental has no "Write lyrics" stage; a song left there (or just switched) shows chords.
   const stage = applicableWorkflowStage(song, storedStage);
-  const [chartPasteSnack, setChartPasteSnack] = useState<string | null>(null);
   const [applySnack, setApplySnack] = useState<string | null>(null);
   const { undo: undoLast } = useLabsUndo();
   const { notation: chordNotation, setNotation: setChordNotation } = useOriginalsChordNotation(song.id);
@@ -214,14 +216,17 @@ export function OriginalsSongWorkspace({
     (raw: string) => {
       const result = chart.onImportPastedChart(raw);
       if (result.ok) {
+        // The import message says it read these, so save them with the chart.
+        const { key, bpm } = result.metadata ?? {};
+        if (key || bpm) onSongChange({ ...(key ? { key } : {}), ...(bpm ? { tempo: bpm } : {}) });
         onStageChange('chords');
       }
       if (result.notifyUser) {
-        setChartPasteSnack(result.message);
+        onChartPasteMessage(result.message);
       }
       return result;
     },
-    [chart, onStageChange],
+    [chart, onChartPasteMessage, onSongChange, onStageChange],
   );
 
   const onPastePlainTextChart = useCallback(
@@ -479,12 +484,6 @@ export function OriginalsSongWorkspace({
           />
         )}
       </Box>
-      <Snackbar
-        open={Boolean(chartPasteSnack)}
-        autoHideDuration={chartPasteSnack?.includes('left out') ? 7000 : 4500}
-        message={chartPasteSnack ?? ''}
-        onClose={() => setChartPasteSnack(null)}
-      />
       <Snackbar
         open={Boolean(applySnack)}
         autoHideDuration={6000}

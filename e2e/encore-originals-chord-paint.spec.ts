@@ -1,4 +1,5 @@
 import { test, expect } from './labsTest';
+import { RADIO_PLUTO_PASTE } from '../src/shared/music/chordPro/radioPlutoPaste.fixture';
 import { enterEncoreApp } from './helpers/enterEncoreApp';
 
 test.describe('Encore Originals chord paint', () => {
@@ -33,5 +34,27 @@ test.describe('Encore Originals chord paint', () => {
       has: page.locator('.encore-originals-chord-badge', { hasText: 'Bb' }),
     });
     await expect(badgesOnHere.first()).toBeVisible({ timeout: 5_000 });
+  });
+
+  test('a pasted chart keeps every chord, in order, and sets the song key', async ({ page }) => {
+    await page.getByRole('button', { name: 'Write lyrics' }).click();
+    await page.getByLabel('Lyrics chart').evaluate((el, text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', text);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    }, RADIO_PLUTO_PASTE);
+
+    await expect(page.getByText(/Read key Am from the header/)).toBeVisible();
+    await expect(page.locator('.encore-originals-chord-badge')).toHaveText([
+      'Am', 'G6', 'Fmaj7', 'Fm',
+      'Fmaj7', 'Esus4', 'E', 'Am', 'C/G', 'Fmaj7', 'Dm9', 'E', 'Am',
+      'Fmaj7', 'C/E', 'Esus4', 'E',
+    ]);
+
+    // The message names the key, so the song and its palette must use it.
+    await expect(page.getByRole('button', { name: 'Change key' })).toHaveText(/A min/);
+    await expect(page.getByRole('group', { name: 'Triads' }).getByRole('button')).toHaveText([
+      'Am', 'Dm', 'Em', 'E', 'C', 'F', 'G',
+    ]);
   });
 });

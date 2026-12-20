@@ -139,7 +139,7 @@ export function reconcileChordsAfterTextChange(
     }
   }
 
-  out.sort((a, b) => a.charIndex - b.charIndex || a.chordName.localeCompare(b.chordName));
+  out.sort((a, b) => a.charIndex - b.charIndex);
   return out;
 }
 
