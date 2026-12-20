@@ -90,13 +90,39 @@ jobs:
     timeout-minutes: 5
     outputs:
       beat_changed: ${{ steps.beat-changes.outputs.beat_changed }}
-      e2e_mode: ${{ steps.e2e-scope.outputs.mode }}
-      vitest_mode: ${{ steps.vitest-scope.outputs.mode }}
+      e2e_legs: ${{ steps.e2e-legs.outputs.legs }}
+      # `skip` = nothing to test: a pull request already passed on this exact code. Steps skip, not
+      # jobs: a skipped job anywhere above `deploy` would make GitHub skip the deploy too.
+      e2e_mode: ${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.e2e-scope.outputs.mode }}
+      vitest_mode: ${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.vitest-scope.outputs.mode }}
+    permissions:
+      contents: read
+      actions: read  # ciTestedTree.mjs looks up the pull request's run
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
       with:
         fetch-depth: 0  # Need history to detect file changes
+
+    - name: Did a pull request already pass on this exact code
+      id: tested
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: node scripts/ciTestedTree.mjs
+
+    # Uploaded before the tests finish. The lookup on main also requires this run to end green.
+    - name: Record which code this pull request tests
+      if: github.event_name == 'pull_request'
+      run: git rev-parse 'HEAD^{tree}' > tested-tree.txt
+
+    - name: Upload the tested-code record
+      if: github.event_name == 'pull_request'
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.tested.outputs.artifact }}
+        path: tested-tree.txt
+        overwrite: true  # re-run attempts upload the same name
+        retention-days: 14
 
     - name: Check for shared tempo analysis file changes
       id: beat-changes
@@ -116,6 +142,10 @@ jobs:
           echo "No shared tempo analysis file changes - will skip benchmarks"
         fi
 
+    - name: Pick the e2e legs
+      id: e2e-legs
+      run: node scripts/ciE2eLegs.mjs "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
+
     - name: Detect e2e smoke scope
       id: e2e-scope
       run: |
@@ -125,8 +155,12 @@ jobs:
           BASE_REF="${{ github.event.before }}"
         fi
         CHANGED="$(git diff --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
+        # No page loads a .md file, so a browser test cannot tell. Vitest still runs: guards read docs.
+        if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '\.md$'; then
+          echo "mode=skip" >> $GITHUB_OUTPUT
+          echo "Markdown only — no e2e"
         # src/types/ holds shared type defs — treat as cross-cutting, not an app.
-        if echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|e2e/|vite\.config|playwright\.config|package|\.github/workflows/)'; then
+        elif echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|e2e/|vite\.config|playwright\.config|package|\.github/workflows/)'; then
           echo "mode=full" >> $GITHUB_OUTPUT
           echo "Cross-cutting changes — full e2e smoke"
         elif [ -z "$CHANGED" ]; then
@@ -317,11 +351,13 @@ jobs:
       HUSKY: 0
     steps:
     - name: Checkout code
+      if: needs.scope.outputs.vitest_mode != 'skip'
       uses: actions/checkout@v7
       with:
         fetch-depth: 0  # Scoped Vitest diffs against merge base
 
     - name: Setup project (Node + cached deps)
+      if: needs.scope.outputs.vitest_mode != 'skip'
       uses: ./.github/actions/setup-project
 
     - name: Run tests (full)
@@ -348,6 +384,7 @@ jobs:
       with:
         name: audio-regression-report
         if-no-files-found: ignore
+        retention-days: 7
         path: |
           src/shared/beat/regression/reports/**
 
@@ -358,7 +395,8 @@ jobs:
   # and the smoke grew once it reached every spec. Parallel jobs cost runner minutes, not wall clock.
   #   full mode:   smoke-1 and smoke-2 each run half the smoke (--shard); visual runs the matrix.
   #   scoped mode: smoke-1 runs the scoped e2e, visual the scoped visual; smoke-2 has nothing to do.
-  #   either mode: on a PR, repeat runs each new or changed spec several times (scripts/e2eRepeat.mjs).
+  #   either mode: a PR that adds or changes a spec also starts repeat, which runs it several times
+  #   (scripts/e2eRepeat.mjs).
   # The shard steps stay literal (not --shard=${{ matrix... }}) so check:e2e-reach can read them and
   # fail if a shard goes missing.
   e2e-legs:
@@ -369,30 +407,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [smoke-1, smoke-2, visual, repeat]
+        leg: ${{ fromJSON(needs.scope.outputs.e2e_legs) }}
     env:
       NODE_ENV: test
       HUSKY: 0
     steps:
     - name: Checkout code
+      if: needs.scope.outputs.e2e_mode != 'skip'
       uses: actions/checkout@v7
       with:
         fetch-depth: 0  # Scoped e2e diffs against merge base
 
     - name: Setup project (Node + cached deps)
+      if: needs.scope.outputs.e2e_mode != 'skip'
       uses: ./.github/actions/setup-project
 
     - name: Resolve Playwright version
+      if: needs.scope.outputs.e2e_mode != 'skip'
       id: playwright-version
       run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
     - name: Cache Playwright browsers
+      if: needs.scope.outputs.e2e_mode != 'skip'
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
     - name: Install Playwright browsers
+      if: needs.scope.outputs.e2e_mode != 'skip'
       run: npx playwright install --with-deps chromium
 
     # Every spec in the Playwright `e2e` project, wherever it lives (e2e/, e2e/smoke/, src/<app>/e2e/),
@@ -416,7 +459,7 @@ jobs:
 
     # A test that passes only sometimes must fail on the PR that adds it, not on everyone else's.
     - name: Repeat new and changed browser tests
-      if: matrix.leg == 'repeat' && github.event_name == 'pull_request'
+      if: needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'repeat'
       run: node scripts/run-repeat-e2e.mjs "origin/${{ github.base_ref }}"
 
     # Audio regression hashes are already covered by Vitest
@@ -458,6 +501,7 @@ jobs:
       with:
         name: ${{ matrix.leg == 'visual' && 'visual-regression-artifacts' || format('e2e-artifacts-{0}', matrix.leg) }}
         if-no-files-found: ignore
+        retention-days: 7
         path: |
           playwright-report/**
           test-results/**
@@ -544,6 +588,7 @@ jobs:
     # so it is deliberately NOT here. Guarded by scripts/check-ci-gating.mjs.
     needs: [checks, vitest, e2e, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 40  # three 10-minute deploy attempts plus the waits between them
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     concurrency:
       group: pages-deploy-${{ github.ref }}

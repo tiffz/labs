@@ -1,6 +1,27 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../labsTest';
 import { clickStanzaLibraryCard } from '../helpers/stanzaLibrary';
 import { STANZA_E2E_SOAK_SONG_TITLE } from '../../src/stanza/e2e/stanzaE2eBootstrap';
+
+/** Wait until a song in the library has Beat 1 saved at `sec`. */
+async function expectSavedBeatOne(page: Page, sec: number) {
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const req = indexedDB.open('stanza-practice');
+        const db: IDBDatabase = await new Promise((r) => {
+          req.onsuccess = () => r(req.result);
+        });
+        const rows: { metronomeSongCalibration?: { anchorMediaTime?: number } }[] = await new Promise((r) => {
+          const g = db.transaction('songs').objectStore('songs').getAll();
+          g.onsuccess = () => r(g.result);
+        });
+        db.close();
+        return rows.map((x) => x.metronomeSongCalibration?.anchorMediaTime);
+      }),
+    )
+    .toContain(sec);
+}
 
 /**
  * Beat lane (StanzaBeatLane): the zoomed grid under the transport where Beat 1 is lined up by
@@ -34,25 +55,28 @@ test.describe('Stanza beat lane', () => {
 
     // One undo reverts one gesture. The undo entry is pushed when the save commits, so wait for
     // the stored value before pressing undo.
-    await expect
-      .poll(() =>
-        page.evaluate(async () => {
-          const req = indexedDB.open('stanza-practice');
-          const db: IDBDatabase = await new Promise((r) => {
-            req.onsuccess = () => r(req.result);
-          });
-          const rows: { metronomeSongCalibration?: { anchorMediaTime?: number } }[] = await new Promise((r) => {
-            const g = db.transaction('songs').objectStore('songs').getAll();
-            g.onsuccess = () => r(g.result);
-          });
-          db.close();
-          return rows.map((x) => x.metronomeSongCalibration?.anchorMediaTime);
-        }),
-      )
-      .toContain(0.51);
+    await expectSavedBeatOne(page, 0.51);
     // No pause after it: an undo right after a save once left the lane on the undone value while
     // the database held the right one (see `stanzaDbLiveQueryConsistency.test.ts`).
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    await expect(lane).toHaveAttribute('aria-valuenow', '10');
+
+    // Two nudges with no wait between them are still two undo steps.
+    await lane.evaluate(async (el) => {
+      for (const shiftKey of [false, true]) {
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey, bubbles: true, cancelable: true }),
+        );
+        // Real key presses are separate tasks; this is the shortest gap between two.
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    });
+    await expect(lane).toHaveAttribute('aria-valuenow', '520');
+    await expectSavedBeatOne(page, 0.52);
+    const undoKey = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
+    await page.keyboard.press(undoKey);
+    await expect(lane).toHaveAttribute('aria-valuenow', '20');
+    await page.keyboard.press(undoKey);
     await expect(lane).toHaveAttribute('aria-valuenow', '10');
 
     // Drag right by a tenth of the lane: the lane spans 16 beats (8 s), so +800 ms.

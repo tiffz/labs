@@ -17,11 +17,14 @@ name: e2e prod build (advisory)
 # cancels a superseded main run, which keeps an older run from deploying over a newer one, and
 # that cancelled this lane before it could report: two of five main runs on 2026-12-13.
 
+# Skips a change that only touches Markdown: the build would be identical.
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ '**.md' ]
   pull_request:
     branches: [ main ]
+    paths-ignore: [ '**.md' ]
 
 concurrency:
   group: e2e-prod-build-${{ github.ref }}
@@ -126,6 +129,7 @@ jobs:
       with:
         name: e2e-prod-build-artifacts
         if-no-files-found: ignore
+        retention-days: 7
         path: |
           playwright-report/**
           test-results/**

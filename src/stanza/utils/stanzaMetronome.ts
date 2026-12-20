@@ -48,13 +48,16 @@ export function calibrationEffectiveAnchorMediaTime(
 export function inheritedFirstBeatOffsetSecFromSongCalibration(
   segmentStart: number,
   songCal: StanzaSegmentMetronomeCalibration,
+  beatsPerBar = 4,
 ): number {
   const anchor0 = calibrationEffectiveAnchorMediaTime(0, songCal);
-  const period = 60 / songCal.bpm;
+  // A BAR, not a beat. Stepping by one beat made a section that starts mid-bar call its first beat
+  // "Beat 1": the accent moved, and a Beat 1 edit there wrote a shifted downbeat back to the song.
+  const bar = (60 / songCal.bpm) * Math.max(1, beatsPerBar);
   const rel = segmentStart - anchor0;
-  const k = Math.ceil(rel / period - 1e-9);
-  const firstBeatAtOrAfter = anchor0 + k * period;
-  return firstBeatAtOrAfter - segmentStart;
+  const k = Math.ceil(rel / bar - 1e-9);
+  const firstDownbeatAtOrAfter = anchor0 + k * bar;
+  return firstDownbeatAtOrAfter - segmentStart;
 }
 
 /**

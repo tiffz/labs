@@ -104,7 +104,6 @@ import {
   markerTimesEqual,
 } from '../utils/stanzaMarkerSpacing';
 import { recordDeletedMarkerIds } from '../utils/stanzaMarkerTombstones';
-import { useStanzaLiveBeatTime } from '../hooks/useStanzaLiveBeatTime';
 import type { StanzaMarkersChangeContext } from './StanzaTimeline';
 import { useStanzaLocalDecodedDuration } from '../hooks/useStanzaLocalDecodedDuration';
 import { useStanzaLocalPlaybackObjectUrls } from '../hooks/useStanzaLocalPlaybackObjectUrls';
@@ -132,7 +131,10 @@ import {
   resolveStanzaMetronomeGridSync,
   STANZA_SONG_METRONOME_LIVE_ID,
 } from '../utils/stanzaMetronomeResolution';
-import { buildStanzaSegmentCalibration } from '../utils/stanzaMetronome';
+import {
+  buildStanzaSegmentCalibration,
+  calibrationEffectiveAnchorMediaTime,
+} from '../utils/stanzaMetronome';
 import {
   resolveStanzaDrumInheritanceMode,
   stanzaDrumPatternsDiffer,
@@ -172,6 +174,8 @@ import StanzaTimeline from './StanzaTimeline';
 import StanzaMetronomeStrip from './StanzaMetronomeStrip';
 import StanzaSectionMetronomeRail from './StanzaSectionMetronomeRail';
 import StanzaBeatLane from './StanzaBeatLane';
+import { stanzaTransportHotkeyFor } from '../utils/stanzaTransportHotkeys';
+import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 import { stanzaSongRestoredByUndo } from '../utils/stanzaSongUndoRestore';
 import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
@@ -184,7 +188,7 @@ import {
 import { useMetronomePreferences } from '../../shared/audio/platform/metronome';
 import { useStanzaMetronomePersistence } from '../hooks/useStanzaMetronomePersistence';
 import { createMediaTimelineDrumScheduler } from '../../shared/audio/platform/hooks/useMediaTimelineDrumScheduler';
-import DrumAccompaniment from '../../shared/components/music/DrumAccompaniment';
+import StanzaLiveDrums from './stanzaWorkspace/StanzaLiveDrums';
 import { useLabsConfirm } from '../../shared/components/useLabsConfirm';
 import type { MusicKey } from '../../shared/music/musicInputConstants';
 import {
@@ -1315,48 +1319,48 @@ export default function StanzaWorkspace() {
         markerUndoBaseline?: StanzaMarker[];
       }
     ) => {
-      const row = await stanzaDb.songs.get(patch.id);
-      if (!row) return;
       const recordUndo = opts?.recordUndo !== false && !isReplayingRef.current;
       const touchUpdatedAt = opts?.touchUpdatedAt !== false;
-      const prevSnap = recordUndo ? structuredClone(row) : null;
-      const nextMarkers =
-        patch.markers != null
-          ? // Media duration only. Trimming against the marker-derived layout duration deleted
-            // the newest section on save (see `stanzaMediaDurationForMarkerTrim`).
-            sanitizeStanzaMarkers(
-              ensureMarkerIds(patch.markers),
-              markerTrimDurationRef.current
-            )
-          : row.markers;
       const now = Date.now();
-      const next: StanzaSong = {
-        ...row,
-        ...patch,
-        markers: nextMarkers,
-        // Record section deletions HERE, at the one write every delete path funnels through
-        // (per-marker delete, join-sections, the Delete key). Recording at each call site would
-        // let a future delete path silently regress sync back to the count heuristic.
-        deletedMarkerIds:
+      // One transaction, so a second quick edit starts from the first one's result.
+      const saved = await updateStanzaSongRow(patch.id, (row) => {
+        const nextMarkers =
           patch.markers != null
-            ? recordDeletedMarkerIds({
-                previousMarkers: row.markers,
-                nextMarkers,
-                existing: row.deletedMarkerIds,
-                now,
-              })
-            : row.deletedMarkerIds,
-        updatedAt: touchUpdatedAt ? now : row.updatedAt,
-      };
+            ? // Media duration only. Trimming against the marker-derived layout duration deleted
+              // the newest section on save (see `stanzaMediaDurationForMarkerTrim`).
+              sanitizeStanzaMarkers(
+                ensureMarkerIds(patch.markers),
+                markerTrimDurationRef.current
+              )
+            : row.markers;
+        return {
+          ...row,
+          ...patch,
+          markers: nextMarkers,
+          // Record section deletions HERE, at the one write every delete path funnels through
+          // (per-marker delete, join-sections, the Delete key). Recording at each call site would
+          // let a future delete path silently regress sync back to the count heuristic.
+          deletedMarkerIds:
+            patch.markers != null
+              ? recordDeletedMarkerIds({
+                  previousMarkers: row.markers,
+                  nextMarkers,
+                  existing: row.deletedMarkerIds,
+                  now,
+                })
+              : row.deletedMarkerIds,
+          updatedAt: touchUpdatedAt ? now : row.updatedAt,
+        };
+      });
+      if (!recordUndo || !saved) return;
+      const prevSnap = structuredClone(saved.prev);
+      const { next } = saved;
+      const nextMarkers = next.markers;
       const markersOnlyPatch =
         patch.markers != null &&
         (Object.keys(patch) as (keyof typeof patch)[]).every(
           (k) => k === 'id' || k === 'markers'
         );
-
-      await stanzaDb.songs.put(next);
-
-      if (!recordUndo || !prevSnap) return;
 
       if (markersOnlyPatch) {
         const prevMarkers = structuredClone(
@@ -2252,21 +2256,6 @@ export default function StanzaWorkspace() {
     [persistSong, playback.duration, selected]
   );
 
-  useEffect(() => {
-    if (!selected) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyM') return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.repeat) return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest('input, textarea, [contenteditable=true], button')) return;
-      e.preventDefault();
-      void addMarkerAtCurrentTime();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [addMarkerAtCurrentTime, selected]);
-
   const handleSelectSegments = useCallback(
     (i: number, event: React.MouseEvent) => {
       const seg = segments[i];
@@ -2846,7 +2835,8 @@ export default function StanzaWorkspace() {
     ),
     bpm: metronomeSyncSource.bpm,
     anchorMediaTime: metronomeSyncSource.anchor,
-    getMediaTime: getTime,
+    // Not `getTime`: that is a stored playhead until `isPlaying` renders, and the cue ticks before.
+    getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: playback.isPlaying,
@@ -2884,28 +2874,6 @@ export default function StanzaWorkspace() {
       : STANZA_DRUMS_DEFAULT_BPM;
   const drumsAnchorMediaTime = drumsHasGrid
     ? (timingGridSource.anchor as number)
-    : 0;
-  /**
-   * Read from the live transport clock — the SAME `getTime` the drum scheduler uses — not from
-   * `playback.currentTime`, which the media element only refreshes on `timeupdate` (~4 Hz). Two
-   * clocks for one playhead put the highlight up to half a beat behind the sound at 120 BPM.
-   */
-  const drumsCurrentBeatTime = useStanzaLiveBeatTime({
-    isPlaying: playback.isPlaying,
-    getTime,
-    anchorMediaTime: drumsAnchorMediaTime,
-    bpm: drumsBpm,
-    fallbackTime: playback.currentTime,
-  });
-  const drumsBeatPeriod = 60 / drumsBpm;
-  const drumsAbsoluteBeat = drumsHasGrid
-    ? Math.floor(drumsCurrentBeatTime / drumsBeatPeriod)
-    : 0;
-  /** Beat index within the measure (0-based) for mini-notation metronome dots. */
-  const drumsCurrentBeat = drumsHasGrid
-    ? ((drumsAbsoluteBeat % STANZA_DRUMS_DEFAULT_TIME_SIGNATURE.numerator) +
-        STANZA_DRUMS_DEFAULT_TIME_SIGNATURE.numerator) %
-      STANZA_DRUMS_DEFAULT_TIME_SIGNATURE.numerator
     : 0;
   const drumsPlaybackPattern = useMemo(() => {
     if (!selected) return STANZA_DRUMS_DEFAULT_PATTERN;
@@ -2959,14 +2927,14 @@ export default function StanzaWorkspace() {
     bpm: drumsBpm,
     timeSignature: STANZA_DRUMS_DEFAULT_TIME_SIGNATURE,
     anchorMediaTime: drumsAnchorMediaTime,
-    getMediaTime: getTime,
+    getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: drumsActuallyPlaying,
   });
   drumSchedulerOptsRef.current.bpm = drumsBpm;
   drumSchedulerOptsRef.current.anchorMediaTime = drumsAnchorMediaTime;
-  drumSchedulerOptsRef.current.getMediaTime = getTime;
+  drumSchedulerOptsRef.current.getMediaTime = readLiveTransportTime;
   drumSchedulerOptsRef.current.getPlaybackRate = readLivePlaybackRate;
   drumSchedulerOptsRef.current.isPlaying = drumsActuallyPlaying;
 
@@ -2977,9 +2945,12 @@ export default function StanzaWorkspace() {
 
   // Start/stop the driver when playback state changes, without recreating the scheduler.
   useEffect(() => {
+    // Rendered: `drumsActuallyPlaying` decides from here, not the cue.
+    if (playback.isPlaying) stanzaDrumScheduler.uncue();
     stanzaDrumScheduler.syncPlayback();
   }, [
     stanzaDrumScheduler,
+    playback.isPlaying,
     drumsActuallyPlaying,
     drumsBpm,
     drumsAnchorMediaTime,
@@ -2992,6 +2963,28 @@ export default function StanzaWorkspace() {
   useEffect(() => {
     if (selected?.drumsEnabled) void stanzaDrumScheduler.whenReady();
   }, [selected?.drumsEnabled, stanzaDrumScheduler]);
+
+  /** Start both layers at the media `play` event, ahead of the render that says it is playing. */
+  const cueAccompaniment = useCallback(() => {
+    if (playingRef.current) return;
+    stanzaMetronomeReadiness.cue();
+    if (
+      selected?.drumsEnabled &&
+      !drumsUserMuted &&
+      !stanzaTapMetronomeTapActive
+    )
+      stanzaDrumScheduler.cue();
+  }, [
+    selected?.drumsEnabled,
+    drumsUserMuted,
+    stanzaTapMetronomeTapActive,
+    stanzaDrumScheduler,
+    stanzaMetronomeReadiness,
+  ]);
+  const uncueAccompaniment = useCallback(() => {
+    stanzaMetronomeReadiness.uncue();
+    stanzaDrumScheduler.uncue();
+  }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
 
   /**
    * Play once the click and drum samples are decoded, waiting at most
@@ -3044,6 +3037,61 @@ export default function StanzaWorkspace() {
     playUnified,
     playUnifiedRef,
   ]);
+
+  // Space / K play-pause and M split — see `stanzaTransportHotkeyFor` for who keeps their keys.
+  const transportHotkeyHandlersRef = useRef({
+    play: playWhenAccompanimentReady,
+    pause: pauseUnified,
+    split: addMarkerAtCurrentTime,
+  });
+  useEffect(() => {
+    transportHotkeyHandlersRef.current = {
+      play: playWhenAccompanimentReady,
+      pause: pauseUnified,
+      split: addMarkerAtCurrentTime,
+    };
+  }, [addMarkerAtCurrentTime, pauseUnified, playWhenAccompanimentReady]);
+  const hasSelectedSong = selected != null;
+  useEffect(() => {
+    if (!hasSelectedSong) return;
+    let swallowSpaceKeyUp = false;
+    // How focus last moved. `:focus-visible` cannot say: Chromium turns it on for a clicked button
+    // the moment any key is pressed, so a clicked Play read as tabbed-to and kept Space.
+    let focusMovedByPointer = false;
+    const onPointerDown = () => {
+      focusMovedByPointer = true;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Tab') focusMovedByPointer = false;
+      const action = stanzaTransportHotkeyFor(e, { focusMovedByPointer });
+      if (!action) return;
+      e.preventDefault();
+      if (action === 'toggle-play') {
+        // A clicked button would otherwise also fire on Space's keyup.
+        swallowSpaceKeyUp = e.code === 'Space';
+        if (e.repeat) return;
+        const h = transportHotkeyHandlersRef.current;
+        if (playingRef.current) h.pause();
+        else h.play();
+        return;
+      }
+      if (e.repeat) return;
+      void transportHotkeyHandlersRef.current.split();
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || !swallowSpaceKeyUp) return;
+      swallowSpaceKeyUp = false;
+      e.preventDefault();
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+    };
+  }, [hasSelectedSong]);
 
   const analysisAudioContextRef = useRef<AudioContext | null>(null);
   const getAnalysisAudioContext = useCallback((): AudioContext | null => {
@@ -3359,11 +3407,13 @@ export default function StanzaWorkspace() {
                       onRequestPlay={playWhenAccompanimentReady}
                       onRequestPause={pauseUnified}
                       onMainPlay={() => {
+                        cueAccompaniment();
                         snapStemsToMainAndPlay();
                         scheduleAlignStemAudiosToMain();
                         syncTransposeMirrorFromMain();
                       }}
                       onMainPause={() => {
+                        uncueAccompaniment();
                         transposeMirrorRef.current?.stop();
                         transposeStemBusRef.current?.stop();
                         pauseStemAudios();
@@ -3394,6 +3444,7 @@ export default function StanzaWorkspace() {
                   </Alert>
                 ) : null}
                 <StanzaTimeline
+                  calibratedBpm={timingGridSource.bpm}
                   beatLane={
                     beatLaneTarget ? (
                       <StanzaBeatLane
@@ -3649,15 +3700,18 @@ export default function StanzaWorkspace() {
                             </Box>
                             {selected.drumsEnabled ? (
                               <Box className="stanza-drums-panel">
-                                <DrumAccompaniment
+                                <StanzaLiveDrums
                                   {...STANZA_DRUM_PANEL_UX}
                                   bpm={drumsBpm}
                                   timeSignature={
                                     STANZA_DRUMS_DEFAULT_TIME_SIGNATURE
                                   }
                                   isPlaying={drumsActuallyPlaying}
-                                  currentBeatTime={drumsCurrentBeatTime}
-                                  currentBeat={drumsCurrentBeat}
+                                  transportPlaying={playback.isPlaying}
+                                  getTime={getTime}
+                                  anchorMediaTime={drumsAnchorMediaTime}
+                                  hasGrid={drumsHasGrid}
+                                  pausedTime={playback.currentTime}
                                   metronomeEnabled={Boolean(
                                     selected.metronomeEnabled
                                   )}
@@ -3919,6 +3973,14 @@ export default function StanzaWorkspace() {
                 bpm={
                   selected.metronomeSongCalibration?.bpm ??
                   selected.analysisCache?.beat.bpm
+                }
+                beatOneSec={
+                  selected.metronomeSongCalibration
+                    ? calibrationEffectiveAnchorMediaTime(
+                        0,
+                        selected.metronomeSongCalibration
+                      )
+                    : undefined
                 }
                 existingMarkerCount={selected.markers?.length ?? 0}
                 onApplyMarkers={applySuggestedSectionMarkers}

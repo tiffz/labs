@@ -31,7 +31,10 @@ cost and no value.
 | **Scheduled** | Slow · unique · not per-change. Needs a notification path and a wall-clock cap.                            |
 | **Deleted**   | Never caught anything, class is reversible, something else overlaps. Or <50% accurate with no repair plan. |
 
-¹ Parallel jobs are free — a 3-minute check beside a 9-minute one costs no wall clock.
+¹ Parallel jobs cost no wall clock: a 3-minute check beside a 9-minute one is free to wait for. They
+do count toward the weekly runner budget
+([`docs/CI_PATH_SCOPING.md`](../../docs/CI_PATH_SCOPING.md) § Runner budget). `check:workflows`
+rejects paid runners, jobs without a timeout, and artifacts without an expiry.
 
 4. **If advisory or scheduled, wire the notification in the same PR.**
 

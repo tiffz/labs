@@ -30,6 +30,7 @@ import {
   beatOffsetFromTapsExtrapolated,
   estimateBpmFromTapTimes,
   resolveTapPlaybackStartSec,
+  roundStanzaBpm,
 } from '../utils/stanzaMetronome';
 
 type TapPhase = 'ready' | 'countdown' | 'tapping' | 'preview';
@@ -310,6 +311,7 @@ function TapTempoPreviewPanel({
           <BpmInput
             value={previewBpm}
             onChange={onPreviewBpmChange}
+            fractionDigits={2}
             appearance="stanza"
             className="stanza-bpm-rail-input stanza-bpm-modal-input"
             dropdownClassName="stanza-bpm-dropdown"
@@ -465,7 +467,8 @@ export default function StanzaTapTempoDialog({
         return;
       }
       const offSec = roundBeatOffsetForUi(result.firstBeatOffsetSec);
-      const bpm = Math.round(result.bpm);
+      // Hundredths, like Analyze: a whole-number tempo drifts about a beat over a 4-minute song.
+      const bpm = roundStanzaBpm(result.bpm);
       setPreviewBpm(bpm);
       setPreviewOffsetSec(offSec);
       setPreviewOffsetInput(beatOffsetSecToMsDisplay(offSec));
@@ -606,17 +609,23 @@ export default function StanzaTapTempoDialog({
     [],
   );
 
+  // Keyed on the values, not on the callback: a parent that passes a fresh function each render
+  // (it did) turned this into a render loop — "Maximum update depth exceeded" every second or so.
+  const onLivePreviewRef = useRef(onLivePreview);
+  useEffect(() => {
+    onLivePreviewRef.current = onLivePreview;
+  }, [onLivePreview]);
   useEffect(() => {
     if (!open || previewBpm == null || previewOffsetSec == null || phase !== 'preview') return;
-    onLivePreview(previewBpm, previewOffsetSec);
-  }, [open, onLivePreview, phase, previewBpm, previewOffsetSec]);
+    onLivePreviewRef.current(previewBpm, previewOffsetSec);
+  }, [open, phase, previewBpm, previewOffsetSec]);
 
   const liveEstimate = taps.length >= 2 ? estimateBpmFromTapTimes(taps) : null;
   const canFinishEarly = taps.length >= STANZA_METRONOME_TAP_MIN_COUNT;
   const tapProgress = Math.min(taps.length / STANZA_METRONOME_TAP_COUNT, 1);
 
   const handlePreviewBpmChange = (next: number) => {
-    const bpm = Math.round(next);
+    const bpm = roundStanzaBpm(next);
     setPreviewBpm(bpm);
     if (previewOffsetSec != null) onLivePreview(bpm, previewOffsetSec);
   };

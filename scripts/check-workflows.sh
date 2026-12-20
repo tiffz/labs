@@ -55,4 +55,7 @@ fi
 # green while a deploy-gating job is red and the deploy silently skips — see #120/#121).
 node scripts/check-ci-gating.mjs
 
+# Free runners only, every job capped, artifacts expire, superseded PR runs cancel.
+node scripts/workflowCost.mjs
+
 echo "check:workflows: ok (single Pages deploy path, scoped e2e base-ref parity)"

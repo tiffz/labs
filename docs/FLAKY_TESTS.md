@@ -157,7 +157,8 @@ test('beat 1 lands', { tag: '@flaky', annotation: { type: 'quarantine', descript
 ```
 
 PRs and pushes skip it. The nightly runs it and keeps one GitHub issue that names each test and its
-7-day deadline. `check:e2e-reach` rejects a tag with no dated reason. To bring the test back, fix the
+7-day deadline. The nightly skips a commit that already passed, so on a quiet `main` the issue can
+be up to a week behind. `check:e2e-reach` rejects a tag with no dated reason. To bring the test back, fix the
 cause and delete the tag and annotation. That changes the spec, so CI repeats it on that PR. Do not
 move the date. Visual specs have no quarantine; judge the diff (skill `labs-visual-judge`).
 

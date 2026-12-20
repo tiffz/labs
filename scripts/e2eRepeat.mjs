@@ -5,18 +5,31 @@
  * 21 and blocked other PRs. A test that fails that often passes ten runs in a row less than 1% of the
  * time, so repeating a new or changed spec catches it on the PR that adds it.
  *
- * Pure part; the runner is run-repeat-e2e.mjs. Guard: src/shared/e2eRepeat.test.ts.
+ * The runner is run-repeat-e2e.mjs; ciE2eLegs.mjs decides whether CI starts the leg at all. Guard:
+ * src/shared/e2eRepeat.test.ts.
  */
+import { execFileSync } from 'node:child_process';
 
 export const REPEATS = 10;
 /** Below this a repeat says little: a test that fails 1 run in 4 passes twice more often than not. */
 export const MIN_REPEATS = 3;
-/** About 6 minutes at CI's 2.3 s a test, inside the smoke legs it runs beside. Covers every spec file today. */
+/** About 7 minutes at CI's 2.9 s a run, inside the smoke legs it runs beside. Covers every spec file today. */
 export const MAX_TEST_RUNS = 150;
 
 /** Specs in the Playwright `e2e` project. A screenshot either matches or not, so visual specs stay out. */
 export function repeatableSpecs(files) {
   return files.filter((f) => /^(e2e|src\/[^/]+\/e2e)\/.*\.spec\.ts$/.test(f) && !f.endsWith('.visual.spec.ts'));
+}
+
+/** Repeatable specs added or changed since `baseRef`. Throws when git cannot tell, which is not "none". */
+export function changedSpecs(baseRef) {
+  const diff = execFileSync('git', ['diff', '--name-only', '--diff-filter=d', `${baseRef}...HEAD`], { encoding: 'utf8' });
+  return repeatableSpecs(diff.split('\n').filter(Boolean));
+}
+
+/** The e2e legs CI starts. `repeat` costs a runner, so it starts only when it has a spec to run. */
+export function e2eLegs(specsToRepeat) {
+  return ['smoke-1', 'smoke-2', 'visual', ...(specsToRepeat.length > 0 ? ['repeat'] : [])];
 }
 
 /** How often to run each of `testCount` tests, or 0 when there are too many to repeat usefully. */

@@ -82,8 +82,8 @@ proof.
 passes only sometimes, caught on the PR that adds or changes it. Nothing else covers it, because every
 other lane runs a spec once. **Why it blocks:** an advisory result would let the test merge, and then
 it blocks everyone. **Falsified:** a spec holding only `expect(Math.random()).toBeGreaterThan(9 / 24)`
-failed 3 of its 10 repeats, and the command exited 1 (run locally, 2026-12-18). **Cost:** at most 150
-test runs, about 6 minutes at CI's 2.3 s a test; replace this estimate with CI's own time. **Review**
+failed 3 of its 10 repeats, and the command exited 1 (run locally, 2026-12-18). **Cost:** 94 s for 2
+tests on its first CI run, and at most about 8 minutes. It starts only when a PR changes a spec. **Review**
 after 10 failures, or if it becomes the slowest leg.
 
 ## Production monitors
@@ -124,6 +124,11 @@ only output is the issue they file.
 
 _(Record pruned tests, removed duplicate patterns, retired flaky quarantines each quarter.)_
 
+- **Re-testing unchanged code** (2026-12-18). A push to `main` skips Vitest and e2e when a pull
+  request run passed on identical files, and the nightly skips a commit it already passed in full, for
+  up to a week. No check was removed. **Class now seen less often:** a flaky test, which these repeat
+  runs sometimes caught by luck. Pull requests and every nightly on new code still catch it. Details:
+  [`CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md) § Runner budget.
 - Encore app-local Snackbar toasts for blocking-adjacent flows → `LabsFeedbackToast`
 - StrictMode opt-out list (all apps migrated)
 - **`check:tsc-ratchet` + `scripts/tsc-error-baseline.json`** (2026-08-21). Burned down from 172

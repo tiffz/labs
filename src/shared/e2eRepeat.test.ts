@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
-import { MAX_TEST_RUNS, repeatableSpecs, repeatsFor } from '../../scripts/e2eRepeat.mjs';
+import { MAX_TEST_RUNS, changedSpecs, e2eLegs, repeatableSpecs, repeatsFor } from '../../scripts/e2eRepeat.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { workflowJobSteps } from '../../scripts/e2eReach.mjs';
 
@@ -28,11 +28,26 @@ describe('repeating new and changed browser tests', () => {
     for (let n = 1; n <= 400; n += 1) expect(n * repeatsFor(n)).toBeLessThanOrEqual(MAX_TEST_RUNS);
   });
 
-  it('runs on every PR, in the job the required e2e check waits for', () => {
+  it('starts a runner only when there is a spec to repeat', () => {
+    expect(e2eLegs([])).toEqual(['smoke-1', 'smoke-2', 'visual']);
+    expect(e2eLegs(['e2e/smoke/a.spec.ts'])).toEqual(['smoke-1', 'smoke-2', 'visual', 'repeat']);
+  });
+
+  it('does not read a failed diff as "no specs changed"', () => {
+    expect(() => changedSpecs('no-such-ref')).toThrow();
+  });
+
+  it('runs in the job the required e2e check waits for', () => {
     const ci = readFileSync(path.resolve(__dirname, '../../.github/workflows/ci.yml'), 'utf8');
-    const step = workflowJobSteps(ci, 'e2e-legs').find((s: { run: string }) => s.run.includes('run-repeat-e2e.mjs'));
-    expect(step.if).toBe("matrix.leg == 'repeat' && github.event_name == 'pull_request'");
-    // A leg missing from the matrix never starts, and its step would be skipped in silence.
-    expect(ci.match(/leg: \[(.*)\]/)?.[1].split(', ')).toContain('repeat');
+    const step = (job: string, script: string) =>
+      workflowJobSteps(ci, job).find((s: { run: string }) => s.run.includes(script));
+    expect(step('e2e-legs', 'run-repeat-e2e.mjs').if).toBe(
+      "needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'repeat'"
+    );
+    // The matrix, the job output and the step id must join up, or the leg never starts.
+    expect(ci).toContain('leg: ${{ fromJSON(needs.scope.outputs.e2e_legs) }}');
+    expect(ci).toContain('e2e_legs: ${{ steps.e2e-legs.outputs.legs }}');
+    expect(ci).toMatch(/id: e2e-legs\n +run: node scripts\/ciE2eLegs\.mjs/);
+    expect(step('scope', 'ciE2eLegs.mjs').run).toContain("github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)");
   });
 });

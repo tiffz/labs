@@ -14,8 +14,35 @@ on:
   workflow_dispatch:
 
 jobs:
+  # An unchanged commit gives the same answer, so a night with nothing new does not repeat the audit.
+  # At least one full run a week. A red night never counts as covered (scripts/nightlyNeeded.mjs).
+  needed:
+    name: Is there anything new to audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: scripts
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/nightlyNeeded.mjs
+
   vitest-cold:
     name: Vitest (cold cache + coverage)
+    needs: needed
+    if: needs.needed.outputs.run != 'false'
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     env:
       CI: true
@@ -54,11 +81,15 @@ jobs:
         with:
           name: coverage-report
           if-no-files-found: ignore
+          retention-days: 14
           path: |
             coverage/**
 
   playwright-cold:
     name: Playwright (smoke + visual)
+    needs: needed
+    if: needs.needed.outputs.run != 'false'
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -133,12 +164,16 @@ jobs:
         with:
           name: playwright-nightly-report
           if-no-files-found: ignore
+          retention-days: 14
           path: |
             playwright-report/**
             test-results/**
 
   lighthouse-portfolio:
     name: Lighthouse (production, per-app floors)
+    needs: needed
+    if: needs.needed.outputs.run != 'false'
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     env:
       CI: true
@@ -179,11 +214,15 @@ jobs:
           # is the fix; `warn` stays so an empty glob is never silent again.
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 14
           path: |
             .cache/lighthouse-*.json
 
   duplication-ratchet:
     name: jscpd clone-count ratchet (advisory)
+    needs: needed
+    if: needs.needed.outputs.run != 'false'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     env:
       CI: true
@@ -207,6 +246,9 @@ jobs:
 
   complexity-ratchet:
     name: complexity / function-length ratchet (advisory)
+    needs: needed
+    if: needs.needed.outputs.run != 'false'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     env:
       CI: true
@@ -241,8 +283,10 @@ jobs:
   notify:
     name: Report nightly result
     runs-on: ubuntu-latest
-    needs: [vitest-cold, playwright-cold, lighthouse-portfolio, duplication-ratchet, complexity-ratchet]
-    if: always() && github.event_name == 'schedule'
+    timeout-minutes: 5
+    needs: [needed, vitest-cold, playwright-cold, lighthouse-portfolio, duplication-ratchet, complexity-ratchet]
+    # A skipped night has no result, so it must not report one ("green again").
+    if: always() && github.event_name == 'schedule' && needs.needed.outputs.run != 'false'
     permissions:
       issues: write
     steps:
@@ -250,6 +294,7 @@ jobs:
         uses: actions/github-script@v9
         env:
           RESULTS: |
+            Is there anything new to audit: ${{ needs.needed.result }}
             Vitest (cold cache + coverage): ${{ needs.vitest-cold.result }}
             Playwright (smoke + soak + visual): ${{ needs.playwright-cold.result }}
             Lighthouse (production floors): ${{ needs.lighthouse-portfolio.result }}

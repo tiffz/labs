@@ -1,4 +1,9 @@
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import {
+  startTransition,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react';
 import {
   readBestKnownMediaDurationSec,
   resolveStickyTransportDurationSec,
@@ -23,9 +28,9 @@ type StanzaLocalMainMediaProps = {
   setPlayback: Dispatch<SetStateAction<StanzaPlaybackViewState>>;
   onRequestPlay: () => void;
   onRequestPause: () => void;
-  /** Fires on media `play`: snap stems, schedule alignment, sync transpose mirror. */
+  /** Fires on media `play`: cue the click and drums, snap stems, schedule alignment, sync transpose mirror. */
   onMainPlay: () => void;
-  /** Fires on media `pause`: stop transpose mirrors, pause stems. */
+  /** Fires on media `pause`: drop the cue, stop transpose mirrors, pause stems. */
   onMainPause: () => void;
   /** Fires on media `ended`: stop transpose mirrors, then loop or report the stop. */
   onMainEnded: () => void;
@@ -53,19 +58,30 @@ export default function StanzaLocalMainMedia({
   onMainEnded,
 }: StanzaLocalMainMediaProps) {
   const handleTimeUpdate = (el: HTMLMediaElement) => {
-    const fd = readBestKnownMediaDurationSec(el);
-    setPlayback((p) =>
-      mergeStanzaPlaybackSnapshot(p, {
-        currentTime: el.currentTime,
-        duration: resolveStickyTransportDurationSec({
-          previousDurationSec: p.duration,
-          elementDurationSec: fd,
-          knownHorizonSec: knownHorizonSecRef.current,
-        }),
-        isPlaying: !el.paused,
-        playbackRate: el.playbackRate,
-      })
-    );
+    // Read now: a transition can run the updater after the song has stopped or wrapped.
+    const { currentTime, playbackRate, paused, ended } = el;
+    const elementDurationSec = readBestKnownMediaDurationSec(el);
+    const knownHorizonSec = knownHorizonSecRef.current;
+    const update = () => {
+      setPlayback((p) =>
+        mergeStanzaPlaybackSnapshot(p, {
+          currentTime,
+          duration: resolveStickyTransportDurationSec({
+            previousDurationSec: p.duration,
+            elementDurationSec,
+            knownHorizonSec,
+          }),
+          // At its end the element is already paused here, with `pause` and `ended` still to come.
+          // `ended` decides: a looping song never stops.
+          isPlaying: ended ? p.isPlaying : !paused,
+          playbackRate,
+        })
+      );
+    };
+    // Playing, this renders the whole page about 4 times a second. A transition lets React yield to
+    // the frames that queue beats. A paused seek has no beats to protect and shows at once.
+    if (paused && !ended) update();
+    else startTransition(update);
   };
 
   const handleLoadedMetadata = (el: HTMLMediaElement) => {
@@ -96,7 +112,11 @@ export default function StanzaLocalMainMedia({
 
   const handlePlay = () => {
     onMainPlay();
-    setPlayback((p) => (p.isPlaying ? p : { ...p, isPlaying: true }));
+    // A transition, so React yields to the frames that queue beat 1. Rendered at once, the workspace
+    // blocked the page from before the music started until 50 ms (dev, 1x CPU) or 370 ms (4x) after.
+    startTransition(() => {
+      setPlayback((p) => (p.isPlaying ? p : { ...p, isPlaying: true }));
+    });
   };
 
   const handlePause = () => {

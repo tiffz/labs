@@ -156,7 +156,10 @@ describe('inheritedFirstBeatOffsetSecFromSongCalibration', () => {
       firstBeatOffsetSec: 0,
       source: 'tap',
     });
-    expect(inheritedFirstBeatOffsetSecFromSongCalibration(2.3, song)).toBeCloseTo(0.7, 5);
+    // 60 BPM, 4/4: downbeats at 0, 4, 8 s. The next BEAT after 2.3 s is 3.0, but that is beat 4.
+    expect(inheritedFirstBeatOffsetSecFromSongCalibration(2.3, song)).toBeCloseTo(1.7, 5);
+    expect(inheritedFirstBeatOffsetSecFromSongCalibration(4, song)).toBeCloseTo(0, 5);
+    expect(inheritedFirstBeatOffsetSecFromSongCalibration(2.3, song, 3)).toBeCloseTo(0.7, 5);
   });
 });
 

@@ -10,7 +10,7 @@ Related ADRs: [0003](../docs/adr/0003-stanza-multi-stem-playback.md) (stems), [0
 | -------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
 | **Live transport**   | YouTube IFrame `getCurrentTime()` or `HTMLMediaElement.currentTime` | Loop RAF, metronome while playing (`getTime()`), skip advance |
 | **`timeRef`**        | Mirrored from React + seek writes                                   | Metronome while paused, marker placement helpers              |
-| **`playback` state** | `timeupdate` / YouTube poll (40ms merge epsilon)                    | Timeline paint, drums beat index                              |
+| **`playback` state** | `timeupdate` / YouTube poll (40ms merge epsilon)                    | Timeline paint                                                |
 
 Display paint may clamp the playhead in **loop selection** mode (`stanzaPlayheadDisplayTime`); audible transport follows live DOM unless programmatically seeked.
 
@@ -57,9 +57,35 @@ Both layers get the loop's start and end. If no frame ran until well into a pass
 them which beat 1 they owe, and it sounds at once, up to one beat late. If playback did stop, the
 clock remembers where, so coming back further down the song is held too.
 
-A forward jump, a plain Play and a hidden tab trust their reading. Measured on a Mac over
-76 wraps, dev server and production build, 1x and 3x CPU throttle: beat 1 lands 60-79 ms late, never
-early or missing.
+A forward jump, a plain Play and a hidden tab trust their reading. Measured on a Mac at 1x and 3x
+CPU throttle, beat 1 is never early or missing: 60-79 ms late over 76 wraps on the production build,
+60-119 ms over 36 on the dev server.
+
+**Play on a beat.** Play re-renders the workspace, which on the dev server used to block the page
+until 50 ms (1x CPU) or 370 ms (4x) into the music, and beat 1 was lost. So:
+
+- The media `play` event cues both layers (`cueAccompaniment`). They tick from there, hold while the
+  clock is frozen at the start, and play the beat it began on at the first motion. If the page blocks
+  anyway, that beat sounds late rather than never.
+- `isPlaying` is set in a transition, so React yields to those ticks. The render takes the running
+  loops over; it must not reset them.
+- The layers read the element (`readLiveTransportTime`), not `getTime`, which is a stored playhead
+  until `isPlaying` renders.
+
+Measured over 48 starts, both builds, 1x and 4x CPU throttle: both layers sound beat 1 every time,
+41 ms early to 4 ms late. YouTube songs are not cued; they still wait for the render.
+
+**Renders while playing.** No frame can queue a beat while the page renders, so a render that spans
+the loop wrap makes beat 1 late by its own length. React's dev build makes about two renders a second
+3-4 times slower: it records a stack for the first 10,000 elements of each second. So:
+
+- State that moves with the beat lives in a leaf: the drum highlight is in `StanzaLiveDrums`. In
+  `StanzaWorkspace` it rendered the whole page 8 times a second.
+- The playing `timeupdate` and the loop wrap's playhead jump are transitions. A paused seek is urgent.
+- The last `timeupdate` of a song has `paused` set, with `pause` and `ended` still to come. It is not
+  a stop: `ended` decides.
+
+Dev server, 4x CPU throttle, 20 wraps each: the worst beat 1 went from 340 ms late to 76 ms.
 
 ## Transposed playback (local files)
 

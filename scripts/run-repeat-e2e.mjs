@@ -8,7 +8,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { MAX_TEST_RUNS, MIN_REPEATS, REPEATS, repeatableSpecs, repeatsFor } from './e2eRepeat.mjs';
+import { MAX_TEST_RUNS, MIN_REPEATS, REPEATS, changedSpecs, repeatableSpecs, repeatsFor } from './e2eRepeat.mjs';
 import { listedTests } from './e2eReach.mjs';
 
 /** Quarantined tests are known to fail; soaks take minutes each and run nightly. */
@@ -25,11 +25,7 @@ if (missing.length > 0) {
   console.error(`run-repeat-e2e: no such spec: ${missing.join(', ')}`);
   process.exit(2);
 }
-// A failed diff must stop the run: "no changed specs" and "could not tell" would look the same.
-const files = named
-  ? args
-  : execFileSync('git', ['diff', '--name-only', '--diff-filter=d', `${args[0]}...HEAD`], { encoding: 'utf8' }).split('\n');
-const specs = repeatableSpecs(files.filter(Boolean).map((f) => path.relative('.', f)));
+const specs = named ? repeatableSpecs(args.map((f) => path.relative('.', f))) : changedSpecs(args[0]);
 /** Someone who names a spec wants proof, so running nothing is a failure. On a PR it is normal. */
 function nothingToRun(why) {
   console.log(`run-repeat-e2e: ${why}`);

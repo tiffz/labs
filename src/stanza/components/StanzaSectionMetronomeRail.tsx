@@ -720,6 +720,9 @@ export default function StanzaSectionMetronomeRail({
             dropdownClassName="stanza-bpm-dropdown"
             sliderClassName="stanza-bpm-slider"
             presetPanelHorizontal="right"
+            // No preset list: it opened on focus and took the keyboard, so you could not type the
+            // tempo — and matching a recording needs a typed 89.82, not a preset 90.
+            showPresetDropdown={false}
             // Half/double is the ONLY one-click fix for an octave error, which is the dominant
             // tempo-detection failure (Acc2 is ~100% while Acc1 is not — errors are almost always
             // x2 or /2, not "wrong tempo"). Stanza had turned this off during a demo-polish pass.
@@ -1027,7 +1030,7 @@ export default function StanzaSectionMetronomeRail({
         onRequestPlay={onRequestPlay}
         onRequestPause={onRequestPause}
         onPrimeMetronomeAudio={onPrimeMetronomeAudio}
-        onLivePreview={(bpm, offsetSec) => pushLiveFromDraft(bpm, offsetSec)}
+        onLivePreview={pushLiveFromDraft}
         onMetronomePreviewActiveChange={onTapMetronomePreviewChange}
         onMetronomeTapActiveChange={onTapMetronomeTapActiveChange}
         onApply={applyTapCalibration}
