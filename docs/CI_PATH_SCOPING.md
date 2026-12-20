@@ -49,12 +49,18 @@ visual matrix runs, blocking, in CI full mode and nightly.
 
 ### The e2e job runs in parallel legs
 
-CI's `e2e` work runs as three parallel jobs, `e2e (smoke-1)`, `e2e (smoke-2)` and
-`e2e (visual)`. A fourth job named `e2e` passes only if all three did; it is the one branch
+CI's `e2e` work runs as parallel jobs: `e2e (smoke-1)`, `e2e (smoke-2)`, `e2e (visual)` and, when a PR
+adds or changes a browser spec, `e2e (repeat)`. One more job named `e2e` passes only if every leg that
+started did; it is the one branch
 protection and `deploy.needs` require, so the required checks did not change. In full mode the
 two smoke legs each run half the smoke (`--shard=1/2`, `--shard=2/2`) and the visual leg runs
 the matrix. In scoped mode `smoke-1` runs the scoped e2e and `visual` the scoped visual.
 `check:e2e-reach` fails if a shard step goes missing.
+
+`repeat` runs each new or changed spec up to 10 times, and at most 150 test runs in all
+([`FLAKY_TESTS.md`](FLAKY_TESTS.md)). When the changed spec files hold more than 50 tests, it only warns.
+It costs 2 to 8 runner minutes a start: 94 s for 2 tests on its first run. Half the changes to reach
+`main` in the 30 days to 2026-12-19 touched a spec, so expect about 10 starts a week.
 
 Measured on CI's full mode:
 
@@ -78,12 +84,12 @@ See [`docs/TEST_STRATEGY.md`](TEST_STRATEGY.md) and [`docs/ENGINEERING_HEALTH.md
 
 The workflow detects changed paths (PR base or push parent):
 
-| Changed paths                                                                                   | Vitest                                                                        | E2e                                           | Visual                                           |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| `src/shared/**`, `src/types/**`, `vite.config.*`, `vitest.config.*`, `package*.json`, workflows | Full `npm test`                                                               | Full smoke: every spec, minus `@soak`         | Full matrix, **blocking**                        |
-| 1–3 apps `src/<app>/**` only (no shared)                                                        | Scoped via `run-changed-app-tests.mjs` (`--retry=1` in CI) + repo-wide guards | Scoped e2e via `run-scoped-e2e.mjs` (≤3 apps) | Scoped via `run-scoped-visual.mts`, **blocking** |
-| Only `*.md` files                                                                               | Skipped locally (`docs-only` presubmit); CI runs it, since guards read docs   | Skipped: no page loads a `.md` file           | Skipped                                          |
-| Push to `main` with code a pull request already passed on                                       | Skipped                                                                       | Skipped                                       | Skipped                                          |
+| Changed paths                                                                                   | Vitest                                                                        | E2e                                                | Visual                                           |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------ |
+| `src/shared/**`, `src/types/**`, `vite.config.*`, `vitest.config.*`, `package*.json`, workflows | Full `npm test`                                                               | Full smoke: every spec, minus `@soak` and `@flaky` | Full matrix, **blocking**                        |
+| 1–3 apps `src/<app>/**` only (no shared)                                                        | Scoped via `run-changed-app-tests.mjs` (`--retry=1` in CI) + repo-wide guards | Scoped e2e via `run-scoped-e2e.mjs` (≤3 apps)      | Scoped via `run-scoped-visual.mts`, **blocking** |
+| Only `*.md` files                                                                               | Skipped locally (`docs-only` presubmit); CI runs it, since guards read docs   | Skipped: no page loads a `.md` file                | Skipped                                          |
+| Push to `main` with code a pull request already passed on                                       | Skipped                                                                       | Skipped                                            | Skipped                                          |
 
 Vitest scoping mirrors local `npm run test:changed-apps` in CI when the diff touches ≤3 apps and not `src/shared/**`. E2e changes still trigger full smoke via cross-cutting detection in the workflow.
 
@@ -112,7 +118,7 @@ The pre-commit hook (`test:staged`) is not covered; it is a backstop, and presub
 
 ### Full smoke runs every spec
 
-`npm run test:e2e:smoke` is `playwright test --project=e2e --grep-invert @soak`: every spec the
+`npm run test:e2e:smoke` is `playwright test --project=e2e --grep-invert "@soak|@flaky"`: every spec the
 Playwright `e2e` project discovers, wherever it lives (`e2e/smoke/`, `e2e/`, `src/<app>/e2e/`). CI
 full mode, the nightly and the weekly health job all run it. `e2e/playback-ui-regressions.spec.ts` is
 part of it; it used to be a separate step.
@@ -126,7 +132,7 @@ the playback regressions.
 every test it discovers, reads the commands CI full mode and the nightly run (following `npm run`
 into `package.json`), and fails when one of them does not select a test. It also fails on a
 `*.spec.ts` file Playwright never discovers. The only exemption is by tag: CI full mode skips
-`@soak`, which the nightly runs (`LANE_EXEMPT_TAGS` in [`scripts/e2eReach.mjs`](../scripts/e2eReach.mjs)).
+`@soak` and quarantined `@flaky` tests, which the nightly runs (`LANE_EXEMPT_TAGS` in [`scripts/e2eReach.mjs`](../scripts/e2eReach.mjs)).
 Visual specs need no exemption: their own `test:e2e:visual` step counts. Unit tests for the parsing:
 `src/shared/e2eReach.test.ts`.
 

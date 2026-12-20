@@ -4,7 +4,8 @@
  * Mirrors run-scoped-e2e.mjs but only layout + scroll sanity specs.
  */
 import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { skipQuarantined } from './e2eQuarantine.mjs';
 
 const LAYOUT_SPECS = {
   encore: [
@@ -84,6 +85,6 @@ if (existing.length === 0) {
 
 console.log(`verify:layout: ${existing.join(' ')}`);
 for (const spec of existing) {
-  execSync(`npx playwright test "${spec}"`, { stdio: 'inherit' });
+  execSync(`npx playwright test ${skipQuarantined(readFileSync(spec, 'utf8'))} "${spec}"`, { stdio: 'inherit' });
 }
 console.log('verify:layout: ok');
