@@ -243,6 +243,9 @@ export default function StanzaTimeline({
   const markersRef = useRef(markers);
   markersRef.current = markers;
   const markerDragBaselineRef = useRef<StanzaMarker[] | null>(null);
+  /** Latest drag position, so the release can save it without doing so inside a state updater. */
+  const dragMarkersRef = useRef<StanzaMarker[] | null>(null);
+  const dragPointerIdRef = useRef<number | null>(null);
 
   const endDragPersist = useCallback(
     (dm: StanzaMarker[] | null, releasedMarkerId: string | null) => {
@@ -262,25 +265,40 @@ export default function StanzaTimeline({
   useEffect(() => {
     if (!dragId) return;
     const releasedId = dragId;
-    const onMove = (e: MouseEvent) => {
-      setDragMarkers((prev) => {
-        const base = ensureMarkerIds(prev ?? markersRef.current);
-        const t = clampMarkerTimeBetweenNeighbours(releasedId, getTimeFromClientX(e.clientX), base, duration);
-        return base.map((m) => (m.id === releasedId ? { ...m, time: t } : m));
-      });
-    };
-    const onUp = () => {
-      setDragMarkers((dm) => {
-        endDragPersist(dm, releasedId);
-        return null;
-      });
+    const isOtherPointer = (e: PointerEvent) => e.pointerId !== dragPointerIdRef.current;
+    const finish = () => {
+      const dropped = dragMarkersRef.current;
+      dragMarkersRef.current = null;
+      dragPointerIdRef.current = null;
+      setDragMarkers(null);
       setDragId(null);
+      return dropped;
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    const onMove = (e: PointerEvent) => {
+      if (isOtherPointer(e)) return;
+      const base = ensureMarkerIds(dragMarkersRef.current ?? markersRef.current);
+      const t = clampMarkerTimeBetweenNeighbours(releasedId, getTimeFromClientX(e.clientX), base, duration);
+      const next = base.map((m) => (m.id === releasedId ? { ...m, time: t } : m));
+      dragMarkersRef.current = next;
+      setDragMarkers(next);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (isOtherPointer(e)) return;
+      endDragPersist(finish(), releasedId);
+    };
+    // The browser took the touch over (a scroll, a system gesture): put the boundary back.
+    const onCancel = (e: PointerEvent) => {
+      if (isOtherPointer(e)) return;
+      markerDragBaselineRef.current = null;
+      finish();
+    };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
     return () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onCancel);
     };
   }, [dragId, duration, endDragPersist, getTimeFromClientX]);
 
@@ -1009,7 +1027,7 @@ export default function StanzaTimeline({
               bottom: -4,
               width: 28,
               marginLeft: '-14px',
-              /** Above loop ring (z 5) so the scrub handle stays grabbable; markers stay z 4 for thin-hit priority at splits. */
+              /** Above loop ring (z 5) so the scrub handle stays grabbable. A boundary wins below the knob. */
               zIndex: trackScrubActive ? 8 : 7,
               cursor: 'ew-resize',
               pointerEvents: 'auto',
@@ -1058,20 +1076,28 @@ export default function StanzaTimeline({
                   width: 2,
                   height: 'calc(100% + 4px)',
                   marginLeft: '-1px',
-                  zIndex: trackScrubActive ? 2 : 4,
+                  /*
+                   * Level with the playhead and later in the DOM, so it wins where they overlap. A split
+                   * leaves the playhead exactly on the new boundary, and its 28px grab area hid it. The
+                   * knob above still scrubs.
+                   */
+                  zIndex: trackScrubActive ? 2 : 7,
                   cursor: 'ew-resize',
                   borderRadius: 0.5,
                   bgcolor: 'rgba(60, 60, 67, 0.55)',
                   boxShadow: '0 0 0 1px rgba(255, 255, 255, 0.75)',
                   '&:hover': { bgcolor: 'rgba(29, 29, 31, 0.85)' },
+                  // The line is 2px wide. A finger gets 24px to grab, invisibly.
+                  touchAction: 'none',
+                  '&::after': { content: '""', position: 'absolute', inset: '6px -3px 0' },
+                  '@media (pointer: coarse)': { '&::after': { inset: '6px -11px 0' } },
                 }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                }}
-                onMouseDown={(e) => {
-                  e.stopPropagation();
+                  if (e.button !== 0 || !m.id || dragId) return;
                   e.preventDefault();
-                  if (!m.id) return;
+                  dragPointerIdRef.current = e.pointerId;
+                  dragMarkersRef.current = workingMarkers;
                   // Baseline must be the SAME id-ensured list `m` came from, or `dragId` will not
                   // match anything in it.
                   markerDragBaselineRef.current = workingMarkers;

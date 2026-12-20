@@ -10,7 +10,11 @@ import { inferMediaMimeType } from '../../shared/drive/inferMediaMimeType';
 import { stanzaDb, type StanzaSong } from '../db/stanzaDb';
 import { computeStanzaLocalMediaFingerprint } from '../utils/stanzaLocalMediaFingerprint';
 import { probeFileAudioDurationSeconds } from '../utils/probeFileAudioDuration';
-import { stanzaDriveSongNeedsMediaDownload } from './stanzaDriveMediaHydration';
+import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
+import {
+  stanzaDriveSongNeedsMediaDownload,
+  stanzaRowStillWantsDriveMedia,
+} from './stanzaDriveMediaHydration';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
 
 /** Child folder under `Tiff Zhang Labs/Stanza` for main recording bytes (local uploads). */
@@ -36,50 +40,66 @@ export function mainMediaNeedsDriveUpload(row: StanzaSong): boolean {
 }
 
 function mainDriveFileName(row: StanzaSong): string {
-  const safeTitle = row.title.replace(/[^\w.-]+/g, '_').slice(0, 48) || 'recording';
+  const safeTitle =
+    row.title.replace(/[^\w.-]+/g, '_').slice(0, 48) || 'recording';
   const blob = row.localAudioBlob!;
-  const ext =
-    blob.type.includes('wav')
-      ? 'wav'
-      : blob.type.includes('ogg')
-        ? 'ogg'
-        : blob.type.includes('webm')
-          ? 'webm'
-          : blob.type.includes('quicktime') || blob.type.includes('mov')
-            ? 'mov'
-            : blob.type.includes('mp4')
-              ? 'mp4'
-              : blob.type.includes('mpeg') || blob.type.includes('mp3')
-                ? 'mp3'
-                : 'audio';
+  const ext = blob.type.includes('wav')
+    ? 'wav'
+    : blob.type.includes('ogg')
+      ? 'ogg'
+      : blob.type.includes('webm')
+        ? 'webm'
+        : blob.type.includes('quicktime') || blob.type.includes('mov')
+          ? 'mov'
+          : blob.type.includes('mp4')
+            ? 'mp4'
+            : blob.type.includes('mpeg') || blob.type.includes('mp3')
+              ? 'mp3'
+              : 'audio';
   return `main_${row.id.slice(0, 8)}_${safeTitle}.${ext}`;
 }
 
 function blobToUploadFile(blob: Blob, name: string): File {
-  const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
+  const file = new File([blob], name, {
+    type: blob.type || 'application/octet-stream',
+  });
   const type = inferMediaMimeType(file);
   return new File([blob], name, { type });
 }
 
-async function ensureStanzaMainAudioFolder(accessToken: string, appFolderId: string): Promise<string> {
+async function ensureStanzaMainAudioFolder(
+  accessToken: string,
+  appFolderId: string
+): Promise<string> {
   const q = `name='${escapeDriveQueryLiteral(STANZA_DRIVE_MAIN_AUDIO_FOLDER)}' and mimeType='application/vnd.google-apps.folder' and '${appFolderId}' in parents and trashed=false`;
   const list = await driveListFiles(accessToken, q);
   const existing = (list.files?.[0] as { id?: string } | undefined)?.id;
   if (existing) return existing;
-  const created = await driveCreateFolder(accessToken, STANZA_DRIVE_MAIN_AUDIO_FOLDER, appFolderId);
+  const created = await driveCreateFolder(
+    accessToken,
+    STANZA_DRIVE_MAIN_AUDIO_FOLDER,
+    appFolderId
+  );
   return created.id;
 }
 
 async function uploadOneMainRecording(
   accessToken: string,
   mainFolderId: string,
-  row: StanzaSong,
-): Promise<Pick<StanzaSong, 'driveSourceFileId' | 'driveMainMediaBytesFingerprint'>> {
+  row: StanzaSong
+): Promise<
+  Pick<StanzaSong, 'driveSourceFileId' | 'driveMainMediaBytesFingerprint'>
+> {
   const blob = row.localAudioBlob!;
   const fp = stanzaMainMediaBytesFingerprint(blob);
   const fileName = mainDriveFileName(row);
   const file = blobToUploadFile(blob, fileName);
-  const { id } = await driveUploadFileResumable(accessToken, file, [mainFolderId], fileName);
+  const { id } = await driveUploadFileResumable(
+    accessToken,
+    file,
+    [mainFolderId],
+    fileName
+  );
   const prevId = row.driveSourceFileId?.trim();
   if (prevId && prevId !== id) {
     try {
@@ -97,21 +117,22 @@ async function uploadOneMainRecording(
  */
 export async function syncStanzaLibraryMainMediaToDrive(
   accessToken: string,
-  appFolderId: string,
+  appFolderId: string
 ): Promise<number> {
-  const mainFolderId = await ensureStanzaMainAudioFolder(accessToken, appFolderId);
+  const mainFolderId = await ensureStanzaMainAudioFolder(
+    accessToken,
+    appFolderId
+  );
   const rows = await stanzaDb.songs.toArray();
   let uploaded = 0;
   for (const row of rows) {
     if (!mainMediaNeedsDriveUpload(row)) continue;
     const patch = await uploadOneMainRecording(accessToken, mainFolderId, row);
-    const fresh = await stanzaDb.songs.get(row.id);
-    if (!fresh) continue;
-    await stanzaDb.songs.put({
+    const saved = await updateStanzaSongRow(row.id, (fresh) => ({
       ...fresh,
       ...patch,
-      updatedAt: fresh.updatedAt,
-    });
+    }));
+    if (!saved) continue;
     uploaded += 1;
   }
   return uploaded;
@@ -133,27 +154,34 @@ export async function hydrateStanzaSongMainMedia(opts: {
       : 'audio/mpeg';
   const blob = new Blob([buf], { type: mime });
   const mediaTitle = row.title;
-  const probeFile = new File([blob], mediaTitle, { type: blob.type || 'audio/mpeg' });
+  const probeFile = new File([blob], mediaTitle, {
+    type: blob.type || 'audio/mpeg',
+  });
   const durationSec = await probeFileAudioDurationSeconds(probeFile);
-  const next: StanzaSong = {
-    ...row,
-    // Keep ytId when present (YouTube + uploaded dual-source).
-    localAudioBlob: blob,
-    driveMainMediaBytesFingerprint: stanzaMainMediaBytesFingerprint(blob),
-    localMediaFingerprint:
-      row.localMediaFingerprint ??
-      computeStanzaLocalMediaFingerprint({
-        sizeBytes: blob.size,
-        durationSec: durationSec ?? undefined,
-        fileName: mediaTitle,
-      }),
-  };
-  await stanzaDb.songs.put({ ...next, updatedAt: row.updatedAt });
-  return next;
+  // Onto the row as it is now: edits made during the download must survive it.
+  const saved = await updateStanzaSongRow(row.id, (fresh) => {
+    if (!stanzaRowStillWantsDriveMedia(fresh, fileId)) return fresh;
+    return {
+      ...fresh,
+      // Keep ytId when present (YouTube + uploaded dual-source).
+      localAudioBlob: blob,
+      driveMainMediaBytesFingerprint: stanzaMainMediaBytesFingerprint(blob),
+      localMediaFingerprint:
+        fresh.localMediaFingerprint ??
+        computeStanzaLocalMediaFingerprint({
+          sizeBytes: blob.size,
+          durationSec: durationSec ?? undefined,
+          fileName: mediaTitle,
+        }),
+    };
+  });
+  return saved?.next ?? row;
 }
 
 /** After a Drive metadata pull, fetch any missing main recordings. */
-export async function hydrateStanzaLibraryMainMediaFromDrive(accessToken: string): Promise<number> {
+export async function hydrateStanzaLibraryMainMediaFromDrive(
+  accessToken: string
+): Promise<number> {
   const rows = await stanzaDb.songs.toArray();
   let count = 0;
   for (const row of rows) {

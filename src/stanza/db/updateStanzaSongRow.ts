@@ -21,3 +21,13 @@ export async function updateStanzaSongRow(
     return { prev, next };
   });
 }
+
+/**
+ * Replace the `YouTube · <id>` placeholder once YouTube answers with the real title. A song the user
+ * has already renamed keeps that name.
+ */
+export async function fillYoutubePlaceholderTitle(id: string, title: string): Promise<void> {
+  await updateStanzaSongRow(id, (row) =>
+    row.title === `YouTube · ${row.ytId}` ? { ...row, title, updatedAt: Date.now() } : row,
+  );
+}
