@@ -5,6 +5,7 @@ import {
   NOTE_TO_PITCH_CLASS,
   spellRootForKey,
 } from './theory/pitchClass';
+import { CHORD_SYMBOL_TOKEN_RE_I } from './chordSymbolTokenPattern';
 import { splitProgressionInput } from './chordProgressionSeparators';
 
 export { splitProgressionInput, normalizeProgressionSeparators, joinProgressionTokens, CHORD_PROGRESSION_SEPARATOR_EXAMPLES } from './chordProgressionSeparators';
@@ -17,6 +18,32 @@ const CHORD_SYMBOL_PARSE_RE = new RegExp(
   'i',
 );
 const CHORD_TOKEN_REGEX = CHORD_SYMBOL_PARSE_RE;
+
+const CHORD_SYMBOL_PARTS_RE = /^([A-Ga-g](?:#|b)?)(.*?)(?:\/([A-Ga-g](?:#|b)?))?$/;
+
+/**
+ * Nearest playable quality for a chart suffix, or null when it is not a chord suffix.
+ *
+ * `ChordQuality` has nine values, so richer chords keep their third and seventh and lose the
+ * colour notes: `Dm9` plays as `Dm7`, `E7#9` as `E7`. The symbol on the chart never changes.
+ *
+ * Only `M` versus `m` is case-sensitive. Lowercasing first made `CM7` play as C minor 7.
+ */
+function chordQualityFromSuffix(rawSuffix: string): ChordQuality | null {
+  if (!CHORD_SYMBOL_TOKEN_RE_I.test(`C${rawSuffix}`)) return null;
+  const suffix = rawSuffix.replace(/^M(?![a-z])/, 'maj').toLowerCase().replace(/[()]/g, '');
+
+  if (/^(?:dim|°|ø)/.test(suffix) || /^m(?:in)?7b5/.test(suffix)) return 'diminished';
+  if (/^(?:aug|\+)/.test(suffix) || /^7?#5/.test(suffix)) return 'augmented';
+  if (/sus2/.test(suffix)) return 'sus2';
+  if (/sus/.test(suffix)) return 'sus4';
+  if (/^(?:maj|Δ|δ)/.test(suffix)) return /^(?:maj(?:7|9|11|13)|Δ|δ)/.test(suffix) ? 'major7' : 'major';
+  // Minor-major chords (CmMaj7) have no match; the plain minor triad is the part they share.
+  if (/^m(?:in)?(?:maj|m)/.test(suffix)) return 'minor';
+  if (/^m/.test(suffix)) return /^m(?:in)?(?:7|9|11|13)/.test(suffix) ? 'minor7' : 'minor';
+  if (/^(?:7|9|11|13)/.test(suffix)) return 'dominant7';
+  return 'major';
+}
 
 const MAJOR_DIATONIC_QUALITY_BY_DEGREE: Record<number, ChordQuality[]> = {
   1: ['major', 'major7'],
@@ -88,37 +115,14 @@ function buildChordSymbolPreservingSpelling(token: ParsedChordToken): string {
 }
 
 export function parseChordSymbolToken(token: string): ParsedChordToken | null {
-  const match = token.match(CHORD_SYMBOL_PARSE_RE);
+  const match = token.match(CHORD_SYMBOL_PARTS_RE);
   if (!match) return null;
   const root = `${match[1]?.[0]?.toUpperCase() ?? 'C'}${(match[1] ?? '').slice(1)}`;
-  const suffix = (match[2] ?? '').toLowerCase();
   const bassRootRaw = match[3];
   const bassRoot = bassRootRaw
     ? `${bassRootRaw[0]?.toUpperCase() ?? 'C'}${bassRootRaw.slice(1)}`
     : undefined;
-  const qualityBySuffix: Record<string, ChordQuality> = {
-    '': 'major',
-    m: 'minor',
-    min: 'minor',
-    M: 'major',
-    maj: 'major',
-    dim: 'diminished',
-    dim7: 'diminished',
-    aug: 'augmented',
-    sus2: 'sus2',
-    sus4: 'sus4',
-    sus: 'sus4',
-    '7': 'dominant7',
-    maj7: 'major7',
-    m7: 'minor7',
-    min7: 'minor7',
-    '6': 'major',
-    m6: 'minor',
-    '9': 'dominant7',
-    m9: 'minor7',
-    add9: 'major',
-  };
-  const quality = qualityBySuffix[suffix];
+  const quality = chordQualityFromSuffix(match[2] ?? '');
   if (!quality) return null;
   return { root, quality, bassRoot };
 }

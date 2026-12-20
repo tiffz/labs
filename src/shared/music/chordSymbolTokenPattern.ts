@@ -1,11 +1,19 @@
 /**
  * Shared chord-symbol token pattern for pasted charts, ChordPro inline tokens, and export.
- * Longest quality suffixes first (sus2 before sus, maj7 before maj).
+ *
+ * Built from parts (triad, extension, suspension, alterations) rather than a list of whole
+ * suffixes. A list always misses one: without `m9`, `Dm9` read as `Dm` plus a stray `9`, so the
+ * whole chord line was imported as lyrics.
+ *
+ * Longest alternatives first (maj before m, 69 before 6).
  */
-const CHORD_SYMBOL_QUALITY =
-  'maj7|min7|m7|maj|min|dim|aug|sus2|sus4|sus7|sus|add2|add9|9|11|13|6|\\+|7|m|M';
+const CHORD_TRIAD = '(?:m|min)(?:maj|Maj|M)(?=\\d)|maj|min|dim|aug|m|M|\\+|°|ø|Δ';
+const CHORD_EXTENSION = '6\\/9|69|5|6|7|9|11|13';
+const CHORD_SUSPENSION = 'sus(?:2|4|7)?';
+const CHORD_ALTERATION = '(?:b|#)(?:5|9|11|13)|add(?:2|4|6|9|11|13)|no(?:3|5)';
+const CHORD_SYMBOL_QUALITY = `(?:${CHORD_TRIAD})?(?:${CHORD_EXTENSION})?(?:${CHORD_SUSPENSION})?(?:${CHORD_ALTERATION})*`;
 
-const CHORD_SYMBOL_BODY = `[A-G](?:#|b)?(?:${CHORD_SYMBOL_QUALITY})?(?:\\([^)]+\\))?(?:\\/[A-G](?:#|b)?)?`;
+const CHORD_SYMBOL_BODY = `[A-G](?:#|b)?${CHORD_SYMBOL_QUALITY}(?:\\([^)]+\\))?(?:\\/[A-G](?:#|b)?)?`;
 
 /** Anchored — validates a single chord token. */
 export const CHORD_SYMBOL_TOKEN_RE = new RegExp(`^${CHORD_SYMBOL_BODY}$`);

@@ -33,3 +33,33 @@ describe('chordSymbolToTheoryChord', () => {
     });
   });
 });
+
+describe('extended chords play their nearest quality', () => {
+  it.each([
+    ['Dm9', 'minor7'],
+    ['Cmaj9', 'major7'],
+    ['CM7', 'major7'],
+    ['CM', 'major'],
+    ['cmaj7', 'major7'],
+    ['G13', 'dominant7'],
+    ['E7#9', 'dominant7'],
+    ['G7sus4', 'sus4'],
+    ['Bm7b5', 'diminished'],
+    ['C°', 'diminished'],
+    ['C+', 'augmented'],
+    ['Am6', 'minor'],
+    ['Cm(maj7)', 'minor'],
+    ['C6/9', 'major'],
+    ['Cadd9', 'major'],
+  ])('%s → %s', (symbol, quality) => {
+    expect(chordSymbolToTheoryChord(symbol)?.quality).toBe(quality);
+  });
+
+  it('keeps the bass note', () => {
+    expect(chordSymbolToTheoryChord('F#m9/C#')).toMatchObject({ root: 'F#', quality: 'minor7', bassRoot: 'C#' });
+  });
+
+  it('rejects words', () => {
+    for (const word of ['Bed', 'Get', 'Add', 'Chorus']) expect(chordSymbolToTheoryChord(word)).toBeNull();
+  });
+});

@@ -3,6 +3,8 @@
  *
  * - **Placement:** `ChordMarker.charIndex` is a position in `LyricLine.text` (often a word token start).
  * - **Identity:** `ChordMarker.id` is stable for select/edit; multiple markers may share one `charIndex`.
+ * - **Order:** markers at one `charIndex` play in array order. Sort by `charIndex` only (stable sort).
+ *   Breaking ties by name turned `Esus4 E` into `E Esus4`.
  * - **Paint:** `tokenizeLyricLine`, `groupChordsByTokenStart`, `snapChordColumnToCharIndex` align UI and paste import.
  * - **Edits:** prefer `*ById` helpers; `upsertChordAtIndex` replaces all chords at an index.
  *
@@ -138,7 +140,7 @@ export function groupChordsByTokenStart(line: LyricLine): Map<number, ChordMarke
   }
 
   for (const list of groups.values()) {
-    list.sort((a, b) => a.charIndex - b.charIndex || a.chordName.localeCompare(b.chordName));
+    list.sort((a, b) => a.charIndex - b.charIndex);
   }
   return groups;
 }
@@ -386,7 +388,7 @@ export function moveChordById(line: LyricLine, chordId: string, toCharIndex: num
   return {
     ...line,
     chords: [...without, { ...chord, charIndex: toIdx }].sort(
-      (a, b) => a.charIndex - b.charIndex || a.chordName.localeCompare(b.chordName),
+      (a, b) => a.charIndex - b.charIndex,
     ),
   };
 }
