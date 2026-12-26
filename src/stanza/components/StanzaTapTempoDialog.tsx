@@ -18,7 +18,6 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import LinearProgress from '@mui/material/LinearProgress';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { Theme } from '@mui/material/styles';
 import BpmInput from '../../shared/components/music/BpmInput';
@@ -32,6 +31,7 @@ import {
   resolveTapPlaybackStartSec,
   roundStanzaBpm,
 } from '../utils/stanzaMetronome';
+import StanzaBeatOneField from './StanzaBeatOneField';
 
 type TapPhase = 'ready' | 'countdown' | 'tapping' | 'preview';
 
@@ -60,18 +60,6 @@ export interface StanzaTapTempoDialogProps {
 
 function roundBeatOffsetForUi(sec: number): number {
   return Math.round(sec * 1000) / 1000;
-}
-
-function beatOffsetSecToMsDisplay(sec: number): string {
-  return String(Math.round(sec * 1000));
-}
-
-function beatOffsetMsInputToSec(raw: string): number | null {
-  const t = raw.trim();
-  if (t === '' || t === '-' || t === '+') return null;
-  const n = Number.parseInt(t, 10);
-  if (!Number.isFinite(n)) return null;
-  return n / 1000;
 }
 
 function formatTapClock(sec: number): string {
@@ -234,13 +222,13 @@ function TapTempoPreviewPanel({
   tapStartedFromPlayhead,
   tapStartDiffersFromScopeStart,
   previewBpm,
-  previewOffsetInput,
+  previewOffsetSec,
+  scopeLengthSec,
+  onPreviewOffsetChange,
   tapsCount,
   playbackIsPlaying,
   segmentStart,
   onPreviewBpmChange,
-  onPreviewOffsetInputChange,
-  onPreviewOffsetBlur,
   onPrimeMetronomeAudio,
   onRequestPlay,
   onRequestPause,
@@ -251,13 +239,13 @@ function TapTempoPreviewPanel({
   tapStartedFromPlayhead: boolean;
   tapStartDiffersFromScopeStart: boolean;
   previewBpm: number;
-  previewOffsetInput: string;
+  previewOffsetSec: number;
+  scopeLengthSec: number;
+  onPreviewOffsetChange: (offsetSec: number) => void;
   tapsCount: number;
   playbackIsPlaying: boolean;
   segmentStart: number;
   onPreviewBpmChange: (next: number) => void;
-  onPreviewOffsetInputChange: (raw: string) => void;
-  onPreviewOffsetBlur: () => void;
   onPrimeMetronomeAudio?: () => void;
   onRequestPlay: () => void;
   onRequestPause: () => void;
@@ -333,16 +321,11 @@ function TapTempoPreviewPanel({
             }}>
             Beat 1 (ms) from {scopeLabel}
           </Typography>
-          <TextField
-            size="small"
-            fullWidth
-            value={previewOffsetInput}
-            onChange={(e) => onPreviewOffsetInputChange(e.target.value)}
-            onBlur={onPreviewOffsetBlur}
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1 } }}
-            slotProps={{
-              htmlInput: { inputMode: 'numeric' }
-            }}
+          <StanzaBeatOneField
+            offsetSec={previewOffsetSec}
+            bpm={previewBpm}
+            scopeLengthSec={scopeLengthSec}
+            onOffsetChange={onPreviewOffsetChange}
           />
         </Box>
       </Stack>
@@ -409,7 +392,6 @@ export default function StanzaTapTempoDialog({
   const [tapFlash, setTapFlash] = useState(false);
   const [previewBpm, setPreviewBpm] = useState<number | null>(null);
   const [previewOffsetSec, setPreviewOffsetSec] = useState<number | null>(null);
-  const [previewOffsetInput, setPreviewOffsetInput] = useState('');
   const [tapSessionStartSec, setTapSessionStartSec] = useState<number | null>(null);
   const [tapStartedFromPlayhead, setTapStartedFromPlayhead] = useState(false);
   const countdownTimerRef = useRef<number | null>(null);
@@ -434,7 +416,6 @@ export default function StanzaTapTempoDialog({
     setTapFlash(false);
     setPreviewBpm(null);
     setPreviewOffsetSec(null);
-    setPreviewOffsetInput('');
     setTapSessionStartSec(null);
     setTapStartedFromPlayhead(false);
   }, []);
@@ -471,7 +452,6 @@ export default function StanzaTapTempoDialog({
       const bpm = roundStanzaBpm(result.bpm);
       setPreviewBpm(bpm);
       setPreviewOffsetSec(offSec);
-      setPreviewOffsetInput(beatOffsetSecToMsDisplay(offSec));
       onLivePreview(bpm, offSec);
       setPhase('preview');
     },
@@ -628,19 +608,6 @@ export default function StanzaTapTempoDialog({
     const bpm = roundStanzaBpm(next);
     setPreviewBpm(bpm);
     if (previewOffsetSec != null) onLivePreview(bpm, previewOffsetSec);
-  };
-
-  const handlePreviewOffsetInputChange = (raw: string) => {
-    setPreviewOffsetInput(raw);
-    const sec = beatOffsetMsInputToSec(raw);
-    if (sec == null || previewBpm == null) return;
-    const off = roundBeatOffsetForUi(sec);
-    setPreviewOffsetSec(off);
-    onLivePreview(previewBpm, off);
-  };
-
-  const handlePreviewOffsetBlur = () => {
-    if (previewOffsetSec != null) setPreviewOffsetInput(beatOffsetSecToMsDisplay(previewOffsetSec));
   };
 
   const scopeLabel = scopeStartLabel(timingScope);
@@ -812,13 +779,13 @@ export default function StanzaTapTempoDialog({
             tapStartedFromPlayhead={tapStartedFromPlayhead}
             tapStartDiffersFromScopeStart={tapStartDiffersFromScopeStart}
             previewBpm={previewBpm}
-            previewOffsetInput={previewOffsetInput}
+            previewOffsetSec={previewOffsetSec}
+            scopeLengthSec={segmentEnd - segmentStart}
+            onPreviewOffsetChange={setPreviewOffsetSec}
             tapsCount={taps.length}
             playbackIsPlaying={playbackIsPlaying}
             segmentStart={segmentStart}
             onPreviewBpmChange={handlePreviewBpmChange}
-            onPreviewOffsetInputChange={handlePreviewOffsetInputChange}
-            onPreviewOffsetBlur={handlePreviewOffsetBlur}
             onPrimeMetronomeAudio={onPrimeMetronomeAudio}
             onRequestPlay={onRequestPlay}
             onRequestPause={onRequestPause}
