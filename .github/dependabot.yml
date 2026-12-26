@@ -35,9 +35,6 @@ updates:
       essentia:
         patterns:
           - 'essentia.js'
-      material-symbols:
-        patterns:
-          - 'material-symbols'
       # Everything else: one PR. docs/DEPENDENCY_UPGRADE_PLAN.md governs majors, which are
       # ignored below and land through the phased plan instead.
       minor-and-patch:

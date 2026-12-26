@@ -124,11 +124,6 @@
     -webkit-font-feature-settings: 'liga';
     -webkit-font-smoothing: antialiased;
   }
-
-  /* Prevent FOUC for Material Icons */
-  html:not(.fonts-loaded) .material-symbols-outlined {
-    visibility: hidden;
-  }
 }
 
 /**

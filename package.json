@@ -21,6 +21,8 @@
     "check:knip-config": "node scripts/validate-knip-ignore.mjs",
     "check:css-important": "node scripts/check-css-important.mjs",
     "check:css-import-order": "node scripts/check-css-import-order.mjs",
+    "check:icon-font": "node scripts/icon-font.mjs",
+    "generate:icon-font": "node scripts/icon-font.mjs --write",
     "check:workflows": "sh scripts/check-workflows.sh",
     "check:prod-build-mode": "node scripts/check-prod-build-mode.mjs",
     "check:ci-gating": "node scripts/check-ci-gating.mjs",
@@ -121,7 +123,7 @@
     "check:node-modules-sync": "node scripts/check-node-modules-sync.mjs --fix",
     "check:registry-drift": "node scripts/check-registry-drift.mjs",
     "check:e2e-reach": "node scripts/check-e2e-reach.mjs",
-    "verify:quick": "npm run check:ui-copy && npm run check:knip-exports-ratchet && npm run check:react-hooks-ratchet && npm run check:agent-guidance && npm run typecheck:full"
+    "verify:quick": "npm run check:ui-copy && npm run check:icon-font && npm run check:knip-exports-ratchet && npm run check:react-hooks-ratchet && npm run check:agent-guidance && npm run typecheck:full"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [
@@ -143,7 +145,6 @@
     "@fontsource/fraunces": "^5.3.2",
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@fontsource/material-icons": "^5.3.1",
     "@fontsource/noto-music": "^5.3.2",
     "@fontsource/roboto": "^5.3.1",
     "@likemybread/name-generator": "^2.0.0",
@@ -172,7 +173,6 @@
     "jszip": "^3.10.2",
     "lamejsfixbug121": "^1.0.0",
     "material-react-table": "^3.2.1",
-    "material-symbols": "^0.51.0",
     "midi-json-parser": "^8.1.77",
     "page-flip": "^2.0.7",
     "pdf-lib": "^1.17.1",
@@ -222,6 +222,7 @@
     "knip": "^6.56.2",
     "linkedom": "^0.18.15",
     "lint-staged": "^16.4.0",
+    "material-symbols": "^0.51.0",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "rollup-plugin-visualizer": "^7.3.0",

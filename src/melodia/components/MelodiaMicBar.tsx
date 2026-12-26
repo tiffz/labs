@@ -42,7 +42,7 @@ function MenuIconGlyph({ glyph, size = 18 }: { glyph: string; size?: number }): 
       aria-hidden
       sx={{
         fontSize: `${size}px`,
-        fontFamily: '"Material Symbols Outlined", "Material Icons", sans-serif',
+        fontFamily: '"Material Symbols Outlined", sans-serif',
         lineHeight: 1,
         fontFeatureSettings: '"liga"',
         display: 'inline-flex',

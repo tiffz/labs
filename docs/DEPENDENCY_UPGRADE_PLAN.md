@@ -30,7 +30,6 @@ and names the tests that would notice, each with the output it checks.
 | `three`, `three-bvh-csg`, `three-mesh-bvh` | Forms intersection lines in canvas pixels and in world space; Muscle canvas picks vs three's raycast |
 | `@ffmpeg/ffmpeg`, `@ffmpeg/util`           | Drums OGG and FLAC exports decode to the WAV's length and loudness                                   |
 | `essentia.js`                              | 100/120/140 BPM drum loops detected within 2%                                                        |
-| `material-symbols`                         | Drums toolbar icons render as glyphs; icon font swap shifts nothing over 2px                         |
 | `vexflow`                                  | Visual baselines; playback highlight; Drums score export                                             |
 | `lamejsfixbug121`                          | Drums MP3 export decodes to the WAV's length and loudness                                            |
 | `pdfjs-dist`                               | Zine Box reader paints each page of an imported PDF in its own colour                                |
@@ -39,7 +38,7 @@ and names the tests that would notice, each with the output it checks.
 
 The 0.x stacks each get their own Dependabot group, above the `minor-and-patch` catch-all:
 `three` (with `three-bvh-csg`, `three-mesh-bvh`, `@types/three`, `@react-three/*`), `ffmpeg`
-(`@ffmpeg/*`), `essentia` and `material-symbols`. Each PR is still auto-merged on green.
+(`@ffmpeg/*`) and `essentia`. Each PR is still auto-merged on green.
 
 Why:
 
@@ -87,7 +86,7 @@ Why bundled: these packages have tight compatibility coupling.
 ### Phase 3: Styling Stack Major
 
 - `tailwindcss` v3 → v4 (config rewrite + utility migration review).
-- Track side effects on `autoprefixer`, `postcss`, and `material-symbols` in the same PR.
+- Track side effects on `autoprefixer` and `postcss` in the same PR.
 
 ### Phase 4: Type System Major
 

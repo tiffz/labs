@@ -246,6 +246,9 @@ jobs:
     - name: CSS import order
       run: npm run check:css-import-order
 
+    - name: Icon font holds every icon in use
+      run: npm run check:icon-font
+
     - name: Workflow guardrails (single Pages deploy)
       run: npm run check:workflows
 

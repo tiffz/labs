@@ -46,6 +46,7 @@ Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas
 | Filtered grids must prune selection to visible/eligible ids             | `gesturePracticeSelection.ts`, Gesture `AGENTS.md` § Practice tag filters                               |
 | No new `!important` in CSS                                              | `check:css-important`                                                                                   |
 | CSS `@import` only at file top (before other rules)                     | `check:css-import-order`                                                                                |
+| Every icon the code names is in the icon font                           | `check:icon-font`; rebuild with `npm run generate:icon-font`                                            |
 
 ## Quality gates
 

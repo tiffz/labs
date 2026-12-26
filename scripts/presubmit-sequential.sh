@@ -37,6 +37,9 @@ npm run check:css-important
 echo "== presubmit: css import order =="
 npm run check:css-import-order
 
+echo "== presubmit: icon font =="
+npm run check:icon-font
+
 echo "== presubmit: workflow guardrails =="
 npm run check:workflows
 

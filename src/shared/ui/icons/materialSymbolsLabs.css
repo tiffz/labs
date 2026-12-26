@@ -1,0 +1,33 @@
+/*
+ * Material Symbols, cut down to the icons Labs draws. Built by `npm run generate:icon-font`; the
+ * names it holds are in materialSymbolsLabs.json. Name a new icon and `check:icon-font` asks for a
+ * rebuild.
+ *
+ * The class rule matches the one the `material-symbols` package ships. Keep it outside any cascade
+ * layer: app overrides are written against it that way.
+ */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 200 700;
+  font-display: block;
+  src: url('./material-symbols-labs.woff2') format('woff2');
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'liga';
+}
