@@ -302,7 +302,9 @@ export default defineConfig({
             if (isReactCore || id.includes('@mui/') || id.includes('@emotion/')) {
               return 'vendor';
             }
-            if (id.includes('vexflow')) {
+            // The package itself, not `@vexflow-fonts`: those are URLs that every notation app imports
+            // at startup, and they would pull this whole chunk in with them.
+            if (/node_modules[/\\]vexflow[/\\]/.test(id)) {
               return 'vexflow';
             }
             // Do NOT emit a global `three` chunk. A shared three/@react-three
@@ -358,7 +360,7 @@ export default defineConfig({
       // dep optimizer misses them on the initial scan and pre-bundles them on-demand at
       // first navigation, which re-optimizes + full-reloads the tab — a multi-second
       // "freeze" opening a song. Pre-bundle at startup instead.
-      'vexflow',
+      'vexflow/core',
       '@tiptap/react',
       '@tiptap/starter-kit',
       '@tiptap/extension-placeholder',

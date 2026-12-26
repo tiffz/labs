@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Accidental } from 'vexflow';
+import { Accidental } from 'vexflow/core';
 
 import {
   MAQAM_ACCIDENTALS,

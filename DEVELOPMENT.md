@@ -392,7 +392,7 @@ Related: **process retrospective** → skill `labs-session-retrospective`. **Bug
 
 ### Decision
 
-Emit a deterministic vendor chunk for React + MUI + Emotion, plus a shared `vexflow` chunk for notation apps. **Do not** put `three` / `@react-three` in a global shared chunk — that previously co-located React core into `three-*.js`, so every micro-app modulepreloaded ~1 MB of Three.js on first paint.
+Emit a deterministic vendor chunk for React + MUI + Emotion, plus a shared `vexflow` chunk for notation apps. Import `vexflow/core`, not `vexflow`, which carries six fonts in its JavaScript (787 KB gzipped against 187 KB), and load the code that draws with it on demand, so a page paints before its score. `vexFlowMusicFontGateGuardrails.test.ts` checks the import and the bundle size gate checks the loading. **Do not** put `three` / `@react-three` in a global shared chunk — that previously co-located React core into `three-*.js`, so every micro-app modulepreloaded ~1 MB of Three.js on first paint.
 
 ### Implementation
 

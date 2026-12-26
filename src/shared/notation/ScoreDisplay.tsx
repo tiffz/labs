@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useCallback, useState } from 'react';
-import { Renderer, Stave, StaveNote, Voice, Formatter, StaveConnector, Beam, Dot, Accidental, StaveTie, Tuplet, BarlineType } from 'vexflow';
+import { Renderer, Stave, StaveNote, Voice, Formatter, StaveConnector, Beam, Dot, Accidental, StaveTie, Tuplet, BarlineType } from 'vexflow/core';
 import type { PianoScore, ScoreNote } from '../music/scoreTypes';
 import type { PracticeNoteResult } from '../practice/types';
 import { DURATION_VEXFLOW, midiToPitchStringForKey, durationToBeats } from '../music/scoreTypes';

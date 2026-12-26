@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Fraction } from 'vexflow';
+import { Fraction } from 'vexflow/core';
 import { getChordBeamGroups } from './chordNotationBeams';
 
 describe('chordNotationBeams', () => {

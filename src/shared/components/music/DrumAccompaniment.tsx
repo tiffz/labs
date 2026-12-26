@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import Menu from '@mui/material/Menu';
@@ -8,7 +8,7 @@ import { parseRhythm } from '../../rhythm/rhythmParser';
 import { getRhythmTemplatePresets, getTemplatePresetVariationIndex, getTemplatePresetVariations } from '../../rhythm/presetDatabase';
 import { buildDarbukaEditUrl } from '../../rhythm/buildDarbukaEditUrl';
 import { RhythmTemplateVariationControls } from '../../notation/RhythmTemplateVariationControls';
-import DrumNotationMini, { type NotationStyle } from '../../notation/DrumNotationMini';
+import type { DrumNotationMiniProps, NotationStyle } from '../../notation/DrumNotationMini';
 import DarbukaTrainerIconLink from './DarbukaTrainerIconLink';
 import DiceIcon from '../DiceIcon';
 import { DRUM_SAMPLE_URLS } from '../../audio/drumSampleUrls';
@@ -32,6 +32,17 @@ import {
 } from './drumPatternEditMenu';
 import './darbukaTrainerIconLink.css';
 import './drumAccompaniment.css';
+
+// Drums are off until someone adds them, so the notation library must not delay the page.
+const LazyDrumNotationMini = lazy(() => import('../../notation/DrumNotationMini'));
+
+function DrumNotationMini(props: DrumNotationMiniProps) {
+  return (
+    <Suspense fallback={<div className="drum-notation-mini" style={{ minHeight: props.height }} />}>
+      <LazyDrumNotationMini {...props} />
+    </Suspense>
+  );
+}
 
 /** Precise drum scheduling via the playback engine's look-ahead scheduler */
 export interface DrumScheduler {

@@ -14449,7 +14449,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "component",
     "stability": "stable",
     "owner": "shared-ui",
-    "description": "Precise drum scheduling via the playback engine's look-ahead scheduler",
+    "description": "No JSDoc summary provided.",
     "tags": [
       "components",
       "music",
@@ -14489,7 +14489,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "component",
     "stability": "stable",
     "owner": "shared-ui",
-    "description": "Precise drum scheduling via the playback engine's look-ahead scheduler",
+    "description": "No JSDoc summary provided.",
     "tags": [
       "components",
       "music",
@@ -28968,6 +28968,26 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": "drum-notation-mini"
   },
   {
+    "id": "src-shared-notation-drumnotationmini-tsx-drumnotationminiprops",
+    "name": "DrumNotationMiniProps",
+    "path": "src/shared/notation/DrumNotationMini.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Style configuration for the drum notation renderer. Note ink (stems, heads, barlines) uses `inkColor`; staff lines use `staffLineColor`.",
+    "tags": [
+      "notation",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "ui",
+      "words"
+    ],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
     "id": "src-shared-notation-drumnotationmini-tsx-estimatemininotationrenderwidth",
     "name": "estimateMiniNotationRenderWidth",
     "path": "src/shared/notation/DrumNotationMini.tsx",
@@ -29004,26 +29024,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-drumnotationmini-tsx-notation-styles",
-    "name": "NOTATION_STYLES",
-    "path": "src/shared/notation/DrumNotationMini.tsx",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Predefined style presets",
-    "tags": [
-      "notation",
-      "api",
-      "react"
-    ],
-    "appsUsing": [
-      "ui",
-      "words"
-    ],
-    "exportType": "const",
     "demoId": null
   },
   {
@@ -29395,22 +29395,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-notation-index-ts-keyedhighlightsyncoptions",
     "name": "KeyedHighlightSyncOptions",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-notation-styles",
-    "name": "NOTATION_STYLES",
     "path": "src/shared/notation/index.ts",
     "kind": "component",
     "stability": "stable",

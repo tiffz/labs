@@ -179,7 +179,7 @@ Why synthesis rather than a sample library: a piano is the wrong instrument for 
 
 ## Notation
 
-[`notation/maqamStaffDraw.ts`](notation/maqamStaffDraw.ts) awaits `ensureVexFlowFontsLoaded()` **inside** the draw function, so the guarantee travels with it rather than depending on a caller remembering. `MaqamStaff` _also_ holds render on `useVexFlowMusicFontReady()` to avoid flashing an empty box. Both arms are deliberate.
+[`notation/maqamStaffDraw.ts`](notation/maqamStaffDraw.ts) awaits `ensureVexFlowFontsLoaded()` **inside** the draw function, so the guarantee travels with it rather than depending on a caller remembering. `MaqamStaff` _also_ holds render on `useVexFlowMusicFontReady()` to avoid flashing an empty box. Both arms are deliberate. The drawing code brings VexFlow, so `MaqamStaff` imports it on demand and holds the staff's space until it draws; [`notation/maqamStaffDescription.ts`](notation/maqamStaffDescription.ts) names the staff without it.
 
 ## Design
 
