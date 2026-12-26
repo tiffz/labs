@@ -494,7 +494,9 @@ export function EncoreMainShell(): React.ReactElement {
             <Tabs
               value={librarySectionTab}
               aria-label="Encore library sections"
-              variant={compactHeaderTabs ? 'fullWidth' : 'standard'}
+              // Six tabs do not fit a phone: the last ones are a swipe away.
+              variant={compactHeaderTabs ? 'scrollable' : 'standard'}
+              scrollButtons={false}
               sx={{
                 minHeight: 44,
                 width: { md: 'auto' },
@@ -509,6 +511,7 @@ export function EncoreMainShell(): React.ReactElement {
                   }),
                 },
                 '& .MuiTab-root': {
+                  flex: { xs: '1 0 0', sm: '0 1 auto' },
                   minHeight: 44,
                   px: { xs: 0, sm: 2 },
                   textTransform: 'none',

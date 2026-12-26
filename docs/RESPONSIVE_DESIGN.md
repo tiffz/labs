@@ -2,7 +2,7 @@
 
 Canonical responsive practices for Labs micro-apps. Agents and humans use this when adding or changing layout/CSS.
 
-**Enforcement:** the registry-driven floor `e2e/smoke/responsive-all-apps.spec.ts` (every smoke route at 390px: no horizontal scroll + no sub-24px touch targets), layout smokes (`npm run verify:layout`), [`.cursor/rules/layout-no-horizontal-scroll.mdc`](../.cursor/rules/layout-no-horizontal-scroll.mdc), [`.cursor/rules/responsive-design.mdc`](../.cursor/rules/responsive-design.mdc).
+**Enforcement:** the registry-driven floor `e2e/smoke/responsive-all-apps.spec.ts` (every app at 390px, on its first screen and on each sample-data screen in the route registry), layout smokes (`npm run verify:layout`), [`.cursor/rules/layout-no-horizontal-scroll.mdc`](../.cursor/rules/layout-no-horizontal-scroll.mdc), [`.cursor/rules/responsive-design.mdc`](../.cursor/rules/responsive-design.mdc).
 
 ## Breakpoints (shared scale)
 
@@ -51,8 +51,12 @@ The enforced floor (`e2e/smoke/responsive-all-apps.spec.ts`, runs per app in sco
   pattern. Canvas content that legitimately renders tiny (thumbnail mockups, stage figures) opts
   out with `data-labs-allow-small-touch-target` plus a source comment.
 
-Route floors come from `e2e/routeRegistry.ts` — a new app registered for smoke inherits these
-checks with zero extra spec code. Per-app `layout-heuristics-*.spec.ts` files stay for
+- **No new serious accessibility fault** (axe, WCAG 2.2 A and AA) and **no more text under 12px**
+  than `e2e/smoke/phoneFloorBaseline.json` records. Those numbers only go down. After a fix, lower
+  them: `LABS_UPDATE_PHONE_BASELINE=1 npm run test:e2e -- responsive-all-apps --workers=1`.
+
+Route floors come from `e2e/routeRegistry.ts` — a new app, or a new sample-data screen
+(`?e2eSeed=1`), inherits these checks with zero extra spec code. Per-app `layout-heuristics-*.spec.ts` files stay for
 app-specific assertions (padding, contrast, deeper routes).
 
 ## Conventions for Labs apps

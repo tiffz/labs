@@ -101,6 +101,15 @@ gh pr merge <n> --auto --squash --delete-branch
 npm run ci:watch -- <n>   # background; notify on FAIL only
 ```
 
+**Before you arm it, look for a pull request that edits the same files.** CI tests yours against the
+`main` of that moment and never again. Two that each pass can break `main` together, with no git
+conflict to stop them ([record](ci-failures/two-merges-crossed.json)). If this prints one, let it land
+first, then merge `main` into yours and push:
+
+```bash
+gh pr list --json number,files --jq '.[] | "\(.number) \(.files[].path)"' | grep -vE "^<n> " | grep -Ff <(git diff --name-only origin/main...)
+```
+
 Presubmit is the real gate; CI is the safety net. On failure: `npm run report:ci-failure -- <run-id>`, fix in PR scope, push, restart watch. Foreground babysit only when user asked to merge now, hotfix for broken `main`, or last action of the session — skill **`labs-babysit-pr`**.
 
 **Branch protection makes auto-merge real:** `main` requires the `checks`, `build`, `vitest`, and `e2e` status checks (classic protection, `enforce_admins: false`), so `--auto` genuinely waits for green instead of merging instantly. Admin direct pushes to `main` bypass the checks — those stay covered by `ci:watch` only. If CI job names change in `ci.yml`, update the required contexts:

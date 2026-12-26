@@ -152,6 +152,8 @@ const config: KnipConfig = {
     // Read off disk by e2e/smoke/drums-audio-export.spec.ts, which serves its wasm in place of the
     // unpkg URL audioCodecs.ts loads (no e2e request may leave the machine). Never imported.
     '@ffmpeg/core',
+    // Injected into the page by e2e/helpers/axeAudit.ts. `project` leaves out e2e/.
+    'axe-core',
   ],
   // Ignore exported types that are part of the public API or used in data structures
   ignoreExportsUsedInFile: true,

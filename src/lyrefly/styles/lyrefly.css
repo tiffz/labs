@@ -2476,8 +2476,10 @@
     opacity: 1;
   }
 
-  /* 21px tall on a phone. */
-  .lyrefly-sketchbook__attach {
+  /* 18 to 22px tall on a phone. */
+  .lyrefly-sketchbook__attach,
+  .lyrefly-print-spec__dim-link,
+  .lyrefly-workbench__title-input {
     min-height: 44px;
   }
 }

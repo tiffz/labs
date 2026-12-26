@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './labsTest';
+import { runAxeAudit } from './helpers/axeAudit';
 
 const PREVIEW = '?labs_preview_cookie_banner=1';
 
@@ -35,6 +36,8 @@ test.describe('Cookie consent (localhost preview)', () => {
 
     await page.goto(`/${PREVIEW}`);
     await expect(page.getByRole('region', { name: 'Cookie consent' })).toBeVisible();
+    // Every app shows this banner first, in the same colours. Only its top edge differs.
+    expect(await runAxeAudit(page, { rootSelector: '#labs-cookie-consent-root' })).toEqual([]);
 
     // Banner visible — still no Labs analytics bundle or GTM.
     expect(hits.filter((u) => u.includes('/scripts/analytics.js'))).toHaveLength(0);

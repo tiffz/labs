@@ -35412,7 +35412,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Hides icons until their font arrives, so nobody sees an icon's name as text. `<html>` carries `icons-pending` until then and `icons-ready` after. If the font fails to load, icons stay hidden and their buttons keep their labels. Whether the font holds a given icon is settled before release, by `npm run check:icon-font`. This used to be checked here, by measuring every icon on the page: one missing icon hid them all.",
+    "description": "Hides icons until their font arrives, so nobody sees an icon's name as text. `<html>` carries `icons-pending` until then and `icons-ready` after. If the font fails to load, icons stay hidden and their buttons keep their labels. Whether the font holds a given icon is settled before release, by `npm run check:icon-font`. This used to be checked here, by measuring every icon on the page: one missing icon hid them all. No page preloads the font. On a slow phone that brought icons 0.2 to 1.3 s sooner but delayed first paint by 0.4 s in six of seven apps (live site, 2026-12-26, 5 loads each way).",
     "tags": [],
     "appsUsing": [
       "cats",
