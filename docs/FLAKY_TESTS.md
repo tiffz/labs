@@ -185,6 +185,7 @@ retries (`playwright.config.ts` uses `retries: 0`).
    Browser spec: `npm run test:e2e:repeat -- <spec>`
 5. If full-suite only: check timer/BroadcastChannel leaks in `afterEach`
 6. If you cannot fix it now: § Quarantine policy
+7. Failed in CI: the fix lands with a record in [`docs/ci-failures/`](ci-failures) (skill `labs-ci-failure`)
 
 ## Related
 

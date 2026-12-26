@@ -86,6 +86,7 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **The Gesture Room UI / Linen theme** → [`src/gesture/DESIGN.md`](src/gesture/DESIGN.md), `.agents/rules/gesture-linen-design.md`
 - **Gesture media / preview / session cache** → [`docs/GESTURE_MEDIA_STABILITY.md`](docs/GESTURE_MEDIA_STABILITY.md), [`src/gesture/AGENTS.md`](src/gesture/AGENTS.md) § Media tiers, `.agents/rules/gesture-media-tiers.md`
 - **GitHub Actions / CI reliability** → [`docs/CI_RELIABILITY.md`](docs/CI_RELIABILITY.md) · skill `labs-babysit-pr`
+- **A CI failure `report:ci-failure` cannot explain, or a fix that came back** → [`docs/CI_FAILURE_LOOP.md`](docs/CI_FAILURE_LOOP.md) **(C)** · skill `labs-ci-failure`
 - **Adding, keeping, or deleting a CI check** → [`docs/CI_CHECK_VALUE.md`](docs/CI_CHECK_VALUE.md) **(B)** — placement (blocking / advisory / scheduled / deleted), the solo rule, three-strike, ratchet states; `.agents/rules/ci-check-value.md`
 - **Large component / App.tsx refactor** → `docs/COMPONENT_DECOMPOSITION_PATTERN.md` · skill `labs-component-decomposition`
 - **PR babysitting / merge-ready** → [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md) · skill `labs-babysit-pr`

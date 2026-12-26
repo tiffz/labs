@@ -1,6 +1,7 @@
 # Flaky test registry
 
-Track known flaky tests so they get fixed or quarantined — not masked with retries.
+Unit-test quarantines, removed tests, and the history of flaky tests up to 2026-12-20. A failure in CI
+now gets a record in [`docs/ci-failures/`](ci-failures) instead ([`CI_FAILURE_LOOP.md`](CI_FAILURE_LOOP.md)).
 
 **Policy:** [`docs/FLAKY_TESTS.md`](FLAKY_TESTS.md) · **CI health:** `npm run report:ci-health`
 
@@ -70,5 +71,7 @@ Track known flaky tests so they get fixed or quarantined — not masked with ret
 1. **Reproduce** — smallest command (`npx vitest run <file>` or `npx playwright test <spec>`).
 2. **Run 3× consecutively** before declaring fixed.
 3. **Fix root cause** — preload/mocks, stable selectors, isolate timers — not timeout increases alone.
-4. **Update this registry** — move row to Resolved or delete quarantine entry.
-5. **Measure** — `npm run report:ci-health` weekly; target >90% success rate excluding cancelled runs.
+4. **Update this registry** — delete the quarantine row once the fix lands. A CI failure's cause goes
+   in [`docs/ci-failures/`](ci-failures), not here.
+5. **Measure** — `npm run ci:causes`: whether each fix held, and how many runs fail for reasons other
+   than the change.

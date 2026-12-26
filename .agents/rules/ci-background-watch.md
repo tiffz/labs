@@ -41,6 +41,6 @@ After a push/PR, do not sit idle watching CI (~8–15 min). Default flow:
    the change wastes their time and makes a working fix look broken. Root cause class:
    `reported-unshipped`.
 
-On FAIL: `npm run report:ci-failure -- <run-id>`; fix within PR scope (never weaken CI, never `--no-verify`); a failing **visual** step → skill [`labs-visual-judge`](../skills/labs-visual-judge/SKILL.md); suspected flake → merge latest `main` first ([`docs/FLAKY_TESTS.md`](../../docs/FLAKY_TESTS.md)).
+On FAIL: `npm run report:ci-failure -- <run-id>`; if nobody has explained it, find out why first (skill [`labs-ci-failure`](../skills/labs-ci-failure/SKILL.md)); fix within PR scope (never weaken CI, never `--no-verify`); a failing **visual** step → skill [`labs-visual-judge`](../skills/labs-visual-judge/SKILL.md); suspected flake → merge latest `main` first ([`docs/FLAKY_TESTS.md`](../../docs/FLAKY_TESTS.md)).
 
 Full procedure, when to babysit synchronously (user asked / hotfix / last action), and handoff honesty (watchers die with the session; auto-merge still covers success; never report unobserved green): [`docs/PR_WORKFLOW.md`](../../docs/PR_WORKFLOW.md) § CI without blocking the session + skill [`labs-babysit-pr`](../skills/labs-babysit-pr/SKILL.md). Root cause class: `ci-blocking-idle`.

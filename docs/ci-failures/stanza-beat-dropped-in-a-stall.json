@@ -1,0 +1,46 @@
+{
+  "title": "A stall of the page dropped a beat of Stanza’s drums",
+  "kind": "product",
+  "class": "main-thread-jank",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [48005067772, 48862822463, 49077147346, 49086695927],
+  "rate": {
+    "red": 4,
+    "of": 31
+  },
+  "match": [
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "(dum\\.wav|click\\.mp3) at 0\\.\\d"
+    }
+  ],
+  "whys": {
+    "Why was a beat missing?": [
+      {
+        "because": "One drum hit was absent and its click came 30 to 40 ms late.",
+        "level": "event",
+        "basis": "read",
+        "source": "PR 359"
+      },
+      {
+        "because": "Both layers queued sound only 250 ms ahead, and the page could block for longer than that.",
+        "level": "code",
+        "basis": "read",
+        "source": "PR 359: long tasks of 260 to 350 ms at 4x CPU"
+      },
+      {
+        "because": "The look-ahead was chosen on a fast machine. No test stalled the page on purpose, so CI’s slower machines were the first to try it.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "Drums and metronome share the new constant. Other apps that schedule ahead use src/shared/audio/platform and were not checked here.",
+  "wrongIf": "A beat goes missing in a run with no stall over 500 ms.",
+  "fix": {
+    "prs": [359],
+    "scope": "case",
+    "change": "Sound is queued 0.5 s ahead, and a test blocks the page for 350 ms to prove it.",
+    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
+  }
+}

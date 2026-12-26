@@ -1,0 +1,53 @@
+{
+  "title": "A VexFlow update changed how wide scores are drawn, and five updates went red before anyone asked why",
+  "kind": "product",
+  "class": "upgrade-spotcheck-gap",
+  "workflows": ["CI/CD"],
+  "runs": [
+    45155689677, 46398495973, 47798740192, 49077539080, 49104784110, 49263628069
+  ],
+  "rate": {
+    "red": 6,
+    "of": 6
+  },
+  "match": [
+    {
+      "test": "[words] desktop baseline",
+      "error": "2421\\d pixels \\(ratio"
+    },
+    {
+      "test": "layout-heuristics-melodia.spec.ts",
+      "error": "Received:\\s+490\\.39"
+    }
+  ],
+  "whys": {
+    "Why did every weekly update fail for three weeks?": [
+      {
+        "because": "The Words screenshot differed by the same 24,210 pixels each time, and Melodia’s staff ran 100 px off a phone screen.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the logs of these runs"
+      },
+      {
+        "because": "VexFlow 5.11 stopped pinning the width of the score’s container, and our layout relied on that.",
+        "level": "code",
+        "basis": "read",
+        "source": "PRs 347 and 358"
+      },
+      {
+        "because": "Each red update was looked at alone, so one real change read as three weeks of flaky CI.",
+        "level": "system",
+        "basis": "read",
+        "source": "header of scripts/lib/ciFailureSpecs.mjs"
+      }
+    ]
+  },
+  "siblings": "Both apps that showed it are fixed. Any other dependency bump can repeat this: the group holds 30 or more packages, so the culprit is not named.",
+  "wrongIf": "The same screenshot fails on an update that leaves VexFlow alone.",
+  "fix": {
+    "prs": [347, 358, 374],
+    "scope": "class",
+    "change": "Both layouts set their own width. The failure report now says when the same test failed the same way in other runs.",
+    "guard": "src/shared/ciFailureSpecs.test.ts"
+  }
+}

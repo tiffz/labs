@@ -1,0 +1,73 @@
+{
+  "title": "A new Stanza test that failed 4 times in 10 merged, then turned other branches red",
+  "kind": "product",
+  "class": "flaky-test-merged",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [
+    50371133017, 50372936483, 50376988504, 50378842938, 50378843117,
+    50382261620, 50382261700, 50382786943, 50394494564, 50397408991,
+    50398715459, 50399127706, 50399128146, 50400565707, 50400565711,
+    50402043456, 50402043569, 50404468722, 50420324099, 50423363550,
+    50423917648, 50426370916
+  ],
+  "rate": {
+    "red": 21,
+    "of": 48
+  },
+  "match": [
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "dum\\.wav at (-\\d+)? ms from the music"
+    }
+  ],
+  "whys": {
+    "Why did beat 1 sound before the music?": [
+      {
+        "because": "After a loop jumps back, the drum for beat 1 came 32 to 102 ms early, or not at all.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the errors of these runs"
+      },
+      {
+        "because": "The player reports its target time while it is still seeking, then creeps, stalls and creeps again before sound starts. Each version of the code took one of those for playback.",
+        "level": "code",
+        "basis": "read",
+        "source": "PRs 368, 371 and 378"
+      },
+      {
+        "because": "Each fix was tested against the clock traces collected so far, on a Mac that never showed the next pattern, so it took three fixes to cover what CI does.",
+        "level": "system",
+        "basis": "read",
+        "source": "PR 378: \"This Mac never reproduced an early beat\""
+      }
+    ],
+    "Why did one test turn 21 runs red on 8 branches?": [
+      {
+        "because": "PR 368 merged the test and a partial fix on 2026-12-18. Until PR 378 landed 7 hours later, 10 of 24 CI/CD runs and 13 of 24 production-build runs failed on this spec.",
+        "level": "event",
+        "basis": "measured",
+        "source": "run history from 19:35 to 02:49 UTC; two of the 23 were late beats, a separate cause"
+      },
+      {
+        "because": "The test passed its one required run by luck. The production-build run failed on it, but auto-merge does not wait for that run: it merged 17 seconds before the result came in.",
+        "level": "code",
+        "basis": "measured",
+        "source": "run 50371133017 ended at 19:35:38, the merge was at 19:35:21"
+      },
+      {
+        "because": "Nothing asked a new browser test to pass more than once before everyone depended on it.",
+        "level": "system",
+        "basis": "read",
+        "source": "ci.yml before PR 381"
+      }
+    ]
+  },
+  "siblings": "The repeat leg runs against the dev server only. A new test that is flaky only on the production build can still merge, because that lane is advisory.",
+  "wrongIf": "A spec that passed its ten repeats turns other branches red within days of merging.",
+  "fix": {
+    "prs": [368, 371, 378, 381],
+    "scope": "class",
+    "change": "Beat 1 waits until the clock is 60 ms past the landing. CI now runs every new or changed browser test up to 10 times before it can merge; this one would have passed all ten about 1 time in 200.",
+    "guard": "scripts/run-repeat-e2e.mjs"
+  }
+}

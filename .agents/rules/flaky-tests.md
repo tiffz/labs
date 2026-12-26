@@ -20,7 +20,8 @@ Read [`docs/FLAKY_TESTS.md`](../../docs/FLAKY_TESTS.md) when a test fails interm
    3b. Vitest `--retry=1` in CI is allowed only for documented worker-teardown flakes until eliminated.
 4. **Verify** with three consecutive runs: `for i in 1 2 3; do npx vitest run <file> || break; done`
    Browser test: `npm run test:e2e:repeat -- <spec>`, up to 10 in a row. CI does the same to every spec a PR changes.
-5. **Quarantine** for 7 days at most ([policy](../../docs/FLAKY_TESTS.md#quarantine-policy)). Browser test: `@flaky` tag and a dated reason on the test. Unit test: `*.flaky.test.ts` and a row in [`docs/FLAKY_TEST_REGISTRY.md`](../../docs/FLAKY_TEST_REGISTRY.md).
+5. **Failed in CI** → the fix lands with a record in `docs/ci-failures/` (skill `labs-ci-failure`).
+6. **Quarantine** for 7 days at most ([policy](../../docs/FLAKY_TESTS.md#quarantine-policy)). Browser test: `@flaky` tag and a dated reason on the test. Unit test: `*.flaky.test.ts` and a row in [`docs/FLAKY_TEST_REGISTRY.md`](../../docs/FLAKY_TEST_REGISTRY.md).
 
 ## Slow tests
 

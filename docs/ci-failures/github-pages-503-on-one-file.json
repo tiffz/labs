@@ -1,0 +1,46 @@
+{
+  "title": "GitHub Pages answered one file with a 503, and the live check called the site broken",
+  "kind": "provider",
+  "class": "outside-fault-fails-check",
+  "workflows": ["Live site check"],
+  "runs": [49880779883, 49894855909, 50087753960],
+  "rate": {
+    "red": 3,
+    "of": 18
+  },
+  "match": [
+    {
+      "test": "liveSite.live.ts",
+      "error": "status of 5\\d\\d"
+    }
+  ],
+  "whys": {
+    "Why did the live check fail?": [
+      {
+        "because": "One script or font per run came back as HTTP 503. The next load was fine.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the logs of these runs"
+      },
+      {
+        "because": "The check loaded a page again only when the page itself failed, not one of its files.",
+        "level": "code",
+        "basis": "read",
+        "source": "PR 371"
+      },
+      {
+        "because": "A check on someone else’s service needs a rule for that service’s short faults, and this one was written without it.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "The e2e suite blocks outside hosts. Deploys already retry GitHub Pages errors. The live check was the only one left.",
+  "wrongIf": "A 503 lasts past the second load. Then visitors see it too, and the check is right to fail.",
+  "fix": {
+    "prs": [371],
+    "scope": "case",
+    "change": "Load the page a second time, once, and only when our own host failed a request.",
+    "guard": "e2e/live/liveSite.live.ts"
+  }
+}

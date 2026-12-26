@@ -8,34 +8,56 @@ on:
 
 jobs:
   ci-success-rate:
-    name: CI success rate report (target >90%)
+    name: Why CI failed, and which fixes held
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
       issues: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
 
-      # Exit 1 = measured and below target; exit 2 = could not measure (GitHub API outage). They
-      # must not share a path: on 2026-10-05 a 502 from the runs API filed "CI success rate below
-      # 90%" for a week whose runs were never read.
-      - name: Report CI health (advisory gate)
+      # The runner's default Node may be older than the scripts need (Map.groupBy).
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+
+      # Exit 1 = a failure nobody explained, a fix that did not hold, a cause still open, or a class
+      # owed a wider fix (docs/CI_FAILURE_LOOP.md). Exit 2 = no result: GitHub could not be read, or
+      # the script broke. They must not share a path: on 2026-10-05 a 502 from the runs API filed
+      # an issue for a week whose runs were never read. Reads failed runs' logs: about a minute.
+      - name: Why CI failed, and which fixes held
+        id: causes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          node scripts/ci-causes.mjs --check > ci-causes.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          tee -a "$GITHUB_STEP_SUMMARY" < ci-causes.md
+
+      # Reported, not gated. It used to fail the job below 90%, but a pass rate cannot tell a branch
+      # CI rightly stopped from a flaky test, so it kept the issue open with nothing to do. The step
+      # above flags every red run that was not the change's own fault.
+      - name: Success rate, last 7 days
         id: ci_health
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
-          node scripts/ci-health-report.mjs --days 7 --fail-below 90 > ci-health.md
+          node scripts/ci-health-report.mjs --days 7 > ci-health.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
           cat ci-health.md
+          { cat ci-causes.md; echo; echo '---'; echo; cat ci-health.md; } > report.md
 
       # This used to emit only `::warning`, which meant the CI health monitor was warning into a
       # log during the same ten days the nightly audit sat red — the monitor and the thing it was
       # meant to catch failed silently together. Same pattern as the dependency-audit job below:
       # write it down, then fail visibly. docs/CI_CHECK_VALUE.md § The solo rule.
-      - name: File a health issue when below target
-        if: steps.ci_health.outputs.code == '1'
+      - name: File a health issue when there is something to do
+        if: steps.causes.outputs.code == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -45,30 +67,40 @@ jobs:
           # never been created. Make the label a precondition the workflow satisfies itself.
           gh label create ci-health --force \
             --color FBCA04 \
-            --description "CI success rate below the 90% target (weekly gate)"
+            --description "CI failures to explain or fix (weekly report)"
           existing=$(gh issue list --label ci-health --state open --json number --jq 'length')
           if [ "$existing" = "0" ]; then
             gh issue create \
-              --title "CI success rate below 90%" \
+              --title "CI failures need attention" \
               --label ci-health \
-              --body "$(printf 'The weekly gate measured CI success below the 90%% target.\n\nPer docs/ENGINEERING_HEALTH.md, triage is the first task of the next working session, before feature work. Start with the test at the top of "failed in more than one run": one fix there clears the most red. Triage any run the list cannot rank with `npm run report:ci-failure -- <run-id>`. Fix it at the root (docs/FLAKY_TESTS.md), with no retries and no quarantine-and-forget.\n\n%s\n\nRun: %s/%s/actions/runs/%s' "$(cat ci-health.md)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+              --body "$(printf 'First task of the next working session, before feature work (docs/ENGINEERING_HEALTH.md): skill labs-ci-failure. Start with "Nobody has explained these", then anything that came back. This issue closes itself when the weekly report has nothing left to do.\n\n%s\n\nRun: %s/%s/actions/runs/%s' "$(cat report.md)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
           else
             # Say what is failing this week. Skipping here left #178 with no new facts while one
             # baseline failed six runs in a row.
             number=$(gh issue list --label ci-health --state open --json number --jq '.[0].number')
-            gh issue comment "$number" --body-file ci-health.md
+            gh issue comment "$number" --body-file report.md
           fi
 
-      - name: Fail the job so the advisory is visible
-        if: steps.ci_health.outputs.code == '1'
+      - name: Close the issue when there is nothing left to do
+        if: steps.causes.outputs.code == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error title=CI success rate below 90%::See the filed ci-health issue. Triage with npm run report:ci-health and docs/ENGINEERING_HEALTH.md."
+          for n in $(gh issue list --label ci-health --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "In the last 30 days every red run has a cause, and no fix has come undone."
+          done
+
+      # always(): a failed step above must not hide that nothing was measured.
+      - name: Fail visibly when CI health could not be measured
+        if: ${{ always() && (steps.causes.outputs.code != '0' && steps.causes.outputs.code != '1' || steps.ci_health.outputs.code != '0') }}
+        run: |
+          echo "::error title=CI health not measured::No result (exits ${{ steps.causes.outputs.code }} and ${{ steps.ci_health.outputs.code }}). See the step log; re-run the workflow."
           exit 1
 
-      - name: Fail visibly when CI health could not be measured
-        if: steps.ci_health.outputs.code != '0' && steps.ci_health.outputs.code != '1'
+      - name: Fail the job so the advisory is visible
+        if: steps.causes.outputs.code == '1'
         run: |
-          echo "::error title=CI health not measured::The GitHub runs API failed after retries (exit ${{ steps.ci_health.outputs.code }}). No health verdict this week; re-run the workflow."
+          echo "::error title=CI failures need attention::See the ci-health issue, or run npm run ci:causes. Then skill labs-ci-failure."
           exit 1
 
   dependency-audit:

@@ -106,7 +106,7 @@ jobs:
           gh issue create \
             --title "e2e smokes fail against the production build" \
             --label e2e-prod-build \
-            --body "$(printf 'The e2e-prod-build lane is red on %s.\n\nThe dev-server e2e job can pass while this fails: StrictMode-masked and minifier-only bugs show only here.\n\nRepro: `npm run test:e2e:prod` (or `LABS_E2E_PREVIEW=1 npx playwright test <spec>` after a `VITE_LABS_E2E_HOOKS=1` build).\n\nRun: %s' "$WHERE" "$run_url")"
+            --body "$(printf 'The e2e-prod-build lane is red on %s.\n\nThe dev-server e2e job can pass while this fails: StrictMode-masked and minifier-only bugs show only here.\n\nWhy: `npm run report:ci-failure -- %s`, then skill labs-ci-failure.\n\nRepro: `npm run test:e2e:prod` (or `LABS_E2E_PREVIEW=1 npx playwright test <spec>` after a `VITE_LABS_E2E_HOOKS=1` build).\n\nRun: %s' "$WHERE" "$GITHUB_RUN_ID" "$run_url")"
         else
           gh issue comment "$existing" --body "Still red on $WHERE: $run_url"
         fi

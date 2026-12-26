@@ -17,30 +17,51 @@ const execFileAsync = promisify(execFile);
 const ANSI = /\x1b\[[0-9;]*m/g;
 const TIMESTAMP = /^\d{4}-\d\d-\d\dT\S+Z /;
 
-/** `  1) [e2e] › e2e/smoke/x.spec.ts:69:3 › Suite › title ─────` */
-const FAILURE_HEADING = /^\s+\d+\) \[([^\]]+)\] › (\S+?):\d+:\d+ › (.+?)\s*─*\s*$/;
-const PIXEL_DIFF = /(\d+) pixels \(ratio [\d.]+ of all image pixels\) are different/;
+/** `  1) [e2e] › e2e/smoke/x.spec.ts:69:3 › Suite › title ─────`. The live-site config has no project. */
+const FAILURE_HEADING =
+  /^\s+\d+\) (?:\[([^\]]+)\] › )?(\S+?):\d+:\d+ › (.+?)\s*─*\s*$/;
+const PIXEL_DIFF =
+  /(\d+) pixels \(ratio [\d.]+ of all image pixels\) are different/;
+
+/** Enough of the report to hold the error and what it received, not the code listing of every test. */
+const ERROR_LINES = 40;
+
+const clean = (raw) => raw.replace(TIMESTAMP, '').replace(ANSI, '');
 
 /**
  * @param {string} log raw GitHub job log
- * @returns {{key: string, project: string, file: string, title: string, pixels: number | null}[]}
+ * @returns {{key: string, project?: string, file: string, title: string, pixels: number | null, error: string}[]}
  */
 export function parseFailedSpecs(log) {
   const found = new Map();
   let current = null;
+  let errorLines = 0;
   for (const raw of log.split('\n')) {
-    const line = raw.replace(TIMESTAMP, '').replace(ANSI, '');
+    const line = clean(raw);
     const heading = FAILURE_HEADING.exec(line);
     if (heading) {
       const [, project, file, title] = heading;
       // No line number in the key: it moves whenever the spec file is edited.
       const key = `${file} › ${title}`;
-      current = found.get(key) ?? { key, project, file, title, pixels: null };
+      current = found.get(key) ?? {
+        key,
+        project,
+        file,
+        title,
+        pixels: null,
+        error: '',
+      };
+      errorLines = 0;
       found.set(key, current);
       continue;
     }
+    // A later error, such as the frame-stall report, says what the first one meant: keep it past the limit.
+    const later = /^\s*\w*Error: /.test(line);
+    if (current && line.trim() && (errorLines++ < ERROR_LINES || later))
+      current.error += `${line.trim()}\n`;
     const diff = PIXEL_DIFF.exec(line);
-    if (diff && current && current.pixels === null) current.pixels = Number(diff[1]);
+    if (diff && current && current.pixels === null)
+      current.pixels = Number(diff[1]);
   }
   return [...found.values()];
 }
@@ -57,7 +78,12 @@ export function groupRepeatFailures(runs) {
   const groups = new Map();
   for (const run of runs) {
     for (const spec of run.specs) {
-      const g = groups.get(spec.key) ?? { key: spec.key, runIds: [], branches: new Set(), pixels: [] };
+      const g = groups.get(spec.key) ?? {
+        key: spec.key,
+        runIds: [],
+        branches: new Set(),
+        pixels: [],
+      };
       g.runIds.push(run.runId);
       g.branches.add(run.branch);
       g.pixels.push(spec.pixels);
@@ -65,8 +91,15 @@ export function groupRepeatFailures(runs) {
     }
   }
   return [...groups.values()]
-    .map((g) => ({ key: g.key, runIds: g.runIds, branches: [...g.branches].sort(), ...judge(g) }))
-    .sort((a, b) => b.runIds.length - a.runIds.length || a.key.localeCompare(b.key));
+    .map((g) => ({
+      key: g.key,
+      runIds: g.runIds,
+      branches: [...g.branches].sort(),
+      ...judge(g),
+    }))
+    .sort(
+      (a, b) => b.runIds.length - a.runIds.length || a.key.localeCompare(b.key)
+    );
 }
 
 function judge({ runIds, branches, pixels }) {
@@ -88,7 +121,11 @@ function judge({ runIds, branches, pixels }) {
     };
   }
   if (runIds.length > 1) {
-    return { verdict: 'one-branch', advice: 'Fails repeatedly on one branch: suspect that branch’s change first.' };
+    return {
+      verdict: 'one-branch',
+      advice:
+        'Fails repeatedly on one branch: suspect that branch’s change first.',
+    };
   }
   return { verdict: 'once', advice: 'Failed once in this window.' };
 }
@@ -100,29 +137,77 @@ function judge({ runIds, branches, pixels }) {
  * @param {Parameters<typeof groupRepeatFailures>[0]} runs
  */
 export function formatRepeatFailures(runs, { limit = 10 } = {}) {
-  if (runs.length === 0) return 'No verdict: no failed run’s logs could be read.';
+  if (runs.length === 0)
+    return 'No verdict: no failed run’s logs could be read.';
   const repeats = groupRepeatFailures(runs).filter((g) => g.runIds.length > 1);
   const lines = repeats
     .slice(0, limit)
-    .map((g) => `- **${g.runIds.length} runs** \`${g.key}\`\n  ${g.advice}\n  Runs: ${g.runIds.join(', ')}`);
-  if (lines.length === 0) lines.push(`No Playwright test failed in more than one of the ${runs.length} run(s) read.`);
+    .map(
+      (g) =>
+        `- **${g.runIds.length} runs** \`${g.key}\`\n  ${g.advice}\n  Runs: ${g.runIds.join(', ')}`
+    );
+  if (lines.length === 0)
+    lines.push(
+      `No Playwright test failed in more than one of the ${runs.length} run(s) read.`
+    );
   const other = runs.filter((r) => r.specs.length === 0).map((r) => r.runId);
   if (other.length > 0) {
     lines.push(
       `- ${other.length} run(s) failed on something other than a Playwright test, so this list cannot rank them. ` +
-        `Triage each with \`npm run report:ci-failure -- <run-id>\`: ${other.join(', ')}`,
+        `Triage each with \`npm run report:ci-failure -- <run-id>\`: ${other.join(', ')}`
     );
   }
   return lines.join('\n');
 }
 
 async function gh(args) {
-  const { stdout } = await execFileAsync('gh', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const { stdout } = await execFileAsync('gh', args, {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  });
   return stdout;
 }
 
+/** This step only reports that another job failed, so it is never a cause of its own. */
+export const ROLL_UP_STEP = 'Every e2e leg passed';
+
 /**
- * Read the failed specs of each run from its job logs, a few runs at a time.
+ * What failed in one job: its Playwright tests, or the step itself when no test is to blame.
+ *
+ * @param {{name: string, steps?: {name: string, conclusion: string}[]}} job
+ * @param {string} log
+ * @returns {{test: string, error: string}[]}
+ */
+export function failuresInJob(job, log) {
+  const specs = parseFailedSpecs(log);
+  if (specs.length > 0)
+    return specs.map((s) => ({ test: s.key, error: s.error }));
+  const steps = (job.steps ?? [])
+    .filter((s) => RED.has(s.conclusion))
+    .map((s) => s.name);
+  if (steps.length > 0 && steps.every((name) => name === ROLL_UP_STEP))
+    return [];
+  const lines = log
+    .split('\n')
+    .map(clean)
+    .filter((l) => l.trim());
+  const end = lines.findIndex((l) => l.startsWith('##[error]'));
+  const tail = lines
+    .slice(0, end === -1 ? undefined : end + 1)
+    .slice(-ERROR_LINES);
+  return [
+    {
+      test: `${job.name} › ${steps.join(', ') || 'no failed step'}`,
+      error: tail.join('\n'),
+    },
+  ];
+}
+
+const RED = new Set(['failure', 'timed_out', 'startup_failure']);
+export const isRed = (run) => RED.has(run.conclusion);
+
+/**
+ * Read what failed in each run from its job logs, a few runs at a time.
  *
  * A run whose logs cannot be read goes in `unreadable`. It must not become "no failed specs":
  * expired logs and a clean run would then look the same.
@@ -137,15 +222,36 @@ export async function readFailedSpecs(runs, { concurrency = 4 } = {}) {
     for (let run = queue.shift(); run; run = queue.shift()) {
       try {
         const base = 'repos/{owner}/{repo}/actions';
-        const jobs = JSON.parse(await gh(['api', `${base}/runs/${run.databaseId}/jobs?per_page=100`])).jobs;
+        const jobs = JSON.parse(
+          await gh(['api', `${base}/runs/${run.databaseId}/jobs?per_page=100`])
+        ).jobs;
         const specs = new Map();
-        for (const job of jobs.filter((j) => j.conclusion === 'failure')) {
+        const failures = new Map();
+        for (const job of jobs.filter((j) => RED.has(j.conclusion))) {
           const log = await gh(['api', `${base}/jobs/${job.id}/logs`]);
           for (const spec of parseFailedSpecs(log)) specs.set(spec.key, spec);
+          for (const failure of failuresInJob(job, log))
+            failures.set(failure.test, failure);
         }
-        read.push({ runId: run.databaseId, branch: run.headBranch, specs: [...specs.values()] });
+        // A red run with nothing red inside is a fact to report, not an explained run.
+        if (failures.size === 0)
+          failures.set('', {
+            test: 'the run itself',
+            error: 'no failed job, or only the roll-up',
+          });
+        read.push({
+          runId: run.databaseId,
+          branch: run.headBranch,
+          specs: [...specs.values()],
+          failures: [...failures.values()],
+        });
       } catch (err) {
-        unreadable.push({ runId: run.databaseId, reason: String(err.stderr || err.message).trim().split('\n')[0] });
+        unreadable.push({
+          runId: run.databaseId,
+          reason: String(err.stderr || err.message)
+            .trim()
+            .split('\n')[0],
+        });
       }
     }
   }
