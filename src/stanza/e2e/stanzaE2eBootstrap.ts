@@ -359,10 +359,7 @@ export function installStanzaE2eHooks(): void {
       return addToLibrary(await buildE2eSongWithSectionBeats());
     },
     async seedSongWithYoutubeBeats() {
-      const row = await buildE2eSongWithYoutubeBeats();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithYoutubeBeats());
     },
     async seedSongWithPlaythrough() {
       return addToLibrary(await buildE2eSongWithPlaythrough());
