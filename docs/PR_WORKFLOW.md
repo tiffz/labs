@@ -126,7 +126,7 @@ Honest limits: background watchers are session-scoped; auto-merge still lands gr
 | Presubmit not run on HEAD              | Style nits with no CI impact (fix if trivial) |
 | Unreviewed visual/audio snapshot diffs | Empty human review                            |
 
-Never weaken CI, skip hooks, or `--no-verify` to merge. Agents merge only when the user asked (or babysit through merge).
+Never weaken CI, skip hooks, or `--no-verify` to merge. Agents merge by default once this bar is met; [`AGENTS.md`](../AGENTS.md) § Ask first lists the exceptions.
 
 Stacked PRs: merge foundation first; rebase/merge `main` into downstream before next. Rapid merges cancel superseded CI runs — check the **latest** run on `main`.
 
@@ -136,10 +136,10 @@ Skill **`labs-split-to-prs`**. Feature trains that touch CI + multiple apps + e2
 
 ## Agent + user conventions
 
-| Action                          | Default                                |
-| ------------------------------- | -------------------------------------- |
-| Commit / push / open PR / merge | Ask first (unless user said that verb) |
-| Force-push `main`               | Never without explicit request         |
+| Action                          | Default                                                                       |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| Commit / push / open PR / merge | Do it once presubmit is green ([`AGENTS.md`](../AGENTS.md) § Ship by default) |
+| Force-push `main`               | Never without explicit request                                                |
 
 ## Related
 

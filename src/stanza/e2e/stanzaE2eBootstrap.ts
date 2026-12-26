@@ -197,6 +197,20 @@ async function buildE2eSongWithSectionBeats(): Promise<StanzaSong> {
   };
 }
 
+export const STANZA_E2E_YOUTUBE_BEATS_SONG_TITLE = 'E2E YouTube Beats Song';
+
+/** The section-beats song on YouTube, for a spec that stands in for the player. */
+async function buildE2eSongWithYoutubeBeats(): Promise<StanzaSong> {
+  return {
+    ...(await buildE2eSongWithSectionBeats()),
+    localAudioBlob: undefined,
+    localMediaFingerprint: undefined,
+    id: '__stanza_e2e_youtube_beats__',
+    ytId: 'e2eYtBeats0',
+    title: STANZA_E2E_YOUTUBE_BEATS_SONG_TITLE,
+  };
+}
+
 /** ~3s local WAV for play-through / premature-metadata e2e. */
 async function buildE2eSongWithPlaythrough(): Promise<StanzaSong> {
   const durationSec = 3;
@@ -302,6 +316,7 @@ export type StanzaE2eWindowHooks = {
   seedSongWithLoopPlayback: () => Promise<string>;
   seedSongWithSoakPlayback: () => Promise<string>;
   seedSongWithSectionBeats: () => Promise<string>;
+  seedSongWithYoutubeBeats: () => Promise<string>;
   seedSongWithPlaythrough: () => Promise<string>;
   seedSongWithPracticeRail: () => Promise<string>;
   seedSongWithDualSources: () => Promise<string>;
@@ -345,6 +360,12 @@ export function installStanzaE2eHooks(): void {
     },
     async seedSongWithSectionBeats() {
       const row = await buildE2eSongWithSectionBeats();
+      await stanzaDb.songs.put(row);
+      writeStanzaLastSelectedSongId(row.id);
+      return row.id;
+    },
+    async seedSongWithYoutubeBeats() {
+      const row = await buildE2eSongWithYoutubeBeats();
       await stanzaDb.songs.put(row);
       writeStanzaLastSelectedSongId(row.id);
       return row.id;

@@ -36,6 +36,8 @@ export type UseStanzaTransportLoopRefs = {
   skippedBySegmentIdRef: MutableRefObject<SkippedSegmentSet>;
   hasAnySkippedSectionRef: MutableRefObject<boolean>;
   isYoutubeRef: MutableRefObject<boolean>;
+  /** YouTube is loading: `playingRef` says playing, but its clock holds still. */
+  ytBufferingRef: MutableRefObject<boolean>;
   lastUserEnteredSectionIdRef: MutableRefObject<string | null>;
   seekUnifiedRef: MutableRefObject<(tRaw: number, opts?: { flushPlaybackState?: boolean }) => void>;
   playUnifiedRef: MutableRefObject<() => void>;
@@ -234,7 +236,9 @@ export function useStanzaTransportLoop(opts: UseStanzaTransportLoopOptions): {
           scheduleNext(true);
           return;
         }
-        if (!refs.playingRef.current) {
+        // A clock held by loading is no position to wrap from, and no fault to report.
+        const loading = refs.isYoutubeRef.current && refs.ytBufferingRef.current;
+        if (!refs.playingRef.current || loading) {
           pausedForSkipExhausted = false;
           loopWrapPrevTimeRef.current = null;
           loopWrapStallFramesRef.current = 0;
