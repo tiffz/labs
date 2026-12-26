@@ -7,7 +7,7 @@
  *
  * Repeats miss a race that is lost one time in fifty. On 2026-12-26 five passes of every spec, 1,860
  * runs, found one failure; one pass with the test lagging behind the page (e2e/helpers/lateTest.ts)
- * found seven, all real. So each spec also runs once late.
+ * found seven, and CI's slower machine an eighth, all real. So each spec also runs once late.
  *
  * The runner is run-repeat-e2e.mjs; ciE2eLegs.mjs decides whether CI starts the leg at all. Guard:
  * src/shared/e2eRepeat.test.ts.

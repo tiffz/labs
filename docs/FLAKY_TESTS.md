@@ -128,7 +128,7 @@ Add new **slow** tests using these conventions so pre-commit stays fast.
 A browser test races the app when it passes only while it keeps up with the page. On a slow runner it
 falls behind and fails, on someone else's change. Repeating such a test rarely shows it. On 2026-12-26
 CI ran every browser test five times, 1,860 runs, and one failed. Run once with the test made late,
-seven failed, and each was a real race. So make the test late:
+seven failed, and an eighth on CI's slower machine. Each was a real race. So make the test late:
 
 ```bash
 LABS_E2E_LATE_MS=1000 npx playwright test --project=e2e e2e/smoke/<spec>.spec.ts
@@ -145,6 +145,7 @@ thing still passes. What fails:
 | Finds an element, then measures it (`evaluate`, `boundingBox`)  | Measures a node a redraw removed | Find and measure in one call, from a parent that stays                         |
 | Uses a lookup that fits one element only until a second appears | Finds two and stops              | `getByRole` with `exact`, which also skips hidden elements                     |
 | Stubs a slow request with a fixed delay, to catch the progress  | Looks after the delay            | Let the test release the request once it has looked                            |
+| Measures an action by reading the total right after it          | Counts what the page did next    | Mark the end of the action in the page, and count up to that                   |
 
 It can miss a test that counts its own looks to tell time, such as "five the same in a row". Use the
 page's clock. A test of the time between two actions, such as a double tap, cannot pass late: put
