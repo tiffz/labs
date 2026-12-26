@@ -17,7 +17,7 @@ Get the PR to a **merge-ready** state: green CI, conflicts resolved, actionable 
 4. **CI** — start with `npm run report:ci-failure -- <run-id>`: for browser tests it names each failure and compares it with the last 20 failed runs; for anything else, open the job log. Its **Why** section names the recorded cause, or says nobody has explained it → skill `labs-ci-failure` before fixing. Not seen elsewhere → suspect this PR. Same diff elsewhere → judge it once (`labs-visual-judge`). Many branches → compare the errors; if they match, fix the root cause in its own PR. Fix failures **within this PR's scope**. Never weaken CI/workflows to pass. Never make unrelated code changes to green unrelated failures — report instead. If failure seems unrelated, merge latest base branch first (another PR may have fixed it)
 5. **Verify** — push scoped fixes, re-watch CI until mergeable + green + comments triaged
 6. **Labs gate** — run `npm run presubmit` locally before pushing substantive fixes
-7. **Merge (when authorized)** — if user asked to merge and CI is green: `gh pr merge <n> --squash --delete-branch`, then `git checkout main && git pull`. Merge stacked PRs in dependency order (see PR workflow doc)
+7. **Merge** — by default, once the merge bar below is met: `gh pr merge <n> --auto --squash --delete-branch`. Confirm the PR says `MERGED` before you call it shipped. Merge stacked PRs in dependency order (see PR workflow doc)
 8. **Deploy failures** — if `CI/CD` **deploy** failed with GitHub Pages `in progress deployment`, confirm latest `main` deploy succeeded (deploy job retries once after 90s). Do not treat as a code defect unless **test** failed. See [`docs/CI_RELIABILITY.md`](../../../docs/CI_RELIABILITY.md)
 9. **Workflow edits** — run `npm run check:workflows` + presubmit; never add a second `deploy-pages` workflow
 
@@ -32,7 +32,6 @@ Get the PR to a **merge-ready** state: green CI, conflicts resolved, actionable 
 
 ## Boundaries
 
-- Do not commit/push unless the user requested babysitting with push authority
-- Do not merge unless the user asked to merge (or babysit **through merge**)
+- Commit, push and merge without asking, per root [`AGENTS.md`](../../../AGENTS.md) § Ship by default. Stop for its § Ask first list, or when the user said to leave the PR open
 - Ask before expanding scope beyond the PR
 - Follow root [`AGENTS.md`](../../../AGENTS.md) § Boundaries

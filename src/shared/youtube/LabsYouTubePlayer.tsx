@@ -5,6 +5,11 @@ export interface LabsYouTubePlaybackState {
   currentTime: number;
   duration: number;
   isPlaying: boolean;
+  /**
+   * Loading on its way to playing: after Play, after a seek while playing, or on a slow network. The
+   * clock holds still until `isPlaying`, whose first reading is already 0.1-0.2 s on (measured).
+   */
+  isBuffering: boolean;
   playbackRate: number;
 }
 
@@ -94,6 +99,7 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
         currentTime: player.getCurrentTime() || 0,
         duration: player.getDuration() || 0,
         isPlaying: playing,
+        isBuffering: st === (YT.PlayerState?.BUFFERING ?? 3),
         playbackRate: player.getPlaybackRate?.() || 1,
       };
       try {

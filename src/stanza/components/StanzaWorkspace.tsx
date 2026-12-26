@@ -2161,6 +2161,8 @@ export default function StanzaWorkspace() {
   const pauseStemAudiosRef = useRef(pauseStemAudios);
   pauseStemAudiosRef.current = pauseStemAudios;
 
+  const ytBufferingRef = useRef(false);
+
   const transportLoopRefsRef = useRef<UseStanzaTransportLoopRefs>(null!);
   const transposeMirrorStopRef = useRef<(() => void) | null>(null);
   const transposeStemBusStopRef = useRef<(() => void) | null>(null);
@@ -2181,6 +2183,7 @@ export default function StanzaWorkspace() {
     skippedBySegmentIdRef,
     hasAnySkippedSectionRef,
     isYoutubeRef,
+    ytBufferingRef,
     lastUserEnteredSectionIdRef,
     seekUnifiedRef,
     playUnifiedRef,
@@ -3355,6 +3358,7 @@ export default function StanzaWorkspace() {
                       }
                       onControllerReady={(c) => {
                         ytControllerRef.current = c;
+                        ytBufferingRef.current = false;
                         if (!c) return;
                         applyStanzaYoutubeControllerMix(c, {
                           muted: primaryPlaybackMuted(selected),
@@ -3377,7 +3381,19 @@ export default function StanzaWorkspace() {
                       onStateChange={(s) => {
                         if (!usesYoutubeTransport) return;
                         labsPlaybackSafeCall('YouTube onStateChange', () => {
-                          setPlayback((p) => mergeStanzaPlaybackSnapshot(p, s));
+                          const { isBuffering, ...snapshot } = s;
+                          ytBufferingRef.current = isBuffering;
+                          // Loading counts as playing. Taken for a stop, it hid the start position
+                          // from the drums and the click, and beat 1 of every play and pass was lost.
+                          const isPlaying = s.isPlaying || isBuffering;
+                          if (isPlaying) cueAccompaniment();
+                          else uncueAccompaniment();
+                          setPlayback((p) =>
+                            mergeStanzaPlaybackSnapshot(p, {
+                              ...snapshot,
+                              isPlaying,
+                            })
+                          );
                           if (!s.isPlaying) {
                             pauseStemAudios();
                           } else if ((selected.stems?.length ?? 0) > 0) {

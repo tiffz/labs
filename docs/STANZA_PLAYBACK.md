@@ -73,7 +73,21 @@ until 50 ms (1x CPU) or 370 ms (4x) into the music, and beat 1 was lost. So:
   until `isPlaying` renders.
 
 Measured over 48 starts, both builds, 1x and 4x CPU throttle: both layers sound beat 1 every time,
-41 ms early to 4 ms late. YouTube songs are not cued; they still wait for the render.
+41 ms early to 4 ms late.
+
+**YouTube loads before it plays.** Play, and every seek while playing, puts the player in BUFFERING
+for about 270 ms with its clock held still. The first reading after that is 0.1-0.2 s further on
+(measured on the real player). So:
+
+- BUFFERING counts as playing (`isBuffering` in `LabsYouTubePlayer`). It cues both layers, which see
+  the held clock and know which beat they owe. Taken for a stop, it lost beat 1 of every play and
+  every loop pass.
+- Beat 1 sounds at the first moving reading: about 0.1 s late on a first Play and 0.2 s on a section
+  start or loop pass. Nothing earlier says the music has started. Later beats are on the grid.
+- Stems still wait for PLAYING, and the loop tick skips a loading player: a held clock is no position
+  to wrap from.
+
+`e2e/helpers/fakeYouTubePlayer.ts` stands in for the player with these timings.
 
 **Renders while playing.** No frame can queue a beat while the page renders, so a render that spans
 the loop wrap makes beat 1 late by its own length. React's dev build makes about two renders a second

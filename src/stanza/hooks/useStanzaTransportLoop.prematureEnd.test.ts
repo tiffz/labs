@@ -51,6 +51,7 @@ function buildRefs(el: HTMLMediaElement, playUnified: () => void): UseStanzaTran
     skippedBySegmentIdRef: ref({}),
     hasAnySkippedSectionRef: ref(false),
     isYoutubeRef: ref(false),
+    ytBufferingRef: ref(false),
     lastUserEnteredSectionIdRef: ref(null),
     seekUnifiedRef: ref((t: number) => {
       el.currentTime = t;

@@ -1,8 +1,13 @@
 import { test, expect, type Page } from '../labsTest';
 import { clickStanzaLibraryCard } from '../helpers/stanzaLibrary';
 import {
+  FAKE_YT_FIRST_READING_SEC,
+  routeFakeYouTube,
+} from '../helpers/fakeYouTubePlayer';
+import {
   STANZA_E2E_SECTION_BEATS_SONG_TITLE,
   STANZA_E2E_SOAK_SONG_TITLE,
+  STANZA_E2E_YOUTUBE_BEATS_SONG_TITLE,
 } from '../../src/stanza/e2e/stanzaE2eBootstrap';
 
 /**
@@ -50,6 +55,7 @@ async function installAudioProbe(
     window.__stanzaHits = [];
     window.__stanzaClock = [];
     const media = () =>
+      window.__fakeYouTubeMedia ??
       document.querySelector<HTMLAudioElement>('audio.stanza-local-audio');
     // The media clock, every frame, to find when the music really restarts after a seek.
     const traceClock = () => {
@@ -194,7 +200,10 @@ const START_TOLERANCE_SEC = 0.1;
 const SAMPLE_URL =
   /\/(?:dum|tak|ka|slap2)(?:-[\w-]{8})?\.wav|\/click(?:-[\w-]{8})?\.mp3/;
 
-type SeedHook = 'seedSongWithSoakPlayback' | 'seedSongWithSectionBeats';
+type SeedHook =
+  | 'seedSongWithSoakPlayback'
+  | 'seedSongWithSectionBeats'
+  | 'seedSongWithYoutubeBeats';
 
 async function openSeededSong(
   page: Page,
@@ -525,5 +534,129 @@ test.describe('Stanza metronome and drums at section boundaries', () => {
       { early: START_TOLERANCE_SEC, late: START_TOLERANCE_SEC },
       'start'
     );
+  });
+});
+
+/**
+ * YouTube songs, which are most of what gets practised. The player holds its clock still for about
+ * 270 ms at every start and loop wrap, then reads 0.1-0.2 s further on. Stanza took that hold for a
+ * stop, so it missed beat 1 of every play and every loop pass (measured on the real player, 6 of 6
+ * plays and 4 of 4 passes).
+ */
+test.describe('Stanza metronome and drums on a YouTube song', () => {
+  /** Beat 1 can sound no sooner than the first reading that shows the music has started. */
+  const YT_LATE_SEC = FAKE_YT_FIRST_READING_SEC + 0.1;
+  const playButton = (page: Page) => page.locator('button.stanza-play-btn');
+  const songPast = (page: Page, sec: number) =>
+    page.waitForFunction(
+      (until) => {
+        const m = window.__fakeYouTubeMedia;
+        return m != null && !m.paused && m.currentTime > until;
+      },
+      sec,
+      { timeout: 20_000 }
+    );
+  const collect = (page: Page) =>
+    page.evaluate(() => ({
+      hits: window.__stanzaHits!,
+      clock: window.__stanzaClock!,
+    }));
+
+  async function openYoutubeSong(page: Page): Promise<void> {
+    await installAudioProbe(page);
+    await routeFakeYouTube(page, SONG_END_SEC);
+    await openSeededSong(
+      page,
+      'seedSongWithYoutubeBeats',
+      STANZA_E2E_YOUTUBE_BEATS_SONG_TITLE
+    );
+    await page.waitForFunction(() => window.__fakeYouTubeMedia != null);
+    await expect(playButton(page)).toBeEnabled();
+  }
+
+  /** Play and pause once: until then YouTube starts by itself on a seek. Then select the Verse. */
+  async function openVersePaused(page: Page): Promise<void> {
+    await openYoutubeSong(page);
+    await playButton(page).click();
+    await songPast(page, 0.4);
+    await playButton(page).click();
+    await page.waitForFunction(() => window.__fakeYouTubeMedia!.paused);
+    await page.locator('button[aria-label^="Section Verse"]').first().click();
+    await expect
+      .poll(() => page.evaluate(() => window.__fakeYouTubeMedia!.currentTime))
+      .toBeCloseTo(VERSE_START_SEC, 3);
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => {
+      window.__stanzaHits = [];
+      window.__stanzaClock = [];
+    });
+  }
+
+  function expectDownbeatAt(
+    { hits, clock }: { hits: ScheduledHit[]; clock: ClockReading[] },
+    songSec: number,
+    label: string
+  ): void {
+    const startedAt = steadyCrossing(clock, songSec);
+    expect(startedAt, `${label} clock`).not.toBeNull();
+    expectOneDownbeat(
+      hits,
+      startedAt!,
+      { early: TOLERANCE_SEC, late: YT_LATE_SEC },
+      label
+    );
+    // The next beat is on time: a late beat 1 must not drag the rest with it.
+    expectOneDownbeat(
+      hits.filter((h) => h.soundsAt > startedAt! + YT_LATE_SEC),
+      startedAt! + BEAT_SEC,
+      { early: TOLERANCE_SEC, late: TOLERANCE_SEC },
+      `${label}, beat 2`
+    );
+  }
+
+  test('Play sounds beat 1', async ({ page }) => {
+    await openYoutubeSong(page);
+    await playButton(page).click();
+    await songPast(page, 1.1);
+    expectDownbeatAt(await collect(page), 0, 'start');
+  });
+
+  test('Play inside the video sounds beat 1', async ({ page }) => {
+    await openYoutubeSong(page);
+    await page.evaluate(() => window.__fakeYouTubePressInVideo!());
+    await songPast(page, 1.1);
+    expectDownbeatAt(await collect(page), 0, 'start in the video');
+  });
+
+  test('a looped section sounds beat 1 on every pass', async ({ page }) => {
+    await openVersePaused(page);
+    await page.getByRole('button', { name: 'Loop selection span' }).click();
+    await playButton(page).click();
+    await page.waitForFunction(
+      () => {
+        const clock = window.__stanzaClock!;
+        const wraps = clock.filter(
+          (r, i) => i > 0 && r[1] < clock[i - 1][1] - 0.5
+        ).length;
+        return wraps >= 2 && clock[clock.length - 1][1] > 3.1;
+      },
+      undefined,
+      { timeout: 25_000 }
+    );
+    const { hits, clock } = await collect(page);
+    const played = passes(clock);
+    expect(played.length).toBeGreaterThanOrEqual(3);
+    played.forEach((pass, i) =>
+      expectDownbeatAt({ hits, clock: pass }, VERSE_START_SEC, `pass ${i + 1}`)
+    );
+  });
+
+  test('pausing while the video loads sounds nothing', async ({ page }) => {
+    await openVersePaused(page);
+    await playButton(page).click();
+    await page.waitForTimeout(100);
+    await page.evaluate(() => window.__fakeYouTubePressInVideo!());
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => window.__stanzaHits)).toEqual([]);
   });
 });

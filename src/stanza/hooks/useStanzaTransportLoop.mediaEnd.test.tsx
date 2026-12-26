@@ -57,6 +57,7 @@ function setup(
     skippedBySegmentIdRef: ref({}),
     hasAnySkippedSectionRef: ref(false),
     isYoutubeRef: ref(false),
+    ytBufferingRef: ref(false),
     lastUserEnteredSectionIdRef: ref(null),
     seekUnifiedRef: ref((t: number) => {
       el.currentTime = t;
@@ -152,6 +153,7 @@ describe('the render a loop wrap asks for', () => {
         skippedBySegmentIdRef: ref({}),
         hasAnySkippedSectionRef: ref(false),
         isYoutubeRef: ref(false),
+        ytBufferingRef: ref(false),
         playingRef: ref(false),
         seekUnifiedRef: ref((t: number) => {
           el.currentTime = t;
