@@ -1,0 +1,47 @@
+{
+  "title": "A Stanza test meant to pause a YouTube song while it loaded, but a slow click let the song start first",
+  "kind": "test",
+  "class": "test-races-app",
+  "workflows": ["CI/CD"],
+  "runs": [52001769383],
+  "rate": {
+    "red": 1,
+    "of": 129
+  },
+  "match": [
+    {
+      "test": "pausing while the video loads sounds nothing",
+      "error": "\"songTime\": 2\\.[12]"
+    }
+  ],
+  "whys": {
+    "Why did a beat sound?": [
+      {
+        "because": "The song was already playing. The Play click took 321 ms and the 100 ms wait took 170 ms, so the pause could come up to 500 ms after Play, and the stand-in player loads for 290 ms.",
+        "level": "event",
+        "basis": "measured",
+        "source": "trace of run 52001769383; a 400 ms wait gives the same failure on a laptop"
+      },
+      {
+        "because": "The test used a fixed wait to hit a short state that ends by itself, and did not check that the song was still loading.",
+        "level": "code",
+        "basis": "read",
+        "source": "e2e/smoke/stanza-metronome-drums-grid.spec.ts at 79a2f14a"
+      },
+      {
+        "because": "The repeat leg passed this test 10 times out of 10. It repeats on a calm runner, so it cannot find a race that needs a slow one.",
+        "level": "system",
+        "basis": "measured",
+        "source": "e2e (repeat) job of run 52001769383, each run about 5 s"
+      }
+    ]
+  },
+  "siblings": "The other three YouTube tests wait for the song clock, not for a time. No other browser test presses something right after a wait under one second to hit a short state.",
+  "wrongIf": "It fails again with loading held open.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "The stand-in can hold a video in its loading state. The test holds it, waits until it is loading, then pauses. It also checks that the button goes back to Play: silence alone passed with the app stuck playing.",
+    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
+  }
+}

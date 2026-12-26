@@ -653,9 +653,14 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
 
   test('pausing while the video loads sounds nothing', async ({ page }) => {
     await openVersePaused(page);
+    // Held, so the press lands while loading: a slow click once outlasted the real 270 ms.
+    await page.evaluate(() => {
+      window.__fakeYouTubeHoldLoading = true;
+    });
     await playButton(page).click();
-    await page.waitForTimeout(100);
+    await page.waitForFunction(() => window.__fakeYouTubeMedia!.seeking);
     await page.evaluate(() => window.__fakeYouTubePressInVideo!());
+    await expect(playButton(page)).toHaveAccessibleName('Play');
     await page.waitForTimeout(600);
     expect(await page.evaluate(() => window.__stanzaHits)).toEqual([]);
   });
