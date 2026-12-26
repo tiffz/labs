@@ -1,6 +1,7 @@
 import { test, expect } from '../labsTest';
 import { enterEncoreApp } from '../helpers/enterEncoreApp';
 import {
+  addTakesPicker,
   gotoEncoreOriginalsQueue,
   openSeededOriginalStage,
 } from '../helpers/encoreOriginalsQueue';
@@ -19,7 +20,7 @@ test('Encore: a transposed, slowed take keeps its tempo', async ({ page }) => {
   await enterEncoreApp(page);
   await gotoEncoreOriginalsQueue(page);
   await openSeededOriginalStage(page, 'E2E Queue A', 'Record takes');
-  await page.locator('input[type="file"][multiple]').setInputFiles({
+  await addTakesPicker(page).setInputFiles({
     name: 'beats.wav',
     mimeType: 'audio/wav',
     buffer: Buffer.from(await (await createBeatWavBlob(20)).arrayBuffer()),

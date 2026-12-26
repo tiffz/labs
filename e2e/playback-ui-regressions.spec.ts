@@ -103,6 +103,8 @@ test.describe('Playback UI regressions', () => {
     test.setTimeout(90_000);
     await seedEncoreOriginalWithChords(page);
 
+    // One line of song. Loop it, so it cannot end while the steps below are still opening the settings.
+    await page.getByRole('button', { name: 'Loop song' }).click();
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Playback settings' }).click();
     const notation = page.locator('.shared-chord-playback-settings__drums-notation');
