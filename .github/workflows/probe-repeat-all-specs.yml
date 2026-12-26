@@ -1,0 +1,47 @@
+name: probe repeat all specs (throwaway)
+# Never merged. CI's two smoke shards, five times each on separate runners, to find every spec that
+# passes only sometimes. One run: about 75 runner minutes.
+on:
+  push:
+    branches: [probe/repeat-specs]
+permissions:
+  contents: read
+concurrency:
+  group: probe-repeat-all-specs
+  cancel-in-progress: true
+jobs:
+  repeat:
+    name: pass ${{ matrix.pass }} shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        pass: [1, 2, 3, 4, 5]
+        shard: [1, 2]
+    env:
+      NODE_ENV: test
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-project
+      - id: playwright-version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - run: npx playwright install --with-deps chromium
+      - name: Run the shard
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: probe-results/p${{ matrix.pass }}-s${{ matrix.shard }}.json
+        run: npm run test:e2e:smoke -- --shard=${{ matrix.shard }}/2 --reporter=list,json
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-p${{ matrix.pass }}-s${{ matrix.shard }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            probe-results/**
+            test-results/**
