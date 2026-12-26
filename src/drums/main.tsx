@@ -9,6 +9,7 @@ import LabsErrorBoundary from '../shared/components/LabsErrorBoundary';
 import { getAppTheme } from '../shared/ui/theme/appTheme'
 import { initMaterialIconRuntime } from '../shared/ui/icons/materialIconsBootstrap'
 import App from './App.tsx'
+import { showNoteSymbolsWhenLoaded } from './utils/noteSymbolFont'
 import '../shared/components/music/appSharedThemes.css'
 import '../shared/styles/labsChrome.css'
 import '../shared/audio/platform/styles/metronome-control.css'
@@ -19,6 +20,7 @@ import './drums-export-popover.css'
 installServerLogger('DRUMS');
 installLabsCrashHandlers('drums');
 initMaterialIconRuntime();
+showNoteSymbolsWhenLoaded();
 
 // Warm the VexFlow chunk after first paint so the staff loads without blocking input.
 if (typeof window !== 'undefined') {

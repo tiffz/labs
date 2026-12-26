@@ -125,7 +125,6 @@ Legacy hashes `#regression/failures` and `#regression/baselines` are treated as 
 Visual tests use local font assets for deterministic rendering:
 
 - Material Symbols (icons)
-- Material Icons (legacy icon class support)
 - Roboto (UI text)
 - Noto Music (notation symbols)
 
@@ -133,9 +132,8 @@ This avoids flaky external font loading while keeping screenshots representative
 
 All app entry points initialize the shared icon runtime (`initMaterialIconRuntime()`), which:
 
-- Self-hosts icon font assets via Fontsource packages (no per-app Google icon stylesheet links)
+- Serves one icon font from this repo, cut down to the icons in use (`npm run generate:icon-font`)
 - Sets a consistent readiness class contract (`icons-pending` -> `icons-ready`)
-- Preserves backward compatibility with existing `.fonts-loaded` selectors during migration
 
 ## Required Review Policy
 

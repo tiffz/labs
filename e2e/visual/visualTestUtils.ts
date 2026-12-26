@@ -11,18 +11,6 @@ const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WORKSPACE_ROOT = path.resolve(CURRENT_DIR, '../..');
 
 const FONT_FILE_BYTES: Record<string, Buffer> = {
-  'material-symbols-outlined.woff2': readFileSync(
-    path.join(
-      WORKSPACE_ROOT,
-      'node_modules/material-symbols/material-symbols-outlined.woff2'
-    )
-  ),
-  'material-icons-regular.woff2': readFileSync(
-    path.join(
-      WORKSPACE_ROOT,
-      'node_modules/@fontsource/material-icons/files/material-icons-latin-400-normal.woff2'
-    )
-  ),
   'inter-latin-400-normal.woff2': readFileSync(
     path.join(WORKSPACE_ROOT, 'node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2')
   ),
@@ -72,42 +60,7 @@ const LOCAL_GOOGLE_FONTS_CSS = `
 @font-face { font-family: 'Inter'; font-style: normal; font-display: swap; font-weight: 700; src: url('https://fonts.gstatic.com/labs-local/inter-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Caveat'; font-style: normal; font-display: swap; font-weight: 400; src: url('https://fonts.gstatic.com/labs-local/caveat-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Caveat'; font-style: normal; font-display: swap; font-weight: 700; src: url('https://fonts.gstatic.com/labs-local/caveat-latin-700-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Material Symbols Outlined'; font-style: normal; font-display: block; font-weight: 100 700; src: url('https://fonts.gstatic.com/labs-local/material-symbols-outlined.woff2') format('woff2'); }
-@font-face { font-family: 'Material Icons'; font-style: normal; font-display: block; font-weight: 400; src: url('https://fonts.gstatic.com/labs-local/material-icons-regular.woff2') format('woff2'); }
 @font-face { font-family: 'Noto Music'; font-style: normal; font-display: block; font-weight: 400; src: url('https://fonts.gstatic.com/labs-local/noto-music-music-400-normal.woff2') format('woff2'); }
-.material-symbols-outlined {
-  font-family: "Material Symbols Outlined";
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  font-feature-settings: "liga";
-}
-.material-icons {
-  font-family: "Material Icons";
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  font-feature-settings: "liga";
-}
 `;
 
 export async function configureDeterministicBrowserState(page: Page): Promise<void> {
@@ -221,15 +174,6 @@ async function primeDocumentFontFaces(page: Page): Promise<void> {
         fonts.load('400 16px Inter'),
         fonts.load('400 16px Caveat'),
         fonts.load('400 24px "Material Symbols Outlined"'),
-        fonts.load('400 24px "Material Icons"'),
-        fonts.load('400 20px "Material Symbols Outlined"'),
-        fonts.load('400 20px "Material Icons"'),
-        fonts.load('400 18px "Material Symbols Outlined"'),
-        fonts.load('400 18px "Material Icons"'),
-        fonts.load('400 48px "Material Symbols Outlined"'),
-        fonts.load('400 48px "Material Icons"'),
-        fonts.load('400 14px "Material Symbols Outlined"'),
-        fonts.load('400 14px "Material Icons"'),
         fonts.load('400 16px "Noto Music"'),
         fonts.load('400 18px "Noto Music"'),
         fonts.load('400 20px "Noto Music"'),
@@ -401,7 +345,7 @@ async function scrollDocumentForFullPagePaint(page: Page): Promise<void> {
   });
 }
 
-/** Same heuristic as `src/shared/ui/icons/materialIconGlyphReadiness.ts` (in-browser). */
+/** True once every visible icon is about as wide as one glyph, not as wide as its name in text. */
 async function waitForVisibleMaterialGlyphsShaped(page: Page, timeoutMs: number): Promise<void> {
   await page.waitForFunction(() => {
     const host = document.body;

@@ -35422,39 +35422,13 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-ui-icons-materialiconglyphreadiness-ts-maxwidthformaterialglyph",
-    "name": "maxWidthForMaterialGlyph",
-    "path": "src/shared/ui/icons/materialIconGlyphReadiness.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Heuristic: material icon ligature names (e.g. \"directions_run\") are much wider when rendered as plain text than when shaped as a single glyph. Used to avoid removing `icons-pending` (and to gate visual baselines) before real icons have painted. Important: icons inside fixed-size flex buttons often report a **narrow** getBoundingClientRect() even while ligature plaintext is still painting (flex min-size / clipping), so we always confirm with an off-DOM measurement when the in-layout box looks \"glyph-sized\".",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-ui-icons-materialiconglyphreadiness-ts-visiblematerialiconslookready",
-    "name": "visibleMaterialIconsLookReady",
-    "path": "src/shared/ui/icons/materialIconGlyphReadiness.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Heuristic: material icon ligature names (e.g. \"directions_run\") are much wider when rendered as plain text than when shaped as a single glyph. Used to avoid removing `icons-pending` (and to gate visual baselines) before real icons have painted. Important: icons inside fixed-size flex buttons often report a **narrow** getBoundingClientRect() even while ligature plaintext is still painting (flex min-size / clipping), so we always confirm with an off-DOM measurement when the in-layout box looks \"glyph-sized\".",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-ui-icons-materialiconsbootstrap-ts-initmaterialiconruntime",
     "name": "initMaterialIconRuntime",
     "path": "src/shared/ui/icons/materialIconsBootstrap.ts",
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
+    "description": "Hides icons until their font arrives, so nobody sees an icon's name as text. `<html>` carries `icons-pending` until then and `icons-ready` after. If the font fails to load, icons stay hidden and their buttons keep their labels. Whether the font holds a given icon is settled before release, by `npm run check:icon-font`. This used to be checked here, by measuring every icon on the page: one missing icon hid them all.",
     "tags": [],
     "appsUsing": [
       "cats",

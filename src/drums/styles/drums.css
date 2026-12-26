@@ -3224,8 +3224,8 @@
     overflow: visible;
   }
 
-  /* Show music symbols once font is loaded */
-  .fonts-loaded .note-symbol {
+  /* `showNoteSymbolsWhenLoaded` adds the class. */
+  .note-symbols-ready .note-symbol {
     color: inherit;
   }
 

@@ -6,12 +6,12 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/material-icon-sizing.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Material icon sizing — glyph must clear its chrome, and reserve its box before the font loads
+> Material icons — glyph must clear its chrome, reserve its box before the font loads, and be in the cut-down font
 
 # Material icon sizing
 
-Two invariants govern every `.material-symbols-outlined` / `.material-icons`
-node. Both are enforced; both have bitten this repo more than once.
+Three invariants govern every `.material-symbols-outlined` / `.material-icons`
+node. All are enforced.
 
 ## 1. The glyph must clear its chrome
 
@@ -46,6 +46,18 @@ narrower on load.
 
 Enforced by `e2e/smoke/icon-font-layout-shift.spec.ts`, which holds the icon
 font back and asserts chrome geometry survives the swap.
+
+## 3. The font must hold the icon
+
+Apps load a font cut down to the icons the code names (81 KB; the full font is
+3.9 MB). An icon it lacks draws as nothing. After you name a new icon, run
+`npm run generate:icon-font` and commit the font and
+`src/shared/ui/icons/materialSymbolsLabs.json` with your change.
+
+Write icon names as whole strings. `check:icon-font` reads the source, so it
+cannot see a name built at run time (`` `arrow_${side}` ``).
+
+Enforced by `npm run check:icon-font`.
 
 Root cause classes: **`icon-fouc-clip`**, **`icon-font-layout-shift`** — see
 [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](../../docs/CONTINUOUS_PROCESS_IMPROVEMENT.md).

@@ -37,7 +37,7 @@ interface Geometry {
  * (Roboto et al.) land in the same measurement window and be misread as icon
  * shift — a separate problem with a separate fix.
  */
-const ICON_FONT_URL_PATTERN = /material-symbols|material-icons/i;
+const ICON_FONT_URL_PATTERN = /material-symbols/i;
 
 /** How long to wait for the app to mount its first icon. */
 const ICON_MOUNT_TIMEOUT_MS = 5_000;

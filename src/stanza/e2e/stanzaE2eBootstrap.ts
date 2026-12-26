@@ -3,7 +3,6 @@ import {
   type StanzaSong,
   type StanzaStemTrack,
 } from '../db/stanzaDb';
-import { writeStanzaLastSelectedSongId } from '../db/stanzaLastSelectedSong';
 
 export const STANZA_E2E_STEM_SONG_ID = '__stanza_e2e_stems__';
 export const STANZA_E2E_STEM_SONG_TITLE = 'E2E Stems Song';
@@ -329,40 +328,35 @@ declare global {
 }
 
 /**
+ * Adds the song and leaves the library on screen. Do not also mark it as the last opened song: on
+ * load the app reopens that one, so a page slower than its test left the library before the test
+ * looked at it.
+ */
+async function addToLibrary(song: StanzaSong): Promise<string> {
+  await stanzaDb.songs.put(song);
+  return song.id;
+}
+
+/**
  * Installs `window.__stanzaE2e` for Playwright. Loaded from [`main.tsx`](../main.tsx) when
  * `localStorage.STANZA_E2E_HOOKS === '1'` (set by the e2e spec via `addInitScript`) in a bundle built with the e2e hooks (`LABS_E2E_HOOKS_COMPILED_IN`).
  */
 export function installStanzaE2eHooks(): void {
   window.__stanzaE2e = {
     async seedSongWithStems() {
-      const row = await buildE2eSongWithStems();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithStems());
     },
     async seedSongWithDrumsPlayback() {
-      const row = await buildE2eSongWithDrumsPlayback();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithDrumsPlayback());
     },
     async seedSongWithLoopPlayback() {
-      const row = await buildE2eSongWithLoopPlayback();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithLoopPlayback());
     },
     async seedSongWithSoakPlayback() {
-      const row = await buildE2eSongWithSoakPlayback();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithSoakPlayback());
     },
     async seedSongWithSectionBeats() {
-      const row = await buildE2eSongWithSectionBeats();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithSectionBeats());
     },
     async seedSongWithYoutubeBeats() {
       const row = await buildE2eSongWithYoutubeBeats();
@@ -371,28 +365,16 @@ export function installStanzaE2eHooks(): void {
       return row.id;
     },
     async seedSongWithPlaythrough() {
-      const row = await buildE2eSongWithPlaythrough();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithPlaythrough());
     },
     async seedSongWithPracticeRail() {
-      const row = await buildE2eSongWithPracticeRail();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithPracticeRail());
     },
     async seedTransposedSong(options) {
-      const row = await buildE2eTransposedSong(options);
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eTransposedSong(options));
     },
     async seedSongWithDualSources() {
-      const row = await buildE2eSongWithDualSources();
-      await stanzaDb.songs.put(row);
-      writeStanzaLastSelectedSongId(row.id);
-      return row.id;
+      return addToLibrary(await buildE2eSongWithDualSources());
     },
   };
 }

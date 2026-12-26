@@ -71,6 +71,7 @@ const staticChecks = [
   npmRun('app quality contract', 'check:app-quality'),
   npmRun('css important baseline', 'check:css-important'),
   npmRun('css import order', 'check:css-import-order'),
+  npmRun('icon font', 'check:icon-font'),
   npmRun('workflow guardrails', 'check:workflows'),
   npmRun('shared catalog current', 'check:shared-catalog'),
   npmRun('labs catalog current', 'check:labs-catalog'),

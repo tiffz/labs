@@ -66,14 +66,6 @@ export const RISKY_DEPENDENCIES = {
       'src/shared/beat/beatAnalysisSampleRate.test.ts': 'detects 100, 120 and 140 BPM drum loops within 2%',
     },
   },
-  'material-symbols': {
-    why: '0.x. A renamed or dropped glyph renders as its ligature text, clipped, in every app’s toolbar.',
-    group: 'material-symbols',
-    tests: {
-      'src/drums/e2e/drums-interaction.spec.ts': 'playback and toolbar icons render as glyphs, not clipped ligature text',
-      'e2e/smoke/icon-font-layout-shift.spec.ts': 'the icon font swap moves nothing more than 2px on six icon-dense routes',
-    },
-  },
   vexflow: {
     why: 'Draws every staff in Drums, Chords, Words, Melodia, Maqam and Encore.',
     tests: {
