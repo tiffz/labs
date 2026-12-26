@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
-import {
-  findIconNames,
-  findMissingIcons,
-} from '../../../../scripts/icon-font.mjs';
+import * as iconFont from '../../../../scripts/icon-font.mjs';
+
+const { findIconNames, findMissingIcons } = iconFont;
 
 const namesIn = (source: string) => {
   const { drawn, possible } = findIconNames(source) as {
