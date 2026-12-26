@@ -27,7 +27,7 @@ following invariants in mind when editing.
 9. Canonical URL, OG / Twitter meta, JSON-LD when appropriate.
 10. **Cookie / analytics consent** (GA4 loads only after acceptance on production; localhost skips banner and analytics). Copy the trio from `src/shared/templates/app-index.starter.html`:
     - `<link rel="stylesheet" href="/styles/labs-cookie-consent.css" />`
-    - `<style>:root { --labs-cc-accent: …; --labs-cc-on-accent: …; }</style>` — match `meta theme-color` (use dark `--labs-cc-on-accent` if the accent is very light).
+    - `<style>:root { --labs-cc-accent: …; }</style>` — match `meta theme-color`. It colours the banner's top edge; the buttons look the same in every app.
     - `<script defer src="/scripts/labs-cookie-consent.js"></script>`
       Do not load `/scripts/analytics.js` directly from HTML; the consent script injects it after acceptance.
 

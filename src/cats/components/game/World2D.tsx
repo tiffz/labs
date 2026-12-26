@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import BottomControlSvgIcon from '../../icons/BottomControlSvgIcon';
 import { catCoordinateSystem, initialSidePanelHeight } from '../../services/CatCoordinateSystem';
 import { ViewportProvider } from '../../context/ViewportContext';
@@ -136,8 +136,10 @@ const World2D: React.FC<World2DProps> = ({
   }, [catWorldPosition.x, catWorldPosition.y, catWorldPosition.z, viewportWidth, applyCameraX]);
   
 
-  // Update viewport dimensions on window resize and recenter camera
-  useEffect(() => {
+  // Update viewport dimensions on window resize and recenter camera. A layout effect, as are the two
+  // below: the first frame must already show the room in place, or a slow phone paints it and then
+  // slides it across.
+  useLayoutEffect(() => {
     const handleResize = () => {
       setIsResizing(true);
       const newSidePanelWidth = getSidePanelWidth();
@@ -196,7 +198,7 @@ const World2D: React.FC<World2DProps> = ({
   centerCatOnScreenRef.current = centerCatOnScreen;
 
   // Center on initial mount and when viewport dimensions actually change
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (viewportWidth > 0 && !isResizing) {
       centerCatOnScreenRef.current();
     }
@@ -279,7 +281,7 @@ const World2D: React.FC<World2DProps> = ({
   catCoordinateSystem.setSidePanelHeight(sidePanelHeight);
 
   // Update coordinate system only when panel dimensions change
-  useEffect(() => {
+  useLayoutEffect(() => {
     catCoordinateSystem.updateViewport();
   }, [sidePanelWidth, sidePanelHeight]);
 

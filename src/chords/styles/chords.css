@@ -447,6 +447,14 @@
   min-height: 0;
 }
 
+/* Below this width the score runs past the fold. Until it draws, fill the screen, so the footer
+   does not show and then jump away. */
+@media (max-width: 899px) {
+  .chords-score:not(:has(svg)) {
+    min-height: 100vh;
+  }
+}
+
 .chord-score-container {
   overflow-x: hidden; /* Prevent horizontal overflow from escaping notes */
   overflow-y: visible; /* Allow vertical scrolling if needed */

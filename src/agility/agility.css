@@ -8,8 +8,10 @@
   --ag-text-muted: #57534e;
   --ag-accent: #dc2626;
   --ag-accent-2: #059669;
-  --ag-font-display: 'JetBrains Mono', ui-monospace, monospace;
-  --ag-font-body: 'JetBrains Mono', ui-monospace, monospace;
+  --ag-font-display:
+    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, monospace;
+  --ag-font-body:
+    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, monospace;
   /* Soft vertical bands — low contrast stripe deltas */
   --ag-shell-bg:
     repeating-linear-gradient(

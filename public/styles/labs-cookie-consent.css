@@ -9,7 +9,6 @@
   --labs-cc-muted: #cbd5e1;
   --labs-cc-border: #64748b;
   --labs-cc-accent: #a855f7;
-  --labs-cc-on-accent: #ffffff;
   --labs-cc-link: #93c5fd;
   --labs-cc-reject-bg: transparent;
   --labs-cc-reject-text: #e2e8f0;
@@ -85,8 +84,9 @@
 }
 
 #labs-cookie-consent-root .labs-cc-accept {
-  background: var(--labs-cc-accent);
-  color: var(--labs-cc-on-accent);
+  /* The same in every app: white text on an app's accent colour was too faint in 14 of them. */
+  background: var(--labs-cc-text);
+  color: #0f172a;
   font-weight: 600;
 }
 

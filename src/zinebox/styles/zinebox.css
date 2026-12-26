@@ -26,10 +26,12 @@
     --zinebox-shadow-pill-active: 2px 3px 0 rgba(72, 68, 64, 0.15);
     --zinebox-radius: 6px;
     --zinebox-cover-ratio: 2 / 3;
-    --zinebox-title-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --zinebox-title-font:
+      'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif;
     --zinebox-title-weight: 500;
     --zinebox-title-transform: none;
-    --zinebox-body-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --zinebox-body-font:
+      'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif;
     --zinebox-app-bg: var(--zinebox-paper);
     --zinebox-chrome-bg: var(--zinebox-surface);
     --zinebox-cover-border-width: 1px;

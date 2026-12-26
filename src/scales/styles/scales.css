@@ -8,6 +8,7 @@
      badges) inherit Roboto instead of the browser's default serif. */
   font-family:
     'Roboto',
+    'Roboto Fallback',
     'Segoe UI',
     system-ui,
     -apple-system,

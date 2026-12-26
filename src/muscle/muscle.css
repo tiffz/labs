@@ -12,8 +12,10 @@
   --muscle-border: rgba(26, 39, 68, 0.12);
   --muscle-surface: #fff;
   --muscle-surface-muted: rgba(255, 255, 255, 0.72);
-  --muscle-font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --muscle-font-ui: 'Roboto', system-ui, sans-serif;
+  --muscle-font-serif:
+    'Cormorant Garamond', 'Cormorant Garamond Fallback', Georgia,
+    'Times New Roman', serif;
+  --muscle-font-ui: 'Roboto', 'Roboto Fallback', system-ui, sans-serif;
   --muscle-panel-split: 40%;
   --muscle-canvas-split: 60%;
   --muscle-panel-min: 320px;

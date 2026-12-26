@@ -1,0 +1,139 @@
+/*
+ * Stand-ins for the web fonts while they download: a font the reader already has, scaled so each line
+ * is as wide and as tall as it will be in the web font. The text restyles when the web font lands, but
+ * nothing moves. Name the stand-in right after its web font in every font stack
+ * (`fallbackFonts.test.ts` checks).
+ *
+ * The numbers come from measuring the same English text in both fonts in Chromium. `unicode-range`
+ * keeps the stand-in to letters the web font also has, so it never draws a symbol for good.
+ */
+
+@font-face {
+  font-family: 'Roboto Fallback';
+  font-weight: 100 500;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 99.35%;
+  ascent-override: 93.61%;
+  descent-override: 24.16%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'Roboto Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 94.4%;
+  ascent-override: 98.51%;
+  descent-override: 25.42%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 100 500;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 106.59%;
+  ascent-override: 91%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 102.48%;
+  ascent-override: 94.65%;
+  descent-override: 23.42%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  font-weight: 100 500;
+  src: local('Courier New'), local('Liberation Mono');
+  size-adjust: 99.98%;
+  ascent-override: 102.02%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  font-weight: 600 900;
+  src: local('Courier New Bold'), local('Liberation Mono Bold');
+  size-adjust: 99.98%;
+  ascent-override: 102.02%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond Fallback';
+  font-weight: 100 500;
+  src: local('Times New Roman'), local('Liberation Serif');
+  size-adjust: 95.88%;
+  ascent-override: 95.95%;
+  descent-override: 30.25%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond Fallback';
+  font-weight: 600 900;
+  src: local('Times New Roman Bold'), local('Liberation Serif Bold');
+  size-adjust: 91.49%;
+  ascent-override: 100.56%;
+  descent-override: 31.7%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'Fraunces Fallback';
+  font-weight: 100 500;
+  src: local('Times New Roman'), local('Liberation Serif');
+  size-adjust: 114.72%;
+  ascent-override: 85.43%;
+  descent-override: 22.66%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}
+
+@font-face {
+  font-family: 'Fraunces Fallback';
+  font-weight: 600 900;
+  src: local('Times New Roman Bold'), local('Liberation Serif Bold');
+  size-adjust: 115.51%;
+  ascent-override: 84.84%;
+  descent-override: 22.51%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026;
+}

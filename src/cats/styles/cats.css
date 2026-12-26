@@ -1,7 +1,7 @@
 /* data-labs-scroll-lock-ok: fullscreen game viewport — intentional body overflow lock */
 /* General Body & Layout */
 body {
-  font-family: 'Roboto', sans-serif; /* M3 default font */
+  font-family: 'Roboto', 'Roboto Fallback', sans-serif; /* M3 default font */
   background-color: #fef7ff; /* M3 Surface color */
   display: flex;
   justify-content: center;
@@ -4396,7 +4396,7 @@ body.wand-mode-active * {
 
 /* Update body for new layout */
 body {
-  font-family: 'Roboto', sans-serif;
+  font-family: 'Roboto', 'Roboto Fallback', sans-serif;
   background-color: #2d3748;
   margin: 0;
   padding: 0;
@@ -5569,7 +5569,7 @@ body {
 
 /* Remove old body centering for fullscreen layout */
 body {
-  font-family: 'Roboto', sans-serif;
+  font-family: 'Roboto', 'Roboto Fallback', sans-serif;
   background-color: transparent; /* Let the 2D world handle background */
   margin: 0;
   padding: 0;
