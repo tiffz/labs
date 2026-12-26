@@ -48,7 +48,7 @@ export function ZineboxDesignThemeProvider({ children }: { children: ReactNode }
         },
         shape: { borderRadius: Number.parseInt(theme.cssVars['--zinebox-radius'] ?? '6', 10) || 6 },
         typography: {
-          fontFamily: theme.cssVars['--zinebox-body-font'] ?? "'Inter', system-ui, sans-serif",
+          fontFamily: theme.cssVars['--zinebox-body-font'] ?? "'Inter', 'Inter Fallback', system-ui, sans-serif",
           button: { textTransform: 'none' as const },
         },
       }),

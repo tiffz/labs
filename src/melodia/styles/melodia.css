@@ -121,7 +121,9 @@
 
 .melodia-staff-svg .vf-annotation text {
   fill: rgba(28, 40, 64, 0.78);
-  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-family:
+    'Cormorant Garamond', 'Cormorant Garamond Fallback', Georgia,
+    'Times New Roman', serif;
 }
 
 /* Note-head glow when the singer's most-recent pitch matches within ±0.5 st. */

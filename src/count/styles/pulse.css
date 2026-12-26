@@ -10,8 +10,9 @@
   --pulse-accent-dim: rgba(0, 255, 65, 0.3);
   --pulse-warn: #ffb000;
   --pulse-danger: #ff3333;
-  --pulse-mono: 'JetBrains Mono', 'Courier New', monospace;
-  --pulse-sans: 'Roboto', system-ui, sans-serif;
+  --pulse-mono:
+    'JetBrains Mono', 'JetBrains Mono Fallback', 'Courier New', monospace;
+  --pulse-sans: 'Roboto', 'Roboto Fallback', system-ui, sans-serif;
 }
 
 body {
@@ -109,7 +110,12 @@ body {
   --labs-popover-radius: 0;
   --labs-popover-backdrop: none;
   color: var(--pulse-text, #e8e8e8);
-  font-family: var(--pulse-mono, 'JetBrains Mono', monospace);
+  font-family: var(
+    --pulse-mono,
+    'JetBrains Mono',
+    'JetBrains Mono Fallback',
+    monospace
+  );
 }
 
 /* ---- Top row: 3-column transport ---- */

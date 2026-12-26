@@ -54,7 +54,7 @@ interface AppThemeConfig {
 function buildTypography(config: AppThemeConfig) {
   const polish = Boolean(config.materialPolish);
   const fontFamily =
-    config.fontFamily ?? "'Roboto', 'Segoe UI', system-ui, -apple-system, sans-serif";
+    config.fontFamily ?? "'Roboto', 'Roboto Fallback', 'Segoe UI', system-ui, -apple-system, sans-serif";
   const shared = {
     fontFamily,
     fontWeightRegular: 400,
@@ -364,7 +364,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   forms: buildTheme({ mode: 'light', ...MUSIC_LIGHT_DEFAULT }),
   melodia: buildTheme({
     mode: 'light',
-    fontFamily: "'Cormorant Garamond', Georgia, 'Times New Roman', serif",
+    fontFamily: "'Cormorant Garamond', 'Cormorant Garamond Fallback', Georgia, 'Times New Roman', serif",
     primary: '#1c2840',
     secondary: '#e91e8c',
     backgroundDefault: '#faf8f5',
@@ -392,7 +392,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   zines: buildTheme({ mode: 'light', ...MUSIC_LIGHT_DEFAULT }),
   agility: buildTheme({
     mode: 'light',
-    fontFamily: "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    fontFamily: "'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace",
     primary: '#059669',
     secondary: '#292524',
     backgroundDefault: '#f7fee7',
@@ -431,7 +431,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   }),
   midi: buildTheme({
     mode: 'light',
-    fontFamily: "'Inter', 'SF Pro Text', system-ui, sans-serif",
+    fontFamily: "'Inter', 'Inter Fallback', 'SF Pro Text', system-ui, sans-serif",
     primary: '#ff4499',
     secondary: '#7c3aed',
     backgroundDefault: '#fff8fb',
@@ -451,7 +451,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   sight: createTheme(
     buildTheme({
       mode: 'dark',
-      fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
+      fontFamily: "'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, Menlo, monospace",
       primary: '#a78bfa',
       secondary: '#f472b6',
       backgroundDefault: '#121214',
@@ -509,7 +509,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   ),
   gesture: buildTheme({
     mode: 'light',
-    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
+    fontFamily: "'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif",
     primary: '#5f8566',
     secondary: '#9a958d',
     backgroundDefault: '#e8e4dc',
@@ -522,7 +522,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   }),
   zinebox: buildTheme({
     mode: 'light',
-    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
+    fontFamily: "'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif",
     primary: '#ff1493',
     secondary: '#9c9691',
     backgroundDefault: '#f8f7f5',
@@ -535,7 +535,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   }),
   lyrefly: buildTheme({
     mode: 'light',
-    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
+    fontFamily: "'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif",
     primary: '#ff2d95',
     secondary: '#00d4aa',
     backgroundDefault: '#fafafa',
@@ -548,7 +548,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   }),
   palettegen: buildTheme({
     mode: 'light',
-    fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
+    fontFamily: "'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif",
     primary: '#7c3aed',
     secondary: '#ec4899',
     backgroundDefault: '#fafafa',
@@ -574,7 +574,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   }),
   muscle: buildTheme({
     mode: 'light',
-    fontFamily: "'Roboto', system-ui, sans-serif",
+    fontFamily: "'Roboto', 'Roboto Fallback', system-ui, sans-serif",
     primary: '#2563eb',
     secondary: '#d4a017',
     backgroundDefault: '#f5f0e8',
@@ -590,7 +590,7 @@ const THEMES: Record<AppThemeId, Theme> = {
     buildTheme({
       mode: 'light',
       ...MUSIC_LIGHT_DEFAULT,
-      fontFamily: "'Inter', 'SF Pro Text', 'Roboto', system-ui, -apple-system, sans-serif",
+      fontFamily: "'Inter', 'Inter Fallback', 'SF Pro Text', 'Roboto', 'Roboto Fallback', system-ui, -apple-system, sans-serif",
       primary: '#ad1fbf',
       secondary: '#7c3aed',
       backgroundDefault: '#fbf7fb',

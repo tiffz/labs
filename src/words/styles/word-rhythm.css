@@ -57,6 +57,7 @@ body {
   margin: 0;
   font-family:
     'Roboto',
+    'Roboto Fallback',
     'Segoe UI',
     system-ui,
     -apple-system,
@@ -1871,6 +1872,7 @@ body,
   padding: 12px;
   font-family:
     'Roboto',
+    'Roboto Fallback',
     'Segoe UI',
     system-ui,
     -apple-system,
