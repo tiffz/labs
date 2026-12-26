@@ -73,6 +73,8 @@ export function runTouchTargetHeuristicInBrowser(
     if (rect.width === 0 || rect.height === 0) continue;
     const style = window.getComputedStyle(el);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
+    // Takes no taps: the invisible input MUI keeps behind each Select, for one.
+    if (style.pointerEvents === 'none') continue;
     // Native range sliders: hit area is user-agent determined (WCAG 2.5.8 exception).
     if (el instanceof HTMLInputElement && el.type === 'range') continue;
     // sr-only inputs (1px clipped) delegate their hit area to a styled proxy.

@@ -43,6 +43,16 @@ Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/work
 - All micro-apps: `React.StrictMode` on `main.tsx`
 - Playwright CI retries: 0 (fix root cause; see [`FLAKY_TESTS.md`](FLAKY_TESTS.md))
 
+## Blocking checks added
+
+- **Page load gate** (2026-12-26, CI `build` job, about 30 seconds beside the longer `e2e` job).
+  **Class:** downloads other than startup JavaScript, content that jumps as fonts arrive, icons that
+  never draw. Nothing else saw them: every app shipped a 4 MB icon font for months. **Falsified:**
+  the build from before the fallback fonts scores 0.187 in Melodia, against a limit of 0.05.
+- **Accessibility and small text at 390px** (2026-12-26, inside `responsive-all-apps.spec.ts`, on the
+  page load it already did). **Class:** contrast, names and roles on the rendered page. The axe
+  helper before it loaded from a CDN that tests block, and counted that as a pass.
+
 ## Checks on probation
 
 Advisory lanes with a written promotion rule. Each files a GitHub issue when a run nobody watches goes

@@ -1,0 +1,183 @@
+{
+  "/": {
+    "smallText": 9
+  },
+  "/cats/": {
+    "a11y": {
+      "aria-prohibited-attr": 10
+    },
+    "smallText": 25
+  },
+  "/chords/": {
+    "a11y": {
+      "color-contrast": 2
+    },
+    "smallText": 4
+  },
+  "/corp/": {
+    "a11y": {
+      "scrollable-region-focusable": 1
+    },
+    "smallText": 2
+  },
+  "/count/": {
+    "a11y": {
+      "color-contrast": 1,
+      "target-size": 1
+    },
+    "smallText": 32
+  },
+  "/drums/": {
+    "a11y": {
+      "target-size": 1
+    },
+    "smallText": 4
+  },
+  "/encore/": {
+    "smallText": 3
+  },
+  "/forms/": {
+    "a11y": {
+      "label": 2
+    },
+    "smallText": 19
+  },
+  "/melodia/": {
+    "a11y": {
+      "color-contrast": 1
+    },
+    "smallText": 1
+  },
+  "/maqam/": {
+    "smallText": 35
+  },
+  "/midi/": {
+    "smallText": 1
+  },
+  "/pitch/": {
+    "a11y": {
+      "aria-prohibited-attr": 1,
+      "svg-img-alt": 1
+    },
+    "smallText": 51
+  },
+  "/scales/": {
+    "a11y": {
+      "aria-progressbar-name": 5,
+      "color-contrast": 6
+    },
+    "smallText": 1
+  },
+  "/stanza/": {
+    "smallText": 2
+  },
+  "/story/": {
+    "smallText": 1
+  },
+  "/sight/": {
+    "a11y": {
+      "color-contrast": 1
+    },
+    "smallText": 3
+  },
+  "/agility/": {
+    "a11y": {
+      "label": 1
+    },
+    "smallText": 2
+  },
+  "/gesture/": {
+    "smallText": 2
+  },
+  "/zinebox/": {
+    "a11y": {
+      "color-contrast": 1
+    },
+    "smallText": 4
+  },
+  "/lyrefly/": {
+    "a11y": {
+      "color-contrast": 1
+    },
+    "smallText": 2
+  },
+  "/palette/": {
+    "a11y": {
+      "aria-required-children": 1,
+      "color-contrast": 2,
+      "nested-interactive": 5
+    },
+    "smallText": 10
+  },
+  "/scrapboard/": {
+    "a11y": {
+      "aria-required-children": 1,
+      "color-contrast": 1
+    },
+    "smallText": 85
+  },
+  "/lyrefly/?e2eSeed=1": {
+    "smallText": 4
+  },
+  "/lyrefly/?e2eSeed=1#/project/e2e00000-0000-4000-8000-00000e2e0001/profile": {
+    "a11y": {
+      "aria-input-field-name": 1,
+      "color-contrast": 1
+    },
+    "smallText": 11
+  },
+  "/lyrefly/?e2eSeed=1#/project/e2e00000-0000-4000-8000-00000e2e0001/art": {
+    "a11y": {
+      "color-contrast": 5
+    },
+    "smallText": 19
+  },
+  "/gesture/?e2eSeed=1": {
+    "smallText": 17
+  },
+  "/zinebox/?e2eSeed=1": {
+    "a11y": {
+      "color-contrast": 2,
+      "nested-interactive": 20
+    },
+    "smallText": 18
+  },
+  "/palette/?colors=ff0000,00ff00,0000ff": {
+    "a11y": {
+      "aria-required-children": 1,
+      "color-contrast": 2,
+      "nested-interactive": 3
+    },
+    "smallText": 10
+  },
+  "/encore/#/library": {
+    "smallText": 2
+  },
+  "/ui/": {
+    "a11y": {
+      "aria-required-children": 1,
+      "color-contrast": 9,
+      "target-size": 1
+    },
+    "smallText": 35
+  },
+  "/words/": {
+    "a11y": {
+      "scrollable-region-focusable": 2,
+      "target-size": 4
+    },
+    "smallText": 14
+  },
+  "/zines/": {
+    "a11y": {
+      "color-contrast": 27,
+      "label": 2
+    },
+    "smallText": 1
+  },
+  "/drums/universal_tom/": {
+    "a11y": {
+      "color-contrast": 3
+    }
+  }
+}

@@ -35,6 +35,27 @@ Enforced in the CI `build` job and presubmit (`--check`). Justified growth: run
 `npm run report:bundle-size -- --skip-build --update-baseline` and land the baseline change in
 the same PR with a sentence of justification.
 
+## Page load (what a first visit downloads, and what moves)
+
+The bundle gate counts startup JavaScript only: a 4 MB icon font sat in every app without tripping
+it. [`scripts/page-load-report.mjs`](../scripts/page-load-report.mjs) opens each built page in a
+phone-sized Chromium, holds the fonts back until the page has painted, and compares with
+[`docs/page-load-baseline.json`](page-load-baseline.json).
+
+| Metric                                | Fails when                              |
+| ------------------------------------- | --------------------------------------- |
+| Everything downloaded, fonts included | Over 10% and 30 KB more than baseline   |
+| Layout shift while fonts arrive       | Over 0.05 (every app was under in 2026) |
+| Icons on screen                       | Any that never drew                     |
+
+The CI `build` job runs it. By hand: `npm run build && npm run check:page-load` (about 40 seconds);
+add `-- --update-baseline` to record a justified change. It hides fonts that only some systems own, so
+a Mac and the runner count the same. Muscle is left out: it streams 20 MB of 3D models.
+
+Text jumps when a web font replaces a fallback of another width. Name the stand-in from
+[`fallbackFonts.css`](../src/shared/ui/fonts/fallbackFonts.css) right after the font, as in
+`'Inter', 'Inter Fallback', sans-serif`. `fallbackFonts.test.ts` checks every stack.
+
 ## Interaction latency (Playwright smokes)
 
 Budgets in [`src/shared/test/interactionLatencyCore.ts`](../src/shared/test/interactionLatencyCore.ts),

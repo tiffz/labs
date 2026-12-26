@@ -31,8 +31,8 @@ New surface = **mobile-first**. Before done, run the enforced floor for the app:
 npx playwright test e2e/smoke/responsive-all-apps.spec.ts --grep "/<app>/"
 ```
 
-It asserts no horizontal scroll, no control cut off at the screen edge, and no sub-24px touch
-targets at 390px with a coarse pointer.
+It asserts no horizontal scroll, no control cut off at the screen edge, no sub-24px touch targets,
+no new serious accessibility fault and no more text under 12px, at 390px with a coarse pointer.
 Every primary CUJ must be completable at 390px (degraded paths documented in app `LAYOUT.md`) —
 see `docs/RESPONSIVE_DESIGN.md` § Mobile interaction parity.
 

@@ -1,11 +1,11 @@
 import { test, expect } from '../labsTest';
 import { enterEncoreApp } from '../helpers/enterEncoreApp';
-import { runAxeAuditInPage } from '../helpers/axeAudit';
+import { runAxeAudit } from '../helpers/axeAudit';
 import { sampleLcpMs } from '../helpers/lcpSampling';
 import { runTextTruncationHeuristicInBrowser } from '../helpers/textTruncationHeuristic';
 
 /**
- * Tier-3 advisory layout/a11y checks — scoped regions only (MUI full-page axe is noisy).
+ * Tier-3 layout/a11y checks on scoped regions. `responsive-all-apps.spec.ts` audits whole pages.
  * Failures emit test failures locally; CI treats as merge-blocking smoke when in scoped map.
  */
 test.describe('Layout advisory (Tier 3)', () => {
@@ -15,8 +15,7 @@ test.describe('Layout advisory (Tier 3)', () => {
     await page.goto('/encore/#/library');
     await expect(page.getByRole('heading', { name: 'Your repertoire' })).toBeVisible({ timeout: 15_000 });
 
-    const result = await runAxeAuditInPage(page, { rootSelector: 'main#main h2' });
-    expect(result.ok, result.ok ? '' : JSON.stringify(result)).toBe(true);
+    expect(await runAxeAudit(page, { rootSelector: 'main#main h2' })).toEqual([]);
   });
 
   test('gesture practice lede passes axe on scoped region', async ({ page }) => {
@@ -24,8 +23,7 @@ test.describe('Layout advisory (Tier 3)', () => {
     await page.goto('/gesture/#/practice');
     await expect(page.locator('.gesture-lede')).toBeVisible({ timeout: 15_000 });
 
-    const result = await runAxeAuditInPage(page, { rootSelector: '.gesture-lede' });
-    expect(result.ok, result.ok ? '' : JSON.stringify(result)).toBe(true);
+    expect(await runAxeAudit(page, { rootSelector: '.gesture-lede' })).toEqual([]);
   });
 
   test('sight practice shell renders (LCP advisory)', async ({ page }) => {

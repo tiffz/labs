@@ -20,7 +20,6 @@ import {
 } from './src/shared/debug/debugLogPostBody';
 import { applyDevGoogleApiKeyFromGitHub, resolveViteGoogleApiKeyForDev } from './src/shared/drive/resolveViteGoogleApiKeyForDev';
 import { resolveDevServerPort } from './scripts/labs-dev-port.mjs';
-import { preloadIconFontPlugin } from './scripts/preloadIconFont';
 
 const BUILD_VERSION = `${Date.now()}-${randomBytes(4).toString('hex')}`;
 
@@ -425,7 +424,6 @@ export default defineConfig({
   plugins: [
     encoreDrivePublicDevProxyPlugin(),
     labsCookieConsentVitePlugin(),
-    preloadIconFontPlugin(),
     {
       name: 'legacy-app-redirect',
       configureServer(server: ViteDevServer) {

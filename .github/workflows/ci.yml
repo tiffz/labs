@@ -576,6 +576,14 @@ jobs:
     - name: Bundle size gate (two-tier vs docs/bundle-size-baseline.json)
       run: node scripts/bundle-size-report.mjs --skip-build --check
 
+    - name: Install Chromium for the page load gate
+      run: npx playwright install --with-deps --only-shell chromium
+
+    # Counts what the gate above cannot see: fonts, images, and content that jumps as fonts arrive.
+    # It runs beside the longer e2e job, so it adds no waiting.
+    - name: Page load gate (download size, layout shift, icons vs docs/page-load-baseline.json)
+      run: node scripts/page-load-report.mjs
+
     - name: Upload production build artifact
       uses: actions/upload-artifact@v7
       with:
