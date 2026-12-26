@@ -10,9 +10,11 @@ import {
 test.describe('Zine Box Drive folder import', () => {
   test.setTimeout(60_000);
 
+  let finishDownload: () => void;
+
   test.beforeEach(async ({ page }) => {
     await seedZineboxE2eGoogleSession(page);
-    await stubZineboxDriveFolderImportApi(page);
+    ({ finishDownload } = await stubZineboxDriveFolderImportApi(page));
     await page.goto('/zinebox/?e2eSeed=1');
     await expect(page).toHaveTitle(/Zine Box/i);
     await expectZineboxLibraryChrome(page);
@@ -36,6 +38,7 @@ test.describe('Zine Box Drive folder import', () => {
     await expect(page.getByRole('progressbar', { name: /Importing/i })).toBeVisible({
       timeout: 15000,
     });
+    finishDownload();
     await expect(page.getByText(/Added 1 PDF/i)).toBeVisible({ timeout: 30000 });
   });
 });

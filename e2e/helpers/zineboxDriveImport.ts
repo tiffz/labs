@@ -11,15 +11,6 @@ export const E2E_ZINEBOX_DRIVE_FOLDER_URL =
 
 const E2E_FOLDER_ID = 'e2eZineboxImportFolderId01';
 const E2E_PDF_ID = 'e2eZineboxImportPdfFile0001';
-/** Keep blocking-job UI visible long enough for smoke assertions under parallel CI. */
-const E2E_PDF_DOWNLOAD_DELAY_MS = 500;
-
-function delayPdfDownload(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, E2E_PDF_DOWNLOAD_DELAY_MS);
-  });
-}
-
 /** Minimal valid PDF for IndexedDB import (cover extraction may fail; import still proceeds). */
 const MINIMAL_PDF_BYTES = Buffer.from(
   '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/MediaBox[0 0 3 3]>>endobj\nxref\n0 4\ntrailer<</Size 4/Root 1 0 R>>\nstartxref\n%%EOF',
@@ -72,8 +63,15 @@ export async function seedZineboxE2eGoogleSession(page: Page): Promise<void> {
 
 /**
  * Minimal Drive API stub for Zine Box folder PDF import — one folder, one new PDF.
+ *
+ * The PDF does not arrive until the test calls `finishDownload`, so the import is still going
+ * whenever the test looks. It used to take 500 ms, and a test slower than that missed it.
  */
-export async function stubZineboxDriveFolderImportApi(page: Page): Promise<void> {
+export async function stubZineboxDriveFolderImportApi(page: Page): Promise<{ finishDownload: () => void }> {
+  let finishDownload = () => {};
+  const downloadFinished = new Promise<void>((resolve) => {
+    finishDownload = resolve;
+  });
   await page.route('**/*', async (route) => {
     const request = route.request();
     const url = request.url();
@@ -109,7 +107,7 @@ export async function stubZineboxDriveFolderImportApi(page: Page): Promise<void>
       url.includes(E2E_PDF_ID)
     ) {
       if (url.includes('alt=media')) {
-        await delayPdfDownload();
+        await downloadFinished;
         await route.fulfill({
           status: 200,
           contentType: 'application/pdf',
@@ -186,7 +184,7 @@ export async function stubZineboxDriveFolderImportApi(page: Page): Promise<void>
       url.includes('alt=media')
     ) {
       // Fallback for URL shapes that omit the file id in the matched segment above.
-      await delayPdfDownload();
+      await downloadFinished;
       await route.fulfill({
         status: 200,
         contentType: 'application/pdf',
@@ -198,4 +196,5 @@ export async function stubZineboxDriveFolderImportApi(page: Page): Promise<void>
 
     await route.fallback();
   });
+  return { finishDownload };
 }

@@ -23,7 +23,7 @@ async function openFixtureSong(page: import('@playwright/test').Page) {
   await seedFixture(page);
   await page.goto('/encore/#/originals/perf-fixture-original-0');
   await page.reload();
-  const title = page.getByLabel('Song title');
+  const title = page.getByRole('textbox', { name: 'Song title', exact: true });
   await title.waitFor({ timeout: 25_000 });
   return title;
 }

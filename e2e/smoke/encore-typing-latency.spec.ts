@@ -119,7 +119,7 @@ test.describe('Encore typing latency', () => {
     await page.goto('/encore/#/originals/perf-fixture-original-0');
     await page.reload();
 
-    const title = page.getByLabel('Song title');
+    const title = page.getByRole('textbox', { name: 'Song title', exact: true });
     await title.waitFor({ timeout: 25_000 });
 
     const { longTasks, value } = await typeAndMeasure(page, title);

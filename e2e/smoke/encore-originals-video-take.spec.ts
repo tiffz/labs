@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../labsTest';
 import { enterEncoreApp } from '../helpers/enterEncoreApp';
-import { gotoEncoreOriginalsQueue, openSeededOriginalStage } from '../helpers/encoreOriginalsQueue';
+import { addTakesPicker, gotoEncoreOriginalsQueue, openSeededOriginalStage } from '../helpers/encoreOriginalsQueue';
 
 const MOV = path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/encore-take.mov');
 
@@ -12,7 +12,7 @@ test.describe('Encore Originals video take', () => {
     await gotoEncoreOriginalsQueue(page);
     await openSeededOriginalStage(page, 'E2E Queue A', 'Record takes');
 
-    const picker = page.locator('input[type="file"][multiple]');
+    const picker = addTakesPicker(page);
     await expect(picker).toHaveAttribute('accept', /\.mov/);
     await picker.setInputFiles(MOV);
 

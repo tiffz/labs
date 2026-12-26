@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 const ORIGINALS_VIEW_STORAGE_KEY = 'encore.originals.libraryView';
 
@@ -48,4 +48,12 @@ export async function openSeededOriginalStage(page: Page, title: string, stage: 
   await expect(writeMode).toBeVisible({ timeout: 15_000 });
   if ((await writeMode.getAttribute('aria-pressed')) !== 'true') await writeMode.click();
   await page.getByRole('button', { name: stage }).click();
+}
+
+/**
+ * The file input that adds takes. The stage has a second one, for replacing a single take, and Encore
+ * mounts hidden upload dialogs with file inputs of their own a moment after the page opens.
+ */
+export function addTakesPicker(page: Page): Locator {
+  return page.locator('input[type="file"][multiple][accept^="audio/*,video/*"]');
 }
