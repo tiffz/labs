@@ -21,28 +21,37 @@ function seedRandom(seed: number) {
 
 type Box = { x: number; y: number; width: number; height: number };
 
+/** Where the canvas is now. Reads the same way each time, so two boxes compare exactly. */
+function canvasBox(page: Page): Promise<Box> {
+  return page.evaluate(() => {
+    const { x, y, width, height } = document.querySelector('canvas')!.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+}
+
 /**
  * The canvas box once layout has held still for half a second. Under load the page can still
  * be settling when the scene first paints, and a canvas that moved between the two shots made
  * them different sizes: a flake in a full-smoke push at load 12-18.
+ *
+ * Watches from inside the page, by the clock. It used to ask for five unchanged looks from the test,
+ * and on a slow CI runner one look took 2 s, so a canvas that never moved ran out of 15 s
+ * (docs/ci-failures/forms-stillness-counted-looks.json).
  */
 async function settledCanvasBox(page: Page): Promise<Box> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const canvas = page.locator('canvas');
-  let last = '';
-  let unchanged = 0;
-  await expect
-    .poll(
-      async () => {
-        const box = JSON.stringify(await canvas.boundingBox());
-        unchanged = box === last ? unchanged + 1 : 0;
-        last = box;
-        return unchanged;
-      },
-      { intervals: [100], timeout: 15_000 }
-    )
-    .toBeGreaterThanOrEqual(5);
-  return JSON.parse(last) as Box;
+  await page.waitForFunction(
+    (stillMs) => {
+      const w = window as Window & { __canvasStill?: { box: string; since: number } };
+      const { x, y, width, height } = document.querySelector('canvas')!.getBoundingClientRect();
+      const box = [x, y, width, height].join();
+      if (w.__canvasStill?.box !== box) w.__canvasStill = { box, since: performance.now() };
+      return performance.now() - w.__canvasStill.since >= stillMs;
+    },
+    500,
+    { polling: 50, timeout: 15_000 }
+  );
+  return canvasBox(page);
 }
 
 async function canvasPng(page: Page, box: Box): Promise<string> {
@@ -95,6 +104,22 @@ function countLinePixels(page: Page, withLines: string, without: string) {
   );
 }
 
+test('a canvas that holds still is seen to, on a page too busy to answer quickly', async ({
+  page,
+}) => {
+  await page.setContent('<canvas></canvas>');
+  // CI draws the scene in software, so each frame holds the page up and every look waits its turn.
+  await page.evaluate(() => {
+    const drawSlowly = () => {
+      const start = performance.now();
+      while (performance.now() - start < 1_000);
+      requestAnimationFrame(drawSlowly);
+    };
+    requestAnimationFrame(drawSlowly);
+  });
+  expect((await settledCanvasBox(page)).width).toBeGreaterThan(0);
+});
+
 // Measured over seeds 1-12 on CI's software renderer (LABS_E2E_SOFTWARE_GL=1): correct output
 // puts at most 1 line pixel over background. The pre-#321 code puts 148-394 there (13-50%) on
 // these four; in the others the misplaced lines happened to land on some form or off-screen.
@@ -114,7 +139,7 @@ for (const seed of [1, 2, 5, 8]) {
     await hide.click();
     await expect(page.getByTitle('Show intersections')).toBeVisible();
     // Same region, same scale: a resize here would make every pixel a "line" pixel.
-    expect(await page.locator('canvas').boundingBox(), 'canvas moved between shots').toEqual(box);
+    expect(await canvasBox(page), 'canvas moved between shots').toEqual(box);
     const { linePixels, overBackground, sameSize } = await countLinePixels(
       page,
       withLines,

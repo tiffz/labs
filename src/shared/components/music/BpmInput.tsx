@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AnchoredPopover from '../AnchoredPopover';
 import { COMMON_BPMS, DEFAULT_BPM_MAX, DEFAULT_BPM_MIN } from '../../music/musicInputConstants';
 import AppSlider from '../AppSlider';
@@ -99,6 +99,8 @@ const BpmInput: React.FC<BpmInputProps> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const suppressPresetOpenOnFocusRef = useRef(false);
   const valueRef = useRef(value);
+  /** Characters right of the cursor when an arrow key steps the tempo; see `bumpFromKeyboard`. */
+  const caretFromEndRef = useRef<number | null>(null);
   const presets = useMemo(() => COMMON_BPMS.filter((candidate) => candidate >= min && candidate <= max), [max, min]);
   const filteredPresets = useMemo(() => presets, [presets]);
   const sliderMarkValues = useMemo(() => {
@@ -142,6 +144,22 @@ const BpmInput: React.FC<BpmInputProps> = ({
     onChange(next);
     setDraft(fractionDigits > 0 ? formatBpm(next, fractionDigits) : String(next));
   };
+
+  // The browser puts the cursor at the end when the text is replaced. Counting from the right keeps
+  // it on the same digit when 99 becomes 100.
+  const bumpFromKeyboard = (delta: number, input: HTMLInputElement): void => {
+    caretFromEndRef.current = input.value.length - (input.selectionStart ?? input.value.length);
+    bump(delta);
+  };
+
+  useLayoutEffect(() => {
+    const fromEnd = caretFromEndRef.current;
+    caretFromEndRef.current = null;
+    const input = inputRef.current;
+    if (fromEnd == null || !input || document.activeElement !== input) return;
+    const at = Math.max(0, input.value.length - fromEnd);
+    input.setSelectionRange(at, at);
+  }, [draft]);
 
   const isInsidePresetPanel = (target: Node): boolean => {
     if (dropdownPaperRef.current?.contains(target)) return true;
@@ -256,7 +274,10 @@ const BpmInput: React.FC<BpmInputProps> = ({
             <NumericStepperField
               value={value}
               inputValue={draft}
-              onInputChange={(event) => setDraft(event.target.value)}
+              onInputChange={(event) => {
+                caretFromEndRef.current = null;
+                setDraft(event.target.value);
+              }}
               onInputFocus={() => {
                 if (disabled) return;
                 setDraft(formatBpm(value, fractionDigits));
@@ -306,12 +327,12 @@ const BpmInput: React.FC<BpmInputProps> = ({
                   event.preventDefault();
                   // Keep arrows on the stepper — don't let a host MenuList arrow-nav steal focus.
                   if (isInlinePanel) event.stopPropagation();
-                  bump(step);
+                  bumpFromKeyboard(step, event.currentTarget);
                 }
                 if (event.key === 'ArrowDown') {
                   event.preventDefault();
                   if (isInlinePanel) event.stopPropagation();
-                  bump(-step);
+                  bumpFromKeyboard(-step, event.currentTarget);
                 }
               }}
               min={min}

@@ -132,6 +132,8 @@ export default defineConfig({
       use: {
         ...(LOCAL_HARDWARE_GL ? { channel: 'chromium' } : {}),
         launchOptions: {
+          // Late mode (e2e/helpers/lateTest.ts): the page gets this long after every action.
+          slowMo: Number(process.env.LABS_E2E_LATE_MS) || 0,
           args: [
             '--disable-audio-output',
             ...(LOCAL_HARDWARE_GL ? HARDWARE_GL_ARGS : []),

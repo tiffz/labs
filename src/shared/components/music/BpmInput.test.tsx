@@ -18,6 +18,24 @@ describe('BpmInput', () => {
     expect((input as HTMLInputElement).value).toBe('131');
   });
 
+  it('keeps the cursor on the same digit when an arrow key steps the tempo', () => {
+    const Host = () => {
+      const [bpm, setBpm] = useState(120);
+      // The preset menu takes focus in jsdom; Stanza turns it off too.
+      return <BpmInput value={bpm} onChange={setBpm} showPresetDropdown={false} />;
+    };
+    render(<Host />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    act(() => input.focus());
+    input.setSelectionRange(1, 1);
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(input.value).toBe('121');
+    expect(input.selectionStart).toBe(1);
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.value).toBe('120');
+    expect(input.selectionStart).toBe(1);
+  });
+
   it('commits a clamped value on blur', () => {
     const onChange = vi.fn();
     render(<BpmInput value={120} onChange={onChange} min={40} max={220} />);

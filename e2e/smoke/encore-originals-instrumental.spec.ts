@@ -7,7 +7,7 @@ test('marking a new original instrumental drops the lyrics stage', async ({ page
   await page.goto('/encore/#/originals');
   await expect(page.getByRole('heading', { name: 'Originals' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'New Original' }).click();
-  await expect(page.getByLabel('Song title')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('textbox', { name: 'Song title', exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('button', { name: /Write lyrics/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'More actions' }).click();

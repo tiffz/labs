@@ -1,0 +1,50 @@
+{
+  "title": "The Forms line test counted unchanged looks, and each look took 2 s on a slow page",
+  "kind": "test",
+  "class": "heavy-page-ci-flake",
+  "workflows": ["CI/CD"],
+  "runs": [51994775452],
+  "rate": {
+    "red": 1,
+    "of": 93
+  },
+  "match": [
+    {
+      "test": "forms-intersection-lines.spec.ts",
+      "error": "Timeout 15000ms exceeded while waiting on the predicate"
+    }
+  ],
+  "whys": {
+    "Why did the canvas never count as still?": [
+      {
+        "because": "It was still from 1.6 s to 15.3 s. The test wanted five unchanged looks in a row and got four before its 15 s ran out, because one look took about 2 s and the first took 4.8 s.",
+        "level": "event",
+        "basis": "measured",
+        "source": "trace of pass 1, shard 1, run 51994775452"
+      },
+      {
+        "because": "Each look is a call to the page, and the page was busy: Forms redraws its 3D scene without pause, and CI draws it in software.",
+        "level": "code",
+        "basis": "read",
+        "source": "FormsThreeScene.tsx uses the default always-redraw loop; the calls' timings in the trace"
+      },
+      {
+        "because": "The test measured time by counting its own looks, 100 ms apart on a fast machine. Nothing ties the count to a clock, so a slow page turns half a second into 12.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "ruledOut": [
+    "The canvas was still moving: its box is the same in every look after 1.6 s.",
+    "Slowness alone, made on a Mac: 4 of 4 passed with software drawing, and 4 of 4 with the CPU slowed six times as well."
+  ],
+  "siblings": "No other browser test counts looks. Running a test a second behind the page (LABS_E2E_LATE_MS=1000) can miss this kind: the old test passed that way on a Mac.",
+  "wrongIf": "It fails again at the same step while the trace shows the canvas in one place for more than a second.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "The page itself watches its canvas and reads the clock, so a slow page needs two looks, not six.",
+    "guard": "e2e/smoke/forms-intersection-lines.spec.ts"
+  }
+}

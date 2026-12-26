@@ -37,7 +37,6 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { analyzeBeatForMediaTimeRange } from '../../shared/beat/segmentBeatAnalysis';
 import type { PersistedAnalysisBundle } from '../../shared/beat/analysisVersion';
@@ -60,6 +59,8 @@ import {
 } from '../utils/stanzaMetronome';
 import { STANZA_SONG_METRONOME_LIVE_ID } from '../utils/stanzaMetronomeResolution';
 import { resolveStanzaTempoInheritanceMode } from '../utils/stanzaScopePractice';
+import { useStanzaBeatOneInput } from '../hooks/useStanzaBeatOneInput';
+import StanzaBeatOneField from './StanzaBeatOneField';
 import StanzaTapTempoDialog from './StanzaTapTempoDialog';
 
 export interface StanzaSectionMetronomeRailProps {
@@ -110,19 +111,6 @@ function offsetFromCalibration(segStart: number, cal: StanzaSegmentMetronomeCali
 
 function roundBeatOffsetForUi(sec: number): number {
   return Math.round(sec * 1000) / 1000;
-}
-
-function beatOffsetSecToMsDisplay(sec: number): string {
-  const ms = Math.round(sec * 1000);
-  return String(ms);
-}
-
-function beatOffsetMsInputToSec(raw: string): number | null {
-  const t = raw.trim();
-  if (t === '' || t === '-' || t === '+') return null;
-  const n = Number.parseInt(t, 10);
-  if (!Number.isFinite(n)) return null;
-  return n / 1000;
 }
 
 /** How long to wait after the last digit before re-anchoring the audible metronome. */
@@ -193,7 +181,7 @@ export default function StanzaSectionMetronomeRail({
   });
 
   const [draftBpm, setDraftBpm] = useState(() => roundStanzaBpm(baselineBpm));
-  const [draftOffsetInput, setDraftOffsetInput] = useState(() => beatOffsetSecToMsDisplay(baselineOffsetSec));
+  const [draftOffsetSec, setDraftOffsetSec] = useState(() => roundBeatOffsetForUi(baselineOffsetSec));
   const liveOffsetTimerRef = useRef<number | null>(null);
   const draftDirtyRef = useRef(false);
   const draftRef = useRef({ bpm: roundStanzaBpm(baselineBpm), offsetSec: roundBeatOffsetForUi(baselineOffsetSec) });
@@ -218,7 +206,7 @@ export default function StanzaSectionMetronomeRail({
     const bpm = roundStanzaBpm(baselineBpm);
     const off = roundBeatOffsetForUi(baselineOffsetSec);
     setDraftBpm(bpm);
-    setDraftOffsetInput(beatOffsetSecToMsDisplay(off));
+    setDraftOffsetSec(off);
     draftRef.current = { bpm, offsetSec: off };
     draftDirtyRef.current = false;
   }, [baselineBpm, baselineOffsetSec]);
@@ -352,20 +340,24 @@ export default function StanzaSectionMetronomeRail({
     pushLiveFromDraft(draftRef.current.bpm, draftRef.current.offsetSec);
   };
 
-  const handleOffsetInputChange = (raw: string) => {
-    setDraftOffsetInput(raw);
-    const sec = beatOffsetMsInputToSec(raw);
-    if (sec == null) return;
-    const off = roundBeatOffsetForUi(sec);
-    draftRef.current = { ...draftRef.current, offsetSec: off };
-    scheduleLivePush();
-    schedulePersist();
-  };
+  const scopeLengthSec = timingScope === 'song' ? songDurationSec : segment.end - segment.start;
+  const beatOneInput = useStanzaBeatOneInput({
+    offsetSec: draftOffsetSec,
+    bpm: draftBpm,
+    scopeLengthSec,
+    onOffsetChange: (sec) => {
+      setDraftOffsetSec(sec);
+      draftRef.current = { ...draftRef.current, offsetSec: sec };
+      scheduleLivePush();
+      schedulePersist();
+    },
+  });
 
   const handleOffsetBlur = () => {
-    setDraftOffsetInput(beatOffsetSecToMsDisplay(draftRef.current.offsetSec));
+    beatOneInput.onBlur();
     flushLivePush();
-    flushPersist();
+    // Only a change saves. Clicking in and out of a section's box used to give it its own tempo.
+    if (draftDirtyRef.current) flushPersist();
   };
 
   const boundariesMisaligned = useMemo(() => {
@@ -388,7 +380,6 @@ export default function StanzaSectionMetronomeRail({
   const [tapModalOpen, setTapModalOpen] = useState(false);
   const [modalDraftBpm, setModalDraftBpm] = useState<number | null>(null);
   const [modalDraftOffsetSec, setModalDraftOffsetSec] = useState<number | null>(null);
-  const [modalOffsetInput, setModalOffsetInput] = useState('');
   const [modalAnalysisConfidence, setModalAnalysisConfidence] = useState<number | undefined>(undefined);
 
   useEffect(() => {
@@ -399,7 +390,6 @@ export default function StanzaSectionMetronomeRail({
     setAnalysisModalOpen(false);
     setModalDraftBpm(null);
     setModalDraftOffsetSec(null);
-    setModalOffsetInput('');
     setModalAnalysisConfidence(undefined);
     pushLiveFromDraft(draftRef.current.bpm, draftRef.current.offsetSec);
   }, [pushLiveFromDraft]);
@@ -457,7 +447,6 @@ export default function StanzaSectionMetronomeRail({
     setAnalysisError(null);
     setModalDraftBpm(null);
     setModalDraftOffsetSec(null);
-    setModalOffsetInput('');
     setModalAnalysisConfidence(undefined);
     setAnalysisBusy(true);
     onPrimeMetronomeAudio?.();
@@ -480,7 +469,6 @@ export default function StanzaSectionMetronomeRail({
         const offSec = built.firstBeatOffsetSec ?? 0;
         setModalDraftBpm(roundStanzaBpm(built.bpm));
         setModalDraftOffsetSec(offSec);
-        setModalOffsetInput(beatOffsetSecToMsDisplay(offSec));
         setModalAnalysisConfidence(cal.confidence);
         onRequestSeek(analysisRangeStart);
         setAnalysisModalOpen(true);
@@ -512,7 +500,6 @@ export default function StanzaSectionMetronomeRail({
         const offSec = built.firstBeatOffsetSec ?? 0;
         setModalDraftBpm(roundStanzaBpm(built.bpm));
         setModalDraftOffsetSec(offSec);
-        setModalOffsetInput(beatOffsetSecToMsDisplay(offSec));
         setModalAnalysisConfidence(cal.confidence);
         onRequestSeek(analysisRangeStart);
         setAnalysisModalOpen(true);
@@ -539,7 +526,6 @@ export default function StanzaSectionMetronomeRail({
       const offSec = built.firstBeatOffsetSec ?? 0;
       setModalDraftBpm(roundStanzaBpm(built.bpm));
       setModalDraftOffsetSec(offSec);
-      setModalOffsetInput(beatOffsetSecToMsDisplay(offSec));
       setModalAnalysisConfidence(res.confidence);
       onRequestSeek(analysisRangeStart);
       setAnalysisModalOpen(true);
@@ -565,7 +551,7 @@ export default function StanzaSectionMetronomeRail({
       if (timingScope === 'song') onPersistSongCalibration(built);
       else onPersistSegmentCalibration(built);
       setDraftBpm(bpmR);
-      setDraftOffsetInput(beatOffsetSecToMsDisplay(offR));
+      setDraftOffsetSec(offR);
       draftRef.current = { bpm: bpmR, offsetSec: offR };
       draftDirtyRef.current = false;
       pushLiveFromDraft(bpmR, offR);
@@ -594,14 +580,13 @@ export default function StanzaSectionMetronomeRail({
     if (timingScope === 'song') onPersistSongCalibration(built);
     else onPersistSegmentCalibration(built);
     setDraftBpm(bpmR);
-    setDraftOffsetInput(beatOffsetSecToMsDisplay(offR));
+    setDraftOffsetSec(offR);
     draftRef.current = { bpm: bpmR, offsetSec: offR };
     draftDirtyRef.current = false;
     pushLiveFromDraft(bpmR, offR);
     setAnalysisModalOpen(false);
     setModalDraftBpm(null);
     setModalDraftOffsetSec(null);
-    setModalOffsetInput('');
     setModalAnalysisConfidence(undefined);
   };
 
@@ -612,24 +597,12 @@ export default function StanzaSectionMetronomeRail({
     [],
   );
 
-  const handleModalOffsetInputChange = (raw: string) => {
-    setModalOffsetInput(raw);
-    const sec = beatOffsetMsInputToSec(raw);
-    if (sec == null) return;
-    setModalDraftOffsetSec(roundBeatOffsetForUi(sec));
-  };
-
-  const handleModalOffsetBlur = () => {
-    if (modalDraftOffsetSec == null) return;
-    setModalOffsetInput(beatOffsetSecToMsDisplay(modalDraftOffsetSec));
-  };
-
   const applyDraftNumbers = useCallback(
     (bpm: number, off: number) => {
       const roundedBpm = roundStanzaBpm(bpm);
       const offR = roundBeatOffsetForUi(off);
       setDraftBpm(roundedBpm);
-      setDraftOffsetInput(beatOffsetSecToMsDisplay(offR));
+      setDraftOffsetSec(offR);
       draftRef.current = { bpm: roundedBpm, offsetSec: offR };
       pushLiveFromDraft(roundedBpm, offR);
     },
@@ -786,8 +759,9 @@ export default function StanzaSectionMetronomeRail({
               type="text"
               inputMode="numeric"
               className="stanza-rail-beat-offset-value"
-              value={draftOffsetInput}
-              onChange={(e) => handleOffsetInputChange(e.target.value)}
+              value={beatOneInput.value}
+              onFocus={beatOneInput.onFocus}
+              onChange={beatOneInput.onChange}
               onBlur={handleOffsetBlur}
               aria-label="Beat 1 offset in milliseconds"
             />
@@ -947,16 +921,11 @@ export default function StanzaSectionMetronomeRail({
                     }}>
                     Beat 1 (ms) from {timingScope === 'song' ? 'track start' : 'section start'}
                   </Typography>
-                  <TextField
-                    size="small"
-                    fullWidth
-                    value={modalOffsetInput}
-                    onChange={(e) => handleModalOffsetInputChange(e.target.value)}
-                    onBlur={handleModalOffsetBlur}
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1 } }}
-                    slotProps={{
-                      htmlInput: { inputMode: 'numeric' }
-                    }}
+                  <StanzaBeatOneField
+                    offsetSec={modalDraftOffsetSec}
+                    bpm={modalDraftBpm}
+                    scopeLengthSec={scopeLengthSec}
+                    onOffsetChange={setModalDraftOffsetSec}
                   />
                 </Box>
               </Stack>

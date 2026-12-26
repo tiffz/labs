@@ -123,16 +123,44 @@ looking for a race. If it is above ~50%, the margin is the bug.
 
 Add new **slow** tests using these conventions so pre-commit stays fast.
 
-## New and changed browser tests run up to 10 times
+## Tests that race the app
 
-The `e2e (repeat)` leg runs every browser spec a PR adds or changes up to 10 times, and the PR cannot
-merge until they all pass. A Stanza test passed all 3 CI runs on its own PR, merged, then failed 9 of
-the next 21. When this leg fails, find what varies between runs. Do not rerun it until it is green,
-and do not quarantine a test in the PR that adds it: fix it or leave it out. The leg fails a PR that
-tries.
+A browser test races the app when it passes only while it keeps up with the page. On a slow runner it
+falls behind and fails, on someone else's change. Repeating such a test rarely shows it. On 2026-12-26
+CI ran every browser test five times, 1,860 runs, and one failed. Run once with the test made late,
+seven failed, and an eighth on CI's slower machine. Each was a real race. So make the test late:
+
+```bash
+LABS_E2E_LATE_MS=1000 npx playwright test --project=e2e e2e/smoke/<spec>.spec.ts
+```
+
+The page then gets a second after every click, key press and navigation, and between finding an
+element and measuring it ([`lateTest.ts`](../e2e/helpers/lateTest.ts)). A test that waits for the right
+thing still passes. What fails:
+
+| The test                                                        | Late, it                         | Write instead                                                                  |
+| --------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------ |
+| Clicks, then starts `waitForRequest` / `waitForEvent`           | Listens after the event has gone | Start the wait first, or record every event from page load and poll the record |
+| Asks "is it playing now?" of a sound or song that ends          | Looks after the end              | Loop it, or wait for a record that it happened                                 |
+| Finds an element, then measures it (`evaluate`, `boundingBox`)  | Measures a node a redraw removed | Find and measure in one call, from a parent that stays                         |
+| Uses a lookup that fits one element only until a second appears | Finds two and stops              | `getByRole` with `exact`, which also skips hidden elements                     |
+| Stubs a slow request with a fixed delay, to catch the progress  | Looks after the delay            | Let the test release the request once it has looked                            |
+| Measures an action by reading the total right after it          | Counts what the page did next    | Mark the end of the action in the page, and count up to that                   |
+
+It can miss a test that counts its own looks to tell time, such as "five the same in a row". Use the
+page's clock. A test of the time between two actions, such as a double tap, cannot pass late: put
+`test.skip(LATE_MS > 0, 'why')` in it. Click timings against a budget are not judged late.
+
+## New and changed browser tests run late, then up to 10 times
+
+The `e2e (repeat)` leg runs every browser spec a PR adds or changes once late (above), then up to 10
+times as normal, and the PR cannot merge until they all pass. A Stanza test passed all 3 CI runs on
+its own PR, merged, then failed 9 of the next 21. When this leg fails, find what varies between runs.
+Do not rerun it until it is green, and do not quarantine a test in the PR that adds it: fix it or
+leave it out. The leg fails a PR that tries.
 
 The leg skips `@soak`, `@flaky` and visual specs. When the changed spec files hold more than 50 tests
-in all, it repeats none of them and prints a warning.
+in all, it runs them late but does not repeat them, and prints a warning. Above 150 it does neither.
 
 A fix in app code changes no spec, so the leg has nothing to repeat. Prove that fix yourself. Remove
 any `@flaky` tag first, because the command skips tagged tests:
