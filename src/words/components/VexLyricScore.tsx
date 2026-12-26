@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Renderer, Stave, StaveNote, Voice, Formatter, Dot, BarlineType, Beam, StaveTie, StaveConnector, Fraction } from 'vexflow';
+import { Renderer, Stave, StaveNote, Voice, Formatter, Dot, BarlineType, Beam, StaveTie, StaveConnector, Fraction } from 'vexflow/core';
 import type { ParsedRhythm, TimeSignature } from '../../shared/rhythm/types';
 import { drawDrumSymbol } from '../../shared/notation/drumSymbols';
 import type { SyllableHit } from '../utils/prosodyEngine';

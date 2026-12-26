@@ -2,12 +2,12 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import DrumNotationMini, {
-  NOTATION_STYLES,
   computeMiniNotationLayout,
   estimateMiniNotationRenderWidth,
   resolveMiniDrumSymbolDrawY,
   resolveMiniDrumSymbolScale,
   resolveMiniDrumSymbolYOffset,
+  type NotationStyleInput,
 } from './DrumNotationMini';
 import { parseRhythm } from '../rhythm/rhythmParser';
 import type { TimeSignature } from '../rhythm/types';
@@ -275,20 +275,21 @@ describe('DrumNotationMini', () => {
     });
   });
 
-  describe('NOTATION_STYLES export', () => {
-    it('exports light and dark presets', () => {
-      expect(NOTATION_STYLES.light).toBeDefined();
-      expect(NOTATION_STYLES.dark).toBeDefined();
+  describe('notation style', () => {
+    const inkFor = (style: NotationStyleInput) => {
+      const { container } = render(<DrumNotationMini rhythm={createRhythm('D-T-')} style={style} />);
+      return container
+        .querySelector<HTMLElement>('.drum-notation-mini')
+        ?.style.getPropertyValue('--notation-ink');
+    };
+
+    it('draws dark ink on light pages and light ink on dark ones', () => {
+      expect(inkFor('light')).toBe('#333333');
+      expect(inkFor('dark')).toBe('#c8c4d8');
     });
 
-    it('light preset has required properties', () => {
-      expect(NOTATION_STYLES.light.inkColor).toBeDefined();
-      expect(NOTATION_STYLES.light.highlightColor).toBeDefined();
-    });
-
-    it('dark preset has required properties', () => {
-      expect(NOTATION_STYLES.dark.inkColor).toBeDefined();
-      expect(NOTATION_STYLES.dark.highlightColor).toBeDefined();
+    it('takes a colour from the app', () => {
+      expect(inkFor({ inkColor: '#123456' } as NotationStyleInput)).toBe('#123456');
     });
   });
 

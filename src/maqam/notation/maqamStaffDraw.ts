@@ -1,4 +1,4 @@
-import { Accidental, Beam, BoundingBox, Formatter, Renderer, Stave, StaveNote, Voice } from 'vexflow';
+import { Accidental, Beam, BoundingBox, Formatter, Renderer, Stave, StaveNote, Voice } from 'vexflow/core';
 
 import {
   createVexFlowAnnotation,
@@ -7,9 +7,9 @@ import {
 } from '../../shared/vexflow/vexFlowAnnotation';
 import { ensureVexFlowFontsLoaded } from '../../shared/vexflow/vexFlowFontExport';
 import { applyStaffHighlight, indexDrawnNotes } from './maqamStaffHighlight';
+import { describeStaff } from './maqamStaffDescription';
 import { staffInks, type StaffInks } from './maqamStaffInks';
 import {
-  spellingAriaLabel,
   vexflowKey,
   type MaqamAccidentalCode,
   type MaqamLetter,
@@ -501,9 +501,4 @@ function applyStaffAccessibility(container: HTMLElement, notes: StaffNote[]): vo
   if (!svg) return;
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
-}
-
-export function describeStaff(notes: StaffNote[]): string {
-  if (notes.length === 0) return 'Empty staff';
-  return notes.map((note) => `${spellingAriaLabel(note)} ${note.octave}`).join(', ');
 }

@@ -1,4 +1,4 @@
-import type { StaveNote } from 'vexflow';
+import type { StaveNote } from 'vexflow/core';
 import type { ParsedRhythm } from '../types';
 
 export type StaveNotePlaybackRef = {

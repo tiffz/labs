@@ -1,4 +1,4 @@
-import type { Renderer, SVGContext } from 'vexflow';
+import type { Renderer, SVGContext } from 'vexflow/core';
 
 /**
  * Size a VexFlow SVG drawing without pinning the element that holds it.

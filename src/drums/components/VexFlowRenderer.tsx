@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from
 import { hiddenMeasureIndices as hiddenMeasureIndicesOf } from '../../shared/rhythm/measureLayout';
 import { measureLayoutOf } from '../../shared/rhythm/rhythmParser';
 import { copyRange } from '../utils/notationEdits';
-import { Renderer, Stave, StaveNote, Voice, Formatter, Beam, Dot, BarlineType } from 'vexflow';
+import { Renderer, Stave, StaveNote, Voice, Formatter, Beam, Dot, BarlineType } from 'vexflow/core';
 import type { ParsedRhythm, Note, DrumSound, TimeSignature, RepeatMarker, SectionRepeat } from '../types';
 import { drawDrumSymbol } from '../assets/drumSymbols';
 import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicFontReady';

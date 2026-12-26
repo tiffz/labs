@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useCallback, useState } from 'react';
-import { Renderer, Stave, StaveNote, Voice, Formatter, StaveConnector, BarlineType, Dot } from 'vexflow';
+import { Renderer, Stave, StaveNote, Voice, Formatter, StaveConnector, BarlineType, Dot } from 'vexflow/core';
 import type { ChordProgressionState, Key } from '../types';
 import { progressionToChordsInSongKey, harmonicModeFromSongKey, songKeyToTonic } from '../../shared/music/chordTheory';
 import type { Chord } from '../../shared/music/chordTypes';

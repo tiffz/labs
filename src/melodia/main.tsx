@@ -22,6 +22,11 @@ installServerLogger('MELODIA');
 installLabsCrashHandlers('melodia');
 initMaterialIconRuntime();
 
+// The first staff comes after the range check. Fetch its drawing code while the reader is busy there.
+const warmStaff = () => void import('./components/melodiaStaffDraw').then((staff) => staff.loadStaffFonts());
+if (typeof requestIdleCallback === 'undefined') window.setTimeout(warmStaff, 100);
+else requestIdleCallback(warmStaff, { timeout: 2500 });
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <LabsErrorBoundary appId="melodia">
     <React.StrictMode>

@@ -41,7 +41,7 @@ function listSourceFiles(dir: string, out: string[] = []): string[] {
 /** Files that draw with VexFlow. Derived, not enumerated. */
 function vexFlowSourceFiles(): string[] {
   return listSourceFiles(path.join(REPO_ROOT, 'src'))
-    .filter((file) => /from 'vexflow'|from "vexflow"/.test(readFileSync(file, 'utf8')))
+    .filter((file) => /from ['"]vexflow\/core['"]/.test(readFileSync(file, 'utf8')))
     .map((file) => path.relative(REPO_ROOT, file))
     .sort();
 }

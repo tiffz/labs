@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { Renderer, Stave, StaveNote, Voice, Formatter, Dot } from 'vexflow';
+import { Renderer, Stave, StaveNote, Voice, Formatter, Dot } from 'vexflow/core';
 import type { ChordStylingStrategy, TimeSignature } from '../types';
 import { generateStyledChordNotes } from '../utils/chordStyling';
 import { generateVoicing } from '../../shared/music/chordVoicing';

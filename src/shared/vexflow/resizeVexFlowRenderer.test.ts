@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Renderer } from 'vexflow';
+import { Renderer } from 'vexflow/core';
 import { describe, expect, it } from 'vitest';
 
 import { resizeVexFlowRenderer } from './resizeVexFlowRenderer';
@@ -68,7 +68,7 @@ describe('no notation surface calls renderer.resize directly', () => {
   const surfaces = sourceFiles(srcRoot).filter(
     (file) =>
       file !== helper &&
-      /from ['"]vexflow['"]/.test(fs.readFileSync(file, 'utf8')) &&
+      /from ['"]vexflow\/core['"]/.test(fs.readFileSync(file, 'utf8')) &&
       /^[^*/]*new Renderer\s*\(/m.test(fs.readFileSync(file, 'utf8'))
   );
 
