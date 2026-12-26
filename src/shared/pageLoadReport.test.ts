@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
 import * as pageLoad from '../../scripts/page-load-report.mjs';
 
-const { findProblems, worstBurst } = pageLoad;
+const { findProblems, hideSystemFonts, worstBurst } = pageLoad;
 const good = { kb: 500, shift: 0, moved: undefined, hiddenIcons: [] };
 
 describe('page load report', () => {
@@ -30,6 +30,17 @@ describe('page load report', () => {
 
   it('fails an app nobody recorded', () => {
     expect(findProblems(good, undefined)).toEqual([expect.stringContaining('has no baseline')]);
+  });
+
+  it('counts the web font a Mac would skip for its own', () => {
+    expect(hideSystemFonts(`font-family:-apple-system,"Segoe UI",Roboto,sans-serif`)).toBe(
+      `font-family:NoSuchFont,"NoSuchFont",Roboto,sans-serif`,
+    );
+  });
+
+  it('leaves web fonts, stand-ins and system-ui alone', () => {
+    const css = `font-family:Inter,"Inter Fallback",system-ui;--x-Helvetica:1`;
+    expect(hideSystemFonts(css)).toBe(css);
   });
 
   it('scores a burst of shifts together, and bursts a second apart on their own', () => {

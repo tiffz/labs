@@ -49,8 +49,8 @@ phone-sized Chromium, holds the fonts back until the page has painted, and compa
 | Icons on screen                       | Any that never drew                     |
 
 The CI `build` job runs it. By hand: `npm run build && npm run check:page-load` (about 40 seconds);
-add `-- --update-baseline` to record a justified change. Muscle is left out: it streams 20 MB of 3D
-models.
+add `-- --update-baseline` to record a justified change. It hides fonts that only some systems own, so
+a Mac and the runner count the same. Muscle is left out: it streams 20 MB of 3D models.
 
 Text jumps when a web font replaces a fallback of another width. Name the stand-in from
 [`fallbackFonts.css`](../src/shared/ui/fonts/fallbackFonts.css) right after the font, as in

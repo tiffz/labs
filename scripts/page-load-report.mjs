@@ -13,7 +13,8 @@
  * - an app's content jumps while its fonts load (layout shift over 0.05);
  * - an icon on screen never draws.
  *
- * Fonts are held back until the page has painted, so the jump shows on a fast machine too.
+ * Fonts are held back until the page has painted, so the jump shows on a fast machine too. Fonts that
+ * only some systems own are hidden, so a Mac and the CI runner count the same downloads.
  */
 import { createServer } from 'node:http';
 import {
@@ -58,6 +59,18 @@ const TYPES = {
 };
 const COMPRESSED = new Set(['.html', '.js', '.css', '.json', '.svg']);
 
+/**
+ * A Mac stops at its own font in `-apple-system, 'Segoe UI', Roboto`. Other devices go on and
+ * download Roboto: up to 90 KB that a Mac would never count. `system-ui` stays: every system has one.
+ */
+const SYSTEM_FONTS =
+  /(?<![\w-])(?:-apple-system|BlinkMacSystemFont|SF Pro (?:Text|Display)|Segoe UI|Helvetica Neue|Helvetica)(?![\w-])/g;
+const NAMES_FONTS = new Set(['.html', '.js', '.css']);
+
+/** Styles or scripts as a device without those fonts would act on them. */
+export const hideSystemFonts = (source) =>
+  source.replace(SYSTEM_FONTS, 'NoSuchFont');
+
 /** Serves `dist` compressed, as GitHub Pages does. */
 function serveDist() {
   const cache = new Map();
@@ -77,8 +90,12 @@ function serveDist() {
     }
     const extension = extname(file);
     const zip = COMPRESSED.has(extension);
-    if (!cache.has(file))
-      cache.set(file, zip ? gzipSync(readFileSync(file)) : readFileSync(file));
+    if (!cache.has(file)) {
+      const body = NAMES_FONTS.has(extension)
+        ? hideSystemFonts(readFileSync(file, 'utf8'))
+        : readFileSync(file);
+      cache.set(file, zip ? gzipSync(body) : body);
+    }
     response.writeHead(200, {
       'content-type': TYPES[extension] ?? 'application/octet-stream',
       ...(zip && { 'content-encoding': 'gzip' }),
