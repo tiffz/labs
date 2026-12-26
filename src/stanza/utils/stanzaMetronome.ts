@@ -89,6 +89,27 @@ export function buildStanzaSegmentCalibration(input: {
   };
 }
 
+/**
+ * Keep a typed Beat 1 where it can mean something, in seconds from the scope start.
+ *
+ * - Latest: the end of the song or section. A quiet intro can push Beat 1 far in, but not past the
+ *   music. A section shorter than a bar still allows a whole bar, because a section that follows the
+ *   song's tempo can have its first downbeat after its own end.
+ * - Earliest: one bar before the start. A small negative is real (tap tempo gives them, and -20
+ *   nudges a click that lands late), and going back a further bar lands on the same grid.
+ */
+export function clampBeatOneOffsetSec(
+  offsetSec: number,
+  bpm: number,
+  scopeLengthSec: number,
+  beatsPerBar = 4,
+): number {
+  const barSec = (60 / bpm) * beatsPerBar;
+  const latest = scopeLengthSec > 0 ? Math.max(scopeLengthSec, barSec) : Infinity;
+  const clamped = Math.max(-barSec, Math.min(latest, offsetSec));
+  return Math.round(clamped * 1000) / 1000;
+}
+
 export function bpmAnchorFromTaps(
   taps: readonly number[],
   nudgeMs: number,
