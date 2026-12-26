@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
-import { MAX_TEST_RUNS, changedSpecs, e2eLegs, fileFilter, repeatableSpecs, repeatsFor } from '../../scripts/e2eRepeat.mjs';
+import { LATE_MS, MAX_TEST_RUNS, changedSpecs, e2eLegs, fileFilter, repeatableSpecs, repeatsFor, runsLate } from '../../scripts/e2eRepeat.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { workflowJobSteps } from '../../scripts/e2eReach.mjs';
 
@@ -26,6 +26,36 @@ describe('repeating new and changed browser tests', () => {
     expect(repeatsFor(51)).toBe(0);
     expect(repeatsFor(0)).toBe(0);
     for (let n = 1; n <= 400; n += 1) expect(n * repeatsFor(n)).toBeLessThanOrEqual(MAX_TEST_RUNS);
+  });
+
+  it('runs every PR it can afford once late, even one too big to repeat', () => {
+    expect(runsLate(0)).toBe(false);
+    expect(runsLate(1)).toBe(true);
+    expect(repeatsFor(60)).toBe(0);
+    expect(runsLate(60)).toBe(true);
+    expect(runsLate(MAX_TEST_RUNS)).toBe(true);
+    expect(runsLate(MAX_TEST_RUNS + 1)).toBe(false);
+  });
+
+  it('makes a late run late: the variable the runner sets slows the browser and reaches every spec', async () => {
+    // Each link can break in silence, and then the late run is a normal run that finds nothing.
+    const read = (file: string) => readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+    expect(read('scripts/run-repeat-e2e.mjs')).toContain('LABS_E2E_LATE_MS: String(LATE_MS)');
+    expect(read('e2e/labsTest.ts')).toContain('lagBetweenFindAndUse(page, LATE_MS)');
+    expect(LATE_MS).toBeGreaterThanOrEqual(500);
+
+    const e2eSlowMo = async (lateMs?: string) => {
+      vi.resetModules();
+      vi.stubEnv('LABS_E2E_LATE_MS', lateMs);
+      const { default: config } = await import('../../playwright.config');
+      return config.projects?.find((p) => p.name === 'e2e')?.use?.launchOptions?.slowMo;
+    };
+    try {
+      expect(await e2eSlowMo(String(LATE_MS))).toBe(LATE_MS);
+      expect(await e2eSlowMo(undefined)).toBe(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('names a spec so that Playwright matches that file and no other', () => {

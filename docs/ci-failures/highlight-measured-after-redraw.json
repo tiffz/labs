@@ -35,12 +35,12 @@
       }
     ]
   },
-  "siblings": "maqam-playground.spec.ts had the same race with a hovered staff; the registry lists it as fixed.",
+  "siblings": "maqam-playground.spec.ts had the same race with a hovered staff; the registry lists it as fixed. Run late on 2026-12-26, eight more tests on main raced the app in other ways, one of them only on CI's slower machine; pull request 393 fixes them.",
   "wrongIf": "It fails again with one page call per check.",
   "fix": {
-    "prs": [371],
-    "scope": "case",
-    "change": "Find and measure in one page call, and loop the song.",
-    "guard": "e2e/playback-ui-regressions.spec.ts"
+    "prs": [371, 393],
+    "scope": "class",
+    "change": "PR 371: find and measure in one page call, and loop the song. PR 393, for the whole class: CI runs each new or changed spec once with the test a second behind the page. All three recorded races, put back, fail there every time and pass at normal speed.",
+    "guard": "e2e/smoke/late-test.spec.ts"
   }
 }

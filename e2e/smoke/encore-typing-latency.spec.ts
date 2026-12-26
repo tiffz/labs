@@ -61,19 +61,35 @@ async function throttleCpuIfRequested(page: import('@playwright/test').Page) {
   await client.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE_RATE });
 }
 
+/**
+ * Types, and returns the long tasks that began by the last keystroke.
+ *
+ * The page marks the end of typing, not the test. A search box filters the library 220 ms after the
+ * last key: work the user waits for, not work that blocks their typing. The test used to miss it only
+ * by reading the list quickly enough, and on a slow CI runner it read 290 ms of filtering as typing.
+ */
 async function typeAndMeasure(page: import('@playwright/test').Page, loc: import('@playwright/test').Locator) {
   await throttleCpuIfRequested(page);
   await loc.click();
   await page.evaluate(() => {
-    (window as unknown as { __lt: number[] }).__lt = [];
+    const w = window as TypingWindow;
+    w.__typing = { tasks: [], lastKeyAt: 0 };
+    document.addEventListener('input', () => (w.__typing.lastKeyAt = performance.now()), true);
     new PerformanceObserver((l) => {
-      for (const e of l.getEntries()) (window as unknown as { __lt: number[] }).__lt.push(e.duration);
+      for (const { startTime, duration } of l.getEntries()) w.__typing.tasks.push({ startTime, duration });
     }).observe({ type: 'longtask', buffered: false });
   });
   await loc.type(TYPED, { delay: 30 });
-  const longTasks = await page.evaluate(() => (window as unknown as { __lt: number[] }).__lt);
-  return { longTasks, value: await loc.inputValue() };
+  const { tasks, lastKeyAt } = await page.evaluate(() => (window as TypingWindow).__typing);
+  expect(lastKeyAt, 'the page saw no typing, so there is nothing to measure').toBeGreaterThan(0);
+  return {
+    longTasks: tasks.filter((t) => t.startTime <= lastKeyAt).map((t) => t.duration),
+    value: await loc.inputValue(),
+  };
 }
+
+type TypingWindow = Window &
+  typeof globalThis & { __typing: { tasks: { startTime: number; duration: number }[]; lastKeyAt: number } };
 
 test.describe('Encore typing latency', () => {
   test('library search accepts every keystroke without blocking', async ({ page }) => {
@@ -119,7 +135,7 @@ test.describe('Encore typing latency', () => {
     await page.goto('/encore/#/originals/perf-fixture-original-0');
     await page.reload();
 
-    const title = page.getByLabel('Song title');
+    const title = page.getByRole('textbox', { name: 'Song title', exact: true });
     await title.waitFor({ timeout: 25_000 });
 
     const { longTasks, value } = await typeAndMeasure(page, title);

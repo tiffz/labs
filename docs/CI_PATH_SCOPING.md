@@ -57,9 +57,11 @@ two smoke legs each run half the smoke (`--shard=1/2`, `--shard=2/2`) and the vi
 the matrix. In scoped mode `smoke-1` runs the scoped e2e and `visual` the scoped visual.
 `check:e2e-reach` fails if a shard step goes missing.
 
-`repeat` runs each new or changed spec up to 10 times, and at most 150 test runs in all
-([`FLAKY_TESTS.md`](FLAKY_TESTS.md)). When the changed spec files hold more than 50 tests, it only warns.
-It costs 2 to 8 runner minutes a start: 94 s for 2 tests on its first run. Half the changes to reach
+`repeat` runs each new or changed spec once late, then up to 10 times and at most 150 test runs in all
+([`FLAKY_TESTS.md`](FLAKY_TESTS.md#tests-that-race-the-app)). When the changed spec files hold more than
+50 tests, it runs them late and warns that it did not repeat them.
+It costs 2 to 8 runner minutes a start, plus about 5 s a test for the late run: 94 s for 2 tests on its
+first run, before late runs. Half the changes to reach
 `main` in the 30 days to 2026-12-19 touched a spec, so expect about 10 starts a week.
 
 Measured on CI's full mode:

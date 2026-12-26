@@ -145,7 +145,9 @@ Never enable seed hooks in production builds (`import.meta.env.DEV` guard).
 ## CI
 
 - Full suite: `npm run test:e2e:smoke` on shared/cross-app changes.
-- New or changed specs run up to 10 times on the PR (`e2e (repeat)`, [`FLAKY_TESTS.md`](FLAKY_TESTS.md)).
+- New or changed specs run once late, then up to 10 times on the PR (`e2e (repeat)`,
+  [`FLAKY_TESTS.md`](FLAKY_TESTS.md#tests-that-race-the-app)). Try it before you push:
+  `LABS_E2E_LATE_MS=1000 npx playwright test --project=e2e <spec>`.
 - App-scoped PRs: `node scripts/run-scoped-e2e.mjs` (see [`CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md)).
 
 ### WebGL pixel checks: verify on CI's renderer

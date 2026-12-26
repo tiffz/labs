@@ -1,4 +1,5 @@
 import { test, type Locator, type Page } from '../labsTest';
+import { LATE_MS } from './lateTest';
 import {
   DEFAULT_INTERACTION_BUDGET_MS,
   HARD_FAIL_MULTIPLIER,
@@ -38,6 +39,8 @@ export function reportInteractionLatency(
   /** Internal: `reportInteractionBlocking` has already annotated with richer data. */
   skipAnnotation = false,
 ): void {
+  // A late run's own lag is most of the time measured, so it says nothing about the app.
+  if (LATE_MS > 0) return;
   const prefix = label ? `${label}: ` : '';
   const hardCeilingMs = budgetMs * HARD_FAIL_MULTIPLIER;
 
@@ -83,6 +86,7 @@ function annotateInteractionMeasurement(entry: {
   longTasks?: number;
   worstLongTaskMs?: number;
 }): void {
+  if (LATE_MS > 0) return;
   const parts = [`${entry.measuredMs}ms / budget ${entry.budgetMs}ms`];
   if (entry.longTasks != null) {
     parts.push(`longTasks=${entry.longTasks}`, `worst=${Math.round(entry.worstLongTaskMs ?? 0)}ms`);
