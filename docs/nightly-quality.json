@@ -1,0 +1,13 @@
+{
+  "_note": "Problems the nightly quality agent must leave alone (docs/NIGHTLY_QUALITY.md). `match` is the start of a problem id. Only a person edits this file.",
+  "held": [
+    {
+      "match": "/palette/ a11y:color-contrast",
+      "reason": "changes how the colour labels look: waiting for Tiff"
+    },
+    {
+      "match": "/palette/?colors=ff0000,00ff00,0000ff a11y:color-contrast",
+      "reason": "changes how the colour labels look: waiting for Tiff"
+    }
+  ]
+}

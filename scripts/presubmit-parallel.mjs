@@ -73,6 +73,7 @@ const staticChecks = [
   npmRun('css import order', 'check:css-import-order'),
   npmRun('icon font', 'check:icon-font'),
   npmRun('workflow guardrails', 'check:workflows'),
+  npmRun('nightly agent limits', 'check:nightly-limits'),
   npmRun('shared catalog current', 'check:shared-catalog'),
   npmRun('labs catalog current', 'check:labs-catalog'),
   npmRun('knip config comments', 'check:knip-config'),
