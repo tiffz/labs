@@ -41,6 +41,7 @@ coverage/
 
 # Playwright artifacts
 test-results/
+page-pictures/
 playwright-report/
 src/beat/regression/reports/
 .regression-reports/

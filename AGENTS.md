@@ -142,7 +142,7 @@ Do not stage a change and wait for approval you could have earned with a test.
   characterization test you have verified fails against the old code.)
 - **Changes you cannot verify yourself** whose blast radius is large — auth/OAuth flows
   you cannot exercise end-to-end, or a judgment call that rests on the owner's taste.
-- **Visual baseline updates** (`e2e/visual/*-snapshots/`) — skill `labs-visual-regression`.
+- **Visual baseline updates** (`e2e/visual/*-snapshots/`) — skill `labs-visual-regression`. Send the before and after in chat with the question (`npm run pictures`); never ask about a look with only a link.
 - Expanding scope well beyond the user's request.
 
 ### Never

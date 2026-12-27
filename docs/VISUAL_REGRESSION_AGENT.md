@@ -27,6 +27,24 @@ Check baseline freshness with `git log -1 --format=%cs -- e2e/visual/apps.visual
 | Intentional UI redesign in one app                                     | Filter update: `-g "encore desktop"`                                                 |
 | Global font/tooling change                                             | `npm run test:e2e:visual:update:fresh` **from Linux** (CI artifact import or CI job) |
 
+## Pictures for a person
+
+Nobody can approve a look from a code diff, so show the picture.
+
+- **On a pull request:** CI posts one comment with the before and after of every page that looks
+  different, and updates it on each push. No change, no comment. It is not a check.
+- **In chat:** `npm run pictures` does the same for the apps this branch changed. Name pages to choose:
+  `npm run pictures -- cats /words/?song=1`. A path works for a state with no reference picture. Send
+  the files in `page-pictures/` before you ask whether a look is right. Sending costs almost no
+  tokens; open one yourself only to judge it.
+
+"Before" is the commit the branch started from, not the reference picture. The check lets a page
+drift up to 1% from its reference, so a reference can be months behind, and a change of text colour
+passes unseen. The pictures show any change.
+
+The pull request pictures are public, like the repo. Pages open with test data only; keep it so.
+Code: `scripts/page-pictures.mjs`, `scripts/post-page-pictures.mjs`, rules in `scripts/pagePictures.mjs`.
+
 ## Agent workflow (mandatory sequence)
 
 ### 1. Gather artifacts
@@ -113,7 +131,7 @@ PR / commit body must list:
 ## CI integration (current)
 
 - **Scoped diffs (≤3 apps):** `run-scoped-visual.mts` runs the changed apps' visual routes — **blocking**; a mismatch fails the `e2e` job
-- **PR / main cross-cutting diffs:** full advisory visual run; mismatches → `::warning::`, artifacts uploaded, job stays green (flip to blocking after ~2 weeks of clean nightlies)
+- **PR / main cross-cutting diffs:** the full visual run, also **blocking**
 - **Nightly:** full visual regression is **blocking**
 
 Agents should treat CI warnings as a **todo**, not noise.

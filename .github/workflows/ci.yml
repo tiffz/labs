@@ -483,6 +483,8 @@ jobs:
       # labs-visual-judge) — fix must-fix regressions, or import intentional
       # baselines from this run's artifacts before merge.
       if: needs.scope.outputs.e2e_mode == 'scoped' && matrix.leg == 'visual'
+      env:
+        LABS_PICTURES_DIR: ${{ runner.temp }}/pages
       run: |
         if [ "${{ github.event_name }}" = "pull_request" ]; then
           npx tsx scripts/run-scoped-visual.mts "origin/${{ github.base_ref }}"
@@ -503,7 +505,26 @@ jobs:
       # The full matrix is 66 screenshots in ~2.8 min on CI, which is worth paying on the minority
       # of PRs that are broad. Judge unexpected diffs per docs/VISUAL_JUDGE_RUBRIC.md.
       if: needs.scope.outputs.e2e_mode == 'full' && matrix.leg == 'visual'
+      env:
+        LABS_PICTURES_DIR: ${{ runner.temp }}/pages
       run: npm run test:e2e:visual
+
+    # For a person to look at, never a gate: the checks above already said yes or no, and they pass a
+    # page that changed by less than 1%. This one shows any change.
+    - name: Picture the pages that look different
+      if: "!cancelled() && github.event_name == 'pull_request' && needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'visual'"
+      continue-on-error: true
+      timeout-minutes: 10
+      run: node scripts/page-pictures.mjs --taken "$RUNNER_TEMP/pages" --base "origin/${{ github.base_ref }}"
+
+    - name: Upload page pictures
+      if: "!cancelled() && github.event_name == 'pull_request' && needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'visual'"
+      uses: actions/upload-artifact@v7
+      with:
+        name: page-pictures
+        if-no-files-found: ignore
+        retention-days: 7
+        path: page-pictures/
 
     # The visual leg keeps the old artifact name: `npm run visual:review` downloads it by name.
     - name: Upload e2e artifacts
@@ -530,6 +551,34 @@ jobs:
       run: |
         echo "e2e legs: ${{ needs.e2e-legs.result }}"
         test "${{ needs.e2e-legs.result }}" = success
+
+  # Puts the pictures on the pull request. A job of its own, because its token can write: it installs
+  # nothing and runs no app code. Not a required check. A fork's token cannot write, so it is skipped.
+  page-pictures:
+    needs: [scope, e2e-legs]
+    if: "!cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.scope.outputs.e2e_mode != 'skip'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        sparse-checkout: scripts
+        persist-credentials: false
+    - name: Download page pictures
+      continue-on-error: true  # none, when no page was checked
+      uses: actions/download-artifact@v8
+      with:
+        name: page-pictures
+        path: page-pictures
+    - name: Post them
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+      run: node scripts/post-page-pictures.mjs page-pictures
 
   build:
     runs-on: ubuntu-latest
