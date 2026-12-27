@@ -763,6 +763,14 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
     lightPosition();
   }, [currentNote, currentMetronomeBeat, activeChordMeasure, lightPosition]);
 
+  const resetAutoScroll = useCallback(() => {
+    autoScrollStateRef.current = { lastMarker: null, lastScrollAtMs: 0, lastTargetTop: null };
+    maxScrolledLineRef.current = -1;
+  }, []);
+
+  // Turning the phone can hand scrolling from the page to the card, whose positions differ.
+  useEffect(resetAutoScroll, [scrollContainer, resetAutoScroll]);
+
   useEffect(() => {
     if (!isPlaying || !currentNote || !autoFollowPlayback) return;
     const currentKey = `${currentNote.measureIndex}-${currentNote.noteIndex}`;
@@ -794,12 +802,8 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
   }, [currentNote, autoFollowPlayback, isPlaying, scrollContainer]);
 
   useEffect(() => {
-    if (isPlaying) return;
-    autoScrollStateRef.current.lastMarker = null;
-    autoScrollStateRef.current.lastScrollAtMs = 0;
-    autoScrollStateRef.current.lastTargetTop = null;
-    maxScrolledLineRef.current = -1;
-  }, [isPlaying]);
+    if (!isPlaying) resetAutoScroll();
+  }, [isPlaying, resetAutoScroll]);
 
   return <div className="words-vex-score" ref={containerRef} />;
 };

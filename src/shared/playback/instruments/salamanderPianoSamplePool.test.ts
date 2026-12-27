@@ -36,4 +36,26 @@ describe('salamanderPianoSamplePool', () => {
     const { loadSamples } = await import('./sampleLoader');
     expect(loadSamples).toHaveBeenCalledTimes(1);
   });
+
+  it('tries again after every download failed, but not at once', async () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = {} as AudioContext;
+      const { loadSamples } = await import('./sampleLoader');
+      vi.mocked(loadSamples).mockClear();
+      vi.mocked(loadSamples).mockResolvedValueOnce([]);
+
+      await ensureSalamanderPianoSamples(ctx);
+      await ensureSalamanderPianoSamples(ctx);
+      expect(loadSamples).toHaveBeenCalledTimes(1);
+      expect(isSalamanderPianoReady()).toBe(false);
+
+      vi.advanceTimersByTime(15_000);
+      await ensureSalamanderPianoSamples(ctx);
+      expect(loadSamples).toHaveBeenCalledTimes(2);
+      expect(isSalamanderPianoReady()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

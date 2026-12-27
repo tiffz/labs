@@ -3154,6 +3154,19 @@ body,
     flex: 1;
   }
 
+  /* The settings button sits at the right edge, so its panel hangs from the whole bar. */
+  .words-generation-anchor {
+    position: static;
+  }
+
+  .words-dropdown-generation {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    max-height: min(62dvh, 620px);
+  }
+
   .words-split-button {
     width: 100%;
   }
@@ -3192,6 +3205,12 @@ body,
 
   .words-section-actions-inline > div {
     display: flex;
+  }
+
+  /* While it plays, the loop button is a word wide. The other tools give up the room. */
+  .words-section-actions-inline > .words-section-loop-button {
+    flex: 0 0 auto;
+    padding: 0 6px;
   }
 
   .words-notation-section {

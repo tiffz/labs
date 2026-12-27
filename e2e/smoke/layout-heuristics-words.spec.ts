@@ -65,4 +65,24 @@ test.describe('Words layout heuristics', () => {
     await expect(page.getByRole('button', { name: 'stop', exact: true })).toBeInViewport();
     await expect(page.locator('.words-vex-score .vf-stavenote[fill="#ef4444"]')).toBeInViewport();
   });
+
+  test('phone: settings panels stay on screen, and a playing loop button fits', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/words/');
+    await expect(page.locator('.words-vex-score .vf-stavenote').first()).toBeVisible({
+      timeout: 30_000,
+    });
+
+    for (const name of ['Generation settings', 'Sound settings', 'Verse settings']) {
+      await page.getByRole('button', { name, exact: true }).click();
+      const panel = page.locator('.words-dropdown-menu');
+      await expect(panel, name).toBeInViewport({ ratio: 0.99 });
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+    }
+
+    await page.getByRole('button', { name: 'Play Verse section loop' }).click();
+    const pause = page.getByRole('button', { name: 'Pause Verse section loop' });
+    expect(await pause.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
 });

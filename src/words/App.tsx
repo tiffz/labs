@@ -55,7 +55,7 @@ import {
   BACKING_FALLBACK_TEMPLATE,
   DEFAULT_TIME_SIGNATURE,
 } from './utils/wordsAppDefaults';
-import { WORDS_LINK_DEFAULTS } from './utils/wordsLink';
+import { readWordsLink, WORDS_LINK_DEFAULTS } from './utils/wordsLink';
 
 const App: React.FC = () => {
   const sectionsState = useWordsSectionsState();
@@ -100,8 +100,9 @@ const App: React.FC = () => {
   const [drumsMuted, setDrumsMuted] = useState<boolean>(false);
   const [accentMuted, setAccentMuted] = useState<boolean>(false);
   const [metronomeMuted, setMetronomeMuted] = useState<boolean>(false);
+  // Read from the link at once: the default sound would start its download before the link is applied.
   const [chordSoundType, setChordSoundType] = useState<SoundType>(
-    WORDS_LINK_DEFAULTS.chordSoundType
+    () => readWordsLink(window.location.search).chordSoundType
   );
   const [chordVolume, setChordVolume] = useState<number>(WORDS_LINK_DEFAULTS.chordVolume);
   const [chordMuted, setChordMuted] = useState<boolean>(false);
