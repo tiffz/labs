@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Suspense, use, useState } from 'react';
 import { expect, it } from 'vitest';
-import {
-  showStanzaYoutubePlayback,
-  type StanzaPlaybackSnapshot,
-} from './stanzaPlaybackStateMerge';
+import { showStanzaYoutubePlayback } from './stanzaPlaybackStateMerge';
 
 /**
  * React shows a Suspense fallback for an urgent update and keeps the old page for a transition, so
@@ -17,27 +14,33 @@ function Page({ time }: { time: number }) {
   return <p>old page</p>;
 }
 
-let show: (next: StanzaPlaybackSnapshot) => void;
-function Host() {
+function Host({ isPlaying }: { isPlaying: boolean }) {
   const [playback, setPlayback] = useState({
     currentTime: 0,
     duration: 8,
     isPlaying: true,
     playbackRate: 1,
   });
-  show = (next) => showStanzaYoutubePlayback(setPlayback, next);
+  const report = () =>
+    showStanzaYoutubePlayback(setPlayback, {
+      currentTime: 3,
+      duration: 8,
+      isPlaying,
+      playbackRate: 1,
+    });
   return (
-    <Suspense fallback={<p>blocked</p>}>
-      <Page time={playback.currentTime} />
-    </Suspense>
+    <>
+      <button onClick={report}>report</button>
+      <Suspense fallback={<p>blocked</p>}>
+        <Page time={playback.currentTime} />
+      </Suspense>
+    </>
   );
 }
 
 async function report(isPlaying: boolean) {
-  render(<Host />);
-  await act(async () =>
-    show({ currentTime: 3, duration: 8, isPlaying, playbackRate: 1 })
-  );
+  render(<Host isPlaying={isPlaying} />);
+  await act(async () => fireEvent.click(screen.getByText('report')));
 }
 
 it('renders a playing video in a transition, so the page can still queue beats', async () => {
