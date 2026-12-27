@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { TimeSignature } from '../../shared/rhythm/types';
-import type { SubdivisionVolumes } from '../engine/types';
+import type { SubdivisionLevel, SubdivisionVolumes } from '../engine/types';
 import {
   saveProfile,
   listProfiles,
@@ -15,6 +15,8 @@ export interface LastSession {
   timeSignature: TimeSignature;
   volumes: SubdivisionVolumes;
   beatGrouping?: string;
+  /** Missing on sessions saved before it was stored. */
+  subdivisionLevel?: SubdivisionLevel;
 }
 
 export function loadLastSession(): LastSession | null {
