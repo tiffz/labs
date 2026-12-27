@@ -297,8 +297,8 @@ export default function App(): React.ReactElement {
           </div>
 
           <h2 className="pitch-section-title">Recent contour</h2>
-          <div className="pitch-history-graph" aria-label="Recent detected pitch graph">
-            <svg className="pitch-history-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img">
+          <div className="pitch-history-graph">
+            <svg className="pitch-history-svg" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Recent detected pitch graph">
               <line x1="0" y1="50" x2="100" y2="50" className="pitch-history-guide" />
               {historyPath.smoothPath
                 ? <path d={historyPath.smoothPath} className="pitch-history-line" />

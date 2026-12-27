@@ -52,7 +52,7 @@ async function openSong(
 async function setSpeed(page: Page, label: string): Promise<void> {
   await page.getByRole('button', { name: /Open menu to change speed/ }).click();
   await page
-    .getByRole('list', { name: 'Common playback speed presets' })
+    .getByRole('group', { name: 'Common playback speed presets' })
     .getByRole('button', { name: label, exact: true })
     .click();
 }

@@ -240,8 +240,13 @@ body {
   width: 100%;
   -webkit-appearance: none;
   appearance: none;
-  height: 5px;
-  background: var(--pulse-border);
+  /* A 5px line in a 24px target. The margin takes the extra 19px back, so nothing moves.
+     Positioned, so the buttons below do not cover its lower edge. */
+  position: relative;
+  height: 24px;
+  margin: -7.5px 2px;
+  background: linear-gradient(var(--pulse-border), var(--pulse-border)) center /
+    100% 5px no-repeat;
   cursor: pointer;
 }
 .pulse-bpm-slider:focus-visible {

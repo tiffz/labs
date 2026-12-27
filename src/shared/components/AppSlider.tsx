@@ -1,18 +1,19 @@
 import React from 'react';
 import Slider from '@mui/material/Slider';
 import type { SliderProps } from '@mui/material/Slider';
+import type { SliderName } from './sliderName';
 import './appSlider.css';
 
 type RangeLikeEvent = {
   target: { value: string };
 };
 
-interface AppSliderProps extends Omit<SliderProps, 'onChange' | 'value' | 'defaultValue'> {
+type AppSliderProps = Omit<SliderProps, 'onChange' | 'value' | 'defaultValue'> & SliderName & {
   value: number;
   onChange?: (event: RangeLikeEvent) => void;
   className?: string;
   style?: React.CSSProperties;
-}
+};
 
 function showsValueLabel(
   valueLabelDisplay: SliderProps['valueLabelDisplay'],

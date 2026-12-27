@@ -109,6 +109,7 @@ export default function WordsGenerationSettingsPanel({
             <div className="words-freestyle-strength words-gs-indent">
               <span className="words-bias-label">Strength</span>
               <AppSlider
+                aria-label="Freestyle strength"
                 min={5}
                 max={100}
                 className="words-slider-input"

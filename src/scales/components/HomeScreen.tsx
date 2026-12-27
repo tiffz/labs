@@ -608,6 +608,7 @@ export default function HomeScreen() {
                     {ex.label}
                   </Typography>
                   <LinearProgress
+                    aria-label={`${ex.label} progress`}
                     variant="determinate"
                     value={pct}
                     sx={{

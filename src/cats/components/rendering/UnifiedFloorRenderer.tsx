@@ -55,7 +55,8 @@ export const UnifiedFloorRenderer: React.FC<UnifiedFloorRendererProps> = ({
   return (
     <div 
       className={`unified-floor-element ${className}`} 
-      aria-label={ariaLabel} 
+      role={ariaLabel ? 'img' : undefined}
+      aria-label={ariaLabel}
       style={containerStyle}
     >
       <svg 

@@ -33,7 +33,7 @@ export function ScrapboardLayoutGallery({
           density="plain"
         />
       </div>
-      <div className="scrapboard-layout-gallery__strip" role="list">
+      <div className="scrapboard-layout-gallery__strip" role="group" aria-label="Page layouts">
         {layouts.map((layout) => {
           const active = layout.id === selectedId;
           return (
