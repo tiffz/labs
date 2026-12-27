@@ -7,7 +7,7 @@ we know they are worth it. Roster and limits: [`agent-loops.json`](agent-loops.j
 
 | Loop                                                             | Finds work by                  | May do                                   |
 | ---------------------------------------------------------------- | ------------------------------ | ---------------------------------------- |
-| **nightly-quality** (in progress)                                | Measuring the live site        | Merge, when code proves the gain         |
+| **[nightly-quality](NIGHTLY_QUALITY.md)**                        | Measuring the live site        | Merge, when code proves the gain         |
 | **audit-fixer**                                                  | A failed nightly or weekly job | Merge, when CI passes                    |
 | [**weekly-scout**](../.agents/skills/labs-weekly-scout/SKILL.md) | Using one app like a skeptic   | Open one pull request; file one proposal |
 
