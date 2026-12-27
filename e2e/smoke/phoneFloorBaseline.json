@@ -15,9 +15,6 @@
     "smallText": 2
   },
   "/count/": {
-    "a11y": {
-      "color-contrast": 1
-    },
     "smallText": 32
   },
   "/drums/": {
