@@ -79,6 +79,11 @@ vi.mock('./driveFetch', () => ({
   drivePatchJsonMedia: vi.fn(),
 }));
 
+// Pins a Drive revision after a push. Best-effort, so a failed request here never showed.
+vi.mock('../../shared/drive/driveRevisionPinning', () => ({
+  maybePinDailyDriveFileRevision: vi.fn(async () => ({ pinned: false, reason: 'test' })),
+}));
+
 vi.mock('./bootstrapFolders', () => ({
   ensureEncoreDriveLayout: vi.fn(),
 }));
