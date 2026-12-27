@@ -298,7 +298,10 @@ export default defineConfig({
               /node_modules[/\\](?:react|react-dom|scheduler|use-sync-external-store)(?:[/\\]|$)/.test(
                 id,
               );
-            if (isReactCore || id.includes('@mui/') || id.includes('@emotion/')) {
+            // The date pickers are the exception: a quarter of this chunk, and only Encore has a date
+            // field. They import MUI and nothing in MUI imports them, so they cannot make a cycle.
+            const isDatePicker = /node_modules[/\\]@mui[/\\]x-/.test(id);
+            if (isReactCore || (id.includes('@mui/') && !isDatePicker) || id.includes('@emotion/')) {
               return 'vendor';
             }
             // The package itself, not `@vexflow-fonts`: those are URLs that every notation app imports
