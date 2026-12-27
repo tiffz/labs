@@ -2,7 +2,7 @@ import { createRoom } from '../furniture/room';
 import type { EntityId, World } from './ECS';
 
 /** The room every player starts in. */
-export const DEFAULT_ROOM_SEED = 2280;
+export const DEFAULT_ROOM_SEED = 3281;
 
 export function spawnCat(
   world: World,
@@ -24,8 +24,8 @@ export function spawnRoom(world: World, seed: number): void {
     world.renderables.delete(id);
     world.transforms.delete(id);
   }
-  const { palette, furniture } = createRoom(seed);
-  world.room = { seed, palette };
+  const { furniture } = createRoom(seed);
+  world.room = { seed };
   for (const item of furniture) {
     const id = world.entities.create();
     world.renderables.set(id, { kind: item.kind, furniture: item });

@@ -4543,18 +4543,7 @@ body {
     --floor-height,
     40vh
   ); /* Use exact floor height from coordinate system */
-  background: var(
-    --room-wall,
-    linear-gradient(180deg, #ffeee6 0%, #f5e6d3 100%)
-  );
-}
-
-.back-wall::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: calc(11px * var(--world-scale, 1));
-  background: var(--room-skirting, transparent);
+  background: linear-gradient(180deg, #ffeee6 0%, #f5e6d3 100%);
 }
 
 /* Floor */
@@ -4564,10 +4553,7 @@ body {
   left: 0;
   right: 0;
   height: var(--floor-height, 40vh);
-  background: var(
-    --room-floor,
-    linear-gradient(180deg, #f0dcc9 0%, #e8d1b8 100%)
-  );
+  background: linear-gradient(180deg, #f0dcc9 0%, #e8d1b8 100%);
 }
 
 .floor-pattern {

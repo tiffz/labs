@@ -65,7 +65,7 @@ Creates immersive environment similar to "Night in the Woods" with proper depth 
 
 ### Decision
 
-Build each room from a seed: draw the pieces, measure them, then pack them. See [`furniture/README.md`](furniture/README.md).
+Build each room from a seed by packing pieces side by side. See [`furniture/README.md`](furniture/README.md).
 
 ### Rationale
 
@@ -73,9 +73,9 @@ The first engine kept a table of furniture sizes beside the art. The two drifted
 
 ### Implementation
 
-- A piece's size is measured from its shapes. Nothing states a size by hand.
-- Things that belong together (sofa, lamp, table, picture, rug) are placed as one group.
-- Groups are packed side by side by their drawn width, so they cannot overlap.
+- `pieces.ts` states the box each drawing fills. A browser test measures the drawing and fails if they differ.
+- Things that belong together (couch and window, counter and lamp) share a column.
+- Columns are packed by their drawn width, so they cannot overlap.
 - `roomProblems()` lists what is wrong with a room. Tests require an empty list for 5,000 seeds.
 
 ## Interaction Consistency

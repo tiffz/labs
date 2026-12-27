@@ -1,50 +1,11 @@
 import React from 'react';
-import { ART_SCALE, type PlacedFurniture } from '../../furniture/room';
-import type { Shape } from '../../furniture/shapes';
+import { PIECES } from '../../furniture/pieces';
+import type { PlacedFurniture } from '../../furniture/room';
 import { useCoordinateSystem } from '../../hooks/useCoordinateSystem';
 import { catCoordinateSystem } from '../../services/CatCoordinateSystem';
 import { layerForZ } from '../rendering/zLayer';
 
 const SHADOW = 'rgba(0, 0, 0, 0.16)';
-
-function ShapeView({ shape }: { shape: Shape }) {
-  const { fill, at } = shape;
-  const transform = at && `translate(${at.x} ${at.y}) rotate(${at.turn})`;
-  if (shape.type === 'rect') {
-    const { x, y, w, h, r } = shape;
-    return (
-      <rect
-        x={x}
-        y={y}
-        width={w}
-        height={h}
-        rx={r}
-        fill={fill}
-        transform={transform}
-      />
-    );
-  }
-  if (shape.type === 'ellipse') {
-    const { cx, cy, rx, ry } = shape;
-    return (
-      <ellipse
-        cx={cx}
-        cy={cy}
-        rx={rx}
-        ry={ry}
-        fill={fill}
-        transform={transform}
-      />
-    );
-  }
-  return (
-    <path
-      d={shape.d.map((command) => command.join(' ')).join('')}
-      fill={fill}
-      transform={transform}
-    />
-  );
-}
 
 /** Rugs lie flat, so everything standing in the room is in front of them. */
 const layerOf = (mount: PlacedFurniture['mount'], z: number) =>
@@ -59,32 +20,36 @@ interface FurnitureViewProps {
 }
 
 /**
- * Draws one piece. Its size comes from the drawing's own bounds. Memoized because the app re-renders
- * many times a second while the cat runs, and a bookshelf is a hundred shapes.
+ * Draws one piece. Memoized because the app re-renders many times a second while the cat runs, and
+ * a bookshelf is dozens of shapes.
  */
 const FurnitureView: React.FC<FurnitureViewProps> = ({ item, x, y, z }) => {
   useCoordinateSystem();
-  const { kind, mount, piece } = item;
-  const { left, right, top, bottom } = piece.bounds;
+  const { kind, mount } = item;
+  const { Art, bounds, scale: pieceScale, shadow } = PIECES[kind];
+  const { left, right, bottom, top } = bounds;
   const screen =
     mount === 'wall'
       ? catCoordinateSystem.wallToScreen({ x, y, z })
       : catCoordinateSystem.catToScreen({ x, y: 0, z });
-  const scale = screen.scale * ART_SCALE;
+  const lift =
+    mount === 'floor'
+      ? y * catCoordinateSystem.getFloorDimensions().worldScale
+      : 0;
   const width = right - left;
-  const height = bottom - top;
-  const glowId = React.useId();
+  const height = top - bottom;
+  const scale = screen.scale * pieceScale;
 
   return (
     <svg
       role="img"
       aria-label={kind}
       data-furniture={kind}
-      viewBox={`${left} ${top} ${width} ${height}`}
+      viewBox={`${left} ${-top} ${width} ${height}`}
       style={{
         position: 'absolute',
-        left: screen.x + left * scale,
-        bottom: screen.y,
+        left: screen.x - (width * scale) / 2,
+        bottom: screen.y + lift - (mount === 'rug' ? (height * scale) / 2 : 0),
         width: width * scale,
         height: height * scale,
         zIndex: layerOf(mount, z),
@@ -92,33 +57,20 @@ const FurnitureView: React.FC<FurnitureViewProps> = ({ item, x, y, z }) => {
         pointerEvents: 'none',
       }}
     >
-      {mount === 'floor' && (
-        <ellipse
-          cx={(left + right) / 2}
-          cy={bottom}
-          rx={width / 2}
-          ry={Math.min(8, width / 5)}
-          fill={SHADOW}
-        />
-      )}
-      {piece.glow && (
-        <>
-          <radialGradient id={glowId}>
-            <stop offset="0%" stopColor="rgba(255, 240, 200, 0.7)" />
-            <stop offset="100%" stopColor="rgba(255, 240, 200, 0)" />
-          </radialGradient>
-          <circle
-            cx={piece.glow.x}
-            cy={piece.glow.y}
-            r={piece.glow.r}
-            fill={`url(#${glowId})`}
+      {/* The art is drawn with y pointing up, so a piece stands on y = 0. */}
+      <g transform="scale(1 -1)">
+        {shadow && (
+          <ellipse
+            cx={(left + right) / 2}
+            cy={0}
+            rx={width / 2}
+            ry={Math.min(14.7, width / 8)}
+            fill={SHADOW}
           />
-        </>
-      )}
-      <g data-art>
-        {piece.shapes.map((shape, i) => (
-          <ShapeView key={i} shape={shape} />
-        ))}
+        )}
+        <g data-art>
+          <Art />
+        </g>
       </g>
     </svg>
   );

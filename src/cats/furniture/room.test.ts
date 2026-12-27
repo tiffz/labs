@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createPalette, paletteProblems } from './palette';
-import { createRng } from './rng';
+import { PIECES } from './pieces';
 import { createRoom, roomProblems, type Room } from './room';
-import { boundsOf, ellipse, path, place, rect } from './shapes';
 
-const SEEDS = Array.from({ length: 5000 }, (_, i) => i);
-const rooms = SEEDS.map(createRoom);
+const rooms = Array.from({ length: 5000 }, (_, seed) => createRoom(seed));
 
 const nudge = (
   room: Room,
@@ -38,35 +35,20 @@ describe('generated rooms', () => {
     expect(createRoom(42)).not.toEqual(createRoom(43));
   });
 
-  it('always hold the basics, and always a cat tree', () => {
+  it('hold one of everything, with one painting', () => {
     for (const { furniture } of rooms) {
-      const kinds = furniture.map(({ kind }) => kind);
-      expect(kinds).toEqual(
-        expect.arrayContaining([
-          'sofa',
-          'lamp',
-          'side table',
-          'rug',
-          'bookshelf',
-          'door',
-          'cat tree',
-        ])
+      expect(furniture).toHaveLength(Object.keys(PIECES).length - 1);
+      expect(new Set(furniture.map(({ kind }) => kind)).size).toBe(
+        furniture.length
       );
     }
-  });
-
-  it('use every kind of furniture', () => {
-    const kinds = new Set(
-      rooms.flatMap(({ furniture }) => furniture.map(({ kind }) => kind))
-    );
-    expect(kinds.size).toBe(11);
   });
 });
 
 describe('roomProblems', () => {
-  const room = rooms.find(({ furniture }) =>
-    furniture.some(({ kind }) => kind === 'window')
-  )!;
+  const room = createRoom(1);
+  const xOf = (kind: string) =>
+    room.furniture.find((item) => item.kind === kind)!.x;
 
   it('catches a piece past the end of the room', () => {
     expect(roomProblems(nudge(room, 'door', { x: 2000 }))).toContain(
@@ -81,51 +63,22 @@ describe('roomProblems', () => {
   });
 
   it('catches an overlap', () => {
-    const sofa = room.furniture.find(({ kind }) => kind === 'sofa')!;
-    const lamp = room.furniture.find(({ kind }) => kind === 'lamp')!;
-    expect(
-      roomProblems(nudge(room, 'lamp', { x: sofa.x - lamp.x })).join()
-    ).toMatch(/overlaps/);
-  });
-
-  it('catches colours that run together', () => {
-    const palette = createPalette(createRng(1));
-    expect(paletteProblems({ ...palette, main: palette.wall })).toContain(
-      'main is too close to wall'
+    const onShelf = { x: xOf('bookshelf') - xOf('door') };
+    expect(roomProblems(nudge(room, 'door', onShelf)).join()).toMatch(
+      /overlaps/
     );
   });
-});
 
-describe('boundsOf', () => {
-  const c = { l: 0, c: 0, h: 0, css: 'black' };
-
-  it('measures turned shapes', () => {
-    const [turned] = place([rect(0, -10, 20, 10, 0, c)], 5, 0, 90);
-    const b = boundsOf([turned]);
-    expect(
-      [b.left, b.right, b.top, b.bottom].map((n) => Math.round(n) + 0)
-    ).toEqual([5, 15, 0, 20]);
+  it('catches a scratching post behind the cat', () => {
+    const toMiddle = { x: 700 - xOf('scratching post') };
+    expect(roomProblems(nudge(room, 'scratching post', toMiddle))).toContain(
+      'the cat hides the scratching post'
+    );
   });
 
-  it('measures a curve by where it goes, not by its control points', () => {
-    const b = boundsOf([
-      path(
-        [
-          ['M', 0, 0],
-          ['Q', 10, -20, 20, 0],
-        ],
-        c
-      ),
-    ]);
-    expect(b.top).toBeCloseTo(-10);
-  });
-
-  it('measures ellipses', () => {
-    expect(boundsOf([ellipse(10, 10, 5, 3, c)])).toEqual({
-      left: 5,
-      right: 15,
-      top: 7,
-      bottom: 13,
-    });
+  it('catches a lamp that sinks into the counter', () => {
+    expect(roomProblems(nudge(room, 'lamp', { y: -20 }))).toContain(
+      'counter overlaps lamp'
+    );
   });
 });

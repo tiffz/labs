@@ -27,7 +27,7 @@ test.describe('Room furniture', () => {
     page.on('pageerror', e => errors.push(String(e)));
 
     await page.goto('/cats/?overlay=0');
-    for (const kind of ['sofa', 'cat tree', 'bookshelf', 'door']) {
+    for (const kind of ['couch', 'scratching post', 'bookshelf', 'door']) {
       await expect(page.locator(`[data-furniture="${kind}"]`)).toBeAttached();
     }
 
@@ -41,7 +41,7 @@ test.describe('Room furniture', () => {
     test(`the wall and floor reach past the view and every piece at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto('/cats/?overlay=0');
-      await expect(page.locator('[data-furniture="sofa"]')).toBeAttached();
+      await expect(page.locator('[data-furniture="couch"]')).toBeAttached();
 
       const box = await page.evaluate(() => {
         const rect = (el: Element) => {
@@ -51,11 +51,13 @@ test.describe('Room furniture', () => {
         // Walks each shape's outline. getBoundingClientRect is no use here: it boxes a turned shape's
         // box, not the shape, so it reports leaves as wider than they are.
         const drawn = (art: Element) => {
-          const points = [...art.querySelectorAll<SVGGeometryElement>('rect, ellipse, path')].flatMap(shape => {
+          const points = [...art.querySelectorAll<SVGGeometryElement>('rect, ellipse, circle, line, path')]
+            .filter(shape => !shape.closest('defs, [data-glow]'))
+            .flatMap(shape => {
             const length = shape.getTotalLength();
             const toScreen = shape.getScreenCTM()!;
-            return Array.from({ length: 65 }, (_, i) =>
-              shape.getPointAtLength((length * i) / 64).matrixTransform(toScreen)
+            return Array.from({ length: 401 }, (_, i) =>
+              shape.getPointAtLength((length * i) / 400).matrixTransform(toScreen)
             );
           });
           const xs = points.map(({ x }) => x);
