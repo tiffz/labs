@@ -135,7 +135,7 @@
   .btn-secondary:hover:not(:disabled) {
     background: var(--color-teal-50);
     border-color: var(--color-primary);
-    color: var(--color-primary);
+    color: var(--color-teal-600);
   }
 
   /* Page-image export menu (MUI Menu paper) */
@@ -162,7 +162,7 @@
     font-family: var(--font-heading);
     font-size: 1.05rem;
     font-weight: 700;
-    color: var(--color-teal-500);
+    color: var(--color-teal-600);
     line-height: 1.2;
   }
 
@@ -520,7 +520,7 @@
     font-size: 0.95rem;
     font-weight: 700;
     line-height: 1.2;
-    color: var(--color-teal-500);
+    color: var(--color-teal-600);
   }
 
   @keyframes zine-processing-pulse {
