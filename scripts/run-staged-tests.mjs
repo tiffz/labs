@@ -70,7 +70,8 @@ if (beatTouched && !crossCutting && apps.size === 0) {
 
 if (crossCutting || sharedTouched || apps.size === 0 || apps.size > 3) {
   console.log('test:staged: shared or broad diff — test:fast');
-  run('npm run test:fast');
+  // The push that follows runs the same suite on the same code, and finds this pass.
+  run('npm run test:fast:once');
   process.exit(0);
 }
 

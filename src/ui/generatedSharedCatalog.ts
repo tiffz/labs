@@ -347,9 +347,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "words"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -365,9 +363,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "words"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -629,6 +625,38 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-metronome-drumpackloader-ts-drumpackloader",
+    "name": "DrumPackLoader",
+    "path": "src/shared/audio/metronome/drumPackLoader.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Loads the metronome's drum samples (over 2 MB of WAV), so call it only when drums will sound.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-metronome-drumpackloader-ts-metronomedrum",
+    "name": "MetronomeDrum",
+    "path": "src/shared/audio/metronome/drumPackLoader.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -2372,7 +2400,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "hook",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Schedules auxiliary backing patterns on the rhythmPlayer loop transport (look-ahead). Replaces reactive AudioPlayer.play() on metronome beat crossings.",
+    "description": "Plays a second drum pattern under the rhythmPlayer loop (look-ahead). It borrows rhythmPlayer's AudioContext and loaded sounds. With its own, it downloaded 2.4 MB as the page opened, and stayed silent: a context made before the first click starts suspended.",
     "tags": [
       "audio"
     ],
@@ -15776,8 +15804,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
-      "ui",
-      "words"
+      "ui"
     ],
     "exportType": "default",
     "demoId": "shared-export-popover"
@@ -16035,6 +16062,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "zines"
     ],
     "exportType": "default",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-slidername-ts-slidername",
+    "name": "SliderName",
+    "path": "src/shared/components/sliderName.ts",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A slider shows no text of its own, so a screen reader needs a name. The types insist on one.",
+    "tags": [
+      "components",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -37499,7 +37542,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37517,7 +37561,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37535,7 +37580,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37553,7 +37599,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37572,7 +37619,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "type",
     "demoId": null
@@ -37590,7 +37638,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37608,7 +37657,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null

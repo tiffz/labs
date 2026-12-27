@@ -184,7 +184,8 @@ export interface MetronomeFullState {
   channelDrumMutes: Set<SubdivisionChannel>;
 }
 
-const DEFAULT_GAINS = { voice: 1.0, click: 0.5, drum: 0 };
+/** Must match what App starts with: a mixer equal to this is left out of the URL. */
+const DEFAULT_GAINS = { voice: 0, click: 0.5, drum: 0 };
 const DEFAULT_VOLS = { accent: 1.0, quarter: 0.8, eighth: 0.6, sixteenth: 0 };
 
 function isDefaultMixer(state: MetronomeFullState): boolean {

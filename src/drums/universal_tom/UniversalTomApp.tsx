@@ -1,10 +1,17 @@
-import React, { useState, useMemo } from 'react';
+import React, { lazy, Suspense, useEffect, useState, useMemo } from 'react';
 import { parseUniversalTom, detectTimeSignature } from '../utils/universalTomParser';
-import VexFlowRenderer from '../components/VexFlowRenderer';
 import { parseRhythm } from '../utils/rhythmParser';
+
+/** 182 KB of notation code. The page opens empty, so nobody should wait for it. */
+const loadVexFlowRenderer = () => import('../components/VexFlowRenderer');
+const VexFlowRenderer = lazy(loadVexFlowRenderer);
 
 const UniversalTomApp: React.FC = () => {
     const [input, setInput] = useState('');
+
+    useEffect(() => {
+        void loadVexFlowRenderer().catch(() => undefined);
+    }, []);
 
     const parsedNotation = useMemo(() => {
         try {
@@ -114,14 +121,16 @@ const UniversalTomApp: React.FC = () => {
                         <div className="grow overflow-auto p-4 sm:p-8">
                             {parsedRhythm ? (
                                 <div className="text-black">
-                                    <VexFlowRenderer
-                                        rhythm={parsedRhythm}
-                                        notation={parsedNotation}
-                                        currentNote={null}
-                                        metronomeEnabled={false}
-                                        timeSignature={timeSignature}
-                                        compactMode={true}
-                                    />
+                                    <Suspense fallback={<p className="text-sm text-gray-600">Loading notation…</p>}>
+                                        <VexFlowRenderer
+                                            rhythm={parsedRhythm}
+                                            notation={parsedNotation}
+                                            currentNote={null}
+                                            metronomeEnabled={false}
+                                            timeSignature={timeSignature}
+                                            compactMode={true}
+                                        />
+                                    </Suspense>
                                 </div>
                             ) : (
                                 <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-4">

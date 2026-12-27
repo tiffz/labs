@@ -2,7 +2,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 
 import type { PalettegenGalleryEntry } from '../hooks/usePalettegenGallery';
 
@@ -22,8 +22,6 @@ function textColorForHex(hex: string): string {
 }
 
 export function PalettegenBleedCanvas({ entry, onCopied, onUseAsSeed }: PalettegenBleedCanvasProps): ReactElement {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-
   if (!entry) {
     return (
       <div className="palettegen-bleed palettegen-bleed--empty" data-testid="palettegen-bleed">
@@ -46,30 +44,22 @@ export function PalettegenBleedCanvas({ entry, onCopied, onUseAsSeed }: Paletteg
       <div className="palettegen-bleed__stripes" data-testid="palettegen-swatches">
         {entry.palette.swatches.map((swatch) => {
           const ink = textColorForHex(swatch.hex);
-          const active = hoveredId === swatch.id;
           return (
             <div
               key={swatch.id}
               className="palettegen-bleed__stripe"
               style={{ background: swatch.hex, color: ink }}
-              role="button"
-              tabIndex={0}
-              onMouseEnter={() => setHoveredId(swatch.id)}
-              onMouseLeave={() => setHoveredId(null)}
-              onFocus={() => setHoveredId(swatch.id)}
-              onBlur={() => setHoveredId(null)}
-              onClick={() => void copyHex(swatch.hex)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  void copyHex(swatch.hex);
-                }
-              }}
               data-testid={`palettegen-stripe-${swatch.id}`}
             >
-              <span className={['palettegen-bleed__hex', active ? 'palettegen-bleed__hex--visible' : ''].filter(Boolean).join(' ')}>
-                {swatch.hex}
-              </span>
+              {/* Click anywhere on the colour to copy it. Keyboards and screen readers have the Copy button. */}
+              <button
+                type="button"
+                className="palettegen-bleed__copy-anywhere"
+                tabIndex={-1}
+                aria-hidden
+                onClick={() => void copyHex(swatch.hex)}
+              />
+              <span className="palettegen-bleed__hex">{swatch.hex}</span>
               <div className="palettegen-bleed__stripe-actions">
                 {onUseAsSeed ? (
                   <Tooltip title="Use as seed color">
@@ -77,10 +67,7 @@ export function PalettegenBleedCanvas({ entry, onCopied, onUseAsSeed }: Paletteg
                       size="small"
                       className="palettegen-bleed__seed"
                       aria-label={`Use ${swatch.hex} as seed color`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onUseAsSeed(swatch.hex);
-                      }}
+                      onClick={() => onUseAsSeed(swatch.hex)}
                       data-testid={`palettegen-stripe-seed-${swatch.id}`}
                       sx={{ color: ink }}
                     >
@@ -93,10 +80,7 @@ export function PalettegenBleedCanvas({ entry, onCopied, onUseAsSeed }: Paletteg
                     size="small"
                     className="palettegen-bleed__copy"
                     aria-label={`Copy ${swatch.hex}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void copyHex(swatch.hex);
-                    }}
+                    onClick={() => void copyHex(swatch.hex)}
                     data-testid={`palettegen-stripe-copy-${swatch.id}`}
                     sx={{ color: ink }}
                   >

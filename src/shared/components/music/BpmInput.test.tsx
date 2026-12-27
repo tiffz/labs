@@ -188,7 +188,7 @@ describe('BpmInput', () => {
     const input = screen.getByRole('textbox');
 
     fireEvent.focus(input);
-    const presetList = await screen.findByRole('list', { name: 'Common BPM presets' });
+    const presetList = await screen.findByRole('group', { name: 'Common BPM presets' });
     const preset = within(presetList).getByRole('button', { name: '140' });
     fireEvent.click(preset);
 
@@ -218,7 +218,7 @@ describe('BpmInput', () => {
     it('still edits tempo from an inline preset', () => {
       const onChange = vi.fn();
       render(<BpmInput value={120} onChange={onChange} presetPanel="inline" />);
-      const presetList = screen.getByRole('list', { name: 'Common BPM presets' });
+      const presetList = screen.getByRole('group', { name: 'Common BPM presets' });
       fireEvent.click(within(presetList).getByRole('button', { name: '140' }));
       expect(onChange).toHaveBeenCalledWith(140);
     });

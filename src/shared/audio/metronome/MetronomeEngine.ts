@@ -3,11 +3,12 @@ import {
   getDefaultBeatGrouping,
   parseBeatGrouping,
 } from '../../rhythm/timeSignatureUtils';
-import { CLICK_SAMPLE_URL, DRUM_SAMPLE_URLS } from '../drumSampleUrls';
+import { CLICK_SAMPLE_URL } from '../drumSampleUrls';
 import { loadClickSample } from '../clickService';
 import type { LoadedClickSample } from '../clickService';
 import { PreciseScheduler } from '../preciseScheduler';
 import { VoicePackLoader } from './voicePackLoader';
+import { DrumPackLoader } from './drumPackLoader';
 import type {
   MetronomeConfig,
   SubdivisionVolumes,
@@ -60,7 +61,7 @@ export class MetronomeEngine {
   private scheduler = new PreciseScheduler();
   private voicePack = new VoicePackLoader();
   private clickSample: LoadedClickSample | null = null;
-  private drumSamples = new Map<string, AudioBuffer>();
+  private drumPack = new DrumPackLoader();
   private subdivGainNodes = new Map<string, GainNode>();
   private voiceMasterGain: GainNode | null = null;
   private clickMasterGain: GainNode | null = null;
@@ -142,9 +143,10 @@ export class MetronomeEngine {
 
     this.createGainNodes();
     await Promise.all([
-      this.voicePack.load(this.ctx),
       this.loadClickSample(),
-      this.loadDrumSamples(),
+      // Voice and drums are ~2.7 MB: wait only for what will sound. The count-in is always spoken.
+      this.voiceGain > 0 || this.countInRemaining > 0 ? this.voicePack.load(this.ctx) : undefined,
+      this.drumGain > 0 ? this.drumPack.load(this.ctx) : undefined,
     ]);
 
     if (!this.scheduler.isSessionValid(session)) return;
@@ -234,6 +236,7 @@ export class MetronomeEngine {
 
   setVoiceGain(v: number): void {
     this.voiceGain = v;
+    this.loadLate(this.voicePack, v);
     if (this.voiceMasterGain && this.ctx) {
       this.voiceMasterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.01);
     }
@@ -248,6 +251,7 @@ export class MetronomeEngine {
 
   setDrumGain(v: number): void {
     this.drumGain = v;
+    this.loadLate(this.drumPack, v);
     if (this.drumMasterGain && this.ctx) {
       this.drumMasterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.01);
     }
@@ -304,24 +308,12 @@ export class MetronomeEngine {
     this.clickSample = await loadClickSample(this.ctx, CLICK_SAMPLE_URL);
   }
 
-  private async loadDrumSamples(): Promise<void> {
-    if (!this.ctx) return;
-    const entries: Array<[string, string]> = [
-      ['dum', DRUM_SAMPLE_URLS.dum],
-      ['tak', DRUM_SAMPLE_URLS.tak],
-      ['ka', DRUM_SAMPLE_URLS.ka],
-    ];
-    await Promise.all(entries.map(async ([name, url]) => {
-      if (this.drumSamples.has(name)) return;
-      try {
-        const resp = await fetch(url);
-        const buf = await resp.arrayBuffer();
-        const decoded = await this.ctx!.decodeAudioData(buf);
-        this.drumSamples.set(name, decoded);
-      } catch {
-        // Drum sample failed to load — drum source will be silent for this sound
-      }
-    }));
+  /** Fetch a source the user turned on after `start`; it joins in once its samples arrive. */
+  private loadLate(pack: VoicePackLoader | DrumPackLoader, gain: number): void {
+    if (!this.ctx || gain <= 0) return;
+    void pack.load(this.ctx).catch(() => {
+      /* stays silent; turning it on again retries */
+    });
   }
 
   private parseGrouping(str?: string): void {
@@ -614,7 +606,7 @@ export class MetronomeEngine {
     if (!this.ctx || !this.drumMasterGain) return;
 
     const drumName = DRUM_FOR_SUBDIVISION[subdivision];
-    const buffer = this.drumSamples.get(drumName);
+    const buffer = this.drumPack.getSample(drumName);
     if (!buffer) return;
 
     const source = this.ctx.createBufferSource();

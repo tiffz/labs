@@ -1,9 +1,13 @@
-import type { RefObject } from 'react';
+import { lazy, Suspense, type RefObject } from 'react';
 import AnchoredPopover from '../../shared/components/AnchoredPopover';
-import SharedExportPopover from '../../shared/components/music/SharedExportPopover';
 import type { ExportSourceAdapter } from '../../shared/music/exportTypes';
 
+// Its audio encoders are ~60 KB, so they load when someone exports.
+const SharedExportPopover = lazy(() => import('../../shared/components/music/SharedExportPopover'));
+
 export type WordsScoreActionsBarProps = {
+  /** False while the song waits for the dictionary: there is nothing to measure or export yet. */
+  hasRhythm: boolean;
   actionsRef: RefObject<HTMLDivElement | null>;
   isStuck: boolean;
   scoreMeasureCount: number;
@@ -25,6 +29,7 @@ export type WordsScoreActionsBarProps = {
 };
 
 export default function WordsScoreActionsBar({
+  hasRhythm,
   actionsRef,
   isStuck,
   scoreMeasureCount,
@@ -47,8 +52,12 @@ export default function WordsScoreActionsBar({
   return (
     <div ref={actionsRef} className={`words-score-actions${isStuck ? ' is-stuck' : ''}`}>
       <div className="words-score-stats">
-        <span>{scoreMeasureCount} measures</span>
-        <span>~{estimatedSongDuration}</span>
+        {hasRhythm ? (
+          <>
+            <span>{scoreMeasureCount} measures</span>
+            <span>~{estimatedSongDuration}</span>
+          </>
+        ) : null}
       </div>
       <div className="words-score-zoom">
         <button
@@ -69,11 +78,17 @@ export default function WordsScoreActionsBar({
           <span className="material-symbols-outlined">add</span>
         </button>
       </div>
-      <button ref={exportButtonRef} className="words-button" type="button" onClick={onToggleExportMenu}>
+      <button
+        ref={exportButtonRef}
+        className="words-button"
+        type="button"
+        onClick={onToggleExportMenu}
+        disabled={!hasRhythm}
+      >
         export song
       </button>
       <AnchoredPopover
-        open={exportMenuOpen}
+        open={exportMenuOpen && hasRhythm}
         anchorEl={exportButtonRef.current}
         onClose={onCloseExportMenu}
         placement="bottom-end"
@@ -94,13 +109,17 @@ export default function WordsScoreActionsBar({
           </button>
         </div>
       </AnchoredPopover>
-      <SharedExportPopover
-        open={sharedExportOpen}
-        anchorEl={exportButtonRef.current}
-        onClose={onCloseSharedExport}
-        adapter={exportAdapter}
-        persistKey="words"
-      />
+      {sharedExportOpen && hasRhythm ? (
+        <Suspense fallback={null}>
+          <SharedExportPopover
+            open
+            anchorEl={exportButtonRef.current}
+            onClose={onCloseSharedExport}
+            adapter={exportAdapter}
+            persistKey="words"
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

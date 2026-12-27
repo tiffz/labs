@@ -406,7 +406,7 @@ manualChunks: (id) => {
     /node_modules[/\\](?:react|react-dom|scheduler|use-sync-external-store)(?:[/\\]|$)/.test(
       id
     ) ||
-    id.includes('@mui/') ||
+    (id.includes('@mui/') && !/@mui[/\\]x-/.test(id)) || // date pickers: Encore only
     id.includes('@emotion/')
   )
     return 'vendor';
@@ -417,6 +417,8 @@ manualChunks: (id) => {
 ```
 
 Combined with path imports from `@mui/material/<Component>` (not barrel imports from `@mui/material`), each app only ships the MUI/vexflow code it actually references. Three.js loads only for apps that import it.
+
+Every app loads all of `vendor` before it paints, including the MUI components only one app uses. So a large package that one app needs stays out: the date pickers were a quarter of the chunk.
 
 ### Related rules
 

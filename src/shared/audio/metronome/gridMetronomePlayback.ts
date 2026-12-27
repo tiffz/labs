@@ -109,6 +109,8 @@ export type MediaPollOptions = {
   trustFrozen?: boolean;
   /** See `MediaClockObserveOptions.starting`: set while the layer is cued. */
   starting?: boolean;
+  /** See `MediaClockObserveOptions.loading`. */
+  loading?: boolean;
 };
 
 export class GridMetronomeScheduler {
@@ -310,6 +312,7 @@ export class GridMetronomeScheduler {
           {
             trustFrozen: media.trustFrozen,
             starting: media.starting,
+            loading: media.loading,
             loop: media.loop,
           }
         );

@@ -16,6 +16,7 @@ import {
 
 export function useWordsPlaybackRailProps(params: {
   isPlaying: boolean;
+  canPlay: boolean;
   stopPlaybackImmediately: () => void;
   setActiveSectionLoopId: (id: string | null) => void;
   playAllSections: () => void;
@@ -73,6 +74,7 @@ export function useWordsPlaybackRailProps(params: {
 }): WordsPlaybackRailProps {
   const {
     isPlaying,
+    canPlay,
     stopPlaybackImmediately,
     setActiveSectionLoopId,
     playAllSections,
@@ -132,6 +134,7 @@ export function useWordsPlaybackRailProps(params: {
   return useMemo(
     () => ({
       isPlaying,
+      canPlay,
       onPlayStop: () => {
         if (isPlaying) {
           stopPlaybackImmediately();
@@ -210,6 +213,7 @@ export function useWordsPlaybackRailProps(params: {
     }),
     [
       isPlaying,
+      canPlay,
       stopPlaybackImmediately,
       setActiveSectionLoopId,
       playAllSections,

@@ -217,6 +217,7 @@ export default function ProgressScreen() {
             <MasteryTierLegend ariaLabel="What counts as mastered?" />
           </Box>
           <LinearProgress
+            aria-label="Exercises mastered"
             variant="determinate"
             value={overallProgress * 100}
             sx={{
@@ -405,6 +406,7 @@ export default function ProgressScreen() {
                   </Tooltip>
                   <Box>
                     <LinearProgress
+                      aria-label={`${tier.label} progress`}
                       variant="determinate"
                       value={tierProgress * 100}
                       sx={{

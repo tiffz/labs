@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useWorld } from '../../context/useWorld';
-import { FurniturePlacementService } from '../../services/FurniturePlacementService';
+import { spawnRoom } from '../../engine/spawn';
 
 interface DevPanelProps {
   energy: number;
@@ -51,27 +51,8 @@ const DevPanel: React.FC<DevPanelProps> = ({
   const [activeTab, setActiveTab] = useState<'stats' | 'position' | 'controls' | 'states'>('stats');
   const world = useWorld(); // Now automatically reactive!
   
-  // Furniture randomization handler - memoized to prevent recreation on every render
   const handleRandomizeFurniture = useCallback(() => {
-    // Use the comprehensive furniture placement service to randomize all furniture
-    try {
-      const placementService = new FurniturePlacementService(world);
-      const results = placementService.randomizeAllFurniture();
-      
-      if (results.failed.length > 0) {
-        console.warn(`⚠️ Failed to move ${results.failed.length} items:`, results.failed);
-        results.failed.forEach(failure => {
-          console.warn(`  - ${failure.kind} (${failure.entityId}): ${failure.reason}`);
-        });
-      }
-      
-      // Force a manual re-render by dispatching a custom event as fallback
-      window.dispatchEvent(new CustomEvent('world-update', { detail: { type: 'all-furniture-randomized', results } }));
-      
-    } catch (error) {
-      console.error('❌ Error during furniture randomization:', error);
-      alert(`ERROR: ${(error as Error).message}`);
-    }
+    spawnRoom(world, Math.floor(Math.random() * 1_000_000));
   }, [world]);
 
   // console.log('🔍 DevPanel rendering! activeTab:', activeTab);
@@ -138,6 +119,9 @@ const DevPanel: React.FC<DevPanelProps> = ({
               </div>
               <div className="stat-row">
                 <span>Excitement:</span> <span>{clickExcitement.toFixed(1)}</span>
+              </div>
+              <div className="stat-row">
+                <span>Room seed:</span> <span>{world.room?.seed}</span>
               </div>
             </div>
             <div className="control-grid" style={{ marginTop: '8px' }}>

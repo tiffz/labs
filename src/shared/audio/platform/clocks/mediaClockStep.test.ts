@@ -345,4 +345,50 @@ describe('MediaClockTiming', () => {
     timing.reset();
     expect(timing.observe(at(5, 0)).kind).toBe('fresh');
   });
+
+  it('holds a jump ahead while the player loads, then owes the beat it landed on', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 1));
+    const loading = { loading: true };
+    expect(timing.observe(at(0.016, 4), loading).kind).toBe('held');
+    expect(timing.observe(at(0.3, 4), loading).kind).toBe('held');
+    // The first reading after loading is music already: no creep to wait out.
+    expect(timing.observe(at(0.316, 4.03))).toEqual({
+      kind: 'resumed',
+      owedFrom: 3.95,
+    });
+  });
+
+  it('after a stall in place, owes only what had not sounded', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 3.9));
+    timing.observe(at(0.12, 4.02));
+    const loading = { loading: true };
+    expect(timing.observe(at(0.136, 4.02), loading).kind).toBe('held');
+    expect(timing.observe(at(0.4, 4.02), loading).kind).toBe('held');
+    const update = timing.observe(at(0.416, 4.04));
+    expect(update.kind).toBe('resumed');
+    // The old timing had reached 4.036 when the stall began, so the beat at 4.0 has sounded.
+    expect(update.kind === 'resumed' && update.owedFrom).toBeCloseTo(4.037, 6);
+  });
+
+  it('owes the landed beat when a stall turns out to be a jump', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 1));
+    const loading = { loading: true };
+    // The seek is sent a frame before the player reports the new position.
+    timing.observe(at(0.016, 1.016), loading);
+    timing.observe(at(0.032, 4), loading);
+    expect(timing.observe(at(0.3, 4.03))).toEqual({
+      kind: 'resumed',
+      owedFrom: 3.95,
+    });
+  });
+
+  it('does not hold in a hidden tab, which ticks once a second', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 1));
+    const hidden = { loading: true, trustFrozen: true };
+    expect(timing.observe(at(1, 4), hidden).kind).toBe('jumped');
+  });
 });

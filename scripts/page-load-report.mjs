@@ -6,7 +6,7 @@
  *   npm run check:page-load                       Compare the built site with docs/page-load-baseline.json.
  *   npm run check:page-load -- --update-baseline  Record the current numbers.
  *
- * The bundle size gate counts startup JavaScript only. A 4 MB icon font sat in every app for months
+ * The bundle size gate counts scripts and styles only. A 4 MB icon font sat in every app for months
  * without tripping it. This loads the built pages in a phone-sized Chromium and fails when:
  *
  * - an app downloads over 10% and 30 KB more than its baseline;
@@ -71,17 +71,17 @@ const NAMES_FONTS = new Set(['.html', '.js', '.css']);
 export const hideSystemFonts = (source) =>
   source.replace(SYSTEM_FONTS, 'NoSuchFont');
 
-/** Serves `dist` compressed, as GitHub Pages does. */
-function serveDist() {
+/** Serves a built site compressed, as GitHub Pages does. */
+export function serveDist(dist = DIST) {
   const cache = new Map();
   const server = createServer((request, response) => {
     let path = decodeURIComponent(
       new URL(request.url, 'http://localhost').pathname
     );
     if (path.endsWith('/')) path += 'index.html';
-    const file = join(DIST, path);
+    const file = join(dist, path);
     if (
-      !file.startsWith(DIST + sep) ||
+      !file.startsWith(dist + sep) ||
       !existsSync(file) ||
       statSync(file).isDirectory()
     ) {
@@ -125,6 +125,17 @@ export function worstBurst(shifts) {
   return worst;
 }
 
+/**
+ * What a visitor downloads: each file once. Holding the fonts back makes Playwright turn the browser
+ * cache off, so a font asked for twice arrives twice here and once for everyone else.
+ */
+export function firstDownloads(files) {
+  const sizes = new Map();
+  for (const { url, bytes } of files)
+    sizes.set(url, Math.max(bytes, sizes.get(url) ?? 0));
+  return [...sizes.values()].reduce((sum, bytes) => sum + bytes, 0);
+}
+
 async function measure(browser, origin, route) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -161,10 +172,16 @@ async function measure(browser, origin, route) {
     });
     const cdp = await context.newCDPSession(page);
     await cdp.send('Network.enable');
-    let bytes = 0;
-    cdp.on(
-      'Network.loadingFinished',
-      (event) => (bytes += event.encodedDataLength)
+    const urls = new Map();
+    const files = [];
+    cdp.on('Network.requestWillBeSent', ({ requestId, request }) =>
+      urls.set(requestId, request.url)
+    );
+    cdp.on('Network.loadingFinished', ({ requestId, encodedDataLength }) =>
+      files.push({
+        url: urls.get(requestId) ?? requestId,
+        bytes: encodedDataLength,
+      })
     );
     await page.goto(origin + route, { waitUntil: 'commit' });
     await page.waitForFunction(
@@ -176,6 +193,15 @@ async function measure(browser, origin, route) {
     releaseFonts();
     await page
       .waitForLoadState('networkidle', { timeout: 10_000 })
+      .catch(() => {});
+    // Icons show once their font is ready, and a busy machine can take longer than the settle time
+    // to get there. A font that never arrives still fails, below.
+    await page
+      .waitForFunction(
+        () => !document.documentElement.classList.contains('icons-pending'),
+        undefined,
+        { timeout: 10_000 }
+      )
       .catch(() => {});
     await page.waitForTimeout(SETTLE_MS);
     const { shifts, hiddenIcons } = await page.evaluate(() => {
@@ -205,7 +231,7 @@ async function measure(browser, origin, route) {
     const worst = [...shifts].sort((a, b) => b.value - a.value)[0];
     return {
       route,
-      kb: Math.round(bytes / 1024),
+      kb: Math.round(firstDownloads(files) / 1024),
       shift: Number(worstBurst(shifts).toFixed(3)),
       moved: worst?.element,
       hiddenIcons,

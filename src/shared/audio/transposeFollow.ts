@@ -43,6 +43,10 @@ const STALLED_SEC = 0.08;
 const CORRECT_OVER_SEC = 1;
 /** Time constant of the error average. */
 const SMOOTH_SEC = 0.12;
+/** Between two readings the clocks may disagree by this much and still count as running together. */
+const STEADY_WITHIN_SEC = 0.01;
+/** Start anyway after this many unsteady readings: some clocks only ever move in coarse steps. */
+const UNSTEADY_READS_MAX = 6;
 /** Rate steps smaller than this fraction are not worth a message to the node. */
 const RATE_STEP = 0.0005;
 
@@ -59,6 +63,8 @@ export interface TransposeFollowReading {
   seeking?: boolean;
   /** Hidden tabs tick about once a second; waiting for proof of motion would cost a second. */
   hidden?: boolean;
+  /** A node is playing this line. Until one is, the line can move without anyone hearing it. */
+  sounding?: boolean;
 }
 
 /**
@@ -74,6 +80,10 @@ export class TransposeFollow {
   private error = 0;
   private correcting = false;
   private lastCtxTime = 0;
+  /** The last reading with a new audio time: a stopped audio clock says nothing about the element. */
+  private lastRunning: { ctxTime: number; elementTime: number } | null = null;
+  private steady = false;
+  private unsteadyReads = 0;
   /** The latest distinct element time, and when it was first read. */
   private moved = { elementTime: Number.NaN, ctxTime: 0 };
 
@@ -81,14 +91,25 @@ export class TransposeFollow {
     this.timing.reset();
     this.started = false;
     this.anchor = null;
+    this.lastRunning = null;
+    this.steady = false;
+    this.unsteadyReads = 0;
   }
 
   observe(reading: TransposeFollowReading): StretchAnchor | null {
-    const { ctxTime, elementTime, elementRate, seeking, hidden } = reading;
+    const {
+      ctxTime,
+      elementTime,
+      elementRate,
+      seeking,
+      hidden,
+      sounding = true,
+    } = reading;
     if (!(elementRate > 0) || !Number.isFinite(elementTime)) {
       this.reset();
       return null;
     }
+    this.compareClocks(ctxTime, elementTime, elementRate);
     const anchor = this.anchor;
     const raw = anchor ? elementTime - stretchInputAt(anchor, ctxTime) : 0;
     if (elementTime !== this.moved.elementTime) {
@@ -114,7 +135,14 @@ export class TransposeFollow {
       this.anchor = null;
       return null;
     }
-    if (!anchor || anchor.elementRate !== elementRate || lost) {
+    if (!anchor || !sounding) {
+      if (!this.steady && !hidden && this.unsteadyReads < UNSTEADY_READS_MAX) {
+        this.anchor = null;
+        return null;
+      }
+      return this.moveTo(ctxTime, elementTime, elementRate);
+    }
+    if (anchor.elementRate !== elementRate || lost) {
       return this.moveTo(ctxTime, elementTime, elementRate);
     }
 
@@ -136,6 +164,29 @@ export class TransposeFollow {
       this.anchor = { output: ctxTime, input: playing, rate, elementRate };
     }
     return this.anchor;
+  }
+
+  /**
+   * Did both clocks run at the same pace since the last reading? Loading the stretch code can stop
+   * the audio clock and then step it; a place taken before the step is wrong by its length.
+   */
+  private compareClocks(
+    ctxTime: number,
+    elementTime: number,
+    rate: number
+  ): void {
+    const last = this.lastRunning;
+    const elapsed = last ? ctxTime - last.ctxTime : 0;
+    const apart = last
+      ? Math.abs(elementTime - last.elementTime - elapsed * rate)
+      : Infinity;
+    if (last && elapsed <= 0) {
+      if (apart > STEADY_WITHIN_SEC) this.steady = false;
+      return;
+    }
+    this.lastRunning = { ctxTime, elementTime };
+    this.steady = apart <= STEADY_WITHIN_SEC;
+    this.unsteadyReads = this.steady ? 0 : this.unsteadyReads + 1;
   }
 
   private moveTo(output: number, input: number, rate: number): StretchAnchor {

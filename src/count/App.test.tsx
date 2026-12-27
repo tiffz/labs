@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from './App';
+import { listProfiles, saveProfile } from './storage/pulseStorage';
 
 /**
  * App wiring tests for Count Me In — the most timing-critical app.
@@ -199,5 +200,138 @@ describe('Count App engine wiring', () => {
     expect(config.voiceMode).toBe('takadimi');
     // `bg` URL values are dot-separated and parse to "+"-joined groupings.
     expect(config.beatGrouping).toBe('2+2+3');
+  });
+
+  it('keeps VOICE on after a reload', async () => {
+    const first = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute voice' }));
+    await waitFor(() => expect(window.location.hash).toContain('g100-50-0'));
+    first.unmount();
+
+    render(<App />);
+    expect(screen.getByRole('button', { name: 'Mute voice' })).toBeInTheDocument();
+  });
+
+  it('restores the subdivision from the last session', async () => {
+    const first = render(<App />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Subdivide: Sw♪' }));
+    first.unmount();
+    window.history.replaceState(null, '', '/count/');
+
+    render(<App />);
+    await startPlayback();
+    expect(startConfigs[0].subdivisionLevel).toBe('swing8');
+  });
+
+  it('ignores a saved subdivision the time signature does not offer', async () => {
+    window.localStorage.setItem(
+      'pulse:last-session',
+      JSON.stringify({
+        bpm: 100,
+        timeSignature: { numerator: 7, denominator: 8 },
+        volumes: { accent: 1, quarter: 0.8, eighth: 0.6, sixteenth: 0 },
+        subdivisionLevel: 'swing8',
+      }),
+    );
+    render(<App />);
+    await startPlayback();
+    expect(startConfigs[0].subdivisionLevel).toBe(2);
+  });
+
+  // Text lookups, not roles: a role query over the open popover is slow enough to time out in a
+  // loaded full run.
+  function openProfiles() {
+    fireEvent.click(screen.getByText(/^PROFILES/));
+  }
+
+  async function loadButtonFor(name: string) {
+    const label = await screen.findByText(name);
+    return within(label.closest<HTMLElement>('.pulse-profile-item')!).getByText('LOAD');
+  }
+
+  it('saves the subdivision with a profile', async () => {
+    window.history.replaceState(null, '', '/count/?bpm=108&ts=4-4&sub=swing8');
+    render(<App />);
+    openProfiles();
+    fireEvent.change(await screen.findByLabelText('Profile name'), {
+      target: { value: 'Swing tune' },
+    });
+    fireEvent.click(screen.getByText('SAVE'));
+    await loadButtonFor('Swing tune');
+
+    const saved = (await listProfiles()).find((p) => p.name === 'Swing tune');
+    expect(saved?.subdivisionLevel).toBe('swing8');
+  });
+
+  it('loads the subdivision of a profile, in the UI and in the running engine', async () => {
+    await saveProfile('Shuffle', {
+      bpm: 108,
+      timeSignature: { numerator: 4, denominator: 4 },
+      volumes: { accent: 1, quarter: 0.8, eighth: 0.6, sixteenth: 0 },
+      subdivisionLevel: 'swing8',
+    });
+    window.history.replaceState(null, '', '/count/?bpm=90&ts=4-4&sub=2');
+    render(<App />);
+    await startPlayback();
+    openProfiles();
+    fireEvent.click(await loadButtonFor('Shuffle'));
+
+    expect(callsFor('setSubdivisionLevel').at(-1)?.args).toEqual(['swing8']);
+    await waitFor(() => expect(window.location.search).toContain('sub=swing8'));
+  });
+
+  it('a profile saved before subdivisions were stored keeps the current one when it fits', async () => {
+    const volumes = { accent: 1, quarter: 0.8, eighth: 0.6, sixteenth: 0.3 };
+    await saveProfile('Old four', {
+      bpm: 70, timeSignature: { numerator: 4, denominator: 4 }, volumes,
+    });
+    await saveProfile('Old seven', {
+      bpm: 70, timeSignature: { numerator: 7, denominator: 8 }, volumes,
+    });
+    window.history.replaceState(null, '', '/count/?bpm=90&ts=4-4&sub=swing8');
+    render(<App />);
+    await startPlayback();
+
+    openProfiles();
+    fireEvent.click(await loadButtonFor('Old four'));
+    expect(callsFor('setSubdivisionLevel').at(-1)?.args).toEqual(['swing8']);
+    await waitFor(() => expect(screen.queryByText('SONG PROFILES')).toBeNull());
+
+    // 7/8 has no swing option, so it falls back to plain eighths.
+    openProfiles();
+    fireEvent.click(await loadButtonFor('Old seven'));
+    expect(callsFor('setSubdivisionLevel').at(-1)?.args).toEqual([2]);
+  });
+
+  it('GROUPING shows the loaded profile, not the text typed before', async () => {
+    await saveProfile('Aksak', {
+      bpm: 126,
+      timeSignature: { numerator: 7, denominator: 8 },
+      volumes: { accent: 1, quarter: 0.8, eighth: 0.6, sixteenth: 0 },
+      beatGrouping: '2+2+3',
+    });
+    window.history.replaceState(null, '', '/count/?bpm=90&ts=7-8&sub=2&bg=3.2.2');
+    render(<App />);
+    openProfiles();
+    fireEvent.click(await loadButtonFor('Aksak'));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Beat grouping')).toHaveValue('2+2+3'),
+    );
+  });
+
+  it('Space works a control reached with Tab, and still plays after a mouse click', async () => {
+    render(<App />);
+    const voice = screen.getByRole('button', { name: 'Unmute voice' });
+
+    fireEvent.keyDown(document.body, { key: 'Tab', code: 'Tab' });
+    voice.focus();
+    // `true` means nobody cancelled the key, so the browser will press the button.
+    expect(fireEvent.keyDown(voice, { key: ' ', code: 'Space' })).toBe(true);
+    expect(callsFor('start')).toHaveLength(0);
+
+    fireEvent.pointerDown(voice);
+    expect(fireEvent.keyDown(voice, { key: ' ', code: 'Space' })).toBe(false);
+    await waitFor(() => expect(callsFor('start')).toHaveLength(1));
   });
 });

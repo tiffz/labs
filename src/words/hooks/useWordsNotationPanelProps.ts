@@ -8,13 +8,16 @@ import type { SubdivisionLevel } from '../../shared/audio/metronome/types';
 import type { ExportSourceAdapter } from '../../shared/music/exportTypes';
 import type { ChordStyleId } from '../../shared/music/chordStyleOptions';
 import type { WordsNotationPanelProps } from '../components/WordsNotationPanel';
-import { buildNotationSectionBlocks } from '../utils/wordsChordExportText';
+import { buildNotationSectionScores, placePlaybackInSections } from '../utils/wordsChordExportText';
 import type { SectionRenderPlan } from '../utils/wordsSectionPlans';
 import type { SyllableHit } from '../utils/prosodyEngine';
+import { loadProsodyDictionary } from '../utils/prosodyDictionary';
+import type { SongRhythmStatus } from './useSongRhythmStatus';
 
 const wordsAnalytics = createAppAnalytics('words');
 
 export function useWordsNotationPanelProps(params: {
+  rhythmStatus: SongRhythmStatus;
   notationScrollRef: RefObject<HTMLElement | null>;
   scoreActionsRef: RefObject<HTMLDivElement | null>;
   isScoreActionsStuck: boolean;
@@ -57,6 +60,7 @@ export function useWordsNotationPanelProps(params: {
   getPlaybackScrollContainer: () => HTMLElement | null;
 }): WordsNotationPanelProps {
   const {
+    rhythmStatus,
     notationScrollRef,
     scoreActionsRef,
     isScoreActionsStuck,
@@ -95,19 +99,15 @@ export function useWordsNotationPanelProps(params: {
     getPlaybackScrollContainer,
   } = params;
 
-  const notationSectionBlocks = useMemo(
+  // Kept apart from the playback position: a new object here redraws every score.
+  const notationSectionScores = useMemo(
     () =>
-      buildNotationSectionBlocks({
+      buildNotationSectionScores({
         sectionRenderPlans,
         timeSignature,
         hitMap,
         chordLabelsByMeasure,
         chordStyleByMeasure,
-        currentNote,
-        currentMetronomeBeat,
-        activeChordMeasure,
-        activeSectionLoopId,
-        isPlaying,
         sectionDisplayNames,
         parsedMeasureCount,
       }),
@@ -117,13 +117,26 @@ export function useWordsNotationPanelProps(params: {
       hitMap,
       chordLabelsByMeasure,
       chordStyleByMeasure,
+      sectionDisplayNames,
+      parsedMeasureCount,
+    ]
+  );
+  const notationSectionBlocks = useMemo(
+    () =>
+      placePlaybackInSections(notationSectionScores, {
+        currentNote,
+        currentMetronomeBeat,
+        activeChordMeasure,
+        activeSectionLoopId,
+        isPlaying,
+      }),
+    [
+      notationSectionScores,
       currentNote,
       currentMetronomeBeat,
       activeChordMeasure,
       activeSectionLoopId,
       isPlaying,
-      sectionDisplayNames,
-      parsedMeasureCount,
     ]
   );
 
@@ -134,6 +147,8 @@ export function useWordsNotationPanelProps(params: {
 
   return useMemo(
     (): WordsNotationPanelProps => ({
+      rhythmStatus,
+      onRetryRhythm: loadProsodyDictionary,
       notationScrollRef,
       scoreActionsRef,
       isScoreActionsStuck,
@@ -181,6 +196,7 @@ export function useWordsNotationPanelProps(params: {
       darbukaEditUrl,
     }),
     [
+      rhythmStatus,
       notationScrollRef,
       scoreActionsRef,
       isScoreActionsStuck,

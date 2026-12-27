@@ -230,7 +230,7 @@ export function LabsPaletteBuilder({
         </Typography>
       ) : null}
       {proposals.length > 0 ? (
-        <div className="labs-palette-builder__proposals" role="list" aria-label="Palette suggestions">
+        <div className="labs-palette-builder__proposals" role="group" aria-label="Palette suggestions">
           {proposals.map((proposal) => (
             <button
               key={proposal.id}
