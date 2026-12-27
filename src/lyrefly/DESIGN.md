@@ -25,7 +25,7 @@ Merged from user-selected preview themes **White Cube** (Bauhaus gallery minimal
 | Gallery floor | `#eceae5` `--lyrefly-gallery-bg`  | Shelf plinth zone                    |
 | Ink           | `#171717` `--lyrefly-ink`         | Headings, body                       |
 | Muted         | `#737373` `--lyrefly-muted`       | Meta, secondary copy                 |
-| Accent        | `#ff2d95` `--lyrefly-accent`      | Primary CTA, links (Riso pink)       |
+| Accent        | `#e40071` `--lyrefly-accent`      | Primary CTA, links (Riso pink)       |
 | Accent soft   | `#00d4aa` `--lyrefly-accent-soft` | Secondary highlights (Riso teal)     |
 | Accent cool   | `#dc2626` `--lyrefly-accent-cool` | Scarlet punch (White Cube)           |
 | Riso yellow   | `#ffd400`                         | Cover washes only                    |
@@ -54,7 +54,7 @@ Merged from user-selected preview themes **White Cube** (Bauhaus gallery minimal
 
 ## Brand mark
 
-**Feather emoji** (Android 17.0 style) — `public/icons/lyrefly-feather.png` uses the **riso-accent** preset (`#ff2d95`, same as UI accents). Re-tint: `python3 tools/lyrefly/recolor-feather-icon.py <preset-id>` (see `tools/lyrefly/feather_logo_presets.py`).
+**Feather emoji** (Android 17.0 style) — `public/icons/lyrefly-feather.png` uses the **riso-accent** preset (`#ff2d95`, brighter than the UI accent, which has to be readable as small text). Re-tint: `python3 tools/lyrefly/recolor-feather-icon.py <preset-id>` (see `tools/lyrefly/feather_logo_presets.py`).
 
 ## Script editor
 

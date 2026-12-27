@@ -418,7 +418,7 @@ export default function HomeScreen() {
             style={{
               color: sessionComplete
                 ? 'var(--mui-palette-success-main, #16a34a)'
-                : 'var(--mui-palette-primary-main, #059669)',
+                : 'var(--mui-palette-primary-main, #04855d)',
             }}
           />
         </Box>
@@ -561,7 +561,7 @@ export default function HomeScreen() {
                 px: 2.5,
                 borderRadius: '8px',
                 bgcolor: theme => `${theme.palette.primary.main}14`,
-                color: 'primary.main',
+                color: 'primary.dark',
                 ...TYPE.labelMedium,
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
@@ -818,14 +818,14 @@ export default function HomeScreen() {
                     <Icon name="schedule" size={20} />
                   </Box>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ ...TYPE.labelLarge, color: 'primary.main', mb: 0.25 }}>
+                    <Typography sx={{ ...TYPE.labelLarge, color: 'primary.dark', mb: 0.25 }}>
                       {dueForReview === 1
                         ? '1 exercise due for review'
                         : `${dueForReview} exercises due for review`}
                     </Typography>
                     <Typography sx={{ ...TYPE.bodyMedium, color: 'text.secondary' }}>
                       Your next{' '}
-                      <Box component="span" sx={{ color: 'primary.main', fontWeight: 500 }}>
+                      <Box component="span" sx={{ color: 'primary.dark', fontWeight: 500 }}>
                         Practice now
                       </Box>{' '}
                       session will include {dueForReview === 1 ? 'it' : 'them'}.
