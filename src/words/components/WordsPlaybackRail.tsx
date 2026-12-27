@@ -66,7 +66,7 @@ export default function WordsPlaybackRail({
   return (
     <div className="words-playback-row">
       <button
-        className="words-button words-button-primary"
+        className="words-button words-button-primary words-play-button"
         type="button"
         onClick={onPlayStop}
         disabled={!canPlay}
@@ -97,7 +97,7 @@ export default function WordsPlaybackRail({
           }
         />
       </label>
-      <label className="words-inline-control">
+      <label className="words-inline-control words-inline-control-key">
         key
         <KeyInput
           value={songKey}
@@ -118,7 +118,7 @@ export default function WordsPlaybackRail({
           }
         />
       </label>
-      <label className="words-inline-control">
+      <label className="words-inline-control words-inline-control-meter">
         meter
         <select
           value={`${timeSignature.numerator}/${timeSignature.denominator}`}

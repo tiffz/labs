@@ -50,6 +50,7 @@ import {
   wordsKeyboardShortcutSections,
 } from '../shared/keyboardShortcuts';
 import {
+  DEFAULT_CHORD_SOUND_TYPE,
   APP_DEFAULT_GENERATION_SETTINGS,
   BACKING_FALLBACK_TEMPLATE,
   DEFAULT_TIME_SIGNATURE,
@@ -95,7 +96,7 @@ const App: React.FC = () => {
   const [drumsMuted, setDrumsMuted] = useState<boolean>(false);
   const [accentMuted, setAccentMuted] = useState<boolean>(false);
   const [metronomeMuted, setMetronomeMuted] = useState<boolean>(false);
-  const [chordSoundType, setChordSoundType] = useState<SoundType>('piano');
+  const [chordSoundType, setChordSoundType] = useState<SoundType>(DEFAULT_CHORD_SOUND_TYPE);
   const [chordVolume, setChordVolume] = useState<number>(58);
   const [chordMuted, setChordMuted] = useState<boolean>(false);
   const [backingBeatEnabled, setBackingBeatEnabled] = useState<boolean>(false);
@@ -446,7 +447,8 @@ const App: React.FC = () => {
     setIsScoreActionsStuck
   );
 
-  useSampledPianoPreload(chordSoundType, setSampledPianoLoad);
+  // The samples are ~2 MB, so on a slow phone they wait until the song can play.
+  useSampledPianoPreload(hasRhythm ? chordSoundType : 'piano', setSampledPianoLoad);
 
   useWordsChordPlayback({
     isPlaying,

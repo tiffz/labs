@@ -786,7 +786,8 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
       scrollContainer,
       minIntervalMs: 200,
       minDeltaPx: 56,
-      preferredTopRatio: 0.18,
+      // The page itself scrolls under the sticky controls, so its line rests lower.
+      preferredTopRatio: scrollContainer ? 0.18 : 0.33,
       allowBackward: isLoopBack,
     });
     maxScrolledLineRef.current = currentPlaybackLine;

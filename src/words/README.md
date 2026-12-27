@@ -38,6 +38,8 @@ If either of the first two fails, its import resolves to a message in place. A r
 
 ## Input/playback interactions
 
+- A score shrinks until its widest measure fits its box, so 100% never cuts notes off on a phone. Zooming in from there scrolls sideways.
+- Playback scrolls whichever of the card, its column or the page holds the overflow (`utils/scrollOwner.ts`). On a phone that is the page, under the sticky controls.
 - Spacebar toggles play/stop (ignored while typing in form fields).
 - BPM editing is lenient while typing; value clamps only on blur/enter.
 - Time signature: **4/4** and **3/4**. Changing meter resets section templates to the first preset for the new meter and remaps incompatible chord styles.
@@ -45,6 +47,7 @@ If either of the first two fails, its import resolves to a message in place. A r
 
 ## Chord playback
 
+- Chords play on the sampled piano by default. Its samples (~2 MB) download once the song can play; the synth piano covers until they arrive, or for good if they fail. A link names the sound only when it is not the default.
 - Playback and export parse chord symbols via shared `chordSymbolToTheoryChord()` — slash chords (`Bbmaj7/D`), `maj7`, `sus4`, etc.
 - Per-section **chord style** menu filters by current time signature (`ChordStyleInput` + `timeSignature` prop).
 

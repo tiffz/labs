@@ -26,6 +26,7 @@ import { normalizeSectionsSnapshot } from '../utils/sectionSnapshot';
 import type { WordRhythmGenerationSettings } from '../utils/prosodyEngine';
 import {
   APP_DEFAULT_GENERATION_SETTINGS,
+  DEFAULT_CHORD_SOUND_TYPE,
   DEFAULT_SECTIONS,
   DEFAULT_SONG_KEY,
   DEFAULT_TIME_SIGNATURE,
@@ -256,7 +257,7 @@ export function useWordsUrlState(
     if (state.drumsVolume !== 100) {
       params.set(URL_PARAM_DRUMS_VOLUME, String(state.drumsVolume));
     }
-    if (state.chordSoundType !== 'piano') {
+    if (state.chordSoundType !== DEFAULT_CHORD_SOUND_TYPE) {
       params.set(URL_PARAM_CHORD_SOUND, state.chordSoundType);
     }
     if (state.chordVolume !== 58) {
