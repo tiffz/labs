@@ -1,5 +1,5 @@
 import { Socket } from 'node:net';
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach } from 'vitest';
 
 /**
  * Unit tests must not reach the internet. One that does fails whenever that host does, and blocks
@@ -36,7 +36,7 @@ export function outsideHostOf(args: unknown[]): string | null {
 
 let reached: string[] = [];
 
-/** The outside hosts tried since the last call, or since this test began. */
+/** The outside hosts tried since the last call. */
 export function takeReachedHosts(): string[] {
   const hosts = [...new Set(reached)];
   reached = [];
@@ -55,11 +55,8 @@ Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
   return this;
 } as typeof originalConnect;
 
-beforeEach(() => {
-  takeReachedHosts();
-});
-
-// Code under test often swallows a failed request, so blocking alone would pass in silence.
+// Code under test often swallows a failed request, so blocking alone would pass in silence. What setup
+// tried in `beforeAll` or an import shows up here too, after the file's first test.
 afterEach(() => {
   const hosts = takeReachedHosts();
   if (hosts.length === 0) return;

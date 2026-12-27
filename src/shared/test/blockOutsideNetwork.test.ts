@@ -1,9 +1,17 @@
 import { createServer, get } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { outsideHostOf, takeReachedHosts } from './blockOutsideNetwork';
 
 describe('blockOutsideNetwork', () => {
+  describe('before the first test', () => {
+    beforeAll(() => fetch('https://example.net/').catch(() => undefined));
+
+    it('still remembers what setup tried', () => {
+      expect(takeReachedHosts()).toEqual(['example.net']);
+    });
+  });
+
   it('blocks fetch and node:http to an outside host, and remembers it', async () => {
     await expect(fetch('https://example.com/font.ttf')).rejects.toThrow(
       'fetch failed'

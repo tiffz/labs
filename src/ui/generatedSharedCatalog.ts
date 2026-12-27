@@ -34600,7 +34600,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "The outside hosts tried since the last call, or since this test began.",
+    "description": "The outside hosts tried since the last call.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",

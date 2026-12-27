@@ -2836,6 +2836,8 @@ export default function StanzaWorkspace() {
       metronomeSyncSource.bpm != null &&
       metronomeSyncSource.bpm > 0
     ),
+    // The tempo arrives a database read after the song; the click sample need not wait for it.
+    preload: metronomeEnabledForPlayback,
     bpm: metronomeSyncSource.bpm,
     anchorMediaTime: metronomeSyncSource.anchor,
     // Not `getTime`: that is a stored playhead until `isPlaying` renders, and the cue ticks before.

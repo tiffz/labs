@@ -29,6 +29,7 @@ export interface UseStanzaMetronomeSyncOptions {
   /** Linear 0–1 multiplier — maps to platform metronome masterVolume. */
   gain: number;
   muted: boolean;
+  preload?: UsePlatformMediaMetronomeOptions['preload'];
   timeSignature?: TimeSignature;
   /** Advanced metronome preferences (optional). */
   preferences?: MetronomePreferences;
@@ -67,6 +68,7 @@ export function useStanzaMetronomeSync(
     audioEnabled: opts.audioEnabled,
     preferences,
     muted: opts.muted,
+    preload: opts.preload,
   };
 
   return usePlatformMediaMetronome(platformOpts);

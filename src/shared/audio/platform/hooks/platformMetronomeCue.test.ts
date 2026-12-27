@@ -112,3 +112,27 @@ describe('metronome cue', () => {
     expect(poll).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Stanza learns a song's tempo one database read after the song itself. The click sample used to
+ * wait for it, so it loaded 150-240 ms after the drums; on a slow CI run it missed Play's 1 s wait
+ * and beat 1 clicked 145 ms late (run 52065934051).
+ */
+describe('metronome sample preload', () => {
+  const noTempo = { ...base, enabled: false, bpm: undefined };
+  const render = (options: UsePlatformMediaMetronomeOptions) =>
+    renderHook(() => usePlatformMediaMetronome(options));
+
+  it('loads the samples before the tempo is known', () => {
+    const { result } = render({ ...noTempo, preload: true });
+    expect(warm).toHaveBeenCalledTimes(1);
+    // With no tempo there is no click to wait for, so Play must not.
+    expect(result.current.isReady()).toBe(true);
+  });
+
+  it('loads nothing when the metronome is off or muted', () => {
+    render(noTempo);
+    render({ ...noTempo, preload: true, muted: true });
+    expect(warm).not.toHaveBeenCalled();
+  });
+});
