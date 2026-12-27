@@ -180,7 +180,7 @@ The test suite is optimized for different development scenarios:
 | ---------- | --------------------------- | ----------------- | ----------------------- |
 | Staged     | `npm run test:staged`       | ~5–30s            | Husky pre-commit        |
 | Changed    | `npm run test:changed-apps` | ~5–30s scoped     | Presubmit / narrow PR   |
-| Fast       | `npm run test:fast`         | ~3 min            | Full local fast suite   |
+| Fast       | `npm run test:fast`         | ~2 min            | Full local fast suite   |
 | Standard   | `npm test`                  | ~3 min+           | CI, full validation     |
 | Full       | `npm run test:full`         | ~5 min            | Includes BPM benchmarks |
 | Watch      | `npm run test:watch`        | -                 | TDD workflow            |

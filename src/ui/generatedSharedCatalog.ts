@@ -35206,6 +35206,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-test-moduleleak-register-ts-register",
+    "name": "register",
+    "path": "src/shared/test/moduleLeak/register.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module state, like a registry in app code: what one test file adds, the next must not see.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-test-popoverviewportfitcore-ts-evaluatepopoverviewportfit",
     "name": "evaluatePopoverViewportFit",
     "path": "src/shared/test/popoverViewportFitCore.ts",

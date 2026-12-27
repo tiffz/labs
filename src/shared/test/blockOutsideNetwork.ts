@@ -34,21 +34,32 @@ export function outsideHostOf(args: unknown[]): string | null {
   return LOCAL_HOSTS.has(options.host) ? null : options.host;
 }
 
-let reached: string[] = [];
+type Guard = { connect: typeof Socket.prototype.connect; reached: string[] };
+
+/*
+ * Files that share a worker run this setup again on the same `Socket`. Keep the real `connect` where
+ * the next run can find it, or each file would wrap the last one's wrapper.
+ */
+const GUARD = Symbol.for('labs.blockOutsideNetwork');
+const store = globalThis as typeof globalThis & { [GUARD]?: Guard };
+const guard = (store[GUARD] ??= {
+  connect: Socket.prototype.connect,
+  reached: [],
+});
 
 /** The outside hosts tried since the last call. */
 export function takeReachedHosts(): string[] {
-  const hosts = [...new Set(reached)];
-  reached = [];
+  const hosts = [...new Set(guard.reached)];
+  guard.reached = [];
   return hosts;
 }
 
-const originalConnect = Socket.prototype.connect;
+const originalConnect = guard.connect;
 Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
   const host = outsideHostOf(args);
   if (host === null)
     return Reflect.apply(originalConnect, this, args) as Socket;
-  reached.push(host);
+  guard.reached.push(host);
   process.nextTick(() =>
     this.destroy(new Error(`Unit tests cannot reach ${host}`))
   );
