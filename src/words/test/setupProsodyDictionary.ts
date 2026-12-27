@@ -1,9 +1,7 @@
 /**
- * Vitest setup: the CMU dictionary is lazy-loaded in the browser (see
- * prosodyDictionary.ts), but Words tests evaluate modules that generate rhythms at
- * import time (wordsAppDefaults). Top-level await here runs before any test
- * module is imported, so the engine sees a populated dictionary — mirroring
- * the production bootstrap order in words/main.tsx.
+ * Vitest setup: the CMU dictionary loads behind the app in the browser (see prosodyDictionary.ts).
+ * Most Words tests are about the rhythm a lyric ends up with, so load it before any test module.
+ * `prosodyDictionary.test.ts` resets the modules to test the time before it arrives.
  *
  * Scoped to Words. Setup files run once per TEST FILE, so loading the full CMU pronouncing
  * dictionary unconditionally cost every one of the repo's ~850 test files ~129ms for data only

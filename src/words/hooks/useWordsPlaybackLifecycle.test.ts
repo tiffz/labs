@@ -9,6 +9,9 @@ import {
 import { DEFAULT_SECTIONS } from '../utils/wordsAppDefaults';
 import type { SongSection } from '../../shared/music/songSections';
 
+/** One object for every render: a new one each time would stop playback by itself. */
+const FOUR_FOUR = { numerator: 4, denominator: 4 };
+
 function keyDown(init: KeyboardEventInit & { target?: HTMLElement }) {
   const { target, ...rest } = init;
   const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...rest });
@@ -144,6 +147,7 @@ describe('useWordsPlaybackLifecycle', () => {
         playbackSelectionRange: null,
         notation: 'D---D---',
         timeSignature: { numerator: 4, denominator: 4 },
+        hasRhythm: true,
         handlePlay,
         stopPlaybackImmediately,
         setPendingPlaybackStartMode,
@@ -160,6 +164,51 @@ describe('useWordsPlaybackLifecycle', () => {
     expect(handlePlay).toHaveBeenCalledOnce();
   });
 
+  it('does not play a song that is still waiting for its rhythm', () => {
+    const handlePlay = vi.fn();
+    const setPendingPlaybackStartMode = vi.fn();
+    renderHook(() =>
+      useWordsPlaybackLifecycle({
+        isPlaying: false,
+        pendingPlaybackStartMode: 'all',
+        playbackSelectionRange: null,
+        notation: 'D---D---',
+        timeSignature: { numerator: 4, denominator: 4 },
+        hasRhythm: false,
+        handlePlay,
+        stopPlaybackImmediately: vi.fn(),
+        setPendingPlaybackStartMode,
+      })
+    );
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(handlePlay).not.toHaveBeenCalled();
+    expect(setPendingPlaybackStartMode).toHaveBeenCalledWith(null);
+  });
+
+  it('stops when the song goes back to waiting for its rhythm', () => {
+    const stopPlaybackImmediately = vi.fn();
+    const { rerender } = renderHook(
+      ({ hasRhythm }) =>
+        useWordsPlaybackLifecycle({
+          isPlaying: true,
+          pendingPlaybackStartMode: null,
+          playbackSelectionRange: null,
+          notation: 'D---D---',
+          timeSignature: FOUR_FOUR,
+          hasRhythm,
+          handlePlay: vi.fn(),
+          stopPlaybackImmediately,
+          setPendingPlaybackStartMode: vi.fn(),
+        }),
+      { initialProps: { hasRhythm: true } }
+    );
+    stopPlaybackImmediately.mockClear();
+    rerender({ hasRhythm: false });
+    expect(stopPlaybackImmediately).toHaveBeenCalled();
+  });
+
   it('stops playback when notation changes during play', () => {
     const stopPlaybackImmediately = vi.fn();
     const { rerender } = renderHook(
@@ -169,7 +218,8 @@ describe('useWordsPlaybackLifecycle', () => {
           pendingPlaybackStartMode: null,
           playbackSelectionRange: null,
           notation,
-          timeSignature: { numerator: 4, denominator: 4 },
+          timeSignature: FOUR_FOUR,
+          hasRhythm: true,
           handlePlay: vi.fn(),
           stopPlaybackImmediately,
           setPendingPlaybackStartMode: vi.fn(),

@@ -54,7 +54,6 @@ import {
   BACKING_FALLBACK_TEMPLATE,
   DEFAULT_TIME_SIGNATURE,
   DEFAULT_WORD_RESULT,
-  DRUM_SOUNDS,
 } from './utils/wordsAppDefaults';
 
 const App: React.FC = () => {
@@ -189,6 +188,8 @@ const App: React.FC = () => {
     templatePresets: songModel.templatePresets,
   });
 
+  const hasRhythm = songModel.rhythmStatus === 'ready';
+
   const playbackRange = useWordsPlaybackRangeState();
 
   const {
@@ -284,6 +285,7 @@ const App: React.FC = () => {
       sectionChorusLinkMenuId,
       activeSectionLoopId,
       isPlaying,
+      canPlay: hasRhythm,
       defaultTemplateNotation: APP_DEFAULT_GENERATION_SETTINGS.templateNotation ?? '',
       songKey,
       bpm,
@@ -304,6 +306,7 @@ const App: React.FC = () => {
 
   const playbackRailProps = useWordsPlaybackRailProps({
     isPlaying,
+    canPlay: hasRhythm,
     stopPlaybackImmediately,
     setActiveSectionLoopId,
     playAllSections,
@@ -366,6 +369,7 @@ const App: React.FC = () => {
   );
 
   const notationPanelProps = useWordsNotationPanelProps({
+    rhythmStatus: songModel.rhythmStatus,
     notationScrollRef,
     scoreActionsRef,
     isScoreActionsStuck,
@@ -414,7 +418,6 @@ const App: React.FC = () => {
     backingBeatMuted,
     masterVolume,
     masterMuted,
-    drumSounds: DRUM_SOUNDS,
   });
 
   useWordsPlaybackLifecycle({
@@ -423,6 +426,7 @@ const App: React.FC = () => {
     playbackSelectionRange,
     notation,
     timeSignature,
+    hasRhythm,
     handlePlay,
     stopPlaybackImmediately,
     setPendingPlaybackStartMode,
@@ -513,6 +517,7 @@ const App: React.FC = () => {
       sections,
       songKey,
       notation,
+      hasRhythm,
       bpm,
       timeSignature,
       metronomeEnabled,

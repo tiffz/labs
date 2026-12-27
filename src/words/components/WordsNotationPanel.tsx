@@ -3,11 +3,14 @@ import type { SongKey } from '../../shared/music/songKeyFormat';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import type { SubdivisionLevel } from '../../shared/audio/metronome/types';
 import type { ExportSourceAdapter } from '../../shared/music/exportTypes';
-import VexLyricScore from './VexLyricScore';
+import type { SongRhythmStatus } from '../hooks/useSongRhythmStatus';
+import LyricScore from './LyricScore';
 import WordsScoreActionsBar from './WordsScoreActionsBar';
 import type { NotationSectionBlock } from '../utils/wordsChordExportText';
 
 export type WordsNotationPanelProps = {
+  rhythmStatus: SongRhythmStatus;
+  onRetryRhythm: () => void;
   notationScrollRef: RefObject<HTMLElement | null>;
   scoreActionsRef: RefObject<HTMLDivElement | null>;
   isScoreActionsStuck: boolean;
@@ -40,7 +43,33 @@ export type WordsNotationPanelProps = {
   darbukaEditUrl: string;
 };
 
+/** Stands in for the score while the song's words wait for their pronunciations. */
+function WordsRhythmPending({
+  status,
+  onRetry,
+}: {
+  status: Exclude<SongRhythmStatus, 'ready'>;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="words-rhythm-pending" role="status">
+      {status === 'loading' ? (
+        <p>Loading pronunciations…</p>
+      ) : (
+        <>
+          <p>Could not load pronunciations. Check your connection and try again, or refresh the page.</p>
+          <button type="button" className="words-button" onClick={onRetry}>
+            try again
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function WordsNotationPanel({
+  rhythmStatus,
+  onRetryRhythm,
   notationScrollRef,
   scoreActionsRef,
   isScoreActionsStuck,
@@ -75,6 +104,7 @@ export default function WordsNotationPanel({
   return (
     <article className="words-rhythm-card" ref={notationScrollRef}>
       <WordsScoreActionsBar
+        hasRhythm={rhythmStatus === 'ready'}
         actionsRef={scoreActionsRef}
         isStuck={isScoreActionsStuck}
         scoreMeasureCount={scoreMeasureCount}
@@ -94,54 +124,58 @@ export default function WordsNotationPanel({
         onCloseSharedExport={onCloseSharedExport}
         exportAdapter={exportAdapter}
       />
-      <div className="words-notation-sections">
-        {notationSectionBlocks.map((block) => (
-          <section
-            key={block.id}
-            className={`words-notation-section${
-              block.isLoopActive ? ' is-active' : ''
-            }`}
-            ref={(element) => {
-              if (element) notationSectionRefs.current.set(block.id, element);
-              else notationSectionRefs.current.delete(block.id);
-            }}
-          >
-            <h3 className="words-notation-section-title">{block.title}</h3>
-            <VexLyricScore
-              rhythm={block.rhythm}
-              timeSignature={timeSignature}
-              chordKey={songKey}
-              measureNumberOffset={block.measureNumberOffset}
-              showMeasureNumbers={block.showMeasureNumbers}
-              currentNote={block.localCurrentNote}
-              currentMetronomeBeat={block.localCurrentMetronomeBeat}
-              metronomeEnabled={metronomeEnabled}
-              metronomeSubdivisionLevel={metronomeSubdivisionLevel}
-              chordLabelsByMeasure={block.localChordLabelsByMeasure}
-              chordStyleByMeasure={block.localChordStyleByMeasure}
-              activeChordMeasure={block.localActiveChordMeasure}
-              sectionMarkers={[]}
-              hitMap={block.localHitMap}
-              autoFollowPlayback={autoFollowPlayback}
-              isPlaying={isPlaying}
-              zoomLevel={scoreZoom}
-              scrollContainer={playbackScrollContainer}
-            />
-          </section>
-        ))}
-      </div>
-
-      <div className="word-rhythm-output">
-        <strong>Notation:</strong> <code>{notation || '(empty)'}</code>{' '}
-        <a
-          className="words-edit-link"
-          href={darbukaEditUrl}
-          target="_blank"
-          rel="noreferrer noopener"
-        >
-          Edit in Darbuka Trainer
-        </a>
-      </div>
+      {rhythmStatus === 'ready' ? (
+        <>
+          <div className="words-notation-sections">
+            {notationSectionBlocks.map((block) => (
+              <section
+                key={block.id}
+                className={`words-notation-section${
+                  block.isLoopActive ? ' is-active' : ''
+                }`}
+                ref={(element) => {
+                  if (element) notationSectionRefs.current.set(block.id, element);
+                  else notationSectionRefs.current.delete(block.id);
+                }}
+              >
+                <h3 className="words-notation-section-title">{block.title}</h3>
+                <LyricScore
+                  rhythm={block.rhythm}
+                  timeSignature={timeSignature}
+                  chordKey={songKey}
+                  measureNumberOffset={block.measureNumberOffset}
+                  showMeasureNumbers={block.showMeasureNumbers}
+                  currentNote={block.localCurrentNote}
+                  currentMetronomeBeat={block.localCurrentMetronomeBeat}
+                  metronomeEnabled={metronomeEnabled}
+                  metronomeSubdivisionLevel={metronomeSubdivisionLevel}
+                  chordLabelsByMeasure={block.localChordLabelsByMeasure}
+                  chordStyleByMeasure={block.localChordStyleByMeasure}
+                  activeChordMeasure={block.localActiveChordMeasure}
+                  hitMap={block.localHitMap}
+                  autoFollowPlayback={autoFollowPlayback}
+                  isPlaying={isPlaying}
+                  zoomLevel={scoreZoom}
+                  scrollContainer={playbackScrollContainer}
+                />
+              </section>
+            ))}
+          </div>
+          <div className="word-rhythm-output">
+            <strong>Notation:</strong> <code>{notation || '(empty)'}</code>{' '}
+            <a
+              className="words-edit-link"
+              href={darbukaEditUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              Edit in Darbuka Trainer
+            </a>
+          </div>
+        </>
+      ) : (
+        <WordsRhythmPending status={rhythmStatus} onRetry={onRetryRhythm} />
+      )}
     </article>
   );
 }

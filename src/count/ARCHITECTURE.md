@@ -16,6 +16,8 @@ The audio scheduling core. Runs entirely outside React using the Web Audio API *
 - **Click** — shared `click.mp3` sample, rate-shifted for subdivisions
 - **Drum** — `dum.wav`/`tak.wav`/`ka.wav` mapped to subdivision hierarchy (dum=beat, tak=off-beat, ka=sub-beat)
 
+**Loading**: `start()` waits only for sources that will sound (the count-in always needs the voice). Turning voice or drums on later fetches them then, and they join in once loaded.
+
 **Swing timing**: For `swing8` mode, the engine uses a 3-slot triplet grid where the middle slot is marked `silent`. Each slot is 1/3 of a beat (uniform timing). The silence on the middle slot produces the characteristic long-short swing feel. The BeatDisplay renders all three slots but shows the middle one as visually muted.
 
 **Key design decision**: The engine is fully decoupled from React. It communicates beat positions back to the UI via a callback (`onBeat`), which React uses to drive visual highlighting. This separation avoids React re-render jitter affecting audio timing.

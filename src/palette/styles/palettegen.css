@@ -804,11 +804,18 @@
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 42%);
 }
 
-.palettegen-bleed__stripe:focus-visible {
+.palettegen-bleed__stripe:has(:focus-visible) {
   filter: saturate(1.04) brightness(1.015);
-  outline: 2px solid rgb(255 255 255 / 70%);
-  outline-offset: -3px;
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 42%);
+}
+
+.palettegen-bleed__copy-anywhere {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
 }
 
 .palettegen-bleed__stripe-actions {
@@ -820,13 +827,16 @@
 }
 
 .palettegen-bleed__stripe:hover .palettegen-bleed__stripe-actions,
-.palettegen-bleed__stripe:focus-visible .palettegen-bleed__stripe-actions,
-.palettegen-bleed__hex--visible {
+.palettegen-bleed__stripe:has(:focus-visible)
+  .palettegen-bleed__stripe-actions {
   opacity: 1;
   transform: translateY(0);
 }
 
 .palettegen-bleed__hex {
+  /* Above the copy button that fills the stripe, but a click still reaches that button. */
+  position: relative;
+  pointer-events: none;
   margin-top: 0.3rem;
   font-family: ui-monospace, 'SF Mono', monospace;
   font-size: clamp(0.8125rem, 1.5vw, 1.05rem);

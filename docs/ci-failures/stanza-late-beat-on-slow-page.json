@@ -1,17 +1,21 @@
 {
-  "title": "Beat 1 of a Stanza loop came over 200 ms late on a slow page",
+  "title": "Beat 1 of a Stanza start or loop came late, or not at all, on a slow page",
   "kind": "product",
   "class": "main-thread-jank",
   "workflows": ["CI/CD", "e2e prod build (advisory)"],
-  "runs": [50404468674, 50422382579],
+  "runs": [50404468674, 50422382579, 52044244598, 52050484330, 52052489559],
   "rate": {
-    "red": 2,
-    "of": 68
+    "red": 5,
+    "of": 152
   },
   "match": [
     {
       "test": "stanza-metronome-drums-grid.spec.ts",
       "error": "dum\\.wav at [2-9]\\d\\d ms from the music"
+    },
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "dum\\.wav at  ms from the music"
     }
   ],
   "whys": {
@@ -29,18 +33,24 @@
         "source": "PR 383, measured on a throttled Mac; not reproduced on CI"
       },
       {
+        "because": "PR 383 deferred those renders for local files only. Each YouTube report still rendered the page at once, for 0.4 to 0.9 s at 6x CPU, and it reports at every start and wrap.",
+        "level": "code",
+        "basis": "measured",
+        "source": "probe on a throttled Mac, 4x CPU: 303 and 322 ms late, as in runs 52044244598 and 52050484330; 6x CPU: beat 1 lost"
+      },
+      {
         "because": "No test or budget counts how much a playing song renders, so the cost grew unseen until a slow CI machine turned it into sound.",
         "level": "system",
         "basis": "inferred"
       }
     ]
   },
-  "siblings": "The YouTube playhead in Stanza still renders at full rate (PR 383 says so). Drums and Encore playback were not checked.",
+  "siblings": "The first fix named the YouTube playhead as not covered, and nobody followed it up; it came back there. Drums and Encore playback were not checked.",
   "wrongIf": "A late beat shows up in a run whose trace has no long render across the loop jump.",
   "fix": {
-    "prs": [383],
+    "prs": [383, 405],
     "scope": "case",
-    "change": "The highlight renders only its own panel, and playhead updates yield to frames.",
-    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
+    "change": "The highlight renders only its own panel, and playhead updates yield to frames. PR 405 does the same for YouTube's playing reports.",
+    "guard": "src/stanza/utils/showStanzaYoutubePlayback.test.tsx"
   }
 }

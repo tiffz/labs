@@ -12,7 +12,10 @@ export class VoicePackLoader {
 
   async load(ctx: AudioContext): Promise<void> {
     if (this.loadPromise) return this.loadPromise;
-    this.loadPromise = this.doLoad(ctx);
+    this.loadPromise = this.doLoad(ctx).catch((err: unknown) => {
+      this.loadPromise = null; // let the next load try again
+      throw err;
+    });
     return this.loadPromise;
   }
 

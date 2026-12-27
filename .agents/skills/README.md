@@ -17,11 +17,13 @@ This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/ski
 | [`labs-mobile-ux`](labs-mobile-ux/SKILL.md)                             | App looks wrong on a phone or tablet; width ladder, contact sheets, smell list                    |
 | [`labs-babysit-pr`](labs-babysit-pr/SKILL.md)                           | Keep a PR merge-ready (comments, CI, conflicts); merge when user asks                             |
 | [`labs-ci-failure`](labs-ci-failure/SKILL.md)                           | Find out why a CI run failed, record the cause, and fix what let it happen                        |
+| [`labs-nightly-quality`](labs-nightly-quality/SKILL.md)                 | The unattended nightly run: fix the worst measured problem, merge on proof, undo if worse         |
 | [`labs-local-review`](labs-local-review/SKILL.md)                       | Pre-merge "second opinion" — 3 read-only reviewer subagents, verify, gate                         |
 | [`labs-pm-review`](labs-pm-review/SKILL.md)                             | Proposal gate — senior PM judges audience, scope, portfolio fit (go/refine/no-go)                 |
 | [`labs-architecture-review`](labs-architecture-review/SKILL.md)         | Design gate — senior architect reviews a major technical design before build                      |
 | [`labs-ux-review`](labs-ux-review/SKILL.md)                             | Pre-merge gate — senior UX designer audits the rendered UI of a major UX change                   |
 | [`labs-qa-review`](labs-qa-review/SKILL.md)                             | Pre-merge gate — QA tester stress-tests a major feature; bugs become regression tests             |
+| [`labs-weekly-scout`](labs-weekly-scout/SKILL.md)                       | Unattended weekly run: test one app, prove bugs, at most one PR and one proposal                  |
 | [`labs-agentic-review`](labs-agentic-review/SKILL.md)                   | Audit agent guidance (subagents/skills/rules) for agentic best practices                          |
 | [`labs-architecture-audit`](labs-architecture-audit/SKILL.md)           | Proactively hunt fragile subsystems that breed bug clusters; escalate on clustering               |
 | [`labs-split-to-prs`](labs-split-to-prs/SKILL.md)                       | Split branch/work into small reviewable PRs                                                       |

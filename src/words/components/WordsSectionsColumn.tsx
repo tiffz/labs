@@ -22,6 +22,7 @@ export type WordsSectionsColumnProps = {
   sectionChorusLinkMenuId: string | null;
   activeSectionLoopId: string | null;
   isPlaying: boolean;
+  canPlay: boolean;
   defaultTemplateNotation: string;
   songKey: SongKey;
   bpm: number;
@@ -74,6 +75,7 @@ export default function WordsSectionsColumn({
   sectionChorusLinkMenuId,
   activeSectionLoopId,
   isPlaying,
+  canPlay,
   defaultTemplateNotation,
   songKey,
   bpm,
@@ -134,6 +136,7 @@ export default function WordsSectionsColumn({
               sectionDisplayName={sectionDisplayName}
               isSettingsOpen={openSectionSettingsId === section.id}
               settingsPosition={sectionSettingsPosition}
+              canPlay={canPlay}
               isLoopActive={isPlaying && activeSectionLoopId === section.id}
               isRandomizeMenuOpen={sectionRandomizeMenuId === section.id}
               isChorusLinkMenuOpen={sectionChorusLinkMenuId === section.id}

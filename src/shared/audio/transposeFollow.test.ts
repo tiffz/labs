@@ -97,4 +97,60 @@ describe('TransposeFollow', () => {
     state.rate = 0;
     expect(run(0.1).every((e) => e === null)).toBe(true);
   });
+
+  // Loading the stretch code on a first Play stops the audio clock for a moment while the element
+  // runs on. Measured with a 4x CPU throttle: starts 11-42 ms off.
+  describe('a start while the audio clock stops and steps', () => {
+    const start = (
+      steps: Array<[ctxMs: number, elementMs: number, sounding?: boolean]>
+    ) => {
+      const follow = new TransposeFollow();
+      let ctxTime = 5;
+      let elementTime = 0;
+      return steps.map(([ctxMs, elementMs, sounding = false]) => {
+        ctxTime += ctxMs / 1000;
+        elementTime += elementMs / 1000;
+        const anchor = follow.observe({
+          ctxTime,
+          elementTime,
+          elementRate: 1,
+          sounding,
+        });
+        return (
+          anchor &&
+          (Math.round((stretchInputAt(anchor, ctxTime) - elementTime) * 1000) ||
+            0)
+        );
+      });
+    };
+    const STEADY: [number, number] = [20, 20];
+    const proven = Array.from({ length: 5 }, () => STEADY);
+
+    it('does not start from a reading taken while the audio clock stands still', () => {
+      const frozen: Array<[number, number]> = [
+        [0, 0],
+        [20, 20],
+        [20, 20],
+        [0, 30],
+        [0, 30],
+        [0, 15],
+      ];
+      const errors = start([...frozen, [3, 30], STEADY, STEADY]);
+      expect(errors.slice(3, 7)).toEqual([null, null, null, null]);
+      expect(errors.slice(-2)).toEqual([0, 0]);
+    });
+
+    it('takes its place again after a step, while nothing sounds', () => {
+      const errors = start([...proven, [20, 42], STEADY, [20, 20, true]]);
+      expect(errors.slice(-2)).toEqual([0, 0]);
+    });
+
+    it('starts anyway on a clock that only moves in coarse steps', () => {
+      const coarse = Array.from({ length: 24 }, (_, i): [number, number] => [
+        20,
+        i % 2 ? 40 : 0,
+      ]);
+      expect(start(coarse).some((e) => e !== null)).toBe(true);
+    });
+  });
 });

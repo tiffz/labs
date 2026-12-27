@@ -23,12 +23,12 @@ Get the PR to a **merge-ready** state: green CI, conflicts resolved, actionable 
 
 ## Merge bar (solo)
 
-| Block merge                     | OK to merge                                     |
-| ------------------------------- | ----------------------------------------------- |
-| CI failed                       | CI green on latest commit                       |
-| Presubmit not run on HEAD       | Presubmit clean locally                         |
-| Unreviewed visual baseline diff | CodeRabbit rate limit / no human review         |
-|                                 | Valid bot syntax/logic fix applied or dismissed |
+| Block merge                              | OK to merge                                     |
+| ---------------------------------------- | ----------------------------------------------- |
+| CI failed                                | CI green on latest commit                       |
+| Presubmit not run on HEAD                | Presubmit clean locally                         |
+| Unreviewed visual or audio baseline diff | CodeRabbit rate limit / no human review         |
+|                                          | Valid bot syntax/logic fix applied or dismissed |
 
 ## Boundaries
 

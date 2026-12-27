@@ -54,7 +54,7 @@ export function PalettegenThumbnailStrip({
       <div
         ref={scrollerRef}
         className="palettegen-thumbs__scroller"
-        role="list"
+        role="group"
         aria-label="Palette variations. Use arrow keys or buttons to browse."
       >
         {entries.map((entry, entryIndex) => {

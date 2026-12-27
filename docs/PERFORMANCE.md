@@ -132,7 +132,7 @@ pass forever while measuring nothing.
 
 ## First-paint load (bundle)
 
-Eager JS is measured by [`scripts/bundle-size-report.mjs`](../scripts/bundle-size-report.mjs) (entry + `modulepreload`s, gzip). Gate: [`PERFORMANCE_BUDGETS.md`](PERFORMANCE_BUDGETS.md).
+[`scripts/bundle-size-report.mjs`](../scripts/bundle-size-report.mjs) adds up the scripts and styles a page needs before it can draw (gzip). Gate: [`PERFORMANCE_BUDGETS.md`](PERFORMANCE_BUDGETS.md).
 
 **Do not put `three` / `@react-three` in a global `manualChunks` bucket.** A shared `three` chunk previously co-located React core, so every micro-app modulepreloaded ~1 MB of Three.js. Keep React core in `vendor`; let muscle/forms pull three via their own (preferably lazy) imports. See `DEVELOPMENT.md` § Bundle Splitting.
 
@@ -145,6 +145,10 @@ Eager JS is measured by [`scripts/bundle-size-report.mjs`](../scripts/bundle-siz
 | Session-only screens (e.g. Scales `SessionScreen`)                                                | Navigate to session                                                                                                  |
 | Non-default midi modes                                                                            | Mode switch                                                                                                          |
 | **Encore** non-library tabs / song / originals / TipTap / pdf-lib / VexFlow (`DrumAccompaniment`) | First visit to that route or enable drums — keep `#/library` eager; idle only `import()`-warms chunks (do not mount) |
+
+**A lazy `import()` does nothing if anything else imports the file normally.** Zines loaded its PDF library first for eight months because a `utils/index.ts` listed the lazy file too. Leave lazy files out of such lists, and check the built `index.html`, not the source.
+
+**Fonts are never put inside the CSS** (`assetsInlineLimit` in `vite.config.ts`). Vite's default put the smallest font files in the styles that every page waits for. Those hold ancient Greek, extended Cyrillic and Vietnamese, which the browser otherwise fetches only when a page shows them.
 
 After a load win, re-baseline with `npm run report:bundle-size -- --update-baseline` in the same PR.
 

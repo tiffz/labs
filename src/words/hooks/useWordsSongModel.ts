@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { parseRhythm } from '../../shared/rhythm/rhythmParser';
 import type { PlaybackSettings, TimeSignature } from '../../shared/rhythm/types';
 import {
@@ -19,7 +19,9 @@ import {
   buildSectionProgressions,
   buildSectionRenderPlans,
   buildSectionTickRanges,
+  type SectionRenderPlan,
 } from '../utils/wordsSectionPlans';
+import { useSongRhythmStatus } from './useSongRhythmStatus';
 import {
   buildAsciiChordChartExportText,
   buildLyricsExportText,
@@ -36,6 +38,8 @@ import {
   estimateSongDuration,
   mergeSectionRenderResults,
 } from '../utils/wordsSongDerived';
+
+const NO_PLANS: SectionRenderPlan[] = [];
 
 export function useWordsSongModel(params: {
   sections: SongSection[];
@@ -112,16 +116,21 @@ export function useWordsSongModel(params: {
     () => '_'.repeat(sixteenthsPerMeasure),
     [sixteenthsPerMeasure]
   );
+  const rhythmStatus = useSongRhythmStatus(effectiveSections);
+  const hasRhythm = rhythmStatus === 'ready';
   const sectionRenderPlans = useMemo(
     () =>
-      buildSectionRenderPlans(
-        effectiveSections,
-        sectionProgressions,
-        generationSettings,
-        timeSignature,
-        fullMeasureRestNotation
-      ),
+      hasRhythm
+        ? buildSectionRenderPlans(
+            effectiveSections,
+            sectionProgressions,
+            generationSettings,
+            timeSignature,
+            fullMeasureRestNotation
+          )
+        : NO_PLANS,
     [
+      hasRhythm,
       effectiveSections,
       generationSettings,
       sectionProgressions,
@@ -265,13 +274,16 @@ export function useWordsSongModel(params: {
     [parsedRhythm.measures, bpm]
   );
 
-  useEffect(() => {
+  // Before paint, or the new score shows for a frame with the last song's syllables.
+  useLayoutEffect(() => {
+    if (!hasRhythm) return;
     const mergedResult = mergeSectionRenderResults(sectionRenderPlans, sixteenthsPerMeasure);
     setGenerated(mergedResult);
     setNotation(mergedResult.notation);
-  }, [sectionRenderPlans, sixteenthsPerMeasure, setNotation]);
+  }, [hasRhythm, sectionRenderPlans, sixteenthsPerMeasure, setNotation]);
 
   return {
+    rhythmStatus,
     generated,
     parsedRhythm,
     templatePresets,

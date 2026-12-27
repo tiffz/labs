@@ -11,8 +11,11 @@ import type { DerivedSegment } from '../utils/segments';
 
 export interface StanzaSectionHoverCardProps {
   segment: DerivedSegment;
-  /** `x` = horizontal center of the card in viewport px; `segmentTop` = top edge of the hovered section (card sits above it). */
-  position: { x: number; segmentTop: number };
+  /**
+   * Viewport px. `x` is the card's center. The card sits above the transport toolbar, so it never
+   * covers Play, or below the track when there is no room up there.
+   */
+  position: { x: number; toolbarTop: number; trackBottom: number };
   draftLabel: string;
   onDraftLabelChange: (v: string) => void;
   onRenameCommit: () => void;
@@ -35,6 +38,9 @@ export interface StanzaSectionHoverCardProps {
   /** Toggle "skip during playback" for this section. */
   onSkippedChange?: (next: boolean) => void;
 }
+
+/** The tallest card (every button shown) plus its gaps. */
+const CARD_ROOM_PX = 240;
 
 function formatDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00';
@@ -67,7 +73,8 @@ export default function StanzaSectionHoverCard({
   const cardW = 200;
   const half = cardW / 2;
   const leftPx = Math.min(Math.max(position.x - half, 8), window.innerWidth - cardW - 8);
-  const topPx = Math.max(8, position.segmentTop - 8);
+  const fitsAbove = position.toolbarTop >= CARD_ROOM_PX;
+  const topPx = fitsAbove ? position.toolbarTop - 8 : position.trackBottom + 8;
 
   const card = (
     <Box
@@ -77,7 +84,7 @@ export default function StanzaSectionHoverCard({
         position: 'fixed',
         left: `${leftPx}px`,
         top: `${topPx}px`,
-        transform: 'translateY(-100%)',
+        transform: fitsAbove ? 'translateY(-100%)' : undefined,
         zIndex: 1400,
         width: cardW,
         p: 1,

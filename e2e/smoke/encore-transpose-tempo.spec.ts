@@ -41,7 +41,7 @@ test('Encore: a transposed, slowed take keeps its tempo', async ({ page }) => {
   }
   await page.getByRole('button', { name: /Open menu to change speed/ }).click();
   await page
-    .getByRole('list', { name: 'Common playback speed presets' })
+    .getByRole('group', { name: 'Common playback speed presets' })
     .getByRole('button', { name: '0.75×', exact: true })
     .click();
 

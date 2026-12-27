@@ -9,7 +9,11 @@
  */
 import { execSync } from 'node:child_process';
 import { CAUSES_DIR, explainRun, loadKnownCauses } from './lib/ciCauses.mjs';
-import { groupRepeatFailures, readFailedSpecs } from './lib/ciFailureSpecs.mjs';
+import {
+  groupRepeatFailures,
+  readFailedSpecs,
+  readJobLog,
+} from './lib/ciFailureSpecs.mjs';
 
 const runId = process.argv[2];
 if (!runId) {
@@ -60,13 +64,10 @@ const BUCKETS = [
  * 90%") sat open sending people to flake triage while all five failures were one peer conflict —
  * @react-three/fiber capping React below 19.3 — visible only in the log.
  */
-function describeInstallFailure(jobId) {
+async function describeInstallFailure(jobId) {
   let log = '';
   try {
-    log = execSync(`gh api repos/{owner}/{repo}/actions/jobs/${jobId}/logs`, {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    });
+    log = await readJobLog(jobId);
   } catch {
     return null;
   }
@@ -137,7 +138,7 @@ if (
   console.log(
     `All ${failedJobs.length} failed job(s) died during dependency install, before any test ran.\n`
   );
-  const detail = describeInstallFailure(installJobId);
+  const detail = await describeInstallFailure(installJobId);
   console.log(
     detail ??
       'Could not read the install log; open the job and look for `npm error`.'
