@@ -7,7 +7,7 @@
   },
   "/chords/": {
     "a11y": {
-      "color-contrast": 2
+      "color-contrast": 1
     },
     "smallText": 4
   },
@@ -15,9 +15,6 @@
     "smallText": 2
   },
   "/count/": {
-    "a11y": {
-      "color-contrast": 1
-    },
     "smallText": 32
   },
   "/drums/": {
@@ -49,7 +46,7 @@
   },
   "/scales/": {
     "a11y": {
-      "color-contrast": 6
+      "color-contrast": 2
     },
     "smallText": 1
   },
@@ -72,15 +69,9 @@
     "smallText": 2
   },
   "/zinebox/": {
-    "a11y": {
-      "color-contrast": 1
-    },
     "smallText": 4
   },
   "/lyrefly/": {
-    "a11y": {
-      "color-contrast": 1
-    },
     "smallText": 2
   },
   "/palette/": {
@@ -99,14 +90,11 @@
     "smallText": 4
   },
   "/lyrefly/?e2eSeed=1#/project/e2e00000-0000-4000-8000-00000e2e0001/profile": {
-    "a11y": {
-      "color-contrast": 1
-    },
     "smallText": 11
   },
   "/lyrefly/?e2eSeed=1#/project/e2e00000-0000-4000-8000-00000e2e0001/art": {
     "a11y": {
-      "color-contrast": 5
+      "color-contrast": 2
     },
     "smallText": 19
   },
@@ -114,9 +102,6 @@
     "smallText": 17
   },
   "/zinebox/?e2eSeed=1": {
-    "a11y": {
-      "color-contrast": 2
-    },
     "smallText": 18
   },
   "/palette/?colors=ff0000,00ff00,0000ff": {
@@ -143,9 +128,6 @@
     "smallText": 14
   },
   "/zines/": {
-    "a11y": {
-      "color-contrast": 27
-    },
     "smallText": 1
   },
   "/drums/universal_tom/": {

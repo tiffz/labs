@@ -42,6 +42,7 @@ function ref<T>(value: T) {
 function buildRefs(el: HTMLMediaElement, playUnified: () => void): UseStanzaTransportLoopRefs {
   return {
     playingRef: ref(true),
+    pauseAskedRef: ref(false),
     timeRef: ref(CONTAINER_DURATION),
     durationRef: ref(CONTAINER_DURATION),
     knownHorizonSecRef: ref(DECODED_HORIZON),

@@ -168,46 +168,15 @@ fi
 
 echo "== check:agent-docs: skills-ref validate =="
 
-# Run the per-skill validations in PARALLEL.
-#
-# `skills-ref validate` only accepts one directory per invocation, and each `npx --yes` re-resolves
-# the package (~2.4s). Serially across 27 skills that was ~65s — making `check:agent-docs` the
-# slowest static check in presubmit, ahead of lint, knip and typecheck combined, to validate
-# markdown. The work is embarrassingly parallel and each run is independent.
-if command -v npx >/dev/null 2>&1; then
-  # Warm the npx cache with ONE serial invocation before fanning out.
-  #
-  # `npx --yes` installs into a shared cache dir (~/.npm/_npx/<hash>). Firing 27 of them at once on
-  # a COLD cache makes them race to populate the same directory, and npm dies with
-  # `ENOTEMPTY: directory not empty, rmdir .../node_modules/argparse/lib`. The parallel speedup is
-  # real, but the cold-start race is invisible on a developer machine with a warm cache and hits
-  # immediately on a fresh CI runner — which is exactly how it shipped.
-  npx --yes skills-ref --help >/dev/null 2>&1 || true
-
-  skills_tmp=$(mktemp -d)
+# Fetch the tool once and run it directly. `npx` spent 2.4 s a skill finding it again, so all 30 ran
+# at once to hide that, which swamped a busy Mac. Direct, a skill takes 0.1 s.
+skills_ref=$(npm exec --yes --package=skills-ref@0.1.5 -- sh -c 'command -v skills-ref' 2>/dev/null || true)
+if [ -x "$skills_ref" ]; then
   for skill_dir in .agents/skills/labs-*/; do
-    skill_name=$(basename "$skill_dir")
-    (
-      if npx --yes skills-ref validate "$skill_dir" >"${skills_tmp}/${skill_name}.log" 2>&1; then
-        :
-      else
-        echo "${skill_name}" >>"${skills_tmp}/failures"
-      fi
-    ) &
+    "$skills_ref" validate "$skill_dir" || fail "skills-ref validate failed for $(basename "$skill_dir")"
   done
-  wait
-  # Emit captured output in a stable order so the log reads the same as the serial version did.
-  for log in "${skills_tmp}"/*.log; do
-    [ -e "$log" ] && cat "$log"
-  done
-  if [ -f "${skills_tmp}/failures" ]; then
-    while read -r skill_name; do
-      fail "skills-ref validate failed for ${skill_name}"
-    done <"${skills_tmp}/failures"
-  fi
-  rm -rf "${skills_tmp}"
 else
-  fail "npx not available for skills-ref validate"
+  fail "could not fetch skills-ref with npm"
 fi
 
 if [ "$failures" -gt 0 ]; then

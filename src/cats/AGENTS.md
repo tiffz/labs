@@ -6,7 +6,7 @@ Nested **`AGENTS.md`** for Cat Clicker. Root policy: [`../../AGENTS.md`](../../A
 
 1. [`README.md`](README.md) — game loop, mechanics.
 2. [`DEVELOPMENT.md`](DEVELOPMENT.md) — ECS / simulation ADRs.
-3. **Furniture rendering:** [`components/rendering/UNIFIED_RENDERING_GUIDE.md`](components/rendering/UNIFIED_RENDERING_GUIDE.md) — invariants only (read when placing furniture).
+3. **Furniture and rooms:** [`furniture/README.md`](furniture/README.md) (read before touching furniture, colours or placement).
 4. **Copy:** [`docs/USER_COPY_STYLE.md`](../../docs/USER_COPY_STYLE.md) (playful OK; still no em-dash essay voice).
 
 ## Pitfalls

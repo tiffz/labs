@@ -198,6 +198,26 @@ describe('media-timeline drum timing', () => {
       expect(ctx.sounding()).toEqual([0.43, 0.56]);
     });
 
+    it('plays beat 1 when the player reports, without waiting for a frame', async () => {
+      const { scheduler, clock, frame } = await startPlaying({ cued: true });
+      frame(0.02, 0);
+      ctx.currentTime = 0.3;
+      clock.media = 0.19;
+      scheduler.tickNow();
+      expect(ctx.sounding()).toEqual([0.3, 0.61]);
+      // The frame that follows adds nothing.
+      frame(0.46, 0.35);
+      expect(ctx.sounding()).toEqual([0.3, 0.61]);
+    });
+
+    it('a report after playback stops sounds nothing', async () => {
+      const { scheduler, clock } = await startPlaying({ cued: true });
+      scheduler.uncue();
+      clock.media = 0.19;
+      scheduler.tickNow();
+      expect(ctx.sounding()).toEqual([]);
+    });
+
     it('stops when playback stops before the host renders', async () => {
       const { scheduler, frame } = await startPlaying({ cued: true });
       frame(0.06, 0.013);

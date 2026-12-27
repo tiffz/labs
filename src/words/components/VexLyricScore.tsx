@@ -5,9 +5,10 @@ import { drawDrumSymbol } from '../../shared/notation/drumSymbols';
 import type { SyllableHit } from '../utils/prosodyEngine';
 import { scrollPlaybackTarget } from '../../shared/utils/playbackAutoScroll';
 import {
-  syncPlaybackHighlightState,
-  type PlaybackBeatPointer,
-  type PlaybackNotePointer,
+  NOTHING_LIT,
+  syncPlaybackHighlight,
+  type PlaybackPosition,
+  type ScoreMarks,
 } from '../utils/playbackHighlight';
 import {
   getSixteenthsPerMeasure,
@@ -183,6 +184,19 @@ function getChordToneKeys(chordLabel: string): { treble: string[]; bass: string[
   };
 }
 
+// Defaults must be the same object every render: a new one redraws the whole score.
+const NO_CHORDS = new Map<number, string>();
+const NO_SECTION_MARKERS: NonNullable<VexLyricScoreProps['sectionMarkers']> = [];
+
+const noMarks = (): ScoreMarks => ({
+  notes: new Map(),
+  symbols: new Map(),
+  syllables: new Map(),
+  metronomeDots: new Map(),
+  chordLabels: new Map(),
+  chordSystemNotes: new Map(),
+});
+
 const VexLyricScore: React.FC<VexLyricScoreProps> = ({
   rhythm,
   timeSignature,
@@ -193,11 +207,11 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
   currentMetronomeBeat,
   metronomeEnabled = false,
   metronomeSubdivisionLevel = 1,
-  chordLabelsByMeasure = new Map(),
-  chordStyleByMeasure = new Map(),
+  chordLabelsByMeasure = NO_CHORDS,
+  chordStyleByMeasure = NO_CHORDS,
   activeChordMeasure = null,
   renderChordSystem = false,
-  sectionMarkers = [],
+  sectionMarkers = NO_SECTION_MARKERS,
   hitMap,
   autoFollowPlayback = true,
   isPlaying = false,
@@ -207,55 +221,43 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   // Hold the first draw until the Bravura music font is usable (see useVexFlowMusicFontReady).
   const musicFontReady = useVexFlowMusicFontReady();
-  useLyricScoreSpace(containerRef, rhythm, hitMap, zoomLevel);
-  const noteElementsRef = useRef<Map<string, SVGElement>>(new Map());
+  const width = useLyricScoreSpace(containerRef, rhythm, hitMap, zoomLevel);
+  const marksRef = useRef<ScoreMarks>(noMarks());
+  const litRef = useRef(NOTHING_LIT);
+  const positionRef = useRef<PlaybackPosition>({
+    currentNote: null,
+    currentMetronomeBeat: null,
+    activeChordMeasure: null,
+  });
   const noteLineIndexRef = useRef<Map<string, number>>(new Map());
-  const symbolElementsRef = useRef<Map<string, SVGGElement>>(new Map());
-  const syllableElementsRef = useRef<Map<string, SVGTextElement>>(new Map());
-  const metronomeDotElementsRef = useRef<Map<string, SVGCircleElement>>(new Map());
-  const chordLabelElementsRef = useRef<Map<number, SVGTextElement>>(new Map());
-  const chordSystemNoteElementsRef = useRef<
-    Map<string, { element: SVGElement; measureIndex: number; start: number; end: number }>
-  >(new Map());
-  const activeChordMeasureRef = useRef<number | null>(null);
   const lineAnchorRef = useRef<Map<number, SVGElement>>(new Map());
-  const activeKeyRef = useRef<string | null>(null);
   const maxScrolledLineRef = useRef<number>(-1);
-  const currentNoteRef = useRef<PlaybackNotePointer>(currentNote ?? null);
-  const currentMetronomeBeatRef = useRef<PlaybackBeatPointer>(currentMetronomeBeat ?? null);
   const autoScrollStateRef = useRef<{ lastMarker: number | string | null; lastScrollAtMs: number; lastTargetTop: number | null }>({
     lastMarker: null,
     lastScrollAtMs: 0,
     lastTargetTop: null,
   });
 
-  const syncPlaybackHighlight = useCallback((
-    nextNote: PlaybackNotePointer,
-    nextMetronomeBeat: PlaybackBeatPointer
-  ) => {
-    syncPlaybackHighlightState({
-      noteElements: noteElementsRef.current,
-      symbolElements: symbolElementsRef.current,
-      syllableElements: syllableElementsRef.current,
-      chordSystemNoteElements: chordSystemNoteElementsRef.current,
-      activeKeyRef,
-      currentNote: nextNote,
-      currentMetronomeBeat: nextMetronomeBeat,
-      rhythm,
-    });
+  const lightPosition = useCallback(() => {
+    litRef.current = syncPlaybackHighlight(litRef.current, marksRef.current, positionRef.current, rhythm);
   }, [rhythm]);
 
+  // Runs before the drawing effect, so a redraw lights the newest position.
   useEffect(() => {
-    if (!containerRef.current) return;
+    positionRef.current = {
+      currentNote: currentNote ?? null,
+      currentMetronomeBeat: currentMetronomeBeat ?? null,
+      activeChordMeasure,
+    };
+  }, [currentNote, currentMetronomeBeat, activeChordMeasure]);
+
+  useEffect(() => {
+    if (!containerRef.current || width === null) return;
     if (!musicFontReady) return;
     containerRef.current.innerHTML = '';
-    noteElementsRef.current = new Map();
+    const marks = noMarks();
+    marksRef.current = marks;
     noteLineIndexRef.current = new Map();
-    symbolElementsRef.current = new Map();
-    syllableElementsRef.current = new Map();
-    metronomeDotElementsRef.current = new Map();
-    chordLabelElementsRef.current = new Map();
-    chordSystemNoteElementsRef.current = new Map();
     lineAnchorRef.current = new Map();
     if (rhythm.measures.length === 0) return;
 
@@ -269,7 +271,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
     const { measureWidths, lines, totalWidth, totalHeight, zoom, pixelHeight } = layoutLyricScore({
       rhythm,
       hitMap,
-      containerPixelWidth: containerRef.current.clientWidth,
+      containerPixelWidth: width,
       zoomLevel,
       lineGap,
       sectionStartMeasures: new Set(sectionStartLabels.keys()),
@@ -362,7 +364,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
           chordText.style.stroke = 'none';
           chordText.textContent = chordLabel;
           svg.appendChild(chordText);
-          chordLabelElementsRef.current.set(measureIndex, chordText);
+          marks.chordLabels.set(measureIndex, chordText);
         }
         const lineStart = line.indexOf(measureIndex) === 0;
         const chordTrebleStave = renderChordSystem
@@ -469,7 +471,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
           const key = `${measureIndex}-${noteIndex}`;
           const noteElement = vexNote.getSVGElement();
           if (noteElement) {
-            noteElementsRef.current.set(key, noteElement);
+            marks.notes.set(key, noteElement);
             noteLineIndexRef.current.set(key, lineIndex);
           }
           if (note.sound === 'rest') return;
@@ -481,7 +483,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
           if (!hit?.continuationOfPrevious) {
             const symbolElement = drawDrumSymbol(svg, noteX, noteY, note.sound, '#1f2937', 0.9, -40);
             if (symbolElement) {
-              symbolElementsRef.current.set(key, symbolElement);
+              marks.symbols.set(key, symbolElement);
             }
           }
 
@@ -506,7 +508,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
             info.textContent = `word: ${hit.word} | syllable: ${hit.syllable} | source: ${hit.source} | stress: ${hit.stress}`;
             syllable.appendChild(info);
             svg.appendChild(syllable);
-            syllableElementsRef.current.set(key, syllable);
+            marks.syllables.set(key, syllable);
           }
         });
 
@@ -665,7 +667,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
                 const range = ranges[idx];
                 if (!range) return;
                 const noteKey = `${measureIndex}-${chordNoteIndex}`;
-                chordSystemNoteElementsRef.current.set(noteKey, {
+                marks.chordSystemNotes.set(noteKey, {
                   element: el,
                   measureIndex: range.measureIndex,
                   start: range.start,
@@ -725,21 +727,19 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
             dot.setAttribute('cx', String(x));
             dot.setAttribute('cy', String(dotY));
             dot.setAttribute('data-tier', tier);
-            dot.setAttribute('data-subdivision', subdivision ?? '');
-            dot.setAttribute('data-render-radius', String(radiusPx));
             dot.setAttribute('r', String(radiusPx));
             dot.setAttribute('fill', metronomeDotIdleFill(tier, '#b0bac9', '#8a97ab'));
             dot.setAttribute('stroke', 'none');
             dot.setAttribute('stroke-width', '0');
             svg.appendChild(dot);
-            metronomeDotElementsRef.current.set(`${measureIndex}-${beatPosition}`, dot);
+            marks.metronomeDots.set(`${measureIndex}-${beatPosition}`, dot);
           });
         }
 
         x += measureWidth;
       });
     });
-    syncPlaybackHighlight(currentNoteRef.current, currentMetronomeBeatRef.current);
+    lightPosition();
   }, [
     rhythm,
     timeSignature,
@@ -753,76 +753,21 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
     showMeasureNumbers,
     renderChordSystem,
     sectionMarkers,
-    syncPlaybackHighlight,
+    lightPosition,
     zoomLevel,
+    width,
     musicFontReady,
   ]);
 
   useEffect(() => {
-    currentNoteRef.current = currentNote ?? null;
-    currentMetronomeBeatRef.current = currentMetronomeBeat ?? null;
-    syncPlaybackHighlight(currentNoteRef.current, currentMetronomeBeatRef.current);
-  }, [currentNote, currentMetronomeBeat, syncPlaybackHighlight]);
-
-  useEffect(() => {
-    if (!metronomeEnabled || metronomeDotElementsRef.current.size === 0) return;
-
-    metronomeDotElementsRef.current.forEach((dot) => {
-      const tier = dot.getAttribute('data-tier') ?? 'beat';
-      const subdivision = dot.getAttribute('data-subdivision') || undefined;
-      const renderRadius = dot.getAttribute('data-render-radius');
-      dot.setAttribute('fill', metronomeDotIdleFill(tier as 'downbeat' | 'beat' | 'subdivision', '#b0bac9', '#8a97ab'));
-      dot.setAttribute('stroke', 'none');
-      dot.setAttribute('stroke-width', '0');
-      dot.setAttribute(
-        'r',
-        renderRadius ??
-          String(
-            metronomeDotRadiusPx(
-              tier as 'downbeat' | 'beat' | 'subdivision',
-              subdivision as 'eighth' | 'sixteenth' | undefined,
-            ),
-          ),
-      );
-    });
-    if (!currentMetronomeBeat) return;
-
-    const key = `${currentMetronomeBeat.measureIndex}-${currentMetronomeBeat.positionInSixteenths}`;
-    const dot = metronomeDotElementsRef.current.get(key);
-    if (!dot) return;
-    dot.setAttribute('fill', '#ef4444');
-    dot.setAttribute('stroke', '#dc2626');
-    dot.setAttribute('stroke-width', '1');
-  }, [currentMetronomeBeat, metronomeEnabled, rhythm, timeSignature, metronomeSubdivisionLevel]);
-
-  useEffect(() => {
-    const prev = activeChordMeasureRef.current;
-    if (prev !== null) {
-      const prevLabel = chordLabelElementsRef.current.get(prev);
-      if (prevLabel) {
-        prevLabel.setAttribute('fill', '#111827');
-        prevLabel.setAttribute('font-weight', '800');
-        prevLabel.setAttribute('stroke', 'none');
-        prevLabel.style.stroke = 'none';
-      }
-    }
-    if (activeChordMeasure !== null) {
-      const currentLabel = chordLabelElementsRef.current.get(activeChordMeasure);
-      if (currentLabel) {
-        currentLabel.setAttribute('fill', '#ef4444');
-        currentLabel.setAttribute('font-weight', '900');
-        currentLabel.setAttribute('stroke', 'none');
-        currentLabel.style.stroke = 'none';
-      }
-    }
-    activeChordMeasureRef.current = activeChordMeasure;
-  }, [activeChordMeasure, rhythm]);
+    lightPosition();
+  }, [currentNote, currentMetronomeBeat, activeChordMeasure, lightPosition]);
 
   useEffect(() => {
     if (!isPlaying || !currentNote || !autoFollowPlayback) return;
     const currentKey = `${currentNote.measureIndex}-${currentNote.noteIndex}`;
     const currentPlaybackLine = noteLineIndexRef.current.get(currentKey);
-    const noteEl = noteElementsRef.current.get(currentKey);
+    const noteEl = marksRef.current.notes.get(currentKey);
     if (currentPlaybackLine === undefined || !noteEl) return;
     const isLoopBack = currentPlaybackLine < maxScrolledLineRef.current;
     if (isLoopBack) {

@@ -8,7 +8,7 @@
 @layer base {
   :root {
     /* Color Palette - Subtle purple/blue theme with professional polish */
-    --primary: #6366f1; /* Indigo 500 - sophisticated blue-purple */
+    --primary: #6063f1; /* Indigo 500, a touch darker so white text on it reads */
     --primary-dark: #4f46e5; /* Indigo 600 */
     --primary-light: #818cf8; /* Indigo 400 */
     --secondary: #8b5cf6; /* Violet 500 - subtle accent */

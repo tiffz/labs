@@ -9,7 +9,7 @@ import { mockImportFromDrive } from '../db/mockDriveImport';
 import { useZineboxCollections, useZineboxComics } from '../hooks/useZineboxComics';
 import { navigateZineboxHash, zineboxLibraryHref } from '../routes/zineboxHash';
 
-const ACCENT = '#ff1493';
+const ACCENT = '#e3007b';
 
 export default function ZineboxDebugPanel(): React.ReactElement {
   const { comics, comicsHydrated } = useZineboxComics();

@@ -29,7 +29,8 @@ afterEach(() => vi.restoreAllMocks());
 function setup(
   loopMode: 'loopAll' | 'through',
   media: Partial<HTMLMediaElement> = {},
-  storedTime = media.currentTime ?? SONG_END
+  storedTime = media.currentTime ?? SONG_END,
+  pauseAsked = false
 ) {
   const el = {
     duration: SONG_END,
@@ -48,6 +49,7 @@ function setup(
   const playUnified = vi.fn();
   const refs = {
     playingRef: ref(true),
+    pauseAskedRef: ref(pauseAsked),
     timeRef: ref(storedTime),
     durationRef: ref(SONG_END),
     knownHorizonSecRef: ref(SONG_END),
@@ -124,6 +126,14 @@ describe('the song end', () => {
     expect(unchanged).toBe(true);
   });
 
+  // An ended element ignores `pause()` and sends no event, so nothing else can tell.
+  it('looping, paused as it ended: goes back to the start and stops', () => {
+    const { el, playUnified, isPlaying } = setup('loopAll', {}, SONG_END, true);
+    expect(el.currentTime).toBe(0);
+    expect(playUnified).not.toHaveBeenCalled();
+    expect(isPlaying).toBe(false);
+  });
+
   it('playing through: reports the stop', () => {
     const { playUnified, isPlaying } = setup('through');
     expect(playUnified).not.toHaveBeenCalled();
@@ -155,6 +165,7 @@ describe('the render a loop wrap asks for', () => {
         isYoutubeRef: ref(false),
         ytBufferingRef: ref(false),
         playingRef: ref(false),
+        pauseAskedRef: ref(false),
         seekUnifiedRef: ref((t: number) => {
           el.currentTime = t;
           setTime(t);

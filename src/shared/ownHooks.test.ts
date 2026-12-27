@@ -72,4 +72,19 @@ describe('which git hooks a worktree runs', () => {
     expect(scripts.prepare).toBe('husky && node scripts/use-own-hooks.mjs');
     expect(readFileSync('scripts/presubmit.sh', 'utf8')).toContain('node scripts/use-own-hooks.mjs');
   });
+
+  /*
+   * A worktree made with `git worktree add` has no `.husky/_` until someone runs `npm ci`, and git skips
+   * a missing hook without a word. PR 428 was pushed that way, unchecked, and CI caught what the commit
+   * hook would have fixed. Six of 26 worktrees were in that state. So the files git runs are committed.
+   */
+  it('has hooks in a fresh worktree, before anything is installed', () => {
+    const tracked = execFileSync('git', ['ls-files', '-s', '.husky'], { env, encoding: 'utf8' });
+    for (const hook of ['pre-commit', 'pre-push']) {
+      expect(tracked).toMatch(new RegExp(`^100755 .*\\.husky/_/${hook}$`, 'm'));
+      expect(tracked).toMatch(new RegExp(`^100755 .*\\.husky/${hook}$`, 'm'));
+    }
+    // A husky update may change its runner; this copy has to follow.
+    expect(readFileSync('.husky/_/h', 'utf8')).toBe(readFileSync('node_modules/husky/husky', 'utf8'));
+  });
 });

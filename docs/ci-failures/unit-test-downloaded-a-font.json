@@ -1,0 +1,47 @@
+{
+  "title": "A unit test downloaded a font from GitHub, and a 503 there failed a required check",
+  "kind": "provider",
+  "class": "outside-fault-fails-check",
+  "workflows": ["CI/CD"],
+  "runs": [52044244598],
+  "rate": {
+    "red": 1,
+    "of": 152
+  },
+  "match": [
+    {
+      "test": "vitest",
+      "error": "could not load the Noto Sans"
+    }
+  ],
+  "whys": {
+    "Why did the vitest check fail?": [
+      {
+        "because": "raw.githubusercontent.com answered the Noto Sans download with HTTP 503 on both tries.",
+        "level": "event",
+        "basis": "measured",
+        "source": "vitest job log of run 52044244598"
+      },
+      {
+        "because": "The test ran the real PDF export, which downloads its fonts, and nothing stood in for the download.",
+        "level": "code",
+        "basis": "read",
+        "source": "src/encore/practice/encorePracticeExerciseExport.pdf.test.ts before this fix"
+      },
+      {
+        "because": "Nothing stopped a unit test from using the internet, so the download passed review and every run since May. The browser tests block outside hosts; the unit tests did not.",
+        "level": "system",
+        "basis": "read",
+        "source": "src/shared/test/setupTests.ts"
+      }
+    ]
+  },
+  "siblings": "A full run with the guard found two more: repertoireSync.test.ts and PerformanceExtraVideosChip.test.tsx called www.googleapis.com, and the app hid the failed request. Both now use a stand-in. The guard misses a request that starts after the last test in a file ends; it is blocked but not reported.",
+  "wrongIf": "A unit test fails on an outside host again without the message from blockOutsideNetwork.ts.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "class",
+    "change": "The font test reads a Cyrillic font from an installed package and finds the lyric in the finished PDF. Every unit test now fails if it tries to reach another machine.",
+    "guard": "src/shared/test/blockOutsideNetwork.test.ts"
+  }
+}

@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatRepeatFailures,
   groupRepeatFailures,
   parseFailedSpecs,
+  readJobLog,
   // @ts-expect-error -- plain .mjs script module, no types
 } from '../../scripts/lib/ciFailureSpecs.mjs';
 
@@ -123,5 +127,32 @@ describe('groupRepeatFailures', () => {
       '2 run(s) failed on something other than a Playwright test'
     );
     expect(report).toContain('7, 8');
+  });
+});
+
+describe('readJobLog', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** Puts a stand-in `gh` first on PATH. */
+  function useGh(script: string) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'fake-gh-'));
+    writeFileSync(path.join(dir, 'gh'), `#!/bin/sh\n${script}\n`);
+    chmodSync(path.join(dir, 'gh'), 0o755);
+    vi.stubEnv('PATH', `${dir}:${process.env.PATH}`);
+  }
+
+  it('asks again when a newer gh refuses to print colour codes', async () => {
+    useGh(`case "$*" in
+      *--allow-escape-sequences) echo "the log" ;;
+      *) echo "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway" >&2; exit 1 ;;
+    esac`);
+    expect(await readJobLog(7)).toBe('the log\n');
+  });
+
+  it('never sends the flag to a gh that did not ask for it', async () => {
+    useGh('echo "$*"');
+    expect(await readJobLog(7)).not.toContain('--allow-escape-sequences');
+    useGh('echo "HTTP 410: expired" >&2; exit 1');
+    await expect(readJobLog(7)).rejects.toMatchObject({ stderr: 'HTTP 410: expired\n' });
   });
 });

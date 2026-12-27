@@ -44,6 +44,7 @@ const INTENTIONALLY_NOT_IN_CI: Record<string, string> = {
   // The reason must say why a developer skipping presubmit is allowed to bypass that gate entirely.
   'check:node-modules-sync':
     'CI installs with npm ci on every run, so its node_modules cannot drift from the lockfile',
+  'check:page-load': 'CI runs the same script by its file name, in the build job',
   'check:nightly-limits':
     "CI runs main's copy of the same script instead, so a nightly branch cannot loosen its own limits",
 };
@@ -88,6 +89,25 @@ describe('CI / presubmit parity', () => {
       'Blocking CI checks with no presubmit counterpart. Add them to scripts/presubmit-parallel.mjs, ' +
         'or record why not in INTENTIONALLY_NOT_IN_PRESUBMIT with a reason.',
     ).toEqual([]);
+  });
+
+  /*
+   * The page load gate is `node scripts/page-load-report.mjs` in ci.yml, so the `npm run` pattern above
+   * never saw it, and it blocked pull requests for a day without running on anyone's machine first.
+   */
+  it('every script CI runs on the build also runs in presubmit', () => {
+    const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+    const build = /^ {2}build:\n[\s\S]*?(?=^ {2}\w[\w-]*:\n)/m.exec(read('.github/workflows/ci.yml'))?.[0] ?? '';
+    const gates = [...build.matchAll(/run:\s*node (scripts\/[\w.-]+)/g)].map((m) => m[1]);
+    expect(gates).toContain('scripts/page-load-report.mjs');
+
+    const presubmit = read('scripts/presubmit-parallel.mjs');
+    const missing = gates.filter(
+      (file) =>
+        !presubmit.includes(file) &&
+        !Object.entries(scripts).some(([name, command]) => command.includes(file) && presubmit.includes(`'${name}'`)),
+    );
+    expect(missing).toEqual([]);
   });
 
   it('the two gates that actually drifted are present', () => {

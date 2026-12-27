@@ -22907,7 +22907,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The installed version, from package.json (vite.config.ts), so an update cannot move one without the other.",
     "tags": [
       "music"
     ],
@@ -22924,7 +22924,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The installed version, from package.json (vite.config.ts), so an update cannot move one without the other.",
     "tags": [
       "music"
     ],
@@ -22941,7 +22941,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The installed version, from package.json (vite.config.ts), so an update cannot move one without the other.",
     "tags": [
       "music"
     ],
@@ -34581,6 +34581,32 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-test-blockoutsidenetwork-ts-outsidehostof",
+    "name": "outsideHostOf",
+    "path": "src/shared/test/blockOutsideNetwork.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The outside host a `Socket.connect` call is for, or null when it stays on this machine.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-test-blockoutsidenetwork-ts-takereachedhosts",
+    "name": "takeReachedHosts",
+    "path": "src/shared/test/blockOutsideNetwork.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The outside hosts tried since the last call.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-test-contrastauditcore-ts-contrast-audit-defaults",
     "name": "CONTRAST_AUDIT_DEFAULTS",
     "path": "src/shared/test/contrastAuditCore.ts",
@@ -35174,6 +35200,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "shared-core",
     "description": "Create a synchronous stand-in for a `React.lazy`-loaded component. Use this to neutralize the dynamic-import tax in unit tests where the lazy-load behavior is not under test. ```ts import { synchronousLazyStub } from '../../shared/test/mocks/lazy'; vi.mock('./BeatChart', () => ({ default: synchronousLazyStub<{}>('BeatChart'), })); ``` The returned component renders a minimal DOM node so presence assertions still work. Pass a custom renderer when the surrounding test needs to observe specific markup from the lazy subtree. This helper is intentionally tiny; it exists to make the pattern discoverable and uniform across apps. Long-form migration for story/App.test.tsx, drums/App.test.tsx, and zines/App.test.tsx is tracked in Phase 1 of the codebase-health plan.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-test-moduleleak-register-ts-register",
+    "name": "register",
+    "path": "src/shared/test/moduleLeak/register.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module state, like a registry in app code: what one test file adds, the next must not see.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",

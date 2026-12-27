@@ -48,7 +48,7 @@ function formatEvent(e: DebugEvent): string {
   }
 }
 
-const ACCENT = '#059669';
+const ACCENT = '#04855d';
 
 const DEBUG_BTN: CSSProperties = {
   background: 'transparent',

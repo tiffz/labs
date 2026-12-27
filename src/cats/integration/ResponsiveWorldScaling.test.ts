@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { catCoordinateSystem } from '../services/CatCoordinateSystem';
+import { cameraRange, catCoordinateSystem, initialSidePanelHeight } from '../services/CatCoordinateSystem';
 
 // Mock window object for testing different viewport sizes
 const mockWindow = (width: number, height: number) => {
@@ -253,6 +253,29 @@ describe('Responsive World Scaling', () => {
           expect(Number.isFinite(screenPos.scale)).toBe(true);
         });
       });
+    });
+  });
+
+  describe('Room width', () => {
+    it('grows with the furniture, so the wall never ends before the last piece', () => {
+      for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1080]]) {
+        mockWindow(width, height);
+        catCoordinateSystem.updateViewport();
+        const rightEdge = catCoordinateSystem.catToScreen({ x: 1400, y: 0, z: 0 }).x;
+        expect(catCoordinateSystem.getWorldWidthPx()).toBeCloseTo(rightEdge);
+      }
+    });
+
+    it('lets the camera pan a wide room and centres a narrow one', () => {
+      expect(cameraRange(1500, 1000)).toEqual({ min: 0, max: 500 });
+      expect(cameraRange(1000, 1500)).toEqual({ min: -250, max: -250 });
+    });
+
+    it('gives a phone panel the 40% the stylesheet gives it', () => {
+      mockWindow(390, 850);
+      expect(initialSidePanelHeight()).toBe(340);
+      mockWindow(1280, 850);
+      expect(initialSidePanelHeight()).toBe(0);
     });
   });
 
