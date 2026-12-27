@@ -1958,6 +1958,7 @@ export default function StanzaWorkspace() {
     scheduleAlignStemAudiosToMain,
     playUnified,
     pauseUnified,
+    pauseAskedRef,
     playUnifiedRef,
     seekUnifiedRef,
     lastUserEnteredSectionIdRef,
@@ -2174,6 +2175,7 @@ export default function StanzaWorkspace() {
   };
   transportLoopRefsRef.current = {
     playingRef,
+    pauseAskedRef,
     timeRef,
     durationRef,
     knownHorizonSecRef,
