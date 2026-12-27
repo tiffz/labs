@@ -20,6 +20,7 @@ import {
 } from './src/shared/debug/debugLogPostBody';
 import { applyDevGoogleApiKeyFromGitHub, resolveViteGoogleApiKeyForDev } from './src/shared/drive/resolveViteGoogleApiKeyForDev';
 import { resolveDevServerPort } from './scripts/labs-dev-port.mjs';
+import packageJson from './package.json' with { type: 'json' };
 
 const BUILD_VERSION = `${Date.now()}-${randomBytes(4).toString('hex')}`;
 
@@ -263,6 +264,9 @@ function applyTrailingSlashRedirect(
 export default defineConfig({
   root: 'src',
   publicDir: '../public',
+
+  // Audio export downloads ffmpeg's core from a CDN. It asks for the version the tests run against.
+  define: { __FFMPEG_CORE_VERSION__: JSON.stringify(packageJson.devDependencies['@ffmpeg/core']) },
 
   /**
    * Dev + HMR: without dedupe, Vite can instantiate React/Emotion twice (different
