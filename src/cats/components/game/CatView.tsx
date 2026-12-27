@@ -247,7 +247,7 @@ const CatView: React.FC<CatViewProps> = ({ catWorldCoords, shadowCenterOverride,
             width: '100%',
             height: `${shadowHeight}px`,
             borderRadius: '50%',
-            background: 'rgba(0, 0, 0, 0.25)',
+            background: 'rgba(122, 68, 38, 0.35)',
             transform: `translate(${SHADOW_OFFSET_X}px, 0px)`,
             zIndex: 1,
           }}

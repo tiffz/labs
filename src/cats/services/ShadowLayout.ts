@@ -6,7 +6,7 @@ interface ScreenPositionLike {
 
 // Keep these in sync with CatInteractionManager shadow config
 const SHADOW_BASE_WIDTH = 230; // px at scale=1 (wider, reads as body footprint)
-const SHADOW_HEIGHT_RATIO = 0.16; // Reduced from 0.32 to half the height for more realistic shadows
+const SHADOW_HEIGHT_RATIO = 0.11; // Thin, so the cat sits on the floor instead of floating over a puddle
 const HORIZONTAL_OFFSET_PX = 0; // center under body
 export const SHADOW_OFFSET_X = 0; // kept for compatibility
 
