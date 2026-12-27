@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { SOUND_OPTIONS, type SoundType } from '../../shared/music/soundOptions';
 import type { SongKey } from '../../shared/music/songKeyFormat';
@@ -10,6 +10,11 @@ import {
   syncUrlWithHistory,
   type UrlRoutingHistoryState,
 } from '../../shared/utils/urlRouting';
+import {
+  cancelPendingHistoryUpdates,
+  getChangedQueryParams,
+  throttledReplaceState,
+} from '../../shared/utils/urlHistory';
 import { parseOptionalNumberParam } from '../../shared/utils/urlParams';
 import {
   decodeGenerationSettingsJson,
@@ -64,6 +69,8 @@ export function useWordsUrlState(
     sections: SongSection[];
     songKey: SongKey;
     notation: string;
+    /** False while the song waits for the dictionary, when `notation` is not this song's rhythm. */
+    hasRhythm: boolean;
     bpm: number;
     timeSignature: TimeSignature;
     metronomeEnabled: boolean;
@@ -194,7 +201,8 @@ export function useWordsUrlState(
       }
   }, []);
 
-  useEffect(() => {
+  // Before paint, or a shared link shows the default song for a frame.
+  useLayoutEffect(() => {
     hydrateFromUrlSearch(window.location.search);
     hasHydratedUrlStateRef.current = true;
   }, [hydrateFromUrlSearch]);
@@ -224,7 +232,7 @@ export function useWordsUrlState(
         encodeBase64UrlUtf8(JSON.stringify({ sections: state.sections, songKey: state.songKey }))
       );
     }
-    if (state.notation !== DEFAULT_WORD_RESULT.notation) {
+    if (state.hasRhythm && state.notation !== DEFAULT_WORD_RESULT.notation) {
       params.set(URL_PARAM_PATTERN_B64, encodeBase64UrlUtf8(state.notation));
     }
     if (state.bpm !== 100) params.set(URL_PARAM_BPM, String(state.bpm));
@@ -256,10 +264,27 @@ export function useWordsUrlState(
     }
     if (state.songKey !== DEFAULT_SONG_KEY)
       params.set(URL_PARAM_CHORD_KEY, state.songKey);
+    if (!state.hasRhythm) {
+      // A shared link already carries its song's rhythm. Leave it there until the song changes.
+      const current = new URLSearchParams(window.location.search);
+      current.delete(URL_PARAM_PATTERN_B64);
+      if (current.toString() === params.toString()) {
+        cancelPendingHistoryUpdates();
+        return;
+      }
+    }
     const nextUrl =
       params.size > 0
         ? `${window.location.pathname}?${params.toString()}`
         : window.location.pathname;
+    const changedParams = getChangedQueryParams(window.location.search, nextUrl);
+    if (changedParams.size === 1 && changedParams.has(URL_PARAM_PATTERN_B64)) {
+      // The song is the same and its rhythm has arrived. That is no step of the user's, and pushing it
+      // would trap Back: going back drops the rhythm, and the app would push it again.
+      cancelPendingHistoryUpdates();
+      throttledReplaceState(nextUrl);
+      return;
+    }
     syncUrlWithHistory(nextUrl, urlHistoryStateRef.current, {
       debounceMs: URL_HISTORY_DEBOUNCE_MS,
       replaceDebounceParams: URL_HISTORY_REPLACE_DEBOUNCE_PARAMS,
@@ -268,6 +293,7 @@ export function useWordsUrlState(
     state.sections,
     state.songKey,
     state.notation,
+    state.hasRhythm,
     state.bpm,
     state.timeSignature,
     state.metronomeEnabled,

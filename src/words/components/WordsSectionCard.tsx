@@ -19,6 +19,7 @@ export type WordsSectionCardProps = {
   sectionDisplayName: string;
   isSettingsOpen: boolean;
   settingsPosition: SectionSettingsPosition | null;
+  canPlay: boolean;
   isLoopActive: boolean;
   isRandomizeMenuOpen: boolean;
   isChorusLinkMenuOpen: boolean;
@@ -79,6 +80,7 @@ export default function WordsSectionCard({
   sectionDisplayName,
   isSettingsOpen,
   settingsPosition,
+  canPlay,
   isLoopActive,
   isRandomizeMenuOpen,
   isChorusLinkMenuOpen,
@@ -244,6 +246,7 @@ export default function WordsSectionCard({
                   : 'words-button words-button-icon words-icon-tooltip'
               }
               onClick={onToggleLoop}
+              disabled={!canPlay}
               aria-label={`${isLoopActive ? 'Pause' : 'Play'} ${sectionDisplayName} section loop`}
             >
               {isLoopActive ? (

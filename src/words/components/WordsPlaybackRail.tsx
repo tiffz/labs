@@ -10,6 +10,7 @@ import WordsSoundSettingsPanel from './WordsSoundSettingsPanel';
 
 export type WordsPlaybackRailProps = {
   isPlaying: boolean;
+  canPlay: boolean;
   onPlayStop: () => void;
   bpm: number;
   onBpmChange: (bpm: number) => void;
@@ -33,6 +34,7 @@ export type WordsPlaybackRailProps = {
 
 export default function WordsPlaybackRail({
   isPlaying,
+  canPlay,
   onPlayStop,
   bpm,
   onBpmChange,
@@ -63,7 +65,12 @@ export default function WordsPlaybackRail({
 
   return (
     <div className="words-playback-row">
-      <button className="words-button words-button-primary" type="button" onClick={onPlayStop}>
+      <button
+        className="words-button words-button-primary"
+        type="button"
+        onClick={onPlayStop}
+        disabled={!canPlay}
+      >
         {isPlaying ? 'stop' : 'play'}
       </button>
       <label className="words-inline-control words-inline-control-bpm">
