@@ -29,6 +29,10 @@ const RUN_INTEGRATION_TESTS = process.env.RUN_INTEGRATION_TESTS === 'true';
 const IS_TEST = process.env.VITEST === 'true';
 const SKIP_DEPLOY_PLUGINS = IS_TEST;
 
+/** The parts of `@mui/material` that the theme and the icons use, and that import no component. */
+const MUI_THEME =
+  /@mui[/\\]material[/\\](?:esm[/\\])?(?:styles|utils|colors|className|generateUtilityClass|generateUtilityClasses|zero-styled|SvgIcon|version|DefaultPropsProvider|internal[/\\]svg-icons)(?:[/\\.]|$)/;
+
 const MULTI_APP_INPUTS = {
   main: resolve(__dirname, 'src/index.html'),
   cats: resolve(__dirname, 'src/cats/index.html'),
@@ -285,12 +289,11 @@ export default defineConfig({
       output: {
         manualChunks: (id: string) => {
           if (id.includes('node_modules')) {
-            // React + MUI + Emotion all go in a single vendor chunk. Splitting
-            // them caused circular chunk imports (`vendor` -> `mui` -> `vendor`)
-            // that manifested in production as `TypeError: e is not a function`
-            // during module init, because one side tried to call a binding from
-            // the other before it was finalized. MUI + Emotion internally reach
-            // back into React APIs, so they must share the same chunk as React.
+            // Two shared chunks. `vendor` is React, Emotion and what the MUI theme needs: every app
+            // loads it. `vendor-ui` is the MUI components, which import `vendor`. An older split broke
+            // production with `TypeError: e is not a function`, because each half needed the other.
+            // The bundler now puts what a chunk needs into that chunk, so that cannot happen while
+            // `includeDependenciesRecursively` keeps its default.
             //
             // Match React *core* packages only — never `@react-three/*` (that
             // substring contains "react" but must not join the vendor chunk).
@@ -304,6 +307,9 @@ export default defineConfig({
             // The date pickers are the exception: a quarter of this chunk, and only Encore has a date
             // field. They import MUI and nothing in MUI imports them, so they cannot make a cycle.
             const isDatePicker = /node_modules[/\\]@mui[/\\]x-/.test(id);
+            if (/node_modules[/\\]@mui[/\\]material[/\\]/.test(id) && !MUI_THEME.test(id)) {
+              return 'vendor-ui';
+            }
             if (isReactCore || (id.includes('@mui/') && !isDatePicker) || id.includes('@emotion/')) {
               return 'vendor';
             }
