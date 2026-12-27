@@ -417,6 +417,20 @@ export class AudioPlayer {
   }
 
   /**
+   * A second player with this one's clock and the sounds it has loaded so far. Choking or stopping
+   * one leaves the other playing. Null until this player has an AudioContext.
+   */
+  createVoice(): AudioPlayer | null {
+    if (!this.audioContext) return null;
+    const voice = new AudioPlayer({ externalContext: this.audioContext, enableReverb: false });
+    voice.audioContext = this.audioContext;
+    voice.ownsContext = false;
+    voice.buffers = new Map(this.buffers);
+    voice.isInitialized = true;
+    return voice;
+  }
+
+  /**
    * Stop all currently playing sounds (including metronome)
    */
   stopAll(): void {
