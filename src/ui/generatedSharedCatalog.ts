@@ -15808,8 +15808,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
-      "ui",
-      "words"
+      "ui"
     ],
     "exportType": "default",
     "demoId": "shared-export-popover"
@@ -37505,7 +37504,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37523,7 +37523,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37541,7 +37542,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37559,7 +37561,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37578,7 +37581,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "type",
     "demoId": null
@@ -37596,7 +37600,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -37614,7 +37619,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null

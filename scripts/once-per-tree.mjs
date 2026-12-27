@@ -25,6 +25,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,7 +49,14 @@ function treeOnDisk() {
   try {
     // A copy, so git can skip the files it already knows.
     const real = git(['rev-parse', '--git-path', 'index']);
-    if (existsSync(real)) copyFileSync(real, index);
+    if (existsSync(real)) {
+      // The copy keeps the index's own time. Git compares a file's contents when the file is as new as
+      // the index; with a newer index it trusts size and time, and misses a same-length edit made in
+      // the second the file was indexed.
+      const second = Math.floor(statSync(real).mtimeMs / 1000);
+      copyFileSync(real, index);
+      utimesSync(index, second, second);
+    }
     git(['add', '--all', ':/'], { GIT_INDEX_FILE: index });
     return git(['write-tree'], { GIT_INDEX_FILE: index });
   } finally {

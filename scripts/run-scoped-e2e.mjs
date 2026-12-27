@@ -53,6 +53,7 @@ const APP_SMOKE_SPECS = {
   ],
   words: [
     'e2e/smoke/layout-heuristics-words.spec.ts',
+    'e2e/smoke/words-dictionary-wait.spec.ts',
     'src/words/e2e/words-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/words/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/words/' },

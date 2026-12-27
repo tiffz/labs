@@ -4,7 +4,7 @@
  * throwaway repository.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -59,6 +59,21 @@ describe('running a gate once per version of the code', () => {
   ])('runs again after %s', (_what, change) => {
     gate();
     change();
+    gate();
+    expect(runs()).toBe(2);
+  });
+
+  it('runs again after a same-length edit made in the second git indexed the file', () => {
+    // Fixed times, so the case comes up on every run and not only when the clock allows it.
+    const indexed = new Date('2020-01-01T00:00:00Z');
+    const at = (name: string) => utimesSync(join(repo, name), indexed, indexed);
+    git('config', 'core.trustctime', 'false');
+    at('a.txt');
+    git('add', '.');
+    at('.git/index');
+    gate();
+    write('a.txt', 'two');
+    at('a.txt');
     gate();
     expect(runs()).toBe(2);
   });

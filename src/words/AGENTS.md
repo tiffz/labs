@@ -11,6 +11,7 @@ Nested **`AGENTS.md`** for Words. Root policy: [`../../AGENTS.md`](../../AGENTS.
 
 ## Pitfalls
 
+- **Dictionary:** it loads after first paint. Never generate a rhythm while `lyricsAwaitDictionary(lyrics)` is true: an unknown word gets a guess that looks like an answer. Change a default lyric → update `utils/defaultSongPronunciations.ts` (a test fails until you do).
 - **Undo:** wrap in `LabsUndoProvider` (`main.tsx`); route section mutations through `useWordsSectionsState` (`applySectionsChange` / `applyDocumentChange`). Undo/redo are **hotkey-only** (no header buttons); document in `wordsKeyboardShortcutSections()`. See [`../shared/undo/README.md`](../shared/undo/README.md) and [`../shared/keyboardShortcuts/`](../shared/keyboardShortcuts/).
 - **Playback / notation:** `.cursor/rules/playback-ui-regressions.mdc` + skill `labs-playback-bugfix` (do not duplicate cross-app playback rules here).
 - **Words-specific:** routes through shared drums stack — extend in-app for lyric/section semantics only; do not fork scheduling/lifecycle.

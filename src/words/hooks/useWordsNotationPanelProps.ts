@@ -11,10 +11,13 @@ import type { WordsNotationPanelProps } from '../components/WordsNotationPanel';
 import { buildNotationSectionBlocks } from '../utils/wordsChordExportText';
 import type { SectionRenderPlan } from '../utils/wordsSectionPlans';
 import type { SyllableHit } from '../utils/prosodyEngine';
+import { loadProsodyDictionary } from '../utils/prosodyDictionary';
+import type { SongRhythmStatus } from './useSongRhythmStatus';
 
 const wordsAnalytics = createAppAnalytics('words');
 
 export function useWordsNotationPanelProps(params: {
+  rhythmStatus: SongRhythmStatus;
   notationScrollRef: RefObject<HTMLElement | null>;
   scoreActionsRef: RefObject<HTMLDivElement | null>;
   isScoreActionsStuck: boolean;
@@ -57,6 +60,7 @@ export function useWordsNotationPanelProps(params: {
   getPlaybackScrollContainer: () => HTMLElement | null;
 }): WordsNotationPanelProps {
   const {
+    rhythmStatus,
     notationScrollRef,
     scoreActionsRef,
     isScoreActionsStuck,
@@ -134,6 +138,8 @@ export function useWordsNotationPanelProps(params: {
 
   return useMemo(
     (): WordsNotationPanelProps => ({
+      rhythmStatus,
+      onRetryRhythm: loadProsodyDictionary,
       notationScrollRef,
       scoreActionsRef,
       isScoreActionsStuck,
@@ -181,6 +187,7 @@ export function useWordsNotationPanelProps(params: {
       darbukaEditUrl,
     }),
     [
+      rhythmStatus,
       notationScrollRef,
       scoreActionsRef,
       isScoreActionsStuck,
