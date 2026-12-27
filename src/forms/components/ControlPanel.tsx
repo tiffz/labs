@@ -45,7 +45,7 @@ function ControlPanel({
       <header className="forms-sidebar-header">
         <div>
           <h1>Form Intersections</h1>
-          <p style={{ color: '#f5b942' }}>Drawabox Practice Tool</p>
+          <p>Drawabox Practice Tool</p>
         </div>
         {onClose && (
           <button 
