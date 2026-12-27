@@ -1,3 +1,8 @@
+import {
+  getCompatibleStylingStrategies,
+  isStrategyCompatibleWithTimeSignature,
+} from '../../shared/music/chordStylingCompatibility';
+import type { SongSection } from '../../shared/music/songSections';
 import { parseRhythm } from '../../shared/rhythm/rhythmParser';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import {
@@ -20,6 +25,31 @@ export function buildTemplatePresets(
     id: preset.id,
     label: preset.label,
     notation: preset.notation,
+  }));
+}
+
+export function isSameTimeSignature(a: TimeSignature, b: TimeSignature): boolean {
+  return a.numerator === b.numerator && a.denominator === b.denominator;
+}
+
+/**
+ * The sections with the first template of a new meter, and chord styles that fit it. Templates belong
+ * to a meter, but this throws away the ones people chose, so it is for a change made by hand. A song
+ * read from a link already has its own.
+ */
+export function resetTemplatesForTimeSignature(
+  sections: SongSection[],
+  from: TimeSignature,
+  to: TimeSignature
+): SongSection[] {
+  const templateNotation = buildTemplatePresets(to)[0]?.notation;
+  if (isSameTimeSignature(from, to) || !templateNotation) return sections;
+  return sections.map((section) => ({
+    ...section,
+    templateNotation,
+    chordStyleId: isStrategyCompatibleWithTimeSignature(section.chordStyleId, to)
+      ? section.chordStyleId
+      : (getCompatibleStylingStrategies(to)[0] ?? 'simple'),
   }));
 }
 

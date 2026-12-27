@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { getChangedQueryParams, getHistoryUpdateStrategy } from './urlHistory';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  cancelPendingHistoryUpdates,
+  getChangedQueryParams,
+  getHistoryUpdateStrategy,
+  throttledPushState,
+  throttledReplaceState,
+} from './urlHistory';
 
 describe('urlHistory utilities', () => {
   describe('getChangedQueryParams', () => {
@@ -70,6 +76,42 @@ describe('urlHistory utilities', () => {
       });
 
       expect(strategy).toBe('push');
+    });
+  });
+
+  describe('throttled writes', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      window.history.pushState({}, '', '/words/?song=opened');
+    });
+    afterEach(() => {
+      cancelPendingHistoryUpdates();
+      vi.useRealTimers();
+    });
+
+    it('settle on the newest URL when a replace falls between two pushes', () => {
+      const entries = window.history.length;
+      throttledPushState('/words/?song=first');
+      vi.advanceTimersByTime(60);
+      throttledReplaceState('/words/?song=second');
+      vi.advanceTimersByTime(60);
+      throttledPushState('/words/?song=third');
+      vi.runAllTimers();
+      expect(window.location.search).toBe('?song=third');
+      expect(window.history.length).toBe(entries + 1);
+    });
+
+    it('rewrite the current entry before a push that comes after', () => {
+      const replace = vi.spyOn(window.history, 'replaceState');
+      const push = vi.spyOn(window.history, 'pushState');
+      throttledReplaceState('/words/?song=tidied');
+      vi.advanceTimersByTime(60);
+      throttledPushState('/words/?song=edited');
+      vi.runAllTimers();
+      expect(replace).toHaveBeenCalledWith({}, '', '/words/?song=tidied');
+      expect(push).toHaveBeenCalledWith({}, '', '/words/?song=edited');
+      expect(replace.mock.invocationCallOrder[0]).toBeLessThan(push.mock.invocationCallOrder[0]);
+      expect(window.location.search).toBe('?song=edited');
     });
   });
 });

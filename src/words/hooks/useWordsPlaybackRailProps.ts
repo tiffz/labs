@@ -26,7 +26,7 @@ export function useWordsPlaybackRailProps(params: {
   songKey: SongKey;
   setSongKey: React.Dispatch<React.SetStateAction<SongKey>>;
   timeSignature: TimeSignature;
-  setTimeSignature: React.Dispatch<React.SetStateAction<TimeSignature>>;
+  setTimeSignature: (timeSignature: TimeSignature) => void;
   metronomeEnabled: boolean;
   setMetronomeEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   handleMetronomeToggle: (enabled: boolean) => void;
