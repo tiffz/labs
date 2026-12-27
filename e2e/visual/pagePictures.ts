@@ -25,8 +25,12 @@ export const PICTURES_ONLY = PAGES !== null;
 export function pagesToVisit(all: VisualRouteSpec[]): VisualRouteSpec[] {
   if (!PAGES) return all;
   const known = all.flatMap((spec) => {
-    const whole = PAGES.includes(spec.id) || PAGES.includes(`app:${appForRoute(spec.route)}`);
-    const viewports = spec.viewports.filter((v) => whole || PAGES.includes(`${spec.id}-${v}`));
+    const whole =
+      PAGES.includes(spec.id) ||
+      PAGES.includes(`app:${appForRoute(spec.route)}`);
+    const viewports = spec.viewports.filter(
+      (v) => whole || PAGES.includes(`${spec.id}-${v}`)
+    );
     return viewports.length > 0 ? [{ ...spec, viewports }] : [];
   });
   const paths = PAGES.filter((p) => p.startsWith('/')).map(
@@ -45,13 +49,24 @@ export function pagesToVisit(all: VisualRouteSpec[]): VisualRouteSpec[] {
  * Save the page once two pictures in a row match. They are a quarter second apart, so something that
  * eases to a stop, such as the cat's eyes, has stopped. `take` tells repeats of one page apart.
  */
-export async function savePicture(page: Page, name: string, mask?: Locator[], take = 0): Promise<void> {
+export async function savePicture(
+  page: Page,
+  name: string,
+  mask?: Locator[],
+  take = 0
+): Promise<void> {
   if (!DIR) return;
   const dir = take === 0 ? DIR : path.join(DIR, `take-${take}`);
   let last: Buffer | null = null;
   for (let i = 0; i < 8; i += 1) {
     if (last) await page.waitForTimeout(250);
-    const shot = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css', mask });
+    const shot = await page.screenshot({
+      fullPage: true,
+      animations: 'disabled',
+      caret: 'hide',
+      scale: 'css',
+      mask,
+    });
     if (last?.equals(shot)) break;
     last = shot;
   }

@@ -13,13 +13,28 @@
  * They only save time, since a page that still matches its own needs no "before".
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { chromium } from '@playwright/test';
-import { appsTouched, changedAreas, cropFor, PICTURES_DIR, withoutMovement } from './pagePictures.mjs';
+import {
+  appsTouched,
+  changedAreas,
+  cropFor,
+  PICTURES_DIR,
+  withoutMovement,
+} from './pagePictures.mjs';
 
 const REFERENCES = 'e2e/visual/apps.visual.spec.ts-snapshots';
 const args = process.argv.slice(2);
@@ -29,10 +44,19 @@ const option = (name) => {
 };
 const taken = option('--taken');
 const baseRef = option('--base') ?? 'origin/main';
-const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).trim();
+const git = (...a) =>
+  execFileSync('git', a, {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  }).trim();
 const base = git('merge-base', baseRef, 'HEAD');
 const work = mkdtempSync(path.join(tmpdir(), 'labs-pictures-'));
-const pngs = (dir) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.png')).sort() : []);
+const pngs = (dir) =>
+  existsSync(dir)
+    ? readdirSync(dir)
+        .filter((f) => f.endsWith('.png'))
+        .sort()
+    : [];
 
 function freePort() {
   return new Promise((resolve) => {
@@ -47,14 +71,27 @@ function freePort() {
 async function photograph(dir, pages, { serveDir, takes = 1 } = {}) {
   spawnSync(
     'npx',
-    ['playwright', 'test', '--project=visual', 'e2e/visual/apps.visual.spec.ts', '--reporter=line', `--repeat-each=${takes}`, `--output=${path.join(work, 'results')}`],
+    [
+      'playwright',
+      'test',
+      '--project=visual',
+      'e2e/visual/apps.visual.spec.ts',
+      '--reporter=line',
+      `--repeat-each=${takes}`,
+      `--output=${path.join(work, 'results')}`,
+    ],
     {
       stdio: 'inherit',
       env: {
         ...process.env,
         LABS_PICTURES_DIR: dir,
         LABS_PICTURES_PAGES: JSON.stringify(pages),
-        ...(serveDir ? { LABS_PICTURES_SERVE: serveDir, LABS_E2E_PORT: String(await freePort()) } : {}),
+        ...(serveDir
+          ? {
+              LABS_PICTURES_SERVE: serveDir,
+              LABS_E2E_PORT: String(await freePort()),
+            }
+          : {}),
       },
     }
   );
@@ -67,11 +104,20 @@ function checkOutBase() {
   const archive = path.join(work, 'base.tar');
   git('archive', '--output', archive, base);
   execFileSync('tar', ['-xf', archive, '-C', dir]);
-  const samePackages = spawnSync('git', ['diff', '--quiet', base, '--', 'package-lock.json']).status === 0;
-  if (samePackages) symlinkSync(path.resolve('node_modules'), path.join(dir, 'node_modules'));
-  else execFileSync('npm', ['ci', '--no-audit', '--no-fund', '--prefer-offline', '--ignore-scripts'], { cwd: dir, stdio: 'inherit' });
+  const samePackages =
+    spawnSync('git', ['diff', '--quiet', base, '--', 'package-lock.json'])
+      .status === 0;
+  if (samePackages)
+    symlinkSync(path.resolve('node_modules'), path.join(dir, 'node_modules'));
+  else
+    execFileSync(
+      'npm',
+      ['ci', '--no-audit', '--no-fund', '--prefer-offline', '--ignore-scripts'],
+      { cwd: dir, stdio: 'inherit' }
+    );
   // The /ui/ page shows how many screenshot tests failed last; both sides must read the same number.
-  if (existsSync('test-results')) symlinkSync(path.resolve('test-results'), path.join(dir, 'test-results'));
+  if (existsSync('test-results'))
+    symlinkSync(path.resolve('test-results'), path.join(dir, 'test-results'));
   // The packages sit outside this folder, and two servers must not share one package cache.
   writeFileSync(
     path.join(dir, 'pictures.vite.config.ts'),
@@ -87,11 +133,15 @@ export default async (env) =>
   return dir;
 }
 
-const dataUrl = (file) => `data:image/png;base64,${readFileSync(file).toString('base64')}`;
+const dataUrl = (file) =>
+  `data:image/png;base64,${readFileSync(file).toString('base64')}`;
 
 function sheet({ beforeUrl, afterUrl, beforeLabel, size, crop, areas }) {
   const boxes = areas
-    .map((a) => `<i style="left:${a.x - 4}px;top:${a.y - crop.top - 4}px;width:${a.width + 8}px;height:${a.height + 8}px"></i>`)
+    .map(
+      (a) =>
+        `<i style="left:${a.x - 4}px;top:${a.y - crop.top - 4}px;width:${a.width + 8}px;height:${a.height + 8}px"></i>`
+    )
     .join('');
   const pane = (label, url) =>
     `<section><h1>${label}</h1><div style="width:${size.width}px;height:${crop.height}px"><img src="${url}" style="top:${-crop.top}px">${boxes}</div></section>`;
@@ -104,15 +154,21 @@ function sheet({ beforeUrl, afterUrl, beforeLabel, size, crop, areas }) {
 
 async function main() {
   const browserPage = async (browser) => {
-    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-    await page.addScriptTag({ content: `window.changedAreas = ${changedAreas.toString()}` });
+    const page = await browser.newPage({
+      viewport: { width: 1400, height: 900 },
+    });
+    await page.addScriptTag({
+      content: `window.changedAreas = ${changedAreas.toString()}`,
+    });
     return page;
   };
   const compare = (page, a, b) =>
     page.evaluate(
       async ([one, two]) => {
         const read = async (url) => {
-          const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+          const bitmap = await createImageBitmap(
+            await (await fetch(url)).blob()
+          );
           const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
           const ctx = canvas.getContext('2d');
           ctx.drawImage(bitmap, 0, 0);
@@ -121,7 +177,10 @@ async function main() {
         const [x, y] = [await read(one), await read(two)];
         return {
           areas: window.changedAreas(x, y),
-          size: { width: Math.max(x.width, y.width), height: Math.max(x.height, y.height) },
+          size: {
+            width: Math.max(x.width, y.width),
+            height: Math.max(x.height, y.height),
+          },
         };
       },
       [dataUrl(a), dataUrl(b)]
@@ -131,8 +190,13 @@ async function main() {
   if (!after) {
     let pages = args;
     if (pages.length === 0) {
-      const { apps, shared } = appsTouched(git('diff', '--name-only', base).split('\n').filter(Boolean));
-      if (shared) console.log('Shared code changed too, and any app may show it. Name pages to see more: npm run pictures -- cats words');
+      const { apps, shared } = appsTouched(
+        git('diff', '--name-only', base).split('\n').filter(Boolean)
+      );
+      if (shared)
+        console.log(
+          'Shared code changed too, and any app may show it. Name pages to see more: npm run pictures -- cats words'
+        );
       pages = apps.map((app) => `app:${app}`);
     }
     if (pages.length === 0) {
@@ -140,13 +204,17 @@ async function main() {
       return;
     }
     // An app's name picks its pages, whether or not one of them has that id.
-    pages = pages.flatMap((p) => (p.startsWith('/') || p.includes(':') ? [p] : [p, `app:${p}`]));
+    pages = pages.flatMap((p) =>
+      p.startsWith('/') || p.includes(':') ? [p] : [p, `app:${p}`]
+    );
     after = path.join(work, 'after');
     await photograph(after, pages);
   }
   const names = pngs(after);
   if (names.length === 0) {
-    console.error('page-pictures: no page could be pictured. Is the name right, and does the page open?');
+    console.error(
+      'page-pictures: no page could be pictured. Is the name right, and does the page open?'
+    );
     if (!taken) process.exitCode = 1;
     return;
   }
@@ -158,10 +226,15 @@ async function main() {
   if (taken) {
     suspects = [];
     for (const name of names) {
-      const same = existsSync(reference(name)) && (await compare(page, reference(name), path.join(after, name))).areas.length === 0;
+      const same =
+        existsSync(reference(name)) &&
+        (await compare(page, reference(name), path.join(after, name))).areas
+          .length === 0;
       if (!same) suspects.push(name);
     }
-    console.log(`page-pictures: ${names.length} pages, ${suspects.length} differ from their reference picture${suspects.length ? `: ${suspects.map((n) => n.slice(0, -4)).join(', ')}` : ''}`);
+    console.log(
+      `page-pictures: ${names.length} pages, ${suspects.length} differ from their reference picture${suspects.length ? `: ${suspects.map((n) => n.slice(0, -4)).join(', ')}` : ''}`
+    );
   }
 
   const before = path.join(work, 'before');
@@ -170,10 +243,17 @@ async function main() {
   const typed = args.filter((a) => a.startsWith('/'));
   const ask = (files) => [...files.map((n) => n.slice(0, -4)), ...typed];
   const beforeOf = (name) =>
-    existsSync(path.join(before, name)) ? path.join(before, name) : taken && existsSync(reference(name)) ? reference(name) : null;
+    existsSync(path.join(before, name))
+      ? path.join(before, name)
+      : taken && existsSync(reference(name))
+        ? reference(name)
+        : null;
   /** What differs, less what differs between two pictures of the same code. */
   const difference = async (name) => {
-    const [one, two] = [beforeOf(name) ?? path.join(after, name), path.join(after, name)];
+    const [one, two] = [
+      beforeOf(name) ?? path.join(after, name),
+      path.join(after, name),
+    ];
     const { areas: changed, size } = await compare(page, one, two);
     let areas = changed;
     for (const [first, again] of [
@@ -181,16 +261,24 @@ async function main() {
       [two, path.join(afterAgain, name)],
     ])
       if (areas.length > 0 && existsSync(first) && existsSync(again))
-        areas = withoutMovement(areas, (await compare(page, first, again)).areas);
+        areas = withoutMovement(
+          areas,
+          (await compare(page, first, again)).areas
+        );
     return { areas, size, moves: changed.length - areas.length };
   };
   const differing = async (files) => {
     const out = [];
-    for (const name of files) if (!beforeOf(name) || (await difference(name)).areas.length > 0) out.push(name);
+    for (const name of files)
+      if (!beforeOf(name) || (await difference(name)).areas.length > 0)
+        out.push(name);
     return out;
   };
   if (suspects.length > 0) {
-    await photograph(before, ask(suspects), { serveDir: checkOutBase(), takes: 2 });
+    await photograph(before, ask(suspects), {
+      serveDir: checkOutBase(),
+      takes: 2,
+    });
     suspects = await differing(suspects);
   }
   // Few pages get this far, so a second look at the new code costs little.
@@ -207,24 +295,43 @@ async function main() {
     const beforeFile = beforeOf(name);
     const afterFile = path.join(after, name);
     const { areas, size, moves } = await difference(name);
-    if (moves > 0) console.log(`page-pictures: ${name.slice(0, -4)} moves by itself; ${moves} spot(s) left out`);
-    const crop = areas.length > 0 ? cropFor(areas, size.height) : { top: 0, height: Math.min(1400, size.height), cut: size.height > 1400 };
+    if (moves > 0)
+      console.log(
+        `page-pictures: ${name.slice(0, -4)} moves by itself; ${moves} spot(s) left out`
+      );
+    const crop =
+      areas.length > 0
+        ? cropFor(areas, size.height)
+        : {
+            top: 0,
+            height: Math.min(1400, size.height),
+            cut: size.height > 1400,
+          };
     await page.setContent(
       sheet({
         beforeUrl: beforeFile && dataUrl(beforeFile),
         afterUrl: dataUrl(afterFile),
-        beforeLabel: drawn ? 'BEFORE' : 'BEFORE (old reference picture: the starting code did not draw)',
+        beforeLabel: drawn
+          ? 'BEFORE'
+          : 'BEFORE (old reference picture: the starting code did not draw)',
         size,
         crop,
         areas,
       })
     );
-    await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
-    await page.locator('body').screenshot({ path: path.join(PICTURES_DIR, name) });
+    await page.waitForFunction(() =>
+      [...document.images].every((i) => i.complete && i.naturalWidth > 0)
+    );
+    await page
+      .locator('body')
+      .screenshot({ path: path.join(PICTURES_DIR, name) });
     pages.push({ name: name.slice(0, -4), file: name, cut: crop.cut });
   }
   await browser.close();
-  writeFileSync(path.join(PICTURES_DIR, 'pictures.json'), `${JSON.stringify({ pages }, null, 2)}\n`);
+  writeFileSync(
+    path.join(PICTURES_DIR, 'pictures.json'),
+    `${JSON.stringify({ pages }, null, 2)}\n`
+  );
   console.log(
     pages.length === 0
       ? `page-pictures: ${names.length} looked at, none looks different.`
