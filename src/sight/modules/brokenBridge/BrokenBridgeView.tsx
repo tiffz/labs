@@ -59,7 +59,7 @@ export default function BrokenBridgeView({
   return (
     <div className={`sight-workspace ${interactionDisabled ? 'sight-workspace--dimmed' : ''}`}>
       <div className="sight-canvas-zone">
-        <div className="sight-bridge-slots" role="list" aria-label="Palette interpolation slots">
+        <div className="sight-bridge-slots" role="group" aria-label="Palette interpolation slots">
           {userSteps.map((step, i) => {
             const empty = challenge.emptyIndices.includes(i);
             return (

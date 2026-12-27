@@ -26,7 +26,7 @@ export default memo(function ComicCoverCard({
   onOpen,
 }: ComicCoverCardProps): React.ReactElement {
   const readHref = zineboxReadHref(comic.id, readerParams);
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: comic.id,
   });
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: comic.id });
@@ -50,8 +50,9 @@ export default memo(function ComicCoverCard({
         .filter(Boolean)
         .join(' ')}
       style={style}
+      // Not dnd-kit's `attributes`: they make the card a button around its link, and tell a screen
+      // reader to press space to drag. Dragging here takes a pointer (useStackDnD.tsx).
       {...listeners}
-      {...attributes}
     >
       <a
         href={readHref}

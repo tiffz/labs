@@ -1,5 +1,6 @@
 import Slider from '@mui/material/Slider';
 import type { SliderProps } from '@mui/material/Slider';
+import type { SliderName } from './sliderName';
 
 const BASE_SX: NonNullable<SliderProps['sx']> = {
   flex: '1 1 0',
@@ -10,7 +11,7 @@ const BASE_SX: NonNullable<SliderProps['sx']> = {
   '& .MuiSlider-rail': { opacity: 0.32 },
 };
 
-export type AppCompactSliderProps = SliderProps;
+export type AppCompactSliderProps = SliderProps & SliderName;
 
 /**
  * Standard MUI slider with reliable rail/track clicks in dense layouts.

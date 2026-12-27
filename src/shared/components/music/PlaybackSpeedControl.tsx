@@ -272,7 +272,7 @@ const PlaybackSpeedControl: React.FC<PlaybackSpeedControlProps> = ({
               <span className="shared-bpm-presets-label">Common speeds</span>
               <div
                 className="shared-bpm-presets-row shared-speed-presets-row"
-                role="list"
+                role="group"
                 aria-label="Common playback speed presets"
               >
                 {filteredPresets.map((preset) => (

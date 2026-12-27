@@ -16069,6 +16069,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-components-slidername-ts-slidername",
+    "name": "SliderName",
+    "path": "src/shared/components/sliderName.ts",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A slider shows no text of its own, so a screen reader needs a name. The types insist on one.",
+    "tags": [
+      "components",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-components-uselabsconfirm-tsx-labsconfirmoptions",
     "name": "LabsConfirmOptions",
     "path": "src/shared/components/useLabsConfirm.tsx",

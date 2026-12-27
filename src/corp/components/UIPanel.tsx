@@ -79,7 +79,8 @@ export function UIPanel({ state, onUseItem, onRestart }: Props) {
       </div>
       <div className="log-section">
         <h3>MEMOS</h3>
-        <div className="log-container" id="log-container">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling box that no key can reach otherwise */}
+        <div className="log-container" id="log-container" role="region" aria-label="Memos" tabIndex={0}>
           <div id="log-messages">
             {state.messages.map((m, i) => (<p key={i}>{m}</p>))}
           </div>
