@@ -1,0 +1,47 @@
+{
+  "title": "A push from a worktree without installed hooks ran no checks, and CI found a stale generated file",
+  "kind": "ci",
+  "class": "guardrail-coverage-gap",
+  "workflows": ["CI/CD"],
+  "runs": [52096729293],
+  "rate": {
+    "red": 1,
+    "of": 47
+  },
+  "match": [
+    {
+      "test": "Shared catalog is current",
+      "error": "NODE_ENV: test|out of date"
+    }
+  ],
+  "whys": {
+    "Why did a stale catalog reach CI?": [
+      {
+        "because": "The commit changed a comment the catalog quotes and did not regenerate the catalog.",
+        "level": "event",
+        "basis": "read",
+        "source": "commit a9f612a5, which fixed it"
+      },
+      {
+        "because": "The commit hook regenerates it and the push hook checks it, but neither ran: the worktree had no `.husky/_`, and git skips a missing hook without a word.",
+        "level": "code",
+        "basis": "read",
+        "source": "the message of a9f612a5; six of 26 worktrees had no `.husky/_/pre-push` on 2026-12-27"
+      },
+      {
+        "because": "The files git runs were made by `npm ci` and ignored by git, so `git worktree add` with a copied or linked node_modules left a checkout with no gate and no warning.",
+        "level": "system",
+        "basis": "measured",
+        "source": "a fresh worktree of the fixed commit, with nothing installed, starts presubmit on push"
+      }
+    ]
+  },
+  "siblings": "Every check that runs only in a hook. The agents' own rule says to check the push log, which relies on someone remembering.",
+  "wrongIf": "A pull request goes red on a check that presubmit runs, and its push log shows no presubmit, from a branch cut after this fix.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "class",
+    "change": "The three files git runs are committed, so each worktree has its hooks from the start.",
+    "guard": "src/shared/ownHooks.test.ts"
+  }
+}

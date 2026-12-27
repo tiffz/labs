@@ -48,7 +48,7 @@ phone-sized Chromium, holds the fonts back until the page has painted, and compa
 | Layout shift while fonts arrive       | Over 0.05 (every app was under in 2026) |
 | Icons on screen                       | Any that never drew                     |
 
-The CI `build` job runs it. By hand: `npm run build && npm run check:page-load` (about 40 seconds);
+Presubmit and the CI `build` job run it. By hand: `npm run build && npm run check:page-load` (the check takes about 25 seconds);
 add `-- --update-baseline` to record a justified change. It hides fonts that only some systems own, so
 a Mac and the runner count the same. Muscle is left out: it streams 20 MB of 3D models.
 
