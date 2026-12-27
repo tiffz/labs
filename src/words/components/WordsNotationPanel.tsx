@@ -152,7 +152,6 @@ export default function WordsNotationPanel({
                   chordLabelsByMeasure={block.localChordLabelsByMeasure}
                   chordStyleByMeasure={block.localChordStyleByMeasure}
                   activeChordMeasure={block.localActiveChordMeasure}
-                  sectionMarkers={[]}
                   hitMap={block.localHitMap}
                   autoFollowPlayback={autoFollowPlayback}
                   isPlaying={isPlaying}
