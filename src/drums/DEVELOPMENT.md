@@ -28,7 +28,7 @@ This document records major architectural decisions for the Darbuka Rhythm Train
 
 **Rationale**: Adds spatial depth and realism to drum sounds.
 
-**Implementation**: Loads impulse response from `domestic-living-room.mp4` (OpenAir Library) with fallback to generated IR. Dry/wet gain nodes for adjustable strength (default 20%).
+**Implementation**: Loads impulse response from `domestic-living-room.mp4` (OpenAIR library; license still to confirm, see `src/shared/legal/borrowedAssets.ts`) with fallback to generated IR. Dry/wet gain nodes for adjustable strength (default 20%).
 
 **Benefits**: More realistic playback, adjustable intensity, graceful fallback.
 

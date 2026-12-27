@@ -260,6 +260,21 @@
   color: var(--pfs-option-desc-color, rgba(100, 116, 139, 0.95));
 }
 
+.shared-playback-field-select__credit {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid rgba(100, 116, 139, 0.2);
+  background-color: var(--pfs-bg, #fff);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #475569;
+}
+
+.shared-playback-field-select__credit a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .shared-playback-field-select__option-trailing {
   flex-shrink: 0;
 }

@@ -14,6 +14,7 @@ import {
   usePopoverScrollAnchorSync,
 } from '../../hooks/usePopoverScrollAnchorSync';
 import type { SampledPianoLoadState } from '../../music/sampledPianoLoadState';
+import { LABS_CREDITS_HREF } from '../../legal/labsCredits';
 import { SOUND_OPTIONS, type SoundType } from '../../music/soundOptions';
 import './playbackFieldSelect.css';
 
@@ -173,6 +174,13 @@ export function PlaybackSoundSelect({
             );
           })}
         </div>
+        <p className="shared-playback-field-select__credit">
+          Sampled piano:{' '}
+          <a href={LABS_CREDITS_HREF} target="_blank" rel="noopener noreferrer">
+            Salamander Grand Piano by Alexander Holm
+          </a>
+          , CC BY 3.0
+        </p>
       </AnchoredPopover>
     </div>
   );

@@ -130,9 +130,5 @@
   "/zines/": {
     "smallText": 1
   },
-  "/drums/universal_tom/": {
-    "a11y": {
-      "color-contrast": 3
-    }
-  }
+  "/drums/universal_tom/": {}
 }

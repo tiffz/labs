@@ -22004,6 +22004,36 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-legal-borrowedassets-ts-borrowed-assets",
+    "name": "BORROWED_ASSETS",
+    "path": "src/shared/legal/borrowedAssets.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-legal-borrowedassets-ts-borrowedasset",
+    "name": "BorrowedAsset",
+    "path": "src/shared/legal/borrowedAssets.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-legal-labscookieconsentpolicy-ts-islabslocalhost",
     "name": "isLabsLocalHost",
     "path": "src/shared/legal/labsCookieConsentPolicy.ts",
@@ -22152,6 +22182,23 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-legal-labscredits-ts-labs-credits-href",
+    "name": "LABS_CREDITS_HREF",
+    "path": "src/shared/legal/labsCredits.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Credits and license notices for borrowed sounds, data and models (`public/legal/credits.html`).",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "const",
     "demoId": null
   },
   {
