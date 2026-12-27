@@ -113,6 +113,9 @@ first use), which takes speed and pitch separately. The element stays the transp
 - `TransposeFollow` (`transposeFollow.ts`) holds the maths. It nudges the speed to close a small
   error, moves past 30 ms, and goes silent past 150 ms or while the element is not moving. It uses
   `MediaClockTiming`, so the music waits for the same proof of playback as the click.
+- Loading the worklet on a first Play stops the audio clock for a moment, then it steps. So the
+  follower takes its place only after both clocks have run at the same pace between two readings, and
+  takes it again until something sounds. Before this, first plays under load began up to 65 ms off.
 - The worklet plays decoded buffers, not live input. It reads ahead and cancels its own latency;
   live input would put the music a block (50-120 ms) behind the click.
 - The worklet loads from the library's own file (`moduleUrl`, `stretchNode.ts`). Left to itself the
