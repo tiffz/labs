@@ -48,7 +48,7 @@ const RECENT_MS = 3 * 24 * 60 * 60 * 1000;
 const DEPLOY_WAIT_MS = 45 * 60 * 1000;
 const NEW_PAGE_WAIT_MS = 10 * 60 * 1000;
 /** What the agent may say itself. Merges and live checks are written by the commands that do them. */
-const MAY_LOG = ['gave-up', 'needs-person'];
+const MAY_LOG = ['gave-up', 'needs-person', 'quiet'];
 
 const run = (command, args) =>
   execFileSync(command, args, {

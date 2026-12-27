@@ -109,7 +109,11 @@ message.
 
 ## 7. Stop
 
-End the run after two merges, when it is 6:00 or later, or when `next` says stop. Do not leave a pull
-request open without a log line (`--pr <n>`) that says where it stands: one with `needs-person` or
-`gave-up` no longer holds up the next night. Your last message is three lines at most:
-what changed for visitors, what you gave up on, what needs Tiff.
+End the run after two merges, when nothing is left to pick, four hours after you started (the Mac may
+wake at any time, so note it at the start), or when `next` says stop. A night that logged nothing
+else writes one line, so a quiet night does not look like a dead agent:
+`npm run nightly -- log --problem none --outcome quiet --say "<what you measured>"`.
+
+Do not leave a pull request open without a log line (`--pr <n>`) that says where it stands: one with
+`needs-person` or `gave-up` no longer holds up the next night. Your last message is three lines at
+most: what changed for visitors, what you gave up on, what needs Tiff.

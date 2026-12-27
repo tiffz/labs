@@ -333,6 +333,12 @@ describe('what the agent remembers and does next', () => {
     expect(readLog([{ author_association: 'OWNER', body: 'Nice work' }, comment({ outcome: 'made-up' })])).toEqual([]);
   });
 
+  it('can say that a night had nothing to do, and the next night starts as usual', () => {
+    const quiet = { problem: 'none', outcome: 'quiet' };
+    expect(readLog([comment(quiet)])).toEqual([quiet]);
+    expect(step({ log: [quiet] })).toBe('pick');
+  });
+
   it('stops when the log issue is closed or missing', () => {
     expect(step({ issue: { state: 'CLOSED' }, mainRun: red })).toBe('stop');
     expect(step({ issue: null })).toBe('stop');
@@ -351,7 +357,7 @@ describe('what the agent remembers and does next', () => {
 
   it('does not forget a live check because something else was logged since', () => {
     const merged = { outcome: 'merged', sha: 'abc', problem: '/a/ paint', pr: 5 };
-    for (const outcome of ['needs-person', 'gave-up', 'fixed-main', 'kept'])
+    for (const outcome of ['needs-person', 'gave-up', 'fixed-main', 'kept', 'quiet'])
       expect(step({ log: [merged, { outcome, problem: 'main ci' }] }), outcome).toBe('check-live');
     for (const outcome of ['needs-person', 'reverted', 'kept'])
       expect(uncheckedMerge([merged, { outcome, problem: '/a/ paint' }]), outcome).toBeUndefined();

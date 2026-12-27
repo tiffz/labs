@@ -211,7 +211,7 @@ export function whyNotFixed(id, before, after) {
 const ENTRY = /<!-- nightly (\{.*\}) -->\s*$/;
 const OUTCOMES = [
   ...['merged', 'kept', 'reverted', 'fixed-main'],
-  ...['gave-up', 'needs-person'],
+  ...['gave-up', 'needs-person', 'quiet'],
 ];
 
 /**
