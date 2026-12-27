@@ -29,9 +29,10 @@ import {
 } from './hooks/useWordsSectionsState';
 import { useWordsRandomization, useWordsBackingBeatPlayback } from './hooks/useWordsRandomization';
 import {
+  useWordsBackingBeatMeter,
   useWordsKeyboardShortcuts,
   useWordsPlaybackLifecycle,
-  useWordsTimeSignatureTemplateReset,
+  useWordsTimeSignatureChange,
 } from './hooks/useWordsPlaybackLifecycle';
 import { useWordsSongModel } from './hooks/useWordsSongModel';
 import { useWordsSectionsColumnProps } from './hooks/useWordsSectionsColumnProps';
@@ -53,8 +54,8 @@ import {
   APP_DEFAULT_GENERATION_SETTINGS,
   BACKING_FALLBACK_TEMPLATE,
   DEFAULT_TIME_SIGNATURE,
-  DEFAULT_WORD_RESULT,
 } from './utils/wordsAppDefaults';
+import { WORDS_LINK_DEFAULTS } from './utils/wordsLink';
 
 const App: React.FC = () => {
   const sectionsState = useWordsSectionsState();
@@ -69,7 +70,7 @@ const App: React.FC = () => {
     applyLyricImport,
   } = sectionsState;
 
-  const [notation, setNotation] = useState<string>(DEFAULT_WORD_RESULT.notation);
+  const [linkRhythm, setLinkRhythm] = useState<string | null>(null);
   const [timeSignature, setTimeSignature] = useState<TimeSignature>(DEFAULT_TIME_SIGNATURE);
 
   const {
@@ -80,23 +81,29 @@ const App: React.FC = () => {
     storageKey: 'words-metronome-prefs',
     timeSignature,
   });
-  const [bpm, setBpm] = useState<number>(100);
-  const [metronomeEnabled, setMetronomeEnabled] = useState<boolean>(true);
-  const [autoFollowPlayback, setAutoFollowPlayback] = useState<boolean>(true);
+  const [bpm, setBpm] = useState<number>(WORDS_LINK_DEFAULTS.bpm);
+  const [metronomeEnabled, setMetronomeEnabled] = useState<boolean>(
+    WORDS_LINK_DEFAULTS.metronomeEnabled
+  );
+  const [autoFollowPlayback, setAutoFollowPlayback] = useState<boolean>(
+    WORDS_LINK_DEFAULTS.autoFollowPlayback
+  );
   const [generationMenuOpen, setGenerationMenuOpen] = useState<boolean>(false);
   const [soundMenuOpen, setSoundMenuOpen] = useState<boolean>(false);
   const [randomizeMenuOpen, setRandomizeMenuOpen] = useState<boolean>(false);
   const [selectedRandomizeMode, setSelectedRandomizeMode] = useState<RandomizeMode>('phrasing');
   const [sectionRandomizeMenuId, setSectionRandomizeMenuId] = useState<string | null>(null);
   const [sectionChorusLinkMenuId, setSectionChorusLinkMenuId] = useState<string | null>(null);
-  const [drumsVolume, setDrumsVolume] = useState<number>(100);
+  const [drumsVolume, setDrumsVolume] = useState<number>(WORDS_LINK_DEFAULTS.drumsVolume);
   const [masterVolume, setMasterVolume] = useState<number>(100);
   const [masterMuted, setMasterMuted] = useState<boolean>(false);
   const [drumsMuted, setDrumsMuted] = useState<boolean>(false);
   const [accentMuted, setAccentMuted] = useState<boolean>(false);
   const [metronomeMuted, setMetronomeMuted] = useState<boolean>(false);
-  const [chordSoundType, setChordSoundType] = useState<SoundType>('piano');
-  const [chordVolume, setChordVolume] = useState<number>(58);
+  const [chordSoundType, setChordSoundType] = useState<SoundType>(
+    WORDS_LINK_DEFAULTS.chordSoundType
+  );
+  const [chordVolume, setChordVolume] = useState<number>(WORDS_LINK_DEFAULTS.chordVolume);
   const [chordMuted, setChordMuted] = useState<boolean>(false);
   const [backingBeatEnabled, setBackingBeatEnabled] = useState<boolean>(false);
   const [backingBeatUseTemplate, setBackingBeatUseTemplate] = useState<boolean>(true);
@@ -153,11 +160,16 @@ const App: React.FC = () => {
   const urlHistoryStateRef = useRef<UrlRoutingHistoryState>({ lastPushTime: 0 });
   const handleStopRef = useRef<(() => void) | null>(null);
 
+  const changeTimeSignature = useWordsTimeSignatureChange({
+    timeSignature,
+    setTimeSignature,
+    applySectionsChange: sectionsState.applySectionsChange,
+  });
+
   const songModel = useWordsSongModel({
     sections,
     songKey,
-    notation,
-    setNotation,
+    linkRhythm,
     timeSignature,
     bpm,
     metronomeEnabled,
@@ -188,6 +200,7 @@ const App: React.FC = () => {
     templatePresets: songModel.templatePresets,
   });
 
+  const { notation } = songModel;
   const hasRhythm = songModel.rhythmStatus === 'ready';
 
   const playbackRange = useWordsPlaybackRangeState();
@@ -316,7 +329,7 @@ const App: React.FC = () => {
     songKey,
     setSongKey,
     timeSignature,
-    setTimeSignature,
+    setTimeSignature: changeTimeSignature,
     metronomeEnabled,
     setMetronomeEnabled,
     handleMetronomeToggle,
@@ -432,10 +445,9 @@ const App: React.FC = () => {
     setPendingPlaybackStartMode,
   });
 
-  useWordsTimeSignatureTemplateReset({
+  useWordsBackingBeatMeter({
     timeSignature,
     templatePresets: songModel.templatePresets,
-    applySectionsChange: sectionsState.applySectionsChange,
     setBackingBeatNotation,
   });
 
@@ -517,6 +529,7 @@ const App: React.FC = () => {
       sections,
       songKey,
       notation,
+      generatedNotation: songModel.generated.notation,
       hasRhythm,
       bpm,
       timeSignature,
@@ -531,7 +544,7 @@ const App: React.FC = () => {
       setSections,
       setSongKey,
       setBpm,
-      setNotation,
+      setLinkRhythm,
       setTimeSignature,
       setMetronomeEnabled,
       setAutoFollowPlayback,

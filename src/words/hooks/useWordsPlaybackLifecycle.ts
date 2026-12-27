@@ -1,11 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { SongSection } from '../../shared/music/songSections';
-import {
-  getCompatibleStylingStrategies,
-  isStrategyCompatibleWithTimeSignature,
-} from '../../shared/music/chordStylingCompatibility';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import { createAppAnalytics } from '../../shared/utils/analytics';
+import { isSameTimeSignature, resetTemplatesForTimeSignature } from '../utils/wordsTemplateHelpers';
 
 const wordsAnalytics = createAppAnalytics('words');
 
@@ -133,37 +130,37 @@ export function useWordsPlaybackLifecycle(params: {
   }, [notation, timeSignature, hasRhythm]);
 }
 
-export function useWordsTimeSignatureTemplateReset(params: {
+/** The meter menu. Picking a meter gives every section a template that fits it. */
+export function useWordsTimeSignatureChange(params: {
+  timeSignature: TimeSignature;
+  setTimeSignature: (timeSignature: TimeSignature) => void;
+  applySectionsChange: (transform: (previous: SongSection[]) => SongSection[]) => void;
+}): (next: TimeSignature) => void {
+  const { timeSignature, setTimeSignature, applySectionsChange } = params;
+  return useCallback(
+    (next) => {
+      setTimeSignature(next);
+      applySectionsChange((previous) =>
+        resetTemplatesForTimeSignature(previous, timeSignature, next)
+      );
+    },
+    [timeSignature, setTimeSignature, applySectionsChange]
+  );
+}
+
+/** The backing beat is not in the link, so it takes a pattern that fits however the meter changes. */
+export function useWordsBackingBeatMeter(params: {
   timeSignature: TimeSignature;
   templatePresets: Array<{ notation: string }>;
-  applySectionsChange: (transform: (previous: SongSection[]) => SongSection[]) => void;
   setBackingBeatNotation: (notation: string) => void;
 }): void {
-  const prevTimeSignatureRef = useRef(params.timeSignature);
+  const { timeSignature, templatePresets, setBackingBeatNotation } = params;
+  const previousRef = useRef(timeSignature);
   useEffect(() => {
-    const prev = prevTimeSignatureRef.current;
-    prevTimeSignatureRef.current = params.timeSignature;
-    if (
-      prev.numerator === params.timeSignature.numerator &&
-      prev.denominator === params.timeSignature.denominator
-    ) {
-      return;
-    }
-    const newDefault = params.templatePresets[0]?.notation ?? '';
-    if (!newDefault) return;
-    params.applySectionsChange((previous) =>
-      previous.map((section) => ({
-        ...section,
-        templateNotation: newDefault,
-        chordStyleId: isStrategyCompatibleWithTimeSignature(
-          section.chordStyleId,
-          params.timeSignature
-        )
-          ? section.chordStyleId
-          : (getCompatibleStylingStrategies(params.timeSignature)[0] ?? 'simple'),
-      }))
-    );
-    params.setBackingBeatNotation(newDefault);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.timeSignature, params.templatePresets]);
+    const previous = previousRef.current;
+    previousRef.current = timeSignature;
+    const notation = templatePresets[0]?.notation;
+    if (isSameTimeSignature(previous, timeSignature) || !notation) return;
+    setBackingBeatNotation(notation);
+  }, [timeSignature, templatePresets, setBackingBeatNotation]);
 }

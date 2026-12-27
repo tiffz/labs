@@ -36,6 +36,7 @@ function openWords(link: string, rhythm: string | null) {
           sections: props.lyrics ? [{ ...sections[0], lyrics: props.lyrics }] : sections,
           songKey: DEFAULT_SONG_KEY,
           notation: isDefaultSong || !props.rhythm ? DEFAULT_WORD_RESULT.notation : props.rhythm,
+          generatedNotation: isDefaultSong || !props.rhythm ? DEFAULT_WORD_RESULT.notation : props.rhythm,
           hasRhythm: isDefaultSong || props.rhythm !== null,
           bpm: 100,
           timeSignature: DEFAULT_TIME_SIGNATURE,
@@ -50,7 +51,7 @@ function openWords(link: string, rhythm: string | null) {
           setSections,
           setSongKey: ignore,
           setBpm: ignore,
-          setNotation: ignore,
+          setLinkRhythm: ignore,
           setTimeSignature: ignore,
           setMetronomeEnabled: ignore,
           setAutoFollowPlayback: ignore,
@@ -103,6 +104,17 @@ describe('the link of a shared song', () => {
     const entries = window.history.length;
     rerender({ rhythm: SHARED_RHYTHM });
     expect(addressBar()).toBe(SHARED_LINK);
+    expect(window.history.length).toBe(entries);
+  });
+
+  it('gains the rhythm of an edit made while waiting without a second history entry', () => {
+    const { rerender } = openWords(SHARED_LINK, null);
+    const lyrics = 'Tomorrow the piano';
+    rerender({ rhythm: null, lyrics });
+    expect(addressBar()).not.toContain('pat64');
+    const entries = window.history.length;
+    rerender({ rhythm: SHARED_RHYTHM, lyrics });
+    expect(addressBar()).toContain(`pat64=${encodeBase64UrlUtf8(SHARED_RHYTHM)}`);
     expect(window.history.length).toBe(entries);
   });
 });

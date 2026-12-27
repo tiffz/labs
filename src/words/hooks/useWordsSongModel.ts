@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { parseRhythm } from '../../shared/rhythm/rhythmParser';
 import type { PlaybackSettings, TimeSignature } from '../../shared/rhythm/types';
 import {
@@ -8,8 +8,9 @@ import {
 import type { SongKey } from '../../shared/music/songKeyFormat';
 import type { SongSection } from '../../shared/music/songSections';
 import { createWordsExportAdapter } from '../utils/exportAdapter';
-import type { WordRhythmGenerationSettings, WordRhythmResult } from '../utils/prosodyEngine';
+import type { WordRhythmGenerationSettings } from '../utils/prosodyEngine';
 import { DEFAULT_WORD_RESULT } from '../utils/wordsAppDefaults';
+import { isDefaultSong } from '../utils/wordsLink';
 import {
   buildChordLabelsByMeasure,
   buildChordStyleByMeasure,
@@ -44,8 +45,8 @@ const NO_PLANS: SectionRenderPlan[] = [];
 export function useWordsSongModel(params: {
   sections: SongSection[];
   songKey: SongKey;
-  notation: string;
-  setNotation: React.Dispatch<React.SetStateAction<string>>;
+  /** The rhythm of a link that holds no song. It belongs to the default song and to no other. */
+  linkRhythm: string | null;
   timeSignature: TimeSignature;
   bpm: number;
   metronomeEnabled: boolean;
@@ -66,8 +67,7 @@ export function useWordsSongModel(params: {
   const {
     sections,
     songKey,
-    notation,
-    setNotation,
+    linkRhythm,
     timeSignature,
     bpm,
     metronomeEnabled,
@@ -86,12 +86,6 @@ export function useWordsSongModel(params: {
     backingBeatNotation,
   } = params;
 
-  const [generated, setGenerated] = useState<WordRhythmResult>(() => DEFAULT_WORD_RESULT);
-
-  const parsedRhythm = useMemo(
-    () => parseRhythm(notation, timeSignature),
-    [notation, timeSignature]
-  );
   const templatePresets = useMemo(
     () => buildTemplatePresets(timeSignature),
     [timeSignature]
@@ -137,6 +131,21 @@ export function useWordsSongModel(params: {
       timeSignature,
       fullMeasureRestNotation,
     ]
+  );
+  // Computed with the song, never stored: a render that pairs one song's words with another's rhythm
+  // would be saved to the address.
+  const generated = useMemo(
+    () =>
+      hasRhythm
+        ? mergeSectionRenderResults(sectionRenderPlans, sixteenthsPerMeasure)
+        : DEFAULT_WORD_RESULT,
+    [hasRhythm, sectionRenderPlans, sixteenthsPerMeasure]
+  );
+  const notation =
+    linkRhythm !== null && isDefaultSong(params) ? linkRhythm : generated.notation;
+  const parsedRhythm = useMemo(
+    () => parseRhythm(notation, timeSignature),
+    [notation, timeSignature]
   );
   const sectionMeasureRanges = useMemo(
     () => buildSectionMeasureRanges(sectionRenderPlans),
@@ -274,17 +283,10 @@ export function useWordsSongModel(params: {
     [parsedRhythm.measures, bpm]
   );
 
-  // Before paint, or the new score shows for a frame with the last song's syllables.
-  useLayoutEffect(() => {
-    if (!hasRhythm) return;
-    const mergedResult = mergeSectionRenderResults(sectionRenderPlans, sixteenthsPerMeasure);
-    setGenerated(mergedResult);
-    setNotation(mergedResult.notation);
-  }, [hasRhythm, sectionRenderPlans, sixteenthsPerMeasure, setNotation]);
-
   return {
     rhythmStatus,
     generated,
+    notation,
     parsedRhythm,
     templatePresets,
     effectiveSections,
