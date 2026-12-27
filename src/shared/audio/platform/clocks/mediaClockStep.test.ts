@@ -385,6 +385,29 @@ describe('MediaClockTiming', () => {
     });
   });
 
+  it('owes the landed beat when the time moves on before loading ends', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 3.98));
+    const loading = { loading: true };
+    // Read off YouTube at a loop wrap on the live site: 2.187 came a frame ahead of "playing".
+    timing.observe(at(0.016, 2), loading);
+    timing.observe(at(0.3, 2), loading);
+    expect(timing.observe(at(0.316, 2.187), loading).kind).toBe('held');
+    expect(timing.observe(at(0.333, 2.208))).toEqual({
+      kind: 'resumed',
+      owedFrom: 1.95,
+    });
+  });
+
+  it('after a long frame gap, does not count a beat that was never queued as sounded', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 3.9));
+    // No frame for 0.7 s. Hits were queued up to 4.4 only, so the beat at 4.5 never sounded.
+    timing.observe(at(0.7, 4.02), { loading: true });
+    const update = timing.observe(at(0.716, 4.04));
+    expect(update.kind === 'resumed' && update.owedFrom).toBeCloseTo(4.401, 6);
+  });
+
   it('does not hold in a hidden tab, which ticks once a second', () => {
     const timing = new MediaClockTiming();
     timing.observe(at(0, 1));

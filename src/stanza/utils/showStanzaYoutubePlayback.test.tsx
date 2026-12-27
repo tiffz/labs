@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Suspense, use, useState } from 'react';
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import { showStanzaYoutubePlayback } from './stanzaPlaybackStateMerge';
 
 /**
  * React shows a Suspense fallback for an urgent update and keeps the old page for a transition, so
  * a page that suspends on its new playhead tells the two apart.
  */
-const never = new Promise<never>(() => {});
+let ready: Promise<void>;
+let finish: () => void;
+beforeEach(() => {
+  ready = new Promise((resolve) => (finish = resolve));
+});
 function Page({ time }: { time: number }) {
-  if (time > 0) use(never);
-  return <p>old page</p>;
+  if (time > 0) use(ready);
+  return <p>at {time}</p>;
 }
 
 function Host({ isPlaying }: { isPlaying: boolean }) {
@@ -46,6 +50,9 @@ async function report(isPlaying: boolean) {
 it('renders a playing video in a transition, so the page can still queue beats', async () => {
   await report(true);
   expect(screen.queryByText('blocked')).toBeNull();
+  // Put off, not thrown away.
+  await act(async () => finish());
+  expect(screen.getByText('at 3')).toBeTruthy();
 });
 
 it('renders a pause at once', async () => {

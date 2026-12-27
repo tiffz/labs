@@ -26,6 +26,8 @@ declare global {
     __fakeYouTubePressInVideo?: () => void;
     /** Run out of data where it is, as on a slow connection: load, then carry on. */
     __fakeYouTubeStall?: () => void;
+    /** Set once a stall has run. */
+    __fakeYouTubeStalled?: boolean;
     /** While true, a video that starts to load keeps loading, however slow the machine is. */
     __fakeYouTubeHoldLoading?: boolean;
   }
@@ -51,6 +53,7 @@ function installFakeYouTube(options: {
     private position = 0;
     private playingSince = 0;
     private staleUntil = 0;
+    private starts = 0;
     private rate = 1;
     private volume = 100;
     private timers: number[] = [];
@@ -91,6 +94,7 @@ function installFakeYouTube(options: {
         this.cancelTimers();
         this.position = this.getCurrentTime();
         this.enter(State.BUFFERING);
+        window.__fakeYouTubeStalled = true;
         this.playAfter(270, 0.02);
       };
       this.later(50, () => this.events.onReady?.());
@@ -120,8 +124,11 @@ function installFakeYouTube(options: {
     }
 
     private playAfter(ms: number, aheadSec: number): void {
+      // Measured: now and then the new time shows a frame or two before the player says PLAYING.
+      const timeFirst = this.starts++ % 2 === 1;
+      if (timeFirst) this.later(ms - 40, () => (this.position += aheadSec));
       this.later(ms, () => {
-        this.position += aheadSec;
+        if (!timeFirst) this.position += aheadSec;
         this.playingSince = performance.now();
         this.enter(State.PLAYING);
         const left = (durationSec - this.position) / this.rate;
