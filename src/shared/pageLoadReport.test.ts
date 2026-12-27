@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
 import * as pageLoad from '../../scripts/page-load-report.mjs';
 
-const { findProblems, hideSystemFonts, worstBurst } = pageLoad;
+const { findProblems, firstDownloads, hideSystemFonts, worstBurst } = pageLoad;
 const good = { kb: 500, shift: 0, moved: undefined, hiddenIcons: [] };
 
 describe('page load report', () => {
@@ -41,6 +41,14 @@ describe('page load report', () => {
   it('leaves web fonts, stand-ins and system-ui alone', () => {
     const css = `font-family:Inter,"Inter Fallback",system-ui;--x-Helvetica:1`;
     expect(hideSystemFonts(css)).toBe(css);
+  });
+
+  it('counts a font that arrived twice once, as a browser with a cache would', () => {
+    const font = { url: '/assets/bravura.woff2', bytes: 242 };
+    const page = { url: '/maqam/', bytes: 10 };
+    expect(firstDownloads([page, font, font])).toBe(252);
+    // A copy cut short, or answered from the cache, must not replace the full one.
+    expect(firstDownloads([font, { ...font, bytes: 0 }])).toBe(242);
   });
 
   it('scores a burst of shifts together, and bursts a second apart on their own', () => {

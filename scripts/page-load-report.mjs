@@ -125,6 +125,17 @@ export function worstBurst(shifts) {
   return worst;
 }
 
+/**
+ * What a visitor downloads: each file once. Holding the fonts back makes Playwright turn the browser
+ * cache off, so a font asked for twice arrives twice here and once for everyone else.
+ */
+export function firstDownloads(files) {
+  const sizes = new Map();
+  for (const { url, bytes } of files)
+    sizes.set(url, Math.max(bytes, sizes.get(url) ?? 0));
+  return [...sizes.values()].reduce((sum, bytes) => sum + bytes, 0);
+}
+
 async function measure(browser, origin, route) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -161,10 +172,16 @@ async function measure(browser, origin, route) {
     });
     const cdp = await context.newCDPSession(page);
     await cdp.send('Network.enable');
-    let bytes = 0;
-    cdp.on(
-      'Network.loadingFinished',
-      (event) => (bytes += event.encodedDataLength)
+    const urls = new Map();
+    const files = [];
+    cdp.on('Network.requestWillBeSent', ({ requestId, request }) =>
+      urls.set(requestId, request.url)
+    );
+    cdp.on('Network.loadingFinished', ({ requestId, encodedDataLength }) =>
+      files.push({
+        url: urls.get(requestId) ?? requestId,
+        bytes: encodedDataLength,
+      })
     );
     await page.goto(origin + route, { waitUntil: 'commit' });
     await page.waitForFunction(
@@ -205,7 +222,7 @@ async function measure(browser, origin, route) {
     const worst = [...shifts].sort((a, b) => b.value - a.value)[0];
     return {
       route,
-      kb: Math.round(bytes / 1024),
+      kb: Math.round(firstDownloads(files) / 1024),
       shift: Number(worstBurst(shifts).toFixed(3)),
       moved: worst?.element,
       hiddenIcons,
