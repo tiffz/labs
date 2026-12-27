@@ -1321,7 +1321,7 @@ export default defineConfig({
      * than a global default nobody questions.
      */
     environment: 'node',
-    setupFiles: ['./shared/test/setupTests.ts', './words/test/setupProsodyDictionary.ts'],
+    setupFiles: ['./shared/test/setupTests.ts', './shared/test/blockOutsideNetwork.ts', './words/test/setupProsodyDictionary.ts'],
     include: ['**/*.test.{js,ts,jsx,tsx}'],
     exclude: [
       'src/**/e2e/**',
