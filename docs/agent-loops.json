@@ -1,0 +1,41 @@
+{
+  "_note": "Every agent that runs without Tiff watching (docs/AGENT_LOOPS.md). `on: false` stops a loop and its health checks. `watchFrom` is when judging starts. Only a person turns a loop on or raises a limit.",
+  "maxWeeklyUsagePercent": 60,
+  "loops": [
+    {
+      "id": "nightly-quality",
+      "job": "Fixes the worst measured speed, layout, crash or accessibility problem",
+      "runs": "Claude app on the Mac",
+      "on": false,
+      "watchFrom": "2026-12-27",
+      "maxQuietDays": 7,
+      "branch": "nightly/",
+      "log": "nightly-agent",
+      "marker": "nightly"
+    },
+    {
+      "id": "audit-fixer",
+      "job": "Repairs a failed nightly or weekly audit",
+      "runs": "Claude cloud, daily 19:00 UTC",
+      "on": true,
+      "watchFrom": "2026-10-09",
+      "maxQuietDays": 14,
+      "branch": "audit-fix/"
+    },
+    {
+      "id": "weekly-scout",
+      "job": "Tests one app like a skeptical user, and now and then proposes a product change",
+      "runs": "Claude app on the Mac",
+      "on": false,
+      "watchFrom": "2026-12-27",
+      "maxQuietDays": 16,
+      "branch": "scout/"
+    }
+  ],
+  "proposals": {
+    "minDaysApart": 28,
+    "maxOpen": 2,
+    "pauseAfterNos": 3,
+    "pauseDays": 42
+  }
+}

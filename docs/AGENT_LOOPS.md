@@ -1,0 +1,76 @@
+# Agents that run on their own
+
+The system that improves the apps without Tiff watching: which agents run, what each may do, and how
+we know they are worth it. Roster and limits: [`agent-loops.json`](agent-loops.json).
+
+## The loops
+
+| Loop                                                             | Finds work by                  | May do                                   |
+| ---------------------------------------------------------------- | ------------------------------ | ---------------------------------------- |
+| **nightly-quality** (in progress)                                | Measuring the live site        | Merge, when code proves the gain         |
+| **audit-fixer**                                                  | A failed nightly or weekly job | Merge, when CI passes                    |
+| [**weekly-scout**](../.agents/skills/labs-weekly-scout/SKILL.md) | Using one app like a skeptic   | Open one pull request; file one proposal |
+
+Three loops, each with one kind of evidence. Add one only when none of these can see the problem.
+
+**A loop earns the right to merge.** It starts by opening pull requests for Tiff. After five in a row
+merged without rework, Tiff may let it merge. Two undone merges in 28 days take that away. Nothing
+that saves, syncs, deletes or signs in is ever merged by a loop: those bugs cost work that exists
+nowhere else.
+
+## Judge the result, not the run
+
+The audit fixer started on 2026-10-09. It ran every day, wrote fixes, and reported success. GitHub
+refused every push, so by 2026-12-26 it had opened no pull request. Nobody noticed for 79 days,
+because the only signal was its own report.
+
+So a loop must leave a mark that needs write access: a pull request, or a line on its log issue, even
+on a quiet run. Every Monday a GitHub workflow with no agent in it
+([`weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml)) checks for one
+and opens a `loop-health` issue when a loop is:
+
+| State      | Means                                                                                            | Then                            |
+| ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------- |
+| **broken** | No mark for longer than its limit                                                                | Fix its access, or turn it off  |
+| **stop**   | Two merges undone in 28 days, three pull requests thrown away in a row, or over two left waiting | `start` refuses until it clears |
+
+`npm run loops` shows the same table any time.
+
+## Switches
+
+- **Everything:** close the issue labelled `agent-loops`.
+- **One loop:** `"on": false` in the roster, or pause its schedule.
+- **Money:** a run does not start once the week's plan usage reaches `maxWeeklyUsagePercent`.
+- **Bad deploy:** revert the pull request, or use [`ROLLBACK.md`](ROLLBACK.md).
+
+A loop has to ask (`npm run loops -- start`). The audit fixer and the nightly agent do not ask yet:
+the first is stopped from its schedule, the second by its own issue.
+
+## Proposals
+
+At most one every 28 days and two waiting. Three noes in a row pause them for six weeks. Closing the
+issue is the answer: completed is yes, not planned is no. Agents write plausible product ideas
+easily, so the limit is on how many reach Tiff, and an idea nobody answers blocks the next one.
+
+## Where they run
+
+The Mac sleeps on battery: from 20 to 26 December 2026 it was never awake between 02:00 and noon. A
+missed task runs when the app next opens, so a nightly task on the Mac really runs beside Tiff's own
+work. Weekly jobs do not mind. Nightly ones belong in the cloud, once Claude can push from there.
+
+## Is it worth it?
+
+Once a month, ask of each loop: what did it change that Tiff noticed? None for two months, turn it off.
+
+## Sources
+
+- Agents judge their own work too kindly; use a separate checker:
+  [Anthropic](https://www.anthropic.com/engineering/harness-design-long-running-apps).
+- 31% of an agent's UI bug reports matched real seeded bugs:
+  [GUITAR-Bench](https://arxiv.org/html/2611.35635).
+- Performance pull requests by agents were merged least, 55%, and duplicates were a main reason for
+  rejection: [study of 33,600](https://arxiv.org/html/2601.15195).
+- Freeze when the budget is spent: [Google SRE](https://sre.google/workbook/error-budget-policy/).
+- Simulated users miss what real ones say: [NN/g](https://www.nngroup.com/articles/synthetic-users-vs-human-respondents/).
+- "Succeeded" on a cloud task does not mean the task was done:
+  [Claude Code docs](https://code.claude.com/docs/en/routines).

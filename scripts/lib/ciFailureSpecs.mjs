@@ -168,6 +168,21 @@ async function gh(args) {
   return stdout;
 }
 
+/**
+ * One job's log. Newer versions of gh refuse to print a log's colour codes unless told to, and older
+ * ones do not know the flag, so ask again only when refused. The weekly report on GitHub's runner
+ * read none of 15 failed runs because of this.
+ */
+export async function readJobLog(jobId) {
+  const args = ['api', `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`];
+  try {
+    return await gh(args);
+  } catch (err) {
+    if (!String(err.stderr).includes('--allow-escape-sequences')) throw err;
+    return gh([...args, '--allow-escape-sequences']);
+  }
+}
+
 /** This step only reports that another job failed, so it is never a cause of its own. */
 export const ROLL_UP_STEP = 'Every e2e leg passed';
 
@@ -228,7 +243,7 @@ export async function readFailedSpecs(runs, { concurrency = 4 } = {}) {
         const specs = new Map();
         const failures = new Map();
         for (const job of jobs.filter((j) => RED.has(j.conclusion))) {
-          const log = await gh(['api', `${base}/jobs/${job.id}/logs`]);
+          const log = await readJobLog(job.id);
           for (const spec of parseFailedSpecs(log)) specs.set(spec.key, spec);
           for (const failure of failuresInJob(job, log))
             failures.set(failure.test, failure);
