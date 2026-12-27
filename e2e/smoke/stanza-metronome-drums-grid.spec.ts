@@ -719,6 +719,7 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
     });
     await playButton(page).click();
     await songPast(page, 2.3);
+    expect(await page.evaluate(() => window.__fakeYouTubeStalled)).toBe(true);
     const { hits } = await collect(page);
     for (const sample of SAMPLES) {
       const beats = hits

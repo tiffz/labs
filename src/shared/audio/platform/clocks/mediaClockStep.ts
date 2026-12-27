@@ -241,12 +241,23 @@ export class MediaClockTiming {
     previous: MediaClockReading | null,
     next: MediaClockReading
   ): MediaClockUpdate {
-    let soundedUpTo = this.soundedUpTo;
-    if (previous && isMediaClockJump(previous, next)) soundedUpTo = null;
-    else if (this.ref)
-      soundedUpTo =
-        this.ref.mediaTime +
-        (next.audioTime - this.ref.audioTime) * this.ref.rate;
+    const jumped = previous !== null && isMediaClockJump(previous, next);
+    // YouTube's new time can show a frame before it says it plays (measured). Playback still began
+    // where the load did: landing here instead lost beat 1.
+    if (this.landing && !jumped && next.mediaTime >= this.landing.mediaTime) {
+      this.landingCreepSec = START_MOTION_SEC;
+      return { kind: 'held' };
+    }
+    let soundedUpTo = jumped ? null : this.soundedUpTo;
+    if (this.ref && previous && !jumped) {
+      const { mediaTime, audioTime, rate } = this.ref;
+      const reached = (at: number) => mediaTime + (at - audioTime) * rate;
+      // Nothing past the last frame's look-ahead was queued, however long ago that frame was.
+      soundedUpTo = Math.min(
+        reached(next.audioTime),
+        reached(previous.audioTime) + MEDIA_SLAVED_LOOK_AHEAD_SEC * rate
+      );
+    }
     this.land(next, START_MOTION_SEC);
     this.soundedUpTo = soundedUpTo;
     return { kind: 'held' };

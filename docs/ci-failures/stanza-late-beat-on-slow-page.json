@@ -15,7 +15,7 @@
     },
     {
       "test": "stanza-metronome-drums-grid.spec.ts",
-      "error": "dum\\.wav at  ms from the music"
+      "error": "(?<!beat 2): dum\\.wav at  ms from the music"
     }
   ],
   "whys": {
