@@ -19,4 +19,4 @@ Modified mesh data exported from this pipeline inherits **CC BY-SA 4.0**. Do not
 
 ## In-app
 
-Panel footer and [`ATTRIBUTION.md`](ATTRIBUTION.md) credit **Z-Anatomy** (CC BY-SA 4.0) with a link to the source repository.
+The public [credits page](../../public/legal/credits.html), panel footer and [`ATTRIBUTION.md`](ATTRIBUTION.md) credit **Z-Anatomy** (CC BY-SA 4.0) with a link to the source repository.
