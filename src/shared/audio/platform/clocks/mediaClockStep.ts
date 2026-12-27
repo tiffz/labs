@@ -121,6 +121,9 @@ export function isMediaClockJump(
 /** Where a loop wraps (`end`) and the media time it seeks to (`start`). */
 export type MediaLoopBounds = { start: number; end: number };
 
+/** Past a beat that sounded, so that one exactly there is not owed again. */
+const SOUNDED_MARGIN_SEC = 0.001;
+
 export type MediaClockObserveOptions = {
   /**
    * Take a frozen reading after a jump at its word. For a hidden tab, which ticks about once a
@@ -155,6 +158,8 @@ export class MediaClockTiming {
   private landing: MediaClockReading | null = null;
   /** How far past `landing` the clock must be to count as playing. */
   private landingCreepSec = MEDIA_CLOCK_CREEP_MAX_SEC;
+  /** Set while a stall in place holds the clock: beats up to here have already sounded. */
+  private soundedUpTo: number | null = null;
 
   /**
    * Media time of the last reading before a reset, or Infinity when the reset cut a hold short.
@@ -178,7 +183,7 @@ export class MediaClockTiming {
     const ref = this.ref;
     this.last = next;
     if (landed) return this.land(next);
-    if (loading && !trustFrozen) return this.land(next, START_MOTION_SEC);
+    if (loading && !trustFrozen) return this.load(previous, next);
     if (!previous || (!ref && !this.landing)) {
       const stoppedAt = this.stoppedAt;
       this.stoppedAt = null;
@@ -231,12 +236,29 @@ export class MediaClockTiming {
     return { kind: 'steady' };
   }
 
+  /** The player loads. After a jump the beat it lands on is owed; after a stall in place it is not. */
+  private load(
+    previous: MediaClockReading | null,
+    next: MediaClockReading
+  ): MediaClockUpdate {
+    let soundedUpTo = this.soundedUpTo;
+    if (previous && isMediaClockJump(previous, next)) soundedUpTo = null;
+    else if (this.ref)
+      soundedUpTo =
+        this.ref.mediaTime +
+        (next.audioTime - this.ref.audioTime) * this.ref.rate;
+    this.land(next, START_MOTION_SEC);
+    this.soundedUpTo = soundedUpTo;
+    return { kind: 'held' };
+  }
+
   private land(
     at: MediaClockReading,
     creepSec = MEDIA_CLOCK_CREEP_MAX_SEC
   ): MediaClockUpdate {
     this.landing = at;
     this.landingCreepSec = creepSec;
+    this.soundedUpTo = null;
     this.ref = null;
     return { kind: 'held' };
   }
@@ -246,11 +268,16 @@ export class MediaClockTiming {
     if (!landing) return { kind: 'held' };
     const past = (next.mediaTime - landing.mediaTime) / next.rate;
     if (past <= this.landingCreepSec) return { kind: 'held' };
+    const soundedUpTo = this.soundedUpTo;
     this.landing = null;
+    this.soundedUpTo = null;
     this.ref = next;
     return {
       kind: 'resumed',
-      owedFrom: landing.mediaTime - MEDIA_CLOCK_LANDING_REACH_SEC * next.rate,
+      owedFrom:
+        soundedUpTo === null
+          ? landing.mediaTime - MEDIA_CLOCK_LANDING_REACH_SEC * next.rate
+          : soundedUpTo + SOUNDED_MARGIN_SEC,
     };
   }
 
@@ -269,5 +296,6 @@ export class MediaClockTiming {
     this.last = null;
     this.ref = null;
     this.landing = null;
+    this.soundedUpTo = null;
   }
 }

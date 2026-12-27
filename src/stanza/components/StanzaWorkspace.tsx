@@ -216,7 +216,7 @@ import {
 } from '../utils/stanzaLocalAudiblePath';
 import { resolvePracticeSourceSwitchSeek } from '../utils/stanzaPracticeSourceSwitch';
 import { useStanzaPlaybackWakeLock } from '../hooks/useStanzaPlaybackWakeLock';
-import { mergeStanzaPlaybackSnapshot } from '../utils/stanzaPlaybackStateMerge';
+import { showStanzaYoutubePlayback } from '../utils/stanzaPlaybackStateMerge';
 import { labsPlaybackSafeCall } from '../../shared/utils/labsPlaybackSafeCall';
 import { applyStanzaYoutubeControllerMix } from '../utils/stanzaYoutubeMixVolume';
 import { useBeatLibraryMigration } from '../hooks/useBeatLibraryMigration';
@@ -3396,12 +3396,10 @@ export default function StanzaWorkspace() {
                           const isPlaying = s.isPlaying || isBuffering;
                           if (isPlaying) cueAccompaniment();
                           else uncueAccompaniment();
-                          setPlayback((p) =>
-                            mergeStanzaPlaybackSnapshot(p, {
-                              ...snapshot,
-                              isPlaying,
-                            })
-                          );
+                          showStanzaYoutubePlayback(setPlayback, {
+                            ...snapshot,
+                            isPlaying,
+                          });
                           if (!s.isPlaying) {
                             pauseStemAudios();
                           } else if ((selected.stems?.length ?? 0) > 0) {

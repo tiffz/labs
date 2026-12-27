@@ -200,8 +200,15 @@ export function createMediaTimelineDrumScheduler(
       }
       if (update.kind === 'jumped' || update.kind === 'resumed') {
         player.cancelPending();
-        // A seek reaches back for the beat it lands on, as a fresh start does.
-        scheduledUpToBeat = null;
+        // A seek reaches back for the beat it lands on, as a fresh start does, but never past what is
+        // owed: after a stall in place, the beat before that has sounded.
+        scheduledUpToBeat =
+          update.kind === 'resumed'
+            ? Math.max(
+                (update.owedFrom - opts.anchorMediaTime) / period,
+                currentBeat - reachBack
+              )
+            : null;
       } else if (regridded) {
         player.cancelPending();
         // Beat 1 or BPM moved: carry on from the playhead; the beat just passed has sounded.

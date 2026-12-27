@@ -421,6 +421,17 @@ async function openSection(
 const CHORUS_START_SEC = 4;
 async function jumpAhead(page: Page): Promise<void> {
   await page.locator('button[aria-label^="Section Chorus"]').first().click();
+  // The song must jump: playing on would reach the Chorus too, on the same beat grid.
+  await page.waitForFunction(
+    (target) =>
+      window.__stanzaClock!.some(([at, song], i, all) => {
+        if (i === 0) return false;
+        const [beforeAt, beforeSong] = all[i - 1];
+        return song >= target && song - beforeSong - (at - beforeAt) > 1;
+      }),
+    CHORUS_START_SEC,
+    { timeout: 20_000 }
+  );
   await page.waitForFunction(
     (until) => (window.__stanzaClock!.at(-1)?.[1] ?? 0) > until,
     CHORUS_START_SEC + 1.1,
@@ -692,6 +703,30 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
       CHORUS_START_SEC,
       'jump ahead'
     );
+  });
+
+  test('a stall right after a beat does not sound that beat again', async ({
+    page,
+  }) => {
+    await openYoutubeSong(page);
+    await page.evaluate(() => {
+      const watch = () => {
+        const t = window.__fakeYouTubeMedia!.currentTime;
+        if (t >= 1.01 && t < 1.4) window.__fakeYouTubeStall!();
+        else requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    await playButton(page).click();
+    await songPast(page, 2.3);
+    const { hits } = await collect(page);
+    for (const sample of SAMPLES) {
+      const beats = hits
+        .filter((h) => h.sample === sample)
+        .map((h) => Math.round(h.songTime / BEAT_SEC))
+        .filter((beat) => beat >= 1 && beat <= 4);
+      expect(beats, sample).toEqual([1, 2, 3, 4]);
+    }
   });
 
   test('pausing while the video loads sounds nothing', async ({ page }) => {

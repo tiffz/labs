@@ -100,11 +100,13 @@ the loop wrap makes beat 1 late by its own length. React's dev build makes about
 
 - State that moves with the beat lives in a leaf: the drum highlight is in `StanzaLiveDrums`. In
   `StanzaWorkspace` it rendered the whole page 8 times a second.
-- The playing `timeupdate` and the loop wrap's playhead jump are transitions. A paused seek is urgent.
+- The playing `timeupdate`, YouTube's playing reports and the loop wrap's playhead jump are transitions.
+  A paused seek is urgent.
 - The last `timeupdate` of a song has `paused` set, with `pause` and `ended` still to come. It is not
   a stop: `ended` decides.
 
-Dev server, 4x CPU throttle, 20 wraps each: the worst beat 1 went from 340 ms late to 76 ms.
+Dev server, 4x CPU throttle, 20 wraps each: the worst beat 1 went from 340 ms late to 76 ms. On YouTube
+at 6x, beat 1 was lost on every pass after the first; now it is there on all of them.
 
 ## Transposed playback (local files)
 
