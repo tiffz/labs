@@ -1,0 +1,56 @@
+{
+  "title": "Words put the old rhythm back in the link when its dictionary arrived just after an edit",
+  "kind": "product",
+  "class": "silent-wrong-answer",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [52092405853],
+  "rate": {
+    "red": 1,
+    "of": 44
+  },
+  "match": [
+    {
+      "test": "words-lyrics-playback.spec.ts",
+      "error": "-\\s+\"ka\",\\s+\\+\\s+\"dum\""
+    }
+  ],
+  "whys": {
+    "Why did the link hold a rhythm that the score did not show?": [
+      {
+        "because": "The link still held the rhythm of the lyrics before the edit, 5 s after it. The score was right.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the error of run 52092405853; the score and link logged on a production build"
+      },
+      {
+        "because": "The new rhythm was written at 234 ms, and the old one over it at 422 ms.",
+        "level": "code",
+        "basis": "measured",
+        "source": "production build with the dictionary released 20 ms after the edit; nine other delays from 0 to 400 ms ended right"
+      },
+      {
+        "because": "`urlHistory.ts` queues pushes and replaces on two timers. When a push, a replace and a push come within 200 ms, the second push joins the first one's timer, and the older replace lands last.",
+        "level": "code",
+        "basis": "measured",
+        "source": "a test of that order fails on main and passes with the file from PR 421"
+      },
+      {
+        "because": "Each timer had a comment that promised the newest URL is always written, and no test queued both kinds together.",
+        "level": "system",
+        "basis": "read",
+        "source": "src/shared/utils/urlHistory.ts and its test before PR 421"
+      }
+    ]
+  },
+  "ruledOut": [
+    "PR 425, which split the shared code and hit this first: the same order fails on the queue alone, without it, and main's own run of this check passed with the split in."
+  ],
+  "siblings": "Every app that writes its address through urlHistory.ts: Drums, Chords, Count, Maqam, Palette and Zine Box. PR 421 fixes the shared file, so it covers them.",
+  "wrongIf": "It fails again after PR 421 is on main.",
+  "fix": {
+    "prs": [421],
+    "scope": "class",
+    "change": "While a push is waiting, a replace changes what that push will write, so one timer decides.",
+    "guard": "src/shared/utils/urlHistory.test.ts"
+  }
+}

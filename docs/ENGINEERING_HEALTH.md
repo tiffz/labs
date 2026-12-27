@@ -73,6 +73,9 @@ proof.
   required check (add it to `deploy.needs`, `scripts/check-ci-gating.mjs` and branch protection)
   once 20 consecutive runs show no failure that was not a real defect. **Demote or delete** under
   the three-strike rule if it goes red three `main` pushes running without a real defect.
+  **Record, 2026-12-27:** 80 runs since its last false alarm on 2026-12-20, 6 red, all real: a bug in
+  the app (`words-link-gets-old-rhythm-back`), a mismatched ffmpeg update, and four runs of two merges
+  that crossed. So it has earned promotion. #425 merged while it was red. Branch protection is Tiff's to change.
 
 ## Newest blocking check
 
