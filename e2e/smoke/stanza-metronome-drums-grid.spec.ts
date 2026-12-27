@@ -309,7 +309,7 @@ test.describe('Stanza metronome and drums', () => {
       .getByRole('button', { name: /Open menu to change speed/ })
       .click();
     await page
-      .getByRole('list', { name: 'Common playback speed presets' })
+      .getByRole('group', { name: 'Common playback speed presets' })
       .getByRole('button', { name: '0.5×', exact: true })
       .click();
     await expect

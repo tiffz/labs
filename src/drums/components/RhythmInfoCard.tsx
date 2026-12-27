@@ -62,6 +62,7 @@ const RhythmInfoCard: React.FC<RhythmInfoCardProps> = ({
         onClick: () => setIsExpanded(!isExpanded),
         role: 'button' as const,
         tabIndex: 0,
+        'aria-expanded': isExpanded,
         onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();

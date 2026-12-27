@@ -423,6 +423,7 @@ export default function App(): ReactElement {
               </Typography>
             </Stack>
             <AppCompactSlider
+              aria-label="Manual trim in milliseconds"
               size="small"
               value={manualMs}
               min={-80}
@@ -457,6 +458,7 @@ export default function App(): ReactElement {
               Low MIDI ({comfort.low})
             </Typography>
             <AppCompactSlider
+              aria-label="Lowest MIDI note"
               size="small"
               value={comfort.low}
               min={48}
@@ -473,6 +475,7 @@ export default function App(): ReactElement {
               High MIDI ({comfort.high})
             </Typography>
             <AppCompactSlider
+              aria-label="Highest MIDI note"
               size="small"
               value={comfort.high}
               min={Math.max(comfort.low + 6, 55)}

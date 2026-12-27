@@ -232,7 +232,7 @@ const BpmInput: React.FC<BpmInputProps> = ({
       </div>
       <div className="shared-bpm-presets-section">
         <span className="shared-bpm-presets-label">Common BPMs</span>
-        <div className="shared-bpm-presets-row" role="list" aria-label="Common BPM presets">
+        <div className="shared-bpm-presets-row" role="group" aria-label="Common BPM presets">
           {filteredPresets.map((preset) => (
             <button
               key={preset}

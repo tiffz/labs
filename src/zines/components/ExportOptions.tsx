@@ -220,6 +220,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-xs text-amber-700 w-16 shrink-0">Quality</span>
             <AppSlider
+              aria-label="Quality"
               min={0.5}
               max={1}
               step={0.05}
@@ -235,6 +236,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-xs text-amber-700 w-16 shrink-0">Resolution</span>
             <AppSlider
+              aria-label="Resolution"
               min={0.25}
               max={1}
               step={0.05}

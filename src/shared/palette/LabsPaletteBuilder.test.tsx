@@ -9,7 +9,7 @@ describe('LabsPaletteBuilder', () => {
   it('renders an initial gallery of palette proposals', () => {
     render(<LabsPaletteBuilder onApply={vi.fn()} />);
     expect(screen.getByTestId('labs-palette-builder')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Palette suggestions' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Palette suggestions' })).toBeInTheDocument();
     expect(screen.getAllByTestId(/^labs-palette-builder-proposal-/).length).toBeGreaterThan(0);
   });
 

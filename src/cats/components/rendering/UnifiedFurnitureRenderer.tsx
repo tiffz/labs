@@ -106,7 +106,8 @@ export const UnifiedFurnitureRenderer: React.FC<UnifiedFurnitureRendererProps> =
   return (
     <div 
       className={`unified-furniture ${kind} ${className}`} 
-      aria-label={ariaLabel ?? kind} 
+      role="img"
+      aria-label={ariaLabel ?? kind}
       style={containerStyle}
     >
       <svg 
