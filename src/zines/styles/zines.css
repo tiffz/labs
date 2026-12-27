@@ -16,7 +16,7 @@
 
     /* Text colors */
     --color-text: #44403c;
-    --color-text-muted: #78716c;
+    --color-text-muted: #716a65;
     --color-text-heading: #292524;
 
     /* Brand colors - balanced warm + cool */
@@ -79,7 +79,7 @@
   .card-title {
     font-family: var(--font-heading);
     font-weight: 700;
-    color: var(--color-accent);
+    color: var(--color-accent-hover);
     font-size: 20px;
     display: flex;
     align-items: center;

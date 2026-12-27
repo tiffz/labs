@@ -155,7 +155,7 @@ const SpreadPreview: React.FC<SpreadPreviewProps> = memo(({
     return (
       <div className="text-center py-12">
         <div className="text-4xl mb-2">📄</div>
-        <p className="font-heading text-xl text-orange-500">No pages yet!</p>
+        <p className="font-heading text-xl text-orange-700">No pages yet!</p>
         <p className="text-stone-500 text-sm mt-2">Upload images to see your booklet preview</p>
       </div>
     );
@@ -479,7 +479,7 @@ const SpreadPreview: React.FC<SpreadPreviewProps> = memo(({
         <details className="bg-amber-50 border-2 border-amber-300 rounded-xl overflow-hidden">
           <summary className="p-3 cursor-pointer select-none font-heading text-base font-bold text-amber-800 hover:bg-amber-100/50">
             ⚠️ {imageWarnings.length} image{imageWarnings.length !== 1 ? 's' : ''} may need adjustment
-            <span className="text-xs font-normal ml-2 text-amber-600">(click to expand)</span>
+            <span className="text-xs font-normal ml-2 text-amber-700">(click to expand)</span>
           </summary>
           <ul className="text-sm text-amber-700 space-y-0.5 px-3 pb-3 max-h-40 overflow-y-auto">
             {imageWarnings.map((warning, i) => (

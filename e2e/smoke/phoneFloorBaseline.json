@@ -144,7 +144,7 @@
   },
   "/zines/": {
     "a11y": {
-      "color-contrast": 27
+      "color-contrast": 5
     },
     "smallText": 1
   },
