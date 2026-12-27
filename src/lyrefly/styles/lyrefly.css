@@ -330,7 +330,7 @@
 }
 
 .lyrefly-studio__cta:hover {
-  filter: brightness(0.92);
+  background: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
 }
 
 .lyrefly-studio__cta:focus-visible {
@@ -2141,6 +2141,7 @@
 
 .lyrefly-sketchbook__attach:hover,
 .lyrefly-sketchbook__attach:focus-visible {
+  color: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
   background: color-mix(in srgb, var(--lyrefly-accent) 8%, transparent);
 }
 
@@ -2158,7 +2159,7 @@
     color-mix(in srgb, var(--lyrefly-accent) 45%, var(--lyrefly-border));
   border-radius: 0.5rem;
   font-size: 0.8125rem;
-  color: var(--lyrefly-accent);
+  color: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
   background: color-mix(
     in srgb,
     var(--lyrefly-accent) 6%,
@@ -2524,6 +2525,7 @@
 
 .lyrefly-sketchbook-editor__text-btn:hover:not(:disabled),
 .lyrefly-sketchbook-editor__text-btn:focus-visible:not(:disabled) {
+  color: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
   background: color-mix(in srgb, var(--lyrefly-accent) 8%, transparent);
 }
 
