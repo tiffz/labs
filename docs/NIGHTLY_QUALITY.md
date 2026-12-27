@@ -29,11 +29,13 @@ is changing, a problem it failed at twice, and everything in
 
 [`limits.mjs`](../scripts/nightly/limits.mjs) refuses a branch that:
 
-- touches code for saving, syncing, deleting or signing in, by the file's name, by what it imports,
-  or by the lines that changed;
+- touches a file that saves, syncs, deletes, edits or signs in: by its name, by what it imports, by
+  anything it does on any line, or because saving code uses it, however far down. About two
+  fifths of the app code stays open;
 - leaves the app code: no workflows, scripts, dependencies, build settings, agent rules or reference
   screenshots;
-- raises a baseline, deletes or thins out a test, or quiets a check;
+- raises a baseline, deletes a test, changes what an existing one says, edits the phone check itself,
+  or quiets a check;
 - changes more than 400 lines or 15 files.
 
 CI runs **`main`'s copy** of that file on every `nightly/` branch, so a branch cannot loosen its own
@@ -46,11 +48,19 @@ limits.
 - the four required checks passed on exactly this code, and `main` is green;
 - the target improved by at least 10%, and its slowest load after beats its fastest load before, over
   five loads a side (two loads of one build differ by up to 5%);
-- no page of any app the change can reach got slower, heavier or jumpier, or throws a new error;
-- the "before" numbers come from `main`'s code and the "after" numbers from this branch's.
+- no page of any app the change can reach got slower, heavier or jumpier, shows half as much, or
+  throws a new error;
+- the fault was there before: a page that threw once in five loads proves nothing by not throwing;
+- the "before" numbers come from `main`'s code, the "after" numbers from this branch's, and the live
+  ones from the last hour.
 
-After the deploy it measures the live site again and compares it with the live numbers from before the
-merge. Worse means an undo, and the limits accept only an exact one.
+A page that answers with an error, shows the error screen or paints nothing counts as failed, never
+as fast.
+
+It writes the merge in the log **before** merging, so a crash cannot hide one, and a line counts only
+once GitHub says the pull request is merged. After the deploy it measures the live site again, once
+the page it fixed has really changed, and compares it with the live numbers from before the merge.
+Worse means an undo. The limits accept only an exact undo of a merge the log lists as the agent's.
 
 ## What it cannot see
 

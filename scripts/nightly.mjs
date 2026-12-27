@@ -3,9 +3,10 @@
  * The nightly quality agent's tools (skill `labs-nightly-quality`, docs/NIGHTLY_QUALITY.md).
  *
  *   npm run nightly -- next                                 What to do now, or that it is switched off.
- *   npm run nightly -- measure [--build DIR] [--out F] [page...] [--all]
+ *   npm run nightly -- measure [--build] [--out F] [page...] [--all]
  *                                                           One load of every page, or what it takes
- *                                                           to judge a change to the pages named.
+ *                                                           to judge a change to the pages named. Of
+ *                                                           the live site, or of a build it makes.
  *   npm run nightly -- pick --live F                        The worst problems it may work on.
  *   npm run nightly -- judge --problem ID --before F --after F
  *   npm run nightly -- merge PR --problem ID --before F --after F --live F --say "..."
@@ -17,8 +18,9 @@
  * that issue switches the agent off.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { serveDist } from './page-load-report.mjs';
@@ -31,16 +33,22 @@ import {
   nextStep,
   rankProblems,
   readLog,
+  settleLog,
+  uncheckedMerge,
+  waitsForGitHub,
   whyNotFixed,
 } from './nightly/judge.mjs';
-import { BRANCH_PREFIX, judgeBranch } from './nightly/limits.mjs';
-import { measure } from './nightly/measure.mjs';
+import { BRANCH_PREFIX, judgeBranch, undoneBy } from './nightly/limits.mjs';
+import { freshUrl, measure } from './nightly/measure.mjs';
 
 const LIVE = 'https://labs.tiffzhang.com';
 const LABEL = 'nightly-agent';
 const PHONE = 'e2e/smoke/phoneFloorBaseline.json';
 const RECENT_MS = 3 * 24 * 60 * 60 * 1000;
 const DEPLOY_WAIT_MS = 45 * 60 * 1000;
+const NEW_PAGE_WAIT_MS = 10 * 60 * 1000;
+/** What the agent may say itself. Merges and live checks are written by the commands that do them. */
+const MAY_LOG = ['gave-up', 'needs-person'];
 
 const run = (command, args) =>
   execFileSync(command, args, {
@@ -58,6 +66,7 @@ const succeeds = (command, ...args) => {
     return false;
   }
 };
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const { nameWithOwner: REPO } = gh('repo', 'view', '--json', 'nameWithOwner');
 
@@ -72,7 +81,30 @@ function readState() {
     ...['api', '--paginate', '--slurp'],
     `repos/${REPO}/issues/${issue.number}/comments?per_page=100`
   ).flat();
-  return { issue, log: readLog(comments) };
+  const entries = readLog(comments);
+  return {
+    issue,
+    log: settleLog(entries, mergeCommits(waitsForGitHub(entries))),
+  };
+}
+
+/** Pull request -> its commit on main, for those that were merged. */
+function mergeCommits(numbers) {
+  if (numbers.length === 0) return {};
+  const [owner, name] = REPO.split('/');
+  const fields = [...new Set(numbers)].map(
+    (number) =>
+      `p${number}: pullRequest(number: ${number}) { mergeCommit { oid } }`
+  );
+  const { data } = gh(
+    ...['api', 'graphql', '-f'],
+    `query={ repository(owner: "${owner}", name: "${name}") { ${fields.join(' ')} } }`
+  );
+  return Object.fromEntries(
+    Object.entries(data.repository)
+      .filter(([, pull]) => pull?.mergeCommit)
+      .map(([key, pull]) => [key.slice(1), pull.mergeCommit.oid])
+  );
 }
 
 function writeLog(issue, entry, say) {
@@ -90,12 +122,22 @@ const nightlyPulls = () =>
       pull.headRefName.startsWith(BRANCH_PREFIX) && !pull.isCrossRepository
   );
 
-/** The newest finished CI run on main. A cancelled one says nothing. */
-const latestMainRun = () =>
-  gh(
+/** The newest finished CI run on main, and whether a newer one is on its way. */
+function latestMainRun() {
+  const runs = gh(
     ...['run', 'list', '--workflow', 'ci.yml', '--branch', 'main'],
-    ...['--limit', '20', '--json', 'conclusion,databaseId,headSha']
-  ).find(({ conclusion }) => ['success', 'failure'].includes(conclusion));
+    ...['--limit', '30', '--json', 'conclusion,databaseId,event,status']
+  ).filter(({ event }) => ['push', 'workflow_dispatch'].includes(event));
+  // A cancelled run says nothing.
+  const at = runs.findIndex(({ conclusion }) =>
+    ['success', 'failure'].includes(conclusion)
+  );
+  if (at === -1) return null;
+  const newerIsRunning = runs
+    .slice(0, at)
+    .some(({ status }) => status !== 'completed');
+  return { ...runs[at], newerIsRunning };
+}
 
 /** App -> the branch or checkout that is changing it now, so two sessions never fix one thing. */
 function busyApps() {
@@ -167,7 +209,26 @@ async function waitForDeploy(sha) {
       gh('api', `repos/${REPO}/compare/${sha}...${latest.sha}`).status ===
         'ahead';
     if (has && status?.state === 'success') return true;
-    await new Promise((done) => setTimeout(done, 30_000));
+    await pause(30_000);
+  }
+  return false;
+}
+
+/** The page's own HTML. It names every script by its contents, so any change to the app shows here. */
+async function htmlDigest(route) {
+  const response = await fetch(freshUrl(LIVE, route, Date.now()));
+  if (!response.ok) throw new Error(`${route}: HTTP ${response.status}`);
+  return createHash('sha256')
+    .update(await response.text())
+    .digest('hex');
+}
+
+/** A finished deploy takes a while to reach everyone. Measuring before that finds the old page. */
+async function waitForNewPage(route, oldDigest) {
+  const giveUp = Date.now() + NEW_PAGE_WAIT_MS;
+  while (Date.now() < giveUp) {
+    if ((await htmlDigest(route)) !== oldDigest) return true;
+    await pause(15_000);
   }
   return false;
 }
@@ -185,13 +246,20 @@ const planFor = (pages, all) => ({
 });
 
 async function measureTo({ out, build, plan }) {
-  const server = build ? await serveDist(resolve(build)) : null;
+  const changes = () => git('status', '--porcelain') !== '';
+  const dirty = changes();
+  if (build)
+    execFileSync('npm', ['run', 'build'], {
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+  const server = build ? await serveDist() : null;
   const origin = server ? `http://127.0.0.1:${server.address().port}` : LIVE;
   try {
     const result = {
       from: build ? 'build' : 'live',
+      at: Date.now(),
       sha: git('rev-parse', 'HEAD'),
-      dirty: git('status', '--porcelain') !== '',
+      dirty: dirty || changes(),
       phone: json(PHONE),
       pages: await measure(origin, plan),
     };
@@ -215,9 +283,10 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     all: { type: 'boolean' },
+    build: { type: 'boolean' },
     ...Object.fromEntries(
       [
-        ...['out', 'build', 'live', 'problem', 'before'],
+        ...['out', 'live', 'problem', 'before'],
         ...['after', 'outcome', 'say', 'pr'],
       ].map((name) => [name, { type: 'string' }])
     ),
@@ -279,18 +348,22 @@ const commands = {
     else console.log('Fixed, and nothing measured got worse.');
   },
 
-  merge() {
+  async merge() {
     const [number] = rest;
-    const [problem, say] = need('problem', 'say');
+    const [say] = need('say');
     git('fetch', '-q', 'origin');
     const pull = gh(
       ...['pr', 'view', number, '--json'],
       'number,headRefName,headRefOid,baseRefName,isDraft,isCrossRepository,state'
     );
-    const { issue } = readState();
-    const undo = pull.headRefName.startsWith(`${BRANCH_PREFIX}revert-`);
+    const { issue, log } = readState();
+    const undo = undoneBy(pull.headRefName);
+    // An undo closes the entry it undoes, so it takes the problem from there.
+    const problem = undo
+      ? log.find(({ sha }) => sha?.startsWith(undo))?.problem
+      : need('problem')[0];
     const evidence =
-      undo || problem === MAIN_CI
+      undo !== null || problem === MAIN_CI
         ? null
         : Object.fromEntries(
             ['before', 'after', 'live'].map((name) => [
@@ -302,14 +375,16 @@ const commands = {
     const same = (...commits) =>
       succeeds(
         ...['git', 'diff', '--quiet', ...commits],
-        ...['--', 'src', 'index.html', 'public']
+        ...['--', 'src', 'public', 'package-lock.json', 'vite.config.ts']
       );
     const blockers = mergeBlockers({
       issue,
       pull,
       problem,
       undo,
+      log,
       evidence,
+      now: Date.now(),
       changed: git('diff', '--name-only', `${base}..HEAD`).split('\n'),
       allPages: ROUTES(),
       measuredThisCode: evidence && same(evidence.after.sha, 'HEAD'),
@@ -328,33 +403,45 @@ const commands = {
       process.exitCode = 1;
       return;
     }
-    run('gh', [
-      ...['pr', 'merge', number, '--squash', '--delete-branch'],
-      ...['--match-head-commit', pull.headRefOid],
-    ]);
-    const { mergeCommit } = gh('pr', 'view', number, '--json', 'mergeCommit');
-    const entry = { problem, pr: Number(number), sha: mergeCommit.oid };
+    const entry = { problem, pr: Number(number) };
+    const [route] = problem.split(' ');
+    // Written first: a merge nobody wrote down would never be checked on the live site. If the merge
+    // fails, the line counts for nothing (settleLog).
     writeLog(
       issue,
       evidence
-        ? { ...entry, outcome: 'merged', live: evidence.live.pages }
+        ? {
+            ...{ ...entry, outcome: 'merged', live: evidence.live.pages },
+            html: await htmlDigest(route),
+          }
         : { ...entry, outcome: undo ? 'reverted' : 'fixed-main' },
       say
     );
+    const { sha } = gh(
+      ...['api', '-X', 'PUT', `repos/${REPO}/pulls/${number}/merge`],
+      ...['-f', 'merge_method=squash', '-f', `sha=${pull.headRefOid}`]
+    );
+    console.log(`Merged as ${sha}.`);
   },
 
   async 'check-live'() {
     const { issue, log } = readState();
-    const merged = log.at(-1);
-    if (merged?.outcome !== 'merged') {
+    const merged = uncheckedMerge(log);
+    if (!merged) {
       console.log('Nothing is waiting for a check.');
       return;
     }
     if (!(await waitForDeploy(merged.sha)))
       throw new Error(`${merged.sha} is not live after 45 minutes`);
+    const [route] = merged.problem.split(' ');
+    if (!(await waitForNewPage(route, merged.html)))
+      throw new Error(`${route} is still the old page after the deploy`);
     const { pages } = await measureTo({
       plan: Object.fromEntries(
-        Object.entries(merged.live).map(([page, { loads }]) => [page, loads])
+        Object.entries(merged.live).map(([page, { loads }]) => [
+          page,
+          loads ?? LOADS.others,
+        ])
       ),
     });
     showPages(pages);
@@ -375,6 +462,8 @@ const commands = {
 
   log() {
     const [problem, outcome, say] = need('problem', 'outcome', 'say');
+    if (!MAY_LOG.includes(outcome))
+      throw new Error(`--outcome is one of: ${MAY_LOG.join(', ')}`);
     const { issue } = readState();
     if (!issue) throw new Error('there is no log issue');
     const pr = values.pr && { pr: Number(values.pr) };

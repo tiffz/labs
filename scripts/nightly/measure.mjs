@@ -20,6 +20,14 @@ const SETTLE_MS = 1500;
 /** Four at once rank 25 pages in a minute. To judge a change use three: four widen the ranges. */
 const PARALLEL = { ranking: 4, judging: 3 };
 
+/** A blank page is quick, small and still. It must never count as a good one. */
+function assertShown({ response, paint, errorScreen, elements }) {
+  if (!response?.ok()) throw new Error(`HTTP ${response?.status()}`);
+  if (errorScreen) throw new Error('the error screen is showing');
+  if (elements === 0) throw new Error('the page is empty');
+  if (!(paint > 0)) throw new Error('nothing was painted');
+}
+
 async function load(browser, url) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -66,14 +74,22 @@ async function load(browser, url) {
     );
     await cdp.send('Network.emulateNetworkConditions', SLOW_PHONE);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOWER_CPU });
-    await page.goto(url, { waitUntil: 'load', timeout: 90_000 });
+    const response = await page.goto(url, {
+      waitUntil: 'load',
+      timeout: 90_000,
+    });
     await page
       .waitForLoadState('networkidle', { timeout: 20_000 })
       .catch(() => {});
     await page.waitForTimeout(SETTLE_MS);
-    const { paint, painted, shifts } = await page.evaluate(
-      () => window.__nightly
-    );
+    const { paint, painted, shifts, ...shown } = await page.evaluate(() => ({
+      ...window.__nightly,
+      errorScreen:
+        window.document.querySelector('.labs-error-boundary-page') !== null,
+      elements: window.document.querySelectorAll('body *:not(script, style)')
+        .length,
+    }));
+    assertShown({ response, paint, ...shown });
     const [biggest] = [...shifts].sort((a, b) => b.value - a.value);
     return {
       paint: Math.round(paint),
@@ -81,6 +97,7 @@ async function load(browser, url) {
       shift: Number(worstBurst(shifts).toFixed(3)),
       moved: biggest?.moved,
       kb: Math.round(bytes / 1024),
+      elements: shown.elements,
       errors,
     };
   } finally {
@@ -104,9 +121,24 @@ export function summarize(loads) {
     shift: spread('shift'),
     moved: loads.map((one) => one.moved).find(Boolean),
     kb: spread('kb'),
+    elements: middle(loads.map((one) => one.elements)),
+    threw: loads.filter((one) => one.errors.length > 0).length,
     errors: [...new Set(loads.flatMap((one) => one.errors))],
   };
 }
+
+/**
+ * GitHub Pages keeps a page for ten minutes, so a check right after a deploy would measure the old
+ * one. An address it has never seen is always fresh. e2e/live/liveSite.live.ts does the same.
+ */
+export function freshUrl(origin, route, stamp) {
+  const [, path, hash] = /^([^#]*)(.*)$/.exec(route);
+  return `${origin}${path}${path.includes('?') ? '&' : '?'}liveCheck=${stamp}${hash}`;
+}
+
+/** Asks for each page once, so the first measured load is not the one that fills the cache. */
+const warmUp = (urls) =>
+  Promise.all(urls.map((url) => fetch(url).then((r) => r.arrayBuffer())));
 
 /**
  * @param {string} origin
@@ -123,17 +155,24 @@ export async function measure(origin, plan) {
     routes.filter((route) => round < plan[route])
   ).flat();
   const failed = {};
+  const stamp = Date.now();
+  const urls = Object.fromEntries(
+    routes.map((route) => [route, freshUrl(origin, route, stamp)])
+  );
   const work = async () => {
     while (queue.length > 0) {
       const route = queue.shift();
-      try {
-        results[route].push(await load(browser, origin + route));
-      } catch (error) {
-        failed[route] = String(error).split('\n')[0];
-      }
+      // One timeout in eighty loads says nothing about the page. Two in a row do.
+      const loaded = await load(browser, urls[route])
+        .catch(() => load(browser, urls[route]))
+        .catch((error) => {
+          failed[route] = String(error).split('\n')[0];
+        });
+      if (loaded) results[route].push(loaded);
     }
   };
   try {
+    await warmUp(Object.values(urls)).catch(() => {});
     await Promise.all(
       Array.from(
         { length: most > 1 ? PARALLEL.judging : PARALLEL.ranking },

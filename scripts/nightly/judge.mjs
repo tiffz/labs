@@ -27,6 +27,8 @@ const INTERNAL = { ui: 0.4 };
 export const TRIES = 2;
 /** Loads that settle a question: about the page being fixed, and about the others. */
 export const LOADS = { target: 5, others: 3 };
+/** "Live" has to mean now: the site may have changed since. */
+const LIVE_FRESH_MS = 60 * 60 * 1000;
 /** The one repair that needs no measurements, and only while CI is red on `main`. */
 export const MAIN_CI = 'main ci';
 
@@ -124,9 +126,17 @@ export function chooseProblems({ problems, log, held, busy }) {
   return { open, skipped };
 }
 
-/** Lower, by enough to matter, with every load after better than every load before. */
+/** A gain: lower by enough to matter, with every load after better than every load before. */
 const clearlyLower = (from, to, share, floor) =>
   to[2] < from[0] && from[1] - to[1] >= Math.max(from[1] * share, floor);
+
+/**
+ * A loss needs less proof than a gain: one slow load before must not hide it. Either every load is
+ * worse, or the middle one is worse by twice as much.
+ */
+const worsened = (from, to, share, floor) =>
+  clearlyLower(to, from, share, floor) ||
+  to[1] - from[1] >= Math.max(from[1] * share * 2, floor * 2);
 
 /** Pages that got worse, in words. */
 export function findWorse(before, after) {
@@ -138,14 +148,19 @@ export function findWorse(before, after) {
       worse.push(`${route} no longer opens: ${to.failed}`);
       continue;
     }
-    if (clearlyLower(to.paint, from.paint, 0.05, 150))
+    if (worsened(from.paint, to.paint, 0.05, 150))
       worse.push(
         `${route} main content went from ${from.paint[1]} to ${to.paint[1]} ms`
       );
     if (to.shift[2] > GOAL.shift && to.shift[2] > from.shift[2] + 0.02)
       worse.push(`${route} jumps ${to.shift[2]}, was ${from.shift[2]}`);
-    if (clearlyLower(to.kb, from.kb, 0.05, 30))
+    if (worsened(from.kb, to.kb, 0.05, 30))
       worse.push(`${route} downloads ${to.kb[1]} KB, was ${from.kb[1]} KB`);
+    // An app that fails to appear is quick, small and still.
+    if (to.elements < from.elements / 2)
+      worse.push(
+        `${route} shows ${to.elements} elements, was ${from.elements}`
+      );
     const thrown = to.errors.filter((error) => !from.errors.includes(error));
     if (thrown.length > 0) worse.push(`${route} now throws: ${thrown[0]}`);
   }
@@ -171,13 +186,22 @@ export function whyNotFixed(id, before, after) {
   const to = after.pages[route];
   if (!from || !to) return `${route} was not measured on both sides`;
   if (to.failed) return `${route} does not open: ${to.failed}`;
-  if (measure === 'opens') return null;
-  if (measure === 'errors')
-    return to.errors.length === 0 ? null : `still throws: ${to.errors[0]}`;
+  if (measure === 'opens')
+    return from.failed ? null : 'it opened before the change too';
+  if (from.failed) return `${route} did not open before: ${from.failed}`;
   if (from.loads < LOADS.target || to.loads < LOADS.target)
     return `needs ${LOADS.target} loads on each side`;
-  if (measure === 'shift')
+  // A fault that only shows now and then can vanish by luck, so it has to show in most loads first.
+  if (measure === 'errors') {
+    if (from.threw <= from.loads / 2)
+      return `threw in ${from.threw} of ${from.loads} loads before: too few to prove a fix`;
+    return to.threw === 0 ? null : `still throws: ${to.errors[0]}`;
+  }
+  if (measure === 'shift') {
+    if (from.shift[1] <= GOAL.shift)
+      return `most loads did not jump before (${from.shift[1]}): nothing to prove`;
     return to.shift[2] <= GOAL.shift ? null : `still jumps ${to.shift[2]}`;
+  }
   const [share, floor] = { paint: [0.1, 200], kb: [0.1, 30] }[measure];
   return clearlyLower(from[measure], to[measure], share, floor)
     ? null
@@ -204,6 +228,51 @@ export function readLog(comments) {
     .filter(({ outcome }) => OUTCOMES.includes(outcome));
 }
 
+/** Outcomes that a merge makes true. The rest are true because the agent says so. */
+const BY_MERGING = ['merged', 'reverted', 'fixed-main'];
+
+/**
+ * The log as it really turned out. A merge is written down before it happens, so a crash between
+ * the two cannot hide it. Such a line counts only once GitHub says the pull request is merged.
+ *
+ * @param {Record<number, string>} mergedAs  pull request -> its commit on main
+ */
+export function settleLog(entries, mergedAs) {
+  return entries
+    .filter(({ outcome, pr }) => !BY_MERGING.includes(outcome) || mergedAs[pr])
+    .map((entry) =>
+      BY_MERGING.includes(entry.outcome)
+        ? { ...entry, sha: mergedAs[entry.pr] }
+        : entry
+    )
+    .filter(
+      ({ outcome, pr }, index, all) =>
+        !BY_MERGING.includes(outcome) ||
+        !all
+          .slice(index + 1)
+          .some((later) => later.pr === pr && later.outcome === outcome)
+    );
+}
+
+export const waitsForGitHub = (entries) =>
+  entries
+    .filter(({ outcome }) => BY_MERGING.includes(outcome))
+    .map(({ pr }) => pr);
+
+/** The last merge nobody has looked at on the live site yet. */
+export const uncheckedMerge = (log) =>
+  log.findLast(
+    ({ outcome, problem }, index) =>
+      outcome === 'merged' &&
+      !log
+        .slice(index + 1)
+        .some(
+          (later) =>
+            later.problem === problem &&
+            ['kept', 'reverted', 'needs-person'].includes(later.outcome)
+        )
+  );
+
 const isRepair = (branch) => /^nightly\/(?:revert|main)-/.test(branch);
 
 /** One thing at a time, and trouble before new work. */
@@ -213,25 +282,38 @@ export function nextStep({ issue, log, pulls, mainRun }) {
       do: 'stop',
       why: `the log issue is ${issue ? 'closed' : 'missing'}, so the agent is off`,
     };
-  const last = log.at(-1);
+  const unchecked = uncheckedMerge(log);
   const finish = (pull) => ({
     do: 'finish-pr',
     why: 'one open pull request at a time',
     pr: pull.number,
     branch: pull.headRefName,
   });
-  const repair = pulls.find((pull) => isRepair(pull.headRefName));
+  // One that waits for a person must not hold up every later night.
+  const mine = pulls.filter(
+    ({ number }) =>
+      !log.some(
+        ({ pr, outcome }) =>
+          pr === number && ['needs-person', 'gave-up'].includes(outcome)
+      )
+  );
+  const repair = mine.find((pull) => isRepair(pull.headRefName));
   if (repair) return finish(repair);
   if (mainRun?.conclusion === 'failure')
+    return mainRun.newerIsRunning
+      ? { do: 'wait', why: 'CI was red on main and is running again' }
+      : {
+          do: 'fix-main',
+          why: 'CI is red on main',
+          run: mainRun.databaseId,
+          ...(unchecked && { ourLastMerge: unchecked.sha }),
+        };
+  if (mine.length > 0) return finish(mine[0]);
+  if (unchecked)
     return {
-      do: 'fix-main',
-      why: 'CI is red on main',
-      run: mainRun.databaseId,
-      ...(last?.outcome === 'merged' && { ourLastMerge: last.sha }),
+      do: 'check-live',
+      why: `${unchecked.problem} was merged and never checked live`,
     };
-  if (pulls.length > 0) return finish(pulls[0]);
-  if (last?.outcome === 'merged')
-    return { do: 'check-live', why: 'the last merge was never checked live' };
   return { do: 'pick', why: 'nothing is in the way' };
 }
 
@@ -245,6 +327,7 @@ function evidenceGaps({
   allPages,
   measuredThisCode,
   measuredOldCode,
+  now,
 }) {
   const { before, after, live } = evidence;
   const gaps = [];
@@ -252,19 +335,36 @@ function evidenceGaps({
     gaps.push('the "after" numbers are from other code');
   if (!measuredOldCode || before.dirty)
     gaps.push('the "before" numbers are not from main');
-  if (live.from !== 'live') gaps.push('the "live" numbers are from a build');
-  // Shared code reaches every app, so every app has to be looked at.
+  for (const [name, wanted] of [
+    ['before', 'build'],
+    ['after', 'build'],
+    ['live', 'live'],
+  ])
+    if (evidence[name].from !== wanted)
+      gaps.push(`the "${name}" numbers are not from ${wanted}`);
+  if (!(now - live.at < LIVE_FRESH_MS))
+    gaps.push('the "live" numbers are over an hour old');
   const apps = new Set([appOf(problem)]);
-  for (const path of changed) apps.add(/^src\/([\w-]+)\//.exec(path)?.[1]);
-  const shared = changed.some((path) =>
-    /^(?:src\/shared\/|index\.html)/.test(path)
-  );
-  const needed = allPages.filter((page) => shared || apps.has(appOf(page)));
+  for (const path of changed) {
+    if (!path.startsWith('src/')) continue;
+    const [, folder = 'shared'] = /^src\/([\w-]+)\//.exec(path) ?? [];
+    apps.add(folder === 'labsHome' ? 'home' : folder);
+  }
+  // Code that belongs to no one app reaches every app, so every app has to be looked at.
+  const pagesOf = (app) => allPages.filter((page) => appOf(page) === app);
+  const shared = [...apps].some((app) => pagesOf(app).length === 0);
+  const needed = shared ? allPages : [...apps].flatMap(pagesOf);
   for (const [name, { pages }] of Object.entries({ before, after, live }))
-    for (const page of needed)
-      if (!pages[page]) gaps.push(`"${name}" did not measure ${page}`);
-      else if (pages[page].loads < LOADS.others)
+    for (const page of needed) {
+      const row = pages[page];
+      if (!row) gaps.push(`"${name}" did not measure ${page}`);
+      else if (row.failed) {
+        // Only the page being repaired may be down, and only until the repair.
+        if (problem !== `${page} opens` || name === 'after')
+          gaps.push(`"${name}" could not open ${page}: ${row.failed}`);
+      } else if (!(row.loads >= LOADS.others))
         gaps.push(`"${name}" loaded ${page} fewer than ${LOADS.others} times`);
+    }
   return gaps;
 }
 
@@ -297,9 +397,23 @@ export function mergeBlockers(facts) {
     );
 
   const mainIsRed = facts.mainRun?.conclusion === 'failure';
-  if (facts.undo) return blockers;
+  if (facts.undo !== null) {
+    // The limits check that the undo is exact. This checks that the merge was ours to undo.
+    stop(
+      !facts.undo ||
+        !facts.log.some(
+          ({ outcome, sha }) =>
+            outcome === 'merged' && sha.startsWith(facts.undo)
+        ),
+      'it undoes a commit that the log does not list as our merge'
+    );
+    return blockers;
+  }
   if (problem === MAIN_CI) {
-    stop(!mainIsRed, 'CI is not red on main, so this needs measurements');
+    stop(
+      !mainIsRed || facts.mainRun.newerIsRunning,
+      'CI is not known to be red on main, so this needs measurements'
+    );
     return blockers;
   }
   stop(mainIsRed, 'CI is red on main');
