@@ -14,10 +14,12 @@ const fakeBuffer = {
   copyToChannel: vi.fn(),
 };
 
+const loadVoicePack = vi.hoisted(() => vi.fn(async () => {}));
+
 vi.mock('./voicePackLoader', () => {
   return {
     VoicePackLoader: class {
-      load = vi.fn(async () => {});
+      load = loadVoicePack;
       getSample = vi.fn(() => fakeBuffer);
       isLoaded = vi.fn(() => true);
     },
@@ -91,6 +93,41 @@ describe('MetronomeEngine', () => {
       rafCallbacks = [];
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Sample loading: the voice and drum samples are ~2.7 MB, so only fetch what will sound
+  // ---------------------------------------------------------------------------
+  describe('sample loading', () => {
+    const drumFetches = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => /dum|tak|ka/i.test(String(url))).length;
+
+    beforeEach(() => {
+      loadVoicePack.mockReset().mockResolvedValue(undefined);
+      vi.mocked(fetch).mockClear();
+    });
+
+    it('starts on clicks alone without fetching voice or drums', async () => {
+      await engine.start(defaultConfig({ voiceGain: 0, drumGain: 0 }));
+      expect(loadVoicePack).not.toHaveBeenCalled();
+      expect(drumFetches()).toBe(0);
+    });
+
+    it('fetches voice and drums when they are turned on while playing', async () => {
+      await engine.start(defaultConfig({ voiceGain: 0, drumGain: 0 }));
+      engine.setVoiceGain(1);
+      engine.setDrumGain(0.7);
+      engine.setDrumGain(0.8);
+      expect(loadVoicePack).toHaveBeenCalled();
+      expect(drumFetches()).toBe(3);
+    });
+
+    it('waits for the voice when it is on, or when a count-in needs it', async () => {
+      await engine.start(defaultConfig({ voiceGain: 1 }));
+      expect(loadVoicePack).toHaveBeenCalledTimes(1);
+      await engine.start(defaultConfig({ voiceGain: 0, countInMeasures: 1 }));
+      expect(loadVoicePack).toHaveBeenCalledTimes(2);
+    });
+  });
 
   // ---------------------------------------------------------------------------
   // Start / stop lifecycle

@@ -71,17 +71,17 @@ const NAMES_FONTS = new Set(['.html', '.js', '.css']);
 export const hideSystemFonts = (source) =>
   source.replace(SYSTEM_FONTS, 'NoSuchFont');
 
-/** Serves `dist` compressed, as GitHub Pages does. */
-function serveDist() {
+/** Serves a built site compressed, as GitHub Pages does. */
+export function serveDist(dist = DIST) {
   const cache = new Map();
   const server = createServer((request, response) => {
     let path = decodeURIComponent(
       new URL(request.url, 'http://localhost').pathname
     );
     if (path.endsWith('/')) path += 'index.html';
-    const file = join(DIST, path);
+    const file = join(dist, path);
     if (
-      !file.startsWith(DIST + sep) ||
+      !file.startsWith(dist + sep) ||
       !existsSync(file) ||
       statSync(file).isDirectory()
     ) {

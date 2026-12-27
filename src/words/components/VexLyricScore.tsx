@@ -13,7 +13,8 @@ import {
   getSixteenthsPerMeasure,
 } from '../../shared/rhythm/timeSignatureUtils';
 import { getChordHitsForStyle } from '../../shared/music/chordStyleHits';
-import { computeMaxLineWidth, wrapMeasureIndexes } from '../utils/vexLayout';
+import { layoutLyricScore, SCORE_LEFT_PAD, SCORE_LINE_GAP, SCORE_TOP_PAD } from '../utils/vexLayout';
+import { useLyricScoreSpace } from '../hooks/useLyricScoreSpace';
 import {
   getMetronomeVisualDots,
   metronomeDotIdleFill,
@@ -28,7 +29,7 @@ import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicF
 import type { SubdivisionLevel } from '../../shared/audio/metronome/types';
 import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
 
-interface VexLyricScoreProps {
+export interface VexLyricScoreProps {
   rhythm: ParsedRhythm;
   timeSignature: TimeSignature;
   chordKey?: string;
@@ -206,6 +207,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   // Hold the first draw until the Bravura music font is usable (see useVexFlowMusicFontReady).
   const musicFontReady = useVexFlowMusicFontReady();
+  useLyricScoreSpace(containerRef, rhythm, hitMap, zoomLevel);
   const noteElementsRef = useRef<Map<string, SVGElement>>(new Map());
   const noteLineIndexRef = useRef<Map<string, number>>(new Map());
   const symbolElementsRef = useRef<Map<string, SVGGElement>>(new Map());
@@ -257,71 +259,34 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
     lineAnchorRef.current = new Map();
     if (rhythm.measures.length === 0) return;
 
-    const leftPad = 16;
-    const rightPad = 24;
-    const topPad = 34;
-    const lineGap = renderChordSystem ? 286 : 150;
-    const clampedZoom = Math.max(0.75, Math.min(1.75, zoomLevel));
-    const containerPixelWidth = containerRef.current.clientWidth || 960;
-    // Reserve a right-side gutter so wrapped lines never clip against the edge
-    // (including cases where a vertical scrollbar appears in the parent column).
-    const wrapSafetyPx = 24;
-    const maxLineWidth = computeMaxLineWidth(
-      containerPixelWidth,
-      clampedZoom,
-      leftPad,
-      rightPad,
-      wrapSafetyPx
-    );
+    const lineGap = renderChordSystem ? 286 : SCORE_LINE_GAP;
     const sixteenthsPerMeasure = getSixteenthsPerMeasure(timeSignature);
     const sectionStartLabels = new Map<number, string>();
     sectionMarkers.forEach((marker) => {
       sectionStartLabels.set(marker.startMeasure, marker.label);
     });
 
-    const measureWidths = rhythm.measures.map((measure, measureIndex) => {
-      const soundingNotes = measure.notes.filter((note) => note.sound !== 'rest').length;
-      const activeSixteenths = measure.notes
-        .filter((note) => note.sound !== 'rest')
-        .reduce((sum, note) => sum + note.durationInSixteenths, 0);
-      const totalSixteenths = Math.max(
-        1,
-        measure.notes.reduce((sum, note) => sum + note.durationInSixteenths, 0)
-      );
-      const density = activeSixteenths / totalSixteenths;
-      const lyricDensity = measure.notes.reduce((sum, note, noteIndex) => {
-        if (note.sound === 'rest') return sum;
-        const hit = hitMap.get(`${measureIndex}-${noteIndex}`);
-        if (!hit) return sum;
-        // Word starts need extra breathing room to avoid crammed lyric clusters.
-        const wordStartWeight = hit.syllableIndex === 0 ? 3 : 0;
-        return sum + hit.syllable.length + wordStartWeight;
-      }, 0);
-      const baseWidth =
-        112 + soundingNotes * 16 + Math.round(density * 38) + Math.round(lyricDensity * 2.4);
-      const withTimeSigOffset = measureIndex === 0 ? baseWidth + 26 : baseWidth;
-      const withSectionGap =
-        sectionStartLabels.has(measureIndex) && measureIndex > 0
-          ? withTimeSigOffset + 24
-          : withTimeSigOffset;
-      return Math.max(148, Math.min(336, withSectionGap));
+    const { measureWidths, lines, totalWidth, totalHeight, zoom, pixelHeight } = layoutLyricScore({
+      rhythm,
+      hitMap,
+      containerPixelWidth: containerRef.current.clientWidth,
+      zoomLevel,
+      lineGap,
+      sectionStartMeasures: new Set(sectionStartLabels.keys()),
     });
-    const lines = wrapMeasureIndexes(measureWidths, maxLineWidth);
-    const totalWidth = Math.max(320, leftPad + maxLineWidth + rightPad);
-    const totalHeight = Math.max(180, topPad + lines.length * lineGap + 28);
     const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
     resizeVexFlowRenderer(renderer, containerRef.current, totalWidth, totalHeight);
     const context = renderer.getContext();
     const svg = containerRef.current.querySelector('svg');
     if (!svg) return;
-    svg.style.cssText = `transform-origin: top left; transform: scale(${clampedZoom}); width: ${totalWidth}px; height: ${totalHeight}px;`;
-    containerRef.current.style.height = `${Math.round(totalHeight * clampedZoom)}px`;
+    svg.style.cssText = `transform-origin: top left; transform: scale(${zoom}); width: ${totalWidth}px; height: ${totalHeight}px;`;
+    containerRef.current.style.height = `${pixelHeight}px`;
 
     lines.forEach((line, lineIndex) => {
-      let x = leftPad;
-      const staveY = topPad + lineIndex * lineGap + 14;
+      let x = SCORE_LEFT_PAD;
+      const staveY = SCORE_TOP_PAD + lineIndex * lineGap + 14;
       const lineAnchor = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      lineAnchor.setAttribute('x', String(leftPad));
+      lineAnchor.setAttribute('x', String(SCORE_LEFT_PAD));
       lineAnchor.setAttribute('y', String(staveY));
       lineAnchor.setAttribute('width', '0');
       lineAnchor.setAttribute('height', '0');

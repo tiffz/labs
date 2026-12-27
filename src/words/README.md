@@ -10,13 +10,25 @@ Words is the first app on the shared chrome contract — dropdown shadows, butto
 
 - Organizes a song into stacked sections (`Verse`, `Chorus`, `Bridge`) with unlimited section count.
 - Converts section lyrics into darbuka-style notation and renders one merged VexFlow staff.
-- Uses dictionary-first prosody with heuristic fallback for syllables and stress.
+- Uses dictionary-first prosody with heuristic fallback for syllables and stress. The dictionary loads behind the app; see [Startup](#startup).
 - Supports per-section and global rhythm/sound regeneration controls.
 - Supports per-section chord progressions, per-section chord styles, and per-section template notation/bias.
 - Chorus sections can link to previous chorus lyrics/template by default and optionally unlink.
 - Chord input accepts both `I–V–vi–IV` and `C–G–Am–F` formats per section.
 - Song key is global to the song and used across section progression parsing/randomization. **You set it explicitly** in the playback rail; editing section chords does not change it.
 - Supports shareable URL state, while keeping the URL clean when still at defaults.
+
+## Startup
+
+The app paints first; three things arrive after it:
+
+- **The pronunciation dictionary** (~940 KB). Until it lands the engine knows only the default song's words ([`defaultSongPronunciations.ts`](utils/defaultSongPronunciations.ts)), so a first visit draws its final score at once. A song with any other word has no rhythm yet (`useSongRhythmStatus`): the score area says so, Play and export are off, and the link saves the lyrics without a rhythm.
+- **VexFlow** (~185 KB). [`LyricScore`](components/LyricScore.tsx) holds each score's exact height until it draws.
+- **The export panel**, when someone opens it.
+
+If either of the first two fails, its import resolves to a message in place. A rejected import would make the shared crash guard reload the page in production, under someone who may be writing.
+
+`goldenRhythms.json` pins the rhythm of sample lyrics. Links hold lyrics, not rhythms, so a change there rewrites people's songs.
 
 ## Generation settings UX
 
