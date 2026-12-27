@@ -177,6 +177,15 @@ async function measure(browser, origin, route) {
     await page
       .waitForLoadState('networkidle', { timeout: 10_000 })
       .catch(() => {});
+    // Icons show once their font is ready, and a busy machine can take longer than the settle time
+    // to get there. A font that never arrives still fails, below.
+    await page
+      .waitForFunction(
+        () => !document.documentElement.classList.contains('icons-pending'),
+        undefined,
+        { timeout: 10_000 }
+      )
+      .catch(() => {});
     await page.waitForTimeout(SETTLE_MS);
     const { shifts, hiddenIcons } = await page.evaluate(() => {
       // An icon that has not drawn shows its name instead, far wider than one glyph.
