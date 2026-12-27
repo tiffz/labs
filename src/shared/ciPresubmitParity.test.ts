@@ -44,6 +44,8 @@ const INTENTIONALLY_NOT_IN_CI: Record<string, string> = {
   // The reason must say why a developer skipping presubmit is allowed to bypass that gate entirely.
   'check:node-modules-sync':
     'CI installs with npm ci on every run, so its node_modules cannot drift from the lockfile',
+  'check:nightly-limits':
+    "CI runs main's copy of the same script instead, so a nightly branch cannot loosen its own limits",
 };
 
 function ciScripts(): Set<string> {
@@ -137,6 +139,12 @@ describe('CI / presubmit parity', () => {
         '*.spec.*, e2e/** and audits/**, so an app-only typecheck cannot fail on a test-file ' +
         'type error.',
     ).toBe(true);
+  });
+
+  it('judges a nightly branch by the limits on main, not its own', () => {
+    const yml = read('.github/workflows/ci.yml');
+    expect(yml).toContain('git show origin/main:scripts/nightly/limits.mjs');
+    expect(yml).toContain("startsWith(github.head_ref, 'nightly/')");
   });
 
   it('every exemption states a reason', () => {

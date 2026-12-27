@@ -3,22 +3,27 @@ import { test, expect, type Page } from '../labsTest';
 
 /**
  * `page.goto` in every Labs spec returns once the app has drawn something (e2e/helpers/appReady.ts).
- * Words draws nothing until its dictionary loads, so holding that back shows whether goto waits.
+ * This page draws well after its `load` event, as an app does when it waits for code it fetches late.
  * The check reads the page once, with no retry: a retrying one would pass either way.
  */
-async function delayWordsDictionary(page: Page): Promise<void> {
-  await page.route(/cmu-pronouncing-dictionary/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1_500));
-    await route.fallback();
-  });
+const LATE_APP = '/late-app/';
+async function serveLateApp(page: Page): Promise<void> {
+  await page.route(`**${LATE_APP}`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<div id="root"></div><script>
+        setTimeout(() => document.getElementById('root').append(document.createElement('p')), 1500);
+      </script>`,
+    })
+  );
 }
 
 test('goto waits for an app that loads its code late', async ({ page }) => {
-  await delayWordsDictionary(page);
+  await serveLateApp(page);
   const drawn = () =>
     page.evaluate(() => document.getElementById('root')!.childElementCount);
 
-  await page.goto('/words/');
+  await page.goto(LATE_APP);
   expect(await drawn()).toBeGreaterThan(0);
 
   await page.reload();
@@ -35,8 +40,8 @@ test('goto sees the app when the browser draws no frames', async ({ page }) => {
     window.requestAnimationFrame = () => 0;
   });
   // Late, so the app is not already there when the wait first looks.
-  await delayWordsDictionary(page);
-  await page.goto('/words/');
+  await serveLateApp(page);
+  await page.goto(LATE_APP);
   expect(
     await page.evaluate(
       () => document.getElementById('root')!.childElementCount

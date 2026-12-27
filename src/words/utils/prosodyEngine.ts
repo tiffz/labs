@@ -1,4 +1,4 @@
-import { prosodyDictionary as dictionary } from './prosodyDictionary';
+import { isPronunciationSettled, prosodyDictionary as dictionary } from './prosodyDictionary';
 import { syllable as estimateSyllables } from 'syllable';
 import {
   getSixteenthsPerMeasure,
@@ -2094,6 +2094,25 @@ function buildNotationFromAnalyses(
   return { notation: normalizedMeasures.join('|'), hits: normalizedHits };
 }
 
+/** The words of a lyric line, in the order the engine sets them. A number is the words it is read as. */
+function wordsInLine(line: string): string[] {
+  return (line.match(TOKEN_REGEX) ?? []).flatMap((token) => {
+    const expandedWords = NUMBER_REGEX.test(token) ? expandNumericToken(token) : null;
+    return expandedWords ?? (WORD_REGEX.test(token) ? [token] : []);
+  });
+}
+
+/**
+ * Whether these lyrics have a word whose pronunciation is still downloading. A rhythm generated now
+ * would be a guess that changes when the dictionary arrives, so callers wait instead.
+ */
+export function lyricsAwaitDictionary(lyrics: string): boolean {
+  return lyrics
+    .split(/\r?\n/)
+    .flatMap(wordsInLine)
+    .some((word) => !isPronunciationSettled(normalizeWord(word)));
+}
+
 export function generateWordRhythm(
   input: string,
   options: GenerateOptions
@@ -2109,25 +2128,18 @@ export function generateWordRhythm(
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
     const lineWordStartIndex = analyses.length;
-    const tokens = line.match(TOKEN_REGEX) ?? [];
     let lineAddedWords = 0;
     let lineSyllables = 0;
-    for (const token of tokens) {
-      const expandedWords = NUMBER_REGEX.test(token)
-        ? expandNumericToken(token)
-        : null;
-      const wordsToAnalyze = expandedWords ?? (WORD_REGEX.test(token) ? [token] : []);
-      for (const wordToken of wordsToAnalyze) {
-        const analysis = analyzeWord(
-          wordToken,
-          options.strictDictionaryMode,
-          rhythmSeed + soundSeed + analyses.length
-        );
-        lineByWordIndex.set(analyses.length, lineIndex);
-        lineSyllables += analysis.syllables.length;
-        analyses.push(analysis);
-        lineAddedWords += 1;
-      }
+    for (const wordToken of wordsInLine(line)) {
+      const analysis = analyzeWord(
+        wordToken,
+        options.strictDictionaryMode,
+        rhythmSeed + soundSeed + analyses.length
+      );
+      lineByWordIndex.set(analyses.length, lineIndex);
+      lineSyllables += analysis.syllables.length;
+      analyses.push(analysis);
+      lineAddedWords += 1;
     }
     if (lineAddedWords > 0 && lineWordStartIndex > 0) {
       lineStartWordIndices.add(lineWordStartIndex);

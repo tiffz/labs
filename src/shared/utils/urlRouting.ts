@@ -1,4 +1,10 @@
-import { getHistoryUpdateStrategy, throttledReplaceState, throttledPushState, type HistoryUpdateStrategy } from './urlHistory';
+import {
+  cancelPendingHistoryUpdates,
+  getHistoryUpdateStrategy,
+  throttledReplaceState,
+  throttledPushState,
+  type HistoryUpdateStrategy,
+} from './urlHistory';
 
 export interface UrlRoutingHistoryState {
   lastPushTime: number;
@@ -25,7 +31,10 @@ export function syncUrlWithHistory(
     replaceDebounceParams: options.replaceDebounceParams,
   });
 
-  if (strategy === 'replace') {
+  if (strategy === 'skip') {
+    // The address bar is already right, so an older write still in the queue would make it wrong.
+    cancelPendingHistoryUpdates();
+  } else if (strategy === 'replace') {
     throttledReplaceState(newUrl);
   } else if (strategy === 'push') {
     throttledPushState(newUrl);
