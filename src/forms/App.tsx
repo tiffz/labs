@@ -3,6 +3,7 @@ import type { FormConfig, PlacementConfig, ViewSettings } from './types';
 import { DEFAULT_PLACEMENT_CONFIG, DEFAULT_VIEW_SETTINGS } from './types';
 import { generateFormsWithIntersections } from './utils/randomPlacer';
 import ControlPanel from './components/ControlPanel';
+import ViewControls from './components/ViewControls';
 import { createAppAnalytics } from '../shared/utils/analytics';
 import SkipToMain from '../shared/components/SkipToMain';
 
@@ -125,11 +126,23 @@ function App() {
             forms={forms}
             viewSettings={viewSettings}
             cameraSettings={cameraSettings}
-            isMobileView={isMobileView}
-            onRegenerate={handleRegenerate}
-            onViewChange={handleViewChange}
           />
         </Suspense>
+
+        {/* Outside the scene's chunk: three.js takes seconds on a phone, and these work without it. */}
+        {isMobileView && (
+          <button
+            className="mobile-regenerate-btn"
+            onClick={handleRegenerate}
+            aria-label="Generate new scene"
+          >
+            <span className="material-symbols-outlined">refresh</span>
+          </button>
+        )}
+
+        <ViewControls viewSettings={viewSettings} onViewChange={handleViewChange} />
+
+        <div className="help-text">Drag to rotate • Scroll to zoom • Right-drag to pan</div>
       </main>
     </div>
   );

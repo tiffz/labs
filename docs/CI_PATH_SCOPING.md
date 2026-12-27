@@ -6,19 +6,19 @@ Full merge bar unchanged for cross-cutting changes: presubmit + full CI on `src/
 
 ## Local (agents)
 
-| Command                                     | When                                                         |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| `npm run presubmit`                         | Before declaring done — build + scoped Vitest + scoped e2e   |
-| `npm run test:staged`                       | Husky pre-commit Vitest (staged files only)                  |
-| `npm run test:changed-apps`                 | Presubmit Vitest scope vs `main` (≤3 apps → app + guards)    |
-| `npm run verify:layout`                     | After layout/CSS on primary surfaces (mandatory in UX skill) |
-| `npm run test:fast`                         | Full fast suite (~3 min); before merge when shared touched   |
-| `npm run presubmit:push`                    | Before **push** — presubmit + full e2e smoke                 |
-| `node scripts/run-scoped-e2e.mjs`           | Faster e2e when only one app changed                         |
-| `npm run report:ci-health`                  | Weekly CI success rate baseline                              |
-| `npm run report:ci-minutes`                 | Runner minutes by workflow (last 7 days)                     |
-| `npm run report:test-duration`              | Quarterly test ROI audit                                     |
-| `node scripts/diff-change-class.mjs --json` | Inspect presubmit scope (docs-only / e2e-only / default)     |
+| Command                                     | When                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------- |
+| `npm run presubmit`                         | Before declaring done — build + scoped Vitest + scoped e2e                      |
+| `npm run test:staged`                       | Husky pre-commit Vitest (staged files only); a full run counts for the push too |
+| `npm run test:changed-apps`                 | Presubmit Vitest scope vs `main` (≤3 apps → app + guards)                       |
+| `npm run verify:layout`                     | After layout/CSS on primary surfaces (mandatory in UX skill)                    |
+| `npm run test:fast`                         | Full fast suite (~3 min); before merge when shared touched                      |
+| `npm run presubmit:push`                    | Before **push** — presubmit + full e2e smoke                                    |
+| `node scripts/run-scoped-e2e.mjs`           | Faster e2e when only one app changed                                            |
+| `npm run report:ci-health`                  | Weekly CI success rate baseline                                                 |
+| `npm run report:ci-minutes`                 | Runner minutes by workflow (last 7 days)                                        |
+| `npm run report:test-duration`              | Quarterly test ROI audit                                                        |
+| `node scripts/diff-change-class.mjs --json` | Inspect presubmit scope (docs-only / e2e-only / default)                        |
 
 ### Presubmit diff classes
 

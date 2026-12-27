@@ -16,6 +16,19 @@ vi.mock('../shared/midi/midiInput', () => ({
   }),
 }));
 
+/** The score's code, held back until a test lets it through. */
+const scoreCode = vi.hoisted(() => {
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  return { arrived, arrive };
+});
+vi.mock('../shared/notation/ScoreDisplay', async () => {
+  await scoreCode.arrived;
+  return { default: () => null };
+});
+
 describe('Midi App', () => {
   beforeEach(() => {
     vi.stubGlobal('navigator', {
@@ -39,5 +52,17 @@ describe('Midi App', () => {
     expect(
       await screen.findByRole('button', { name: /Capture last/i }, { timeout: LAZY_FIND_TIMEOUT_MS }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the empty scratchpad without waiting for the score code', async () => {
+    render(
+      <ThemeProvider theme={getAppTheme('midi')}>
+        <App />
+      </ThemeProvider>,
+    );
+    expect(
+      await screen.findByText('Your scratchpad is empty', {}, { timeout: LAZY_FIND_TIMEOUT_MS }),
+    ).toBeInTheDocument();
+    scoreCode.arrive();
   });
 });
