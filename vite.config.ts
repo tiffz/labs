@@ -276,6 +276,9 @@ export default defineConfig({
     cssMinify: true,
     sourcemap: false,
     target: 'es2020',
+    // Vite puts files under 4 KB inside the CSS that every app waits for. For fonts those are ancient
+    // Greek, extended Cyrillic and Vietnamese, which the browser fetches only when a page shows them.
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: MULTI_APP_INPUTS,

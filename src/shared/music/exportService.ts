@@ -1,5 +1,4 @@
 import { buildLabsDownloadFileName, labsDownloadFileNameWithExtension, sanitizeLabsDownloadFileStem } from '../utils/labsDownloadFileName';
-import { encodeAudioBuffer } from './audioCodecs';
 import { EXPORT_FORMATS, isScoreExportFormat, type ExportExecutionRequest, type ExportExecutionResult, type ExportFormat } from './exportTypes';
 import { triggerBlobDownload } from '../utils/triggerBlobDownload';
 
@@ -17,6 +16,8 @@ async function downloadAudioBlob(
   fileName: string,
   mp3BitrateKbps: number
 ): Promise<void> {
+  // Loaded on export: the MP3 encoder is 59 KB, and every app with an export button would wait for it.
+  const { encodeAudioBuffer } = await import('./audioCodecs');
   const blob = await encodeAudioBuffer(buffer, format, { mp3BitrateKbps });
   triggerBlobDownload(blob, fileName);
 }

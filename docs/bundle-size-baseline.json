@@ -1,106 +1,29 @@
 {
-  "agility": {
-    "raw": 946995,
-    "gzip": 287744
-  },
-  "cats": {
-    "raw": 1299149,
-    "gzip": 372736
-  },
-  "chords": {
-    "raw": 1071821,
-    "gzip": 330547
-  },
-  "corp": {
-    "raw": 936346,
-    "gzip": 283034
-  },
-  "count": {
-    "raw": 978739,
-    "gzip": 295731
-  },
-  "drums": {
-    "raw": 1128960,
-    "gzip": 348058
-  },
-  "encore": {
-    "raw": 1280717,
-    "gzip": 390963
-  },
-  "forms": {
-    "raw": 1311027,
-    "gzip": 381952
-  },
-  "gesture": {
-    "raw": 1315226,
-    "gzip": 402227
-  },
-  "labs-home": {
-    "raw": 11059,
-    "gzip": 3277
-  },
-  "lyrefly": {
-    "raw": 1587814,
-    "gzip": 480461
-  },
-  "melodia": {
-    "raw": 986115,
-    "gzip": 301506
-  },
-  "midi": {
-    "raw": 1005670,
-    "gzip": 309555
-  },
-  "muscle": {
-    "raw": 1213952,
-    "gzip": 347443
-  },
-  "palette": {
-    "raw": 1013555,
-    "gzip": 309453
-  },
-  "pitch": {
-    "raw": 932659,
-    "gzip": 282624
-  },
-  "scales": {
-    "raw": 1265050,
-    "gzip": 384000
-  },
-  "scrapboard": {
-    "raw": 1253171,
-    "gzip": 382157
-  },
-  "sight": {
-    "raw": 1066086,
-    "gzip": 323584
-  },
-  "stanza": {
-    "raw": 1794503,
-    "gzip": 566624
-  },
-  "story": {
-    "raw": 938291,
-    "gzip": 285389
-  },
-  "ui": {
-    "raw": 3360768,
-    "gzip": 1221632
-  },
-  "words": {
-    "raw": 1286408,
-    "gzip": 401089
-  },
-  "zinebox": {
-    "raw": 1256755,
-    "gzip": 389530
-  },
-  "zines": {
-    "raw": 1441485,
-    "gzip": 483942
-  },
-  "maqam": {
-    "raw": 991481,
-    "gzip": 302492
-  }
+  "/": 4,
+  "/agility/": 239,
+  "/cats/": 331,
+  "/chords/": 311,
+  "/corp/": 233,
+  "/count/": 249,
+  "/drums/": 335,
+  "/drums/universal_tom/": 256,
+  "/encore/": 360,
+  "/forms/": 345,
+  "/gesture/": 365,
+  "/lyrefly/": 384,
+  "/maqam/": 252,
+  "/melodia/": 249,
+  "/midi/": 269,
+  "/muscle/": 302,
+  "/palette/": 264,
+  "/pitch/": 234,
+  "/scales/": 333,
+  "/scrapboard/": 335,
+  "/sight/": 277,
+  "/stanza/": 475,
+  "/story/": 247,
+  "/ui/": 644,
+  "/words/": 371,
+  "/zinebox/": 360,
+  "/zines/": 266
 }

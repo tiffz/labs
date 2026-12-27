@@ -6,7 +6,7 @@
  *   npm run check:page-load                       Compare the built site with docs/page-load-baseline.json.
  *   npm run check:page-load -- --update-baseline  Record the current numbers.
  *
- * The bundle size gate counts startup JavaScript only. A 4 MB icon font sat in every app for months
+ * The bundle size gate counts scripts and styles only. A 4 MB icon font sat in every app for months
  * without tripping it. This loads the built pages in a phone-sized Chromium and fails when:
  *
  * - an app downloads over 10% and 30 KB more than its baseline;

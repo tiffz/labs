@@ -26,7 +26,7 @@ const ALLOWED = [
   // Not e2e/helpers or the phone check itself: those are the ruler.
   /^e2e\/smoke\/(?!responsive-all-apps).+\.spec\.ts$/,
   /^e2e\/smoke\/phoneFloorBaseline\.json$/,
-  /^docs\/page-load-baseline\.json$/,
+  /^docs\/(?:page-load|bundle-size)-baseline\.json$/,
   /^docs\/ci-failures\/[\w-]+\.json$/,
 ];
 

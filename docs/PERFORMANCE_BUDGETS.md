@@ -19,26 +19,26 @@ tight thresholds flaky:
 Bundle size and Lighthouse use committed baselines with ratchets instead (deterministic, no
 runner noise).
 
-## Bundle size (eager JS per app)
+## Bundle size (what an app needs before it can draw)
 
-Measured as the entry chunk + modulepreloads referenced from each app's built `index.html`
-(gzip bytes), by [`scripts/bundle-size-report.mjs`](../scripts/bundle-size-report.mjs) against
+[`scripts/bundle-size-report.mjs`](../scripts/bundle-size-report.mjs) adds up the scripts and styles
+each built `index.html` names, in gzip KB, and compares them with
 [`docs/bundle-size-baseline.json`](bundle-size-baseline.json).
 
-| Tier         | Threshold                     | Consequence                                                              |
-| ------------ | ----------------------------- | ------------------------------------------------------------------------ |
-| Growth warn  | > 10% gzip growth vs baseline | CI warning annotation                                                    |
-| Growth fail  | > 25% gzip growth vs baseline | CI + presubmit fail                                                      |
-| Absolute cap | > 2 MiB gzip                  | CI + presubmit fail (no app exemptions; Encore cold path is route-split) |
+| Metric                             | Fails when                            |
+| ---------------------------------- | ------------------------------------- |
+| Scripts and styles for first paint | Over 10% and 20 KB more than baseline |
+| A new page                         | It has no baseline row                |
 
-Enforced in the CI `build` job and presubmit (`--check`). Justified growth: run
-`npm run report:bundle-size -- --skip-build --update-baseline` and land the baseline change in
-the same PR with a sentence of justification.
+The CI `build` job and presubmit run it. Record a justified change with
+`npm run report:bundle-size -- --skip-build --update-baseline` and say why in the PR. After a win,
+record that too, or the slack hides the next mistake. It has no warnings, because Linux and macOS agree
+to within 3 KB. The old gate failed at 25%, skipped nested pages, and kept old limits: four apps loaded
+58 to 182 KB too early and nothing said so.
 
 ## Page load (what a first visit downloads, and what moves)
 
-The bundle gate counts startup JavaScript only: a 4 MB icon font sat in every app without tripping
-it. [`scripts/page-load-report.mjs`](../scripts/page-load-report.mjs) opens each built page in a
+The bundle gate counts scripts and styles only: a 4 MB icon font sat in every app without tripping it. [`scripts/page-load-report.mjs`](../scripts/page-load-report.mjs) opens each built page in a
 phone-sized Chromium, holds the fonts back until the page has painted, and compares with
 [`docs/page-load-baseline.json`](page-load-baseline.json).
 
@@ -114,7 +114,7 @@ frame timing on CI software WebGL measures the runner, not the app.
 
 | Gate                    | Presubmit               | PR CI                | Nightly               |
 | ----------------------- | ----------------------- | -------------------- | --------------------- |
-| Bundle two-tier + cap   | yes (`--check`)         | build job            | —                     |
+| Bundle size             | yes (`--check`)         | build job            | —                     |
 | Interaction 3x ceilings | scoped e2e              | e2e job              | full smoke            |
 | Scroll p95 3x ceiling   | gesture-scoped e2e      | e2e job              | full smoke            |
 | Heap soaks              | owning app's scoped e2e | — (`@soak` excluded) | `test:e2e:soak`       |

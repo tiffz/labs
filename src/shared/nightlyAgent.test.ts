@@ -122,7 +122,7 @@ describe('what the nightly agent may change', () => {
     'e2e/visual/visual-regression.spec.ts-snapshots/drums-desktop.png',
     'e2e/helpers/axeAudit.ts',
     'e2e/smoke/responsive-all-apps.spec.ts',
-    'docs/bundle-size-baseline.json',
+    'scripts/complexity-baseline.json',
     '.husky/pre-push',
   ])('leaves %s to a person', (path) => {
     expect(limitProblems([edit(path)])).toEqual(contains('outside the app code'));
@@ -138,9 +138,9 @@ describe('what the nightly agent may change', () => {
     expect(limitProblems([edit('src/words/App.tsx', { added: [line] })])).toEqual(contains('works around a check'));
   });
 
-  it('refuses to raise a baseline, or to add to one', () => {
+  it.each(['page-load', 'bundle-size'])('refuses to raise the %s baseline, or to add to it', (name) => {
     const change = (after: object) =>
-      limitProblems([edit('docs/page-load-baseline.json', { before: { '/words/': 600 }, after })]);
+      limitProblems([edit(`docs/${name}-baseline.json`, { before: { '/words/': 600 }, after })]);
     expect(change({ '/words/': 601 })).toEqual(contains('/words/: 600 to 601'));
     expect(change({ '/words/': 600, '/new/': 5 })).toEqual(contains('/new/: 0 to 5'));
     expect(change({ '/words/': 599 })).toEqual([]);
