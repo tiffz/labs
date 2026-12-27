@@ -27,7 +27,7 @@ const SRC_ROOT = path.join(REPO_ROOT, 'src');
 
 // A module is a "notation surface" if it constructs a VexFlow Renderer.
 const RENDERER_CONSTRUCT = /new Renderer\s*\(/;
-const VEXFLOW_IMPORT = /from ['"]vexflow['"]/;
+const VEXFLOW_IMPORT = /from ['"]vexflow\/core['"]/;
 /**
  * It is gated if it IMPORTS either arm of the shared gate.
  *
@@ -91,6 +91,15 @@ describe('VexFlow music-font gate — enumerate all surfaces', () => {
     // ratchet would silently pass. The gated drum surfaces should always be present.
     expect(surfaces).toContain('drums/components/VexFlowRenderer.tsx');
     expect(surfaces.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('imports the build without embedded fonts', () => {
+    // `vexflow` carries six fonts inside its JavaScript (787 KB gzipped, against 187 KB for
+    // `vexflow/core`). The gate above already loads the ones we draw with, from this site.
+    const offenders = listSourceFiles().filter((file) =>
+      /(?:from |import\()['"]vexflow(?:\/bravura)?['"]/.test(fs.readFileSync(file, 'utf8')),
+    );
+    expect(offenders.map((file) => path.relative(SRC_ROOT, file))).toEqual([]);
   });
 
   it('every VexFlow notation surface routes through the music-font gate (or is a ledgered burn-down)', () => {

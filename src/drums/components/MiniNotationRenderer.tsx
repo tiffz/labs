@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useMemo } from 'react';
-import { Renderer, Stave, StaveNote, Voice, Formatter, Dot, BarlineType } from 'vexflow';
+import { Renderer, Stave, StaveNote, Voice, Formatter, Dot, BarlineType } from 'vexflow/core';
 import { drawDrumSymbol } from '../../shared/notation/drumSymbols';
 import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicFontReady';
 import type { DrumSound } from '../types';

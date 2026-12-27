@@ -169,31 +169,21 @@ export function buildAsciiChordChartExportText(
     .join('\n\n');
 }
 
-export type NotationSectionBlock = {
+/** What a section's score draws. Playback never changes it, so the score is not redrawn. */
+export type NotationSectionScore = {
   id: string;
   title: string;
-  isLoopActive: boolean;
   measureNumberOffset: number;
   showMeasureNumbers: boolean;
+  totalMeasureCount: number;
   rhythm: ReturnType<typeof parseRhythm>;
   localHitMap: Map<string, SyllableHit>;
   localChordLabelsByMeasure: Map<number, string>;
   localChordStyleByMeasure: Map<number, ChordStyleId>;
-  localCurrentNote: { measureIndex: number; noteIndex: number } | null;
-  localCurrentMetronomeBeat: {
-    measureIndex: number;
-    positionInSixteenths: number;
-    isDownbeat: boolean;
-  } | null;
-  localActiveChordMeasure: number | null;
 };
 
-export function buildNotationSectionBlocks(params: {
-  sectionRenderPlans: SectionRenderPlan[];
-  timeSignature: TimeSignature;
-  hitMap: Map<string, SyllableHit>;
-  chordLabelsByMeasure: Map<number, string>;
-  chordStyleByMeasure: Map<number, ChordStyleId>;
+/** Where playback is in the whole song. */
+type SongPlaybackPosition = {
   currentNote: { measureIndex: number; noteIndex: number } | null | undefined;
   currentMetronomeBeat: {
     measureIndex: number;
@@ -203,20 +193,34 @@ export function buildNotationSectionBlocks(params: {
   activeChordMeasure: number | null;
   activeSectionLoopId: string | null;
   isPlaying: boolean;
+};
+
+export type NotationSectionBlock = NotationSectionScore & {
+  isLoopActive: boolean;
+  localCurrentNote: { measureIndex: number; noteIndex: number } | null;
+  localCurrentMetronomeBeat: {
+    measureIndex: number;
+    positionInSixteenths: number;
+    isDownbeat: boolean;
+  } | null;
+  localActiveChordMeasure: number | null;
+};
+
+export function buildNotationSectionScores(params: {
+  sectionRenderPlans: SectionRenderPlan[];
+  timeSignature: TimeSignature;
+  hitMap: Map<string, SyllableHit>;
+  chordLabelsByMeasure: Map<number, string>;
+  chordStyleByMeasure: Map<number, ChordStyleId>;
   sectionDisplayNames: string[];
   parsedMeasureCount: number;
-}): NotationSectionBlock[] {
+}): NotationSectionScore[] {
   const {
     sectionRenderPlans,
     timeSignature,
     hitMap,
     chordLabelsByMeasure,
     chordStyleByMeasure,
-    currentNote,
-    currentMetronomeBeat,
-    activeChordMeasure,
-    activeSectionLoopId,
-    isPlaying,
     sectionDisplayNames,
     parsedMeasureCount,
   } = params;
@@ -244,44 +248,47 @@ export function buildNotationSectionBlocks(params: {
         chordStyleByMeasure.get(globalMeasure) ?? plan.section.chordStyleId
       );
     }
-    const localCurrentNote =
-      currentNote &&
-      currentNote.measureIndex >= plan.startMeasure &&
-      currentNote.measureIndex < plan.startMeasure + plan.totalMeasureCount
-        ? {
-            measureIndex: currentNote.measureIndex - plan.startMeasure,
-            noteIndex: currentNote.noteIndex,
-          }
-        : null;
-    const localCurrentMetronomeBeat =
-      currentMetronomeBeat &&
-      currentMetronomeBeat.measureIndex >= plan.startMeasure &&
-      currentMetronomeBeat.measureIndex < plan.startMeasure + plan.totalMeasureCount
-        ? {
-            ...currentMetronomeBeat,
-            measureIndex:
-              currentMetronomeBeat.measureIndex - plan.startMeasure,
-          }
-        : null;
-    const localActiveChordMeasure =
-      activeChordMeasure !== null &&
-      activeChordMeasure >= plan.startMeasure &&
-      activeChordMeasure < plan.startMeasure + plan.totalMeasureCount
-        ? activeChordMeasure - plan.startMeasure
-        : null;
     return {
       id: plan.section.id,
       title: sectionDisplayNames[index] ?? `Section ${index + 1}`,
-      isLoopActive: isPlaying && activeSectionLoopId === plan.section.id,
       measureNumberOffset: plan.startMeasure,
       showMeasureNumbers: parsedMeasureCount > 4,
+      totalMeasureCount: plan.totalMeasureCount,
       rhythm,
       localHitMap,
       localChordLabelsByMeasure,
       localChordStyleByMeasure,
-      localCurrentNote,
-      localCurrentMetronomeBeat,
-      localActiveChordMeasure,
+    };
+  });
+}
+
+/**
+ * Add the playback position to each section's score, counted from that section's first measure.
+ * Runs on every note and beat, so it keeps each score's own objects as they are.
+ */
+export function placePlaybackInSections(
+  scores: NotationSectionScore[],
+  { currentNote, currentMetronomeBeat, activeChordMeasure, activeSectionLoopId, isPlaying }: SongPlaybackPosition
+): NotationSectionBlock[] {
+  return scores.map((score) => {
+    const startMeasure = score.measureNumberOffset;
+    const isHere = (measureIndex: number) =>
+      measureIndex >= startMeasure && measureIndex < startMeasure + score.totalMeasureCount;
+    return {
+      ...score,
+      isLoopActive: isPlaying && activeSectionLoopId === score.id,
+      localCurrentNote:
+        currentNote && isHere(currentNote.measureIndex)
+          ? { ...currentNote, measureIndex: currentNote.measureIndex - startMeasure }
+          : null,
+      localCurrentMetronomeBeat:
+        currentMetronomeBeat && isHere(currentMetronomeBeat.measureIndex)
+          ? { ...currentMetronomeBeat, measureIndex: currentMetronomeBeat.measureIndex - startMeasure }
+          : null,
+      localActiveChordMeasure:
+        activeChordMeasure !== null && isHere(activeChordMeasure)
+          ? activeChordMeasure - startMeasure
+          : null,
     };
   });
 }

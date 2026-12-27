@@ -220,6 +220,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-xs text-amber-700 w-16 shrink-0">Quality</span>
             <AppSlider
+              aria-label="Quality"
               min={0.5}
               max={1}
               step={0.05}
@@ -227,7 +228,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
               onChange={(e) => handleJpegQualityChange(parseFloat(e.target.value))}
               className="compression-slider flex-1"
             />
-            <span className="text-xs text-amber-600 w-10 text-right">
+            <span className="text-xs text-amber-700 w-10 text-right">
               {options.jpegQuality >= 1 ? 'Max' : `${Math.round(options.jpegQuality * 100)}%`}
             </span>
           </div>
@@ -235,6 +236,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-xs text-amber-700 w-16 shrink-0">Resolution</span>
             <AppSlider
+              aria-label="Resolution"
               min={0.25}
               max={1}
               step={0.05}
@@ -242,7 +244,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
               onChange={(e) => handleResolutionScaleChange(parseFloat(e.target.value))}
               className="compression-slider flex-1"
             />
-            <span className="text-xs text-amber-600 w-10 text-right">
+            <span className="text-xs text-amber-700 w-10 text-right">
               {Math.round(options.resolutionScale * 100)}%
             </span>
           </div>
@@ -255,7 +257,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
                 {formatFileSize(fileSizeEstimates.compressed)}
               </span>
               {fileSizeEstimates.savingsPercent > 0 && (
-                <span className="text-xs text-teal-600">
+                <span className="text-xs text-teal-700">
                   (-{fileSizeEstimates.savingsPercent}%)
                 </span>
               )}
@@ -343,7 +345,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
                     <span className="text-base">{info.icon}</span>
                     <div className="flex-1 min-w-0">
                       <span className="text-xs font-medium text-amber-800">{info.label}</span>
-                      <span className="text-xs text-amber-600 ml-1">– {info.description}</span>
+                      <span className="text-xs text-amber-700 ml-1">– {info.description}</span>
                     </div>
                   </label>
                 );
@@ -485,7 +487,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
             <div className="flex items-center justify-between">
               <div className="text-xs">
                 <p className="font-medium text-teal-800">Ready!</p>
-                <p className="text-teal-600">{formatFileSize(pdfResult.fileSize)}</p>
+                <p className="text-teal-700">{formatFileSize(pdfResult.fileSize)}</p>
               </div>
               {onRedownload && (
                 <button

@@ -16,6 +16,7 @@ type SectionColumnContext = Pick<
   | 'sectionChorusLinkMenuId'
   | 'activeSectionLoopId'
   | 'isPlaying'
+  | 'canPlay'
   | 'defaultTemplateNotation'
   | 'songKey'
   | 'bpm'

@@ -98,6 +98,15 @@ describe('SPA shell guardrails', () => {
         expect(disallowed).toEqual([]);
       });
 
+      it('asks for only the emoji it draws, not the whole 1.3 MB font', () => {
+        // Scrapboard lets people pick any emoji.
+        if (path.relative(REPO_ROOT, file) === 'src/scrapboard/index.html') return;
+        const whole = [...html.matchAll(/fonts\.googleapis\.com[^"']*Noto\+Color\+Emoji[^"']*/gi)]
+          .map(([url]) => url)
+          .filter((url) => !/[?&]text=./.test(url));
+        expect(whole).toEqual([]);
+      });
+
       it('uses a single Cache-Control: no-cache meta (no no-store/must-revalidate/Pragma/Expires)', () => {
         expect(html).not.toMatch(/no-store/i);
         expect(html).not.toMatch(/must-revalidate/i);

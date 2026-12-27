@@ -45,6 +45,7 @@ export function LyreflyArtVersionPicker({
       {compact ? null : <InputLabel id="lyrefly-art-version-picker-label">Art version</InputLabel>}
       <Select
         labelId={compact ? undefined : 'lyrefly-art-version-picker-label'}
+        aria-label={compact ? 'Art version' : undefined}
         label={compact ? undefined : 'Art version'}
         displayEmpty={compact}
         value={value}

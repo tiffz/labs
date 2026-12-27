@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
-import { SCOPED_SMOKE_EXCLUDE, derivedAppSmokeSpecs, scopedSpecsForApp } from '../../scripts/scopedE2eSpecs.mjs';
+import { SCOPED_SMOKE_EXCLUDE, derivedAppSmokeSpecs, scopedSpecsForApp, scopedTestList } from '../../scripts/scopedE2eSpecs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -46,5 +46,48 @@ describe('scoped e2e specs are derived from file names', () => {
     const all = scopedSpecsForApp('encore', explicit, ROOT);
     expect(all.filter((e: unknown) => e === 'e2e/smoke/encore-originals-bulk-play.spec.ts')).toHaveLength(1);
     expect(all).toContainEqual({ file: 'e2e/smoke/app-shells.spec.ts', grep: '/encore/' });
+  });
+});
+
+describe('a scoped run is one Playwright launch', () => {
+  const SEP = String.fromCharCode(0x203a);
+  const test = (file: string, titles: string[], more: { tags?: string[]; project?: string } = {}) => {
+    const { tags = [], project = 'e2e' } = more;
+    return { project, file, titles, title: titles.join(' / '), tags, grepTitle: [project, file, ...titles, ...tags].join(' ') };
+  };
+  const tests = [
+    test('e2e/a.spec.ts', ['one']),
+    test('e2e/a.spec.ts', ['two']),
+    test('e2e/shells.spec.ts', ['shells', 'boots /drums/']),
+    test('e2e/shells.spec.ts', ['shells', 'boots /words/']),
+  ];
+
+  it('names a whole spec once, and only the matching tests of a grep', () => {
+    const drums = { file: 'e2e/shells.spec.ts', grep: '/drums/' };
+    const { lines, unmatched, count } = scopedTestList(['e2e/a.spec.ts', drums, 'e2e/a.spec.ts'], tests);
+    expect(lines).toEqual([`[e2e] ${SEP} e2e/a.spec.ts`, `[e2e] ${SEP} e2e/shells.spec.ts ${SEP} shells ${SEP} boots /drums/`]);
+    expect(unmatched).toEqual([]);
+    expect(count).toBe(3);
+  });
+
+  it('reports a missing spec and a grep that matches nothing', () => {
+    const { unmatched } = scopedTestList(['e2e/gone.spec.ts', { file: 'e2e/shells.spec.ts', grep: '/gone/' }], tests);
+    expect(unmatched).toEqual(['e2e/gone.spec.ts', 'e2e/shells.spec.ts --grep "/gone/"']);
+  });
+
+  it('does not call a quarantined spec missing, nor count it', () => {
+    const { unmatched, count } = scopedTestList(['e2e/q.spec.ts'], [test('e2e/q.spec.ts', ['shaky'], { tags: ['@flaky'] })]);
+    expect(unmatched).toEqual([]);
+    expect(count).toBe(0);
+  });
+
+  it('ignores tests of other projects', () => {
+    const visual = test('e2e/v.spec.ts', ['looks right'], { project: 'visual' });
+    expect(scopedTestList(['e2e/v.spec.ts'], [visual]).unmatched).toEqual(['e2e/v.spec.ts']);
+  });
+
+  it('refuses a title that a list line cannot hold', () => {
+    const odd = test('e2e/shells.spec.ts', [`boots /drums/ ${SEP} twice`]);
+    expect(() => scopedTestList([{ file: 'e2e/shells.spec.ts', grep: '/drums/' }], [odd])).toThrow(/cannot name/);
   });
 });

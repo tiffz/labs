@@ -24,6 +24,10 @@ declare global {
     __fakeYouTubeMedia?: FakeYouTubeMedia;
     /** Press Play or Pause inside the video itself: the app only hears state events. */
     __fakeYouTubePressInVideo?: () => void;
+    /** Run out of data where it is, as on a slow connection: load, then carry on. */
+    __fakeYouTubeStall?: () => void;
+    /** Set once a stall has run. */
+    __fakeYouTubeStalled?: boolean;
     /** While true, a video that starts to load keeps loading, however slow the machine is. */
     __fakeYouTubeHoldLoading?: boolean;
   }
@@ -48,6 +52,8 @@ function installFakeYouTube(options: {
     private state = State.CUED;
     private position = 0;
     private playingSince = 0;
+    private staleUntil = 0;
+    private starts = 0;
     private rate = 1;
     private volume = 100;
     private timers: number[] = [];
@@ -84,6 +90,13 @@ function installFakeYouTube(options: {
         this.state === State.PLAYING || this.state === State.BUFFERING
           ? this.pauseVideo()
           : this.playVideo();
+      window.__fakeYouTubeStall = () => {
+        this.cancelTimers();
+        this.position = this.getCurrentTime();
+        this.enter(State.BUFFERING);
+        window.__fakeYouTubeStalled = true;
+        this.playAfter(270, 0.02);
+      };
       this.later(50, () => this.events.onReady?.());
     }
 
@@ -107,8 +120,15 @@ function installFakeYouTube(options: {
       if (fresh) this.later(15, () => this.enter(State.UNSTARTED));
       this.later(20, () => this.enter(State.BUFFERING));
       if (window.__fakeYouTubeHoldLoading) return;
-      this.later(290, () => {
-        this.position += firstReadingSec;
+      this.playAfter(290, firstReadingSec);
+    }
+
+    private playAfter(ms: number, aheadSec: number): void {
+      // Measured: now and then the new time shows a frame or two before the player says PLAYING.
+      const timeFirst = this.starts++ % 2 === 1;
+      if (timeFirst) this.later(ms - 40, () => (this.position += aheadSec));
+      this.later(ms, () => {
+        if (!timeFirst) this.position += aheadSec;
         this.playingSince = performance.now();
         this.enter(State.PLAYING);
         const left = (durationSec - this.position) / this.rate;
@@ -132,6 +152,9 @@ function installFakeYouTube(options: {
     }
 
     seekTo(seconds: number): void {
+      // Measured: a video that has not played yet still says 0 for 50-100 ms after this.
+      if (this.state === State.CUED || this.state === State.UNSTARTED)
+        this.staleUntil = performance.now() + 80;
       this.position = Math.min(seconds, durationSec);
       this.playingSince = performance.now();
       // Only a paused video stays put: a cued one starts to play, as the real one does.
@@ -139,6 +162,7 @@ function installFakeYouTube(options: {
     }
 
     getCurrentTime(): number {
+      if (performance.now() < this.staleUntil) return 0;
       if (this.state !== State.PLAYING) return this.position;
       const played =
         ((performance.now() - this.playingSince) / 1000) * this.rate;

@@ -4,7 +4,7 @@ Source of truth for the app directory shown on `/` (`src/index.html`) and the ex
 
 ## How it works
 
-- [`labsCatalog.manifest.json`](labsCatalog.manifest.json) lists every app: `path`, `title`, `shortDescription`, `stage`, `category`, `iconClass`. Stages: `stable` (public) | `experimental` (public, WIP) | `private` (shown on the directory only when signed into a private app) | `in-development` (hidden from the public directory, localhost only). Visibility is discovery control — every app stays reachable by direct URL; the prod grid filter lives in `public/scripts/shared.js`.
+- [`labsCatalog.manifest.json`](labsCatalog.manifest.json) lists every app: `path`, `title`, `shortDescription`, `stage`, `category`, `iconClass`. Stages: `stable` (public) | `experimental` (public, WIP) | `private` (shown on the directory only when signed into a private app) | `in-development` (hidden from the public directory, localhost only). Visibility is discovery control — every app stays reachable by direct URL; `public/scripts/labs-catalog-visibility.js` decides before the first paint, and `public/scripts/shared.js` removes what is hidden.
 - `npm run generate:labs-catalog` renders the manifest into static HTML between the `labs-catalog:generated` markers in `src/index.html` and `src/404.html` ([`scripts/render-labs-catalog.mjs`](../../scripts/render-labs-catalog.mjs)).
 - `npm run check:labs-catalog` fails CI when the rendered HTML drifts from the manifest — never hand-edit inside the markers.
 

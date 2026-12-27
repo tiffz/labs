@@ -10,8 +10,9 @@
   --pulse-accent-dim: rgba(0, 255, 65, 0.3);
   --pulse-warn: #ffb000;
   --pulse-danger: #ff3333;
-  --pulse-mono: 'JetBrains Mono', 'Courier New', monospace;
-  --pulse-sans: 'Roboto', system-ui, sans-serif;
+  --pulse-mono:
+    'JetBrains Mono', 'JetBrains Mono Fallback', 'Courier New', monospace;
+  --pulse-sans: 'Roboto', 'Roboto Fallback', system-ui, sans-serif;
 }
 
 body {
@@ -109,7 +110,12 @@ body {
   --labs-popover-radius: 0;
   --labs-popover-backdrop: none;
   color: var(--pulse-text, #e8e8e8);
-  font-family: var(--pulse-mono, 'JetBrains Mono', monospace);
+  font-family: var(
+    --pulse-mono,
+    'JetBrains Mono',
+    'JetBrains Mono Fallback',
+    monospace
+  );
 }
 
 /* ---- Top row: 3-column transport ---- */
@@ -234,8 +240,13 @@ body {
   width: 100%;
   -webkit-appearance: none;
   appearance: none;
-  height: 5px;
-  background: var(--pulse-border);
+  /* A 5px line in a 24px target. The margin takes the extra 19px back, so nothing moves.
+     Positioned, so the buttons below do not cover its lower edge. */
+  position: relative;
+  height: 24px;
+  margin: -7.5px 2px;
+  background: linear-gradient(var(--pulse-border), var(--pulse-border)) center /
+    100% 5px no-repeat;
   cursor: pointer;
 }
 .pulse-bpm-slider:focus-visible {
@@ -1341,7 +1352,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.15em;
   color: var(--pulse-text-dim);
-  opacity: 0.5;
+  opacity: 0.75;
   margin-bottom: 8px;
 }
 .pulse-seo-links {

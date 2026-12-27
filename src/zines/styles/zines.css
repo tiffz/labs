@@ -16,12 +16,12 @@
 
     /* Text colors */
     --color-text: #44403c;
-    --color-text-muted: #78716c;
+    --color-text-muted: #716a65;
     --color-text-heading: #292524;
 
     /* Brand colors - balanced warm + cool */
-    --color-primary: #14b8a6;
-    --color-primary-hover: #0d9488;
+    --color-primary: #0e8376;
+    --color-primary-hover: #0b6b61;
     --color-primary-light: #ccfbf1;
     --color-accent: #f97316;
     --color-accent-hover: #ea580c;
@@ -31,7 +31,8 @@
     --color-teal-50: #f0fdfa;
     --color-teal-100: #ccfbf1;
     --color-teal-200: #99f6e4;
-    --color-teal-500: #14b8a6;
+    --color-teal-500: #0e8376;
+    --color-teal-600: #0f766e;
 
     /* Unified border - golden */
     --color-border: #e8d4b8;
@@ -79,7 +80,7 @@
   .card-title {
     font-family: var(--font-heading);
     font-weight: 700;
-    color: var(--color-accent);
+    color: var(--color-accent-hover);
     font-size: 20px;
     display: flex;
     align-items: center;
@@ -111,18 +112,18 @@
   .btn-primary {
     background: var(--color-primary);
     color: white;
-    box-shadow: 0 2px 0 #0d9488;
+    box-shadow: 0 2px 0 var(--color-primary-hover);
   }
 
   .btn-primary:hover:not(:disabled) {
     background: var(--color-primary-hover);
     transform: translateY(-1px);
-    box-shadow: 0 3px 0 #0d9488;
+    box-shadow: 0 3px 0 var(--color-primary-hover);
   }
 
   .btn-primary:active:not(:disabled) {
     transform: translateY(1px);
-    box-shadow: 0 1px 0 #0d9488;
+    box-shadow: 0 1px 0 var(--color-primary-hover);
   }
 
   .btn-secondary {
@@ -134,7 +135,7 @@
   .btn-secondary:hover:not(:disabled) {
     background: var(--color-teal-50);
     border-color: var(--color-primary);
-    color: var(--color-primary);
+    color: var(--color-teal-600);
   }
 
   /* Page-image export menu (MUI Menu paper) */
@@ -161,7 +162,7 @@
     font-family: var(--font-heading);
     font-size: 1.05rem;
     font-weight: 700;
-    color: var(--color-teal-500);
+    color: var(--color-teal-600);
     line-height: 1.2;
   }
 
@@ -519,7 +520,7 @@
     font-size: 0.95rem;
     font-weight: 700;
     line-height: 1.2;
-    color: var(--color-teal-500);
+    color: var(--color-teal-600);
   }
 
   @keyframes zine-processing-pulse {

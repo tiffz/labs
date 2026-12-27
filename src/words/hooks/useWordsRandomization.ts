@@ -168,7 +168,6 @@ export function useWordsBackingBeatPlayback(params: {
   backingBeatMuted: boolean;
   masterVolume: number;
   masterMuted: boolean;
-  drumSounds: Record<string, string>;
 }) {
   const gain = useMemo(
     () =>
@@ -190,6 +189,5 @@ export function useWordsBackingBeatPlayback(params: {
     enabled: params.isPlaying && params.backingBeatEnabled,
     pattern: params.backingPatternRhythm,
     gain,
-    soundUrls: params.drumSounds,
   });
 }

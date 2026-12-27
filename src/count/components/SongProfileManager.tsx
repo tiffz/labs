@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { TimeSignature } from '../../shared/rhythm/types';
-import type { SubdivisionVolumes } from '../engine/types';
+import type { SubdivisionLevel, SubdivisionVolumes } from '../engine/types';
 import type { SongProfile } from '../storage/pulseStorage';
 
 interface SongProfileManagerProps {
@@ -8,6 +8,7 @@ interface SongProfileManagerProps {
   currentTimeSignature: TimeSignature;
   currentVolumes: SubdivisionVolumes;
   currentBeatGrouping?: string;
+  currentSubdivisionLevel: SubdivisionLevel;
   profiles: SongProfile[];
   onSave: (name: string, profile: Omit<SongProfile, 'id' | 'name' | 'createdAt' | 'updatedAt'>) => void;
   onLoad: (profile: SongProfile) => void;
@@ -19,6 +20,7 @@ export function SongProfileManager({
   currentTimeSignature,
   currentVolumes,
   currentBeatGrouping,
+  currentSubdivisionLevel,
   profiles,
   onSave,
   onLoad,
@@ -34,6 +36,7 @@ export function SongProfileManager({
       timeSignature: currentTimeSignature,
       volumes: currentVolumes,
       beatGrouping: currentBeatGrouping,
+      subdivisionLevel: currentSubdivisionLevel,
     });
     setName('');
   };

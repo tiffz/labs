@@ -73,7 +73,7 @@ export default function ZineboxTagsAutocomplete({
           return (
             <li key={key ?? `create:${chipLabel}`} {...liProps}>
               <Typography variant="body2" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
-                <Box component="span" sx={{ color: 'primary.main', fontWeight: 600 }}>
+                <Box component="span" sx={{ color: 'primary.dark', fontWeight: 600 }}>
                   Add
                 </Box>
                 <Chip size="small" label={chipLabel} variant="outlined" />

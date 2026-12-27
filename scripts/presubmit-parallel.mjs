@@ -73,6 +73,7 @@ const staticChecks = [
   npmRun('css import order', 'check:css-import-order'),
   npmRun('icon font', 'check:icon-font'),
   npmRun('workflow guardrails', 'check:workflows'),
+  npmRun('nightly agent limits', 'check:nightly-limits'),
   npmRun('shared catalog current', 'check:shared-catalog'),
   npmRun('labs catalog current', 'check:labs-catalog'),
   npmRun('knip config comments', 'check:knip-config'),
@@ -127,6 +128,7 @@ await runStage('built-artifact gates', [
   () => runTask('bundle size gate', 'node', ['scripts/bundle-size-report.mjs', '--skip-build', '--check']),
   // Catches a production build that embedded React's development bundle (see #211).
   () => runTask('production build mode', 'node', ['scripts/check-prod-build-mode.mjs']),
+  npmRun('page load gate', 'check:page-load'),
 ]);
 
 await runStage('scoped e2e smoke', [npmRun('scoped e2e smoke', 'test:e2e:scoped')]);

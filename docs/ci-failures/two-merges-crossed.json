@@ -1,0 +1,73 @@
+{
+  "title": "Two pull requests that each passed did not compile together, and main went red",
+  "kind": "ci",
+  "class": "merges-crossed",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [
+    52016648377, 52016648414, 52016786305, 52016786314, 52016798742,
+    52016798768, 52017216126, 52017216165
+  ],
+  "rate": {
+    "red": 8,
+    "of": 139
+  },
+  "match": [
+    {
+      "test": "typecheck|Run tests|stanza-",
+      "error": "writeStanzaLastSelectedSongId.{0,20}(is not defined|\\.$)"
+    }
+  ],
+  "whys": {
+    "Why did main stop compiling?": [
+      {
+        "because": "PR 391 added a seed that calls writeStanzaLastSelectedSongId. PR 394 removed that call and its import from the other nine.",
+        "level": "event",
+        "basis": "measured",
+        "source": "tsc on 810ffa87, and run 52016648414"
+      },
+      {
+        "because": "The two edits touched different lines, so git merged them without a conflict.",
+        "level": "code",
+        "basis": "read",
+        "source": "both diffs of src/stanza/e2e/stanzaE2eBootstrap.ts"
+      },
+      {
+        "because": "CI tested PR 394 against the main of 22:05. PR 391 landed at 22:12 and PR 394 at 22:15, and nothing tests a pull request again when main moves.",
+        "level": "system",
+        "basis": "measured",
+        "source": "the merge times, and branch protection with strict off"
+      }
+    ],
+    "Why did it merge when the clash was known?": [
+      {
+        "because": "The agent on PR 394 had read PR 391's diff and warned its session, but counted on git to stop the merge with a conflict.",
+        "level": "event",
+        "basis": "measured",
+        "source": "that session"
+      },
+      {
+        "because": "It predicted that conflict and did not try the merge. Git only stops on lines that touch.",
+        "level": "code",
+        "basis": "read",
+        "source": "PR 394 merged cleanly after PR 391"
+      },
+      {
+        "because": "The merge steps did not say what to do when another open pull request edits the same file.",
+        "level": "system",
+        "basis": "read",
+        "source": "docs/PR_WORKFLOW.md before this record"
+      }
+    ]
+  },
+  "ruledOut": [
+    "Making every branch match main before it merges (strict): each merge would then make all other open pull requests run CI again, to prevent one clash in 135 runs."
+  ],
+  "siblings": "Any two open pull requests can do this when one removes or renames what the other starts to use. Same file is the likely case, not the only one: a renamed shared function breaks callers anywhere.",
+  "wrongIf": "It happens again within a month, or between pull requests that share no file. Then turn strict on.",
+  "fix": {
+    "prs": [399],
+    "scope": "case",
+    "change": "The seed uses addToLibrary. The merge steps now say to compare files with other open pull requests, and to take main in again once the other one lands.",
+    "guard": "src/stanza/e2e/stanzaE2eBootstrap.test.ts"
+  }
+}

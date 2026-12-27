@@ -305,3 +305,12 @@ h1 {
   color: #94a3b8;
   user-select: none;
 }
+
+/* Apps this visitor does not see. Hidden from the first paint: removing them later made the page
+   jump, and flashed private apps at everyone. /scripts/labs-catalog-visibility.js sets the classes. */
+html:not(.labs-shows-private)
+  :is([data-stage='private'], [data-filter-stage='private']),
+html:not(.labs-shows-in-development)
+  :is([data-stage='in-development'], [data-filter-stage='in-development']) {
+  display: none;
+}

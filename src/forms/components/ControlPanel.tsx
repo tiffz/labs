@@ -98,6 +98,7 @@ function ControlPanel({
               <span className="slider-value">{config.formCount}</span>
             </div>
             <AppSlider
+              aria-label="Number of forms"
               className="slider-input"
               min={3}
               max={12}
@@ -118,6 +119,7 @@ function ControlPanel({
               <span className="slider-value">{Math.round(viewSettings.formOpacity * 100)}%</span>
             </div>
             <AppSlider
+              aria-label="Form fill opacity"
               className="slider-input"
               min={0}
               max={100}

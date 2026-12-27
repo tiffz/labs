@@ -219,6 +219,14 @@ jobs:
     - name: Setup project (Node + cached deps)
       uses: ./.github/actions/setup-project
 
+    # The nightly agent merges its own work with nobody watching (docs/NIGHTLY_QUALITY.md). It is
+    # judged by the limits on main, so its branch cannot loosen them.
+    - name: Nightly agent limits
+      if: startsWith(github.head_ref, 'nightly/')
+      run: |
+        git show origin/main:scripts/nightly/limits.mjs > "$RUNNER_TEMP/limits.mjs"
+        node "$RUNNER_TEMP/limits.mjs"
+
     # Persist the ESLint cache for `npm run lint` across runs (see react-hooks job).
     - name: Cache ESLint (lint) results
       uses: actions/cache@v6
@@ -573,8 +581,16 @@ jobs:
     - name: Production build mode gate (no React dev bundle in dist/)
       run: node scripts/check-prod-build-mode.mjs
 
-    - name: Bundle size gate (two-tier vs docs/bundle-size-baseline.json)
+    - name: Bundle size gate (vs docs/bundle-size-baseline.json)
       run: node scripts/bundle-size-report.mjs --skip-build --check
+
+    - name: Install Chromium for the page load gate
+      run: npx playwright install --with-deps --only-shell chromium
+
+    # Counts what the gate above cannot see: fonts, images, and content that jumps as fonts arrive.
+    # It runs beside the longer e2e job, so it adds no waiting.
+    - name: Page load gate (download size, layout shift, icons vs docs/page-load-baseline.json)
+      run: node scripts/page-load-report.mjs
 
     - name: Upload production build artifact
       uses: actions/upload-artifact@v7

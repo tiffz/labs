@@ -46,6 +46,26 @@ before the root cause was found. Retrying would have shipped the bug.
 | Muscle `.muscle-canvas-wrap.is-ready` timeout under parallel CI        | Full-body atlas + fundamentals smokes contend on software WebGL; 40s gate too tight when another muscle spec is loading GLBs on the same runner                                                                                                                                                                      | `expectMuscleCanvasReady` uses 90s on CI; `muscle-study-journey` runs serial within its describe                                                                                                                                                                          |
 | Lyrefly gallery mobile visual height swings 844↔1280                   | `auto-fill` + `minmax(156px)` near 390px viewport: classic scrollbar gutter flips 2-col → 1-col and changes fullPage snapshot height                                                                                                                                                                                 | Pin `grid-template-columns: 1fr` under 480px (`.lyrefly-shelf__grid`); refresh baselines from **Linux CI** actuals only                                                                                                                                                   |
 
+## Unit tests that share a worker
+
+Vitest runs two groups. `isolated` starts every file from nothing. `shared` runs plain-logic files one
+after another in the same worker, so libraries load once.
+
+- **Our own modules start fresh for every file** ([`freshModules.ts`](../src/shared/test/freshModules.ts)),
+  so a registry or cache that one file fills is empty for the next.
+- **Globals and libraries carry over.** [`scripts/sharedSetupTests.mjs`](../scripts/sharedSetupTests.mjs)
+  therefore keeps a file isolated when it contains a mock, a stubbed global, a fake clock or jsdom.
+
+If a `shared` file passes alone and fails in the full run, put every file in one worker. That is the
+hardest case, and it repeats exactly for a given seed:
+
+```bash
+LABS_VITEST_WORKERS=1 FAST_TESTS=true npx vitest run --project shared --sequence.shuffle.files --sequence.seed=1
+```
+
+A shuffled run with the usual three workers can miss a leak: ten of them did, because two files must
+land on the same worker in the right order. If a new kind of change leaks, add it to `KEEPS_STATE`.
+
 ## Async + dynamic imports (React)
 
 Pattern documented in [`STYLE_GUIDE.md`](../STYLE_GUIDE.md). Reference implementation: [`src/story/App.test.tsx`](../src/story/App.test.tsx).

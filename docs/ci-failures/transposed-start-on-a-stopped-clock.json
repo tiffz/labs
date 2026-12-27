@@ -1,0 +1,56 @@
+{
+  "title": "A transposed song took its place from an audio clock that had stopped",
+  "kind": "product",
+  "class": "silent-wrong-answer",
+  "workflows": ["CI/CD"],
+  "runs": [52057342653],
+  "rate": {
+    "red": 1,
+    "of": 157
+  },
+  "match": [
+    {
+      "test": "stanza-transpose-tempo.spec.ts",
+      "error": "Error: -?(3[5-9]|[4-9]\\d|\\d{3}), -?\\d{1,2}, -?\\d, -?\\d, "
+    }
+  ],
+  "whys": {
+    "Why was the first beat 41 ms off, and the rest within 8?": [
+      {
+        "because": "The song really did start off the beat; the follower then moved it back. Only the first beat was out: 41, 8, 5, 3, 0 ms.",
+        "level": "event",
+        "basis": "measured",
+        "source": "https://github.com/tiffz/labs/actions/runs/52057342653"
+      },
+      {
+        "because": "On a first Play, loading the stretch code stops the audio clock for a moment, then it steps. The follower had already taken its place from a reading before the step. On 24 first plays (1x to 6x CPU throttle) the old code started up to 65 ms off, the new code at most 3 ms. Later plays, with the code loaded, were never off by more than 3 ms.",
+        "level": "code",
+        "basis": "measured",
+        "source": "src/shared/audio/transposeFollow.ts"
+      },
+      {
+        "because": "That the CI runner's clock stopped in the same way was not observed: the run kept no clock readings. The jump from 41 to 8 ms in one beat is the follower's move past 30 ms, which a slow drift or a misreading would not cause.",
+        "level": "code",
+        "basis": "inferred"
+      },
+      {
+        "because": "A stopped audio clock still returns a time that looks fine, and the unit tests only ever ran both clocks smoothly.",
+        "level": "system",
+        "basis": "read",
+        "source": "src/shared/audio/transposeFollow.test.ts"
+      }
+    ]
+  },
+  "siblings": "The click and drums take their reference in mediaClockStep.ts from one pair of readings too. They load no worklet on Play, and re-queue past their drift tolerance. Not measured under load.",
+  "wrongIf": "A first beat is more than 10 ms off again while later beats are on, with the follower's readings steady.",
+  "ruledOut": [
+    "The test misreads the first beat: the sound it heard matched the follower's own error to within a few ms.",
+    "The 30 ms the follower tolerates before it moves: steady starts are within 3 ms, so the allowance alone puts nothing 41 ms off."
+  ],
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "The follower takes its place only once both clocks have run at the same pace between two readings, and takes it again for as long as nothing sounds.",
+    "guard": "src/shared/audio/transposeFollow.test.ts"
+  }
+}

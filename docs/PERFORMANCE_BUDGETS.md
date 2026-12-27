@@ -19,21 +19,42 @@ tight thresholds flaky:
 Bundle size and Lighthouse use committed baselines with ratchets instead (deterministic, no
 runner noise).
 
-## Bundle size (eager JS per app)
+## Bundle size (what an app needs before it can draw)
 
-Measured as the entry chunk + modulepreloads referenced from each app's built `index.html`
-(gzip bytes), by [`scripts/bundle-size-report.mjs`](../scripts/bundle-size-report.mjs) against
+[`scripts/bundle-size-report.mjs`](../scripts/bundle-size-report.mjs) adds up the scripts and styles
+each built `index.html` names, in gzip KB, and compares them with
 [`docs/bundle-size-baseline.json`](bundle-size-baseline.json).
 
-| Tier         | Threshold                     | Consequence                                                              |
-| ------------ | ----------------------------- | ------------------------------------------------------------------------ |
-| Growth warn  | > 10% gzip growth vs baseline | CI warning annotation                                                    |
-| Growth fail  | > 25% gzip growth vs baseline | CI + presubmit fail                                                      |
-| Absolute cap | > 2 MiB gzip                  | CI + presubmit fail (no app exemptions; Encore cold path is route-split) |
+| Metric                             | Fails when                            |
+| ---------------------------------- | ------------------------------------- |
+| Scripts and styles for first paint | Over 10% and 20 KB more than baseline |
+| A new page                         | It has no baseline row                |
 
-Enforced in the CI `build` job and presubmit (`--check`). Justified growth: run
-`npm run report:bundle-size -- --skip-build --update-baseline` and land the baseline change in
-the same PR with a sentence of justification.
+The CI `build` job and presubmit run it. Record a justified change with
+`npm run report:bundle-size -- --skip-build --update-baseline` and say why in the PR. After a win,
+record that too, or the slack hides the next mistake. It has no warnings, because Linux and macOS agree
+to within 3 KB. The old gate failed at 25%, skipped nested pages, and kept old limits: four apps loaded
+58 to 182 KB too early and nothing said so.
+
+## Page load (what a first visit downloads, and what moves)
+
+The bundle gate counts scripts and styles only: a 4 MB icon font sat in every app without tripping it. [`scripts/page-load-report.mjs`](../scripts/page-load-report.mjs) opens each built page in a
+phone-sized Chromium, holds the fonts back until the page has painted, and compares with
+[`docs/page-load-baseline.json`](page-load-baseline.json).
+
+| Metric                                | Fails when                              |
+| ------------------------------------- | --------------------------------------- |
+| Everything downloaded, fonts included | Over 10% and 30 KB more than baseline   |
+| Layout shift while fonts arrive       | Over 0.05 (every app was under in 2026) |
+| Icons on screen                       | Any that never drew                     |
+
+Presubmit and the CI `build` job run it. By hand: `npm run build && npm run check:page-load` (the check takes about 25 seconds);
+add `-- --update-baseline` to record a justified change. It hides fonts that only some systems own, so
+a Mac and the runner count the same. Muscle is left out: it streams 20 MB of 3D models.
+
+Text jumps when a web font replaces a fallback of another width. Name the stand-in from
+[`fallbackFonts.css`](../src/shared/ui/fonts/fallbackFonts.css) right after the font, as in
+`'Inter', 'Inter Fallback', sans-serif`. `fallbackFonts.test.ts` checks every stack.
 
 ## Interaction latency (Playwright smokes)
 
@@ -93,7 +114,7 @@ frame timing on CI software WebGL measures the runner, not the app.
 
 | Gate                    | Presubmit               | PR CI                | Nightly               |
 | ----------------------- | ----------------------- | -------------------- | --------------------- |
-| Bundle two-tier + cap   | yes (`--check`)         | build job            | —                     |
+| Bundle size             | yes (`--check`)         | build job            | —                     |
 | Interaction 3x ceilings | scoped e2e              | e2e job              | full smoke            |
 | Scroll p95 3x ceiling   | gesture-scoped e2e      | e2e job              | full smoke            |
 | Heap soaks              | owning app's scoped e2e | — (`@soak` excluded) | `test:e2e:soak`       |

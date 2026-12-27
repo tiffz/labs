@@ -1,9 +1,13 @@
 /* The Gesture Room — Linen design. Tokens: design/linenTheme.ts · DESIGN.md */
 
 .gesture-app {
-  --gesture-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --gesture-display: 'Fraunces', 'Cormorant Garamond', Georgia, serif;
-  --gesture-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --gesture-serif:
+    'Cormorant Garamond', 'Cormorant Garamond Fallback', Georgia,
+    'Times New Roman', serif;
+  --gesture-display:
+    'Fraunces', 'Fraunces Fallback', 'Cormorant Garamond',
+    'Cormorant Garamond Fallback', Georgia, serif;
+  --gesture-sans: 'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif;
   /* Linen fallbacks (mirrors linenTheme.ts) */
   --gesture-bg: #e8e4dc;
   --gesture-card-bg: #f7f5f1;
@@ -1309,7 +1313,7 @@ html:has(.gesture-app) {
   --gesture-accent-soft: #d8e0d9;
   --gesture-card-radius: 0.625rem;
   --gesture-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --gesture-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --gesture-sans: 'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif;
 }
 
 .gesture-pack-tags-menu {

@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Apps load their code after the page's `load` event, so `page.goto` returns while `#root` is still
- * empty. Every assertion after it then raced the boot: Words needs a 3.6 MB dictionary first, and
- * its tests failed whenever a busy machine took over 5 s to load it.
+ * An app may draw after the page's `load` event, so `page.goto` returns while `#root` is still empty.
+ * Every assertion after it then races the boot: Words once waited for a 3.6 MB dictionary, and its
+ * tests failed whenever a busy machine took over 5 s to load it.
  */
 const APP_BOOT_TIMEOUT_MS = 15_000;
 

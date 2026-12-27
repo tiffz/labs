@@ -1,0 +1,144 @@
+{
+  "defaultSong": {
+    "4/4": {
+      "notation": "T-K-TD---T---K-_|T---D---T-__T-K-|T--_____________|________________|T--KD-T-D--KD-T-|T--_____________|T-T--D__D-__D-T-|-DK-____________",
+      "stress": "Sun-rise:12:dictionary on:1:dictionary the:0:dictionary shore-line:12:dictionary O-cean:10:dictionary wind:1:dictionary through:1:dictionary palm:1:dictionary trees:1:dictionary Find:1:dictionary the:0:dictionary fi-re:10:dictionary bur-ning:10:dictionary by:1:dictionary the:0:dictionary sea:1:dictionary So:1:dictionary you:1:dictionary can:1:dictionary come:1:dictionary and:0:dictionary dance:1:dictionary with:1:dictionary me:1:dictionary"
+    },
+    "3/4": {
+      "notation": "T-K-TD---T-D|T---D---T-__|T-K-T--_____|____________|T--KD-T-D--K|T-T-D--_____|T-K--DT-D-__|T--KD-______",
+      "stress": "Sun-rise:12:dictionary on:1:dictionary the:0:dictionary shore-line:12:dictionary O-cean:10:dictionary wind:1:dictionary through:1:dictionary palm:1:dictionary trees:1:dictionary Find:1:dictionary the:0:dictionary fi-re:10:dictionary bur-ning:10:dictionary by:1:dictionary the:0:dictionary sea:1:dictionary So:1:dictionary you:1:dictionary can:1:dictionary come:1:dictionary and:0:dictionary dance:1:dictionary with:1:dictionary me:1:dictionary"
+    },
+    "6/8": {
+      "notation": "T-T-KD---T-D|T---D---T-D-|T-T--_______|____________|T--KD-T-D--K|T-T-D--_____|T-T--DT-D-T-|-DK-________",
+      "stress": "Sun-rise:12:dictionary on:1:dictionary the:0:dictionary shore-line:12:dictionary O-cean:10:dictionary wind:1:dictionary through:1:dictionary palm:1:dictionary trees:1:dictionary Find:1:dictionary the:0:dictionary fi-re:10:dictionary bur-ning:10:dictionary by:1:dictionary the:0:dictionary sea:1:dictionary So:1:dictionary you:1:dictionary can:1:dictionary come:1:dictionary and:0:dictionary dance:1:dictionary with:1:dictionary me:1:dictionary"
+    }
+  },
+  "lyrics": {
+    "stress and syllables": {
+      "text": "Tomorrow the guitar will record a photograph\nRemember the melody, remember the harmony",
+      "rhythms": {
+        "4/4 default seed 0": "K-T-T-__D-DK---T|-K-KT-D---D---D-|K-T-____________|K---T---D-D-____|K-T---D-----____|K-TT-K---D--T-K-",
+        "4/4 default seed 7": "K-T---K---__D-__|K-T-D---T---D-__|K-T-D---T---____|K-TK-KK-KK---___|K---T-KD-K-T---D|K-TD-K-T---_____",
+        "4/4 loose seed 0": "D--K-T-K--T---K-|DT-K---T---K--K-|D-______________|D---T---D-T-____|D-T---K-----____|D-KK-T---T--T---|D---____________",
+        "4/4 loose seed 7": "D--T---K---T-K-T|-K---T---K-T-K-T|D--_____________|DTKT---K--TT-___|D--T---K---TT-K-|D---____________",
+        "3/4 default seed 0": "K-T-T-__D-D_|T---D-__D-D_|K-T---__D---|K-T-T-______|K---T---D-D_|K-T---D---__|K-TK-T---K--|T-D-________",
+        "3/4 default seed 7": "K-T---K---__|K-T-T-__D---|K---D-__T-K-|K---T---____|K-TK-KK-TK-_|K---T-KD-___|K-T---K---T-|K-T-T---____",
+        "3/4 loose seed 0": "D--K-T-K--__|D---T-__DT-K|D---T--K-T-_|D---T---D-__|DK-K---K---_|D-TK-T---K--|D-----D---__",
+        "3/4 loose seed 7": "D--T---K---T|D-T-K---D---|D-K-T-K---T-|DTKT---K--TK|D--T---T---K|D-T---D---__",
+        "6/8 default seed 0": "K-T-T-D-D___|D---T-D-D___|K-T---D---D-|K-T-________|K---T---D-D_|K-T---D---__|K-TK-T---K--|D-D-________",
+        "6/8 default seed 7": "K-T---T---D-|K-T-D---T---|K-T-T-T---D-|K-TK-KK-TK--|-T---K-KT-__|K-T---T---D-|K-T-T---____",
+        "6/8 loose seed 0": "D--K-T-K--__|D---D-TK-T-K|D--K-T-_____|D---D---D-T_|D-T---T---__|D-TK-T---K--|D-----D---__",
+        "6/8 loose seed 7": "D--T---K---T|D-K-D---D---|D-K-D-K---T-|DTKT---K--TK|D--T---T---K|D-K---D---__"
+      },
+      "stress": "To-mor-row:012:dictionary the:0:dictionary gui-tar:01:dictionary will:1:dictionary re-cord:01:dictionary a:0:dictionary pho-tog-raph:102:dictionary Re-mem-ber:010:dictionary the:0:dictionary me-lo-dy:100:dictionary re-mem-ber:010:dictionary the:0:dictionary har-mo-ny:100:dictionary"
+    },
+    "apostrophes": {
+      "text": "Don't you know it's rock 'n' roll, 'cause we're runnin'\nY’all wouldn’t’ve danced at Tiffany's",
+      "rhythms": {
+        "4/4 default seed 0": "T-KT-D---T---D-T|T-TD---T---D____|T---D---T-KT-D-T|T-______________",
+        "4/4 default seed 7": "T-D---__T---T-K-|T-D---K-TD-T--K-|T-__D-DT-K---D--|-T-K-T-_________",
+        "4/4 loose seed 0": "D--KT-__D--K---T|-K--TK---T---K__|D---T---D-KK-K-T|D---____________",
+        "4/4 loose seed 7": "D--K---T---K-T-K|-T---K--D--KK-__|D--KK-T---K---T-|-K------D---____",
+        "3/4 default seed 0": "T-KT-D---T-D|T-__T-TD---D|T___________|T---D---K-D_|T-K---T---K-",
+        "3/4 default seed 7": "T-D---__T---|T-D-T-D---K-|T-D--K-_____|T-__T-TK-T--|-D---T-D-T-_",
+        "3/4 loose seed 0": "D--KT-__D--_|D---T-__D--T|D---T---D___|D---T---D-__|DK-K---K----|D---________",
+        "3/4 loose seed 7": "D--K---T---K|D-__K-T---K-|D--KT-______|D--KT-__D---|D---K--T----|D---________",
+        "6/8 default seed 0": "T-TK-D---T-D|T-K-KD---T-D|T---D---T-T_|T-T---D---T-",
+        "6/8 default seed 7": "T-D---T---D-|T-D-D---T-D_|T-D--K-_____|T-D-DT-K---T|T-D-D-______",
+        "6/8 loose seed 0": "D--KD-T--K-T|T--KD---D---|D___________|D---D---D-T_|D-T---T-----|D---________",
+        "6/8 loose seed 7": "D--K---T---K|D-K-D---D--K|--KK-_______|D--KD-D---T-|D--K--D---__"
+      },
+      "stress": "Don't:1:dictionary you:1:dictionary know:1:dictionary it's:1:dictionary rock:1:dictionary 'n':1:dictionary roll:1:dictionary 'cause:0:dictionary we're:1:dictionary run-nin:10:dictionary Y’all:1:heuristic would-n’t’ve:10:heuristic danced:1:dictionary at:1:dictionary Tif-fa-nys:100:dictionary"
+    },
+    "numbers": {
+      "text": "In 1999 we had 21 songs, the 3rd in the 80s\nCount 1,000 stars and 2.5 moons",
+      "rhythms": {
+        "4/4 default seed 0": "K-TK-D---T---D-T|T-D---__T---D-DT|K-T-DD---TT-T-D-|--T-TD-T-_______|K---D---T-DT-D-T|K---T-__DT-_____",
+        "4/4 default seed 7": "K-D---__T---D-__|K-__T-D---__D---|KT-KT---T---D-T-|K-D---__K---D-DK|-T-D---_________|K-__T-K-T---D---|K-__D-__T-K---D-|--______________",
+        "4/4 loose seed 0": "D--KT-K---__T--_|D-T--K-T--__T---|DK-K-K--D---TK-_|D-__T---D--K-T-_|D---T---D--TT--K|--__T---D-__T---|D---____________",
+        "4/4 loose seed 7": "D--K---T---K-T-K|D---K---DT-KT---|D--K-K__D-__K--K|DK-K-T---_______|D-K-T-K---__T---|D-__K-__D-__K---|D---____________",
+        "3/4 default seed 0": "K-TK-D---T-_|D-T-T-D---__|K---D-DT-T-T|-T__T---KT-K|K---T-TK-T-_|K---D---T-KT|-K-KT---T-__|DT-_________",
+        "3/4 default seed 7": "K-D---__T---|K-__T-__T-D-|--__T---TT-K|K---T---D-T-|K-D---__D---|K-DK-T-D---_|K-D-T-K---D-|K-__D-__T-__|T---D---____",
+        "3/4 loose seed 0": "D--KT-K---__|K--K-T--D-K-|D---TK-T-K--|D---TK-T-K-T|--K-T-______|D---T---____|D--KT--K--__|D---T-__D---|D---________",
+        "3/4 loose seed 7": "D--K---T---K|D-T-K---D---|DK-KK---D--K|DT-K--D---__|DT-T-K---___|D-__K-__D-T-|--__K---D-__|D-__K-__D---|D---________",
+        "6/8 default seed 0": "K-TK-D---T-_|D-T-T-D---T-|K-TK-D-D-TT-|KT-K-D---T-K|K-T-________|K---D---T-KT|-K-KT---T-DT",
+        "6/8 default seed 7": "K-D---T---D-|K-D-K---T---|KT-KT---T---|K-D-TK-D---T|K-DT-K-D---_|K-D-T-T---D-|K-D-T-T---D-",
+        "6/8 loose seed 0": "D--KD-T---T-|-K-T--T-D--K|DK-K-K--D---|DT-K-T---K--|D-T-________|D---D---____|D--KD--K--T-|D-T---D---__",
+        "6/8 loose seed 7": "D--K---T---K|D-K-D---D---|DT-KD---D--K|DT-K--D---KT|-T-T---_____|D-K-D-K---T-|D-K-D-K-----|D---________"
+      },
+      "stress": "In:0:dictionary one:1:dictionary thou-sand:10:dictionary nine:1:dictionary hun-dred:10:dictionary nine-ty:10:dictionary nine:1:dictionary we:1:dictionary had:1:dictionary twen-ty:10:dictionary one:1:dictionary songs:1:dictionary the:0:dictionary third:1:dictionary in:0:dictionary the:0:dictionary eig-hties:10:dictionary Count:1:dictionary one:1:dictionary thou-sand:10:dictionary stars:1:dictionary and:0:dictionary two:1:dictionary point:1:dictionary five:1:dictionary moons:1:dictionary"
+    },
+    "words said two ways": {
+      "text": "Every different favorite hour, violets are comfortable\nThe fire, the flower, the desire",
+      "rhythms": {
+        "4/4 default seed 0": "T-K-TK---T---K-T|-TK-D---T---T-K-|T-______________|T---T-DT-T-T-K-T|T---TK-T-_______",
+        "4/4 default seed 7": "T-D---T---D-____|T-D-D---T---____|T-D-T-T---D---D-|T-DD-T-K---T---K|T-DT-K---D---___",
+        "4/4 loose seed 0": "D--T-KT--K---T-_|DK-T---K---T--K-|D-______________|D---T--K-K-K-T--|D---TK--D---____",
+        "4/4 loose seed 7": "D--T---K---T-___|D-T-K---D---K-T-|D-T---K---T_____|DT-T--__D--T---K|DT-T----D---____",
+        "3/4 default seed 0": "T-K-TK---___|T---D-__T-T_|T-K---__T---|T-K-T-______|T---T-DT-D-_|T-K-TK---TD-|T-__________",
+        "3/4 default seed 7": "T-D---T---D-|T-D-T---T---|T-D-T-T---D-|T--_________|T-DD-T-K---_|T---T-__D-DK|T---D---____",
+        "3/4 loose seed 0": "D--T-KT--___|T---T-__D___|D-T---__D---|D--T-K-_____|D---T--K-T-_|D-T--K---TK-|D---________",
+        "3/4 loose seed 7": "D--T---K---T|D-T-K---D---|D-K-T-K---T-|D___________|DK-T--__D--_|D---K-__DT-T|D---________",
+        "6/8 default seed 0": "T-T-KT---___|T---D-T-T___|T-T---T---D-|T-T-________|T---K-DT-D-_|T-T-KT---TD-|T-__________",
+        "6/8 default seed 7": "T-D---T---D-|T-D-T---T---|T-D-T-T---D-|T--_________|T-DD-T-K---_|T---T-T-DT-K|T---________",
+        "6/8 loose seed 0": "D--T-KT--___|T---D-TK-T-K|D--T-K-_____|D---D--K-T-_|D-T--K---TT-|D---________",
+        "6/8 loose seed 7": "D--T---K---T|D-K-D---D---|D-K-D-K---T-|D___________|DK-T--D--T-K|DT-T--------|D---________"
+      },
+      "stress": "Eve-ry:10:heuristic diffe-rent:10:heuristic favo-rite:10:heuristic hour:1:heuristic vio-lets:10:heuristic are:1:dictionary com-for-table:100:heuristic The:0:dictionary fi-re:10:dictionary the:0:dictionary flo-wer:10:dictionary the:0:dictionary de-si-re:010:dictionary"
+    },
+    "words outside the dictionary": {
+      "text": "Zorbly flimmers over Quxatania\nDum tak ka teka doumbek",
+      "rhythms": {
+        "4/4 default seed 0": "T-K-TK---T---K-T|--K-D---T---D___|T---T---T-D-K-T-|T---____________",
+        "4/4 default seed 7": "T-D---T---D-T-K-|T---T---KT--T-__|TT-K-KT---D---K-|D-______________",
+        "4/4 loose seed 0": "D--T-KT--K---T-K|D-T--T---K______|D--T---T-K-T-T--|D---____________",
+        "4/4 loose seed 7": "D--T---K---T-K-T|-K---T---KTT-___|DK--TK--D--T----|D---____________",
+        "3/4 default seed 0": "T-K-TK---___|T---D-T--K-D|T---T_______|T---T---T-__|T-K-T--D---_",
+        "3/4 default seed 7": "T-D---T---D-|T-D-D---T---|TT--T-______|TT-K-KT---D-|T-K-________",
+        "3/4 loose seed 0": "D--T-KT--___|T---T-TT-K--|D---T_______|D--T---T-___|D-K-T-------|D---________",
+        "3/4 loose seed 7": "D--T---K---T|D-T-K---D---|DTK-________|DT--KT--D--T|------D---__",
+        "6/8 default seed 0": "T-T-KT---___|T---D-T--K-D|T---K_______|T---K---T-__|T-T-K--D---_",
+        "6/8 default seed 7": "T-D---T---D-|T-D-D---T---|TT--T-______|TT-K-KT---D-|T-K-________",
+        "6/8 loose seed 0": "D--T-KT--___|T---D-TK-T--|D---D_______|D--T---T-___|D-T-D-------|D---________",
+        "6/8 loose seed 7": "D--T---K---T|D-K-D---D---|DTK-________|DK--DT--D--T|------D---__"
+      },
+      "stress": "Zor-bly:10:heuristic flim-mers:10:heuristic o-ver:10:dictionary Qu-xa-ta-n-ia:10000:heuristic Dum:1:dictionary tak:1:dictionary ka:1:dictionary te-ka:10:heuristic doum-bek:10:heuristic"
+    },
+    "punctuation": {
+      "text": "Oh! (Hey?) well... wait; no: go -- on\n\nLast line, after a gap",
+      "rhythms": {
+        "4/4 default seed 0": "T-KT-D---T---D-T|T-__D-T-TT---D-T",
+        "4/4 default seed 7": "T-D---__T---T-K-|T-D---__________|T---T---T-T-T-K-",
+        "4/4 loose seed 0": "D--KT-__D--K---T|-K--____________|D-__T-K--T---K--|D---____________",
+        "4/4 loose seed 7": "D--K---T---K-T-K|-T---___________|D---K--T-K--T---|D---____________",
+        "3/4 default seed 0": "T-KT-D---T-D|T-__________|T-K-T-TK---D|-T-_________",
+        "3/4 default seed 7": "T-D---__T---|T-D-T-D---__|T---T---T-K-|T-T---______",
+        "3/4 loose seed 0": "D--KT-__D--_|D---T-K--___|D-__T---____|D--K---K----|D---________",
+        "3/4 loose seed 7": "D--K---T---K|D-__K-T---__|D---K--T-K--|D-----D---__",
+        "6/8 default seed 0": "T-TK-D---T-D|T-__________|T-T-T-TK---D|-T-_________",
+        "6/8 default seed 7": "T-D---T---D-|T-D-D---____|T---T---D-D-|T-T---______",
+        "6/8 loose seed 0": "D--KD-T--K-T|D--_________|D-T-D--T---T|------T---__",
+        "6/8 loose seed 7": "D--K---T---K|D-K-D---____|D---D--T-T--|D-----D---__"
+      },
+      "stress": "Oh:1:dictionary Hey:1:dictionary well:1:dictionary wait:1:dictionary no:1:dictionary go:1:dictionary on:1:dictionary Last:1:dictionary line:1:dictionary af-ter:10:dictionary a:0:dictionary gap:1:dictionary"
+    },
+    "empty": {
+      "text": "",
+      "rhythms": {
+        "4/4 default seed 0": "",
+        "4/4 default seed 7": "",
+        "4/4 loose seed 0": "",
+        "4/4 loose seed 7": "",
+        "3/4 default seed 0": "",
+        "3/4 default seed 7": "",
+        "3/4 loose seed 0": "",
+        "3/4 loose seed 7": "",
+        "6/8 default seed 0": "",
+        "6/8 default seed 7": "",
+        "6/8 loose seed 0": "",
+        "6/8 loose seed 7": ""
+      },
+      "stress": ""
+    }
+  }
+}

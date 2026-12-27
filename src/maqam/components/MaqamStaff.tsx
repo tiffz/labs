@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicFontReady';
-import {
-  drawMaqamStaff,
-  describeStaff,
-  type StaffBracket,
-  type StaffNote,
-} from '../notation/maqamStaffDraw';
+import { describeStaff } from '../notation/maqamStaffDescription';
+import type { StaffBracket, StaffNote } from '../notation/maqamStaffDraw';
 import { applyStaffHighlight } from '../notation/maqamStaffHighlight';
+
+/** VexFlow comes with this, so it loads after the page has drawn. */
+const loadStaffDrawing = () => import('../notation/maqamStaffDraw');
 
 /** Shared so an absent `highlighted` does not make a new object every render. */
 const NOTHING_LIT: ReadonlySet<number> = new Set<number>();
@@ -29,6 +28,13 @@ interface MaqamStaffProps {
  */
 const BASE_HEIGHT = 96;
 const MIN_WIDTH = 240;
+
+/**
+ * About how tall the first draw will be, so the page holds its place until then. Measured at seven
+ * widths from 340 to 1600: 113px at scale 1, 212px at 2.075.
+ */
+const expectedHeight = (scale: number) => Math.round(20 + 93 * scale);
+
 /**
  * Width at which the stave reads at its natural size; wider gets scaled up.
  *
@@ -79,6 +85,11 @@ export default function MaqamStaff({
   const [layoutVersion, setLayoutVersion] = useState(0);
   const fontReady = useVexFlowMusicFontReady();
 
+  // Fetch the drawing code alongside the music font, not after it.
+  useEffect(() => {
+    void loadStaffDrawing();
+  }, []);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host || typeof ResizeObserver === 'undefined') return;
@@ -101,13 +112,18 @@ export default function MaqamStaff({
     const host = hostRef.current;
     if (!host || !fontReady || width < MIN_WIDTH) return;
     let current = true;
-    void drawMaqamStaff(host, notes, {
-      width,
-      height: drawHeight,
-      scale,
-      brackets,
-      reserveBracketRow,
-    }).then((measured) => {
+    const draw = async () => {
+      const { drawMaqamStaff } = await loadStaffDrawing();
+      if (!current) return undefined;
+      return drawMaqamStaff(host, notes, {
+        width,
+        height: drawHeight,
+        scale,
+        brackets,
+        reserveBracketRow,
+      });
+    };
+    void draw().then((measured) => {
       // A newer draw has started, or nothing could be measured. Either way,
       // do not overwrite the box with a stale or invented number.
       if (!current) return;
@@ -144,7 +160,7 @@ export default function MaqamStaff({
       <div
         ref={hostRef}
         className="maqam-staff__canvas"
-        style={{ height: drawnHeight ?? drawHeight }}
+        style={{ height: drawnHeight ?? expectedHeight(scale) }}
         data-testid="maqam-staff-canvas"
         role="img"
         aria-label={describeStaff(notes)}

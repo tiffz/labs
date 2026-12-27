@@ -11,7 +11,7 @@
   );
   --lyrefly-gallery-spotlight: none;
   --lyrefly-muted: #737373;
-  --lyrefly-accent: #ff44a1;
+  --lyrefly-accent: #e40071;
   --lyrefly-accent-soft: #00d4aa;
   --lyrefly-accent-cool: #dc2626;
   --lyrefly-border: color-mix(in srgb, var(--lyrefly-ink) 10%, transparent);
@@ -24,13 +24,13 @@
   --lyrefly-glow: rgba(0, 212, 170, 0.18);
   --lyrefly-radius: 2px;
   --lyrefly-display-font:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI',
-    system-ui, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter',
+    'Inter Fallback', 'Segoe UI', system-ui, sans-serif;
   --lyrefly-title-font: var(--lyrefly-display-font);
   --lyrefly-title-weight: 500;
   --lyrefly-body-font:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI',
-    system-ui, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Inter Fallback',
+    'Segoe UI', system-ui, sans-serif;
   --lyrefly-app-bg: #f7f6f3;
   --lyrefly-header-bg: rgba(255, 255, 255, 0.86);
   --lyrefly-shadow-cover:
@@ -322,7 +322,7 @@
   border: 0;
   border-radius: calc(var(--lyrefly-radius) * 0.75);
   background: var(--lyrefly-accent);
-  color: color-mix(in srgb, var(--lyrefly-paper) 92%, black);
+  color: var(--lyrefly-paper);
   font-family: var(--lyrefly-body-font);
   font-size: 0.875rem;
   font-weight: 600;
@@ -330,7 +330,7 @@
 }
 
 .lyrefly-studio__cta:hover {
-  filter: brightness(1.06);
+  background: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
 }
 
 .lyrefly-studio__cta:focus-visible {
@@ -2141,6 +2141,7 @@
 
 .lyrefly-sketchbook__attach:hover,
 .lyrefly-sketchbook__attach:focus-visible {
+  color: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
   background: color-mix(in srgb, var(--lyrefly-accent) 8%, transparent);
 }
 
@@ -2158,7 +2159,7 @@
     color-mix(in srgb, var(--lyrefly-accent) 45%, var(--lyrefly-border));
   border-radius: 0.5rem;
   font-size: 0.8125rem;
-  color: var(--lyrefly-accent);
+  color: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
   background: color-mix(
     in srgb,
     var(--lyrefly-accent) 6%,
@@ -2476,8 +2477,10 @@
     opacity: 1;
   }
 
-  /* 21px tall on a phone. */
-  .lyrefly-sketchbook__attach {
+  /* 18 to 22px tall on a phone. */
+  .lyrefly-sketchbook__attach,
+  .lyrefly-print-spec__dim-link,
+  .lyrefly-workbench__title-input {
     min-height: 44px;
   }
 }
@@ -2522,6 +2525,7 @@
 
 .lyrefly-sketchbook-editor__text-btn:hover:not(:disabled),
 .lyrefly-sketchbook-editor__text-btn:focus-visible:not(:disabled) {
+  color: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
   background: color-mix(in srgb, var(--lyrefly-accent) 8%, transparent);
 }
 
@@ -3663,6 +3667,10 @@
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
+}
+
+.lyrefly-profile-studio__tabs .MuiTab-root.Mui-selected {
+  color: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
 }
 
 .lyrefly-profile-studio__panel {

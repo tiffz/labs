@@ -9,8 +9,9 @@
   --sight-text-muted-on-panel: #2a2a2e;
   --sight-accent: #a78bfa;
   --sight-neutral-workspace: #7f7f7f;
-  --sight-font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --sight-font-ui: 'Roboto', system-ui, sans-serif;
+  --sight-font-mono:
+    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, Menlo, monospace;
+  --sight-font-ui: 'Roboto', 'Roboto Fallback', system-ui, sans-serif;
 }
 
 body {

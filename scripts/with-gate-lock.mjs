@@ -186,38 +186,36 @@ async function acquireAndRun(command, args) {
   const infoFile = `${lock}.json`;
   const dir = mkdtempSync(path.join(os.tmpdir(), 'labs-gate-'));
   const marker = path.join(dir, 'started');
+  const lockf = (...options) =>
+    run(
+      LOCKF,
+      [
+        ...['-k', '-s', ...options, lock, process.execPath, SELF],
+        ...['--holding', marker, infoFile, command, ...args],
+      ],
+      process.env,
+      // `lockf` swallows SIGTERM, so a cancelled gate kept running. Signal the process inside it.
+      (child) =>
+        existsSync(marker)
+          ? [Number(readFileSync(marker, 'utf8'))]
+          : processTree(child.pid)
+    );
+  const remind = () =>
+    existsSync(marker) ||
+    say(
+      `waiting for ${describeHolder(infoFile)}. One heavy gate runs at a time.`
+    );
   try {
-    let wait = 0;
-    for (;;) {
-      const code = await run(
-        LOCKF,
-        [
-          '-k',
-          '-s',
-          '-t',
-          String(wait),
-          lock,
-          process.execPath,
-          SELF,
-          '--holding',
-          marker,
-          infoFile,
-          command,
-          ...args,
-          // `lockf` swallows SIGTERM, so a cancelled gate kept running. Signal the process inside it.
-        ],
-        process.env,
-        (child) =>
-          existsSync(marker)
-            ? [Number(readFileSync(marker, 'utf8'))]
-            : processTree(child.pid)
-      );
-      // The command itself may exit 75, so the marker, not the code, says whether it ran.
-      if (existsSync(marker) || code !== LOCK_BUSY) return code;
-      say(
-        `waiting for ${describeHolder(infoFile)}. One heavy gate runs at a time.`
-      );
-      wait = REMIND_SECONDS;
+    const code = await lockf('-t', '0');
+    // The command itself may exit 75, so the marker, not the code, says whether it ran.
+    if (existsSync(marker) || code !== LOCK_BUSY) return code;
+    remind();
+    // One long wait: `lockf` serves in order, and giving up to print a reminder loses the place.
+    const reminder = setInterval(remind, REMIND_SECONDS * 1000);
+    try {
+      return await lockf();
+    } finally {
+      clearInterval(reminder);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

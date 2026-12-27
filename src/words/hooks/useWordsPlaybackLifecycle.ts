@@ -76,6 +76,8 @@ export function useWordsPlaybackLifecycle(params: {
   playbackSelectionRange: { startTick: number; endTick: number } | null;
   notation: string;
   timeSignature: import('../../shared/rhythm/types').TimeSignature;
+  /** False while the song waits for the dictionary: there is nothing to play yet. */
+  hasRhythm: boolean;
   handlePlay: () => void;
   stopPlaybackImmediately: () => void;
   setPendingPlaybackStartMode: (mode: 'all' | 'section' | null) => void;
@@ -86,6 +88,7 @@ export function useWordsPlaybackLifecycle(params: {
     playbackSelectionRange,
     notation,
     timeSignature,
+    hasRhythm,
     handlePlay,
     stopPlaybackImmediately,
     setPendingPlaybackStartMode,
@@ -93,6 +96,10 @@ export function useWordsPlaybackLifecycle(params: {
 
   useEffect(() => {
     if (!pendingPlaybackStartMode) return;
+    if (!hasRhythm) {
+      setPendingPlaybackStartMode(null);
+      return;
+    }
     if (pendingPlaybackStartMode === 'section' && !playbackSelectionRange) return;
     setPendingPlaybackStartMode(null);
     stopPlaybackImmediately();
@@ -103,6 +110,7 @@ export function useWordsPlaybackLifecycle(params: {
   }, [
     pendingPlaybackStartMode,
     playbackSelectionRange,
+    hasRhythm,
     handlePlay,
     stopPlaybackImmediately,
     setPendingPlaybackStartMode,
@@ -122,7 +130,7 @@ export function useWordsPlaybackLifecycle(params: {
   useEffect(() => {
     if (isPlaying) stopPlaybackImmediately();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notation, timeSignature]);
+  }, [notation, timeSignature, hasRhythm]);
 }
 
 export function useWordsTimeSignatureTemplateReset(params: {

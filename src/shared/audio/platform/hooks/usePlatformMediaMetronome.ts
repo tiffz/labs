@@ -74,6 +74,8 @@ export type UsePlatformMediaMetronomeOptions = {
    * click at 0.5x sounds early by the whole horizon.
    */
   getPlaybackRate?: () => number;
+  /** True while the player loads and holds its clock still. Omitted means never. */
+  isMediaLoading?: () => boolean;
   /**
    * The loop playback is in, or null when it does not loop. A click at or past its end would sound beside the next pass's beat 1. Omitted means no loop.
    */
@@ -82,6 +84,11 @@ export type UsePlatformMediaMetronomeOptions = {
   audioEnabled: boolean;
   preferences: MetronomePreferences;
   muted: boolean;
+  /**
+   * The user has the metronome on, whether or not its tempo is known yet. Loads the samples now:
+   * `enabled` waits for the tempo, and the samples do not need it. Omitted means wait for `enabled`.
+   */
+  preload?: boolean;
 };
 
 /** Whether the click is ready to sound from the first beat, for a host to wait on before Play. */
@@ -112,11 +119,13 @@ export function usePlatformMediaMetronome(
     anchorMediaTime,
     getMediaTime,
     getPlaybackRate,
+    isMediaLoading,
     getLoopEnd,
     isPlaying,
     audioEnabled,
     preferences,
     muted,
+    preload = false,
   } = opts;
   // Read at tick time, so a new loop span needs no restart of the poll loop.
   const getLoopEndRef = useRef(getLoopEnd);
@@ -187,6 +196,16 @@ export function usePlatformMediaMetronome(
    */
   /** Whether the metronome will sound; kept in step by the effect below, never during render. */
   const activeRef = useRef(false);
+  const loadSamples = useCallback(async () => {
+    const ctx = sharedPlatformMetronomeContext();
+    if (!ctx) return;
+    await labsPlaybackSafeCallAsync('metronome warm samples', () =>
+      schedulerRef.current.warm(
+        ctx,
+        prefsRef.current as GridMetronomePlaybackPrefs
+      )
+    );
+  }, []);
   const samples = useMemo(
     () => ({
       isReady: () =>
@@ -195,24 +214,16 @@ export function usePlatformMediaMetronome(
           prefsRef.current as GridMetronomePlaybackPrefs
         ),
       whenReady: async () => {
-        if (!activeRef.current) return;
-        const ctx = sharedPlatformMetronomeContext();
-        if (!ctx) return;
-        await labsPlaybackSafeCallAsync('metronome warm samples', () =>
-          schedulerRef.current.warm(
-            ctx,
-            prefsRef.current as GridMetronomePlaybackPrefs
-          )
-        );
+        if (activeRef.current) await loadSamples();
       },
     }),
-    []
+    [loadSamples]
   );
 
   useEffect(() => {
     activeRef.current = enabled && audioEnabled && !muted;
-    if (activeRef.current) void samples.whenReady();
-  }, [enabled, audioEnabled, muted, samples]);
+    if ((enabled || preload) && audioEnabled && !muted) void loadSamples();
+  }, [enabled, preload, audioEnabled, muted, loadSamples]);
 
   /** Stops the running poll loop, or null when none runs. */
   const stopPollingRef = useRef<(() => void) | null>(null);
@@ -260,6 +271,7 @@ export function usePlatformMediaMetronome(
           loop: getLoopEndRef.current?.(mediaTime) ?? null,
           trustFrozen: hidden,
           starting: cuedRef.current,
+          loading: isMediaLoading?.(),
         }
       );
     };
@@ -291,7 +303,7 @@ export function usePlatformMediaMetronome(
       window.cancelAnimationFrame(raf);
       window.clearInterval(backgroundTimer);
     };
-  }, [audioEnabled, getMediaTime, getPlaybackRate]);
+  }, [audioEnabled, isMediaLoading, getMediaTime, getPlaybackRate]);
 
   const uncue = useCallback(() => {
     if (!cuedRef.current) return;

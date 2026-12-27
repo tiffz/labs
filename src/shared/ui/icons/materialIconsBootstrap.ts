@@ -19,6 +19,9 @@ async function loadIconFont(): Promise<void> {
  *
  * Whether the font holds a given icon is settled before release, by `npm run check:icon-font`. This
  * used to be checked here, by measuring every icon on the page: one missing icon hid them all.
+ *
+ * No page preloads the font. On a slow phone that brought icons 0.2 to 1.3 s sooner but delayed first
+ * paint by 0.4 s in six of seven apps (live site, 2026-12-26, 5 loads each way).
  */
 export function initMaterialIconRuntime(): void {
   if (initialized) return;

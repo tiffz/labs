@@ -1,0 +1,47 @@
+{
+  "title": "Stanza's first click came late because its sample loaded after the song's tempo",
+  "kind": "product",
+  "class": "reactive-audio",
+  "workflows": ["CI/CD"],
+  "runs": [52065934051],
+  "rate": {
+    "red": 1,
+    "of": 164
+  },
+  "match": [
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "click\\.mp3 at 0\\.[1-4]\\d\\d, "
+    }
+  ],
+  "whys": {
+    "Why was the first click late?": [
+      {
+        "because": "The click sample arrived about 150 ms after the song began. Play waits 1 s for samples, then starts without them, and beat 1 sounds when its sample lands.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the trace of run 52065934051, first attempt; the click request took 1.42 s"
+      },
+      {
+        "because": "The click was requested 207 ms after the drums. The metronome waited for the song's tempo, which comes from a later database read, though the sample does not need it.",
+        "level": "code",
+        "basis": "measured",
+        "source": "that trace; 146 to 238 ms in 4 local runs. Delaying only the click by 1.3 s put beat 1 at 187 ms"
+      },
+      {
+        "because": "One switch meant both 'can play' and 'should load', and the browser test delays every sample by the same 0.4 s, so a click that starts loading later still fits inside the wait.",
+        "level": "system",
+        "basis": "read",
+        "source": "usePlatformMediaMetronome.ts and the smoke test"
+      }
+    ]
+  },
+  "siblings": "The drums load as soon as the song opens. Stanza is the only app that uses this metronome hook. A sample that takes over 1 s to arrive still sounds late; that is the chosen limit on how long Play waits.",
+  "wrongIf": "The first click is late in a run whose trace shows the click requested with the drums and loaded before Play began.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "The click loads when the song opens, beside the drums, without waiting for the tempo.",
+    "guard": "src/shared/audio/platform/hooks/platformMetronomeCue.test.ts"
+  }
+}

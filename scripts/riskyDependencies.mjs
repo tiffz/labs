@@ -46,7 +46,7 @@ export const RISKY_DEPENDENCIES = {
     },
   },
   '@ffmpeg/ffmpeg': {
-    why: '0.x. Encodes OGG and FLAC exports; drives @ffmpeg/core, whose version the CDN URL pins.',
+    why: '0.x. Encodes OGG and FLAC exports; drives @ffmpeg/core, which the app loads from a CDN at the version in package.json.',
     group: 'ffmpeg',
     tests: {
       'e2e/smoke/drums-audio-export.spec.ts': 'Drums OGG and FLAC exports decode to the WAV’s length and loudness',

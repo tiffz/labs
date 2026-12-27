@@ -2149,7 +2149,7 @@
     font-size: 0.75rem;
     line-height: 1.4;
     font-weight: 500;
-    font-family: 'Roboto', sans-serif;
+    font-family: 'Roboto', 'Roboto Fallback', sans-serif;
     border-radius: 4px;
     white-space: normal;
     max-width: 220px;
@@ -2468,7 +2468,12 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 150px;
+    min-height: 176px;
+  }
+
+  /* One line of notation, from the moment the renderer mounts until its font lands and it draws. */
+  .vexflow-container:not(:has(svg)) {
+    min-height: 180px;
   }
 
   .staff-loading-placeholder {

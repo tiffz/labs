@@ -7,8 +7,8 @@ import '@fontsource/inter/600.css';
 
 /** Headlines, wordmark, comic titles — Display optical size on Apple. */
 export const LYREFLY_DISPLAY_FONT =
-  "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif";
+  "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif";
 
 /** Chrome, body, forms — Text optical size on Apple. */
 export const LYREFLY_BODY_FONT =
-  "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif";
+  "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif";

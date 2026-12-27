@@ -1,4 +1,4 @@
-import { StaveNote, StringNumber, Fraction } from 'vexflow';
+import { StaveNote, StringNumber, Fraction } from 'vexflow/core';
 import type { ScoreNote } from '../music/scoreTypes';
 import { midiToPitchStringForKey } from '../music/scoreTypes';
 import type { PracticeNoteResult } from '../practice/types';

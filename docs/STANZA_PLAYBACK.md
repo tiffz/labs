@@ -84,8 +84,13 @@ for about 270 ms with its clock held still. The first reading after that is 0.1-
   every loop pass.
 - Beat 1 sounds at the first moving reading: about 0.1 s late on a first Play and 0.2 s on a section
   start or loop pass. Nothing earlier says the music has started. Later beats are on the grid.
+- Both layers ask the player if it is loading (`isMediaLoading`) and hold the beat. A jump ahead needs
+  that: its clock never runs backwards, and beat 1 sounded about 0.3 s before the music.
 - Stems still wait for PLAYING, and the loop tick skips a loading player: a held clock is no position
   to wrap from.
+- A video that has not played yet starts by itself on `seekTo`. `LabsYouTubePlayer` holds the position
+  until something plays the video, in the app or inside the frame. It then reports that position until
+  the player does: for up to 100 ms the player still says 0, and the beat at 0:00 would sound.
 
 `e2e/helpers/fakeYouTubePlayer.ts` stands in for the player with these timings.
 
@@ -95,11 +100,13 @@ the loop wrap makes beat 1 late by its own length. React's dev build makes about
 
 - State that moves with the beat lives in a leaf: the drum highlight is in `StanzaLiveDrums`. In
   `StanzaWorkspace` it rendered the whole page 8 times a second.
-- The playing `timeupdate` and the loop wrap's playhead jump are transitions. A paused seek is urgent.
+- The playing `timeupdate`, YouTube's playing reports and the loop wrap's playhead jump are transitions.
+  A paused seek is urgent.
 - The last `timeupdate` of a song has `paused` set, with `pause` and `ended` still to come. It is not
   a stop: `ended` decides.
 
-Dev server, 4x CPU throttle, 20 wraps each: the worst beat 1 went from 340 ms late to 76 ms.
+Dev server, 4x CPU throttle, 20 wraps each: the worst beat 1 went from 340 ms late to 76 ms. On YouTube
+at 6x, beat 1 was lost on every pass after the first; now it is there on all of them.
 
 ## Transposed playback (local files)
 
@@ -113,6 +120,9 @@ first use), which takes speed and pitch separately. The element stays the transp
 - `TransposeFollow` (`transposeFollow.ts`) holds the maths. It nudges the speed to close a small
   error, moves past 30 ms, and goes silent past 150 ms or while the element is not moving. It uses
   `MediaClockTiming`, so the music waits for the same proof of playback as the click.
+- Loading the worklet on a first Play stops the audio clock for a moment, then it steps. So the
+  follower takes its place only after both clocks have run at the same pace between two readings, and
+  takes it again until something sounds. Before this, first plays under load began up to 65 ms off.
 - The worklet plays decoded buffers, not live input. It reads ahead and cancels its own latency;
   live input would put the music a block (50-120 ms) behind the click.
 - The worklet loads from the library's own file (`moduleUrl`, `stretchNode.ts`). Left to itself the
@@ -166,6 +176,7 @@ When changing wrap or skip semantics, update the integration tests first, then t
 1. Prefer extending **pure utils** + integration tests before editing `StanzaWorkspace.tsx`.
 2. Loop wrap must use **playable anchors**, not raw marker span ends, when skips exist.
 3. New wrap entry points must go through **`createStanzaLoopWrapGuard`** (or `useStanzaTransportLoop`).
-4. Local pause paths must stop **transpose mirror / stem bus** (same as `pauseUnified`).
-5. Shell / provider changes → run `npm run presubmit` and scoped e2e (`stanza-loop-whole-song` / `stanza-playthrough-tail` when touching transport).
-6. Local duration trust: prefer decoded PCM / fingerprint over HTML5 metadata; never drive play-through end from marker layout duration.
+4. Code that restarts the song by itself checks **`pauseAskedRef`** first. Pause can be pressed between a wrap and its restart, and an ended element sends no event for it. Guard: `stanza-practice-journey.spec.ts`.
+5. Local pause paths must stop **transpose mirror / stem bus** (same as `pauseUnified`).
+6. Shell / provider changes → run `npm run presubmit` and scoped e2e (`stanza-loop-whole-song` / `stanza-playthrough-tail` when touching transport).
+7. Local duration trust: prefer decoded PCM / fingerprint over HTML5 metadata; never drive play-through end from marker layout duration.

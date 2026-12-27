@@ -7,7 +7,7 @@ import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { lazy, startTransition, Suspense, useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { lyreflyDb, markLyreflyDirtyRow } from '../db/lyreflyDb';
 import { saveLyreflyProject } from '../db/lyreflyProjectMutations';
@@ -30,7 +30,10 @@ import {
 } from '../utils/lyreflyShelfFilters';
 import { LyreflySearchHighlight } from './LyreflySearchHighlight';
 import { LyreflyShelfCover } from './LyreflyShelfCover';
-import { ShowcaseComicsTable } from './ShowcaseComicsTable';
+
+/** 107 KB that the shelf view does not need. */
+const loadComicsTable = () => import('./ShowcaseComicsTable');
+const ShowcaseComicsTable = lazy(() => loadComicsTable().then((m) => ({ default: m.ShowcaseComicsTable })));
 
 export type ShowcaseGalleryProps = {
   onOpenProject: (projectId: string) => void;
@@ -113,6 +116,12 @@ export function ShowcaseGallery({ onOpenProject, onOpenProfile }: ShowcaseGaller
   useEffect(() => {
     writeLyreflyShelfViewMode(viewMode);
   }, [viewMode]);
+
+  // The shelf is on screen: fetch the table, so switching to it does not wait.
+  const canSwitchView = projects.length > 0;
+  useEffect(() => {
+    if (canSwitchView) void loadComicsTable().catch(() => undefined);
+  }, [canSwitchView]);
 
   const rows: LyreflyShelfRow[] = useMemo(() => buildLyreflyShelfRows(projects, previewByProject), [projects, previewByProject]);
 
@@ -247,7 +256,8 @@ export function ShowcaseGallery({ onOpenProject, onOpenProfile }: ShowcaseGaller
               size="small"
               value={viewMode}
               onChange={(_, next: LyreflyShelfViewMode | null) => {
-                if (next) setViewMode(next);
+                // A transition keeps the shelf up if the table is still on its way.
+                if (next) startTransition(() => setViewMode(next));
               }}
               aria-label="Comics layout"
               className="lyrefly-shelf-toolbar__view"
@@ -265,47 +275,49 @@ export function ShowcaseGallery({ onOpenProject, onOpenProfile }: ShowcaseGaller
             </ToggleButtonGroup>
           </div>
 
-          {filteredRows.length === 0 && filters.query.trim() ? (
-            <p className="lyrefly-shelf-empty-filter" data-testid="lyrefly-shelf-empty-filter">
-              No comics match these filters.
-            </p>
-          ) : viewMode === 'table' ? (
-            <ShowcaseComicsTable
-              rows={filteredRows}
-              searchQuery={filters.query}
-              onOpen={handleOpenComic}
-            />
-          ) : (
-            <div className="lyrefly-shelf">
-              <ul className="lyrefly-shelf__grid">
-                <li className="lyrefly-shelf__item lyrefly-shelf__item--add">
-                  <button
-                    type="button"
-                    className="lyrefly-shelf__add"
-                    onClick={() => void handleNewProject()}
-                    aria-label="New comic"
-                  >
-                    <span className="lyrefly-shelf__add-icon" aria-hidden>
-                      +
-                    </span>
-                    <span className="lyrefly-shelf__add-label">New comic</span>
-                  </button>
-                </li>
-                {gridRows.map(
-                  ({ project, coverRevisionId, conceptAssetId }) => (
-                    <ProjectCard
-                      key={project.id}
-                      project={project}
-                      coverRevisionId={coverRevisionId}
-                      conceptAssetId={conceptAssetId}
-                      searchQuery={filters.query}
-                      onOpen={handleOpenComic}
-                    />
-                  ),
-                )}
-              </ul>
-            </div>
-          )}
+          <Suspense fallback={<p className="lyrefly-studio__loading">Loading your comics…</p>}>
+            {filteredRows.length === 0 && filters.query.trim() ? (
+              <p className="lyrefly-shelf-empty-filter" data-testid="lyrefly-shelf-empty-filter">
+                No comics match these filters.
+              </p>
+            ) : viewMode === 'table' ? (
+              <ShowcaseComicsTable
+                rows={filteredRows}
+                searchQuery={filters.query}
+                onOpen={handleOpenComic}
+              />
+            ) : (
+              <div className="lyrefly-shelf">
+                <ul className="lyrefly-shelf__grid">
+                  <li className="lyrefly-shelf__item lyrefly-shelf__item--add">
+                    <button
+                      type="button"
+                      className="lyrefly-shelf__add"
+                      onClick={() => void handleNewProject()}
+                      aria-label="New comic"
+                    >
+                      <span className="lyrefly-shelf__add-icon" aria-hidden>
+                        +
+                      </span>
+                      <span className="lyrefly-shelf__add-label">New comic</span>
+                    </button>
+                  </li>
+                  {gridRows.map(
+                    ({ project, coverRevisionId, conceptAssetId }) => (
+                      <ProjectCard
+                        key={project.id}
+                        project={project}
+                        coverRevisionId={coverRevisionId}
+                        conceptAssetId={conceptAssetId}
+                        searchQuery={filters.query}
+                        onOpen={handleOpenComic}
+                      />
+                    ),
+                  )}
+                </ul>
+              </div>
+            )}
+          </Suspense>
         </>
       )}
     </section>

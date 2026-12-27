@@ -148,7 +148,7 @@ export default function InputGateway() {
                 px: 2,
                 borderRadius: '8px',
                 bgcolor: theme => `${theme.palette.primary.main}14`,
-                color: 'primary.main',
+                color: 'primary.dark',
                 // labelSmall: 11sp / 16 / 0.5 tracking / 500
                 fontSize: '0.6875rem',
                 fontWeight: 500,

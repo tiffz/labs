@@ -10,6 +10,10 @@ vi.mock('../../hooks/useEncoreMediaPlaybackHoverProps', () => ({
   }),
 }));
 
+vi.mock('../../drive/useDriveFileThumbnailSrc', () => ({
+  useDriveFileThumbnailSrc: () => ({ src: null, swallowErrorTryFallback: vi.fn() }),
+}));
+
 const stackedPerformance: EncorePerformance = {
   id: 'perf-1',
   songId: 'song-1',

@@ -1,4 +1,4 @@
-import { Formatter, Renderer, Stave, StaveNote, Voice } from 'vexflow';
+import { Formatter, Renderer, Stave, StaveNote, Voice } from 'vexflow/core';
 import type { NoteDuration, PianoScore, ScoreNote } from './scoreTypes';
 import { pickMelodyPart } from './melodiaPipeline/partUtils';
 import { ensureVexFlowFontsLoaded } from '../vexflow/vexFlowFontExport';

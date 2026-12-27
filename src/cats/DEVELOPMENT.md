@@ -2,7 +2,7 @@
 
 This document records major architectural decisions for the Cat Clicker micro-app.
 
-**Furniture / world SVG placement:** [`components/rendering/UNIFIED_RENDERING_GUIDE.md`](components/rendering/UNIFIED_RENDERING_GUIDE.md) — use `UnifiedFurnitureRenderer`; do not revive per-item scale multipliers.
+**Furniture and rooms:** [`furniture/README.md`](furniture/README.md).
 
 ## Entity-Component-System (ECS) Architecture
 
@@ -61,34 +61,22 @@ Creates immersive environment similar to "Night in the Woods" with proper depth 
 - Proper 3D depth perception
 - Camera-aware rendering
 
-## Furniture Placement System
-
-**SVG render path:** [`UNIFIED_RENDERING_GUIDE.md`](components/rendering/UNIFIED_RENDERING_GUIDE.md). This section is placement/collision only.
+## Furniture and Room Layout
 
 ### Decision
 
-Implement furniture placement with layered collision detection.
+Build each room from a seed by packing pieces side by side. See [`furniture/README.md`](furniture/README.md).
 
 ### Rationale
 
-Creates realistic, non-overlapping furniture layouts in the 2D world environment.
+The first engine kept a table of furniture sizes beside the art. The two drifted apart, so it checked for collisions against the wrong boxes, and its tests were loosened (up to 85% of rooms could overlap) until they passed.
 
 ### Implementation
 
-**Layered Collision Detection**:
-
-- Rug Layer: Floor decorations that other furniture can sit on
-- Upright Layer: Standing furniture with shadow-based collision
-- Wall Layer: Wall-mounted furniture with 2D collision on wall plane
-
-**Placement Algorithms**: Partition-based for wall furniture, grid-based for floor furniture with shadow collision (70% shadow factor)
-
-### Benefits
-
-- Realistic furniture layouts
-- No visual overlaps
-- Perspective-aware placement
-- Comprehensive test coverage (100% success rate for wall furniture, 80%+ for floor)
+- `pieces.ts` states the box each drawing fills. A browser test measures the drawing and fails if they differ.
+- Things that belong together (couch and window, counter and lamp) share a column.
+- Columns are packed by their drawn width, so they cannot overlap.
+- `roomProblems()` lists what is wrong with a room. Tests require an empty list for 5,000 seeds.
 
 ## Interaction Consistency
 

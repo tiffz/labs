@@ -34,7 +34,7 @@ export const GESTURE_LINEN_CSS_VARS: Record<string, string> = {
   '--gesture-preview-placeholder': '#ebe8e2',
   '--gesture-app-bg':
     'radial-gradient(ellipse 120% 70% at 100% -15%, rgba(216, 224, 217, 0.45), transparent 55%), radial-gradient(ellipse 85% 55% at -5% 105%, rgba(229, 223, 214, 0.55), transparent 50%), #e8e4dc',
-  '--gesture-title-font': "'Fraunces', 'Cormorant Garamond', Georgia, serif",
+  '--gesture-title-font': "'Fraunces', 'Fraunces Fallback', 'Cormorant Garamond', 'Cormorant Garamond Fallback', Georgia, serif",
   '--gesture-title-size': 'clamp(1.85rem, 4vw, 2.25rem)',
   '--gesture-title-weight': '500',
   '--gesture-title-tracking': '-0.015em',

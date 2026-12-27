@@ -73,7 +73,7 @@ export function injectSvgStyle(svg: SVGSVGElement, css: string): void {
 export async function ensureVexFlowFontsLoaded(
   fontNames: readonly string[] = VEXFLOW_NOTATION_FONTS,
 ): Promise<void> {
-  const { Font, VexFlow } = await import('vexflow');
+  const { Font, VexFlow } = await import('vexflow/core');
   await Promise.all(
     fontNames.map((name) => {
       const url = VEXFLOW_FONT_URLS[name];

@@ -1,0 +1,46 @@
+{
+  "title": "A Stanza loop on YouTube sounded beat 1 twice, early and then on time",
+  "kind": "product",
+  "class": "reactive-audio",
+  "workflows": ["CI/CD"],
+  "runs": [52082072579],
+  "rate": {
+    "red": 1,
+    "of": 160
+  },
+  "match": [
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "dum\\.wav at -\\d+, \\d+ ms from the music"
+    }
+  ],
+  "whys": {
+    "Why did beat 1 sound twice?": [
+      {
+        "because": "After the loop jumped, the clock ran on for 66 ms, held at the loop start while the video loaded, then came back at 2.19 s. Beat 1 sounded at both.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the clock and hits in the trace of run 52082072579"
+      },
+      {
+        "because": "The beat code took 60 ms of motion after a jump for playback. It could not ask the player whether it was about to load.",
+        "level": "code",
+        "basis": "measured",
+        "source": "that clock replayed through mediaClockStep.ts: main owed beat 1 twice, PR 405 once, PR 405 without its 100 ms wait after a seek twice"
+      },
+      {
+        "because": "The 60 ms limit was measured on local files. Nobody checked it against YouTube, whose clock runs on until its page hears that the video is loading.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "The metronome and the drums share this clock, and both now ask the player. Local files say when they are seeking.",
+  "wrongIf": "Beat 1 sounds twice in a run whose clock did not move between the seek and the loading.",
+  "fix": {
+    "prs": [405],
+    "scope": "case",
+    "change": "For 100 ms after a seek is sent, and while the player loads, both layers hold their beats.",
+    "guard": "src/shared/audio/platform/clocks/mediaClockStep.test.ts"
+  }
+}

@@ -153,7 +153,8 @@
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto,
     'Helvetica Neue', sans-serif;
   --stanza-font-display:
-    'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+    'Cormorant Garamond', 'Cormorant Garamond Fallback', Georgia,
+    'Times New Roman', serif;
 
   min-height: 100vh;
   min-height: 100dvh;

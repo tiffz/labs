@@ -7,10 +7,13 @@
  * CI push: must pass "${{ github.event.before }}" — bare default on main = empty diff = full smoke.
  * Guard: src/shared/ciScopeGuardrails.test.ts
  */
-import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { QUARANTINE_TAG, skipQuarantined } from './e2eQuarantine.mjs';
-import { scopedSpecsForApp } from './scopedE2eSpecs.mjs';
+import { execSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { QUARANTINE_TAG } from './e2eQuarantine.mjs';
+import { playwrightTests } from './e2eReach.mjs';
+import { scopedSpecsForApp, scopedTestList } from './scopedE2eSpecs.mjs';
 
 /**
  * Explicit per-app entries. `e2e/smoke/<app>-*.spec.ts` files are added automatically
@@ -53,6 +56,7 @@ const APP_SMOKE_SPECS = {
   ],
   words: [
     'e2e/smoke/layout-heuristics-words.spec.ts',
+    'e2e/smoke/words-dictionary-wait.spec.ts',
     'src/words/e2e/words-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/words/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/words/' },
@@ -148,13 +152,29 @@ const APP_SMOKE_SPECS = {
   ],
 };
 
-/** Quarantined tests run nightly only (docs/FLAKY_TESTS.md § Quarantine policy). */
-function runSpec(file, grep) {
-  const only = grep ? ` --grep "${grep}"` : '';
-  const source = readFileSync(file, 'utf8');
-  // Quarantine may empty this run, so first fail on a grep that matches nothing at all.
-  if (source.includes(QUARANTINE_TAG)) execSync(`npx playwright test --list "${file}"${only}`, { stdio: 'inherit' });
-  execSync(`npx playwright test ${skipQuarantined(source)} "${file}"${only}`, { stdio: 'inherit' });
+/**
+ * Run every entry in one Playwright launch: one dev server check, one browser. One worker, because
+ * these specs used to run one after another and some of them measure time.
+ */
+function runEntries(entries) {
+  const { lines, unmatched, count } = scopedTestList(entries, playwrightTests(process.cwd()));
+  if (unmatched.length > 0) {
+    console.error(`run-scoped-e2e: no test matches ${unmatched.join(', ')}. Fix APP_SMOKE_SPECS.`);
+    process.exit(1);
+  }
+  if (count === 0) {
+    console.log('run-scoped-e2e: every test here is quarantined');
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'labs-scoped-e2e-'));
+  const list = join(dir, 'tests.txt');
+  writeFileSync(list, `${lines.join('\n')}\n`);
+  console.log(`run-scoped-e2e: ${count} tests in one launch`);
+  // Quarantined tests run nightly only (docs/FLAKY_TESTS.md § Quarantine policy).
+  const flags = ['--project=e2e', `--grep-invert=${QUARANTINE_TAG}`, `--workers=${process.env.LABS_E2E_WORKERS || 1}`];
+  const { status } = spawnSync('npx', ['playwright', 'test', ...flags, `--test-list=${list}`], { stdio: 'inherit' });
+  rmSync(dir, { recursive: true, force: true });
+  if (status !== 0) process.exit(status ?? 1);
 }
 
 function gitRef(base) {
@@ -221,7 +241,7 @@ if (apps.length === 0) {
   process.exit(0);
 }
 
-const args = [];
+const entries = [];
 for (const app of apps) {
   const explicit = APP_SMOKE_SPECS[app];
   if (!explicit) {
@@ -229,34 +249,7 @@ for (const app of apps) {
     execSync('npm run test:e2e:smoke', { stdio: 'inherit' });
     process.exit(0);
   }
-  for (const entry of scopedSpecsForApp(app, explicit)) {
-    if (typeof entry === 'string') {
-      if (existsSync(entry)) args.push(entry);
-    } else {
-      if (existsSync(entry.file)) {
-        args.push(entry.file);
-        // Playwright --grep applied per invocation below
-      }
-    }
-  }
-}
-
-if (args.length === 0) {
-  execSync('npm run test:e2e:smoke', { stdio: 'inherit' });
-  process.exit(0);
-}
-
-const uniqueArgs = [...new Set(args)];
-console.log(`run-scoped-e2e: apps=${apps.join(',')} specs=${uniqueArgs.join(' ')}`);
-
-for (const app of apps) {
-  for (const entry of scopedSpecsForApp(app, APP_SMOKE_SPECS[app] ?? [])) {
-    if (typeof entry === 'string') {
-      runSpec(entry);
-    } else if (entry.grep) {
-      runSpec(entry.file, entry.grep);
-    }
-  }
+  entries.push(...scopedSpecsForApp(app, explicit));
 }
 
 const playbackAdjacent = (f) =>
@@ -269,7 +262,10 @@ const playbackAdjacent = (f) =>
   f.startsWith('src/shared/notation/') ||
   f.startsWith('src/shared/audio/');
 if (files.some(playbackAdjacent)) {
-  runSpec('e2e/playback-ui-regressions.spec.ts');
+  entries.push('e2e/playback-ui-regressions.spec.ts');
 }
+
+console.log(`run-scoped-e2e: apps=${apps.join(',')}`);
+runEntries(entries);
 
 console.log('run-scoped-e2e: ok');

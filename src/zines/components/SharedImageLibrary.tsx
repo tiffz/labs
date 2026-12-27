@@ -127,7 +127,7 @@ const SharedImageLibrary: React.FC<SharedImageLibraryProps> = memo(({
         </div>
         
         {onSelectForSlot && (
-          <p className="text-xs text-amber-600 mt-2 font-handwriting">
+          <p className="text-xs text-amber-700 mt-2 font-handwriting">
             Click an image to add it to an empty slot
           </p>
         )}

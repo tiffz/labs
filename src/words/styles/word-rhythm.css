@@ -57,6 +57,7 @@ body {
   margin: 0;
   font-family:
     'Roboto',
+    'Roboto Fallback',
     'Segoe UI',
     system-ui,
     -apple-system,
@@ -540,6 +541,11 @@ body,
   padding: 0 14px;
   cursor: pointer;
   transition: var(--labs-control-transition);
+}
+
+.words-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .words-button:hover:not(:disabled) {
@@ -1871,6 +1877,7 @@ body,
   padding: 12px;
   font-family:
     'Roboto',
+    'Roboto Fallback',
     'Segoe UI',
     system-ui,
     -apple-system,
@@ -2682,6 +2689,27 @@ body,
   );
   padding: 8px;
   scroll-margin-top: 64px;
+}
+
+.words-rhythm-pending {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 260px;
+  padding: 16px;
+  text-align: center;
+  color: #155e63;
+}
+
+.words-rhythm-pending p {
+  margin: 0;
+}
+
+.words-score-failed {
+  margin: 0;
+  padding: 16px 0;
+  color: #155e63;
 }
 
 .words-notation-sections {

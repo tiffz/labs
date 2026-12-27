@@ -1,5 +1,5 @@
-import { Beam, Fraction, StaveNote } from 'vexflow';
-import type { RenderContext } from 'vexflow';
+import { Beam, Fraction, StaveNote } from 'vexflow/core';
+import type { RenderContext } from 'vexflow/core';
 import type { TimeSignature } from '../types';
 
 /** Compound-meter beam groups (6/8, 12/8, …) beam in threes; simple meters beam by beat. */

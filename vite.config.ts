@@ -20,7 +20,8 @@ import {
 } from './src/shared/debug/debugLogPostBody';
 import { applyDevGoogleApiKeyFromGitHub, resolveViteGoogleApiKeyForDev } from './src/shared/drive/resolveViteGoogleApiKeyForDev';
 import { resolveDevServerPort } from './scripts/labs-dev-port.mjs';
-import { preloadIconFontPlugin } from './scripts/preloadIconFont';
+import { listSharedSetupTests } from './scripts/sharedSetupTests.mjs';
+import packageJson from './package.json' with { type: 'json' };
 
 const BUILD_VERSION = `${Date.now()}-${randomBytes(4).toString('hex')}`;
 
@@ -29,6 +30,11 @@ const INCLUDE_BEAT_BENCHMARK =
 const RUN_INTEGRATION_TESTS = process.env.RUN_INTEGRATION_TESTS === 'true';
 const IS_TEST = process.env.VITEST === 'true';
 const SKIP_DEPLOY_PLUGINS = IS_TEST;
+const SHARED_SETUP_TESTS = IS_TEST ? listSharedSetupTests(resolve(__dirname, 'src')) : [];
+
+/** The parts of `@mui/material` that the theme and the icons use, and that import no component. */
+const MUI_THEME =
+  /@mui[/\\]material[/\\](?:esm[/\\])?(?:styles|utils|colors|className|generateUtilityClass|generateUtilityClasses|zero-styled|SvgIcon|version|DefaultPropsProvider|internal[/\\]svg-icons)(?:[/\\.]|$)/;
 
 const MULTI_APP_INPUTS = {
   main: resolve(__dirname, 'src/index.html'),
@@ -261,6 +267,9 @@ export default defineConfig({
   root: 'src',
   publicDir: '../public',
 
+  // Audio export downloads ffmpeg's core from a CDN. It asks for the version the tests run against.
+  define: { __FFMPEG_CORE_VERSION__: JSON.stringify(packageJson.devDependencies['@ffmpeg/core']) },
+
   /**
    * Dev + HMR: without dedupe, Vite can instantiate React/Emotion twice (different
    * optimized chunks). MUI then calls `useContext`/`useTheme` on the “wrong” React
@@ -277,18 +286,20 @@ export default defineConfig({
     cssMinify: true,
     sourcemap: false,
     target: 'es2020',
+    // Vite puts files under 4 KB inside the CSS that every app waits for. For fonts those are ancient
+    // Greek, extended Cyrillic and Vietnamese, which the browser fetches only when a page shows them.
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       input: MULTI_APP_INPUTS,
       output: {
         manualChunks: (id: string) => {
           if (id.includes('node_modules')) {
-            // React + MUI + Emotion all go in a single vendor chunk. Splitting
-            // them caused circular chunk imports (`vendor` -> `mui` -> `vendor`)
-            // that manifested in production as `TypeError: e is not a function`
-            // during module init, because one side tried to call a binding from
-            // the other before it was finalized. MUI + Emotion internally reach
-            // back into React APIs, so they must share the same chunk as React.
+            // Two shared chunks. `vendor` is React, Emotion and what the MUI theme needs: every app
+            // loads it. `vendor-ui` is the MUI components, which import `vendor`. An older split broke
+            // production with `TypeError: e is not a function`, because each half needed the other.
+            // The bundler now puts what a chunk needs into that chunk, so that cannot happen while
+            // `includeDependenciesRecursively` keeps its default.
             //
             // Match React *core* packages only — never `@react-three/*` (that
             // substring contains "react" but must not join the vendor chunk).
@@ -299,10 +310,18 @@ export default defineConfig({
               /node_modules[/\\](?:react|react-dom|scheduler|use-sync-external-store)(?:[/\\]|$)/.test(
                 id,
               );
-            if (isReactCore || id.includes('@mui/') || id.includes('@emotion/')) {
+            // The date pickers are the exception: a quarter of this chunk, and only Encore has a date
+            // field. They import MUI and nothing in MUI imports them, so they cannot make a cycle.
+            const isDatePicker = /node_modules[/\\]@mui[/\\]x-/.test(id);
+            if (/node_modules[/\\]@mui[/\\]material[/\\]/.test(id) && !MUI_THEME.test(id)) {
+              return 'vendor-ui';
+            }
+            if (isReactCore || (id.includes('@mui/') && !isDatePicker) || id.includes('@emotion/')) {
               return 'vendor';
             }
-            if (id.includes('vexflow')) {
+            // The package itself, not `@vexflow-fonts`: those are URLs that every notation app imports
+            // at startup, and they would pull this whole chunk in with them.
+            if (/node_modules[/\\]vexflow[/\\]/.test(id)) {
               return 'vexflow';
             }
             // Do NOT emit a global `three` chunk. A shared three/@react-three
@@ -358,7 +377,7 @@ export default defineConfig({
       // dep optimizer misses them on the initial scan and pre-bundles them on-demand at
       // first navigation, which re-optimizes + full-reloads the tab — a multi-second
       // "freeze" opening a song. Pre-bundle at startup instead.
-      'vexflow',
+      'vexflow/core',
       '@tiptap/react',
       '@tiptap/starter-kit',
       '@tiptap/extension-placeholder',
@@ -423,7 +442,6 @@ export default defineConfig({
   plugins: [
     encoreDrivePublicDevProxyPlugin(),
     labsCookieConsentVitePlugin(),
-    preloadIconFontPlugin(),
     {
       name: 'legacy-app-redirect',
       configureServer(server: ViteDevServer) {
@@ -1309,8 +1327,25 @@ export default defineConfig({
      * than a global default nobody questions.
      */
     environment: 'node',
-    setupFiles: ['./shared/test/setupTests.ts', './words/test/setupProsodyDictionary.ts'],
-    include: ['**/*.test.{js,ts,jsx,tsx}'],
+    setupFiles: ['./shared/test/freshModules.ts', './shared/test/setupTests.ts', './shared/test/blockOutsideNetwork.ts', './words/test/setupProsodyDictionary.ts'],
+    sequence: { setupFiles: 'list' }, // freshModules.ts must finish before the others start
+    // Two groups that together hold every test file once (scripts/sharedSetupTests.mjs). `include` lives
+    // here, not above: a project adds to the lists it inherits, so an `include` above would reach both.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'isolated',
+          include: ['**/*.test.{js,ts,jsx,tsx}'],
+          exclude: SHARED_SETUP_TESTS,
+          isolate: true,
+        },
+      },
+      {
+        extends: true,
+        test: { name: 'shared', include: SHARED_SETUP_TESTS, isolate: false },
+      },
+    ],
     exclude: [
       'src/**/e2e/**',
       'e2e/**',
@@ -1341,7 +1376,6 @@ export default defineConfig({
     // isolated threads alongside the e2e Chromium pool was tipping it into swap);
     // CI keeps 6 for speed. Override with LABS_VITEST_WORKERS.
     maxWorkers: process.env.CI ? 6 : Number(process.env.LABS_VITEST_WORKERS) || 3,
-    isolate: true, // Isolate each test file to prevent memory leaks
     // Reduce memory footprint
     maxConcurrency: 6, // Increased from 4 for better parallelism
     // Suppress console errors from VexFlow canvas warnings

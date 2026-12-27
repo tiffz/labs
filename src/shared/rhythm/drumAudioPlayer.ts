@@ -105,6 +105,11 @@ class DrumAudioPlayer {
     return this.player.getAudioContext();
   }
 
+  /** A second drum part on the same clock and sounds; see `AudioPlayer.createVoice`. */
+  createVoice(): AudioPlayer | null {
+    return this.player.createVoice();
+  }
+
   /**
    * Stop all drum sounds (but not metronome).
    *

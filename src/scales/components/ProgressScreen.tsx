@@ -217,6 +217,7 @@ export default function ProgressScreen() {
             <MasteryTierLegend ariaLabel="What counts as mastered?" />
           </Box>
           <LinearProgress
+            aria-label="Exercises mastered"
             variant="determinate"
             value={overallProgress * 100}
             sx={{
@@ -371,7 +372,7 @@ export default function ProgressScreen() {
                     color: isPast
                       ? 'success.main'
                       : isCurrent
-                        ? 'primary.main'
+                        ? 'primary.dark'
                         : 'text.secondary',
                   }}
                 >
@@ -405,6 +406,7 @@ export default function ProgressScreen() {
                   </Tooltip>
                   <Box>
                     <LinearProgress
+                      aria-label={`${tier.label} progress`}
                       variant="determinate"
                       value={tierProgress * 100}
                       sx={{
@@ -425,7 +427,7 @@ export default function ProgressScreen() {
                       <Typography sx={{ ...TYPE.bodySmall, color: 'text.secondary' }}>
                         {completedCount}/{tierContributing.length} mastered
                       </Typography>
-                      <Typography sx={{ ...TYPE.labelMedium, color: 'primary.main' }}>
+                      <Typography sx={{ ...TYPE.labelMedium, color: 'primary.dark' }}>
                         {Math.round(tierProgress * 100)}%
                       </Typography>
                     </Box>
@@ -531,7 +533,7 @@ export default function ProgressScreen() {
                                 : tint === 'success-soft'
                                   ? 'success.dark'
                                   : tint === 'primary'
-                                    ? 'primary.main'
+                                    ? 'primary.dark'
                                     : 'text.secondary',
                               '&.Mui-disabled': {
                                 opacity: canPracticeHere ? 1 : 0.55,

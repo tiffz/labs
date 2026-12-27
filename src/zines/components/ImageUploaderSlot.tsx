@@ -214,9 +214,9 @@ const ImageUploaderSlot: React.FC<ImageUploadProps> = ({
           >
             <span className="text-3xl mb-1 text-orange-400">🖼️</span>
             <span className="text-xs font-semibold text-amber-800">{slot.label}</span>
-            <span className="text-xs text-amber-600">{slot.notes}</span>
+            <span className="text-xs text-amber-700">{slot.notes}</span>
             {rotation > 0 && (
-              <div className="mt-1 text-xs text-teal-600 flex items-center">
+              <div className="mt-1 text-xs text-teal-700 flex items-center">
                 <span className="mr-0.5">🔄</span> Rotated {rotation}°
               </div>
             )}

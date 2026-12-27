@@ -10,8 +10,8 @@
     --zinebox-surface: #fdfcfb;
     --zinebox-ink: #484440;
     --zinebox-muted: #9c9691;
-    --zinebox-accent: #ff1493;
-    --zinebox-accent-hover: #e01282;
+    --zinebox-accent: #e3007b;
+    --zinebox-accent-hover: #c2006a;
     --zinebox-accent-soft: #fff0f7;
     --zinebox-border: rgba(72, 68, 64, 0.1);
     --zinebox-border-strong: rgba(72, 68, 64, 0.18);
@@ -26,10 +26,12 @@
     --zinebox-shadow-pill-active: 2px 3px 0 rgba(72, 68, 64, 0.15);
     --zinebox-radius: 6px;
     --zinebox-cover-ratio: 2 / 3;
-    --zinebox-title-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --zinebox-title-font:
+      'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif;
     --zinebox-title-weight: 500;
     --zinebox-title-transform: none;
-    --zinebox-body-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --zinebox-body-font:
+      'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif;
     --zinebox-app-bg: var(--zinebox-paper);
     --zinebox-chrome-bg: var(--zinebox-surface);
     --zinebox-cover-border-width: 1px;
@@ -206,7 +208,7 @@
   align-items: center;
   justify-content: center;
   background: rgba(248, 247, 245, 0.88);
-  color: var(--zinebox-accent);
+  color: var(--zinebox-accent-hover);
   font-weight: 600;
   font-size: 1rem;
   pointer-events: none;

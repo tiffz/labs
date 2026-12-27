@@ -113,7 +113,7 @@ export default function LabsDebugDock({
         }
       }}
     >
-      <span style={{ color: accentColor, fontWeight: 700 }}>{title}</span>
+      <span style={{ fontWeight: 700 }}>{title}</span>
       <span style={{ color: '#94a3b8', fontSize: 11 }}>{appId}</span>
       <div style={{ flex: 1 }} />
       {toolbar}

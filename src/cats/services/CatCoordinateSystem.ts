@@ -28,25 +28,40 @@ interface FloorDimensions {
 /**
  * Height the side panel occupies, which the world has to give up.
  *
- * Column layout puts the panel along the bottom; wider layouts put it beside
+ * Column layout puts the panel along the bottom 40% (`.side-panel-fixed` in cats.css); wider layouts put it beside
  * the world, where it costs no height. Shared with World2D so the two cannot
  * drift apart — they disagreeing is what produced the load-time jump.
  */
 export function initialSidePanelHeight(): number {
   if (typeof window === 'undefined') return 0;
-  return window.innerWidth <= 768 ? Math.round(window.innerHeight * 0.6) : 0;
+  return window.innerWidth <= 768 ? Math.round(window.innerHeight * 0.4) : 0;
+}
+
+const WORLD_DEPTH = 1200;
+const MIN_SCALE = 0.4; // at the back wall
+const MAX_SCALE = 1.9; // at the front edge
+
+/** How much larger things look at depth `z` than their base size. The one copy of this rule. */
+export function perspectiveScale(z: number): number {
+  const depth = Math.max(0, Math.min(1, z / WORLD_DEPTH));
+  return MIN_SCALE + (MAX_SCALE - MIN_SCALE) * depth;
+}
+
+/**
+ * How far the camera may move, in pixels. A room narrower than the view is centred, which makes
+ * both ends the same negative number.
+ */
+export function cameraRange(worldPx: number, viewportPx: number): { min: number; max: number } {
+  const spare = worldPx - viewportPx;
+  return spare >= 0 ? { min: 0, max: spare } : { min: spare / 2, max: spare / 2 };
 }
 
 class CatCoordinateSystem {
   // World dimensions (logical units)
   private static readonly WORLD_WIDTH = 1400; // Slightly reduced from 1600 for cozier feel
-  private static readonly WORLD_DEPTH = 1200;  // Keep depth for perspective scaling
+  private static readonly WORLD_DEPTH = WORLD_DEPTH;  // Keep depth for perspective scaling
   private static readonly WORLD_HEIGHT = 400; // logical units - maximum height
   
-  // Perspective settings
-  // Adjusted for larger Z-range
-  private static readonly MIN_SCALE = 0.4;    // Smaller when far back
-  private static readonly MAX_SCALE = 1.9;    // Larger at front to prevent perceived smallness near camera
   private static readonly PERSPECTIVE_STRENGTH = 0.0; // Eliminate skew coupling X with Z for now
   
   // Boundaries  
@@ -206,14 +221,7 @@ class CatCoordinateSystem {
     const zNormalized = Math.max(0, Math.min(1, zNormalizedRaw));
     
 
-    // Ease-out scaling so change near back wall is more subtle
-    // Use a gentle curve that is strictly increasing and avoids flattening near the front
-    const eased = zNormalized; // linear for strict monotonicity; keeps growing to MAX at front
-    const perspectiveScale = CatCoordinateSystem.MIN_SCALE + 
-                            (CatCoordinateSystem.MAX_SCALE - CatCoordinateSystem.MIN_SCALE) * eased;
-    
-    // Apply uniform world scaling to perspective scale
-    const scale = perspectiveScale * floor.worldScale;
+    const scale = perspectiveScale(coords.z) * floor.worldScale;
     
     // Calculate screen X in world-content coordinates (camera applied by CSS in World2D)
     const screenX = coords.x * floor.worldScale;
@@ -274,8 +282,8 @@ class CatCoordinateSystem {
     const actualFloorLevel = floorLevel + perspectiveYOffset;
     
     const deltaY = actualFloorLevel - screenY;
-    const scale = CatCoordinateSystem.MIN_SCALE + 
-                  (CatCoordinateSystem.MAX_SCALE - CatCoordinateSystem.MIN_SCALE) * zNormalized;
+    const scale = MIN_SCALE + 
+                  (MAX_SCALE - MIN_SCALE) * zNormalized;
     const worldY = (deltaY / (floor.screenHeight * scale)) * CatCoordinateSystem.WORLD_HEIGHT;
     
     return {
@@ -371,19 +379,7 @@ class CatCoordinateSystem {
   wallToScreen(coords: CatCoordinates): ScreenPosition {
     const floor = this.getFloorDimensions();
     
-    // Use the same perspective scaling as floor furniture for consistency
-    // Calculate perspective scale based on Z depth (same as catToScreen)
-    const maxZForClamp = CatCoordinateSystem.WORLD_DEPTH - CatCoordinateSystem.FLOOR_MARGIN;
-    const zClamped = Math.max(CatCoordinateSystem.WALL_DEPTH, Math.min(maxZForClamp, coords.z));
-    const normDenom = Math.max(1, (maxZForClamp - CatCoordinateSystem.WALL_DEPTH));
-    const zNormalizedRaw = (zClamped - CatCoordinateSystem.WALL_DEPTH) / normDenom;
-    const zNormalized = Math.max(0, Math.min(1, zNormalizedRaw));
-    
-    // Use same scaling as floor furniture with uniform world scaling
-    const eased = zNormalized;
-    const perspectiveScale = CatCoordinateSystem.MIN_SCALE + 
-                            (CatCoordinateSystem.MAX_SCALE - CatCoordinateSystem.MIN_SCALE) * eased;
-    const scale = perspectiveScale * floor.worldScale;
+    const scale = perspectiveScale(coords.z) * floor.worldScale;
     
     // Wall furniture coordinates use uniform world scaling
     // X positioning: Apply world scale for consistent scaling
@@ -403,6 +399,11 @@ class CatCoordinateSystem {
       y: screenY,
       scale: scale // Use perspective scale with world scaling
     };
+  }
+
+  /** Width of the room on screen. The wall and floor must use this, as the furniture does. */
+  getWorldWidthPx(): number {
+    return CatCoordinateSystem.WORLD_WIDTH * this.getFloorDimensions().worldScale;
   }
 
   /**

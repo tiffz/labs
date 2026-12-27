@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Renderer, Stave, StaveNote, Voice, Formatter, Beam, Dot, BarlineType } from 'vexflow';
+import { Renderer, Stave, StaveNote, Voice, Formatter, Beam, Dot, BarlineType } from 'vexflow/core';
 import type { ParsedRhythm, Note, DrumSound, TimeSignature } from '../rhythm/types';
 import { drawDrumSymbol } from './drumSymbols';
 import { useVexFlowMusicFontReady } from './useVexFlowMusicFontReady';
@@ -66,8 +66,8 @@ export type NotationStyleInput = 'light' | 'dark' | NotationStyle;
 /**
  * Predefined style presets
  */
- 
-export const NOTATION_STYLES = {
+
+const NOTATION_STYLES = {
   light: {
     inkColor: '#333333',
     staffLineColor: '#d1d5db',
@@ -366,7 +366,7 @@ export function resolveMiniDrumSymbolDrawY(
   return symbolBandCenter - symbolYOffset;
 }
 
-interface DrumNotationMiniProps {
+export interface DrumNotationMiniProps {
   /** Parsed rhythm to render */
   rhythm: ParsedRhythm;
   /** Index of the currently playing note (for highlighting) */
@@ -1051,6 +1051,8 @@ const DrumNotationMini: React.FC<DrumNotationMiniProps> = ({
           className="drum-notation-mini"
           style={{
             overflow: 'visible',
+            // Holds the space until the music font lands; the draw then sets the exact height.
+            minHeight: height,
             ['--notation-ink' as string]: resolvedStyle.inkColor,
             ['--notation-highlight' as string]: resolvedStyle.highlightColor,
           }}

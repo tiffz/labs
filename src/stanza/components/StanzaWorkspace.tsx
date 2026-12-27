@@ -216,7 +216,7 @@ import {
 } from '../utils/stanzaLocalAudiblePath';
 import { resolvePracticeSourceSwitchSeek } from '../utils/stanzaPracticeSourceSwitch';
 import { useStanzaPlaybackWakeLock } from '../hooks/useStanzaPlaybackWakeLock';
-import { mergeStanzaPlaybackSnapshot } from '../utils/stanzaPlaybackStateMerge';
+import { showStanzaYoutubePlayback } from '../utils/stanzaPlaybackStateMerge';
 import { labsPlaybackSafeCall } from '../../shared/utils/labsPlaybackSafeCall';
 import { applyStanzaYoutubeControllerMix } from '../utils/stanzaYoutubeMixVolume';
 import { useBeatLibraryMigration } from '../hooks/useBeatLibraryMigration';
@@ -1958,6 +1958,7 @@ export default function StanzaWorkspace() {
     scheduleAlignStemAudiosToMain,
     playUnified,
     pauseUnified,
+    pauseAskedRef,
     playUnifiedRef,
     seekUnifiedRef,
     lastUserEnteredSectionIdRef,
@@ -2162,6 +2163,11 @@ export default function StanzaWorkspace() {
   pauseStemAudiosRef.current = pauseStemAudios;
 
   const ytBufferingRef = useRef(false);
+  const isMediaLoading = useCallback(
+    () =>
+      usesYoutubeTransport && (ytControllerRef.current?.isLoading() ?? false),
+    [usesYoutubeTransport]
+  );
 
   const transportLoopRefsRef = useRef<UseStanzaTransportLoopRefs>(null!);
   const transposeMirrorStopRef = useRef<(() => void) | null>(null);
@@ -2174,6 +2180,7 @@ export default function StanzaWorkspace() {
   };
   transportLoopRefsRef.current = {
     playingRef,
+    pauseAskedRef,
     timeRef,
     durationRef,
     knownHorizonSecRef,
@@ -2829,11 +2836,14 @@ export default function StanzaWorkspace() {
       metronomeSyncSource.bpm != null &&
       metronomeSyncSource.bpm > 0
     ),
+    // The tempo arrives a database read after the song; the click sample need not wait for it.
+    preload: metronomeEnabledForPlayback,
     bpm: metronomeSyncSource.bpm,
     anchorMediaTime: metronomeSyncSource.anchor,
     // Not `getTime`: that is a stored playhead until `isPlaying` renders, and the cue ticks before.
     getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
+    isMediaLoading,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: playback.isPlaying,
     audioEnabled: true,
@@ -2925,6 +2935,7 @@ export default function StanzaWorkspace() {
     anchorMediaTime: drumsAnchorMediaTime,
     getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
+    isMediaLoading,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: drumsActuallyPlaying,
   });
@@ -2932,6 +2943,7 @@ export default function StanzaWorkspace() {
   drumSchedulerOptsRef.current.anchorMediaTime = drumsAnchorMediaTime;
   drumSchedulerOptsRef.current.getMediaTime = readLiveTransportTime;
   drumSchedulerOptsRef.current.getPlaybackRate = readLivePlaybackRate;
+  drumSchedulerOptsRef.current.isMediaLoading = isMediaLoading;
   drumSchedulerOptsRef.current.isPlaying = drumsActuallyPlaying;
 
   const stanzaDrumScheduler = useMemo(
@@ -3388,12 +3400,10 @@ export default function StanzaWorkspace() {
                           const isPlaying = s.isPlaying || isBuffering;
                           if (isPlaying) cueAccompaniment();
                           else uncueAccompaniment();
-                          setPlayback((p) =>
-                            mergeStanzaPlaybackSnapshot(p, {
-                              ...snapshot,
-                              isPlaying,
-                            })
-                          );
+                          showStanzaYoutubePlayback(setPlayback, {
+                            ...snapshot,
+                            isPlaying,
+                          });
                           if (!s.isPlaying) {
                             pauseStemAudios();
                           } else if ((selected.stems?.length ?? 0) > 0) {

@@ -43,6 +43,18 @@ describe('urlRouting', () => {
     expect(window.location.search).toBe('?bpm=110');
   });
 
+  it('drops a queued write when the address bar already shows the newest state', () => {
+    window.history.replaceState({}, '', '/words?song=abc');
+    const state = { lastPushTime: 0 };
+    const options = { debounceMs: 900, replaceDebounceParams: new Set<string>() };
+    // An app's first pass runs with its default state, before it has read the link.
+    syncUrlWithHistory('/words', state, options, 1000);
+    syncUrlWithHistory('/words?song=abc', state, options, 1001);
+    flushPendingHistoryUpdates();
+
+    expect(window.location.search).toBe('?song=abc');
+  });
+
   it('subscribes to popstate events', () => {
     const onPop = vi.fn();
     const unsubscribe = subscribeToPopState(onPop);

@@ -1,7 +1,7 @@
 import type { ZineboxDesignTheme, ZineboxDesignThemeId } from './zineboxDesignThemeTypes';
 
-const RISO_TITLE = "'IBM Plex Sans', 'Inter', sans-serif";
-const RISO_BODY = "'IBM Plex Sans', 'Inter', sans-serif";
+const RISO_TITLE = "'IBM Plex Sans', 'Inter', 'Inter Fallback', sans-serif";
+const RISO_BODY = "'IBM Plex Sans', 'Inter', 'Inter Fallback', sans-serif";
 
 function risoTheme(
   id: ZineboxDesignThemeId,
@@ -220,8 +220,8 @@ export const ZINEBOX_RISO_LAB_THEMES: readonly ZineboxDesignTheme[] = [
     '#fffafd',
     '#140a10',
     '#7a6268',
-    '#ff1493',
-    '#e01282',
+    '#e3007b',
+    '#c2006a',
     '#ffe8f4',
     '#00e5ff',
     '#ff1493',

@@ -9,7 +9,6 @@ import { mergePartialGenerationSettings } from './generationSettingsCodec';
 import { getRhythmTemplatePresets } from '../../shared/rhythm/presetDatabase';
 import { createDefaultSection, type SongSection } from '../../shared/music/songSections';
 import type { SongKey } from '../../shared/music/songKeyFormat';
-import { DRUM_SAMPLE_URLS } from '../../shared/audio/drumSampleUrls';
 
 export const DEFAULT_LYRICS = `Sunrise on the shoreline
 Ocean wind through palm trees`;
@@ -38,7 +37,6 @@ export const TEMPLATE_PRESETS = getRhythmTemplatePresets(DEFAULT_TIME_SIGNATURE)
 export type TemplatePreset = (typeof TEMPLATE_PRESETS)[number];
 
 export const BACKING_FALLBACK_TEMPLATE = 'D---D---D---D---';
-export const DRUM_SOUNDS = { ...DRUM_SAMPLE_URLS } as const;
 
 export const APP_DEFAULT_GENERATION_SETTINGS: WordRhythmGenerationSettings =
   mergePartialGenerationSettings(DEFAULT_WORD_RHYTHM_GENERATION_SETTINGS, {
