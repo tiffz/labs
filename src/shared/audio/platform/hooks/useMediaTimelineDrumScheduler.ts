@@ -83,6 +83,11 @@ export type MediaTimelineDrumScheduler = DrumScheduler & {
   cue(): void;
   /** The cue is over: the host rendered `isPlaying`, or playback stopped before it could. */
   uncue(): void;
+  /**
+   * The player just reported a change: read its clock now, not on the next frame. A slow page can
+   * take 160 ms to draw one, and beat 1 is late by all of it. Does nothing while stopped.
+   */
+  tickNow(): void;
   /** Re-evaluate `opts.isPlaying` and start or stop the driver. Call after mutating `opts`. */
   syncPlayback(): void;
   /** Release the AudioContext and decoded samples. MUST be called on unmount. */
@@ -327,6 +332,10 @@ export function createMediaTimelineDrumScheduler(
       if (!cued) return;
       cued = false;
       if (!opts.isPlaying) stopDriver();
+    },
+    tickNow: () => {
+      // No frame asked for means the driver is stopped, or still loading its samples.
+      if (raf) runTick();
     },
     syncPlayback: () => {
       if (storedCallback && playing()) startDriver();

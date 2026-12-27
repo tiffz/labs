@@ -5,11 +5,11 @@
   "workflows": ["CI/CD", "e2e prod build (advisory)"],
   "runs": [
     50404468674, 50422382579, 52044244598, 52050484330, 52052489559,
-    52070000949, 52084704249
+    52070000949, 52084704249, 52135544849
   ],
   "rate": {
-    "red": 5,
-    "of": 152
+    "red": 6,
+    "of": 190
   },
   "match": [
     {
@@ -46,14 +46,34 @@
         "level": "system",
         "basis": "inferred"
       }
+    ],
+    "Why did it come back after PR 405 and 426?": [
+      {
+        "because": "On main, the player said it was playing and the page drew its next frame 160 ms later. Beat 1 sounded on that frame, 350 ms after the music; the test allows 290.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the clock and hits in the trace of run 52135544849"
+      },
+      {
+        "because": "The drums and the click read the player's clock only when a frame was drawn. The earlier fixes made frames come sooner; none removed the wait.",
+        "level": "code",
+        "basis": "measured",
+        "source": "4x CPU, 32 runs of the YouTube tests each: old code failed 6, among them two lost beats after a jump ahead; reading the clock on the player's report failed 0"
+      },
+      {
+        "because": "The stand-in player ran on a page that drew at full speed, so a late frame showed up only when a CI runner happened to be slow.",
+        "level": "system",
+        "basis": "read",
+        "source": "e2e/helpers/fakeYouTubePlayer.ts before this fix"
+      }
     ]
   },
   "siblings": "The first fix named the YouTube playhead as not covered, and nobody followed it up; it came back there. Drums and Encore playback were not checked.",
-  "wrongIf": "A late beat shows up in a run whose trace has no long render across the loop jump.",
+  "wrongIf": "Beat 1 is late in a run whose trace shows the player's playing report itself on time, on a commit that has the immediate read.",
   "fix": {
-    "prs": [383, 405],
-    "scope": "case",
-    "change": "The highlight renders only its own panel, and playhead updates yield to frames. PR 405 does the same for YouTube's playing reports.",
-    "guard": "src/stanza/utils/showStanzaYoutubePlayback.test.tsx"
+    "prs": [383, 405, 437],
+    "scope": "class",
+    "change": "Both layers read the clock when the player reports, not on the next frame. A test draws no frame for 200 ms after every start.",
+    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
   }
 }

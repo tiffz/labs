@@ -2993,6 +2993,11 @@ export default function StanzaWorkspace() {
     stanzaMetronomeReadiness.uncue();
     stanzaDrumScheduler.uncue();
   }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
+  /** Sound the beat a player's report brings, ahead of the render and the frame it leads to. */
+  const tickAccompaniment = useCallback(() => {
+    stanzaMetronomeReadiness.tickNow();
+    stanzaDrumScheduler.tickNow();
+  }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
 
   /**
    * Play once the click and drum samples are decoded, waiting at most
@@ -3400,6 +3405,7 @@ export default function StanzaWorkspace() {
                           const isPlaying = s.isPlaying || isBuffering;
                           if (isPlaying) cueAccompaniment();
                           else uncueAccompaniment();
+                          tickAccompaniment();
                           showStanzaYoutubePlayback(setPlayback, {
                             ...snapshot,
                             isPlaying,

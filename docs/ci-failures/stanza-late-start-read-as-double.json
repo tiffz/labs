@@ -1,0 +1,47 @@
+{
+  "title": "The Stanza stall test took a late opening beat for a second beat 1",
+  "kind": "test",
+  "class": "guardrail-proxy-assertion",
+  "workflows": ["CI/CD"],
+  "runs": [52137529555],
+  "rate": {
+    "red": 1,
+    "of": 40
+  },
+  "match": [
+    {
+      "test": "stall right after a beat",
+      "error": "\\+\\s+1,"
+    }
+  ],
+  "whys": {
+    "Why did the test count beat 1 twice?": [
+      {
+        "because": "The opening beat sounded at 0.279 s of song and beat 1 at 0.503 s. No beat sounded twice.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the hits in the trace of run 52137529555"
+      },
+      {
+        "because": "The test named each hit by rounding its time to the nearest half second, and 0.279 rounds to beat 1.",
+        "level": "code",
+        "basis": "read",
+        "source": "e2e/smoke/stanza-metronome-drums-grid.spec.ts before this record"
+      },
+      {
+        "because": "The opening beat may be up to 0.29 s late by design, but the test counted beats from before the stall it was about, so it depended on that lateness.",
+        "level": "system",
+        "basis": "read",
+        "source": "YT_LATE_SEC in the same file"
+      }
+    ]
+  },
+  "siblings": "No other test in the file names beats by rounding. The rest measure the distance to one expected moment.",
+  "wrongIf": "The test fails again with two hits at the same half second.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "It counts from beat 2, the one before the stall.",
+    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
+  }
+}

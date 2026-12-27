@@ -79,6 +79,8 @@ Measured over 48 starts, both builds, 1x and 4x CPU throttle: both layers sound 
 for about 270 ms with its clock held still. The first reading after that is 0.1-0.2 s further on
 (measured on the real player). So:
 
+- Each report from the player makes both layers read its clock at once (`tickAccompaniment`). Waiting for
+  the next frame made beat 1 as late as the page was slow to draw: 160 ms on a CI runner.
 - BUFFERING counts as playing (`isBuffering` in `LabsYouTubePlayer`). It cues both layers, which see
   the held clock and know which beat they owe. Taken for a stop, it lost beat 1 of every play and
   every loop pass.
