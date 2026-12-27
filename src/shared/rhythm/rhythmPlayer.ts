@@ -58,6 +58,13 @@ interface ScheduledNoteEvent {
   repeatCount?: number;
 }
 
+/** One pass of the loop, in AudioContext time. */
+interface LoopIteration {
+  startSec: number;
+  durationSec: number;
+  bpm: number;
+}
+
 interface ScheduledMetronomeEvent {
   timeSec: number;
   measureIndex: number;
@@ -132,6 +139,8 @@ class RhythmPlayer {
   /** Duration and BPM of the playing iteration; `loopDurationSec`/`currentBpm` describe the queued one. */
   private playingLoopDurationSec = 0;
   private playingBpm = 120;
+  /** Which `play()` call this is, so an aux scheduler can tell a restart from the next loop. */
+  private playSession = 0;
   /**
    * Absolute AudioContext time where the iteration being QUEUED begins (event times are relative
    * to this). It runs ahead of `audioStartTimeSec` by up to one look-ahead, so the next loop's
@@ -141,7 +150,7 @@ class RhythmPlayer {
   /** AudioContext time up to which events are already queued: the last tick's horizon. */
   private queuedUpToSec = 0;
   /** Queued iterations that have not started playing yet, oldest first. */
-  private upcomingLoops: Array<{ startSec: number; durationSec: number; bpm: number }> = [];
+  private upcomingLoops: LoopIteration[] = [];
   private noteEvents: ScheduledNoteEvent[] = [];
   private metronomeEvents: ScheduledMetronomeEvent[] = [];
   private noteEventIndex = 0;
@@ -193,6 +202,7 @@ class RhythmPlayer {
 
     if (!this.scheduler.isSessionValid(session)) return;
 
+    this.playSession = session;
     this.isPlaying = true;
     this.isLooping = true;
     this.currentRhythm = rhythm;
@@ -806,21 +816,27 @@ class RhythmPlayer {
     }
   }
 
-  /** Exposes loop transport for auxiliary look-ahead schedulers (e.g. Words backing beat). */
+  /**
+   * Exposes loop transport for auxiliary look-ahead schedulers (e.g. Words backing beat). `loops`
+   * holds the iteration now playing, then the ones already queued, on `audioPlayer`'s clock.
+   */
   getLoopTransportSnapshot(): {
-    audioStartTimeSec: number;
-    bpm: number;
-    loopDurationSec: number;
+    session: number;
+    loops: readonly LoopIteration[];
     timeSignature: TimeSignature;
-    isPlaying: boolean;
   } | null {
     if (!this.isPlaying || !this.currentRhythm) return null;
     return {
-      audioStartTimeSec: this.audioStartTimeSec,
-      bpm: this.playingBpm,
-      loopDurationSec: this.playingLoopDurationSec,
+      session: this.playSession,
+      loops: [
+        {
+          startSec: this.audioStartTimeSec,
+          durationSec: this.playingLoopDurationSec,
+          bpm: this.playingBpm,
+        },
+        ...this.upcomingLoops,
+      ],
       timeSignature: this.currentRhythm.timeSignature,
-      isPlaying: this.isPlaying,
     };
   }
 

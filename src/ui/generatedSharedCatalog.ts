@@ -347,9 +347,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "words"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -365,9 +363,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "words"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -2404,7 +2400,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "hook",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "Schedules auxiliary backing patterns on the rhythmPlayer loop transport (look-ahead). Replaces reactive AudioPlayer.play() on metronome beat crossings.",
+    "description": "Plays a second drum pattern under the rhythmPlayer loop (look-ahead). It borrows rhythmPlayer's AudioContext and loaded sounds. With its own, it downloaded 2.4 MB as the page opened, and stayed silent: a context made before the first click starts suspended.",
     "tags": [
       "audio"
     ],

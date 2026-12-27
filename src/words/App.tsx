@@ -54,7 +54,6 @@ import {
   BACKING_FALLBACK_TEMPLATE,
   DEFAULT_TIME_SIGNATURE,
   DEFAULT_WORD_RESULT,
-  DRUM_SOUNDS,
 } from './utils/wordsAppDefaults';
 
 const App: React.FC = () => {
@@ -419,7 +418,6 @@ const App: React.FC = () => {
     backingBeatMuted,
     masterVolume,
     masterMuted,
-    drumSounds: DRUM_SOUNDS,
   });
 
   useWordsPlaybackLifecycle({
