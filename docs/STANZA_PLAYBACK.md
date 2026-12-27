@@ -84,8 +84,13 @@ for about 270 ms with its clock held still. The first reading after that is 0.1-
   every loop pass.
 - Beat 1 sounds at the first moving reading: about 0.1 s late on a first Play and 0.2 s on a section
   start or loop pass. Nothing earlier says the music has started. Later beats are on the grid.
+- Both layers ask the player if it is loading (`isMediaLoading`) and hold the beat. A jump ahead needs
+  that: its clock never runs backwards, and beat 1 sounded about 0.3 s before the music.
 - Stems still wait for PLAYING, and the loop tick skips a loading player: a held clock is no position
   to wrap from.
+- A video that has not played yet starts by itself on `seekTo`. `LabsYouTubePlayer` holds the position
+  until something plays the video, in the app or inside the frame. It then reports that position until
+  the player does: for up to 100 ms the player still says 0, and the beat at 0:00 would sound.
 
 `e2e/helpers/fakeYouTubePlayer.ts` stands in for the player with these timings.
 
@@ -95,11 +100,13 @@ the loop wrap makes beat 1 late by its own length. React's dev build makes about
 
 - State that moves with the beat lives in a leaf: the drum highlight is in `StanzaLiveDrums`. In
   `StanzaWorkspace` it rendered the whole page 8 times a second.
-- The playing `timeupdate` and the loop wrap's playhead jump are transitions. A paused seek is urgent.
+- The playing `timeupdate`, YouTube's playing reports and the loop wrap's playhead jump are transitions.
+  A paused seek is urgent.
 - The last `timeupdate` of a song has `paused` set, with `pause` and `ended` still to come. It is not
   a stop: `ended` decides.
 
-Dev server, 4x CPU throttle, 20 wraps each: the worst beat 1 went from 340 ms late to 76 ms.
+Dev server, 4x CPU throttle, 20 wraps each: the worst beat 1 went from 340 ms late to 76 ms. On YouTube
+at 6x, beat 1 was lost on every pass after the first; now it is there on all of them.
 
 ## Transposed playback (local files)
 
