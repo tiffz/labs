@@ -20,6 +20,7 @@ import {
 } from './src/shared/debug/debugLogPostBody';
 import { applyDevGoogleApiKeyFromGitHub, resolveViteGoogleApiKeyForDev } from './src/shared/drive/resolveViteGoogleApiKeyForDev';
 import { resolveDevServerPort } from './scripts/labs-dev-port.mjs';
+import { listSharedSetupTests } from './scripts/sharedSetupTests.mjs';
 import packageJson from './package.json' with { type: 'json' };
 
 const BUILD_VERSION = `${Date.now()}-${randomBytes(4).toString('hex')}`;
@@ -29,6 +30,7 @@ const INCLUDE_BEAT_BENCHMARK =
 const RUN_INTEGRATION_TESTS = process.env.RUN_INTEGRATION_TESTS === 'true';
 const IS_TEST = process.env.VITEST === 'true';
 const SKIP_DEPLOY_PLUGINS = IS_TEST;
+const SHARED_SETUP_TESTS = IS_TEST ? listSharedSetupTests(resolve(__dirname, 'src')) : [];
 
 /** The parts of `@mui/material` that the theme and the icons use, and that import no component. */
 const MUI_THEME =
@@ -1325,8 +1327,25 @@ export default defineConfig({
      * than a global default nobody questions.
      */
     environment: 'node',
-    setupFiles: ['./shared/test/setupTests.ts', './shared/test/blockOutsideNetwork.ts', './words/test/setupProsodyDictionary.ts'],
-    include: ['**/*.test.{js,ts,jsx,tsx}'],
+    setupFiles: ['./shared/test/freshModules.ts', './shared/test/setupTests.ts', './shared/test/blockOutsideNetwork.ts', './words/test/setupProsodyDictionary.ts'],
+    sequence: { setupFiles: 'list' }, // freshModules.ts must finish before the others start
+    // Two groups that together hold every test file once (scripts/sharedSetupTests.mjs). `include` lives
+    // here, not above: a project adds to the lists it inherits, so an `include` above would reach both.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'isolated',
+          include: ['**/*.test.{js,ts,jsx,tsx}'],
+          exclude: SHARED_SETUP_TESTS,
+          isolate: true,
+        },
+      },
+      {
+        extends: true,
+        test: { name: 'shared', include: SHARED_SETUP_TESTS, isolate: false },
+      },
+    ],
     exclude: [
       'src/**/e2e/**',
       'e2e/**',
@@ -1357,7 +1376,6 @@ export default defineConfig({
     // isolated threads alongside the e2e Chromium pool was tipping it into swap);
     // CI keeps 6 for speed. Override with LABS_VITEST_WORKERS.
     maxWorkers: process.env.CI ? 6 : Number(process.env.LABS_VITEST_WORKERS) || 3,
-    isolate: true, // Isolate each test file to prevent memory leaks
     // Reduce memory footprint
     maxConcurrency: 6, // Increased from 4 for better parallelism
     // Suppress console errors from VexFlow canvas warnings
