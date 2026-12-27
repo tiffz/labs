@@ -30,6 +30,24 @@ If either of the first two fails, its import resolves to a message in place. A r
 
 `goldenRhythms.json` pins the rhythm of sample lyrics. Links hold lyrics, not rhythms, so a change there rewrites people's songs.
 
+## Links
+
+A song lives in its link, so a link that opens as another song is lost work. [`wordsLink.ts`](utils/wordsLink.ts) reads one, in every format Words has written; [`useWordsUrlState`](hooks/useWordsUrlState.ts) writes one.
+
+| Param                  | Holds                                                         | Left out when                                                       |
+| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `song`                 | sections and key, as base64url JSON                           | it is the default song                                              |
+| `pat64`                | a copy of the rhythm. Only a link with no song plays it       | it is the default song's own rhythm, or the dictionary has not come |
+| `gs`                   | generation settings, as base64url JSON (three versions)       | default                                                             |
+| `time`, `bpm`          | meter, tempo                                                  | 4/4, 100                                                            |
+| `met`, `af`            | metronome and auto-follow, `0` or `1`                         | on                                                                  |
+| `dvol`, `csnd`, `cvol` | drum volume, chord sound, chord volume                        | 100, `piano`, 58                                                    |
+| `ckey`                 | the key again                                                 | C                                                                   |
+| `l`, `pat`             | the first section's lyrics, a plain rhythm. Read, not written | always                                                              |
+
+- A param that is missing means the default, on Back as on a fresh load. Never "whatever is on screen".
+- Only a person's change makes a history entry. Tidying an older link, or adding a rhythm that has just arrived, rewrites the entry in place. A link that cannot be read is left as it came.
+
 ## Generation settings UX
 
 - Generation controls include inline info tooltips for quick guidance.
@@ -42,7 +60,7 @@ If either of the first two fails, its import resolves to a message in place. A r
 - Playback scrolls whichever of the card, its column or the page holds the overflow (`utils/scrollOwner.ts`). On a phone that is the page, under the sticky controls.
 - Spacebar toggles play/stop (ignored while typing in form fields).
 - BPM editing is lenient while typing; value clamps only on blur/enter.
-- Time signature: **4/4** and **3/4**. Changing meter resets section templates to the first preset for the new meter and remaps incompatible chord styles.
+- Time signature: **4/4**, **3/4** and **6/8**. Changing it by hand resets section templates to the first preset for the new meter and remaps incompatible chord styles. 3/4 has no presets, so it changes neither. A link that holds a song keeps that song's own.
 - **Undo / redo:** ⌘Z / Ctrl+Z (shared `LabsUndoProvider`). Covers section edits, chord progressions (commit on blur), lyric import, chorus linking, and randomize-everything. Chord typing uses live preview without pushing undo until you leave the field. See **Help → Keyboard shortcuts** (⌘?).
 
 ## Chord playback

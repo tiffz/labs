@@ -73,8 +73,15 @@ function flushReplace() {
  * Throttled `history.replaceState`. Coalesces rapid calls so the browser's
  * rate limit (100 per 10s) is never exceeded. The most recent URL is always
  * written within `THROTTLE_MS` of the last call.
+ *
+ * While a push is waiting, the entry to rewrite is the one it is about to make. Two timers would let
+ * the later one put an older URL back.
  */
 export function throttledReplaceState(url: string): void {
+  if (pushTimer !== null) {
+    pendingPush = url;
+    return;
+  }
   pendingReplace = url;
   if (replaceTimer === null) {
     replaceTimer = setTimeout(flushReplace, THROTTLE_MS);

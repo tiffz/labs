@@ -2,12 +2,14 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import {
+  useWordsBackingBeatMeter,
   useWordsKeyboardShortcuts,
   useWordsPlaybackLifecycle,
-  useWordsTimeSignatureTemplateReset,
+  useWordsTimeSignatureChange,
 } from './useWordsPlaybackLifecycle';
 import { DEFAULT_SECTIONS } from '../utils/wordsAppDefaults';
 import type { SongSection } from '../../shared/music/songSections';
+import type { TimeSignature } from '../../shared/rhythm/types';
 
 /** One object for every render: a new one each time would stop playback by itself. */
 const FOUR_FOUR = { numerator: 4, denominator: 4 };
@@ -233,36 +235,46 @@ describe('useWordsPlaybackLifecycle', () => {
   });
 });
 
-describe('useWordsTimeSignatureTemplateReset', () => {
-  it('updates section templates when time signature changes', () => {
-    const applySectionsChange = vi.fn<(transform: (previous: SongSection[]) => SongSection[]) => void>();
-    const setBackingBeatNotation = vi.fn();
-    const templatePresets = [{ notation: 'D-T-__T-D---T---' }, { notation: 'D---D---D---D---' }];
+const SIX_EIGHT = { numerator: 6, denominator: 8 };
 
+describe('useWordsTimeSignatureChange', () => {
+  function pickMeter(next: TimeSignature) {
+    const setTimeSignature = vi.fn();
+    const applySectionsChange =
+      vi.fn<(transform: (previous: SongSection[]) => SongSection[]) => void>();
+    const { result } = renderHook(() =>
+      useWordsTimeSignatureChange({ timeSignature: FOUR_FOUR, setTimeSignature, applySectionsChange })
+    );
+    result.current(next);
+    expect(setTimeSignature).toHaveBeenCalledWith(next);
+    return applySectionsChange.mock.calls[0][0](DEFAULT_SECTIONS);
+  }
+
+  it('gives every section the first template of the new meter', () => {
+    expect(pickMeter(SIX_EIGHT).map((section) => section.templateNotation)).toEqual(
+      DEFAULT_SECTIONS.map(() => 'D-----D-----')
+    );
+  });
+
+  it('leaves the sections alone when the meter is the same', () => {
+    expect(pickMeter({ ...FOUR_FOUR })).toBe(DEFAULT_SECTIONS);
+  });
+});
+
+describe('useWordsBackingBeatMeter', () => {
+  it('takes a pattern that fits when the meter changes, and not before', () => {
+    const setBackingBeatNotation = vi.fn();
     const { rerender } = renderHook(
-      ({ timeSignature }) =>
-        useWordsTimeSignatureTemplateReset({
+      ({ timeSignature, notation }) =>
+        useWordsBackingBeatMeter({
           timeSignature,
-          templatePresets,
-          applySectionsChange,
+          templatePresets: [{ notation }],
           setBackingBeatNotation,
         }),
-      {
-        initialProps: {
-          timeSignature: { numerator: 4, denominator: 4 },
-        },
-      }
+      { initialProps: { timeSignature: FOUR_FOUR, notation: 'D-T-__T-D---T---' } }
     );
-
-    rerender({ timeSignature: { numerator: 6, denominator: 8 } });
-
-    expect(setBackingBeatNotation).toHaveBeenCalledWith('D-T-__T-D---T---');
-    expect(applySectionsChange).toHaveBeenCalledOnce();
-    const transform = applySectionsChange.mock.calls[0]?.[0];
-    expect(typeof transform).toBe('function');
-    if (typeof transform === 'function') {
-      const next = transform(DEFAULT_SECTIONS);
-      expect(next.every((section) => section.templateNotation === 'D-T-__T-D---T---')).toBe(true);
-    }
+    expect(setBackingBeatNotation).not.toHaveBeenCalled();
+    rerender({ timeSignature: SIX_EIGHT, notation: 'D-----D-----' });
+    expect(setBackingBeatNotation.mock.calls).toEqual([['D-----D-----']]);
   });
 });
