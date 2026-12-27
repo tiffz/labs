@@ -5,7 +5,7 @@ import { useCoordinateSystem } from '../../hooks/useCoordinateSystem';
 import { catCoordinateSystem } from '../../services/CatCoordinateSystem';
 import { layerForZ } from '../rendering/zLayer';
 
-const SHADOW = 'rgba(0, 0, 0, 0.16)';
+const SHADOW = 'rgba(122, 68, 38, 0.25)';
 
 /** Rugs lie flat, so everything standing in the room is in front of them. */
 const layerOf = (mount: PlacedFurniture['mount'], z: number) =>
