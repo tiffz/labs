@@ -3029,6 +3029,8 @@ body,
     height: auto;
     min-height: 100vh;
     min-height: 100dvh;
+    /* `hidden` would make this the scroller, and the controls would not stick to the screen. */
+    overflow-x: clip;
     overflow-y: visible;
   }
 
@@ -3087,5 +3089,162 @@ body,
 
   .words-import-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phones. One gutter, and a transport bar with rows by job: play and tools, then tempo and meter,
+   then randomize (docs/RESPONSIVE_DESIGN.md). */
+@media (max-width: 640px) {
+  .words-page {
+    --content-gutter: 12px;
+    --card-inner-pad: 12px;
+  }
+
+  .words-main-grid {
+    padding: 0 8px;
+  }
+
+  .words-sticky-controls,
+  .words-sticky-controls.is-stuck {
+    margin: 0;
+    padding: 8px 12px;
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+
+  .words-playback-row {
+    order: -1;
+    display: grid;
+    grid-template-columns: minmax(64px, 1fr) auto auto auto;
+    grid-template-areas:
+      'play key metronome sound'
+      'bpm bpm meter meter';
+  }
+
+  .words-play-button {
+    grid-area: play;
+  }
+
+  .words-inline-control-key {
+    grid-area: key;
+  }
+
+  .words-playback-row > .labs-metronome-split-control {
+    grid-area: metronome;
+  }
+
+  .words-playback-row > .words-gear-button {
+    grid-area: sound;
+  }
+
+  .words-inline-control-bpm {
+    grid-area: bpm;
+  }
+
+  .words-inline-control-meter {
+    grid-area: meter;
+    justify-content: space-between;
+  }
+
+  .words-regenerate-row {
+    flex-wrap: nowrap;
+  }
+
+  .words-randomize-anchor {
+    flex: 1;
+  }
+
+  /* The settings button sits at the right edge, so its panel hangs from the whole bar. */
+  .words-generation-anchor {
+    position: static;
+  }
+
+  .words-dropdown-generation {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    max-height: min(62dvh, 620px);
+  }
+
+  .words-split-button {
+    width: 100%;
+  }
+
+  .words-split-action {
+    flex: 1;
+  }
+
+  /* Play is the one filled button in the bar. */
+  .words-sticky-controls .words-split-button {
+    border: var(--labs-btn-border);
+    box-shadow: none;
+    background: var(--labs-btn-bg);
+  }
+
+  .words-sticky-controls .words-split-button .words-button {
+    background: transparent;
+    color: var(--labs-btn-fg);
+  }
+
+  /* Eight section tools share one row instead of huddling at its left edge. */
+  .words-section-actions-inline {
+    display: flex;
+    width: 100%;
+  }
+
+  .words-section-actions-inline > *,
+  .words-section-actions-inline > div > .words-button-icon {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .words-section-actions-inline .words-button-icon {
+    padding: 0;
+  }
+
+  .words-section-actions-inline > div {
+    display: flex;
+  }
+
+  /* While it plays, the loop button is a word wide. The other tools give up the room. */
+  .words-section-actions-inline > .words-section-loop-button {
+    flex: 0 0 auto;
+    padding: 0 6px;
+  }
+
+  .words-notation-section {
+    padding-left: 0;
+  }
+
+  .words-score-stats {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    white-space: nowrap;
+  }
+
+  .words-score-zoom {
+    gap: 2px;
+    margin-right: 0;
+  }
+
+  .words-score-actions > .words-button {
+    white-space: nowrap;
+  }
+
+  /* iOS zooms the page when a focused field's text is under 16px. */
+  .words-textarea {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 640px) and (pointer: coarse) {
+  .words-sticky-controls .words-button,
+  .words-section-actions-inline .words-button-icon,
+  .words-inline-control {
+    --words-toolbar-control-height: 40px;
+    height: var(--words-toolbar-control-height);
+    max-height: var(--words-toolbar-control-height);
   }
 }

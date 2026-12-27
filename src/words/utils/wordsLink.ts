@@ -12,6 +12,7 @@ import { normalizeSectionsSnapshot } from './sectionSnapshot';
 import { decodeBase64UrlUtf8 } from './urlStateCodec';
 import {
   APP_DEFAULT_GENERATION_SETTINGS,
+  DEFAULT_CHORD_SOUND_TYPE,
   DEFAULT_SECTIONS,
   DEFAULT_SONG_KEY,
   DEFAULT_TIME_SIGNATURE,
@@ -55,7 +56,7 @@ export const WORDS_LINK_DEFAULTS: Readonly<WordsLinkState> = {
   autoFollowPlayback: true,
   generationSettings: APP_DEFAULT_GENERATION_SETTINGS,
   drumsVolume: 100,
-  chordSoundType: 'piano',
+  chordSoundType: DEFAULT_CHORD_SOUND_TYPE,
   chordVolume: 58,
 };
 

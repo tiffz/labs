@@ -41,6 +41,9 @@ export function getSalamanderSampleEntries(): SampleEntry[] {
 
 let sharedSamples: LoadedSample[] = [];
 let loadPromise: Promise<LoadedSample[]> | null = null;
+/** Playback asks every measure, so a phone that is offline must not start 30 requests each time. */
+const RETRY_AFTER_MS = 15_000;
+let failedAt: number | null = null;
 let loadState: SampledPianoLoadState = { ...IDLE_SAMPLED_PIANO_LOAD_STATE };
 const listeners = new Set<(state: SampledPianoLoadState) => void>();
 
@@ -80,6 +83,11 @@ export async function ensureSalamanderPianoSamples(
     return sharedSamples;
   }
 
+  if (failedAt !== null && Date.now() - failedAt >= RETRY_AFTER_MS) {
+    failedAt = null;
+    loadPromise = null;
+  }
+
   if (!loadPromise) {
     emit({ loading: true, loaded: 0, total: 0, ready: false });
     loadPromise = loadSamples(audioContext, getSalamanderSampleEntries(), (loaded, total) => {
@@ -94,6 +102,7 @@ export async function ensureSalamanderPianoSamples(
       .then((samples) => {
         sharedSamples = samples;
         const ready = samples.length > 0;
+        if (!ready) failedAt = Date.now();
         emit({
           loading: false,
           loaded: ready ? samples.length : 0,
@@ -105,7 +114,7 @@ export async function ensureSalamanderPianoSamples(
       .catch((error) => {
         console.error('Failed to load Salamander piano samples:', error);
         emit({ loading: false, loaded: 0, total: 0, ready: false });
-        loadPromise = null;
+        failedAt = Date.now();
         return [];
       });
   }
@@ -117,6 +126,7 @@ export async function ensureSalamanderPianoSamples(
 export function resetSalamanderPianoSamplePoolForTests(): void {
   sharedSamples = [];
   loadPromise = null;
+  failedAt = null;
   loadState = { ...IDLE_SAMPLED_PIANO_LOAD_STATE };
   listeners.clear();
 }
