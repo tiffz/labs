@@ -33,6 +33,9 @@ three fresh-context reviewers (code / product / guidance) plus the automated
 gates run before merge to `main`, so a regression in any attribute has to get
 past both a machine and an independent opinion.
 
+**The loop runs itself at night.** The [nightly quality agent](NIGHTLY_QUALITY.md) takes the worst
+measured problem, fixes it, and merges only when the numbers improve and nothing else got worse.
+
 ## The quality-attribute matrix
 
 Every attribute needs four things, or it drifts: a **measure** (how we know), a

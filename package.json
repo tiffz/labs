@@ -112,6 +112,8 @@
     "report:test-duration": "node scripts/test-duration-report.mjs",
     "report:bundle-size": "node scripts/bundle-size-report.mjs",
     "check:page-load": "node scripts/page-load-report.mjs",
+    "check:nightly-limits": "node scripts/nightly/limits.mjs",
+    "nightly": "node scripts/nightly.mjs",
     "diff:class": "node scripts/diff-change-class.mjs --json",
     "verify:layout": "node scripts/run-scoped-layout-heuristics.mjs",
     "audit-pipeline": "node scripts/audit-pipeline.js",
