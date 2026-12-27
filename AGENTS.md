@@ -102,6 +102,7 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Finding critical architecture bugs / bug clusters** → `.agents/skills/labs-architecture-audit/references/fragility-signals.md` **(B)** — fragility signals; escalate a bug cluster to a systemic review · skill `labs-architecture-audit`
 - **Split work into multiple PRs** → [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md) § Splitting · skill `labs-split-to-prs`
 - **Quality system / positive feedback loop** → [`docs/QUALITY_SYSTEM.md`](docs/QUALITY_SYSTEM.md) **(B)** — attribute × ratchet matrix; how learnings compound
+- **Agents that run unattended (add, change, judge, stop)** → [`docs/AGENT_LOOPS.md`](docs/AGENT_LOOPS.md), `npm run loops` **(B)** · skill `labs-weekly-scout`
 - **Session retrospective / codify learnings** → [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md), [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(B)** · skill `labs-session-retrospective`
 - **Content-heavy / curriculum / generator apps** → [`docs/CONTENT_ACCURACY.md`](docs/CONTENT_ACCURACY.md) **(B)**; `.agents/rules/content-integrity.md`
 - **Agent invariants index** → [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(C)**

@@ -206,6 +206,67 @@ jobs:
           echo "::error title=CI runner minutes::Over the weekly budget (exit 1) or not measured (exit 2). Exit was ${{ steps.minutes.outputs.code }}."
           exit 1
 
+  # Agents that run unattended report their own success, so something without an agent in it checks
+  # what they left on GitHub (docs/AGENT_LOOPS.md).
+  agent-loops:
+    name: Are the agent loops working
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts
+            docs
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+
+      # Exit 1 = a loop is broken or must stop; exit 2 = could not read GitHub. Only 1 files the
+      # issue, only 0 closes it.
+      - name: Judge each loop by what it left
+        id: loops
+        run: |
+          set +e
+          node scripts/agent-loops.mjs check > agent-loops.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat agent-loops.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: File or update the issue
+        if: steps.loops.outputs.code == '1'
+        run: |
+          gh label create loop-health --force \
+            --color D93F0B \
+            --description "An unattended agent is broken or must stop"
+          printf '\nWhat each state means and what to do: docs/AGENT_LOOPS.md. This issue closes itself.\n' >> agent-loops.md
+          existing=$(gh issue list --label loop-health --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing" ]; then
+            gh issue create --title "An agent loop needs attention" --label loop-health --body-file agent-loops.md
+          else
+            gh issue comment "$existing" --body-file agent-loops.md
+          fi
+
+      - name: Close the issue when every loop is fine
+        if: steps.loops.outputs.code == '0'
+        run: |
+          for n in $(gh issue list --label loop-health --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Every loop that is on has left a mark, and none has to stop."
+          done
+
+      - name: Fail the job so the result is visible
+        if: steps.loops.outputs.code != '0'
+        run: |
+          echo "::error title=Agent loops::A loop needs attention (exit 1) or was not judged (exit 2). Exit was ${{ steps.loops.outputs.code }}."
+          exit 1
+
   nightly-smoke:
     name: Nightly smoke (cold browser)
     timeout-minutes: 40
