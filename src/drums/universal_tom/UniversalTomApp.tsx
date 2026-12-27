@@ -98,7 +98,7 @@ const UniversalTomApp: React.FC = () => {
                             {parsedNotation ? (
                                 <p className="wrap-break-word leading-relaxed">{parsedNotation}</p>
                             ) : (
-                                <span className="opacity-30 italic">Converted Darbuka notation will appear here…</span>
+                                <span className="opacity-80 italic">Converted Darbuka notation will appear here…</span>
                             )}
                         </div>
                     </div>
@@ -111,7 +111,7 @@ const UniversalTomApp: React.FC = () => {
                             Notation Preview
                         </label>
                         {timeSignature && (
-                            <span className="text-xs text-purple-400/70 font-mono">
+                            <span className="text-xs text-purple-400/80 font-mono">
                                 {timeSignature.numerator}/{timeSignature.denominator} Time
                             </span>
                         )}
@@ -135,7 +135,7 @@ const UniversalTomApp: React.FC = () => {
                             ) : (
                                 <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-4">
                                     <span className="material-symbols-outlined text-5xl opacity-20">music_note</span>
-                                    <p className="text-sm font-medium opacity-60">
+                                    <p className="text-sm font-medium text-gray-500">
                                         Notation preview will appear here
                                     </p>
                                 </div>
