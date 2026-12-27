@@ -59,6 +59,7 @@
     "typecheck:full": "node scripts/with-gate-lock.mjs tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:fast": "FAST_TESTS=true node scripts/with-gate-lock.mjs vitest run",
+    "test:fast:once": "FAST_TESTS=true node scripts/once-per-tree.mjs npm run test:fast --",
     "test:full": "INCLUDE_BEAT_BENCHMARK=true vitest run",
     "test:coverage": "vitest run --coverage --testTimeout=30000",
     "test:e2e": "playwright test",

@@ -130,7 +130,7 @@ if (beatOnly && files.length > 0) {
 if (shared || apps.size === 0 || apps.size > 3) {
   console.log('test:changed-apps: running test:fast (shared or broad diff)');
   const extra = vitestExtraArgs ? ` -- ${vitestExtraArgs}` : '';
-  execSync(`node scripts/once-per-tree.mjs npm run test:fast${extra}`, {
+  execSync(`npm run test:fast:once${extra}`, {
     stdio: 'inherit',
   });
   process.exit(0);

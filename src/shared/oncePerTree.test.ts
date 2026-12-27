@@ -4,7 +4,7 @@
  * throwaway repository.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -90,5 +90,33 @@ describe('running a gate once per version of the code', () => {
     write('b.txt', 'not staged');
     gate();
     expect(git('status', '--porcelain')).toBe('A  a.txt\n?? b.txt\n');
+  });
+
+  it('spares the push the suite that its commit just passed', () => {
+    // The real two steps, with a stand-in for the suite. They once set FAST_TESTS differently, so
+    // the push never recognised the commit's pass and ran everything again.
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    const once = scripts['test:fast:once'].replace('scripts/once-per-tree.mjs', JSON.stringify(SCRIPT));
+    expect(once).toContain(SCRIPT);
+    write('suite.js', `require('fs').appendFileSync(${JSON.stringify(tally)}, 'x')`);
+    write('package.json', JSON.stringify({ scripts: { 'test:fast': 'node suite.js', 'test:fast:once': once } }));
+    const step = (name: string) => {
+      const { status, stderr } = spawnSync('node', [resolve('scripts', name)], { cwd: repo, env, encoding: 'utf8' });
+      expect(status, stderr).toBe(0);
+    };
+    const commit = () => git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x');
+    git('add', '.');
+    commit();
+    mkdirSync(join(repo, 'src/shared'), { recursive: true });
+    write('src/shared/a.ts', '1');
+    git('add', '.');
+    step('run-staged-tests.mjs');
+    expect(runs()).toBe(1);
+    commit();
+    step('run-changed-app-tests.mjs');
+    expect(runs()).toBe(1);
+    write('src/shared/a.ts', '2');
+    step('run-changed-app-tests.mjs');
+    expect(runs()).toBe(2);
   });
 });
