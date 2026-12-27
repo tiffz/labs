@@ -331,6 +331,13 @@ body,
   right: 10px;
 }
 
+.words-credits-link {
+  justify-self: start;
+  padding: 4px 0;
+  font-size: 0.75rem;
+  color: #155e63;
+}
+
 .words-dropdown-sound .shared-playback-volume-row {
   padding: 2px 0;
 }
