@@ -172,6 +172,7 @@ export class TransposeStretchFollower {
       elementRate: clock.playbackRate,
       seeking: clock.seeking,
       hidden: typeof document !== 'undefined' && document.hidden,
+      sounding: [...this.tracks.values()].some((track) => track.applied),
     });
     for (const track of this.tracks.values()) {
       if (!track.node) continue;
