@@ -29,16 +29,26 @@ vi.mock('../utils/universalTomParser', () => ({
     })
 }));
 
+/**
+ * Lets the page finish warming the notation code before the test types. When one module imports the
+ * same file twice at once, Vitest hands the second caller the real file instead of the mock, and
+ * `lazy` then keeps it for every later test.
+ */
+async function renderWarm(): Promise<void> {
+    render(<UniversalTomApp />);
+    await vi.dynamicImportSettled();
+}
+
 describe('UniversalTomApp', () => {
-    it('renders the header and input area', () => {
-        render(<UniversalTomApp />);
+    it('renders the header and input area', async () => {
+        await renderWarm();
         expect(screen.getByText('Universal Tom Importer')).toBeInTheDocument();
         expect(screen.getByText('Source Text')).toBeInTheDocument();
         expect(screen.getByPlaceholderText(/Paste Universal Tom/i)).toBeInTheDocument();
     });
 
-    it('updates converted notation and preview when input changes', () => {
-        render(<UniversalTomApp />);
+    it('updates converted notation and preview when input changes', async () => {
+        await renderWarm();
         const textarea = screen.getByPlaceholderText(/Paste Universal Tom/i);
 
         // Input 'a' -> Mock returns 'D---'
@@ -51,28 +61,28 @@ describe('UniversalTomApp', () => {
         expect(screen.getByText('D---')).toBeInTheDocument();
     });
 
-    it('updates time signature from parser', () => {
-        render(<UniversalTomApp />);
+    it('updates time signature from parser', async () => {
+        await renderWarm();
         const textarea = screen.getByPlaceholderText(/Paste Universal Tom/i);
 
         // Update input to '3J a' to match new expectation
         fireEvent.change(textarea, { target: { value: '3J a' } });
 
-        expect(screen.getByTestId('vf-timesig-num')).toHaveTextContent('3');
+        expect(await screen.findByTestId('vf-timesig-num')).toHaveTextContent('3');
         expect(screen.getByTestId('vf-timesig-den')).toHaveTextContent('4');
     });
 
-    it('renders in compact mode by default', () => {
-        render(<UniversalTomApp />);
+    it('renders in compact mode by default', async () => {
+        await renderWarm();
         const textarea = screen.getByPlaceholderText(/Paste Universal Tom/i);
         // Needs input to render the renderer
         fireEvent.change(textarea, { target: { value: 'a' } });
 
-        expect(screen.getByTestId('vf-compact')).toHaveTextContent('true');
+        expect(await screen.findByTestId('vf-compact')).toHaveTextContent('true');
     });
 
-    it('enables "Open in Trainer" button when valid input exists', () => {
-        render(<UniversalTomApp />);
+    it('enables "Open in Trainer" button when valid input exists', async () => {
+        await renderWarm();
         const button = screen.getByText(/Open in Trainer/i).closest('button');
         expect(button).toBeDisabled();
 
@@ -82,9 +92,9 @@ describe('UniversalTomApp', () => {
         expect(button).toBeEnabled();
     });
 
-    it('opens new tab with correct URL when button clicked', () => {
+    it('opens new tab with correct URL when button clicked', async () => {
         const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
-        render(<UniversalTomApp />);
+        await renderWarm();
 
         const textarea = screen.getByPlaceholderText(/Paste Universal Tom/i);
         fireEvent.change(textarea, { target: { value: '2J a' } });

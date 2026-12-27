@@ -581,7 +581,7 @@ jobs:
     - name: Production build mode gate (no React dev bundle in dist/)
       run: node scripts/check-prod-build-mode.mjs
 
-    - name: Bundle size gate (two-tier vs docs/bundle-size-baseline.json)
+    - name: Bundle size gate (vs docs/bundle-size-baseline.json)
       run: node scripts/bundle-size-report.mjs --skip-build --check
 
     - name: Install Chromium for the page load gate
