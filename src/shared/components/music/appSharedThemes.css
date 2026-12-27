@@ -721,7 +721,7 @@
   }
 
   .ui-chords-style-dropdown.shared-chord-style-dropdown {
-    --primary: #6366f1;
+    --primary: #6063f1;
     --primary-dark: #4f46e5;
     --primary-light: #818cf8;
     --bg-card: #ffffff;
@@ -758,7 +758,7 @@
 
   .option-chip-dropdown.shared-chord-progression-dropdown,
   .ui-chords-prog-dropdown.shared-chord-progression-dropdown {
-    --primary: #6366f1;
+    --primary: #6063f1;
     --primary-dark: #4f46e5;
     --primary-light: #818cf8;
     --bg-card: #ffffff;

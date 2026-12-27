@@ -78,7 +78,7 @@
     );
     --labs-popover-radius: var(--zinebox-radius, 6px);
     --labs-popover-backdrop: none;
-    --labs-control-focus-ring-inset-color: var(--zinebox-accent, #ff1493);
+    --labs-control-focus-ring-inset-color: var(--zinebox-accent, #e3007b);
   }
 
   .sight-app {
@@ -113,7 +113,7 @@
     --labs-popover-border: 1px solid var(--border-color, #334155);
     --labs-popover-bg: var(--bg-card, #1e293b);
     --labs-popover-radius: 8px;
-    --labs-control-focus-ring-inset-color: var(--primary, #6366f1);
+    --labs-control-focus-ring-inset-color: var(--primary, #6063f1);
   }
 
   /* Cats, Corp, Story, Zines — standard profile via appSharedThemes :root defaults */

@@ -70,6 +70,8 @@ Worse means an undo. The limits accept only an exact undo of a merge the log lis
   limits refuse a reference screenshot on a `nightly/` branch), import the picture from that run's
   `visual-regression-artifacts` (skill
   [`labs-visual-regression`](../.agents/skills/labs-visual-regression/SKILL.md)), and merge that.
+  A `needs-person` entry holds its page for good, so once a person has answered, edit that comment
+  and change its outcome to `answered`. The agent may not do this itself.
 - **Bugs in use.** It loads pages; it does not play a song. The browser tests cover that before a
   merge, and [`live-site.yml`](../.github/workflows/live-site.yml) and the crash reports after.
 - **Muscle Memory's speed.** It streams 3D models, so the page load gate leaves it out too.

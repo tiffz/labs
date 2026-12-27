@@ -11,7 +11,7 @@
   );
   --lyrefly-gallery-spotlight: none;
   --lyrefly-muted: #737373;
-  --lyrefly-accent: #ff44a1;
+  --lyrefly-accent: #e40071;
   --lyrefly-accent-soft: #00d4aa;
   --lyrefly-accent-cool: #dc2626;
   --lyrefly-border: color-mix(in srgb, var(--lyrefly-ink) 10%, transparent);
@@ -322,7 +322,7 @@
   border: 0;
   border-radius: calc(var(--lyrefly-radius) * 0.75);
   background: var(--lyrefly-accent);
-  color: color-mix(in srgb, var(--lyrefly-paper) 92%, black);
+  color: var(--lyrefly-paper);
   font-family: var(--lyrefly-body-font);
   font-size: 0.875rem;
   font-weight: 600;
@@ -330,7 +330,7 @@
 }
 
 .lyrefly-studio__cta:hover {
-  filter: brightness(1.06);
+  filter: brightness(0.92);
 }
 
 .lyrefly-studio__cta:focus-visible {
@@ -3665,6 +3665,10 @@
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
+}
+
+.lyrefly-profile-studio__tabs .MuiTab-root.Mui-selected {
+  color: color-mix(in srgb, var(--lyrefly-accent) 88%, var(--lyrefly-ink));
 }
 
 .lyrefly-profile-studio__panel {
