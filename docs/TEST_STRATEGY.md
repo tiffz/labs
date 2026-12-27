@@ -20,6 +20,8 @@ How we keep test coverage high without runtimes growing exponentially.
 3. **No new full-suite tests** without PR justification ("what cheaper test was rejected and why").
 4. **Shared helpers over duplicate specs** — `horizontalScrollHeuristicCore`, `layoutHeuristicsCore`, `interactionLatency`.
 5. **Quarantine flakes** for 7 days at most, by the rules in [`FLAKY_TESTS.md`](FLAKY_TESTS.md) § Quarantine policy.
+6. **Unit tests never use the internet.** [`blockOutsideNetwork.ts`](../src/shared/test/blockOutsideNetwork.ts)
+   blocks other machines and fails the test that tried. Stub the request, or read a file from the repo.
 
 ## Low-ROI test removal (be aggressive)
 

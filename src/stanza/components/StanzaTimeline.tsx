@@ -457,10 +457,12 @@ export default function StanzaTimeline({
     segmentId: string;
     /** Horizontal center for the card (px). */
     anchorCenterX: number;
-    segmentTop: number;
+    toolbarTop: number;
+    trackBottom: number;
   } | null>(null);
   const [draftSectionLabel, setDraftSectionLabel] = useState('');
   const hoverCloseTimer = useRef<number | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
   const sectionHoverCardRootRef = useRef<HTMLDivElement | null>(null);
   const sectionButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const commitSectionRenameRef = useRef<() => void>(() => {});
@@ -528,7 +530,8 @@ export default function StanzaTimeline({
     setHoverCard({
       segmentId,
       anchorCenterX: r.left + r.width / 2,
-      segmentTop: r.top,
+      toolbarTop: toolbarRef.current?.getBoundingClientRect().top ?? r.top,
+      trackBottom: r.bottom,
     });
   }, []);
 
@@ -772,7 +775,7 @@ export default function StanzaTimeline({
   return (
     <Box className="stanza-playback-stack">
       <Box className="stanza-playback-strip">
-        <Box className="stanza-playback-toolbar">
+        <Box ref={toolbarRef} className="stanza-playback-toolbar">
           <Box className="stanza-playback-transport">
             <Box className="stanza-playback-chip stanza-playback-chip--transport" role="group" aria-label="Transport">
               <AppTooltip
@@ -1219,7 +1222,11 @@ export default function StanzaTimeline({
       {hoverSegment != null && hoverCard != null ? (
         <StanzaSectionHoverCard
           segment={hoverSegment}
-          position={{ x: hoverCard.anchorCenterX, segmentTop: hoverCard.segmentTop }}
+          position={{
+            x: hoverCard.anchorCenterX,
+            toolbarTop: hoverCard.toolbarTop,
+            trackBottom: hoverCard.trackBottom,
+          }}
           draftLabel={draftSectionLabel}
           onDraftLabelChange={setDraftSectionLabel}
           onRenameCommit={commitSectionRename}

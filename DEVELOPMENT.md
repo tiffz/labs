@@ -392,7 +392,7 @@ Related: **process retrospective** → skill `labs-session-retrospective`. **Bug
 
 ### Decision
 
-Emit a deterministic vendor chunk for React + MUI + Emotion, plus a shared `vexflow` chunk for notation apps. Import `vexflow/core`, not `vexflow`, which carries six fonts in its JavaScript (787 KB gzipped against 187 KB), and load the code that draws with it on demand, so a page paints before its score. `vexFlowMusicFontGateGuardrails.test.ts` checks the import and the bundle size gate checks the loading. **Do not** put `three` / `@react-three` in a global shared chunk — that previously co-located React core into `three-*.js`, so every micro-app modulepreloaded ~1 MB of Three.js on first paint.
+Emit two shared chunks, plus a `vexflow` chunk for notation apps. `vendor` holds React, Emotion and what the MUI theme needs. `vendor-ui` holds the MUI components. Import `vexflow/core`, not `vexflow`, which carries six fonts in its JavaScript (787 KB gzipped against 187 KB), and load the code that draws with it on demand, so a page paints before its score. `vexFlowMusicFontGateGuardrails.test.ts` checks the import and the bundle size gate checks the loading. **Do not** put `three` / `@react-three` in a global shared chunk — that previously co-located React core into `three-*.js`, so every micro-app modulepreloaded ~1 MB of Three.js on first paint.
 
 ### Implementation
 
@@ -406,10 +406,12 @@ manualChunks: (id) => {
     /node_modules[/\\](?:react|react-dom|scheduler|use-sync-external-store)(?:[/\\]|$)/.test(
       id
     ) ||
-    (id.includes('@mui/') && !/@mui[/\\]x-/.test(id)) || // date pickers: Encore only
-    id.includes('@emotion/')
+    id.includes('@emotion/') ||
+    MUI_THEME.test(id) // theme, utils, SvgIcon: they import no component
   )
     return 'vendor';
+  if (/@mui[/\\]material[/\\]/.test(id)) return 'vendor-ui';
+  // The date pickers get neither: only Encore uses them.
   if (id.includes('vexflow')) return 'vexflow';
   // three stays app-local (muscle/forms lazy or entry graph)
   return undefined;
@@ -418,7 +420,9 @@ manualChunks: (id) => {
 
 Combined with path imports from `@mui/material/<Component>` (not barrel imports from `@mui/material`), each app only ships the MUI/vexflow code it actually references. Three.js loads only for apps that import it.
 
-Every app loads all of `vendor` before it paints, including the MUI components only one app uses. So a large package that one app needs stays out: the date pickers were a quarter of the chunk.
+Every app loads all of `vendor` before it paints, and an app that uses one MUI component loads all of `vendor-ui`. So a large package that one app needs stays out of both: the date pickers were a quarter of the old single chunk.
+
+Two chunks, not one and not many. On a slow phone over HTTP/2 (December 2026), two put Corp and Pitch on screen in 1.3 s instead of 1.75 and slowed nothing. One chunk per component made Stanza 0.15 s slower. An older split broke every page in production, because each half needed the other. The bundler now puts what a chunk needs into that chunk, so a component named in `MUI_THEME` by mistake makes `vendor` bigger, not broken. Leave `includeDependenciesRecursively` at its default.
 
 ### Related rules
 

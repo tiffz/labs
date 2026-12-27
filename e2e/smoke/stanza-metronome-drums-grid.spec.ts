@@ -415,8 +415,28 @@ async function openSection(
       )
     )
     .toBeCloseTo(startSec, 3);
-  // Clear the section's hover card: it covers the loop-mode buttons.
-  await page.mouse.move(0, 0);
+}
+
+/** The Chorus, as seeded, and the click on it that moves a playing song there. */
+const CHORUS_START_SEC = 4;
+async function jumpAhead(page: Page): Promise<void> {
+  await page.locator('button[aria-label^="Section Chorus"]').first().click();
+  // The song must jump: playing on would reach the Chorus too, on the same beat grid.
+  await page.waitForFunction(
+    (target) =>
+      window.__stanzaClock!.some(([at, song], i, all) => {
+        if (i === 0) return false;
+        const [beforeAt, beforeSong] = all[i - 1];
+        return song >= target && song - beforeSong - (at - beforeAt) > 1;
+      }),
+    CHORUS_START_SEC,
+    { timeout: 20_000 }
+  );
+  await page.waitForFunction(
+    (until) => (window.__stanzaClock!.at(-1)?.[1] ?? 0) > until,
+    CHORUS_START_SEC + 1.1,
+    { timeout: 20_000 }
+  );
 }
 
 test.describe('Stanza metronome and drums at section boundaries', () => {
@@ -585,7 +605,6 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
     await expect
       .poll(() => page.evaluate(() => window.__fakeYouTubeMedia!.currentTime))
       .toBeCloseTo(VERSE_START_SEC, 3);
-    await page.mouse.move(0, 0);
     await page.evaluate(() => {
       window.__stanzaHits = [];
       window.__stanzaClock = [];
@@ -628,6 +647,23 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
     expectDownbeatAt(await collect(page), 0, 'start in the video');
   });
 
+  test('Play inside the video at a chosen section sounds only its beat 1', async ({
+    page,
+  }) => {
+    await openYoutubeSong(page);
+    await page.locator('button[aria-label^="Section Verse"]').first().click();
+    await page.evaluate(() => window.__fakeYouTubePressInVideo!());
+    await songPast(page, VERSE_START_SEC + 1.1);
+    const { hits, clock } = await collect(page);
+    expectDownbeatAt(
+      { hits, clock: clock.filter(([, t]) => t >= VERSE_START_SEC) },
+      VERSE_START_SEC,
+      'section start in the video'
+    );
+    // The player says 0:00 for a moment first. The beat there must stay silent.
+    expect(hits.filter((h) => h.songTime < VERSE_START_SEC - 0.05)).toEqual([]);
+  });
+
   test('a looped section sounds beat 1 on every pass', async ({ page }) => {
     await openVersePaused(page);
     await page.getByRole('button', { name: 'Loop selection span' }).click();
@@ -649,6 +685,49 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
     played.forEach((pass, i) =>
       expectDownbeatAt({ hits, clock: pass }, VERSE_START_SEC, `pass ${i + 1}`)
     );
+  });
+
+  test('jumping ahead while it plays holds the beat for the music', async ({
+    page,
+  }) => {
+    await openYoutubeSong(page);
+    await playButton(page).click();
+    await songPast(page, 0.7);
+    await jumpAhead(page);
+    const { hits, clock } = await collect(page);
+    expectDownbeatAt(
+      {
+        hits: hits.filter((h) => h.songTime > CHORUS_START_SEC - 0.1),
+        clock: clock.filter(([, t]) => t >= CHORUS_START_SEC),
+      },
+      CHORUS_START_SEC,
+      'jump ahead'
+    );
+  });
+
+  test('a stall right after a beat does not sound that beat again', async ({
+    page,
+  }) => {
+    await openYoutubeSong(page);
+    await page.evaluate(() => {
+      const watch = () => {
+        const t = window.__fakeYouTubeMedia!.currentTime;
+        if (t >= 1.01 && t < 1.4) window.__fakeYouTubeStall!();
+        else requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    await playButton(page).click();
+    await songPast(page, 2.3);
+    expect(await page.evaluate(() => window.__fakeYouTubeStalled)).toBe(true);
+    const { hits } = await collect(page);
+    for (const sample of SAMPLES) {
+      const beats = hits
+        .filter((h) => h.sample === sample)
+        .map((h) => Math.round(h.songTime / BEAT_SEC))
+        .filter((beat) => beat >= 1 && beat <= 4);
+      expect(beats, sample).toEqual([1, 2, 3, 4]);
+    }
   });
 
   test('pausing while the video loads sounds nothing', async ({ page }) => {

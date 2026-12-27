@@ -43,7 +43,7 @@ const LoadingFallback: React.FC<{ height?: string }> = ({ height = '200px' }) =>
     className="flex items-center justify-center bg-stone-50 rounded-lg animate-pulse"
     style={{ minHeight: height }}
   >
-    <p className="text-stone-400">Loading…</p>
+    <p className="text-stone-600">Loading…</p>
   </div>
 );
 import { parseAndSortFiles, validateImageDimensions, loadImage } from './utils';
@@ -1376,7 +1376,7 @@ const App: React.FC = () => {
       aria-label="Upload zine images"
     >
       <div className={minimal ? 'text-2xl mb-1' : 'text-4xl mb-2'}>{isDraggingFiles ? '📥' : '🖼️'}</div>
-      <p className={`font-heading font-bold text-teal-600 ${minimal ? 'text-base' : 'text-lg'}`}>
+      <p className={`font-heading font-bold text-teal-700 ${minimal ? 'text-base' : 'text-lg'}`}>
         {isDraggingFiles ? 'Drop images here!' : 'Click or drag images to upload'}
       </p>
       {!minimal && (
@@ -1738,7 +1738,7 @@ const App: React.FC = () => {
                     ) : (
                       <div className="text-center py-16 bg-stone-50 rounded-xl border border-dashed border-stone-300">
                         <div className="text-5xl mb-3">📚</div>
-                        <p className="font-heading text-xl font-bold text-teal-600">No images yet!</p>
+                        <p className="font-heading text-xl font-bold text-teal-700">No images yet!</p>
                         <p className="text-stone-500 mt-1">Upload page images to create your booklet</p>
                       </div>
                     )}
@@ -1766,7 +1766,7 @@ const App: React.FC = () => {
                     ) : (
                       <div className="text-center py-16 bg-stone-50 rounded-xl border border-dashed border-stone-300">
                         <div className="text-4xl mb-2">📖</div>
-                        <p className="font-heading text-teal-600">Upload images to preview!</p>
+                        <p className="font-heading text-teal-700">Upload images to preview!</p>
                       </div>
                     )}
                   </div>
@@ -1779,7 +1779,7 @@ const App: React.FC = () => {
         </main>
 
         {/* Footer */}
-        <footer className="text-center mt-8 py-3 text-stone-400 text-sm">
+        <footer className="text-center mt-8 py-3 text-stone-600 text-sm">
           Zine Studio
         </footer>
       </div>

@@ -202,7 +202,7 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
             {mode === 'booklet' ? (
               <span className="flex items-center gap-2">
                 Mixam Presets
-                <span className="text-[10px] font-normal text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded-sm">
+                <span className="text-[10px] font-normal text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded-sm">
                   0.125&quot; bleed
                 </span>
               </span>
@@ -223,7 +223,7 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
               >
                 <span className="font-medium">{preset.name}</span>
                 <span className={`ml-1 ${
-                  matchingPreset?.name === preset.name ? 'text-teal-100' : 'text-amber-600'
+                  matchingPreset?.name === preset.name ? 'text-teal-100' : 'text-amber-700'
                 }`}>
                   {formatDimensions(preset)}
                 </span>
@@ -304,7 +304,7 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
           ))}
         </div>
         
-        <p className="text-xs text-amber-600">
+        <p className="text-xs text-amber-700">
           {mode === 'minizine' 
             ? `Output pixels = paper × DPI (max ${maxDpi} for this size). Raise DPI to keep high-res page art sharp. Each page is 1/8 of the sheet.`
             : `300 is fine for home print; 600+ for large source art (max ${maxDpi} for this page size).`}
@@ -374,7 +374,7 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
                   step={bleedConfig.unit === 'mm' ? '0.5' : '0.0625'}
                   min="0"
                 />
-                <span className="text-xs text-amber-600">{bleedConfig.unit} from trim</span>
+                <span className="text-xs text-amber-700">{bleedConfig.unit} from trim</span>
               </div>
             </div>
             
@@ -384,7 +384,7 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
                 href="https://mixam.com/support/bleed" 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="text-teal-600 hover:text-teal-700"
+                className="text-teal-700 hover:text-teal-800"
               >
                 Learn more about bleeds & safe zones →
               </a>

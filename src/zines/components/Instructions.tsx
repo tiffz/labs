@@ -34,7 +34,7 @@ const Instructions: React.FC<InstructionsProps> = memo(({ mode }) => {
               <li>Unfold, cut along center horizontal crease</li>
               <li>Refold into booklet</li>
             </ol>
-            <p className="mt-3 text-xs text-amber-600">
+            <p className="mt-3 text-xs text-amber-700">
               Search &quot;8 page zine fold&quot; on YouTube for tutorials
             </p>
           </div>
@@ -60,13 +60,13 @@ const Instructions: React.FC<InstructionsProps> = memo(({ mode }) => {
         <div className="px-4 pb-4 border-t border-amber-100">
           <div className="mt-3 space-y-2 text-sm text-amber-800">
             <p><strong>File naming for auto-ordering:</strong></p>
-            <ul className="list-disc list-inside ml-2 text-xs space-y-0.5 text-amber-600">
+            <ul className="list-disc list-inside ml-2 text-xs space-y-0.5 text-amber-700">
               <li>&quot;page1.png&quot;, &quot;1.png&quot; for numbered pages</li>
               <li>&quot;front&quot;, &quot;back&quot; for covers</li>
               <li>&quot;page14-15.jpg&quot; for double-page spreads</li>
             </ul>
           </div>
-          <p className="mt-3 text-xs text-amber-600">
+          <p className="mt-3 text-xs text-amber-700">
             PDF exports are formatted as facing pages for professional printing
           </p>
         </div>

@@ -34581,6 +34581,32 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-test-blockoutsidenetwork-ts-outsidehostof",
+    "name": "outsideHostOf",
+    "path": "src/shared/test/blockOutsideNetwork.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The outside host a `Socket.connect` call is for, or null when it stays on this machine.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-test-blockoutsidenetwork-ts-takereachedhosts",
+    "name": "takeReachedHosts",
+    "path": "src/shared/test/blockOutsideNetwork.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The outside hosts tried since the last call, or since this test began.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-test-contrastauditcore-ts-contrast-audit-defaults",
     "name": "CONTRAST_AUDIT_DEFAULTS",
     "path": "src/shared/test/contrastAuditCore.ts",
