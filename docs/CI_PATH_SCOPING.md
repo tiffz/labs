@@ -178,6 +178,13 @@ fires more than once an hour.
 they pass the budget, then closes it when they do not. The busiest 7 days in the sample used 3,709
 minutes before these rules and would use about 3,200 after. Raise the number only for work you chose to add.
 
+### One launch per scoped run
+
+`run-scoped-e2e.mjs` asks Playwright for its test list, picks the changed apps' tests, and runs them in
+one launch with one worker. It used to launch Playwright, a dev server and a browser for every spec
+(about 35 times for Encore). A spec or grep that matches no test fails the run before any browser opens.
+Every spec now runs even after one fails, so a single run shows every failure.
+
 ## Adding an app to scoped e2e map
 
 Edit [`scripts/run-scoped-e2e.mjs`](../scripts/run-scoped-e2e.mjs) `APP_SMOKE_SPECS`:
