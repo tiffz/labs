@@ -14,4 +14,5 @@ export const STANZA_TIMELINE_BAR_HELP =
   'The light pink fill is your selection span: pad and nudge it without touching markers. ' +
   'Loop icons play once, loop the whole song, or loop the selection.';
 
-export const STANZA_TIMELINE_HOVER_CLOSE_MS = 220;
+/** Long enough to cross the toolbar from a section to its card. */
+export const STANZA_TIMELINE_HOVER_CLOSE_MS = 500;

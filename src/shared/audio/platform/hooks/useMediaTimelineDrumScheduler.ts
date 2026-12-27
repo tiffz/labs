@@ -26,6 +26,8 @@ export type MediaTimelineDrumSchedulerOptions = {
    * seconds of audio clock. Omitted means 1.
    */
   getPlaybackRate?: () => number;
+  /** True while the player loads and holds its clock still. Omitted means never. */
+  isMediaLoading?: () => boolean;
   isPlaying: boolean;
   /**
    * The loop playback is in, or null when it does not loop. A hit at or past its end belongs to the next pass: it would sound beside that pass's beat 1, which is
@@ -178,7 +180,12 @@ export function createMediaTimelineDrumScheduler(
       const loop = opts.getLoopEnd?.(mediaTime) ?? null;
       const update = timing.observe(
         { mediaTime, audioTime, rate },
-        { trustFrozen: hidden, starting: cued, loop }
+        {
+          trustFrozen: hidden,
+          starting: cued,
+          loading: opts.isMediaLoading?.(),
+          loop,
+        }
       );
       const regridded =
         lastGrid !== null &&
@@ -193,8 +200,15 @@ export function createMediaTimelineDrumScheduler(
       }
       if (update.kind === 'jumped' || update.kind === 'resumed') {
         player.cancelPending();
-        // A seek reaches back for the beat it lands on, as a fresh start does.
-        scheduledUpToBeat = null;
+        // A seek reaches back for the beat it lands on, as a fresh start does, but never past what is
+        // owed: after a stall in place, the beat before that has sounded.
+        scheduledUpToBeat =
+          update.kind === 'resumed'
+            ? Math.max(
+                (update.owedFrom - opts.anchorMediaTime) / period,
+                currentBeat - reachBack
+              )
+            : null;
       } else if (regridded) {
         player.cancelPending();
         // Beat 1 or BPM moved: carry on from the playhead; the beat just passed has sounded.
