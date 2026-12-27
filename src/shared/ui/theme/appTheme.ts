@@ -321,7 +321,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   chords: buildTheme({
     mode: 'light',
     ...MUSIC_LIGHT_DEFAULT,
-    primary: '#6366f1',
+    primary: '#6063f1',
     secondary: '#8b5cf6',
   }),
   drums: buildTheme({
@@ -351,7 +351,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   scales: buildTheme({
     mode: 'light',
     ...MUSIC_LIGHT_DEFAULT,
-    primary: '#059669',
+    primary: '#04855d',
     secondary: '#0891b2',
   }),
   cats: buildTheme({
@@ -523,7 +523,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   zinebox: buildTheme({
     mode: 'light',
     fontFamily: "'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif",
-    primary: '#ff1493',
+    primary: '#e3007b',
     secondary: '#9c9691',
     backgroundDefault: '#f8f7f5',
     backgroundPaper: '#fdfcfb',
@@ -536,7 +536,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   lyrefly: buildTheme({
     mode: 'light',
     fontFamily: "'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif",
-    primary: '#ff2d95',
+    primary: '#e40071',
     secondary: '#00d4aa',
     backgroundDefault: '#fafafa',
     backgroundPaper: '#ffffff',

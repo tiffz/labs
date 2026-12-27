@@ -222,9 +222,7 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
                 }`}
               >
                 <span className="font-medium">{preset.name}</span>
-                <span className={`ml-1 ${
-                  matchingPreset?.name === preset.name ? 'text-teal-100' : 'text-amber-700'
-                }`}>
+                <span className="ml-1">
                   {formatDimensions(preset)}
                 </span>
               </button>

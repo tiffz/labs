@@ -22907,7 +22907,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The installed version, from package.json (vite.config.ts), so an update cannot move one without the other.",
     "tags": [
       "music"
     ],
@@ -22924,7 +22924,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The installed version, from package.json (vite.config.ts), so an update cannot move one without the other.",
     "tags": [
       "music"
     ],
@@ -22941,7 +22941,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The installed version, from package.json (vite.config.ts), so an update cannot move one without the other.",
     "tags": [
       "music"
     ],

@@ -11,7 +11,7 @@ import { test, expect, type Page } from '../labsTest';
  * encoded file. Each export is decoded by the browser, the way a player would, and must match the
  * WAV in length and loudness.
  *
- * ffmpeg loads its core from unpkg at a version pinned in audioCodecs.ts. No e2e request may leave
+ * ffmpeg loads its core from unpkg at the version in package.json (vite.config.ts). No e2e request may leave
  * the machine (labsTest.ts), so this serves the core from the installed @ffmpeg/core devDependency,
  * and fails if the app asks for a different version than the one installed.
  */
@@ -104,7 +104,7 @@ test.describe('Drums audio export', () => {
     expect(requested.length, 'ffmpeg core was never requested; did OGG/FLAC stop using ffmpeg?').toBeGreaterThan(0);
     expect(
       [...new Set(requested)],
-      `audioCodecs.ts loads @ffmpeg/core ${requested[0]} but ${installed} is installed; move both together`,
+      `the app loads @ffmpeg/core ${requested[0]} but ${installed} is installed; package.json must pin an exact version`,
     ).toEqual([installed]);
   });
 });

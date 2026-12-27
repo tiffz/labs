@@ -3,6 +3,9 @@ import { fetchFile, toBlobURL } from '@ffmpeg/util';
 import type { ExportFormat } from './exportTypes';
 import { encodeMp3FromPcm } from './mp3Encoder';
 
+/** The installed version, from package.json (vite.config.ts), so an update cannot move one without the other. */
+declare const __FFMPEG_CORE_VERSION__: string;
+
 let ffmpegInstance: FFmpeg | null = null;
 let ffmpegLoadPromise: Promise<FFmpeg> | null = null;
 
@@ -15,7 +18,7 @@ function ensureFfmpegLoaded(): Promise<FFmpeg> {
   }
   ffmpegLoadPromise = (async () => {
     const ffmpeg = new FFmpeg();
-    const base = 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm';
+    const base = `https://unpkg.com/@ffmpeg/core@${__FFMPEG_CORE_VERSION__}/dist/esm`;
     const coreURL = await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript');
     const wasmURL = await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm');
     await ffmpeg.load({ coreURL, wasmURL });

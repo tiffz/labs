@@ -7,7 +7,7 @@ import { LYREFLY_BODY_FONT, LYREFLY_DISPLAY_FONT } from '../fonts/lyreflyFonts';
 
 export const LYREFLY_RISO_CUBE_MUI = {
   mode: 'light' as const,
-  primary: '#ff44a1',
+  primary: '#e40071',
   secondary: '#00d4aa',
   backgroundDefault: '#f7f6f3',
   backgroundPaper: '#ffffff',
@@ -27,7 +27,7 @@ export const LYREFLY_RISO_CUBE_CSS_VARS: Record<string, string> = {
     'linear-gradient(180deg, color-mix(in srgb, var(--lyrefly-paper) 88%, var(--lyrefly-gallery-bg)) 0%, var(--lyrefly-gallery-bg) 100%)',
   '--lyrefly-gallery-spotlight': 'none',
   '--lyrefly-muted': LYREFLY_RISO_CUBE_MUI.textSecondary,
-  '--lyrefly-accent': '#ff44a1',
+  '--lyrefly-accent': LYREFLY_RISO_CUBE_MUI.primary,
   '--lyrefly-accent-soft': LYREFLY_RISO_CUBE_MUI.secondary,
   '--lyrefly-accent-cool': '#dc2626',
   '--lyrefly-border': 'color-mix(in srgb, var(--lyrefly-ink) 10%, transparent)',

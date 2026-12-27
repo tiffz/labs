@@ -1,6 +1,6 @@
 # Zine Box — design
 
-**Vibrant accent, quiet field:** warm stone neutrals hold the layout; hot pink (`#ff1493`) appears only on interaction.
+**Vibrant accent, quiet field:** warm stone neutrals hold the layout; hot pink (`#e3007b`) appears only on interaction.
 
 ## Tokens (`--zinebox-*` in `styles/zinebox.css`)
 
@@ -10,7 +10,7 @@
 | `--zinebox-surface`            | `#fdfcfb`            | Cards, upload zone                                               |
 | `--zinebox-ink`                | `#484440`            | Primary text (warm grey, not black)                              |
 | `--zinebox-muted`              | `#9c9691`            | Secondary text, inactive pills                                   |
-| `--zinebox-accent`             | `#ff1493`            | Active pills, unread dot, progress bar, focus                    |
+| `--zinebox-accent`             | `#e3007b`            | Active pills, unread dot, progress bar, focus                    |
 | `--zinebox-accent-soft`        | `#fff0f7`            | Hover wash, stack peek edges                                     |
 | `--zinebox-border`             | `rgba(72,68,64,0.1)` | Hairline borders                                                 |
 | `--zinebox-shadow-subtle`      | light offset shadow  | Search field only (quiet chrome)                                 |
