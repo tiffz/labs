@@ -1,5 +1,8 @@
 // Minimal ECS scaffolding tailored for the cat world
 
+import type { Palette } from '../furniture/palette';
+import type { PlacedFurniture } from '../furniture/room';
+
 export type EntityId = string;
 
 export interface Transform3 {
@@ -16,7 +19,9 @@ export interface Velocity3 {
 }
 
 export interface Renderable {
-  kind: 'cat' | 'furniture' | 'heart' | 'wand' | string;
+  kind: 'cat' | 'heart' | 'wand' | string;
+  /** What to draw, for furniture. The entity's transform says where. */
+  furniture?: PlacedFurniture;
 }
 
 export interface ShadowProps {
@@ -121,6 +126,8 @@ export class World {
   readonly catAnims = new ComponentStore<CatAnim>();
   readonly runControls = new ComponentStore<RunControlIntent>();
   readonly jumpStates = new ComponentStore<JumpState>();
+  /** The current room's seed and colours; its furniture lives in entities. */
+  room?: { seed: number; palette: Palette };
   debug: WorldDebug = {};
 }
 

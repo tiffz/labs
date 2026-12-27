@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import BottomControlSvgIcon from '../../icons/BottomControlSvgIcon';
-import { catCoordinateSystem, initialSidePanelHeight } from '../../services/CatCoordinateSystem';
+import { cameraRange, catCoordinateSystem, initialSidePanelHeight } from '../../services/CatCoordinateSystem';
 import { ViewportProvider } from '../../context/ViewportContext';
 import { useWorld } from '../../context/useWorld';
 
@@ -27,7 +27,6 @@ const World2D: React.FC<World2DProps> = ({
   onToggleRunMode,
 }) => {
   const world = useWorld();
-  const worldWidth = 1400; // Match CatCoordinateSystem.WORLD_WIDTH
   
   // Viewport width calculation (for centering UI elements, not limiting camera)
   const getSidePanelWidth = () => {
@@ -75,25 +74,20 @@ const World2D: React.FC<World2DProps> = ({
   // Derived value: re-render counter for button disabled state (low-frequency)
   const [, forceButtonUpdate] = useState(0);
   
-  const getMaxCameraX = useCallback(() => {
-    try {
-      const floor = catCoordinateSystem.getFloorDimensions();
-      const scaledWorldWidth = worldWidth * floor.worldScale;
-      return Math.max(0, scaledWorldWidth - viewportWidth);
-    } catch {
-      return Math.max(0, worldWidth - viewportWidth);
-    }
-  }, [viewportWidth]);
-
-  const maxCameraXRef = useRef(getMaxCameraX());
-  maxCameraXRef.current = getMaxCameraX();
+  const range = cameraRange(catCoordinateSystem.getWorldWidthPx(), viewportWidth);
+  const cameraRangeRef = useRef(range);
+  cameraRangeRef.current = range;
+  const clampCameraX = useCallback(
+    (x: number) => Math.max(cameraRangeRef.current.min, Math.min(cameraRangeRef.current.max, x)),
+    []
+  );
 
   // Apply camera position to DOM and coordinate system in a single call.
   // This is the ONLY path that visually moves the camera.
   const applyCameraX = useCallback((newX: number) => {
     cameraXRef.current = newX;
     if (worldContentRef.current) {
-      worldContentRef.current.style.transform = `translate3d(-${newX.toFixed(2)}px, 0, 0)`;
+      worldContentRef.current.style.transform = `translate3d(${(-newX).toFixed(2)}px, 0, 0)`;
     }
     catCoordinateSystem.setCameraX(newX);
   }, []);
@@ -120,7 +114,7 @@ const World2D: React.FC<World2DProps> = ({
     });
     
     const idealCameraX = catScreenPos.x - viewportWidth / 2;
-    const clampedCameraX = Math.max(0, Math.min(maxCameraXRef.current, idealCameraX));
+    const clampedCameraX = clampCameraX(idealCameraX);
     
     applyCameraX(clampedCameraX);
     cameraTargetRef.current = clampedCameraX;
@@ -133,7 +127,7 @@ const World2D: React.FC<World2DProps> = ({
       isManualCenteringRef.current = false;
       centerTimeoutRef.current = null;
     }, 500);
-  }, [catWorldPosition.x, catWorldPosition.y, catWorldPosition.z, viewportWidth, applyCameraX]);
+  }, [catWorldPosition.x, catWorldPosition.y, catWorldPosition.z, viewportWidth, applyCameraX, clampCameraX]);
   
 
   // Update viewport dimensions on window resize and recenter camera. A layout effect, as are the two
@@ -224,9 +218,8 @@ const World2D: React.FC<World2DProps> = ({
       if (!t) return;
 
       const catScreenPos = catCoordinateSystem.catToScreen({ x: t.x, y: t.y, z: t.z });
-      const maxCam = maxCameraXRef.current;
       const vpWidth = viewportWidth;
-      cameraTargetRef.current = Math.max(0, Math.min(maxCam, catScreenPos.x - vpWidth / 2));
+      cameraTargetRef.current = clampCameraX(catScreenPos.x - vpWidth / 2);
 
       const LERP = 0.15;
       const diff = cameraTargetRef.current - cameraXRef.current;
@@ -240,21 +233,20 @@ const World2D: React.FC<World2DProps> = ({
     };
     window.addEventListener('world-tick', onTick);
     return () => window.removeEventListener('world-tick', onTick);
-  }, [enableCameraFollow, viewportWidth, world, applyCameraX]);
+  }, [enableCameraFollow, viewportWidth, world, applyCameraX, clampCameraX]);
 
   // Handle keyboard controls (camera pan when NOT in player control mode)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (playerControlMode) return;
       const panSpeed = 60;
-      const maxCam = maxCameraXRef.current;
       if (e.key === 'ArrowLeft') {
         suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
-        applyCameraX(Math.max(0, cameraXRef.current - panSpeed));
+        applyCameraX(clampCameraX(cameraXRef.current - panSpeed));
         forceButtonUpdate(v => (v + 1) & 0x3fffffff);
       } else if (e.key === 'ArrowRight') {
         suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
-        applyCameraX(Math.min(maxCam, cameraXRef.current + panSpeed));
+        applyCameraX(clampCameraX(cameraXRef.current + panSpeed));
         forceButtonUpdate(v => (v + 1) & 0x3fffffff);
       } else if (e.key === 'ArrowUp') {
         centerCatOnScreen();
@@ -263,7 +255,7 @@ const World2D: React.FC<World2DProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [playerControlMode, centerCatOnScreen, applyCameraX]);
+  }, [playerControlMode, centerCatOnScreen, applyCameraX, clampCameraX]);
 
   // Cleanup timers on unmount
   useEffect(() => {
@@ -296,10 +288,10 @@ const World2D: React.FC<World2DProps> = ({
             className="pan-button pan-left"
             onClick={() => {
               suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
-              applyCameraX(Math.max(0, cameraXRef.current - 100));
+              applyCameraX(clampCameraX(cameraXRef.current - 100));
               forceButtonUpdate(v => (v + 1) & 0x3fffffff);
             }}
-            disabled={cameraXRef.current === 0}
+            disabled={cameraXRef.current <= range.min}
           >
             ←
           </button>
@@ -307,10 +299,10 @@ const World2D: React.FC<World2DProps> = ({
             className="pan-button pan-right"
             onClick={() => {
               suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
-              applyCameraX(Math.min(maxCameraXRef.current, cameraXRef.current + 100));
+              applyCameraX(clampCameraX(cameraXRef.current + 100));
               forceButtonUpdate(v => (v + 1) & 0x3fffffff);
             }}
-            disabled={cameraXRef.current >= maxCameraXRef.current}
+            disabled={cameraXRef.current >= range.max}
           >
             →
           </button>
@@ -355,7 +347,14 @@ const World2D: React.FC<World2DProps> = ({
           ref={worldContentRef}
           className="world-content" 
           style={{ 
-            transform: `translate3d(-${cameraXRef.current}px, 0, 0)`,
+            width: `${catCoordinateSystem.getWorldWidthPx()}px`,
+            ...(world.room && {
+              '--room-wall': world.room.palette.wall.css,
+              '--room-skirting': world.room.palette.skirting.css,
+              '--room-floor': world.room.palette.floor.css,
+            }),
+            '--world-scale': catCoordinateSystem.getFloorDimensions().worldScale.toString(),
+            transform: `translate3d(${-cameraXRef.current}px, 0, 0)`,
             '--floor-ratio': floorRatio.toString(),
             '--floor-height': `${Math.round(catCoordinateSystem.getFloorDimensions().screenHeight)}px`,
           } as React.CSSProperties}

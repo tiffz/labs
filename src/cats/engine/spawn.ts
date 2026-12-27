@@ -1,7 +1,13 @@
-import { World } from './ECS';
-import type { EntityId } from './ECS';
+import { createRoom } from '../furniture/room';
+import type { EntityId, World } from './ECS';
 
-export function spawnCat(world: World, initial: { x: number; y: number; z: number }): EntityId {
+/** The room every player starts in. */
+export const DEFAULT_ROOM_SEED = 2280;
+
+export function spawnCat(
+  world: World,
+  initial: { x: number; y: number; z: number }
+): EntityId {
   const id = world.entities.create();
   world.transforms.set(id, { x: initial.x, y: initial.y, z: initial.z });
   world.renderables.set(id, { kind: 'cat' });
@@ -11,50 +17,19 @@ export function spawnCat(world: World, initial: { x: number; y: number; z: numbe
   return id;
 }
 
-export function spawnFurniture(
-  world: World,
-  initial: { x: number; y: number; z: number },
-  kind: string = 'furniture'
-): EntityId {
-  const id = world.entities.create();
-  world.transforms.set(id, { x: initial.x, y: initial.y, z: initial.z });
-  world.renderables.set(id, { kind });
-  return id;
+/** Furnishes the world from a seed, replacing any furniture already there. */
+export function spawnRoom(world: World, seed: number): void {
+  for (const [id, { furniture }] of [...world.renderables.entries()]) {
+    if (!furniture) continue;
+    world.renderables.delete(id);
+    world.transforms.delete(id);
+  }
+  const { palette, furniture } = createRoom(seed);
+  world.room = { seed, palette };
+  for (const item of furniture) {
+    const id = world.entities.create();
+    world.renderables.set(id, { kind: item.kind, furniture: item });
+    // Last, because setting a furniture transform is what tells React to redraw.
+    world.transforms.set(id, { x: item.x, y: item.y, z: item.z });
+  }
 }
-
-export function spawnCouch(world: World, initial: { x: number; y: number; z: number }): EntityId {
-  return spawnFurniture(world, initial, 'couch');
-}
-
-export function spawnCounter(world: World, initial: { x: number; y: number; z: number }): EntityId {
-  return spawnFurniture(world, initial, 'counter');
-}
-
-export function spawnDoor(world: World, initial: { x: number; y: number; z: number }): EntityId {
-  return spawnFurniture(world, initial, 'door');
-}
-
-export function spawnWindow(world: World, initial: { x: number; y: number; z: number }): EntityId {
-  return spawnFurniture(world, initial, 'window');
-}
-
-export function spawnRug(world: World, initial: { x: number; y: number; z: number }): EntityId {
-  return spawnFurniture(world, initial, 'rug');
-}
-
-export function spawnLamp(world: World, initial: { x: number; y: number; z: number }): EntityId {
-  return spawnFurniture(world, initial, 'lamp');
-}
-
-export function spawnBookshelf(world: World, initial: { x: number; y: number; z: number }): EntityId {
-  return spawnFurniture(world, initial, 'bookshelf');
-}
-
-export function spawnPainting(world: World, initial: { x: number; y: number; z: number }, variant: 'cat' | 'abstract' = 'cat', size: 'small' | 'large' = 'large'): EntityId {
-  const id = world.entities.create();
-  world.transforms.set(id, { x: initial.x, y: initial.y, z: initial.z });
-  world.renderables.set(id, { kind: `painting-${variant}-${size}` });
-  return id;
-}
-
-
