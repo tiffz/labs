@@ -1,0 +1,94 @@
+/**
+ * `scripts/once-per-tree.mjs` skips a command that already passed on the same code. Skipping one
+ * that did not would let a broken commit out, so every way the code can differ is tried here, in a
+ * throwaway repository.
+ */
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+const SCRIPT = resolve('scripts/once-per-tree.mjs');
+let repo: string;
+let tally: string;
+
+/**
+ * Git sets `GIT_*` inside a hook, and they would point the throwaway repo at this one. `test:fast`
+ * sets FAST_TESTS, which is one of the settings tried below.
+ */
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !/^(CI$|FAST_TESTS$|GIT_)/.test(name)),
+);
+const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' });
+const write = (name: string, text: string) => writeFileSync(join(repo, name), text);
+
+/** Runs a command that leaves a mark each time it really runs. */
+function gate(then = '', over: Record<string, string> = {}) {
+  const code = `require('fs').appendFileSync(${JSON.stringify(tally)}, 'x');${then}`;
+  return spawnSync('node', [SCRIPT, 'node', '-e', code], { cwd: repo, env: { ...env, ...over }, encoding: 'utf8' });
+}
+const runs = () => (existsSync(tally) ? readFileSync(tally, 'utf8').length : 0);
+
+beforeEach(() => {
+  repo = mkdtempSync(join(tmpdir(), 'once-per-tree-'));
+  tally = `${repo}-tally`;
+  git('init', '-q');
+  write('a.txt', 'one');
+  git('add', '.');
+});
+afterEach(() => {
+  rmSync(repo, { recursive: true });
+  rmSync(tally, { force: true });
+});
+
+describe('running a gate once per version of the code', () => {
+  it('skips the second run, also when the code was committed in between', () => {
+    expect(gate().status).toBe(0);
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'x');
+    const again = gate();
+    expect(again.status).toBe(0);
+    expect(again.stdout).toContain('Not running it again');
+    expect(runs()).toBe(1);
+  });
+
+  it.each([
+    ['an edit nobody staged', () => write('a.txt', 'two')],
+    ['a new file git does not know', () => write('b.txt', 'new')],
+    ['a deleted file', () => rmSync(join(repo, 'a.txt'))],
+  ])('runs again after %s', (_what, change) => {
+    gate();
+    change();
+    gate();
+    expect(runs()).toBe(2);
+  });
+
+  it('runs again for another command, another test mode, and on CI', () => {
+    gate();
+    gate('0;');
+    gate('', { FAST_TESTS: 'true' });
+    gate('', { CI: 'true' });
+    expect(runs()).toBe(4);
+  });
+
+  it('never remembers a failure', () => {
+    expect(gate('process.exit(3)').status).toBe(3);
+    expect(gate('process.exit(3)').status).toBe(3);
+    expect(runs()).toBe(2);
+  });
+
+  it('does not remember a pass when a file changed during the run', () => {
+    const edit = `require('fs').writeFileSync('a.txt', 'mid-run')`;
+    gate(edit);
+    // Back to the code the first run started from. That run never tested it whole.
+    write('a.txt', 'one');
+    gate(edit);
+    expect(runs()).toBe(2);
+  });
+
+  it('leaves what is staged as it was', () => {
+    write('b.txt', 'not staged');
+    gate();
+    expect(git('status', '--porcelain')).toBe('A  a.txt\n?? b.txt\n');
+  });
+});
