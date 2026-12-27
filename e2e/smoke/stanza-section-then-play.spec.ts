@@ -81,11 +81,14 @@ test.describe('Choosing a Stanza section, then Play', () => {
     await page.mouse.down();
     await page.mouse.up();
     await page.waitForFunction(
-      (from) => window.__fakeYouTubeMedia!.currentTime > from + 0.5,
+      (from) => {
+        const m = window.__fakeYouTubeMedia!;
+        return !m.paused && !m.seeking && m.currentTime >= from;
+      },
       VERSE_START_SEC,
-      { timeout: 5_000 }
+      // Shorter than the wait for the song to reach the Verse from where it was paused.
+      { timeout: 1_200 }
     );
-    expect((await player(page)).paused).toBe(false);
   });
 
   test('a section click on a song that has not played yet waits for Play', async ({

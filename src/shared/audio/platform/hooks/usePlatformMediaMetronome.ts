@@ -74,6 +74,8 @@ export type UsePlatformMediaMetronomeOptions = {
    * click at 0.5x sounds early by the whole horizon.
    */
   getPlaybackRate?: () => number;
+  /** True while the player loads and holds its clock still. Omitted means never. */
+  isMediaLoading?: () => boolean;
   /**
    * The loop playback is in, or null when it does not loop. A click at or past its end would sound beside the next pass's beat 1. Omitted means no loop.
    */
@@ -112,6 +114,7 @@ export function usePlatformMediaMetronome(
     anchorMediaTime,
     getMediaTime,
     getPlaybackRate,
+    isMediaLoading,
     getLoopEnd,
     isPlaying,
     audioEnabled,
@@ -260,6 +263,7 @@ export function usePlatformMediaMetronome(
           loop: getLoopEndRef.current?.(mediaTime) ?? null,
           trustFrozen: hidden,
           starting: cuedRef.current,
+          loading: isMediaLoading?.(),
         }
       );
     };
@@ -291,7 +295,7 @@ export function usePlatformMediaMetronome(
       window.cancelAnimationFrame(raf);
       window.clearInterval(backgroundTimer);
     };
-  }, [audioEnabled, getMediaTime, getPlaybackRate]);
+  }, [audioEnabled, isMediaLoading, getMediaTime, getPlaybackRate]);
 
   const uncue = useCallback(() => {
     if (!cuedRef.current) return;

@@ -84,6 +84,8 @@ for about 270 ms with its clock held still. The first reading after that is 0.1-
   every loop pass.
 - Beat 1 sounds at the first moving reading: about 0.1 s late on a first Play and 0.2 s on a section
   start or loop pass. Nothing earlier says the music has started. Later beats are on the grid.
+- Both layers ask the player if it is loading (`isMediaLoading`) and hold the beat. A jump ahead needs
+  that: its clock never runs backwards, and beat 1 sounded about 0.3 s before the music.
 - Stems still wait for PLAYING, and the loop tick skips a loading player: a held clock is no position
   to wrap from.
 - A video that has not played yet starts by itself on `seekTo`. `LabsYouTubePlayer` holds the position

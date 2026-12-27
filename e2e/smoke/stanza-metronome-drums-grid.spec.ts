@@ -417,6 +417,17 @@ async function openSection(
     .toBeCloseTo(startSec, 3);
 }
 
+/** The Chorus, as seeded, and the click on it that moves a playing song there. */
+const CHORUS_START_SEC = 4;
+async function jumpAhead(page: Page): Promise<void> {
+  await page.locator('button[aria-label^="Section Chorus"]').first().click();
+  await page.waitForFunction(
+    (until) => (window.__stanzaClock!.at(-1)?.[1] ?? 0) > until,
+    CHORUS_START_SEC + 1.1,
+    { timeout: 20_000 }
+  );
+}
+
 test.describe('Stanza metronome and drums at section boundaries', () => {
   test('a looped section sounds one downbeat per pass, with the music', async ({
     page,
@@ -662,6 +673,24 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
     expect(played.length).toBeGreaterThanOrEqual(3);
     played.forEach((pass, i) =>
       expectDownbeatAt({ hits, clock: pass }, VERSE_START_SEC, `pass ${i + 1}`)
+    );
+  });
+
+  test('jumping ahead while it plays holds the beat for the music', async ({
+    page,
+  }) => {
+    await openYoutubeSong(page);
+    await playButton(page).click();
+    await songPast(page, 0.7);
+    await jumpAhead(page);
+    const { hits, clock } = await collect(page);
+    expectDownbeatAt(
+      {
+        hits: hits.filter((h) => h.songTime > CHORUS_START_SEC - 0.1),
+        clock: clock.filter(([, t]) => t >= CHORUS_START_SEC),
+      },
+      CHORUS_START_SEC,
+      'jump ahead'
     );
   });
 

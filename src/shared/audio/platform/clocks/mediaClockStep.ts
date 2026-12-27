@@ -133,6 +133,12 @@ export type MediaClockObserveOptions = {
    */
   landed?: boolean;
   /**
+   * The player says it is loading, so its clock is held. A jump ahead needs this: unlike a jump
+   * back, nothing in the readings tells it from a stale clock catching up. Once loading is over the
+   * music plays, so the first motion releases the hold.
+   */
+  loading?: boolean;
+  /**
    * Play was just pressed. When this is the first reading, hold while the clock is frozen at the
    * start, then owe the beat it started on from the first motion. A plain start is trusted from
    * there: holding for the creep as well would put every beat 1 about 65 ms late.
@@ -163,6 +169,7 @@ export class MediaClockTiming {
     {
       trustFrozen = false,
       landed = false,
+      loading = false,
       starting = false,
       loop = null,
     }: MediaClockObserveOptions = {}
@@ -171,6 +178,7 @@ export class MediaClockTiming {
     const ref = this.ref;
     this.last = next;
     if (landed) return this.land(next);
+    if (loading && !trustFrozen) return this.land(next, START_MOTION_SEC);
     if (!previous || (!ref && !this.landing)) {
       const stoppedAt = this.stoppedAt;
       this.stoppedAt = null;

@@ -345,4 +345,24 @@ describe('MediaClockTiming', () => {
     timing.reset();
     expect(timing.observe(at(5, 0)).kind).toBe('fresh');
   });
+
+  it('holds a jump ahead while the player loads, then owes the beat it landed on', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 1));
+    const loading = { loading: true };
+    expect(timing.observe(at(0.016, 4), loading).kind).toBe('held');
+    expect(timing.observe(at(0.3, 4), loading).kind).toBe('held');
+    // The first reading after loading is music already: no creep to wait out.
+    expect(timing.observe(at(0.316, 4.03))).toEqual({
+      kind: 'resumed',
+      owedFrom: 3.95,
+    });
+  });
+
+  it('does not hold in a hidden tab, which ticks once a second', () => {
+    const timing = new MediaClockTiming();
+    timing.observe(at(0, 1));
+    const hidden = { loading: true, trustFrozen: true };
+    expect(timing.observe(at(1, 4), hidden).kind).toBe('jumped');
+  });
 });

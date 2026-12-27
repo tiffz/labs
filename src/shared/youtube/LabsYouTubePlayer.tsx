@@ -22,6 +22,8 @@ export interface LabsYouTubeController {
   setPlaybackRate: (rate: number) => void;
   /** Speed the player is actually at; NaN when it cannot say. */
   getPlaybackRate?: () => number;
+  /** True while the clock is held by loading, from the moment a seek is sent to a playing video. */
+  isLoading: () => boolean;
   /** 0–100 per YouTube IFrame API. */
   setVolume: (volume: number) => void;
   getVolume: () => number;
@@ -47,6 +49,8 @@ type YtInstance = YtPlayerInstance;
 const START_ARRIVED_SEC = 0.25;
 /** After this, believe the player: it did not go where it was told. */
 const START_ARRIVES_WITHIN_MS = 2_000;
+/** A seek that has not made the player load by now will not. */
+const SEEK_LOADS_WITHIN_MS = 100;
 
 const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
   videoId,
@@ -72,6 +76,8 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
    * player reports it: for about 100 ms more the player still says 0.
    */
   const startRef = useRef<{ sec: number; sentAtMs: number | null } | null>(null);
+  /** When a playing video was told to seek. It says BUFFERING about 10 ms later (measured). */
+  const seekSentAtMsRef = useRef(Number.NEGATIVE_INFINITY);
   const playerDomId = useMemo(() => `labs-yt-${crypto.randomUUID()}`, []);
 
   useEffect(() => {
@@ -102,7 +108,8 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
     if (start && start.sentAtMs == null) return start.sec;
     const t = player.getCurrentTime();
     if (!start) return t;
-    const arrived = t >= start.sec - START_ARRIVED_SEC;
+    // The stale reading is exactly 0, which is near a start in the first quarter second too.
+    const arrived = (t > 0 || start.sec === 0) && t >= start.sec - START_ARRIVED_SEC;
     if (!arrived && performance.now() - start.sentAtMs! < START_ARRIVES_WITHIN_MS) return start.sec;
     startRef.current = null;
     return t;
@@ -121,6 +128,7 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
       const PLAYING = YT.PlayerState?.PLAYING ?? 1;
       // Play pressed inside the video: it started without going through `play`.
       if (st === BUFFERING || st === PLAYING) sendStart(player);
+      if (st === BUFFERING) seekSentAtMsRef.current = Number.NEGATIVE_INFINITY;
       const ENDED = YT.PlayerState?.ENDED ?? 0;
       const prev = prevYtPlayerStateRef.current;
       if (prev !== null && prev !== ENDED && st === ENDED) {
@@ -199,6 +207,7 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
                       return;
                     }
                     startRef.current = null;
+                    if (st === (ytApi.PlayerState?.PLAYING ?? 1)) seekSentAtMsRef.current = performance.now();
                     player.seekTo(t, true);
                   } catch {
                     /* iframe not ready / torn down */
@@ -234,6 +243,16 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
                     return typeof r === 'number' && Number.isFinite(r) && r > 0 ? r : Number.NaN;
                   } catch {
                     return Number.NaN;
+                  }
+                },
+                isLoading: () => {
+                  try {
+                    return (
+                      player.getPlayerState() === (ytApi.PlayerState?.BUFFERING ?? 3) ||
+                      performance.now() - seekSentAtMsRef.current < SEEK_LOADS_WITHIN_MS
+                    );
+                  } catch {
+                    return false;
                   }
                 },
                 setVolume: (volume: number) => {

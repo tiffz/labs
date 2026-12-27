@@ -2162,6 +2162,11 @@ export default function StanzaWorkspace() {
   pauseStemAudiosRef.current = pauseStemAudios;
 
   const ytBufferingRef = useRef(false);
+  const isMediaLoading = useCallback(
+    () =>
+      usesYoutubeTransport && (ytControllerRef.current?.isLoading() ?? false),
+    [usesYoutubeTransport]
+  );
 
   const transportLoopRefsRef = useRef<UseStanzaTransportLoopRefs>(null!);
   const transposeMirrorStopRef = useRef<(() => void) | null>(null);
@@ -2834,6 +2839,7 @@ export default function StanzaWorkspace() {
     // Not `getTime`: that is a stored playhead until `isPlaying` renders, and the cue ticks before.
     getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
+    isMediaLoading,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: playback.isPlaying,
     audioEnabled: true,
@@ -2925,6 +2931,7 @@ export default function StanzaWorkspace() {
     anchorMediaTime: drumsAnchorMediaTime,
     getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
+    isMediaLoading,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: drumsActuallyPlaying,
   });
@@ -2932,6 +2939,7 @@ export default function StanzaWorkspace() {
   drumSchedulerOptsRef.current.anchorMediaTime = drumsAnchorMediaTime;
   drumSchedulerOptsRef.current.getMediaTime = readLiveTransportTime;
   drumSchedulerOptsRef.current.getPlaybackRate = readLivePlaybackRate;
+  drumSchedulerOptsRef.current.isMediaLoading = isMediaLoading;
   drumSchedulerOptsRef.current.isPlaying = drumsActuallyPlaying;
 
   const stanzaDrumScheduler = useMemo(
