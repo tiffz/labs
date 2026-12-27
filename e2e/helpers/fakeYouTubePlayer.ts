@@ -30,6 +30,8 @@ declare global {
     __fakeYouTubeStalled?: boolean;
     /** While true, a video that starts to load keeps loading, however slow the machine is. */
     __fakeYouTubeHoldLoading?: boolean;
+    /** Draw no frame for this long after each time the player says it plays, as a slow page does. */
+    __fakeYouTubeNoFramesMs?: number;
   }
 }
 
@@ -47,6 +49,14 @@ function installFakeYouTube(options: {
     CUED: 5,
   };
   type Events = { onReady?: () => void; onStateChange?: (e: unknown) => void };
+
+  let noFramesUntil = 0;
+  const nativeFrame = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (run) =>
+    nativeFrame((at) => {
+      if (performance.now() < noFramesUntil) window.requestAnimationFrame(run);
+      else run(at);
+    });
 
   class Player {
     private state = State.CUED;
@@ -111,6 +121,9 @@ function installFakeYouTube(options: {
 
     private enter(state: number): void {
       this.state = state;
+      if (state === State.PLAYING)
+        noFramesUntil =
+          performance.now() + (window.__fakeYouTubeNoFramesMs ?? 0);
       this.events.onStateChange?.({ data: state });
     }
 

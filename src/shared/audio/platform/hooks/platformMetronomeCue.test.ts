@@ -93,6 +93,15 @@ describe('metronome cue', () => {
     expect(cancelFrame).toHaveBeenCalled();
   });
 
+  it('polls when the player reports, without waiting for a frame, and not once stopped', async () => {
+    const { result } = await cued();
+    result.current.tickNow();
+    expect(poll).toHaveBeenCalledTimes(2);
+    result.current.uncue();
+    result.current.tickNow();
+    expect(poll).toHaveBeenCalledTimes(2);
+  });
+
   it('calls the clicks off when playback stops before the render', async () => {
     const { result } = await cued();
     result.current.uncue();

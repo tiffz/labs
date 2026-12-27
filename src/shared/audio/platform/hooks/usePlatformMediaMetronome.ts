@@ -104,6 +104,8 @@ export type PlatformMediaMetronomeReadiness = {
   cue: () => void;
   /** Playback stopped before the host rendered `isPlaying`. */
   uncue: () => void;
+  /** The player just reported a change: read its clock now, not on the next frame. */
+  tickNow: () => void;
 };
 
 /**
@@ -225,15 +227,17 @@ export function usePlatformMediaMetronome(
     if ((enabled || preload) && audioEnabled && !muted) void loadSamples();
   }, [enabled, preload, audioEnabled, muted, loadSamples]);
 
-  /** Stops the running poll loop, or null when none runs. */
-  const stopPollingRef = useRef<(() => void) | null>(null);
+  /** The running poll loop, or null when none runs. */
+  const pollingRef = useRef<{ stop: () => void; pollNow: () => void } | null>(
+    null
+  );
   const stopPolling = useCallback(() => {
-    stopPollingRef.current?.();
-    stopPollingRef.current = null;
+    pollingRef.current?.stop();
+    pollingRef.current = null;
   }, []);
 
   const startPolling = useCallback(() => {
-    if (stopPollingRef.current) return;
+    if (pollingRef.current) return;
     let raf = 0;
     // `poll()` really awaits (context resume polls for up to 400ms; first-use sample fetches). If
     // cleanup runs while it is suspended, the `finally` below would schedule a frame into a dead
@@ -298,10 +302,14 @@ export function usePlatformMediaMetronome(
       void labsPlaybackSafeCallAsync('metronome background tick', poll);
     }, 500);
 
-    stopPollingRef.current = () => {
-      disposed = true;
-      window.cancelAnimationFrame(raf);
-      window.clearInterval(backgroundTimer);
+    pollingRef.current = {
+      stop: () => {
+        disposed = true;
+        window.cancelAnimationFrame(raf);
+        window.clearInterval(backgroundTimer);
+      },
+      pollNow: () =>
+        void labsPlaybackSafeCallAsync('metronome player tick', poll),
     };
   }, [audioEnabled, isMediaLoading, getMediaTime, getPlaybackRate]);
 
@@ -351,5 +359,10 @@ export function usePlatformMediaMetronome(
     startPolling();
   }, [startPolling]);
 
-  return useMemo(() => ({ ...samples, cue, uncue }), [samples, cue, uncue]);
+  const tickNow = useCallback(() => pollingRef.current?.pollNow(), []);
+
+  return useMemo(
+    () => ({ ...samples, cue, uncue, tickNow }),
+    [samples, cue, uncue, tickNow]
+  );
 }
