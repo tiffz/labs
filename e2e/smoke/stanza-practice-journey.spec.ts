@@ -101,6 +101,55 @@ test.describe('Stanza practice journey', () => {
     expect(await markerCount(page)).toBe(afterSplit);
   });
 
+  // A loop restarts the song a frame after it jumps back: up to 0.46 s on a slow page. Space in that
+  // gap used to be undone. Pressing from inside the page hits the gap on any machine.
+  for (const { moment, section } of [
+    { moment: 'as the song ends', section: false },
+    { moment: 'as a section starts over', section: true },
+  ])
+    test(`Space ${moment} stops a looping song`, async ({ page }) => {
+      await seedSoakSong(page);
+      await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
+      const play = page.getByRole('button', { name: 'Play', exact: true });
+      await expect(play).toBeVisible({ timeout: 15_000 });
+      if (section) {
+        await seekTo(page, 1.2);
+        await page.keyboard.press('m');
+        await page.locator('button[aria-label^="Section "]').first().click();
+        await page.getByRole('button', { name: 'Loop selection span' }).click();
+      } else {
+        await page.getByRole('button', { name: 'Loop whole song' }).click();
+      }
+      const media = page.locator('audio.stanza-local-audio');
+      await media.evaluate((node, atEnd) => {
+        const audio = node as HTMLMediaElement;
+        const pressSpace = () => {
+          audio.dataset.pressed = 'yes';
+          for (const type of ['keydown', 'keyup'])
+            window.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', cancelable: true }));
+        };
+        if (atEnd) {
+          audio.addEventListener('pause', () => audio.ended && pressSpace(), { capture: true, once: true });
+          return;
+        }
+        const { get, set } = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')!;
+        Object.defineProperty(audio, 'currentTime', {
+          get,
+          set(to: number) {
+            const jumpsBack = !audio.paused && to < audio.currentTime - 0.5;
+            set!.call(audio, to);
+            if (jumpsBack && !audio.dataset.pressed) queueMicrotask(pressSpace);
+          },
+          configurable: true,
+        });
+      }, !section);
+      await play.click();
+      await expect(media).toHaveAttribute('data-pressed', 'yes');
+      await page.waitForTimeout(500);
+      expect(await media.evaluate((node) => (node as HTMLMediaElement).paused)).toBe(true);
+      await expect(play).toBeVisible();
+    });
+
   test('rapid Beat 1 nudges all land', async ({ page }) => {
     await seedSoakSong(page);
     await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);

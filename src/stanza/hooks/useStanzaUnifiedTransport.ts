@@ -83,6 +83,8 @@ export type UseStanzaUnifiedTransportResult = {
   playUnifiedRef: MutableRefObject<() => void>;
   seekUnifiedRef: MutableRefObject<(tRaw: number, opts?: { flushPlaybackState?: boolean }) => void>;
   lastUserEnteredSectionIdRef: MutableRefObject<string | null>;
+  /** See `UseStanzaTransportLoopRefs.pauseAskedRef`. */
+  pauseAskedRef: MutableRefObject<boolean>;
 };
 
 /**
@@ -427,7 +429,10 @@ export function useStanzaUnifiedTransport(
     });
   }, [alignStemAudiosToMain]);
 
+  const pauseAskedRef = useRef(false);
+
   const playUnified = useCallback(() => {
+    pauseAskedRef.current = false;
     primeStanzaMetronomeAudio();
     const t = readLiveTransportTime();
     timeRef.current = t;
@@ -526,6 +531,7 @@ export function useStanzaUnifiedTransport(
   seekUnifiedRef.current = seekUnified;
 
   const pauseUnified = useCallback(() => {
+    pauseAskedRef.current = true;
     if (usesYoutubeTransport) {
       ytControllerRef.current?.pause();
       pauseStemAudios();
@@ -558,6 +564,7 @@ export function useStanzaUnifiedTransport(
     scheduleAlignStemAudiosToMain,
     playUnified,
     pauseUnified,
+    pauseAskedRef,
     playUnifiedRef,
     seekUnifiedRef,
     lastUserEnteredSectionIdRef,

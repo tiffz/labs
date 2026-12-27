@@ -176,6 +176,7 @@ When changing wrap or skip semantics, update the integration tests first, then t
 1. Prefer extending **pure utils** + integration tests before editing `StanzaWorkspace.tsx`.
 2. Loop wrap must use **playable anchors**, not raw marker span ends, when skips exist.
 3. New wrap entry points must go through **`createStanzaLoopWrapGuard`** (or `useStanzaTransportLoop`).
-4. Local pause paths must stop **transpose mirror / stem bus** (same as `pauseUnified`).
-5. Shell / provider changes → run `npm run presubmit` and scoped e2e (`stanza-loop-whole-song` / `stanza-playthrough-tail` when touching transport).
-6. Local duration trust: prefer decoded PCM / fingerprint over HTML5 metadata; never drive play-through end from marker layout duration.
+4. Code that restarts the song by itself checks **`pauseAskedRef`** first. Pause can be pressed between a wrap and its restart, and an ended element sends no event for it. Guard: `stanza-practice-journey.spec.ts`.
+5. Local pause paths must stop **transpose mirror / stem bus** (same as `pauseUnified`).
+6. Shell / provider changes → run `npm run presubmit` and scoped e2e (`stanza-loop-whole-song` / `stanza-playthrough-tail` when touching transport).
+7. Local duration trust: prefer decoded PCM / fingerprint over HTML5 metadata; never drive play-through end from marker layout duration.
