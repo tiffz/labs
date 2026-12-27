@@ -31,6 +31,7 @@ describe.skipIf(!existsSync('/usr/bin/lockf'))('with-gate-lock', () => {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       LABS_GATE_LOCK_FILE: join(dir, 'lock'),
+      LABS_GATE_LOCK_REMIND_SECONDS: '1',
       LOG: log,
     };
     // This suite itself runs under the lock in presubmit.
@@ -64,6 +65,29 @@ describe.skipIf(!existsSync('/usr/bin/lockf'))('with-gate-lock', () => {
     await Promise.all([first.done, second.done]);
     expect(lines()).toEqual(['a-start', 'a-end', 'b-start']);
   }, 20_000);
+
+  it('serves gates in the order they came, however long they wait', async () => {
+    const holder = start(
+      'echo holder >> "$LOG"; until [ -f "$LOG.go" ]; do sleep 0.05; done'
+    );
+    await waitForLine('holder');
+    const waiting = (gate: typeof holder, times: number) =>
+      expect
+        .poll(() => gate.stderr().split('waiting for').length - 1, {
+          timeout: 10_000,
+          interval: 5,
+        })
+        .toBeGreaterThanOrEqual(times);
+    const early = start('echo early >> "$LOG"');
+    await waiting(early, 1);
+    const late = start('echo late >> "$LOG"');
+    await waiting(late, 1);
+    // A reminder used to give up the place in the queue, so whoever was reminded last went last.
+    await waiting(early, 3);
+    writeFileSync(`${log}.go`, '');
+    await Promise.all([holder.done, early.done, late.done]);
+    expect(lines()).toEqual(['holder', 'early', 'late']);
+  }, 30_000);
 
   it('runs a nested gate straight through instead of deadlocking', async () => {
     const outer = start(
