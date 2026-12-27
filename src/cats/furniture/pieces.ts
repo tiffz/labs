@@ -4,7 +4,7 @@ import { CouchArt } from './art/Couch';
 import { CounterArt } from './art/Counter';
 import { DoorArt } from './art/Door';
 import { LampArt } from './art/Lamp';
-import { CatPortraitArt, LandscapeArt } from './art/Painting';
+import { PaintingArt } from './art/Painting';
 import { RugArt } from './art/Rug';
 import { ScratchingPostArt } from './art/ScratchingPost';
 import { WindowArt } from './art/Window';
@@ -33,7 +33,7 @@ const piece = (
 ): Piece => ({ Art, bounds: { left, right, bottom, top }, scale, shadow });
 
 export const PIECES = {
-  couch: piece(CouchArt, [0, 480, 0, 190], { shadow: true }),
+  couch: piece(CouchArt, [0, 480, 0, 178], { shadow: true }),
   bookshelf: piece(BookshelfArt, [0, 320, 0, 640], { shadow: true }),
   counter: piece(CounterArt, [0, 400, 0, 240], { shadow: true }),
   lamp: piece(LampArt, [0, 32, 0, 40], { scale: 4.67 }),
@@ -42,8 +42,7 @@ export const PIECES = {
     shadow: true,
   }),
   window: piece(WindowArt, [-8, 638, 0, 480]),
-  portrait: piece(CatPortraitArt, [0, 100, 0, 140], { scale: 1.25 }),
-  landscape: piece(LandscapeArt, [0, 140, 0, 100], { scale: 1.25 }),
+  painting: piece(PaintingArt, [0, 140, 0, 100], { scale: 1.25 }),
   rug: piece(RugArt, [8, 492, 4, 104], { scale: 0.673 }),
 } satisfies Record<string, Piece>;
 

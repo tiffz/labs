@@ -69,17 +69,16 @@ export function createRoom(seed: number): Room {
   const rng = createRng(seed);
   const counter = { kind: 'counter', mount: 'floor', y: 0, z: 40 } as const;
   const window = { kind: 'window', mount: 'wall', y: 180, z: 0 } as const;
-  const painting = (kind: 'portrait' | 'landscape') =>
-    ({ kind, mount: 'wall', y: 188, z: 0 }) as const;
+  const painting = { kind: 'painting', mount: 'wall', y: 193, z: 0 } as const;
 
   // One of the window and the painting hangs over the couch; the other gets its own stretch of wall.
   const windowOverCouch = rng.chance(0.5);
   const columns: Column[] = [
     [
       { kind: 'couch', mount: 'floor', y: 0, z: 180 },
-      windowOverCouch ? window : painting('landscape'),
+      windowOverCouch ? window : painting,
     ],
-    [windowOverCouch ? painting('portrait') : window],
+    [windowOverCouch ? painting : window],
     [{ kind: 'door', mount: 'floor', y: 0, z: 0 }],
     [{ kind: 'bookshelf', mount: 'floor', y: 0, z: 10 }],
     [

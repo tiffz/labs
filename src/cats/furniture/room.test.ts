@@ -35,9 +35,9 @@ describe('generated rooms', () => {
     expect(createRoom(42)).not.toEqual(createRoom(43));
   });
 
-  it('hold one of everything, with one painting', () => {
+  it('hold one of everything', () => {
     for (const { furniture } of rooms) {
-      expect(furniture).toHaveLength(Object.keys(PIECES).length - 1);
+      expect(furniture).toHaveLength(Object.keys(PIECES).length);
       expect(new Set(furniture.map(({ kind }) => kind)).size).toBe(
         furniture.length
       );

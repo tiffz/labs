@@ -1,4 +1,4 @@
-/** A top-to-bottom gradient. Every piece uses it, so the whole room is lit from above. */
+/** A top-to-bottom gradient. Keep its two colors close, so shapes stay calm. */
 export function Fade({
   id,
   top,

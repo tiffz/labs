@@ -348,7 +348,6 @@ const World2D: React.FC<World2DProps> = ({
           className="world-content" 
           style={{ 
             width: `${catCoordinateSystem.getWorldWidthPx()}px`,
-            '--world-scale': catCoordinateSystem.getFloorDimensions().worldScale.toString(),
             transform: `translate3d(${-cameraXRef.current}px, 0, 0)`,
             '--floor-ratio': floorRatio.toString(),
             '--floor-height': `${Math.round(catCoordinateSystem.getFloorDimensions().screenHeight)}px`,
