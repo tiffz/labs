@@ -33,7 +33,7 @@ src/count/
 ├── components/          # UI primitives specific to count
 ├── engine/              # Pulse scheduler / subdivision engine
 ├── hooks/               # State hooks
-├── storage/             # Persistence for last-used subdivision & tempo
+├── storage/             # Saved song profiles (tempo, meter, grouping, subdivision, volumes)
 └── styles/              # Pulse and layout CSS
 ```
 

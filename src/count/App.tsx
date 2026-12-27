@@ -15,8 +15,11 @@ import { CountInOverlay } from './components/CountInOverlay';
 import PulseTooltip from './components/PulseTooltip';
 import { MetronomeEngine } from './engine/MetronomeEngine';
 import type { SubdivisionVolumes, SubdivisionChannel, BeatEvent, VoiceMode, SubdivisionLevel } from './engine/types';
-import { eighthBaseSlotsPerEighth, slotsPerBeat, getSubdivisionOptions, getDefaultSubdivisionLevel, VOICE_SUBDIV_MIN_DUR } from './engine/types';
+import { eighthBaseSlotsPerEighth, slotsPerBeat, VOICE_SUBDIV_MIN_DUR } from './engine/types';
 import { useSongProfiles, loadLastSession, saveLastSession } from './hooks/useSongProfiles';
+import { useSpacebarPlayback } from './hooks/useSpacebarPlayback';
+import { subdivisionLevelFor } from './subdivisionLevel';
+import type { SongProfile } from './storage/pulseStorage';
 import { readUrlParams, hasUrlParams, useUrlSync } from './hooks/useUrlParams';
 import { createAppAnalytics } from '../shared/utils/analytics';
 import { requestWakeLock, releaseWakeLock } from '../shared/audio/wakeLock';
@@ -37,9 +40,12 @@ function getInitialState() {
   const fromUrl = hasUrlParams() ? readUrlParams() : null;
   const saved = fromUrl ? null : loadLastSession();
   const volumes = fromUrl?.volumes ?? saved?.volumes ?? { ...DEFAULT_VOLUMES };
-  const subdivisionLevel = fromUrl?.subdivisionLevel;
+  const timeSignature = fromUrl?.timeSignature ?? saved?.timeSignature ?? DEFAULT_TIME_SIG;
+  const subdivisionLevel = fromUrl
+    ? fromUrl.subdivisionLevel
+    : subdivisionLevelFor(timeSignature, saved?.subdivisionLevel);
 
-  if (subdivisionLevel) {
+  if (fromUrl && subdivisionLevel) {
     const needsEighth = (typeof subdivisionLevel === 'number' && subdivisionLevel >= 2) || subdivisionLevel === 'swing8';
     const needsSixteenth = subdivisionLevel === 4;
     if (needsEighth && volumes.eighth === 0) volumes.eighth = DEFAULT_EIGHTH_VOL;
@@ -48,7 +54,7 @@ function getInitialState() {
 
   return {
     bpm: fromUrl?.bpm ?? saved?.bpm ?? DEFAULT_BPM,
-    timeSignature: fromUrl?.timeSignature ?? saved?.timeSignature ?? DEFAULT_TIME_SIG,
+    timeSignature,
     volumes,
     beatGrouping: fromUrl?.beatGrouping ?? saved?.beatGrouping ?? undefined,
     subdivisionLevel,
@@ -115,6 +121,8 @@ export default function App() {
   const [currentBeat, setCurrentBeat] = useState<BeatEvent | null>(null);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>(initial.voiceMode ?? 'counting');
 
+  /** Remounts the time signature control, so its half-typed grouping gives way to the profile's. */
+  const [profileLoads, setProfileLoads] = useState(0);
   const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null);
   const [aboutAnchor, setAboutAnchor] = useState<HTMLElement | null>(null);
   const aboutHoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -169,8 +177,8 @@ export default function App() {
   const profiles = useSongProfiles();
 
   useEffect(() => {
-    saveLastSession({ bpm, timeSignature, volumes, beatGrouping });
-  }, [bpm, timeSignature, volumes, beatGrouping]);
+    saveLastSession({ bpm, timeSignature, volumes, beatGrouping, subdivisionLevel });
+  }, [bpm, timeSignature, volumes, beatGrouping, subdivisionLevel]);
 
   const titleAnimTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const countInExitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -297,9 +305,8 @@ export default function App() {
     engineRef.current?.setTimeSignature(ts, ts.denominator === 4 ? undefined : grouping);
 
     setSubdivisionLevel((prev) => {
-      const available = getSubdivisionOptions(ts);
-      if (available.some((o) => o.level === prev)) return prev;
-      const next = getDefaultSubdivisionLevel(ts);
+      const next = subdivisionLevelFor(ts, prev);
+      if (next === prev) return prev;
       engineRef.current?.setSubdivisionLevel(next);
       return next;
     });
@@ -380,37 +387,29 @@ export default function App() {
     });
   }, []);
 
-  const handleLoadProfile = useCallback((profile: {
-    name?: string;
-    bpm: number;
-    timeSignature: TimeSignature;
-    volumes: SubdivisionVolumes;
-    beatGrouping?: string;
-  }) => {
+  const handleLoadProfile = useCallback((profile: SongProfile) => {
+    // Profiles saved before subdivisions were stored have none: keep the current one if it fits.
+    const level = subdivisionLevelFor(
+      profile.timeSignature,
+      profile.subdivisionLevel ?? subdivisionLevel,
+    );
     setBpm(profile.bpm);
     setTimeSignature(profile.timeSignature);
     setVolumes(profile.volumes);
     setBeatGrouping(profile.beatGrouping);
+    setSubdivisionLevel(level);
+    setProfileLoads((n) => n + 1);
     setProfileAnchor(null);
     if (engineRef.current) {
       engineRef.current.setTempo(profile.bpm);
       engineRef.current.setTimeSignature(profile.timeSignature, profile.beatGrouping);
       engineRef.current.setSubdivisionVolumes(profile.volumes);
+      engineRef.current.setSubdivisionLevel(level);
     }
     analytics.trackEvent('profile_load', { bpm: profile.bpm });
-  }, []);
+  }, [subdivisionLevel]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space') return;
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      e.preventDefault();
-      handlePlay();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handlePlay]);
+  useSpacebarPlayback(handlePlay);
 
   useEffect(() => {
     return () => {
@@ -571,6 +570,7 @@ export default function App() {
           currentTimeSignature={timeSignature}
           currentVolumes={volumes}
           currentBeatGrouping={beatGrouping}
+          currentSubdivisionLevel={subdivisionLevel}
           profiles={profiles.profiles}
           onSave={(...args) => { profiles.save(...args); analytics.trackEvent('profile_save'); }}
           onLoad={handleLoadProfile}
@@ -661,6 +661,7 @@ export default function App() {
 
           <section className="pulse-transport-right">
             <TimeSignatureControl
+              key={profileLoads}
               timeSignature={timeSignature}
               beatGrouping={beatGrouping}
               onChange={handleTimeSignatureChange}

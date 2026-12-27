@@ -1,5 +1,5 @@
 import type { TimeSignature } from '../../shared/rhythm/types';
-import type { SubdivisionVolumes } from '../engine/types';
+import type { SubdivisionLevel, SubdivisionVolumes } from '../engine/types';
 
 const DB_NAME = 'pulse-profiles';
 const DB_VERSION = 1;
@@ -12,6 +12,8 @@ export interface SongProfile {
   timeSignature: TimeSignature;
   volumes: SubdivisionVolumes;
   beatGrouping?: string;
+  /** Missing on profiles saved before it was stored. */
+  subdivisionLevel?: SubdivisionLevel;
   createdAt: string;
   updatedAt: string;
 }
