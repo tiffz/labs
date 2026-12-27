@@ -11,6 +11,9 @@ Classify every screenshot diff with [`docs/VISUAL_JUDGE_RUBRIC.md`](../../../doc
 
 ## 1. Obtain the diffs
 
+The pull request's **pages look different** comment has the before and after already. For a person's verdict,
+send those, or `npm run pictures`, in chat.
+
 **From CI** (blocking scoped visual step or advisory warning):
 
 ```bash

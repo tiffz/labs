@@ -85,6 +85,7 @@
     "test:e2e:visual:crossbrowser": "VISUAL_MULTI_BROWSER=true playwright test --project=visual --project=visual-firefox --project=visual-webkit e2e/visual/apps.visual.spec.ts",
     "test:e2e:visual:crossbrowser:update": "VISUAL_MULTI_BROWSER=true playwright test --project=visual --project=visual-firefox --project=visual-webkit e2e/visual/apps.visual.spec.ts --update-snapshots",
     "test:e2e:visual:report": "playwright show-report",
+    "pictures": "node scripts/page-pictures.mjs",
     "visual:review": "node scripts/review-visual-diffs.mjs",
     "test:audio:regression": "vitest run src/shared/beat/regression/syntheticAudioGenerator.audio-regression.test.ts",
     "test:audio:regression:update": "UPDATE_AUDIO_BASELINES=true vitest run src/shared/beat/regression/syntheticAudioGenerator.audio-regression.test.ts",

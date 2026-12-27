@@ -66,7 +66,7 @@ Worse means an undo. The limits accept only an exact undo of a merge the log lis
 
 - **Taste.** It logs a fix that changes the look as `needs-person`. The usual sign is a red
   `e2e (visual)` check: more than 1% of a reference screenshot changed, and it may not replace one. It
-  leaves the pull request open. After a yes, cut a branch with another name from the agent's (the
+  leaves the pull request open, with the before and after in a comment. After a yes, cut a branch with another name from the agent's (the
   limits refuse a reference screenshot on a `nightly/` branch), import the picture from that run's
   `visual-regression-artifacts` (skill
   [`labs-visual-regression`](../.agents/skills/labs-visual-regression/SKILL.md)), and merge that.
