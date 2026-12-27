@@ -43,6 +43,11 @@ export interface LabsYouTubePlayerProps {
 
 type YtInstance = YtPlayerInstance;
 
+/** A reading this close to the chosen start, or past it, means the player got there. */
+const START_ARRIVED_SEC = 0.25;
+/** After this, believe the player: it did not go where it was told. */
+const START_ARRIVES_WITHIN_MS = 2_000;
+
 const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
   videoId,
   playerVars,
@@ -61,6 +66,12 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
   const onPlayerErrorRef = useRef(onPlayerError);
   const onEndedRef = useRef(onEnded);
   const prevYtPlayerStateRef = useRef<number | null>(null);
+  /**
+   * Where to start a video that has not played yet. YouTube starts such a video by itself on
+   * `seekTo`, so the position waits here until something plays it. Once sent, it stays until the
+   * player reports it: for about 100 ms more the player still says 0.
+   */
+  const startRef = useRef<{ sec: number; sentAtMs: number | null } | null>(null);
   const playerDomId = useMemo(() => `labs-yt-${crypto.randomUUID()}`, []);
 
   useEffect(() => {
@@ -79,6 +90,24 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
     onEndedRef.current = onEnded;
   }, [onEnded]);
 
+  const sendStart = useCallback((player: YtInstance) => {
+    const start = startRef.current;
+    if (!start || start.sentAtMs != null) return;
+    start.sentAtMs = performance.now();
+    player.seekTo(start.sec, true);
+  }, []);
+
+  const readTime = useCallback((player: YtInstance): number => {
+    const start = startRef.current;
+    if (start && start.sentAtMs == null) return start.sec;
+    const t = player.getCurrentTime();
+    if (!start) return t;
+    const arrived = t >= start.sec - START_ARRIVED_SEC;
+    if (!arrived && performance.now() - start.sentAtMs! < START_ARRIVES_WITHIN_MS) return start.sec;
+    startRef.current = null;
+    return t;
+  }, []);
+
   const emitState = useCallback(() => {
     const player = playerRef.current;
     const YT = readYouTubeIframeApi();
@@ -88,18 +117,22 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
     // the iframe boundary. Swallow so it never surfaces as an `Uncaught` in LabsYouTubePlayer.
     try {
       const st = player.getPlayerState();
+      const BUFFERING = YT.PlayerState?.BUFFERING ?? 3;
+      const PLAYING = YT.PlayerState?.PLAYING ?? 1;
+      // Play pressed inside the video: it started without going through `play`.
+      if (st === BUFFERING || st === PLAYING) sendStart(player);
       const ENDED = YT.PlayerState?.ENDED ?? 0;
       const prev = prevYtPlayerStateRef.current;
       if (prev !== null && prev !== ENDED && st === ENDED) {
         onEndedRef.current?.();
       }
       prevYtPlayerStateRef.current = st;
-      const playing = st === (YT.PlayerState?.PLAYING ?? 1);
+      const playing = st === PLAYING;
       const nextState = {
-        currentTime: player.getCurrentTime() || 0,
+        currentTime: readTime(player) || 0,
         duration: player.getDuration() || 0,
         isPlaying: playing,
-        isBuffering: st === (YT.PlayerState?.BUFFERING ?? 3),
+        isBuffering: st === BUFFERING,
         playbackRate: player.getPlaybackRate?.() || 1,
       };
       try {
@@ -110,7 +143,7 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
     } catch {
       /* iframe not ready / torn down — skip this tick */
     }
-  }, []);
+  }, [readTime, sendStart]);
 
   useEffect(() => {
     if (!videoId || !hostRef.current) return;
@@ -143,6 +176,7 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
                 play: () => {
                   try {
                     player.unMute();
+                    sendStart(player);
                     player.playVideo();
                   } catch {
                     /* iframe not ready / torn down */
@@ -157,7 +191,15 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
                 },
                 seekTo: (seconds: number) => {
                   try {
-                    player.seekTo(Math.max(0, seconds), true);
+                    const t = Math.max(0, seconds);
+                    const st = player.getPlayerState();
+                    const UNSTARTED = -1;
+                    if (st === UNSTARTED || st === (ytApi.PlayerState?.CUED ?? 5)) {
+                      startRef.current = { sec: t, sentAtMs: null };
+                      return;
+                    }
+                    startRef.current = null;
+                    player.seekTo(t, true);
                   } catch {
                     /* iframe not ready / torn down */
                   }
@@ -173,7 +215,7 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
                  */
                 getCurrentTime: () => {
                   try {
-                    const t = player.getCurrentTime();
+                    const t = readTime(player);
                     return typeof t === 'number' && Number.isFinite(t) ? t : Number.NaN;
                   } catch {
                     return Number.NaN;
@@ -234,6 +276,7 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
     return () => {
       mounted = false;
       prevYtPlayerStateRef.current = null;
+      startRef.current = null;
       onControllerReadyRef.current?.(null);
       if (pollTimerRef.current !== null) {
         window.clearInterval(pollTimerRef.current);
@@ -248,7 +291,7 @@ const LabsYouTubePlayer: React.FC<LabsYouTubePlayerProps> = ({
         playerRef.current = null;
       }
     };
-  }, [videoId, playerDomId, playerVars, emitState]);
+  }, [videoId, playerDomId, playerVars, emitState, readTime, sendStart]);
 
   return (
     <div className={hostClassName}>

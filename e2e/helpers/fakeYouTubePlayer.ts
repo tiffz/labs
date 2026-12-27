@@ -48,6 +48,7 @@ function installFakeYouTube(options: {
     private state = State.CUED;
     private position = 0;
     private playingSince = 0;
+    private staleUntil = 0;
     private rate = 1;
     private volume = 100;
     private timers: number[] = [];
@@ -132,6 +133,9 @@ function installFakeYouTube(options: {
     }
 
     seekTo(seconds: number): void {
+      // Measured: a video that has not played yet still says 0 for 50-100 ms after this.
+      if (this.state === State.CUED || this.state === State.UNSTARTED)
+        this.staleUntil = performance.now() + 80;
       this.position = Math.min(seconds, durationSec);
       this.playingSince = performance.now();
       // Only a paused video stays put: a cued one starts to play, as the real one does.
@@ -139,6 +143,7 @@ function installFakeYouTube(options: {
     }
 
     getCurrentTime(): number {
+      if (performance.now() < this.staleUntil) return 0;
       if (this.state !== State.PLAYING) return this.position;
       const played =
         ((performance.now() - this.playingSince) / 1000) * this.rate;

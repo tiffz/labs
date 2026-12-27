@@ -415,8 +415,6 @@ async function openSection(
       )
     )
     .toBeCloseTo(startSec, 3);
-  // Clear the section's hover card: it covers the loop-mode buttons.
-  await page.mouse.move(0, 0);
 }
 
 test.describe('Stanza metronome and drums at section boundaries', () => {
@@ -585,7 +583,6 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
     await expect
       .poll(() => page.evaluate(() => window.__fakeYouTubeMedia!.currentTime))
       .toBeCloseTo(VERSE_START_SEC, 3);
-    await page.mouse.move(0, 0);
     await page.evaluate(() => {
       window.__stanzaHits = [];
       window.__stanzaClock = [];
@@ -626,6 +623,23 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
     await page.evaluate(() => window.__fakeYouTubePressInVideo!());
     await songPast(page, 1.1);
     expectDownbeatAt(await collect(page), 0, 'start in the video');
+  });
+
+  test('Play inside the video at a chosen section sounds only its beat 1', async ({
+    page,
+  }) => {
+    await openYoutubeSong(page);
+    await page.locator('button[aria-label^="Section Verse"]').first().click();
+    await page.evaluate(() => window.__fakeYouTubePressInVideo!());
+    await songPast(page, VERSE_START_SEC + 1.1);
+    const { hits, clock } = await collect(page);
+    expectDownbeatAt(
+      { hits, clock: clock.filter(([, t]) => t >= VERSE_START_SEC) },
+      VERSE_START_SEC,
+      'section start in the video'
+    );
+    // The player says 0:00 for a moment first. The beat there must stay silent.
+    expect(hits.filter((h) => h.songTime < VERSE_START_SEC - 0.05)).toEqual([]);
   });
 
   test('a looped section sounds beat 1 on every pass', async ({ page }) => {

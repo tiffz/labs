@@ -86,6 +86,9 @@ for about 270 ms with its clock held still. The first reading after that is 0.1-
   start or loop pass. Nothing earlier says the music has started. Later beats are on the grid.
 - Stems still wait for PLAYING, and the loop tick skips a loading player: a held clock is no position
   to wrap from.
+- A video that has not played yet starts by itself on `seekTo`. `LabsYouTubePlayer` holds the position
+  until something plays the video, in the app or inside the frame. It then reports that position until
+  the player does: for up to 100 ms the player still says 0, and the beat at 0:00 would sound.
 
 `e2e/helpers/fakeYouTubePlayer.ts` stands in for the player with these timings.
 
