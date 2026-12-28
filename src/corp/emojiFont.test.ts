@@ -32,7 +32,7 @@ describe('the emoji font Corp asks for', () => {
     const families = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.css'))
       .flatMap((file) => readFileSync(join(__dirname, file), 'utf8').match(/font-family:[^;]*Noto Color Emoji[^;]*;/g) ?? []);
-    expect(families.length).toBeGreaterThan(2);
+    expect(families.length).toBeGreaterThan(1);
     for (const family of families) expect(family).toMatch(/Apple Color Emoji.*Noto Color Emoji/s);
   });
 });

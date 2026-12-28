@@ -1,415 +1,232 @@
 /**
- * Won't Fix, the one-floor prototype. Pure rules, no React.
+ * Won't Fix: one office floor. Pure rules, no React. This file plays a turn.
  *
- * One verb: walk into a problem and it slides until something stops it.
- * What stops it decides the move: Kevin (reassign), Prod (launch), or,
- * when it is already against a wall, you (fix).
+ * One verb: walk into a problem and it slides until something stops it. Get it out of your sight and
+ * it is someone else's, for a while. It comes back bigger. Find 3 people to approve you, then leave.
  */
 import * as copy from './copy';
+import { at, cellAt, distances, type Pos, propOn, STEPS, WIDTH } from './floor';
+import { pick, shuffle } from './random';
+import {
+  type Game,
+  LEAVE_LENGTH,
+  free,
+  say,
+  MANAGER_SYNC_EVERY,
+  MAX_PROBLEMS,
+  add,
+  addProblem,
+  rest,
+  sees,
+  mark,
+  stepToward,
+  type Problem,
+  teach,
+  same,
+  distance,
+  kevinAt,
+  DETERMINED,
+  has,
+  NOTICE,
+  GIVES_UP_AFTER,
+  THREAD_DIES_AFTER,
+  remove,
+  GROW_EVERY,
+  spend,
+  approved,
+  APPROVALS_NEEDED,
+  FEEDBACK_EVERY,
+  SPAWN_EVERY,
+  freeIn,
+  newTitle,
+  maxEnergy,
+  COFFEE,
+  type Dir,
+  clone,
+  STEP,
+  problemAt,
+  approverAt,
+  FLOORS,
+  PERKS,
+  look,
+} from './state';
+import { merge, touchThread, shove } from './shove';
+import { goal, wayTo } from './guide';
+import { talk } from './people';
+export {
+  APPROVALS_NEEDED,
+  FLOORS,
+  type Dir,
+  type Problem,
+  type ApproverKind,
+  type Want,
+  type Stamp,
+  type GameEvent,
+  PERKS,
+  type PerkKind,
+  type Game,
+  STEP,
+  distance,
+  sees,
+  maxEnergy,
+  approved,
+} from './state';
+export { goal, wayTo, route } from './guide';
+export { preview } from './shove';
+export { newGame, rideLift } from './setup';
 
-export const SIZE = 7;
-export const DEADLINE = 40;
-export const MAX_ENERGY = 14;
-const KEVIN_CAPACITY = 1;
-export const PROD: Pos = { x: 3, y: 0 };
-const GROW_EVERY = 9;
-const LAUNCH_RETURNS_AFTER = 8;
-const THREAD_DIES_AFTER = 7;
-const MAX_THREADS = 6;
-const LEAVE_LENGTH = 5;
-const KEVIN_WORKS_EVERY = 14;
-const MANAGER_SYNC_EVERY = 8;
-
-export type Pos = { x: number; y: number };
-export type Dir = 'up' | 'down' | 'left' | 'right';
-export type ProblemKind = 'bug' | 'sync' | 'thread';
-
-export type Problem = {
-  id: number;
-  kind: ProblemKind;
-  pos: Pos;
-  /** Bug: 1 bug, 2 P1, 3 outage. Sync: 2 quick sync, 1 follow-up. Thread: 1. */
-  size: number;
-  title: string;
-  /** Turns since it last grew (bug) or was last touched (thread). */
-  age: number;
-  stunned: boolean;
-};
-
-export type Kevin = {
-  pos: Pos;
-  status: 'peer' | 'leave' | 'manager';
-  load: number;
-  /** Turns spent in the current status, or on the current piece of work. */
-  clock: number;
-  says: string;
-};
-
-export type Stats = {
-  launched: number;
-  launchedSize: number;
-  reassigned: number;
-  fixed: number;
-  merged: number;
-  attended: number;
-  replied: number;
-  quiet: number;
-  kevinLeft: number;
-};
-
-export type Game = {
-  rng: number;
-  nextId: number;
-  turn: number;
-  energy: number;
-  player: Pos;
-  kevin: Kevin;
-  problems: Problem[];
-  /** Problems that left the board this turn, kept one turn so the slide can be seen. */
-  leaving: Problem[];
-  inProd: { due: number; problem: Problem }[];
-  stats: Stats;
-  /** The latest lines, most important first, and the turn they are from. */
-  news: copy.Line[];
-  newsTurn: number;
-  /** Energy lost this turn, and what took it. */
-  cost: number;
-  costBy: string;
-  hits: number;
-  slides: number;
-  /** Hints already given, so each is said once. */
-  taught: string[];
-  /** Bug titles already seen, so none repeats until they all have. */
-  titles: string[];
-  phase: 'floor' | 'packet';
-  burnedOut: boolean;
-};
-
-const STEP: Record<Dir, Pos> = {
-  up: { x: 0, y: -1 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
-  right: { x: 1, y: 0 },
-};
-
-/** Staged arrivals. The first bug starts between you and Kevin, so any seed can open on that joke. */
-const OPENING: Record<number, ProblemKind> = {
-  2: 'bug',
-  3: 'bug',
-  9: 'sync',
-  16: 'thread',
-};
-const SPAWN_EVERY = 5;
-
-const add = (a: Pos, b: Pos): Pos => ({ x: a.x + b.x, y: a.y + b.y });
-const same = (a: Pos, b: Pos) => a.x === b.x && a.y === b.y;
-const distance = (a: Pos, b: Pos) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-const inside = (p: Pos) => p.x >= 0 && p.y >= 0 && p.x < SIZE && p.y < SIZE;
-
-/** mulberry32, with its state in the game so a seed replays exactly. */
-export function random(g: { rng: number }): number {
-  g.rng = (g.rng + 0x6d2b79f5) | 0;
-  let t = Math.imul(g.rng ^ (g.rng >>> 15), 1 | g.rng);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-const pick = <T>(g: Game, list: readonly T[]): T =>
-  list[Math.floor(random(g) * list.length)];
-
-const problemAt = (g: Game, p: Pos) => g.problems.find((it) => same(it.pos, p));
-const kevinAt = (g: Game, p: Pos) =>
-  g.kevin.status !== 'leave' && same(g.kevin.pos, p);
-const free = (g: Game, p: Pos) =>
-  inside(p) &&
-  !same(p, PROD) &&
-  !same(p, g.player) &&
-  !kevinAt(g, p) &&
-  !problemAt(g, p);
-
-function freeCells(g: Game): Pos[] {
-  const cells: Pos[] = [];
-  for (let y = 0; y < SIZE; y++)
-    for (let x = 0; x < SIZE; x++) if (free(g, { x, y })) cells.push({ x, y });
-  return cells;
-}
-
-function addProblem(
-  g: Game,
-  kind: ProblemKind,
-  pos: Pos,
-  size: number,
-  title: string
-): Problem {
-  const problem: Problem = {
-    id: g.nextId++,
-    kind,
-    pos,
-    size,
-    title,
-    age: 0,
-    stunned: true,
+/** You pressed the button in the corner. It is a real button. This is not a turn. */
+export function pressTheButton(before: Game): Game {
+  return {
+    ...before,
+    news: [copy.pressed(before.chats)],
+    newsTurn: before.turn,
+    chats: before.chats + 1,
+    events: [],
   };
-  g.problems.push(problem);
-  return problem;
 }
 
-function remove(g: Game, problem: Problem, lastSeenAt = problem.pos) {
-  g.problems = g.problems.filter((it) => it.id !== problem.id);
-  g.leaving.push({ ...problem, pos: lastSeenAt });
-}
-
-function spend(g: Game, cost: number, by: string) {
-  g.energy -= cost;
-  g.cost += cost;
-  g.costBy = by;
-}
-
-/** True the first time it is asked about a hint. */
-function teach(g: Game, hint: string): boolean {
-  if (g.taught.includes(hint)) return false;
-  g.taught.push(hint);
-  return true;
-}
-
-function arrive(g: Game, kind: ProblemKind, line?: copy.Line) {
-  if (kind === 'thread' && g.problems.some((it) => it.kind === 'thread'))
-    kind = 'bug';
-  const cells = freeCells(g).filter((p) => distance(p, g.player) >= 3);
-  if (cells.length === 0) return;
-  const pos = pick(g, cells);
-  if (kind === 'bug') {
-    if (copy.BUG_TITLES.every((it) => g.titles.includes(it))) g.titles = [];
-    const title = pick(
-      g,
-      copy.BUG_TITLES.filter((it) => !g.titles.includes(it))
-    );
-    g.titles.push(title);
-    addProblem(g, 'bug', pos, 1, title);
-    const news = line ?? copy.newBug(title);
-    const another = g.problems.filter((it) => it.kind === 'bug').length > 1;
-    if (another && g.stats.merged === 0 && teach(g, 'merge')) {
-      g.news.push({ ...news, kevin: copy.MERGE_HINT, rank: 3 });
-    } else g.news.push(news);
-  } else if (kind === 'sync') {
-    addProblem(g, 'sync', pos, 2, copy.SYNC);
-    g.news.push(line ?? copy.NEW_SYNC);
-  } else {
-    addProblem(g, 'thread', pos, 1, copy.THREAD);
-    g.news.push(line ?? copy.NEW_THREAD);
-  }
-}
-
-export function newGame(seed: number): Game {
-  const g: Game = {
-    rng: seed | 0,
-    nextId: 1,
-    turn: 0,
-    energy: MAX_ENERGY,
-    player: { x: 1, y: 3 },
-    kevin: { pos: { x: 5, y: 3 }, status: 'peer', load: 0, clock: 0, says: '' },
-    problems: [],
-    leaving: [],
-    inProd: [],
-    stats: {
-      launched: 0,
-      launchedSize: 0,
-      reassigned: 0,
-      fixed: 0,
-      merged: 0,
-      attended: 0,
-      replied: 0,
-      quiet: 0,
-      kevinLeft: 0,
-    },
-    news: [copy.WELCOME, copy.FIRST_HINT],
-    newsTurn: 0,
-    cost: 0,
-    costBy: '',
-    hits: 0,
-    slides: 0,
-    taught: [],
-    titles: [copy.FIRST_BUG],
-    phase: 'floor',
-    burnedOut: false,
-  };
-  addProblem(g, 'bug', { x: 2, y: 3 }, 1, copy.FIRST_BUG);
-  return g;
-}
-
-/** Touching a thread in any way makes it longer. Only silence kills it. */
-function touchThread(g: Game, thread: Problem, line: copy.Line) {
-  const threads = g.problems.filter((it) => it.kind === 'thread');
-  for (const it of threads) it.age = 0;
-  if (threads.length < MAX_THREADS) {
-    const near = (Object.values(STEP) as Pos[])
-      .map((d) => add(thread.pos, d))
-      .filter((p) => free(g, p));
-    if (near.length > 0) addProblem(g, 'thread', pick(g, near), 1, copy.THREAD);
-  }
-  g.news.push(line);
-}
-
-function giveToKevin(g: Game, problem: Problem, from: Pos) {
-  const { kevin } = g;
-  if (kevin.status === 'manager') {
-    problem.pos = from;
-    kevin.says = copy.KEVIN_BOUNCE_SAYS;
-    g.news.push(copy.KEVIN_BOUNCE);
-    return;
-  }
-  remove(g, problem, kevin.pos);
-  g.stats.reassigned++;
-  if (kevin.load === 0) kevin.clock = 0;
-  kevin.load++;
-  if (kevin.load <= KEVIN_CAPACITY) {
-    kevin.says = copy.KEVIN_LOADED;
-    g.news.push(problem.kind === 'sync' ? copy.KEVIN_ATTENDS : copy.REASSIGNED);
-    return;
-  }
-  // One too many. Everything he was holding comes back as one thing.
-  g.stats.kevinLeft++;
-  kevin.status = 'leave';
-  kevin.clock = 0;
-  kevin.load = 0;
-  kevin.says = '';
-  addProblem(g, 'bug', { ...kevin.pos }, 3, copy.MERGED_TITLE);
-  g.news.push(copy.KEVIN_LEAVES);
-}
-
-function fix(g: Game, problem: Problem) {
-  if (problem.kind === 'sync') {
-    spend(g, 1, 'a meeting');
-    g.stats.attended++;
-    remove(g, problem);
-    if (problem.size === 1) {
-      g.news.push(copy.FOLLOW_UP_DONE);
-      return;
-    }
-    const near = freeCells(g).sort(
-      (a, b) => distance(a, problem.pos) - distance(b, problem.pos)
-    );
-    for (const pos of near.slice(0, 2))
-      addProblem(g, 'sync', pos, 1, copy.FOLLOW_UP);
-    g.news.push(copy.SYNC_SPLITS);
-    return;
-  }
-  spend(g, problem.size, `fixing "${problem.title}"`);
-  g.stats.fixed++;
-  remove(g, problem);
-  g.news.push(copy.fixed(problem.size));
-}
-
-function shove(g: Game, problem: Problem, dir: Dir) {
-  const step = STEP[dir];
-  const from = problem.pos;
-  let at = from;
-  problem.stunned = true;
-  for (;;) {
-    const next = add(at, step);
-    if (same(next, PROD)) {
-      remove(g, problem, PROD);
-      g.stats.launched++;
-      g.stats.launchedSize += problem.size;
-      g.inProd.push({ due: g.turn + LAUNCH_RETURNS_AFTER, problem });
-      g.news.push(
-        problem.kind === 'sync'
-          ? copy.SYNC_LAUNCHED
-          : copy.launched(g.stats.launched)
-      );
-      return;
-    }
-    if (kevinAt(g, next)) {
-      giveToKevin(g, problem, from);
-      return;
-    }
-    const other = problemAt(g, next);
-    if (other?.kind === 'thread') {
-      problem.pos = at;
-      touchThread(g, other, copy.THREAD_HIT);
-      return;
-    }
-    if (other?.kind === 'bug' && problem.kind === 'bug') {
-      remove(g, problem, next);
-      other.size = Math.min(3, other.size + problem.size);
-      other.age = 0;
-      other.stunned = true;
-      g.stats.merged++;
-      g.news.push(copy.DUPLICATE);
-      return;
-    }
-    if (other || !inside(next)) {
-      if (same(at, from) && !other) fix(g, problem);
-      else {
-        problem.pos = at;
-        const wall = problem.kind === 'sync' ? copy.WALL_SYNC : copy.WALL_BUG;
-        if (same(at, from)) g.news.push(copy.BLOCKED);
-        else if (!other && teach(g, `wall-${problem.kind}`)) g.news.push(wall);
-        else g.news.push(copy.slid(g.slides++));
-      }
-      return;
-    }
-    at = next;
-  }
-}
-
-function moveToward(g: Game, from: Pos, target: Pos): Pos {
-  const dx = Math.sign(target.x - from.x);
-  const dy = Math.sign(target.y - from.y);
-  const alongX = { x: from.x + dx, y: from.y };
-  const alongY = { x: from.x, y: from.y + dy };
-  const wide = Math.abs(target.x - from.x) >= Math.abs(target.y - from.y);
-  const tries = wide ? [alongX, alongY] : [alongY, alongX];
-  return tries.find((p) => !same(p, from) && free(g, p)) ?? from;
-}
-
-function kevinTurn(g: Game) {
+function kevinTurn(g: Game, map: Uint16Array) {
   const { kevin } = g;
   kevin.clock++;
   if (kevin.status === 'leave') {
     if (kevin.clock < LEAVE_LENGTH) return;
-    const cells = freeCells(g).filter((p) => distance(p, g.player) >= 2);
-    if (cells.length === 0) return;
-    kevin.pos = pick(g, cells);
-    kevin.status = 'manager';
-    kevin.clock = 0;
-    kevin.says = copy.KEVIN_MANAGER_SAYS;
-    g.news.push(copy.KEVIN_PROMOTED);
-    return;
+    const near = [...map.keys()].filter(
+      (i) =>
+        map[i] >= 2 &&
+        map[i] <= 6 &&
+        free(g, { x: i % WIDTH, y: Math.floor(i / WIDTH) })
+    );
+    if (near.length === 0) return;
+    const i = pick(g, near);
+    g.kevin = {
+      pos: { x: i % WIDTH, y: Math.floor(i / WIDTH) },
+      status: 'manager',
+      load: 0,
+      clock: 0,
+      warned: false,
+      needs: 0,
+    };
+    return say(g, copy.KEVIN_PROMOTED);
   }
-  if (kevin.status === 'manager') {
-    if (kevin.clock % MANAGER_SYNC_EVERY === 0)
-      arrive(g, 'sync', copy.KEVIN_SYNC);
-    // He checks in, which mostly means standing where you were about to go.
-    if (kevin.clock % 2 === 0 && distance(kevin.pos, g.player) > 1) {
-      kevin.pos = moveToward(g, kevin.pos, g.player);
+  if (
+    kevin.status === 'manager' &&
+    kevin.clock % MANAGER_SYNC_EVERY === 0 &&
+    g.problems.length < MAX_PROBLEMS
+  ) {
+    const spots = STEPS.map((s) => add(kevin.pos, s)).filter((p) => free(g, p));
+    if (spots.length > 0) {
+      addProblem(g, 'sync', pick(g, spots), 2, copy.SYNC).awake = true;
+      say(g, copy.KEVIN_SYNC);
     }
-    return;
   }
   if (kevin.load > 0) {
-    if (kevin.clock >= KEVIN_WORKS_EVERY) {
-      kevin.clock = 0;
+    // He works where he stands. Then he comes to find you.
+    if (kevin.clock >= kevin.needs) {
       kevin.load--;
-      kevin.says = '';
-      g.news.push(copy.KEVIN_CLOSED_ONE);
+      kevin.clock = 0;
+      kevin.warned = false;
+      rest(g, 1);
+      say(g, copy.kevinClosed(g.chats++));
+      if (sees(g, kevin.pos)) mark(g, 'fixed', kevin.pos);
     }
-  } else if (
-    g.turn > 6 &&
-    kevin.clock % 2 === 0 &&
-    distance(kevin.pos, g.player) > 2
-  ) {
-    // With nothing to do, he drifts over to see if you need anything.
-    kevin.pos = moveToward(g, kevin.pos, g.player);
-  }
+  } else if (map[at(kevin.pos.x, kevin.pos.y)] > 2)
+    kevin.pos = stepToward(g, kevin.pos, map);
 }
 
-function problemsTurn(g: Game) {
+function meet(g: Game, problem: Problem) {
+  if (problem.kind === 'thread' && teach(g, 'thread')) say(g, copy.NEW_THREAD);
+  if (problem.kind === 'sync' && teach(g, 'sync')) say(g, copy.NEW_SYNC);
+  if (problem.kind === 'bug' && problem.size === 3 && teach(g, 'outage'))
+    say(g, copy.NEW_OUTAGE);
+}
+
+function chase(g: Game, problem: Problem, map: Uint16Array) {
+  const next = stepToward(g, problem.pos, map);
+  if (!same(next, problem.pos)) {
+    problem.pos = next;
+    return;
+  }
+  const here = map[at(problem.pos.x, problem.pos.y)];
+  const ahead = g.problems.find(
+    (it) =>
+      it.kind === problem.kind &&
+      distance(it.pos, problem.pos) === 1 &&
+      map[at(it.pos.x, it.pos.y)] < here
+  );
+  if (ahead) return merge(g, problem, ahead);
+  // A meeting does not wait behind a bug. It gets moved up.
+  const bug =
+    problem.kind === 'sync' &&
+    g.problems.find(
+      (it) =>
+        it.kind === 'bug' &&
+        distance(it.pos, problem.pos) === 1 &&
+        map[at(it.pos.x, it.pos.y)] < here
+    );
+  if (bug) [bug.pos, problem.pos] = [problem.pos, bug.pos];
+  // Kevin has no conflicts at that time, so he steps aside for it.
+  else if (
+    problem.kind === 'sync' &&
+    distance(g.kevin.pos, problem.pos) === 1 &&
+    kevinAt(g, g.kevin.pos) &&
+    map[at(g.kevin.pos.x, g.kevin.pos.y)] < here
+  )
+    [g.kevin.pos, problem.pos] = [problem.pos, g.kevin.pos];
+}
+
+function problemsTurn(g: Game, map: Uint16Array) {
   for (const problem of [...g.problems]) {
-    problem.age++;
+    if (!g.problems.includes(problem)) continue;
+    const near = sees(g, problem.pos);
+    if (problem.due !== null && g.turn >= problem.due) {
+      problem.due = null;
+      problem.awake = true;
+      problem.lost = DETERMINED;
+      if (problem.kind === 'bug') problem.size = Math.min(3, problem.size + 1);
+      problem.news = 'back';
+    }
+    if (
+      !problem.awake &&
+      near &&
+      map[at(problem.pos.x, problem.pos.y)] <=
+        (problem.kind === 'sync' && has(g, 'headphones') ? 2 : NOTICE)
+    ) {
+      problem.awake = true;
+      problem.due = null;
+      problem.stunned = Math.max(1, problem.stunned);
+      g.alarm = true;
+      meet(g, problem);
+    }
+    if (near && problem.news) {
+      if (problem.news === 'back') mark(g, 'returned', problem.pos);
+      say(
+        g,
+        problem.news === 'back'
+          ? copy.comesBack(problem)
+          : {
+              ...copy.newBug(problem.title),
+              ...(teach(g, 'merge') ? { kevin: copy.MERGE_HINT, rank: 3 } : {}),
+            }
+      );
+      problem.news = null;
+      g.alarm = true;
+    }
+    if (!problem.awake) continue;
+    problem.lost = near ? 0 : problem.lost + 1;
+    // Bugs lose you. A meeting that knows about you is on your calendar.
+    if (problem.kind === 'bug' && problem.lost > GIVES_UP_AFTER) {
+      problem.awake = false;
+      continue;
+    }
+    // Bugs grow while you watch them do it. The ones you pushed away grow once, on the way back.
+    if (near || problem.kind === 'thread') problem.age++;
     if (problem.kind === 'thread') {
       if (problem.age >= THREAD_DIES_AFTER) {
         remove(g, problem);
+        mark(g, 'muted', problem.pos);
         if (!g.problems.some((it) => it.kind === 'thread'))
-          g.news.push(copy.THREAD_DIED);
+          say(g, copy.THREAD_DIED);
       }
       continue;
     }
@@ -420,97 +237,196 @@ function problemsTurn(g: Game) {
     ) {
       problem.age = 0;
       problem.size++;
-      g.news.push(copy.grew(problem.size));
+      if (near) {
+        say(g, copy.grew(problem.size));
+        mark(g, 'grew', problem.pos);
+      }
     }
-    if (problem.stunned) {
-      problem.stunned = false;
+    if (problem.stunned > 0) {
+      problem.stunned--;
+      problem.ready =
+        problem.stunned === 0 && distance(problem.pos, g.player) === 1;
       continue;
     }
-    if (distance(problem.pos, g.player) === 1) {
-      const cost = problem.kind === 'bug' ? problem.size : 1;
+    const beside = distance(problem.pos, g.player) === 1;
+    if (beside && !problem.ready) {
+      problem.ready = true;
+      g.alarm = true;
+      continue;
+    }
+    problem.ready = false;
+    if (beside) {
       spend(
         g,
-        cost,
+        problem.kind === 'bug' ? problem.size : 1,
         problem.kind === 'sync' ? 'a meeting' : `"${problem.title}"`
       );
-      problem.stunned = true;
-      g.news.push(copy.hit(problem, g.hits++));
+      problem.stunned = 1;
+      mark(g, 'hit', g.player, problem.kind === 'bug' ? problem.size : 1);
+      say(g, copy.hit(problem, g.hits++));
+      continue;
+    }
+    // Meetings keep up with you. Bugs take their time.
+    if ((g.turn + problem.id) % (problem.kind === 'sync' ? 3 : 2) !== 0)
+      chase(g, problem, map);
+    if (!g.problems.includes(problem)) continue;
+    problem.ready = distance(problem.pos, g.player) === 1;
+    if (problem.ready) g.alarm = true;
+  }
+}
+
+function arrivals(g: Game) {
+  if (g.problems.length >= MAX_PROBLEMS) return;
+  if (approved(g) >= APPROVALS_NEEDED) {
+    // The feedback keeps coming, and it comes from the front. Hurry.
+    const lift = goal(g);
+    const spot = lift && wayTo(g, lift)[6];
+    if (
+      (g.turn - g.approvedTurn) %
+        Math.max(12, FEEDBACK_EVERY - 4 * g.reorgs) !==
+        0 ||
+      !spot
+    )
+      return;
+    if (free(g, spot))
+      Object.assign(addProblem(g, 'sync', spot, 1, copy.FEEDBACK), {
+        awake: true,
+        stunned: 1,
+      });
+    return;
+  }
+  const every = Math.max(20, SPAWN_EVERY - 5 * g.reorgs);
+  if (g.turn % every !== 0) return;
+  const rooms = g.floor.rooms.filter((r) => !sees(g, { x: r.x, y: r.y }));
+  const pos = freeIn(g, pick(g, rooms));
+  if (!pos) return;
+  const title = newTitle(g);
+  Object.assign(addProblem(g, 'bug', pos, 1, title), {
+    awake: true,
+    lost: DETERMINED,
+    news: 'new',
+  });
+}
+
+function arriveAt(g: Game, pos: Pos) {
+  g.player = pos;
+  const item = g.items.find((it) => same(it.pos, pos));
+  const spare =
+    item &&
+    (item.kind === 'coffee' ? g.energy >= maxEnergy(g) : g.docs.length > 0);
+  if (item && spare) {
+    // Nothing is wasted. It is still there when you need it.
+    if (teach(g, `spare-${item.kind}`))
+      say(g, item.kind === 'coffee' ? copy.SPARE_COFFEE : copy.SPARE_DOC);
+  } else if (item) {
+    g.items = g.items.filter((it) => it !== item);
+    if (item.kind === 'coffee') {
+      rest(g, has(g, 'coldbrew') ? COFFEE + 4 : COFFEE);
+      say(g, copy.coffee(g.stats.coffees++));
     } else {
-      problem.pos = moveToward(g, problem.pos, g.player);
+      const title =
+        copy.DOCUMENTS[(item.id + g.reorgs) % copy.DOCUMENTS.length];
+      g.docs.push(title);
+      mark(g, 'found', pos);
+      say(g, copy.foundDocument(title));
+    }
+  }
+  const index = cellAt(g.floor, pos.x, pos.y) - 3;
+  if (index >= 0 && !g.entered.includes(index)) {
+    g.entered.push(index);
+    {
+      const { kind } = g.floor.rooms[index];
+      say(g, copy.enter(kind, g.reorgs, approved(g)));
     }
   }
 }
 
-function returnsFromProd(g: Game) {
-  for (const launch of g.inProd.filter((it) => it.due <= g.turn)) {
-    const door = freeCells(g).sort(
-      (a, b) => distance(a, PROD) - distance(b, PROD)
-    )[0];
-    if (!door) continue;
-    g.inProd = g.inProd.filter((it) => it !== launch);
-    const { kind, size, title } = launch.problem;
-    if (kind === 'sync') {
-      addProblem(g, 'sync', door, 2, copy.SYNC);
-      g.news.push(copy.SYNC_RECURS);
-    } else {
-      addProblem(g, 'bug', door, Math.min(3, size + 1), title);
-      g.news.push(copy.LAUNCH_RETURNS);
-    }
-  }
-}
-
-/** Plays one turn. Walking into a wall or Prod waits. Returns the same object once the floor is over. */
+/** Plays one turn. Walking into a wall waits. Returns the same object once the floor is over. */
 export function play(before: Game, dir: Dir): Game {
   if (before.phase !== 'floor') return before;
-  const target = add(before.player, STEP[dir]);
-
-  const g = structuredClone(before);
+  const g = clone(before);
+  const target = add(g.player, STEP[dir]);
   g.news = [];
-  g.leaving = [];
   g.cost = 0;
-  g.kevin.says = '';
+  g.alarm = false;
+  g.events = [];
   g.turn++;
+  if (STEP[dir].x !== 0) g.facing = STEP[dir].x as 1 | -1;
 
   const problem = problemAt(g, target);
-  if (!inside(target) || same(target, PROD)) {
-    g.stats.quiet++;
-    g.news.push(copy.PAUSED);
-  } else if (problem?.kind === 'thread') {
-    g.stats.replied++;
+  const who = approverAt(g, target);
+  const prop = propOn(g.floor, target);
+  if (prop?.kind === 'lift') {
+    if (approved(g) >= APPROVALS_NEEDED) {
+      if (g.reorgs === FLOORS - 1) {
+        g.phase = 'shipped';
+        g.news = [copy.SHIPPED];
+      } else {
+        g.phase = 'lift';
+        g.news = [copy.LIFT_OPENS];
+        g.offer = shuffle(
+          g,
+          PERKS.filter(
+            (it) =>
+              !has(g, it) &&
+              // Free fixes make cheaper fixes pointless.
+              !(it === 'keyboard' && has(g, 'ai')) &&
+              !(it === 'ai' && has(g, 'keyboard'))
+          )
+        ).slice(0, 3);
+      }
+      g.newsTurn = g.turn;
+      return g;
+    }
+    say(g, copy.liftNeeds(approved(g)));
+  } else if (prop) say(g, copy.bump(prop, g.bumps++));
+  else if (problem?.kind === 'thread')
     touchThread(g, problem, copy.REPLIED_ALL);
-  } else if (problem) {
-    shove(g, problem, dir);
-  } else {
-    g.stats.quiet++;
-    if (!kevinAt(g, target)) g.player = target;
-    else if (g.kevin.status === 'manager') g.news.push(copy.CHAT_MANAGER);
-    else {
-      // A peer swaps places with you, so he can never be what traps you.
-      g.kevin.pos = g.player;
-      g.player = target;
-      g.news.push(copy.CHAT_PEER);
-    }
-  }
+  else if (problem) shove(g, problem, dir);
+  else if (who) talk(g, who);
+  else if (cellAt(g.floor, target.x, target.y) === 0) {
+    // Funny once. After that, waiting is just waiting.
+    if (teach(g, 'pause')) say(g, copy.PAUSED);
+    else if (g.bumps++ % 4 === 3) say(g, copy.wall(g.bumps));
+  } else if (kevinAt(g, target)) {
+    // He swaps places with you, so he can never be what traps you.
+    g.kevin.pos = g.player;
+    arriveAt(g, target);
+    say(g, copy.chat(g.kevin, g.chats++));
+  } else arriveAt(g, target);
 
-  if (g.energy > 0) problemsTurn(g);
+  look(g);
+  const map = distances(
+    g.floor,
+    g.player,
+    // Problems walk around people who have a job to do.
+    (i) => g.approvers.some((it) => at(it.pos.x, it.pos.y) === i)
+  );
+  if (g.energy > 0) problemsTurn(g, map);
+  if (g.energy === 0 && has(g, 'pto') && !g.usedPto) {
+    g.usedPto = true;
+    rest(g, 7);
+    for (const it of g.problems) it.stunned = Math.max(it.stunned, 3);
+    say(g, copy.PTO_USED);
+  }
   if (g.energy > 0) {
-    kevinTurn(g);
-    returnsFromProd(g);
-    const staged = OPENING[g.turn];
-    if (staged) arrive(g, staged);
-    else if (g.turn > 16 && g.turn % SPAWN_EVERY === 0 && g.turn < DEADLINE) {
-      arrive(g, pick(g, ['bug', 'bug', 'sync', 'thread'] as const));
-    }
+    kevinTurn(g, map);
+    arrivals(g);
+  } else {
+    g.phase = 'home';
+    g.news = [copy.WENT_HOME];
+    g.newsTurn = g.turn;
+    return g;
   }
 
-  if (g.energy <= 0) {
-    g.energy = 0;
-    g.burnedOut = true;
-    g.phase = 'packet';
-  } else if (g.turn >= DEADLINE) {
-    g.phase = 'packet';
-  }
-  if (g.turn === 1) g.news.push(copy.GOAL);
+  if (
+    g.reorgs === 0 &&
+    g.news.length === 0 &&
+    g.turn >= 4 &&
+    approved(g) === 0 &&
+    teach(g, 'ask')
+  )
+    say(g, copy.FIND_PEOPLE);
   if (g.news.length === 0) {
     // Nothing happened. Keep the old lines, still dated, so nobody reads them as new.
     g.news = before.news;
@@ -519,8 +435,7 @@ export function play(before: Game, dir: Dir): Game {
   g.newsTurn = g.turn;
   g.news.sort((a, b) => (b.rank ?? 1) - (a.rank ?? 1));
   // Out of office, he sends one auto-reply and then nothing.
-  if (before.kevin.status === 'leave' && g.kevin.status === 'leave') {
+  if (before.kevin.status === 'leave' && g.kevin.status === 'leave')
     g.news = g.news.map(({ text, rank }) => ({ text, rank }));
-  }
   return g;
 }
