@@ -58,6 +58,7 @@ export function useWordsNotationPanelProps(params: {
   notation: string;
   darbukaEditUrl: string;
   getPlaybackScrollContainer: () => HTMLElement | null;
+  onScoreDrawn: () => void;
 }): WordsNotationPanelProps {
   const {
     rhythmStatus,
@@ -97,6 +98,7 @@ export function useWordsNotationPanelProps(params: {
     notation,
     darbukaEditUrl,
     getPlaybackScrollContainer,
+    onScoreDrawn,
   } = params;
 
   // Kept apart from the playback position: a new object here redraws every score.
@@ -194,6 +196,7 @@ export function useWordsNotationPanelProps(params: {
       playbackScrollContainer: getPlaybackScrollContainer(),
       notation,
       darbukaEditUrl,
+      onScoreDrawn,
     }),
     [
       rhythmStatus,
@@ -221,6 +224,7 @@ export function useWordsNotationPanelProps(params: {
       getPlaybackScrollContainer,
       notation,
       darbukaEditUrl,
+      onScoreDrawn,
       copyText,
       lyricsExportText,
       asciiChordChartExportText,

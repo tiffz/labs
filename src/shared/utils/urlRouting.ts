@@ -7,10 +7,12 @@ import {
 } from './urlHistory';
 
 export interface UrlRoutingHistoryState {
-  lastPushTime: number;
+  /** When the address last changed. 0 makes the next change a new history entry. */
+  lastChangeTime: number;
 }
 
 export interface UrlRoutingSyncOptions {
+  /** Changes closer together than this are one step of the Back button. */
   debounceMs: number;
   replaceDebounceParams: ReadonlySet<string>;
 }
@@ -26,7 +28,7 @@ export function syncUrlWithHistory(
     currentUrl,
     newUrl,
     now,
-    lastPushTime: historyState.lastPushTime,
+    lastPushTime: historyState.lastChangeTime,
     debounceMs: options.debounceMs,
     replaceDebounceParams: options.replaceDebounceParams,
   });
@@ -38,8 +40,9 @@ export function syncUrlWithHistory(
     throttledReplaceState(newUrl);
   } else if (strategy === 'push') {
     throttledPushState(newUrl);
-    historyState.lastPushTime = now;
   }
+  // Replacing counts too, or ten seconds of steady typing would make a step every `debounceMs`.
+  if (strategy !== 'skip') historyState.lastChangeTime = now;
 
   return strategy;
 }

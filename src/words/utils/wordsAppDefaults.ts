@@ -97,6 +97,8 @@ export const URL_PARAM_SECTIONS = 'song';
 export const URL_HISTORY_DEBOUNCE_MS = 900;
 export const URL_HISTORY_REPLACE_DEBOUNCE_PARAMS = new Set<string>([
   URL_PARAM_SECTIONS,
+  // New words make a new rhythm, so typing changes both.
+  URL_PARAM_PATTERN_B64,
   URL_PARAM_BPM,
   URL_PARAM_GENERATION_SETTINGS,
   URL_PARAM_DRUMS_VOLUME,

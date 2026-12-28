@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef } from 'react';
-import type { SongSection } from '../../shared/music/songSections';
+import { useEffect, useRef } from 'react';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import { createAppAnalytics } from '../../shared/utils/analytics';
-import { isSameTimeSignature, resetTemplatesForTimeSignature } from '../utils/wordsTemplateHelpers';
+import { isSameTimeSignature } from '../utils/wordsTemplateHelpers';
 
 const wordsAnalytics = createAppAnalytics('words');
 
@@ -128,24 +127,6 @@ export function useWordsPlaybackLifecycle(params: {
     if (isPlaying) stopPlaybackImmediately();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notation, timeSignature, hasRhythm]);
-}
-
-/** The meter menu. Picking a meter gives every section a template that fits it. */
-export function useWordsTimeSignatureChange(params: {
-  timeSignature: TimeSignature;
-  setTimeSignature: (timeSignature: TimeSignature) => void;
-  applySectionsChange: (transform: (previous: SongSection[]) => SongSection[]) => void;
-}): (next: TimeSignature) => void {
-  const { timeSignature, setTimeSignature, applySectionsChange } = params;
-  return useCallback(
-    (next) => {
-      setTimeSignature(next);
-      applySectionsChange((previous) =>
-        resetTemplatesForTimeSignature(previous, timeSignature, next)
-      );
-    },
-    [timeSignature, setTimeSignature, applySectionsChange]
-  );
 }
 
 /** The backing beat is not in the link, so it takes a pattern that fits however the meter changes. */

@@ -58,6 +58,8 @@ export interface VexLyricScoreProps {
   isPlaying?: boolean;
   zoomLevel?: number;
   scrollContainer?: HTMLElement | null;
+  /** Called after every drawing. Must be the same function each render, or the score draws again. */
+  onDrawn?: () => void;
 }
 
 const DURATION_MAP: Record<string, string> = {
@@ -217,6 +219,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
   isPlaying = false,
   zoomLevel = 1,
   scrollContainer = null,
+  onDrawn,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   // Hold the first draw until the Bravura music font is usable (see useVexFlowMusicFontReady).
@@ -740,6 +743,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
       });
     });
     lightPosition();
+    onDrawn?.();
   }, [
     rhythm,
     timeSignature,
@@ -757,6 +761,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
     zoomLevel,
     width,
     musicFontReady,
+    onDrawn,
   ]);
 
   useEffect(() => {

@@ -3,16 +3,26 @@
  * A song lives in its link, so a link that opens as another song has lost someone's work. These run
  * the whole app, because the losses came from hooks that were each right by themselves.
  */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SongSection } from '../shared/music/songSections';
 import { LabsUndoProvider } from '../shared/undo/LabsUndoContext';
 import { cancelPendingHistoryUpdates, flushPendingHistoryUpdates } from '../shared/utils/urlHistory';
 import App from './App';
+import { loadProsodyDictionary } from './utils/prosodyDictionary';
 import { decodeBase64UrlUtf8, encodeBase64UrlUtf8 } from './utils/urlStateCodec';
 import { DEFAULT_SECTIONS } from './utils/wordsAppDefaults';
 
-vi.mock('./components/LyricScore', () => ({ default: () => null }));
+// jsdom cannot draw a score. The downloads that wait for one need to hear that it is there.
+vi.mock('./components/LyricScore', async () => {
+  const { useEffect } = await import('react');
+  return {
+    default: function DrawnScore({ onDrawn }: { onDrawn?: () => void }) {
+      useEffect(() => onDrawn?.(), [onDrawn]);
+      return null;
+    },
+  };
+});
 // The default sound downloads ~2 MB of piano samples, and jsdom has no Web Audio to decode them.
 const preloadedSounds = vi.hoisted(() => [] as string[]);
 vi.mock('../shared/hooks/useSampledPianoPreload', () => ({
@@ -100,6 +110,7 @@ vi.mock('../shared/audio/platform/hooks/useLookAheadBackingBeat', () => ({
 }));
 
 afterEach(() => {
+  vi.restoreAllMocks();
   cleanup();
   cancelPendingHistoryUpdates();
 });
@@ -129,6 +140,28 @@ describe('a song in 6/8', () => {
 });
 
 describe('the Back button', () => {
+  it('takes one step for a run of typing, and another after a pause', async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    open('');
+    address();
+    const type = (text: string) => {
+      for (let end = 1; end <= text.length; end += 1) {
+        now += 300;
+        typeLyrics(text.slice(0, end));
+      }
+    };
+    const entries = window.history.length;
+    type('river');
+    now += 2000;
+    type('ocean');
+    expect(window.history.length).toBe(entries + 2);
+    await travel('back');
+    expect(lyrics()[0]).toBe('river');
+    await travel('back');
+    expect(lyrics()).toEqual(DEFAULT_LYRICS);
+  });
+
   it('goes from an edited song to the default song, and Forward returns the edit', async () => {
     open('');
     address();
@@ -278,10 +311,19 @@ describe('a link in an older format', () => {
   });
 });
 
-describe('a link that names the synth', () => {
-  it('never starts the sampled piano download', () => {
+describe('the sampled piano download', () => {
+  it('starts for the default sound once the score has drawn', async () => {
+    preloadedSounds.length = 0;
+    open('');
+    expect(preloadedSounds).not.toContain('piano-sampled');
+    await waitFor(() => expect(preloadedSounds.at(-1)).toBe('piano-sampled'));
+  });
+
+  it('never starts for a link that names the synth', async () => {
     preloadedSounds.length = 0;
     open('?csnd=piano');
+    // The piano's turn comes after the dictionary.
+    await act(async () => loadProsodyDictionary());
     expect(preloadedSounds.length).toBeGreaterThan(0);
     expect(preloadedSounds).not.toContain('piano-sampled');
   });
