@@ -9,15 +9,20 @@ Note Palette as a full-height 320px sidebar on the right.
 
 ## Phone and tablet (900px and under)
 
-| Region        | Behaviour                                                                    |
-| ------------- | ---------------------------------------------------------------------------- |
-| Title, bar    | Full bleed. Under 640px the bar is two rows: Play + tools, then meter + BPM. |
-| Workspace     | One gutter (16px, 12px under 640px). Cards keep their own padding.           |
-| Edit controls | Under 640px, Load rhythm on its own row; the seven icons share the next row. |
-| Note Palette  | Sticky bottom sheet. Collapsed: a 48px "Note palette" bar. Open: 42dvh.      |
+| Region                 | Behaviour                                                                                                                                                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title, bar             | Full bleed. Tempo and meter are a `MusicValueStrip`: tap a value for its picker. The meter's picker also holds its beat grouping. The bar stays on screen.                                                                   |
+| Bar at 640px and under | Two rows: Play, metronome and settings, then the strip. Wider than that, one row.                                                                                                                                            |
+| Workspace              | One gutter (16px, 12px at 640px and under). Cards keep their own padding.                                                                                                                                                    |
+| Edit controls          | Load rhythm, undo, redo, delete last note, and ⋯ with copy link, download, random and clear. Load rhythm is outlined, so Play is the one filled button. They sit beside the heading, or on their own row at 640px and under. |
+| Notation guide         | Opens across the card on a tap of the "?". The next tap outside, or Escape, closes it.                                                                                                                                       |
+| Note Palette           | Sticky bottom sheet. Collapsed: a 48px "Note palette" bar. Open: 42dvh.                                                                                                                                                      |
 
-Opening the sheet scrolls the staff above its top edge, so tap-a-note then tap-a-cell works on one
-screen. Moving focus into the palette from the keyboard opens the sheet first.
+Keep `overflow` off `.main-content` here. `overflow-x: hidden` makes it a scroll box, and the bar then
+leaves with the page.
+
+Opening the sheet scrolls the staff between the bar and the sheet, so tap a note, tap a cell and Play
+all work on one screen. Moving focus into the palette from the keyboard opens the sheet first.
 
 ## Degraded on touch
 
@@ -26,6 +31,6 @@ screen. Moving focus into the palette from the keyboard opens the sheet first.
 
 ## Guards
 
-- `e2e/smoke/layout-heuristics-drums.spec.ts` — phone sheet, staff clearance, icons inside their
-  card, desktop sidebar unchanged.
+- `e2e/smoke/layout-heuristics-drums.spec.ts` — phone sheet, staff clearance, the bar's rows and
+  height, folded tools, the guide, desktop sidebar unchanged.
 - `e2e/smoke/responsive-all-apps.spec.ts` — the shared 390px floor.

@@ -36,6 +36,17 @@ Canonical theory/typing lives in `src/shared/music/**`. Import **`chordTheory`**
 - Shared primitives: lifecycle, transport/scheduler, instrument factory.
 - Chords app owns progression semantics, highlight policy, and measure-boundary update behavior.
 
+## Phone and tablet layout
+
+At 980px and under, ranked per [`RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md) § Rank first, then lay out:
+
+- **Sticky bar.** Play, Randomize, metronome and ⋯ (sound and volume, export), then tempo, key and meter (`ChordsSongStrip`). One row, or two at 640px and under. Each value's picker also has its dice and its lock, and a locked value shows a lock in the bar.
+- **Customize** (in the header) opens the rest of the sidebar from the right: progression, measures per chord and styling. The bar's values are not repeated there.
+- **The page scrolls**, not a box inside it, and the score follows playback in the page. Keep `overflow: auto` off everything between the score and the page.
+- When the screen sets how many measures fit on a line, they stretch to fill it. If one measure's notes are wider than the line, the whole score is drawn smaller. Chord names keep their size.
+
+`e2e/smoke/layout-heuristics-chords.spec.ts` checks the bar, the scroll and each folded tool.
+
 ## Tests
 
 Primary unit tests live with utilities (e.g. `src/chords/utils/*.test.ts`).

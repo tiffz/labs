@@ -60,10 +60,16 @@
   --metro-menu-color: var(--text-color, #1f2937);
   --metro-primary-hover-bg: #f9fafb;
   --metro-menu-hover-bg: #f9fafb;
-  --metro-primary-active-bg: #6d28d9;
-  --metro-primary-active-color: #fff;
+  /* Tinted, not filled: Play sits beside it and is the bar's one filled button. */
+  --metro-primary-active-bg: color-mix(
+    in srgb,
+    var(--primary-purple, #7c3aed) 14%,
+    #fff
+  );
+  --metro-primary-active-color: #5b21b6;
   --metro-primary-active-border: var(--primary-purple, #7c3aed);
-  --metro-split-active-hover-bg: rgba(255, 255, 255, 0.12);
+  --metro-split-active-hover-bg: rgba(124, 58, 237, 0.1);
+  --metro-split-divider-active: rgba(124, 58, 237, 0.32);
   --metro-focus-ring: 0 0 0 3px rgba(124, 58, 237, 0.35);
   --metro-focus-ring-active: 0 0 0 2px #fff, 0 0 0 4px rgba(124, 58, 237, 0.55);
   --metro-panel-bg: var(--labs-popover-bg, var(--menu-surface, #fff));
@@ -196,6 +202,11 @@
   --metro-split-divider: var(--border-color, #e2e8f0);
   --metro-accent: var(--primary, #7c3aed);
   --metro-accent-dot: var(--primary, #7c3aed);
+  --metro-focus-ring: 0 0 0 3px
+    color-mix(in srgb, var(--primary, #7c3aed) 35%, transparent);
+  --metro-focus-ring-active:
+    0 0 0 2px #fff,
+    0 0 0 4px color-mix(in srgb, var(--primary, #7c3aed) 55%, transparent);
   --metro-primary-color: var(--text-secondary, #64748b);
   --metro-menu-color: var(--text-secondary, #64748b);
   --metro-primary-hover-bg: color-mix(
@@ -208,10 +219,24 @@
     var(--primary, #7c3aed) 9%,
     var(--bg-card, #fff)
   );
-  --metro-primary-active-bg: var(--primary, #7c3aed);
-  --metro-primary-active-color: #fff;
-  --metro-primary-active-border: var(--primary, #7c3aed);
-  --metro-split-active-hover-bg: rgba(255, 255, 255, 0.14);
+  /* Tinted, not filled: Play sits beside it and is the bar's one filled button. */
+  --metro-primary-active-bg: color-mix(
+    in srgb,
+    var(--primary, #6063f1) 14%,
+    var(--bg-card, #fff)
+  );
+  --metro-primary-active-color: #3730a3;
+  --metro-primary-active-border: var(--primary, #6063f1);
+  --metro-split-active-hover-bg: color-mix(
+    in srgb,
+    var(--primary, #6063f1) 10%,
+    transparent
+  );
+  --metro-split-divider-active: color-mix(
+    in srgb,
+    var(--primary, #6063f1) 32%,
+    transparent
+  );
   --metro-panel-bg: var(--bg-card, #fff);
   --metro-panel-border: var(--border-color, #e2e8f0);
   --metro-slider-color: var(--primary, #7c3aed);

@@ -17,6 +17,9 @@ export type KeyInputPickerProps = {
   menuKeys?: ReadonlyArray<MusicKey>;
   dropdownClassName?: string;
   dropdownOffsetPx?: number;
+  dropdownWidthPx?: number;
+  /** The least space to the screen's edge. */
+  marginThreshold?: number;
   menuClassName?: string;
   menuItemClassName?: string;
   paperRef?: RefObject<HTMLDivElement | null>;
@@ -38,6 +41,8 @@ export function KeyInputPicker({
   menuKeys = DISPLAY_KEYS_12,
   dropdownClassName,
   dropdownOffsetPx,
+  dropdownWidthPx,
+  marginThreshold,
   menuClassName,
   menuItemClassName,
   paperRef,
@@ -59,6 +64,7 @@ export function KeyInputPicker({
       open={Boolean(open && anchorEl)}
       anchorEl={anchorEl}
       onClose={onClose}
+      marginThreshold={marginThreshold}
       placement="bottom-start"
       paperClassName={['shared-key-dropdown', dropdownClassName].filter(Boolean).join(' ')}
       slotProps={{
@@ -66,7 +72,7 @@ export function KeyInputPicker({
           role: 'dialog',
           'aria-label': 'Key',
           ref: paperRef,
-          style: dropdownOffsetPx !== undefined ? { marginTop: `${dropdownOffsetPx}px` } : undefined,
+          style: { marginTop: dropdownOffsetPx, width: dropdownWidthPx },
         },
       }}
     >

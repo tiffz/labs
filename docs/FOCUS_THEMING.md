@@ -27,15 +27,15 @@ Defined in [`appSharedThemes.css`](../src/shared/components/music/appSharedTheme
 
 **Component bridges** (alias the semantic tokens; do not hard-code rgba in app CSS):
 
-| Family                     | Focus tokens                                         | Pattern                                             |
-| -------------------------- | ---------------------------------------------------- | --------------------------------------------------- |
-| `.labs-btn`                | `--labs-control-focus-ring`                          | Outset on `:focus-visible`                          |
-| `BpmInput` shell           | `--bpm-focus`, `--bpm-focus-ring`                    | Inset on `:focus-within`                            |
-| `KeyInput`                 | `--key-focus`, `--key-focus-ring`                    | Outset on buttons; shell `:focus-within`            |
-| `PlaybackFieldSelect`      | `--pfs-focus-border`, `--pfs-focus-ring`             | Outset on trigger                                   |
-| Chord inputs               | `--cp-focus-ring`, `--cs-focus-ring`                 | Match shell focus                                   |
-| Metronome split            | `--metro-focus-ring`, `--metro-focus-ring-active`    | Outset on `:focus-within` + `.labs-focus-ring-host` |
-| Metronome settings toggles | `--labs-control-focus-ring-inset` + `--metro-accent` | Inset on `:focus-visible`                           |
+| Family                     | Focus tokens                                         | Pattern                                                    |
+| -------------------------- | ---------------------------------------------------- | ---------------------------------------------------------- |
+| `.labs-btn`                | `--labs-control-focus-ring`                          | Outset on `:focus-visible`                                 |
+| `BpmInput` shell           | `--bpm-focus`, `--bpm-focus-ring`                    | Inset on `:focus-within`                                   |
+| `KeyInput`                 | `--key-focus`, `--key-focus-ring`                    | Outset on buttons; shell `:focus-within`                   |
+| `PlaybackFieldSelect`      | `--pfs-focus-border`, `--pfs-focus-ring`             | Outset on trigger                                          |
+| Chord inputs               | `--cp-focus-ring`, `--cs-focus-ring`                 | Match shell focus                                          |
+| Metronome split            | `--metro-focus-ring`, `--metro-focus-ring-active`    | Outset on `:has(:focus-visible)` + `.labs-focus-ring-host` |
+| Metronome settings toggles | `--labs-control-focus-ring-inset` + `--metro-accent` | Inset on `:focus-visible`                                  |
 
 ## Ring modes (when to use which)
 
@@ -46,6 +46,8 @@ Defined in [`appSharedThemes.css`](../src/shared/components/music/appSharedTheme
 | **Shell `:focus-within`** | Composite inputs (BPM stepper, key shell) where inner buttons suppress their own ring            | Border + inset ring on the shell only                                   |
 
 **Rule:** Do not stack outset and inset rings on the **same** control. Inner buttons inside a `:focus-within` shell should set `box-shadow: none` on `:focus-visible` (see `bpmInput.css`).
+
+**Rule:** A shell with buttons in it uses `:has(:focus-visible)`, not `:focus-within`. A tap focuses a button, so `:focus-within` left a ring around the metronome after every tap. A shell with a text field keeps `:focus-within`: you want to see where you type.
 
 ## Shared utilities (`labsChrome.css`)
 

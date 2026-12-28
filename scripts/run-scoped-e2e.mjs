@@ -62,6 +62,7 @@ const APP_SMOKE_SPECS = {
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/words/' },
   ],
   chords: [
+    'e2e/smoke/layout-heuristics-chords.spec.ts',
     'src/chords/e2e/chords-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/chords/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/chords/' },

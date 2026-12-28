@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import LabsDisclosureChevron from '../shared/components/LabsDisclosureChevron';
+import LabsMoreMenu from '../shared/components/LabsMoreMenu';
 import LabsSelect from '../shared/components/LabsSelect';
 import SkipToMain from '../shared/components/SkipToMain';
 import { handleSpaLinkClick } from '../shared/navigation/spaLinkClick';
 import BpmInput from '../shared/components/music/BpmInput';
 import KeyInput from '../shared/components/music/KeyInput';
+import MusicValueStrip, { KeyCell, MusicValueAction, TempoCell } from '../shared/components/music/MusicValueStrip';
 import ChordProgressionInput from '../shared/components/music/ChordProgressionInput';
 import ChordStyleInput from '../shared/components/music/ChordStyleInput';
 import SharedExportPopover from '../shared/components/music/SharedExportPopover';
@@ -825,6 +827,41 @@ function LabsSelectDemo() {
   );
 }
 
+function LabsMoreMenuDemo() {
+  const [picked, setPicked] = useState('');
+  return (
+    <div className="ui-demo-inline">
+      <LabsMoreMenu
+        label="More for this demo"
+        triggerClassName="ui-demo-button"
+        items={[
+          { icon: <DiceIcon variant="single" size={20} />, label: 'Randomize', onSelect: () => setPicked('Randomize') },
+          { icon: <DiceIcon variant="multiple" size={20} />, label: 'Clear', separated: true, onSelect: () => setPicked('Clear') },
+        ]}
+      />
+      <span>{picked ? `You picked ${picked}` : ''}</span>
+    </div>
+  );
+}
+
+function MusicValueStripDemo() {
+  const [bpm, setBpm] = useState(120);
+  const [songKey, setSongKey] = useState('C');
+  const [locked, setLocked] = useState(false);
+  return (
+    <div style={{ width: 'min(20rem, 100%)' }}>
+      <MusicValueStrip label="Demo song">
+        <TempoCell bpm={bpm} onChange={setBpm} min={20} max={300} />
+        <KeyCell songKey={songKey} onChange={setSongKey} locked={locked}>
+          <MusicValueAction icon={null} onClick={() => setLocked(!locked)}>
+            {locked ? 'Unlock' : 'Lock from randomizing'}
+          </MusicValueAction>
+        </KeyCell>
+      </MusicValueStrip>
+    </div>
+  );
+}
+
 function AnchoredPopoverDemo() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
@@ -1282,6 +1319,10 @@ function DemoPanel({
       return <DisclosureChevronDemo />;
     case 'labs-select':
       return <LabsSelectDemo />;
+    case 'labs-more-menu':
+      return <LabsMoreMenuDemo />;
+    case 'music-value-strip':
+      return <MusicValueStripDemo />;
     case 'app-tooltip':
       return (
         <div className="ui-demo-inline">

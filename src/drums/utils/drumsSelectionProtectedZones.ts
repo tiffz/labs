@@ -7,6 +7,8 @@ const PROTECTED_SELECTORS = [
   '.shared-bpm-dropdown',
   '.shared-time-sig-dropdown',
   '.labs-metronome-settings-popover',
+  // Every AnchoredPopover, with the backdrop you tap to close it.
+  '.MuiPopover-root',
   '.settings-dropdown-container',
   '.settings-dropdown',
   '.rhythm-presets-dropdown',
