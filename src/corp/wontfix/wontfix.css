@@ -1,4 +1,12 @@
 /* Won't Fix. The canvas draws the floor; this is only the frame around it. */
+/* data-labs-scroll-lock-ok: fullscreen game, so the page itself never scrolls */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0b0d17;
+}
 .wf {
   --wf-dark: #0b0d17;
   --wf-paper: #e9e4d4;

@@ -112,9 +112,7 @@ const APP_SMOKE_SPECS = {
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/cats/' },
   ],
   corp: [
-    'src/corp/e2e/corp-init.spec.ts',
-    'src/corp/e2e/corp-movement.spec.ts',
-    'src/corp/e2e/wontfix-prototype.spec.ts',
+    'src/corp/e2e/wontfix.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/corp/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/corp/' },
   ],

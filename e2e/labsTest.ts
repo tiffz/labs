@@ -33,9 +33,9 @@ const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
  * whose outage or latency can fail a run.
  */
 const ALLOWED_EXTERNAL_HOSTS: Record<string, string> = {
-  // Corp and Scrapboard load Noto Color Emoji from Google Fonts in their index.html. Fonts change
+  // Scrapboard loads Noto Color Emoji from Google Fonts in its index.html. Fonts change
   // pixels, and the visual baselines were captured with them.
-  'fonts.googleapis.com': 'emoji font stylesheet in corp and scrapboard index.html',
+  'fonts.googleapis.com': 'emoji font stylesheet in scrapboard index.html',
   'fonts.gstatic.com': 'font files the stylesheet above points at',
 };
 
