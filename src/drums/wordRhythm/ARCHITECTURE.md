@@ -26,7 +26,7 @@ Primary implementation files:
 ## Major Functional Rules
 
 - **Prosody source precedence**
-  - CMU dictionary first (`cmu-pronouncing-dictionary`)
+  - CMU dictionary first (each word's stress, from `cmu-pronouncing-dictionary`)
   - heuristic fallback (`syllable`) when dictionary misses
 - **Syllable integrity**
   - syllable chunks must rejoin to the original word (letter preservation)
