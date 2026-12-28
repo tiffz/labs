@@ -4,7 +4,7 @@
   "loops": [
     {
       "id": "nightly-quality",
-      "job": "Fixes the worst measured speed, layout, crash or accessibility problem",
+      "job": "Looks into failed audits, then fixes the worst measured speed, layout, crash or accessibility problem",
       "runs": "Claude app on the Mac",
       "on": true,
       "watchFrom": "2026-12-28",
@@ -12,15 +12,6 @@
       "branch": "nightly/",
       "log": "nightly-agent",
       "marker": "nightly"
-    },
-    {
-      "id": "audit-fixer",
-      "job": "Repairs a failed nightly or weekly audit",
-      "runs": "Claude cloud, daily 19:00 UTC",
-      "on": true,
-      "watchFrom": "2026-10-09",
-      "maxQuietDays": 14,
-      "branch": "audit-fix/"
     },
     {
       "id": "weekly-scout",
