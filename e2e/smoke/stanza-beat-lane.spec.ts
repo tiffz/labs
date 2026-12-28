@@ -101,7 +101,9 @@ test.describe('Stanza beat lane', () => {
     await page.getByRole('button', { name: 'Beat 1 here' }).click();
     await expect(lane).toHaveAttribute('aria-valuenow', '1250');
 
-    // Saved, not just previewed.
+    // Saved, not just previewed. The lane shows the new value at once and the write lands about
+    // 30-50 ms later, so a reload straight away cancels it: wait for the stored value first.
+    await expectSavedBeatOne(page, 1.25);
     await page.reload();
     await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
     await expect(page.getByRole('slider', { name: 'Beat 1 position' })).toHaveAttribute(
