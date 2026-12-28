@@ -16615,7 +16615,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -16641,7 +16641,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [
       "api"
     ],
@@ -16669,7 +16669,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [
       "api"
     ],
@@ -16684,20 +16684,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-buildpublicdrivealtmediaurl-ts-shouldusepublicdrivesameoriginproxy",
-    "name": "shouldUsePublicDriveSameOriginProxy",
-    "path": "src/shared/drive/buildPublicDriveAltMediaUrl.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",

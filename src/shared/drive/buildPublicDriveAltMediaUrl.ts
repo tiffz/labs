@@ -1,7 +1,8 @@
 /**
  * Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads).
  *
- * - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`).
+ * - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the
+ *   key refuses every local address but `127.0.0.1:5173` and each worktree has its own port.
  * - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests
  *   from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site
  *   on 2026-12-27, so guest reads need no server of ours.
@@ -11,11 +12,6 @@ export type PublicDriveFetchRoute = 'direct' | 'vite-dev';
 
 export function resolvePublicDriveFetchRoute(): PublicDriveFetchRoute {
   return import.meta.env.MODE === 'development' ? 'vite-dev' : 'direct';
-}
-
-/** @deprecated Prefer {@link resolvePublicDriveFetchRoute}. */
-export function shouldUsePublicDriveSameOriginProxy(): boolean {
-  return resolvePublicDriveFetchRoute() === 'vite-dev';
 }
 
 /** True when the app can attempt a guest snapshot / public Drive JSON read. */

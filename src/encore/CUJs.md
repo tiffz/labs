@@ -181,7 +181,7 @@ Dev server, hard refresh.
 
 ### Known traps
 
-- Local Vite proxy masks production-only CORS failures.
+- Local dev reads through a Vite proxy, so it does not prove the direct read production uses. Check that on the live site.
 - Build missing `VITE_GOOGLE_API_KEY`, or a key that refuses the site's address → guests cannot open links.
 
 ### Automation

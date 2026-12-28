@@ -75,11 +75,11 @@ Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas
 
 ## Process
 
-| Invariant                                       | Enforcement                                                                                                            |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Substantial session → retrospective delivered   | `labs-session-retrospective` skill, AGENTS.md checklist                                                                |
-| CI babysit only when asked                      | [`docs/PR_WORKFLOW.md`](PR_WORKFLOW.md) § CI without blocking                                                          |
-| Codify on second occurrence of root cause class | [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md) — **implement** artifact, do not only propose |
+| Invariant                                                                | Enforcement                                                                                                            |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Substantial session → retrospective delivered                            | `labs-session-retrospective` skill, AGENTS.md checklist                                                                |
+| CI babysit only when asked                                               | [`docs/PR_WORKFLOW.md`](PR_WORKFLOW.md) § CI without blocking                                                          |
+| Codify on second occurrence of root cause class, once its cause is shown | [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md) — **implement** artifact, do not only propose |
 
 ## Root cause classes
 

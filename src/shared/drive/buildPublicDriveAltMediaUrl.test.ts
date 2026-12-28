@@ -4,7 +4,6 @@ import {
   buildPublicDriveFileMetadataUrl,
   isPublicDriveGuestFetchConfigured,
   resolvePublicDriveFetchRoute,
-  shouldUsePublicDriveSameOriginProxy,
 } from './buildPublicDriveAltMediaUrl';
 
 afterEach(() => {
@@ -34,12 +33,6 @@ describe('isPublicDriveGuestFetchConfigured', () => {
 describe('resolvePublicDriveFetchRoute', () => {
   it('is direct in test mode', () => {
     expect(resolvePublicDriveFetchRoute()).toBe('direct');
-  });
-});
-
-describe('shouldUsePublicDriveSameOriginProxy', () => {
-  it('is false in test mode (vitest)', () => {
-    expect(shouldUsePublicDriveSameOriginProxy()).toBe(false);
   });
 });
 

@@ -27,7 +27,6 @@ Set secrets (production):
 ```bash
 npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler secret put GOOGLE_CLIENT_SECRET
-npx wrangler secret put GOOGLE_API_KEY
 npx wrangler secret put SESSION_SIGNING_KEY
 npx wrangler secret put REFRESH_ENCRYPTION_KEY
 ```
@@ -38,15 +37,6 @@ Deploy:
 
 ```bash
 npm run deploy
-```
-
-Post-deploy guest Drive proxy check (expect Google **404**, not Worker **503** missing key):
-
-```bash
-curl -sS -o /dev/null -w "%{http_code}\n" \
-  "https://labs-session-bff.tiffz.workers.dev/v1/public-drive/files/healthcheck/media?supportsAllDrives=false" \
-  -H "Origin: https://labs.tiffzhang.com"
-# 404 = proxy + GOOGLE_API_KEY OK; 503 body mentioning GOOGLE_API_KEY = set secret
 ```
 
 ### 2. Google Cloud Console
@@ -91,10 +81,8 @@ VITE_LABS_SESSION_BFF_URL=http://127.0.0.1:8787 npm run dev
 | GET    | `/v1/oauth/google/popup-done`                   | Popup bridge: first-party token fetch + `postMessage` to app origin                 |
 | GET    | `/v1/session/google/access-token`               | Refresh access token (cookie auth)                                                  |
 | POST   | `/v1/session/google/sign-out`                   | Clear session                                                                       |
-| GET    | `/v1/public-drive/files/:fileId/media`          | Guest snapshot bytes (server-side Drive `alt=media`; CORS for `ALLOWED_ORIGINS`)    |
-| GET    | `/v1/public-drive/files/:fileId/meta`           | Guest Drive metadata (`mimeType`, shortcuts) before media fetch                     |
 
-OAuth routes call **only** `https://oauth2.googleapis.com/token`. Guest snapshot routes call **Google Drive API** with the **`GOOGLE_API_KEY`** secret (never returned to browsers).
+The Worker calls Google's sign-in addresses and nothing else, never Drive (ADR 0014). `src/scope.test.ts` fails on any other outgoing call.
 
 ## First-party host (pending manual DNS step)
 
