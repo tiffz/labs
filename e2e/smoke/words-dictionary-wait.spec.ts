@@ -7,6 +7,8 @@ import { test, expect, type Page } from '../labsTest';
 
 const DICTIONARY = /cmu-pronouncing-dictionary/;
 const SCORE_CODE = /VexLyricScore/;
+/** The samples. A dev server also serves the code that asks for them, as salamanderPianoSamplePool.ts. */
+const PIANO = /\/salamander\/[^/]+\.mp3/;
 const LYRICS = 'Tomorrow the guitar will record';
 const RHYTHM = 'D---T---K---T---';
 
@@ -97,6 +99,39 @@ test.describe('Words before its dictionary arrives', () => {
     await expect(score(page).locator('title', { hasText: 'word: Tomorrow' }).first()).toBeAttached({
       timeout: 15_000,
     });
+  });
+
+  test('the score, the dictionary and the piano download in turn', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (DICTIONARY.test(request.url())) asked.push('dictionary');
+      if (PIANO.test(request.url())) asked.push('piano');
+    });
+    const drawScore = await hold(page, SCORE_CODE);
+    const releaseDictionary = await hold(page, DICTIONARY);
+    await page.goto('/words/');
+    await expect(page.locator('.words-section-textarea').first()).toBeVisible();
+    // Give a download that does not wait its turn time to start.
+    await page.waitForTimeout(500);
+    expect(asked).toEqual([]);
+
+    drawScore();
+    await expect(score(page)).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => asked).toContain('dictionary');
+    await page.waitForTimeout(500);
+    expect(asked).not.toContain('piano');
+
+    releaseDictionary();
+    await expect.poll(() => asked).toContain('piano');
+  });
+
+  test('play asks for the piano without waiting for its turn', async ({ page }) => {
+    await hold(page, DICTIONARY);
+    await page.goto('/words/');
+    await expect(score(page)).toBeVisible({ timeout: 15_000 });
+    const piano = page.waitForRequest(PIANO);
+    await play(page).click();
+    await piano;
   });
 
   test('each score has its final height before the notation library arrives', async ({ page }) => {
