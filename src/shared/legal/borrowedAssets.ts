@@ -64,11 +64,14 @@ export const BORROWED_ASSETS: BorrowedAsset[] = [
     todo: 'Compare it with the Pixabay file, or replace it with a click made here.',
   },
   {
+    // Byte for byte the DomesticLivingRoom.m4a in github.com/andigamesandmusic/Reverb.js. The license
+    // is from a saved copy of openairlib.net/auralizationdb/content/domestic-living-room, in
+    // github.com/bsnacks000/Impulse-Response-DB-WebCrawler. Reverb.js records the same one.
     paths: ['src/drums/assets/sounds/domestic-living-room.mp4'],
     source: 'https://www.openair.hosted.york.ac.uk/',
-    license: 'Unknown. Each OpenAIR contributor picks one.',
-    status: 'unresolved',
-    todo: "Read the license on the recording's own page and credit it, or use the generated reverb.",
+    license: 'Public domain (Creative Commons)',
+    status: 'credited',
+    credit: 'Domestic Living Room from OpenAIR',
   },
   {
     paths: ['public/count/voice/joe/'],
