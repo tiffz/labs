@@ -18,15 +18,15 @@ Quick reference for **which apps sync what**, **how OAuth reaches Drive**, and *
 | **Encore repertoire** | Encore                                     | Dexie `encoreDb`                | `Encore_App/repertoire_data.json` + media folders | Row-level review; content-aware merge (ADR 0019)       | Encore account menu + `SyncConflictReviewDialog` |
 | **Portfolio backup**  | Stanza, Scales, Gesture, Zine Box, Lyrefly | Dexie or reducer + app envelope | `Tiff Zhang Labs/{App}/progress.json` (+ blobs)   | Silent union; prompt only for `needsReview` (ADR 0020) | `LabsDriveAccountMenu`                           |
 
-Encore also uses Drive for uploads, picker, public snapshots, and guest BFF reads — see [`src/encore/README.md`](../src/encore/README.md) § Browser API key + BFF.
+Encore also uses Drive for uploads, picker, public snapshots, and guest reads — see [`src/encore/README.md`](../src/encore/README.md) § Browser API key + guest reads.
 
 ## OAuth and token paths
 
-| Path                                    | When                                                           | Modules                                                                                                                                                        |
-| --------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **GIS on user click (`skipBff: true`)** | Portfolio sign-in, scope upgrades, Zine Box folder import      | [`labsGoogleDriveAccess.ts`](../src/shared/google/labsGoogleDriveAccess.ts), [`zineboxGoogleDriveAccess.ts`](../src/zinebox/drive/zineboxGoogleDriveAccess.ts) |
-| **Session BFF**                         | Encore signed-in Drive API; guest snapshot proxy in production | [`EncoreAuthContext`](../src/encore/context/EncoreAuthContext.tsx), Worker per ADR 0014                                                                        |
-| **Spotify PKCE**                        | Encore reference/backing search (not Drive)                    | [`src/encore/spotify/pkce.ts`](../src/encore/spotify/pkce.ts)                                                                                                  |
+| Path                                    | When                                                      | Modules                                                                                                                                                        |
+| --------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **GIS on user click (`skipBff: true`)** | Portfolio sign-in, scope upgrades, Zine Box folder import | [`labsGoogleDriveAccess.ts`](../src/shared/google/labsGoogleDriveAccess.ts), [`zineboxGoogleDriveAccess.ts`](../src/zinebox/drive/zineboxGoogleDriveAccess.ts) |
+| **Session BFF**                         | Encore signed-in Drive API                                | [`EncoreAuthContext`](../src/encore/context/EncoreAuthContext.tsx), Worker per ADR 0014                                                                        |
+| **Spotify PKCE**                        | Encore reference/backing search (not Drive)               | [`src/encore/spotify/pkce.ts`](../src/encore/spotify/pkce.ts)                                                                                                  |
 
 **Rules:** (1) No silent OAuth refresh — reconnect copy in account menu. (2) Portfolio auto-push gated until pull or manual backup (`labsDriveSyncGuard`). (3) Zine Box split scopes — see [`src/zinebox/README.md`](../src/zinebox/README.md).
 

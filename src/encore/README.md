@@ -55,7 +55,7 @@ Vite **`root` is `src/`** — env files live under `src/` (`src/.env.development
 
 ### Browser API key + guest reads
 
-HTTP-referrer-restricted key; allow `http://127.0.0.1:5173/*` and production. API restrictions: Drive + Picker. **Dev:** Vite same-origin proxy for guest `public_snapshot.json` (CORS). **Production:** guest fetches via session BFF (`GOOGLE_API_KEY` Worker secret) — see CUJ-006 and BFF README. Paste folder id still works via OAuth without Picker.
+HTTP-referrer-restricted key; allow `http://127.0.0.1:5173/*` and production. API restrictions: Drive + Picker. **Dev:** Vite same-origin proxy for guest `public_snapshot.json` (CORS). **Production:** guests read Drive directly with this key, with no server of ours — see CUJ-006. Paste folder id still works via OAuth without Picker.
 
 ### Spotify
 
