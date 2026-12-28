@@ -641,6 +641,7 @@ body {
   letter-spacing: 0.1em;
   padding: 5px 10px;
   min-width: 90px;
+  min-height: 26px;
   box-sizing: border-box;
   border: 1px solid var(--pulse-border);
   background: transparent;
@@ -686,6 +687,8 @@ body {
   background: transparent;
   color: var(--pulse-text-dim);
   border: none;
+  /* With the frame around it, as tall as the sound buttons on the same row. */
+  min-height: 24px;
   padding: 3px 8px;
   cursor: pointer;
   white-space: nowrap;

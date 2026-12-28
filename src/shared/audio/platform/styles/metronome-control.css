@@ -154,18 +154,6 @@ html.icons-pending
   overflow: hidden;
 }
 
-/* Filled triangle — matches Words Randomize | Phrasing split menu */
-.labs-split-action-button__chevron {
-  flex-shrink: 0;
-  width: var(--metro-menu-icon-size, 0.625rem);
-  height: var(--metro-menu-icon-size, 0.625rem);
-  /* Slightly under the box so ink fits inside overflow:hidden menu half */
-  font-size: calc(var(--metro-menu-icon-size, 0.625rem) * 0.9);
-  line-height: 1;
-  color: var(--metro-menu-chevron-color, var(--metro-menu-color, currentColor));
-  opacity: var(--metro-menu-chevron-opacity, 0.88);
-}
-
 .labs-metronome-state-pill {
   flex-shrink: 0;
   font-size: 0.5625rem;
@@ -308,14 +296,6 @@ html.icons-pending
   .labs-split-action-button__menu {
   background: transparent;
   color: inherit;
-}
-
-.labs-split-action-button:has(.labs-split-action-button__primary.active)
-  .labs-split-action-button__chevron,
-.labs-split-action-button:has(.labs-split-action-button__primary.is-on)
-  .labs-split-action-button__chevron {
-  color: inherit;
-  opacity: 0.92;
 }
 
 .labs-split-action-button:has(.labs-split-action-button__primary.active)

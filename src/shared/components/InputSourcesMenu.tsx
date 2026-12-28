@@ -4,6 +4,7 @@ import Typography from '@mui/material/Typography';
 import Switch from '@mui/material/Switch';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
+import LabsDisclosureChevron from './LabsDisclosureChevron';
 import AnchoredPopover from './AnchoredPopover';
 
 /**
@@ -363,7 +364,7 @@ export default function InputSourcesMenu({
             })}
           </Box>
         )}
-        <MenuIcon name={open ? 'expand_less' : 'expand_more'} size={18} />
+        <LabsDisclosureChevron open={open} />
       </Box>
 
       <AnchoredPopover

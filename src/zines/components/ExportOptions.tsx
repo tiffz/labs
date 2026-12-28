@@ -2,7 +2,16 @@ import React, { useMemo, useState } from 'react';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemText from '@mui/material/ListItemText';
-import type { ZineMode, PDFGenerationOptions, PDFExportFormat, BookletPageInfo, SpreadInfo, PDFResult, PaperConfig } from '../types';
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
+import type {
+  ZineMode,
+  PDFGenerationOptions,
+  PDFExportFormat,
+  BookletPageInfo,
+  SpreadInfo,
+  PDFResult,
+  PaperConfig,
+} from '../types';
 import {
   estimateUncompressedSize,
   estimateCompressedSize,
@@ -406,9 +415,10 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({
                     {...pageImageMenu.getTriggerA11yProps(pageImageMenuOpen)}
                   >
                     Download page images
-                    <span className="ml-1 opacity-70" aria-hidden>
-                      ▾
-                    </span>
+                    <LabsDisclosureChevron
+                      className="ml-1"
+                      open={pageImageMenuOpen}
+                    />
                   </button>
                   <Menu
                     {...pageImageMenu.getMenuProps()}

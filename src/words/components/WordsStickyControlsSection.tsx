@@ -2,9 +2,12 @@ import type { RefObject } from 'react';
 import { useCallback, useRef } from 'react';
 import { useFocusMenuOnOpen } from '../../shared/a11y/useFocusMenuOnOpen';
 import { useLabsDisclosureMenu } from '../../shared/a11y/useLabsDisclosureMenu';
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
+import { useIsNarrowViewport } from '../../shared/layout/useViewportMatch';
 import type { WordRhythmGenerationSettings } from '../utils/prosodyEngine';
 import type { RandomizeMode } from '../utils/randomizeModes';
 import { RANDOMIZE_MODE_OPTIONS } from '../utils/randomizeModes';
+import { WORDS_PHONE_MAX_WIDTH_PX } from '../utils/wordsLayout';
 import WordsGenerationSettingsPanel from './WordsGenerationSettingsPanel';
 import WordsRandomizeMenuPopover from './WordsRandomizeMenuPopover';
 import WordsPlaybackRail from './WordsPlaybackRail';
@@ -15,7 +18,8 @@ export type WordsStickyControlsSectionProps = {
   randomizeButtonRef: RefObject<HTMLDivElement | null>;
   randomizeMenuOpen: boolean;
   selectedRandomizeMode: RandomizeMode;
-  onRandomize: () => void;
+  /** Run a mode once, or the selected one. */
+  onRandomize: (mode?: RandomizeMode) => void;
   onToggleRandomizeMenu: () => void;
   onCloseRandomizeMenu: () => void;
   onSelectRandomizeMode: (mode: RandomizeMode) => void;
@@ -60,6 +64,7 @@ export default function WordsStickyControlsSection({
   onGenerationSettingsChange,
   playbackRailProps,
 }: WordsStickyControlsSectionProps) {
+  const isPhone = useIsNarrowViewport(WORDS_PHONE_MAX_WIDTH_PX);
   const randomizeMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const randomizeDisclosure = useLabsDisclosureMenu({ menuId: 'words-randomize-mode-menu' });
   const generationDisclosure = useLabsDisclosureMenu({
@@ -74,8 +79,16 @@ export default function WordsStickyControlsSection({
     randomizeMenuTriggerRef.current?.focus();
   }, [onCloseRandomizeMenu]);
 
-  const randomizeTriggerA11y = randomizeDisclosure.getTriggerA11yProps(randomizeMenuOpen);
-  const generationTriggerA11y = generationDisclosure.getTriggerA11yProps(generationMenuOpen);
+  const setRandomizeMenuTrigger = (element: HTMLButtonElement | null) => {
+    randomizeMenuTriggerRef.current = element;
+    // Phones open the generation settings from this menu, so focus returns here when they close.
+    if (isPhone) generationButtonRef.current = element;
+  };
+
+  const randomizeTriggerA11y =
+    randomizeDisclosure.getTriggerA11yProps(randomizeMenuOpen);
+  const generationTriggerA11y =
+    generationDisclosure.getTriggerA11yProps(generationMenuOpen);
 
   return (
     <section
@@ -86,24 +99,28 @@ export default function WordsStickyControlsSection({
         <div className="words-randomize-anchor">
           <div className="words-split-button" ref={randomizeButtonRef}>
             <button
-              className="words-button words-button-primary words-split-action"
+              className="words-button words-split-action"
               type="button"
-              onClick={onRandomize}
+              onClick={() => onRandomize()}
             >
               Randomize
             </button>
             <button
               {...randomizeTriggerA11y}
-              ref={randomizeMenuTriggerRef}
-              className="words-button words-button-primary words-split-menu-trigger"
+              ref={setRandomizeMenuTrigger}
+              className="words-button words-split-menu-trigger"
               type="button"
-              aria-label="Choose randomization mode"
+              aria-label={
+                isPhone ? 'More ways to randomize' : 'Choose randomization mode'
+              }
               onClick={onToggleRandomizeMenu}
             >
-              {RANDOMIZE_MODE_OPTIONS.find((o) => o.mode === selectedRandomizeMode)?.label}
-              <span className="material-symbols-outlined words-split-arrow" aria-hidden="true">
-                arrow_drop_down
-              </span>
+              {isPhone
+                ? null
+                : RANDOMIZE_MODE_OPTIONS.find(
+                    (o) => o.mode === selectedRandomizeMode
+                  )?.label}
+              <LabsDisclosureChevron open={randomizeMenuOpen} />
             </button>
           </div>
           <WordsRandomizeMenuPopover
@@ -111,23 +128,34 @@ export default function WordsStickyControlsSection({
             anchorEl={randomizeButtonRef.current}
             onClose={closeRandomizeMenu}
             menuId={randomizeDisclosure.menuId}
-            activeMode={selectedRandomizeMode}
-            onSelect={onSelectRandomizeMode}
+            // The bar has no room to say which mode is set, so on a phone a mode runs instead.
+            activeMode={isPhone ? undefined : selectedRandomizeMode}
+            onSelect={isPhone ? onRandomize : onSelectRandomizeMode}
+            onOpenGenerationSettings={
+              isPhone
+                ? () => {
+                    onCloseRandomizeMenu();
+                    onToggleGenerationMenu();
+                  }
+                : undefined
+            }
           />
         </div>
         <div className="words-generation-anchor">
-          <button
-            ref={generationButtonRef}
-            {...generationTriggerA11y}
-            className={`words-button words-gear-button${generationMenuOpen ? ' is-open' : ''}`}
-            type="button"
-            aria-label="Generation settings"
-            onClick={onToggleGenerationMenu}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              settings
-            </span>
-          </button>
+          {isPhone ? null : (
+            <button
+              ref={generationButtonRef}
+              {...generationTriggerA11y}
+              className={`words-button words-gear-button${generationMenuOpen ? ' is-open' : ''}`}
+              type="button"
+              aria-label="Generation settings"
+              onClick={onToggleGenerationMenu}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                settings
+              </span>
+            </button>
+          )}
           {generationMenuOpen ? (
             <div ref={generationMenuRef}>
               <WordsGenerationSettingsPanel

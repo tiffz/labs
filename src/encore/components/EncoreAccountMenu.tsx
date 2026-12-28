@@ -2,7 +2,6 @@ import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import FolderIcon from '@mui/icons-material/Folder';
 import HistoryIcon from '@mui/icons-material/History';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -16,6 +15,7 @@ import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
 import { LABS_DRIVE_SIGN_IN_TO_SYNC_LABEL } from '../../shared/drive/labsDriveSyncMessages';
 import { LabsAccountDisplayNameSection } from '../../shared/google/LabsAccountDisplayNameSection';
 import { LabsAccountIntegrationCard } from '../../shared/google/LabsAccountIntegrationCard';
@@ -532,7 +532,7 @@ export function EncoreAccountMenu(props: {
               minHeight: 44,
               maxWidth: { xs: '100%', sm: 300 },
             }}
-            endIcon={<ExpandMoreIcon sx={{ opacity: 0.75, fontSize: 20 }} />}
+            endIcon={<LabsDisclosureChevron />}
           >
             <Stack
               direction="row"

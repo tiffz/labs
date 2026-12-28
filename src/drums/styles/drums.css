@@ -1265,15 +1265,6 @@
     width: 18px;
   }
 
-  .drums-shared-bpm-input .shared-bpm-arrow .material-symbols-outlined {
-    width: 12px;
-    height: 12px;
-    /* Button chrome here is ~19.5-20.5px tall; the FOUC-clip guard
-       (e2e/visual/visualTestUtils.ts) requires button height >= 1.5x this
-       font-size, so 12px keeps a safe margin instead of 16px's near-miss. */
-    font-size: 12px;
-  }
-
   .drums-shared-bpm-input .shared-bpm-rate-btn.inline {
     font-size: 0.78rem;
     font-weight: 500;
@@ -3391,6 +3382,7 @@
 
   .collapsible-section-header {
     width: 100%;
+    min-height: 24px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -3426,7 +3418,6 @@
     justify-content: center;
     color: #9ca3af;
     margin-left: 0.5rem;
-    --labs-disclosure-chevron-opacity: 0.92;
   }
 
   .collapsible-section.expanded
@@ -3786,18 +3777,12 @@
     box-shadow: var(--shadow-md);
     white-space: nowrap;
     box-sizing: border-box;
-    --labs-disclosure-chevron-opacity: 0.92;
-    --labs-disclosure-chevron-color: currentColor;
   }
 
   .load-rhythm-button__label {
     /* Keep label weight independent of chevron glyph metrics */
     font-weight: inherit;
     letter-spacing: inherit;
-  }
-
-  .load-rhythm-button__chevron {
-    --labs-disclosure-chevron-size: var(--metro-menu-icon-size, 0.625rem);
   }
 
   .load-rhythm-button:hover {
@@ -4030,8 +4015,6 @@
     align-items: center;
     justify-content: center;
     color: var(--primary-purple);
-    --labs-disclosure-chevron-size: 1.125rem;
-    --labs-disclosure-chevron-opacity: 0.92;
   }
 
   .rhythm-info-toggle.is-expanded .labs-disclosure-chevron {
@@ -5243,6 +5226,16 @@
     min-height: 44px;
   }
 
+  /* A full tap target that takes no more room: the margin gives back what the height adds. */
+  .collapsible-section-header {
+    min-height: 44px;
+    margin-block: -10px;
+  }
+
+  .load-rhythm-button {
+    height: 44px;
+  }
+
   /* The rhythm card's further-reading links were 20px tall on tablets. */
   .rhythm-info-link {
     min-height: 44px;
@@ -5256,11 +5249,12 @@
   /* Match the shared coarse-pointer stepper floor (bpmInput.css) — the
      drums-density overrides above would otherwise win on specificity.
      The time signature trigger sits in the same row and gets the same floor; it was left out
-     when this block was written, so on touch it stayed 4px shorter than the field beside it. */
+     when this block was written, so on touch it stayed shorter than the field beside it. Two 24px
+     stepper buttons and the borders make that field 52px. */
   .drums-shared-bpm-input .shared-bpm-shell,
   .drums-shared-time-sig-input .shared-time-sig-trigger {
     height: auto;
-    min-height: 44px;
+    min-height: 52px;
   }
 
   .drums-shared-bpm-input .shared-bpm-arrows,

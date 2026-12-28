@@ -29,6 +29,72 @@ Prefer **mobile-first** `min-width` enhancement when starting a new surface. Exi
 6. **Safe areas** — sticky footers / zen docks use `env(safe-area-inset-bottom)`.
 7. **One primary CTA per viewport** — do not “solve” small screens by adding more chrome ([`UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md)).
 
+## Rank first, then lay out
+
+Fitting the desktop's controls into 390px gives a layout that passes every check and still feels
+cluttered. A phone shows one thing at a time, so decide what that is before you write CSS.
+
+**1. Rank every control on the screen.** Write the list in the journey sketch.
+
+| Rank          | Test                                  | On a phone                                     |
+| ------------- | ------------------------------------- | ---------------------------------------------- |
+| **Act**       | You tap it most times you use the app | In the bar that stays on screen, full height   |
+| **Read**      | You look at its value more than tap   | The value is the button: tap it to edit        |
+| **Sometimes** | You use it on some visits             | One tap away, in a menu that names it in words |
+| **Rarely**    | You set it once                       | In the settings panel                          |
+
+**2. Put the content on the first screen.** The person came for the lyrics, the score or the photo.
+If the first screen is all controls, fold more of them.
+
+**3. Fold a tool, never its state.** A locked section shows its lock even though Lock lives in the
+menu. Something that is off or empty needs no mark.
+
+**4. Check the weight.** These are budgets for a phone. Go over one only with a reason.
+
+| Budget                                       | Limit             |
+| -------------------------------------------- | ----------------- |
+| Height of sticky bars                        | 120px, two rows   |
+| Height of sticky bars, phone held sideways   | 64px, one row     |
+| Tap targets in a bar                         | 9                 |
+| Heights in a row                             | 1, and it is 44px |
+| Filled buttons on a screen                   | 1                 |
+| Text sizes in a bar                          | 3                 |
+| Frames around a control (card, panel, field) | 1                 |
+
+An on state beside the filled button is a tint, not a second fill
+([`SELECTION_VISUAL_HIERARCHY.md`](SELECTION_VISUAL_HIERARCHY.md)).
+
+The shared tempo stepper cannot meet the 44px row: on touch it stacks two 24px buttons and stands
+50px tall. Keep it out of a phone bar. Show the value, and open the stepper from it, as Words does.
+
+**5. Write names, not more icons.** Past three icons in a row, nobody can tell them apart. Keep the
+two or three people know, and put the rest behind ⋯ with their names.
+
+`npm run mobile:ladder` prints the bar's height, targets and text sizes. The rest you check by eye.
+
+Worked example, Words at 390px (`src/words/README.md` § Phone layout): 16 targets in three rows of
+four heights became nine in two rows of one height. The bar went from 152px to 114px, and each
+section from eight boxed icons to two plain ones and a menu.
+
+## Polish
+
+The small faults that make a screen feel careless. `e2e/helpers/polishHeuristic.ts` measures each
+one on every app, at 390px and 1280px, and the floor fails on any.
+
+| Rule                 | What it catches                                                    | Fix                                                       |
+| -------------------- | ------------------------------------------------------------------ | --------------------------------------------------------- |
+| `arrow-not-shared`   | A menu or panel arrow from an icon set, a character or the browser | `LabsDisclosureChevron`, `LabsSelect`                     |
+| `arrow-off-centre`   | An arrow more than 1px off its control's middle                    | `align-items: center`, no vertical padding on one side    |
+| `arrow-touches-text` | Under 3px between the label and its arrow                          | `gap: 0.375rem`                                           |
+| `number-cut-off`     | A number wider than its field                                      | `box-sizing: content-box; width: 3ch` for three digits    |
+| `wrong-font`         | A button or field in Arial, the browser's default                  | `labsChrome.css` sets it: import that, or `font: inherit` |
+| `uneven-row`         | Neighbours on one row that differ by 2 to 9px in height            | One height token for the row, on the outer frame          |
+
+It sees what is on screen when the page opens. For a menu or panel, open it in a smoke test and run
+the same rules (see "what the bar and the cards fold away" in `layout-heuristics-words.spec.ts`).
+
+A control that must break a rule takes `data-labs-polish-exempt` and a comment that says why.
+
 ## Mobile interaction parity
 
 Every **primary CUJ** (the app's `CUJs.md`, or the obvious core loop when none exists) must be
@@ -51,6 +117,7 @@ The enforced floor (`e2e/smoke/responsive-all-apps.spec.ts`, runs per app in sco
   pattern. Canvas content that legitimately renders tiny (thumbnail mockups, stage figures) opts
   out with `data-labs-allow-small-touch-target` plus a source comment.
 
+- **Nothing out of line** (§ Polish), at 390px and again at 1280px.
 - **No new serious accessibility fault** (axe, WCAG 2.2 A and AA) and **no more text under 12px**
   than `e2e/smoke/phoneFloorBaseline.json` records. Those numbers only go down. After a fix, lower
   them: `LABS_UPDATE_PHONE_BASELINE=1 npm run test:e2e -- responsive-all-apps --workers=1`.
@@ -121,6 +188,7 @@ phone screenshot yourself.
 
 When you touch layout or CSS on a primary route:
 
+- [ ] Controls ranked, and the phone budgets met (§ Rank first, then lay out).
 - [ ] Resize to ~390px and ~768px (or run the app’s layout-heuristics smoke at mobile).
 - [ ] No page-level horizontal scrollbar.
 - [ ] Primary actions reachable without covering content awkwardly.

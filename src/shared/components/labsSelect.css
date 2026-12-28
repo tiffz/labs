@@ -1,0 +1,37 @@
+/* The field fills the wrapper, and the arrow sits over its right end.
+   Set the colour on the wrapper, so the arrow gets it too. */
+.labs-select {
+  --labs-select-arrow-inset: 0.625rem;
+  display: grid;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.labs-select > * {
+  grid-area: 1 / 1;
+}
+
+/* No weight, so an app's own colour for the field still wins. */
+:where(.labs-select__field) {
+  color: inherit;
+}
+
+/* Repeated class: app rules such as `.panel .row select` set `padding`, and the text would run under
+   the arrow. */
+.labs-select.labs-select.labs-select > .labs-select__field {
+  appearance: none;
+  min-width: 0;
+  margin: 0;
+  padding-right: calc(
+    var(--labs-select-arrow-inset) +
+      var(--labs-disclosure-chevron-size, 0.75rem) + 0.375rem
+  );
+  text-overflow: ellipsis;
+}
+
+.labs-select > .labs-disclosure-chevron {
+  justify-self: end;
+  margin-right: var(--labs-select-arrow-inset);
+  pointer-events: none;
+}

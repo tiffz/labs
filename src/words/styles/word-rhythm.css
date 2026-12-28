@@ -555,9 +555,12 @@ body,
   cursor: not-allowed;
 }
 
-.words-button:hover:not(:disabled) {
-  transform: var(--labs-control-hover-translate);
-  box-shadow: var(--labs-control-hover-shadow);
+/* A finger leaves :hover behind after a tap, and the button would stay raised. */
+@media (hover: hover) {
+  .words-button:hover:not(:disabled) {
+    transform: var(--labs-control-hover-translate);
+    box-shadow: var(--labs-control-hover-shadow);
+  }
 }
 
 .words-button-primary {
@@ -571,28 +574,25 @@ body,
 }
 
 /* Split button: [Randomize | Phrasing ▼] */
+/* Quiet at every width: Play is the one filled button in the bar. */
 .words-split-button {
   display: inline-flex;
   align-items: stretch;
   border-radius: 999px;
   overflow: visible;
-  border: 1px solid #ea580c;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--pastel-3) 88%, #f59e0b),
-    color-mix(in srgb, var(--pastel-2) 88%, #ea580c)
-  );
-  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.18);
+  height: var(--words-toolbar-control-height);
+  border: var(--labs-btn-border);
+  background: var(--labs-btn-bg);
 }
 
 .words-split-button .words-button {
   border: 0;
   border-radius: 0;
-  height: var(--words-toolbar-control-height);
-  min-height: var(--words-toolbar-control-height);
+  height: 100%;
+  min-height: 0;
   background: transparent;
   box-shadow: none;
-  color: #ffffff;
+  color: var(--labs-btn-fg);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -600,7 +600,7 @@ body,
 }
 
 .words-split-button .words-button:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--pastel-6) 10%, transparent);
   transform: none;
   box-shadow: none;
 }
@@ -612,8 +612,8 @@ body,
 
 .words-split-button .words-split-menu-trigger {
   border-left: 0;
-  padding: 6px 8px 6px 12px;
-  gap: 2px;
+  padding: 6px 12px;
+  gap: 6px;
   display: inline-flex;
   align-items: center;
   position: relative;
@@ -637,15 +637,8 @@ body,
   left: 0;
   top: 6px;
   bottom: 6px;
-  width: 2px;
-  border-radius: 1px;
-  background: rgba(255, 255, 255, 0.4);
-}
-
-.words-split-arrow {
-  font-size: 18px !important;
-  margin-left: -2px;
-  opacity: 0.85;
+  width: 1px;
+  background: color-mix(in srgb, var(--pastel-6) 28%, #cbd5e1);
 }
 
 .words-randomize-option.active {
@@ -1097,33 +1090,17 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0;
+  gap: 4px;
   min-width: 0;
   width: auto;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 2px 0 6px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
 }
 
 .words-chorus-link-trigger-icon {
   font-size: 18px;
   line-height: 1;
-}
-
-.words-chorus-link-trigger-chevron {
-  font-size: 16px;
-  line-height: 1;
-  margin-left: -2px;
-  opacity: 0.72;
-  transition:
-    transform 140ms ease,
-    opacity 140ms ease;
-}
-
-.words-chorus-link-trigger.is-open .words-chorus-link-trigger-chevron,
-.words-section-chorus-link-anchor.is-open .words-chorus-link-trigger-chevron {
-  transform: rotate(180deg);
-  opacity: 0.92;
 }
 
 .words-chorus-link-trigger.is-open {
@@ -1931,13 +1908,34 @@ body,
   z-index: 130;
 }
 
+/* A menu is a list, not a stack of buttons. */
 .words-randomize-option {
   justify-content: flex-start;
   width: 100%;
+  border-color: transparent;
+  border-radius: 0.5rem;
+  background: transparent;
 }
 
-.words-randomize-menu-list,
-.words-export-menu-list {
+.words-randomize-option:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pastel-6) 10%, transparent);
+  box-shadow: none;
+  transform: none;
+}
+
+.words-randomize-settings {
+  position: relative;
+  margin-top: 6px;
+}
+
+.words-randomize-settings::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0 auto;
+  border-top: 1px solid color-mix(in srgb, var(--pastel-6) 20%, #dbeafe);
+}
+
+.words-randomize-menu-list {
   display: grid;
   gap: 6px;
   width: 100%;
@@ -2349,15 +2347,6 @@ body,
   min-height: 0;
 }
 
-.words-bpm-input .shared-bpm-arrow .material-symbols-outlined {
-  /* Button chrome here is ~10.5-11.5px tall (words' BPM row is intentionally
-     compact); the FOUC-clip guard (e2e/visual/visualTestUtils.ts) requires
-     button height >= 1.5x font-size. */
-  width: 7px;
-  height: 7px;
-  font-size: 7px;
-}
-
 .words-bpm-input .shared-bpm-rate-btn.inline {
   height: auto;
   padding: 0 0.16rem;
@@ -2368,8 +2357,10 @@ body,
 .words-bpm-input .shared-bpm-value {
   font-weight: 800;
   color: #0f172a;
-  width: 3.8ch;
-  min-width: 3.8ch;
+  /* Three digits, whatever the padding, or "100" is cut off. */
+  box-sizing: content-box;
+  width: 3ch;
+  min-width: 3ch;
 }
 
 .words-key-input .shared-key-shell {
@@ -2392,18 +2383,6 @@ body,
   font-weight: 800;
   font-size: 0.875rem;
   padding: 0 0.25rem;
-}
-
-.words-key-input .shared-key-value-btn .material-symbols-outlined {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1rem;
-  height: 1rem;
-  /* Button chrome here is 1rem tall; the FOUC-clip guard
-     (e2e/visual/visualTestUtils.ts) requires button height >= 1.5x font-size. */
-  font-size: 0.6rem;
-  line-height: 1;
 }
 
 .shared-key-dropdown.words-key-dropdown {
@@ -2630,12 +2609,14 @@ body,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 calc(var(--card-inner-pad) * -1) 8px;
+  /* Out to the card's edges, so the card's padding does not add to the bar's own. */
+  margin: calc(var(--card-inner-pad) * -1) calc(var(--card-inner-pad) * -1) 8px;
+  border-radius: 0.8rem 0.8rem 0 0;
   position: sticky;
   top: calc(var(--card-inner-pad) * -1);
   z-index: 10;
   background: #ffffff;
-  padding: 10px var(--card-inner-pad) 8px;
+  padding: 8px var(--card-inner-pad);
   border-bottom: 1px solid color-mix(in srgb, var(--pastel-6) 16%, #e2e8f0);
   box-shadow: none;
 }
@@ -2663,7 +2644,7 @@ body,
   margin-right: 8px;
 }
 
-.words-score-zoom span {
+.words-score-zoom > span {
   min-width: 44px;
   text-align: center;
   font-size: 0.72rem;
@@ -2673,12 +2654,7 @@ body,
 
 .words-export-menu {
   width: 280px;
-  display: grid;
-  gap: 6px;
-}
-
-.words-export-option {
-  justify-content: flex-start;
+  padding: 6px;
 }
 
 .words-vex-score {
@@ -2951,6 +2927,121 @@ body,
   gap: 8px;
 }
 
+/* Tempo, key and meter on a phone (WordsSongStrip). */
+.words-song-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: var(--labs-btn-border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.words-song-strip > .words-song-cell + *,
+.words-song-strip > * + .words-song-cell {
+  border-left: var(--labs-btn-border);
+}
+
+.words-song-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: var(--words-toolbar-control-height);
+  padding: 0 0.625rem 0 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.words-song-cell-unit {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #155e63;
+}
+
+.words-song-cell:focus-visible {
+  outline: 2px solid #0a8a8f;
+  outline-offset: -2px;
+}
+
+.words-song-picker {
+  width: min(360px, calc(100vw - 24px));
+  padding: 12px;
+}
+
+.words-song-tempo-input .shared-bpm-shell {
+  --bpm-shell-height: 44px;
+  width: 100%;
+}
+
+.words-song-tempo-input .shared-bpm-arrows,
+.words-song-tempo-input .shared-bpm-arrow,
+.words-song-tempo-input .shared-bpm-rate-btn {
+  width: 44px;
+}
+
+.words-menu-item.words-menu-item {
+  padding: 0 4px;
+}
+
+.words-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #0f766e;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.words-menu-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pastel-6) 10%, transparent);
+}
+
+.words-menu-item:focus-visible {
+  outline: 2px solid #0a8a8f;
+  outline-offset: -2px;
+}
+
+.words-more-menu {
+  min-width: 224px;
+  padding: 6px;
+}
+
+.words-menu-item .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.words-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.words-more-menu hr {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--pastel-6) 20%, #dbeafe);
+}
+
+.words-more-menu hr + .words-menu-item {
+  color: #b91c1c;
+}
+
 @media (max-width: 1020px) {
   .words-header {
     padding-left: var(--content-gutter);
@@ -3006,10 +3097,6 @@ body,
 
   .words-section-head {
     flex-wrap: wrap;
-  }
-
-  .words-section-actions-inline {
-    margin-left: 0;
   }
 
   .words-section-settings-menu:not(.words-section-settings-menu-portal) {
@@ -3075,20 +3162,6 @@ body,
     padding: 8px 10px;
   }
 
-  .words-regenerate-row,
-  .words-playback-row {
-    gap: 6px;
-  }
-
-  .words-button,
-  .words-inline-control {
-    --words-toolbar-control-height: 32px;
-    height: var(--words-toolbar-control-height);
-    min-height: var(--words-toolbar-control-height);
-    max-height: var(--words-toolbar-control-height);
-    padding: 0 10px;
-  }
-
   .words-slider-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
@@ -3099,74 +3172,91 @@ body,
   }
 }
 
-/* Phones. One gutter, and a transport bar with rows by job: play and tools, then tempo and meter,
-   then randomize (docs/RESPONSIVE_DESIGN.md). */
-@media (max-width: 640px) {
+/* Phones: rank, then lay out (docs/RESPONSIVE_DESIGN.md). Hear the song, then edit the words.
+   One control height, one filled button, three text sizes: 16px values and words, 14px buttons,
+   12px notes. */
+@media (max-width: 760px) {
   .words-page {
     --content-gutter: 12px;
     --card-inner-pad: 12px;
+    --words-toolbar-control-height: 44px;
   }
 
   .words-main-grid {
     padding: 0 8px;
   }
 
+  .words-page .words-button,
+  .words-randomize-option {
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .words-randomize-option {
+    min-height: 44px;
+  }
+
+  /* The bar: what you do, then what the song is. */
   .words-sticky-controls,
   .words-sticky-controls.is-stuck {
+    grid-template-columns: minmax(64px, 1fr) auto auto auto;
+    grid-template-areas:
+      'play randomize metronome sound'
+      'song song song song';
+    gap: 8px;
     margin: 0;
     padding: 8px 12px;
     border-width: 1px 0;
     border-radius: 0;
   }
 
-  .words-playback-row {
-    order: -1;
-    display: grid;
-    grid-template-columns: minmax(64px, 1fr) auto auto auto;
-    grid-template-areas:
-      'play key metronome sound'
-      'bpm bpm meter meter';
+  /* The panels hang from the whole bar, so the rows between must not hold them. */
+  .words-regenerate-row,
+  .words-playback-row,
+  .words-generation-anchor {
+    display: contents;
   }
 
   .words-play-button {
     grid-area: play;
   }
 
-  .words-inline-control-key {
-    grid-area: key;
+  .words-randomize-anchor {
+    grid-area: randomize;
+  }
+
+  .words-split-button .words-split-action {
+    padding: 0 12px 0 14px;
   }
 
   .words-playback-row > .labs-metronome-split-control {
+    --metro-split-min-height: var(--words-toolbar-control-height);
     grid-area: metronome;
   }
 
   .words-playback-row > .words-gear-button {
     grid-area: sound;
+    width: var(--words-toolbar-control-height);
+    padding: 0;
   }
 
-  .words-inline-control-bpm {
-    grid-area: bpm;
+  .words-gear-button .material-symbols-outlined {
+    font-size: 20px;
   }
 
-  .words-inline-control-meter {
-    grid-area: meter;
-    justify-content: space-between;
+  .words-song-strip {
+    grid-area: song;
   }
 
-  .words-regenerate-row {
-    flex-wrap: nowrap;
+  /* With its border the strip stands as tall as the buttons. */
+  .words-song-cell {
+    height: calc(var(--words-toolbar-control-height) - 2px);
   }
 
-  .words-randomize-anchor {
-    flex: 1;
-  }
-
-  /* The settings button sits at the right edge, so its panel hangs from the whole bar. */
-  .words-generation-anchor {
-    position: static;
-  }
-
-  .words-dropdown-generation {
+  .words-dropdown-generation,
+  .words-dropdown-sound {
     left: 8px;
     right: 8px;
     width: auto;
@@ -3174,70 +3264,223 @@ body,
     max-height: min(62dvh, 620px);
   }
 
-  .words-split-button {
-    width: 100%;
+  /* A section: its words, under one row of tools. */
+  .words-section-card {
+    gap: 0;
+    padding: 4px 8px 8px 16px;
   }
 
-  .words-split-action {
-    flex: 1;
+  .words-section-head {
+    flex-wrap: nowrap;
+    gap: 0;
   }
 
-  /* Play is the one filled button in the bar. */
-  .words-sticky-controls .words-split-button {
-    border: var(--labs-btn-border);
-    box-shadow: none;
-    background: var(--labs-btn-bg);
+  /* The name is what tells one card from the next, so it never gives up its width. */
+  .words-section-type {
+    --labs-select-arrow-inset: 0px;
+    flex-shrink: 0;
+    color: #0f766e;
   }
 
-  .words-sticky-controls .words-split-button .words-button {
-    background: transparent;
-    color: var(--labs-btn-fg);
-  }
-
-  /* Eight section tools share one row instead of huddling at its left edge. */
-  .words-section-actions-inline {
-    display: flex;
-    width: 100%;
-  }
-
-  .words-section-actions-inline > *,
-  .words-section-actions-inline > div > .words-button-icon {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .words-section-actions-inline .words-button-icon {
+  .words-section-type-select {
+    field-sizing: content;
+    min-height: 44px;
     padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 1rem;
   }
 
-  .words-section-actions-inline > div {
-    display: flex;
+  .words-section-actions-inline {
+    gap: 0;
+    margin-left: auto;
   }
 
-  /* While it plays, the loop button is a word wide. The other tools give up the room. */
-  .words-section-actions-inline > .words-section-loop-button {
-    flex: 0 0 auto;
-    padding: 0 6px;
+  /* Tools rest without boxes. The words are what you came for. */
+  .words-section-head .words-button-icon,
+  .words-section-head .words-chorus-link-trigger {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .words-section-head .words-chorus-link-trigger {
+    width: auto;
+    margin-left: 4px;
+  }
+
+  /* Not linked is a setting, not an error. */
+  .words-section-head .words-chorus-link-trigger.is-unlinked {
+    color: #475569;
+  }
+
+  .words-section-head .words-chorus-link-trigger.is-linked {
+    color: #0f766e;
+  }
+
+  .words-section-head .material-symbols-outlined,
+  .words-section-head .words-button-icon svg {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+
+  /* The section that plays. The tint says which one; the bar holds the one filled button. */
+  .words-section-card.is-looping .words-button-icon.is-playing {
+    background: color-mix(in srgb, #0a8a8f 16%, #fff);
+    color: #0b4f54;
+  }
+
+  .words-section-textarea {
+    field-sizing: content;
+    width: auto;
+    min-height: calc(3.2em + 8px);
+    margin-left: -8px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    resize: none;
+  }
+
+  .words-section-textarea:focus {
+    box-shadow: none;
+    outline: 2px solid #0a8a8f;
+  }
+
+  .words-section-add-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .words-section-add-row > :last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    border-color: transparent;
+    background: transparent;
   }
 
   .words-notation-section {
     padding-left: 0;
   }
 
+  .words-score-actions {
+    gap: 4px;
+  }
+
   .words-score-stats {
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: normal;
+    text-transform: none;
     white-space: nowrap;
   }
 
   .words-score-zoom {
-    gap: 2px;
+    gap: 0;
     margin-right: 0;
   }
 
+  .words-score-zoom > span {
+    min-width: 36px;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .words-score-zoom .words-button-icon {
+    width: 40px;
+    height: var(--words-toolbar-control-height);
+    border-color: transparent;
+    background: transparent;
+  }
+
   .words-score-actions > .words-button {
+    padding: 0 12px;
     white-space: nowrap;
+  }
+
+  /* The panels one tap in. They get the bar's text and a thumb's height too. */
+  .words-dropdown-generation .words-mutation-row,
+  .words-dropdown-generation .words-bias-label,
+  .words-dropdown-generation .words-text-button,
+  .words-dropdown-generation .words-segmented-toggle button,
+  .labs-metronome-settings-panel--words
+    .labs-metronome-settings-panel__toggle-group
+    .MuiToggleButton-root {
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .words-dropdown-generation .words-mutation-row,
+  .words-dropdown-generation .words-text-button {
+    min-height: 44px;
+  }
+
+  .words-dropdown-generation .words-segmented-toggle button,
+  .labs-metronome-settings-panel--words
+    .labs-metronome-settings-panel__toggle-group
+    .MuiToggleButton-root {
+    min-width: 44px;
+    min-height: 40px;
+  }
+
+  .words-dropdown-generation .words-mutation-checkbox {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* A checkbox row says on or off itself. It needs no pill, and its group needs no box. */
+  .words-dropdown-sound .word-rhythm-toggle,
+  .words-dropdown-sound .words-chord-settings {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .words-dropdown-sound .word-rhythm-toggle {
+    gap: 10px;
+    min-height: 44px;
+    color: #155e63;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .words-dropdown-sound .word-rhythm-toggle input {
+    width: 20px;
+    height: 20px;
+    accent-color: #0a8a8f;
+  }
+
+  .words-dropdown-generation .words-gs-heading,
+  .words-dropdown-generation .words-generation-hint {
+    font-size: 0.75rem;
+  }
+
+  /* One scroll for the whole form, so neither half is squeezed under the other. */
+  .words-import-grid {
+    grid-auto-rows: max-content;
+    overflow: auto;
+  }
+
+  .words-import-column {
+    grid-template-rows: auto auto;
+  }
+
+  .words-import-textarea {
+    min-height: 160px;
+  }
+
+  .words-import-section-list {
+    overflow: visible;
   }
 
   /* iOS zooms the page when a focused field's text is under 16px. */
@@ -3246,12 +3489,11 @@ body,
   }
 }
 
-@media (max-width: 640px) and (pointer: coarse) {
-  .words-sticky-controls .words-button,
-  .words-section-actions-inline .words-button-icon,
-  .words-inline-control {
-    --words-toolbar-control-height: 40px;
-    height: var(--words-toolbar-control-height);
-    max-height: var(--words-toolbar-control-height);
+/* A phone held sideways is short, so the bar is one row. */
+@media (min-width: 700px) and (max-width: 760px) {
+  .words-sticky-controls,
+  .words-sticky-controls.is-stuck {
+    grid-template-columns: minmax(64px, 1fr) auto auto auto minmax(330px, 2fr);
+    grid-template-areas: 'play randomize metronome sound song';
   }
 }

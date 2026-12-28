@@ -41,6 +41,8 @@ _wrapped_ there. A primary button placed alone above a row of icons is a design 
 A CSS change at a breakpoint is a fix. A restructure (moving controls between regions, a new
 sheet or panel) is new UI: post the [`labs-ux-journey`](../labs-ux-journey/SKILL.md) sketch first.
 
+- If the bar or first screen is over budget (§ Rank first, then lay out), start there. Rank the
+  controls and fold some: no amount of spacing fixes a screen that holds too much.
 - Fix in the app's CSS at the breakpoint where the smell starts (xs 480, sm 640, md 900).
 - When a bar's room depends on a sidebar, not the window, use a container query on the column.
   Viewport breakpoints guess wrong whenever a sidebar comes and goes.

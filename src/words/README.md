@@ -48,6 +48,15 @@ A song lives in its link, so a link that opens as another song is lost work. [`w
 - A param that is missing means the default, on Back as on a fresh load. Never "whatever is on screen".
 - Only a person's change makes a history entry. Tidying an older link, or adding a rhythm that has just arrived, rewrites the entry in place. A link that cannot be read is left as it came.
 
+## Phone layout
+
+At 760px and under (`WORDS_PHONE_MAX_WIDTH_PX`), ranked per [`RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md) § Rank first, then lay out:
+
+- **Sticky bar, two rows** (one when the phone is held sideways). Play, Randomize, metronome and sound, then tempo, key and meter (`WordsSongStrip`). Each value opens its picker, which holds the steppers, ½× and 2×, and dice.
+- **Section cards.** Type, chorus link, settings and loop stay. The rest is in ⋯ (`WordsSectionMoreMenu`). A locked section also shows its lock.
+- **The Randomize menu runs a mode at once.** The desktop button names the mode that is set; the phone has no room to, so it keeps none. Generation settings opens from the same menu.
+- A new desktop control needs a place here too. `layout-heuristics-words.spec.ts` checks the bar's height and that each folded tool still works.
+
 ## Generation settings UX
 
 - Generation controls include inline info tooltips for quick guidance.

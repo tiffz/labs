@@ -251,8 +251,13 @@ const App: React.FC = () => {
     currentNote,
   });
 
+  const getPlaybackScrollContainer = useCallback(
+    () => getNotationScrollContainer(notationScrollRef.current),
+    []
+  );
+
   const scrollSectionIntoNotationView = useWordsSectionScroll(
-    notationScrollRef,
+    getPlaybackScrollContainer,
     notationSectionRefs
   );
 
@@ -376,11 +381,6 @@ const App: React.FC = () => {
     setMetronomePreferences,
     metronomePrefsNonDefault,
   });
-
-  const getPlaybackScrollContainer = useCallback(
-    () => getNotationScrollContainer(notationScrollRef.current),
-    []
-  );
 
   const notationPanelProps = useWordsNotationPanelProps({
     rhythmStatus: songModel.rhythmStatus,
@@ -588,8 +588,8 @@ const App: React.FC = () => {
           randomizeButtonRef={randomizeButtonRef}
           randomizeMenuOpen={randomizeMenuOpen}
           selectedRandomizeMode={selectedRandomizeMode}
-          onRandomize={() => {
-            applyRandomization(selectedRandomizeMode);
+          onRandomize={(mode = selectedRandomizeMode) => {
+            applyRandomization(mode);
             setRandomizeMenuOpen(false);
           }}
           onToggleRandomizeMenu={() => {

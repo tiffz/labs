@@ -1,4 +1,4 @@
-import { useMemo, type RefObject } from 'react';
+import { useMemo, type ReactNode, type RefObject } from 'react';
 import AnchoredPopover from '../AnchoredPopover';
 import { DISPLAY_KEYS_12, type MusicKey } from '../../music/musicInputConstants';
 import type { HarmonicMode } from '../../music/chordTheory';
@@ -22,6 +22,8 @@ export type KeyInputPickerProps = {
   paperRef?: RefObject<HTMLDivElement | null>;
   /** When true, show a Clear action at the bottom of the menu (avoids a separate chip-adjacent button). */
   clearable?: boolean;
+  /** Extra actions under the keys, such as a random key. */
+  footer?: ReactNode;
 };
 
 /** Shared major/minor key grid popover (used by full `KeyInput` and chip triggers). */
@@ -40,6 +42,7 @@ export function KeyInputPicker({
   menuItemClassName,
   paperRef,
   clearable = false,
+  footer,
 }: KeyInputPickerProps) {
   const hasValue = value != null && value.trim().length > 0;
   const parsed = useMemo(
@@ -60,6 +63,8 @@ export function KeyInputPicker({
       paperClassName={['shared-key-dropdown', dropdownClassName].filter(Boolean).join(' ')}
       slotProps={{
         paper: {
+          role: 'dialog',
+          'aria-label': 'Key',
           ref: paperRef,
           style: dropdownOffsetPx !== undefined ? { marginTop: `${dropdownOffsetPx}px` } : undefined,
         },
@@ -110,6 +115,7 @@ export function KeyInputPicker({
             Clear
           </button>
         ) : null}
+        {footer}
       </div>
     </AnchoredPopover>
   );

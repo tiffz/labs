@@ -14,12 +14,23 @@
  * Smells are hints for a human or agent eye, not a gate: read every contact sheet.
  */
 import { chromium } from '@playwright/test';
+import { transformSync } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { resolveDevServerPort } from './labs-dev-port.mjs';
 
 const DEFAULT_WIDTHS = [360, 390, 430, 550, 700, 820, 1024];
 const HEIGHT = 800;
+
+/** The phone floor's polish rules, so the ladder and the test never disagree. */
+const POLISH_SOURCE = fileURLToPath(
+  new URL('../e2e/helpers/polishHeuristic.ts', import.meta.url)
+);
+const polishInPage = `(() => {
+  ${transformSync(fs.readFileSync(POLISH_SOURCE, 'utf8'), { loader: 'ts', format: 'cjs' }).code.replace(/module\.exports = .*;/, '')}
+  return runPolishHeuristicInBrowser();
+})()`;
 
 function parseArgs(argv) {
   const opts = {
@@ -121,6 +132,8 @@ function measureSmells() {
       const left =
         Math.min(...row.map((el) => el.getBoundingClientRect().left)) -
         boxRect.left;
+      // A text box fills its row by design.
+      if (row.length === 1 && row[0].tagName === 'TEXTAREA') return;
       if (row.length === 1)
         smells.push(`lone control wrapped to its own row: "${name(row[0])}"`);
       else if (left > boxRect.width * 0.4) {
@@ -164,6 +177,45 @@ function measureSmells() {
       );
   }
 
+  // Weight: how much a phone's first screen asks of the eye (docs/RESPONSIVE_DESIGN.md § Rank first,
+  // then lay out). Budgets, not laws.
+  if (vw < 640) {
+    const styleOf = (el) => getComputedStyle(el);
+    const bars = [...document.querySelectorAll('body *')].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        /^(sticky|fixed)$/.test(styleOf(el).position) &&
+        visible(el) &&
+        r.width > vw * 0.8 &&
+        r.height < innerHeight * 0.6 &&
+        controls.some((control) => el.contains(control))
+      );
+    });
+    const outer = bars.filter(
+      (bar) => !bars.some((other) => other !== bar && other.contains(bar))
+    );
+    for (const bar of outer) {
+      const inside = controls.filter((control) => bar.contains(control));
+      const label = `bar with "${name(inside[0])}"`;
+      const height = Math.round(bar.getBoundingClientRect().height);
+      if (height > 120) smells.push(`${label} is ${height}px tall`);
+      if (inside.length > 9)
+        smells.push(`${label} holds ${inside.length} controls`);
+      const sizes = new Set();
+      for (const el of bar.querySelectorAll('*')) {
+        const words = [...el.childNodes].some(
+          (node) => node.nodeType === 3 && /\w/.test(node.textContent)
+        );
+        if (words && visible(el) && !el.closest('[class*="material-symbols"]'))
+          sizes.add(Math.round(parseFloat(styleOf(el).fontSize)));
+      }
+      if (sizes.size > 3)
+        smells.push(
+          `${label} uses ${sizes.size} text sizes: ${[...sizes].sort((a, b) => b - a).join(', ')}px`
+        );
+    }
+  }
+
   for (const el of controls) {
     if (el.closest('label, [data-labs-allow-small-touch-target]')) continue;
     if (el instanceof HTMLInputElement && el.type === 'range') continue;
@@ -201,6 +253,15 @@ async function main() {
         .catch(() => {});
       await page.waitForTimeout(1_000);
       const smells = await page.evaluate(measureSmells);
+      const faults = Map.groupBy(
+        await page.evaluate(polishInPage),
+        ({ rule, detail }) => `${rule}: ${detail}`
+      );
+      for (const [fault, [first, ...more]] of faults) {
+        smells.push(
+          `${fault}, ${first.control}${more.length ? ` (+${more.length})` : ''}`
+        );
+      }
       total += smells.length;
       console.log(`  ${width}px: ${smells.length ? '' : 'no measured smells'}`);
       for (const smell of smells) console.log(`    - ${smell}`);

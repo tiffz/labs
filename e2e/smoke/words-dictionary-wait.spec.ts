@@ -51,7 +51,8 @@ const markPageLoad = (page: Page) => page.evaluate(() => document.body.setAttrib
 const expectSamePageLoad = (page: Page) => expect(page.locator('body[data-same-load]')).toHaveCount(1);
 
 const score = (page: Page) => page.locator('.words-vex-score svg').first();
-const play = (page: Page) => page.getByRole('button', { name: 'play', exact: true });
+const play = (page: Page) =>
+  page.getByRole('button', { name: 'Play', exact: true });
 
 test.describe('Words before its dictionary arrives', () => {
   test('a shared song shows its lyrics, waits for its score, and keeps its link', async ({ page }) => {
