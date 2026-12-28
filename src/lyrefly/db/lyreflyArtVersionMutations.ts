@@ -45,12 +45,7 @@ export async function captureComicArtVersion(
 
 export async function updateComicArtVersion(
   version: ComicArtVersion,
-  patch: Partial<
-    Pick<
-      ComicArtVersion,
-      'label' | 'notes' | 'completedAt' | 'shareEnabled' | 'shareSnapshotDriveFileId'
-    >
-  >,
+  patch: Partial<Pick<ComicArtVersion, 'label' | 'notes' | 'completedAt'>>,
 ): Promise<ComicArtVersion> {
   const updated: ComicArtVersion = {
     ...version,

@@ -28,11 +28,6 @@ const LyreflyWorkbenchBoard = lazy(() =>
 const LyreflyAccountsPage = lazy(() =>
   import('./components/LyreflyAccountsPage').then((m) => ({ default: m.LyreflyAccountsPage }))
 );
-const LyreflyVersionShareView = lazy(() =>
-  import('./components/LyreflyVersionShareView').then((m) => ({
-    default: m.LyreflyVersionShareView,
-  }))
-);
 import { LyreflyDriveBackupProvider } from './context/LyreflyDriveBackupContext';
 import { applyLyreflyRisoCubeCssVars } from './design/risoCubeTheme';
 import {
@@ -123,8 +118,6 @@ export default function App(): ReactElement {
         <ComicProfileLoading />
       </div>
     );
-  } else if (route.kind === 'share') {
-    mainContent = <LyreflyVersionShareView fileId={route.fileId} />;
   } else if (route.kind === 'script') {
     mainContent = (
       <ProjectWorkbench projectId={route.projectId} initialStage="script" onBack={openGallery} />
