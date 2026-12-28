@@ -72,8 +72,10 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
     title: /Corporate Ladder/i,
     visibleSelector: '.wf',
     smoke: true,
-    // The reference pictures showed the old game. New ones wait for the owner's yes.
-    visual: false,
+    visual: true,
+    visualId: 'corp',
+    // The game has drawn its first floor. The seeded Math.random makes it the same floor every time.
+    visualReadySelector: '.wf[data-turn="0"]',
     notes: 'full-screen canvas game',
   },
   {
