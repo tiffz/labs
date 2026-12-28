@@ -1,4 +1,4 @@
-import { isPronunciationSettled, prosodyDictionary as dictionary } from './prosodyDictionary';
+import { isPronunciationSettled, lookUpStress } from './prosodyDictionary';
 import { syllable as estimateSyllables } from 'syllable';
 import {
   getSixteenthsPerMeasure,
@@ -130,12 +130,6 @@ export function noTemplateMutations(
   return !settings.freestyle;
 }
 
-interface PronunciationAnalysis {
-  stressPattern: number[];
-  syllableCount: number;
-}
-
-const STRESS_PHONEME_REGEX = /\d$/;
 const WORD_REGEX = /[A-Za-z'’]+/;
 const NUMBER_REGEX = /\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th)?(?:['’]?s)?/i;
 const TOKEN_REGEX =
@@ -257,46 +251,10 @@ function alignSyllableCount(word: string, targetCount: number): string[] {
   return filtered.length > 0 ? filtered : [word];
 }
 
-function lookupPronunciations(baseWord: string): string[] {
-  const results: string[] = [];
-  const direct = dictionary[baseWord];
-  if (direct) results.push(direct);
-  const noApostrophe = baseWord.replace(/['’]/g, '');
-  if (noApostrophe && noApostrophe !== baseWord) {
-    const noApostropheDirect = dictionary[noApostrophe];
-    if (noApostropheDirect) results.push(noApostropheDirect);
-  }
-
-  // CMU entries often include alternate forms as word(1), word(2), ...
-  let missesInRow = 0;
-  for (let variant = 1; variant <= 12; variant += 1) {
-    const maybe = dictionary[`${baseWord}(${variant})`];
-    if (maybe) {
-      results.push(maybe);
-      missesInRow = 0;
-    } else {
-      missesInRow += 1;
-      if (missesInRow >= 2) break;
-    }
-  }
-
-  return results;
-}
-
-function parseStressPattern(pronunciation: string): PronunciationAnalysis {
-  const phonemes = pronunciation.split(/\s+/).filter(Boolean);
-  const stressPattern: number[] = [];
-  for (const phoneme of phonemes) {
-    if (STRESS_PHONEME_REGEX.test(phoneme)) {
-      const digit = Number(phoneme[phoneme.length - 1] ?? '0');
-      stressPattern.push(Number.isNaN(digit) ? 0 : digit);
-    }
-  }
-
-  return {
-    stressPattern,
-    syllableCount: Math.max(1, stressPattern.length),
-  };
+/** The dictionary's stress for each syllable. It lists some words only without their apostrophe. */
+function dictionaryStressPattern(word: string): number[] | undefined {
+  const stress = lookUpStress(word) ?? lookUpStress(word.replace(/['’]/g, ''));
+  return stress === undefined ? undefined : [...stress].map(Number);
 }
 
 function chunkToWordsUnder1000(value: number): string[] {
@@ -518,20 +476,19 @@ function analyzeWord(
     };
   }
 
-  const pronunciations = lookupPronunciations(normalized);
+  const dictionaryStress = dictionaryStressPattern(normalized);
   const spokenCount = VARIABLE_SPOKEN_SYLLABLE_COUNTS[normalized];
   if (spokenCount && !strictDictionaryMode) {
-    const strictCount = pronunciations.length
-      ? parseStressPattern(pronunciations[0]).syllableCount
+    const strictCount = dictionaryStress
+      ? dictionaryStress.length
       : Math.max(1, estimateSyllables(normalized.replace(/['’]/g, '')));
     const useSpoken =
       seededUnit(getWordSignatureSeed(normalized), variantSeed, strictCount) <
       0.5;
     const targetCount = useSpoken ? spokenCount : strictCount;
     const syllables = alignSyllableCount(word, targetCount);
-    if (!useSpoken && pronunciations.length > 0) {
-      const parsed = parseStressPattern(pronunciations[0]);
-      const paddedStress = [...parsed.stressPattern];
+    if (!useSpoken && dictionaryStress) {
+      const paddedStress = [...dictionaryStress];
       while (paddedStress.length < syllables.length) paddedStress.push(0);
       return {
         word,
@@ -544,14 +501,13 @@ function analyzeWord(
       word,
       syllables,
       stressPattern: getHeuristicStressPattern(normalized, syllables.length),
-      source: useSpoken ? 'heuristic' : pronunciations.length > 0 ? 'dictionary' : 'heuristic',
+      source: useSpoken ? 'heuristic' : dictionaryStress ? 'dictionary' : 'heuristic',
     };
   }
 
-  if (pronunciations.length > 0) {
-    const parsed = parseStressPattern(pronunciations[0]);
-    const syllables = alignSyllableCount(word, parsed.syllableCount);
-    const paddedStress = [...parsed.stressPattern];
+  if (dictionaryStress) {
+    const syllables = alignSyllableCount(word, dictionaryStress.length);
+    const paddedStress = [...dictionaryStress];
     while (paddedStress.length < syllables.length) paddedStress.push(0);
 
     return {

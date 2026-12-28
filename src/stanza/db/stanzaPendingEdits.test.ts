@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StanzaDB, type StanzaSong, type StanzaStemTrack } from './stanzaDb';
 import {
@@ -140,7 +140,8 @@ describe('stanza pending edits', () => {
 
   it('leaves the layers alone when one was added elsewhere meanwhile', async () => {
     await store({ stems: [layer('a')] });
-    note({ id: 's', stems: [], title: 'Renamed' });
+    note({ id: 's', title: 'Renamed' });
+    note({ id: 's', stems: [] });
     await syncIn({ stems: [layer('a'), layer('b')], updatedAt: 50 });
     const row = await songAfterReload();
     expect(row?.stems?.map((s) => s.id)).toEqual(['a', 'b']);
@@ -166,6 +167,62 @@ describe('stanza pending edits', () => {
     });
   });
 
+  it('applies fields saved together all at once or not at all', async () => {
+    // Snapping a section start moves the marker and zeroes its beat offset in one edit.
+    const start = { id: 'm1', time: 5.05, label: 'A' };
+    const beats = (firstBeatOffsetSec: number) => ({
+      m1: {
+        bpm: 100,
+        anchorMediaTime: 5.3,
+        firstBeatOffsetSec,
+        source: 'tap' as const,
+      },
+    });
+    await store({ markers: [start], metronomeBySegmentId: beats(0.25) });
+    note({ id: 's', title: 'Renamed' });
+    note({
+      id: 's',
+      markers: [{ ...start, time: 5.3 }],
+      metronomeBySegmentId: beats(0),
+    });
+    // Another tab renames the marker, so the noted markers no longer apply.
+    await syncIn({ markers: [{ ...start, label: 'B' }], updatedAt: 50 });
+    expect(await songAfterReload()).toMatchObject({
+      title: 'Renamed',
+      markers: [{ ...start, label: 'B' }],
+      metronomeBySegmentId: beats(0.25),
+    });
+  });
+
+  it('applies an edit made in the same millisecond as one that landed', async () => {
+    await store();
+    note({ id: 's', title: 'A' });
+    note({ id: 's', title: 'B' });
+    await syncIn({ title: 'A', updatedAt: 100 });
+    expect((await songAfterReload())?.title).toBe('B');
+  });
+
+  it('applies an edit noted again after a sync changed the same field', async () => {
+    await store();
+    note({ id: 's', localTransposeSemitones: 1 });
+    await syncIn({ localTransposeSemitones: 2, updatedAt: 50 });
+    base = { ...base, localTransposeSemitones: 2 };
+    note({ id: 's', localTransposeSemitones: 1 }, { ...EDIT, now: 101 });
+    expect((await songAfterReload())?.localTransposeSemitones).toBe(1);
+  });
+
+  it('does not fail a landed save when the browser refuses to delete the note', async () => {
+    await store();
+    const saved = note({ id: 's', title: 'A' });
+    const refuse = vi
+      .spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => {
+        throw new DOMException('denied', 'SecurityError');
+      });
+    expect(() => saved.clear()).not.toThrow();
+    refuse.mockRestore();
+  });
+
   /** Change the stored row behind the note's back, as a sync does: `updatedAt` stays below the note's. */
   async function syncIn(patch: Partial<StanzaSong>) {
     const db = new Dexie('stanza-practice');
@@ -178,7 +235,8 @@ describe('stanza pending edits', () => {
     const mine = { id: 'm1', time: 1, label: 'A' };
     const theirs = { id: 'm2', time: 2, label: 'B' };
     await store({ markers: [mine] });
-    note({ id: 's', markers: [{ ...mine, label: 'A2' }], title: 'Renamed' });
+    note({ id: 's', markers: [{ ...mine, label: 'A2' }] });
+    note({ id: 's', title: 'Renamed' });
     await syncIn({ markers: [mine, theirs], updatedAt: 50 });
     const row = await songAfterReload();
     expect(row).toMatchObject({ markers: [mine, theirs], title: 'Renamed' });

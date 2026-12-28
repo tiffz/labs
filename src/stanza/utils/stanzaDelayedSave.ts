@@ -20,14 +20,21 @@ export class StanzaDelayedSave {
     save: (opts?: { recordUndo: boolean }) => void;
   } | null = null;
 
-  get isWaiting(): boolean {
-    return this.waiting != null;
+  /** The save now being written. */
+  private running: Promise<unknown> | null = null;
+
+  /** An edit is on screen but not stored yet, so the stored value must not replace it. */
+  get isUnsaved(): boolean {
+    return this.waiting != null || this.running != null;
   }
 
   schedule(
     patch: StanzaSongPatch,
     base: StanzaSong,
-    persist: (patch: StanzaSongPatch, opts?: { recordUndo: boolean }) => void
+    persist: (
+      patch: StanzaSongPatch,
+      opts?: { recordUndo: boolean }
+    ) => Promise<void>
   ): void {
     // Before `cancel`: the new note builds on the old one, which may record a save still running.
     const note = notePendingStanzaEdit(patch, base, {
@@ -37,10 +44,13 @@ export class StanzaDelayedSave {
     this.cancel();
     this.waiting = {
       clearNote: note.clear,
-      save: (opts) => persist(patch, opts),
+      save: (opts) => void persist(patch, opts),
       timer: window.setTimeout(() => {
         this.waiting = null;
-        persist(patch);
+        const running = persist(patch).finally(() => {
+          if (this.running === running) this.running = null;
+        });
+        this.running = running;
       }, STANZA_DELAYED_SAVE_MS),
     };
   }
@@ -53,12 +63,13 @@ export class StanzaDelayedSave {
     this.waiting = null;
   }
 
-  /** Save now, with no undo step: the undo stack belongs to the song being opened. */
-  flush(): void {
+  /** Save now, because the control is about to show something else. */
+  flush(opts?: { recordUndo: boolean }): void {
+    this.running = null;
     if (!this.waiting) return;
     window.clearTimeout(this.waiting.timer);
     const { save } = this.waiting;
     this.waiting = null;
-    save({ recordUndo: false });
+    save(opts);
   }
 }

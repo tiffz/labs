@@ -12,6 +12,16 @@ play a drum groove that follows the metronome BPM.
   `/stanza/?v=dQw4w9WgXcQ`. Opening that URL selects or creates the song and keeps
   the id in the address bar on refresh. Local audio files are not represented in
   the URL (`v` is cleared).
+- **Listen for tempo (beta, YouTube in desktop Chrome or Edge):** the user shares the tab, Stanza hears
+  30 to 40 s and saves no audio. Sharing also grants the tab's picture, which Stanza never reads. `listen/stanzaBeatConfidence.ts` fits a silent grid to what it heard,
+  then scores it on 10 s it kept back, and answers only when that holds. Then "Does the click line
+  up?" lets the ear decide. It cannot tell half from double tempo or which beat is 1, and it can
+  still be wrong: on 32 recordings heard from two places, 4 gave two different tempos. A fixed click
+  also cannot follow a song whose tempo moves.
+- **Click sound:** every Stanza song uses a brighter click than the other apps (`brightClick.ts`), because a
+  finished mix hid the old one. The Metronome slider applies to it once: half means half.
+- **Listening notes:** each listen and answer is noted in `localStorage` on this device, with no title
+  or audio. `await __stanzaListenLog()` in the console prints them for tuning.
 - Storage: Dexie (`stanza-practice` database). Legacy practice **takes** rows may
   still exist from older builds.
 - **Undo:** Section splits, boundary drags, joins, renames, mix settings, and other

@@ -34,6 +34,8 @@ export interface StanzaSegmentMetronomeCalibration {
   /** Present when `source === 'analysis'` (0–1). */
   confidence?: number;
   analyzedAt?: number;
+  /** The grid sits on the beats, but nobody has said which one is 1. Show no "1" and accent none. */
+  beatOneUnset?: true;
 }
 
 /** Optional extra audio layers (e.g. instrumental) mixed with the primary local/Drive blob. See ADR 0003. */

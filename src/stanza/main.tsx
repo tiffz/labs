@@ -44,6 +44,10 @@ if (LABS_E2E_HOOKS_COMPILED_IN) {
  * real, human-labelled ground truth that never has to leave the device.
  */
 if (typeof window !== 'undefined') {
+  // How listening for tempo went, for tuning it. Open to all: it holds dates, tempos and answers,
+  // and names no song, so it is safe to paste in a message.
+  (window as unknown as Record<string, unknown>).__stanzaListenLog = async () =>
+    (await import('./listen/stanzaListenLog')).stanzaListenReport();
   (window as unknown as Record<string, unknown>).__stanzaTempoEval = async (limit?: number) => {
     const { isLabsDebugFull } = await import('../shared/debug/labsDebugAccess');
     if (!isLabsDebugFull()) {

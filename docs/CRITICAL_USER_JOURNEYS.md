@@ -104,7 +104,7 @@ All micro-apps maintain `src/<app>/CUJs.md` (22/22). Primary journeys with inter
 | Zines      | [`src/zines/CUJs.md`](../src/zines/CUJs.md)     | Zine layout                                                  |
 | Melodia    | [`src/melodia/CUJs.md`](../src/melodia/CUJs.md) | Melody exercises                                             |
 | MIDI       | [`src/midi/CUJs.md`](../src/midi/CUJs.md)       | MIDI lab                                                     |
-| Corp       | [`src/corp/CUJs.md`](../src/corp/CUJs.md)       | Internal demo                                                |
+| Corp       | [`src/corp/CUJs.md`](../src/corp/CUJs.md)       | Unlisted game in development                                 |
 | UI catalog | [`src/ui/CUJs.md`](../src/ui/CUJs.md)           | Shared component gallery                                     |
 
 Add a row when you create `src/<app>/CUJs.md` for a new app.

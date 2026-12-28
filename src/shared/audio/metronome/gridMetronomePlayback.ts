@@ -10,6 +10,7 @@ import {
   getDefaultBeatGrouping,
   isCompoundTimeSignature,
 } from '../../rhythm/timeSignatureUtils';
+import { createBrightClicks } from './brightClick';
 import { buildSubdivisionGrid, type SubdivGridEntry } from './gridBuilder';
 import {
   MEDIA_CLOCK_LANDING_REACH_SEC,
@@ -113,7 +114,20 @@ export type MediaPollOptions = {
   loading?: boolean;
 };
 
+/** How clicks sound. Omitted means `click.mp3`, with beat 1 accented. */
+export type GridClickStyle = {
+  /** Synthesized clicks that carry over a finished song; see `brightClick.ts`. */
+  bright: boolean;
+  /** False while beat 1 is unknown: every beat then sounds the same. */
+  accentBeatOne: boolean;
+};
+
+/** Default click gain is 0.5; this puts a bright beat 1 at 0.7, the most that leaves headroom. */
+const BRIGHT_CLICK_GAIN = 1.4;
+
 export class GridMetronomeScheduler {
+  private clickStyle: GridClickStyle = { bright: false, accentBeatOne: true };
+  private brightClicks: ReturnType<typeof createBrightClicks> | null = null;
   /** Highest slot already scheduled. With look-ahead this runs AHEAD of the playhead. */
   private lastGlobalSlot = -1;
   /** Slot the playhead was in on the previous poll; used to spot a real backwards seek. */
@@ -175,6 +189,10 @@ export class GridMetronomeScheduler {
     this.anchorSec = anchorSec;
   }
 
+  setClickStyle(style: GridClickStyle): void {
+    this.clickStyle = style;
+  }
+
   reset(): void {
     this.lastGlobalSlot = -1;
     this.lastSeenSlot = -1;
@@ -222,7 +240,9 @@ export class GridMetronomeScheduler {
   /** True once every sample `prefs` needs is decoded, so playback can start at once. */
   isWarm(prefs: GridMetronomePlaybackPrefs): boolean {
     return (
-      this.clickSample !== null &&
+      (this.clickStyle.bright
+        ? this.brightClicks !== null
+        : this.clickSample !== null) &&
       (!prefs.sourceEnabled.voice || this.voiceLoaded) &&
       (!prefs.sourceEnabled.drum || this.drumSamples.size > 0)
     );
@@ -236,7 +256,9 @@ export class GridMetronomeScheduler {
       await this.voicePack.load(ctx);
       this.voiceLoaded = true;
     }
-    if (!this.clickSample) {
+    if (this.clickStyle.bright) {
+      this.brightClicks ??= createBrightClicks(ctx);
+    } else if (!this.clickSample) {
       if (!this.clickLoading) {
         this.clickLoading = loadClickSample(ctx, CLICK_SAMPLE_URL).then((s) => {
           this.clickSample = s;
@@ -428,8 +450,29 @@ export class GridMetronomeScheduler {
 
         const dot = dotFromGridEntry(entry, slot % this.slotsPerMeasure);
 
-        const click = resolveRhythmMetronomeClick(dot, prefs, legacyMetVolume);
-        if (click && this.clickSample) {
+        const { bright, accentBeatOne } = this.clickStyle;
+        const tier =
+          dot.subdivision === 'accent' && !accentBeatOne
+            ? 'quarter'
+            : dot.subdivision;
+        const click = resolveRhythmMetronomeClick(
+          { ...dot, subdivision: tier },
+          prefs,
+          // `prefs` holds the slider too, so half on it played a quarter. Bright clicks apply it
+          // once; the rest keep the level their users are used to.
+          bright && legacyMetVolume > 0 ? 100 : legacyMetVolume
+        );
+        if (click && bright && this.brightClicks) {
+          this.track(
+            playClickSampleAt(
+              ctx,
+              { buffer: this.brightClicks[tier] },
+              audioTime,
+              click.volume * BRIGHT_CLICK_GAIN
+            ),
+            audioTime
+          );
+        } else if (click && this.clickSample) {
           this.track(
             playClickSampleAt(
               ctx,
