@@ -1,31 +1,69 @@
-/** The floor in words, for people who cannot see the board. */
-import { label } from './copy';
-import { type Game, type Pos, PROD } from './game';
+/** The floor in words, for anyone who cannot see the picture. */
+import * as copy from './copy';
+import { at, cellAt, isOpen, type Pos, roomAt, WIDTH } from './floor';
+import { goal, wayTo, type Dir, distance, type Game, sees, STEP } from './game';
 
-const spot = ({ x, y }: Pos) => `row ${y + 1}, column ${x + 1}`;
-
-const beside = (you: Pos, it: Pos): string | undefined => {
-  if (Math.abs(you.x - it.x) + Math.abs(you.y - it.y) !== 1) return undefined;
-  if (it.x !== you.x) return it.x > you.x ? 'right' : 'left';
-  return it.y > you.y ? 'below' : 'above';
+const WORD: Record<Dir, string> = {
+  up: 'up',
+  down: 'down',
+  left: 'left',
+  right: 'right',
 };
 
-const pieces = ({ kevin, problems }: Game) => [
-  ...problems.map((it) => ({ name: label(it), pos: it.pos })),
-  ...(kevin.status === 'leave' ? [] : [{ name: 'Kevin', pos: kevin.pos }]),
-];
+function where(from: Pos, to: Pos): string {
+  const x = to.x - from.x;
+  const y = to.y - from.y;
+  const parts = [
+    y && `${Math.abs(y)} ${y < 0 ? 'up' : 'down'}`,
+    x && `${Math.abs(x)} ${x < 0 ? 'left' : 'right'}`,
+  ];
+  return parts.filter(Boolean).join(', ');
+}
 
-export const describeBoard = (g: Game) =>
-  [
-    `The office floor, 7 by 7. You: ${spot(g.player)}`,
-    ...pieces(g).map(({ name, pos }) => `${name}: ${spot(pos)}`),
-    `Prod: ${spot(PROD)}`,
-  ].join('. ');
+export const placeName = (game: Game) => {
+  const room = roomAt(game.floor, game.player);
+  return room ? copy.roomName(room.kind, game.reorgs) : 'Hallway';
+};
 
-export const describeTurn = (g: Game) => {
-  const near = pieces(g).flatMap(({ name, pos }) => {
-    const side = beside(g.player, pos);
-    return side ? [`${name} ${side}`] : [];
+export function describe(game: Game): string {
+  const { player, floor, kevin } = game;
+  const things: { name: string; pos: Pos }[] = [
+    ...game.problems.map((it) => ({
+      name: copy.label(it) + (it.ready ? ' about to hit you' : ''),
+      pos: it.pos,
+    })),
+    ...game.approvers.map((it) => ({
+      name: `${copy.APPROVER_NAME[it.kind]}, ${it.approved ? 'approved' : 'has not approved'}`,
+      pos: it.pos,
+    })),
+    ...game.items.map((it) => ({
+      name: it.kind === 'coffee' ? 'Coffee' : 'Document',
+      pos: it.pos,
+    })),
+    ...(kevin.status === 'leave' ? [] : [{ name: 'Kevin', pos: kevin.pos }]),
+    ...floor.props
+      .filter((it) => it.kind === 'lift')
+      .map((pos) => ({ name: 'Elevator', pos })),
+  ].filter(({ pos }) => sees(game, pos));
+  // Doorways are how you leave, so they matter as much as anything in the room.
+  game.visible.forEach((v, i) => {
+    if (!v || floor.cells[i] !== 2) return;
+    const x = i % WIDTH;
+    things.push({ name: 'Doorway', pos: { x, y: (i - x) / WIDTH } });
   });
-  return `${near.length > 0 ? near.join(', ') : 'Nothing next to you'}. ${g.energy} energy.`;
-};
+  things.sort((a, b) => distance(a.pos, player) - distance(b.pos, player));
+  const open = (Object.keys(STEP) as Dir[]).filter((dir) =>
+    isOpen(floor, player.x + STEP[dir].x, player.y + STEP[dir].y)
+  );
+  const near = things.filter(
+    ({ pos }) =>
+      at(pos.x, pos.y) !== at(player.x, player.y) &&
+      cellAt(floor, pos.x, pos.y) >= 0
+  );
+  const to = goal(game);
+  const next = to && wayTo(game, to)[0];
+  const way = next ? ` The way on is ${where(player, next)}.` : '';
+  return `You are in ${placeName(game)}.${way} You can go ${open.map((d) => WORD[d]).join(', ')}. ${near
+    .map(({ name, pos }) => `${name}: ${where(player, pos)}.`)
+    .join(' ')}`;
+}

@@ -28,17 +28,24 @@ A lightweight, emoji-first roguelite about climbing the corporate dungeon. Navig
 
 ## Prototype: Won't Fix
 
-`/corp/?prototype` plays a one-floor test of a new core rule: you cannot kill a problem, only move it.
-The plain `/corp/` URL is still the game described above. Code is in [`wontfix/`](wontfix/).
+`/corp/?prototype` is the rebuild: a 5-floor dungeon crawl to make one button less blue. The plain `/corp/`
+URL is still the game described above. Both are off the Labs home page, the sitemap, and search (`noindex`)
+until this is ready. Principles and look: [`wontfix/DESIGN.md`](wontfix/DESIGN.md).
 
-- **Controls:** arrow keys, WASD, swipe, or tap the side you want to go. The only verb is walking into things. Walking into a wall waits a turn.
-- **A shoved problem slides until something stops it.** Kevin takes it, Prod launches it (it returns 8 turns later, bigger), another bug merges with it, and a wall just stops it. Shove it again while it is against the wall and you fix it, for energy.
-- **3 problems, 3 answers:** move a bug before it grows, pass a sync on before you have to attend, never touch the fridge thread.
-- **Kevin holds 1 problem.** Walk into him and you swap places. A second one sends him on vacation, and he returns as your manager.
-- **Faded pieces sit out the next turn; red-outlined ones are about to hit you.**
-- **After 40 turns, or when your energy runs out,** pick how far to inflate 3 claims, the biggest last. The more you gave Kevin, the less he vouches for. Running out of energy always means no promotion.
+- **Controls:** arrow keys or WASD, or tap where you want to go. Tap the yellow arrow to walk its whole way. The only verb is walking into things. Walking into a wall waits a turn.
+- **Goal:** get 3 people to approve, then take the elevator. Each wants something, shown over their head. From floor 2 anybody can want anything, and from floor 3 somebody has one more thing.
+- **A shoved problem slides until something stops it.** Kevin takes it. One of the same kind merges with it. A different one gets knocked along. If the whole line is stuck, you fix the one you touched, for energy. Dots show where it will stop, and yellow squares show the price.
+- **Bugs lose you. Meetings never do.** That is how you bring one to someone who wants a meeting.
+- **Out of sight is out of mind, for a while.** Then it comes back, one size bigger.
+- **Kevin holds 1 problem,** and bigger ones take him longer. He hands the next one back. Try again and he goes on leave, then returns as your manager. Anyone who has approved will also take 1.
+- **The third approval wakes everything up,** and feedback keeps arriving ahead of you until you reach the elevator.
+- **The elevator** gives back some energy, offers 1 of 3 perks, and deals a new floor. After floor 5 the button ships.
+- `&seed=123` replays one exact floor.
 
-`game.ts` is the rules, `packet.ts` the review, `copy.ts` the lines. `describe.ts` puts the board into words for screen readers. All are plain functions with a seed, so a run replays exactly. A line's `rank` in `copy.ts` decides what the player reads first: anything that teaches a rule outranks flavor.
+`floor.ts` builds the floor, `game.ts` is the rules, `copy.ts` the lines. All are plain functions with a seed.
+`scene.ts` and `art.ts` draw, `sound.ts` beeps, `describe.ts` puts the floor into words for screen readers.
+`testPlayer.ts` plays whole floors in the tests. A line's `rank` in `copy.ts` decides what the player reads
+first: anything that teaches a rule outranks flavor.
 
 ## Development
 

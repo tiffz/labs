@@ -181,7 +181,7 @@
       "path": "/corp/",
       "title": "Corporate Ladder",
       "shortDescription": "Crawl through the dungeons of corporate life",
-      "stage": "experimental",
+      "stage": "private",
       "category": "games",
       "iconClass": "corp"
     },

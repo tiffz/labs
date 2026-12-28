@@ -1,55 +1,158 @@
 import { expect, test } from '../../../e2e/labsTest';
+import { roomAt } from '../wontfix/floor';
+import { type Dir, newGame, play } from '../wontfix/game';
+import { createTestPlayer } from '../wontfix/testPlayer';
+
+const SEED = 7920;
+const KEY: Record<Dir, string> = {
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+};
+
+/** The same seed plays the same way here and in the browser, so the keys can be worked out first. */
+function winningKeys(seed: number): string[] {
+  const choose = createTestPlayer();
+  const keys: string[] = [];
+  let game = newGame(seed);
+  while (game.phase === 'floor' && keys.length < 900) {
+    const dir = choose(game);
+    keys.push(KEY[dir]);
+    game = play(game, dir);
+  }
+  if (game.phase !== 'lift')
+    throw new Error(`Seed ${seed} no longer wins. Pick another.`);
+  return keys;
+}
 
 test.describe("Won't Fix prototype", () => {
-  test('a swipe gives Kevin the first bug, and a played floor ends in a packet and a restart', async ({
+  test('a whole floor can be won by keyboard, and the elevator opens a new one', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/corp/?prototype');
-    const news = page.locator('.wf-news');
-    await expect(news).toContainText('Welcome to PreachGive');
-
-    // Swipe right, below the board: the whole floor takes swipes.
-    const box = (await news.boundingBox())!;
-    await page.mouse.move(box.x + 60, box.y + 20);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 180, box.y + 24);
-    await page.mouse.up();
-    await expect(news).toContainText('Kevin owns this now.');
-
-    const packet = page.locator('.wf-packet');
-    const keys = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
-    for (let i = 0; i < 200 && !(await packet.isVisible()); i++)
-      await page.keyboard.press(keys[i % 4]);
+    await page.goto(`/corp/?prototype&seed=${SEED}`);
+    const log = page.locator('.wf-log');
+    await expect(log).toContainText('Your project: make a button less blue');
+    const keys = winningKeys(SEED);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(log).toContainText('Kevin owns this now.');
+    await page.reload();
+    await expect(log).toContainText('Your project: make a button less blue');
+    for (const key of keys) await page.keyboard.press(key);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Your promo packet'
+      'Approved'
     );
-
-    // A double-click is one answer: the button that appears under it must not take the second click.
-    await page.locator('.wf-claim button').first().dblclick();
-    await expect(page.locator('.wf-review')).toHaveCount(1);
-    for (let i = 0; i < 2; i++)
-      await page.locator('.wf-claim button').first().click();
-    await expect(page.locator('.wf-review')).toHaveCount(3);
-    await page.getByRole('button', { name: 'Next quarter' }).click();
-    await expect(page.getByTestId('wf-turns')).toHaveText('40 turns');
+    await expect(page.getByLabel('3 of 3 approvals')).toBeVisible();
+    // The keys that walk also move between the cards, once you have stopped pressing them.
+    const cards = page.locator('.wf-perk');
+    await expect(cards.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(cards.nth(1)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(log).toContainText('There has been a reorg.');
+    await expect(page.getByLabel('0 of 3 approvals')).toBeVisible();
   });
+
+  test('leftover presses never pick a card, and every card fits a small phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(`/corp/?prototype&seed=${SEED}`);
+    await expect(page.locator('.wf-log')).toContainText('Your project');
+    for (const key of winningKeys(SEED)) await page.keyboard.press(key);
+    const main = page.locator('.wf');
+    await expect(main).toHaveAttribute('data-phase', 'lift');
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(200);
+    }
+    await expect(main).toHaveAttribute('data-phase', 'lift');
+    const spills = await page
+      .locator('.wf-perk')
+      .evaluateAll((cards) =>
+        cards.map((it) => it.scrollHeight - it.clientHeight)
+      );
+    expect(Math.max(...spills)).toBeLessThanOrEqual(0);
+  });
+
+  test('running out of energy ends the run, and you can start again', async ({
+    page,
+  }) => {
+    await page.goto(`/corp/?prototype&seed=${SEED}`);
+    const main = page.locator('.wf');
+    await expect(main).toHaveAttribute('data-phase', 'floor');
+    // Wander until something wins.
+    const wander = [
+      'ArrowLeft',
+      'ArrowLeft',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowUp',
+      'ArrowRight',
+      'ArrowDown',
+    ];
+    for (
+      let i = 0;
+      i < 1500 && (await main.getAttribute('data-phase')) === 'floor';
+      i++
+    )
+      await page.keyboard.press(
+        wander[(i * 7 + Math.floor(i / 11)) % wander.length]
+      );
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'You went home'
+    );
+    await page.getByRole('button', { name: 'Come back Monday' }).click();
+    await expect(page.locator('.wf-log')).toContainText(
+      'Your project: make a button less blue'
+    );
+  });
+
+  for (const [width, height] of [
+    [390, 660],
+    [375, 553],
+    [740, 340],
+    [1280, 720],
+  ])
+    test(`on a first visit the cookie banner covers no words at ${width} by ${height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/corp/?prototype&labs_preview_cookie_banner=1');
+      const banner = page.locator('#labs-cookie-consent-root');
+      await expect(banner).toBeVisible();
+      await expect(page.locator('.wf-kevin')).toBeVisible();
+      const top = (await banner.boundingBox())!.y;
+      const words = (await page.locator('.wf-kevin').boundingBox())!;
+      expect(words.y + words.height).toBeLessThanOrEqual(top);
+      expect(
+        (await page.locator('.wf-stage').boundingBox())!.height
+      ).toBeGreaterThan(100);
+    });
 });
 
 test.describe("Won't Fix prototype on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('the tap that ends the floor does not answer the packet', async ({
-    page,
-  }) => {
-    await page.goto('/corp/?prototype');
-    const packet = page.locator('.wf-packet');
-    await expect(page.getByTestId('wf-turns')).toHaveText('40 turns');
-    // Tap where the claim buttons will be, until the floor is over.
-    for (let i = 0; i < 60 && !(await packet.isVisible()); i++)
-      await page.touchscreen.tap(195, 560);
-    await expect(packet).toBeVisible();
-    await page.waitForTimeout(500);
-    await expect(page.locator('.wf-review')).toHaveCount(0);
+  test('a tap on the first bug walks you into it', async ({ page }) => {
+    await page.goto(`/corp/?prototype&seed=${SEED}`);
+    await expect(page.locator('.wf-log')).toContainText(
+      'Your project: make a button less blue'
+    );
+    const stage = (await page.locator('.wf-stage').boundingBox())!;
+    // The room sits still in the middle of the view, at a whole number of pixels per sprite pixel.
+    const { floor, player, problems } = newGame(SEED);
+    const room = roomAt(floor, player)!;
+    const tile = 16 * Math.floor(Math.min(stage.width, stage.height) / 176);
+    await page.touchscreen.tap(
+      stage.x +
+        stage.width / 2 +
+        (problems[0].pos.x - room.x - (room.w - 1) / 2) * tile,
+      stage.y +
+        stage.height / 2 +
+        (problems[0].pos.y - room.y - (room.h - 1) / 2) * tile
+    );
+    await expect(page.locator('.wf-log')).toContainText('Kevin owns this now.');
   });
 });
