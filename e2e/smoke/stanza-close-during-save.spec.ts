@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '../labsTest';
 import { clickStanzaLibraryCard } from '../helpers/stanzaLibrary';
 import {
+  STANZA_E2E_SECTION_BEATS_SONG_TITLE,
   STANZA_E2E_SOAK_SONG_TITLE,
   STANZA_E2E_STEM_SONG_TITLE,
 } from '../../src/stanza/e2e/stanzaE2eBootstrap';
@@ -57,6 +58,7 @@ async function freezeSaveDelay(page: Page): Promise<void> {
 
 type SavedSong = {
   localTransposeSemitones?: number;
+  drumPatternBySegmentId?: Record<string, string>;
   metronomeSongCalibration?: { anchorMediaTime: number };
   stems?: { label: string; muted?: boolean; localBlob: Blob }[];
 };
@@ -104,6 +106,7 @@ const SEEDS = {
   stems: ['seedSongWithStems', STANZA_E2E_STEM_SONG_TITLE],
   soak: ['seedSongWithSoakPlayback', STANZA_E2E_SOAK_SONG_TITLE],
   drums: ['seedSongWithDrumsPlayback', 'E2E Drums Song'],
+  sections: ['seedSongWithSectionBeats', STANZA_E2E_SECTION_BEATS_SONG_TITLE],
 } as const;
 
 async function openSong(page: Page, song: keyof typeof SEEDS): Promise<void> {
@@ -114,6 +117,19 @@ async function openSong(page: Page, song: keyof typeof SEEDS): Promise<void> {
   await page.evaluate((s) => window.__stanzaE2e![s](), seed);
   await clickStanzaLibraryCard(page, title);
 }
+
+/** Type a pattern in the drum editor and close it. */
+async function typeDrumPattern(page: Page, pattern: string): Promise<void> {
+  await page.getByRole('button', { name: /Edit pattern\.$/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Drum pattern editor' })
+    .getByRole('textbox')
+    .fill(pattern);
+  await page.getByRole('button', { name: 'Done' }).click();
+}
+
+const closeSong = (page: Page) =>
+  page.getByRole('button', { name: /^Back to li/ }).click();
 
 const undoKey = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
 
@@ -197,7 +213,7 @@ test.describe('Stanza keeps an edit when the page closes during its save', () =>
     await pitch.press('ArrowUp');
     await expect(pitch).toHaveValue(/1$/);
     expect(await savedPitch(page)).toEqual([0]);
-    await page.getByRole('button', { name: /^Back to li/ }).click();
+    await closeSong(page);
     // Closing the song saves it: the wait it replaced never ends here.
     await expect.poll(() => savedPitch(page)).toEqual([1]);
   });
@@ -235,7 +251,7 @@ test.describe('Stanza edits while another save lands', () => {
     await expect(mute).toBeVisible();
     await holdSaves(page);
     await mute.click();
-    await page.getByRole('button', { name: /^Back to li/ }).click();
+    await closeSong(page);
     await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
     const lane = page.getByRole('slider', { name: 'Beat 1 position' });
     await expect(lane).toHaveAttribute('aria-valuenow', '0');
@@ -249,5 +265,85 @@ test.describe('Stanza edits while another save lands', () => {
     await lane.press('ArrowRight');
     await expect.poll(() => savedBeatOnes(page)).toContain(0.01);
     expect(await stemsMuted()).toEqual([true, false]);
+  });
+
+  test('a pitch and drum pattern still saving show when the song is reopened', async ({
+    page,
+  }) => {
+    await openSong(page, 'drums');
+    const pitch = page.getByLabel('Semitones relative to the recording');
+    await expect(pitch).toBeVisible();
+    await holdSaves(page);
+    await pitch.press('ArrowUp');
+    await expect(pitch).toHaveValue(/1$/);
+    await typeDrumPattern(page, 'D-T-D-T-D-T-D-T-');
+    await closeSong(page);
+    await clickStanzaLibraryCard(page, SEEDS.drums[1]);
+
+    await expect(pitch).toHaveValue(/1$/);
+    await page.getByRole('button', { name: /Edit pattern\.$/ }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Drum pattern editor' })
+        .getByRole('textbox')
+    ).toHaveValue('D-T-D-T-D-T-D-T-');
+  });
+
+  test('a second section keeps the pattern the first is still saving', async ({
+    page,
+  }) => {
+    await openSong(page, 'sections');
+    const section = (name: string) =>
+      page.locator(`button[aria-label^="Section ${name}"]`).first();
+    await section('Verse').click();
+    const perSection = page
+      .getByRole('radiogroup', { name: 'Practice settings apply to' })
+      .getByRole('radio')
+      .last();
+    await perSection.click();
+    await expect(perSection).toHaveAttribute('aria-checked', 'true');
+    await holdSaves(page);
+    await typeDrumPattern(page, 'D-T-D-T-D-T-D-T-');
+    await section('Chorus').click();
+    await typeDrumPattern(page, 'T-T-T-T-T-T-T-T-');
+    await releaseSaves(page);
+    await expect
+      .poll(() =>
+        readSongs(page, (rows) => rows.map((s) => s.drumPatternBySegmentId))
+      )
+      .toEqual([
+        {
+          'stanzaSeg:e2e_verse:e2e_chorus': 'D-T-D-T-D-T-D-T-',
+          'stanzaSeg:e2e_chorus:e2e_outro': 'T-T-T-T-T-T-T-T-',
+        },
+      ]);
+  });
+
+  test('an edit from before the song was reopened adds no undo step', async ({
+    page,
+  }) => {
+    await openSong(page, 'stems');
+    const mute = page.getByRole('button', { name: 'Mute E2E stem A' });
+    await expect(mute).toBeVisible();
+    await holdSaves(page);
+    await mute.click();
+    await closeSong(page);
+    await clickStanzaLibraryCard(page, STANZA_E2E_STEM_SONG_TITLE);
+    await expect(mute).toBeVisible();
+    await releaseSaves(page);
+    await expect(
+      page.getByRole('button', { name: 'Unmute E2E stem A' })
+    ).toBeVisible();
+
+    await page.keyboard.press(undoKey);
+    // Writes land in order, so once this one is stored, a wrong undo would be too.
+    await page
+      .getByLabel('Semitones relative to the recording')
+      .press('ArrowUp');
+    await expect.poll(() => savedPitch(page)).toEqual([1]);
+    expect((await savedLayers(page)).map((l) => l.muted)).toEqual([
+      true,
+      false,
+    ]);
   });
 });

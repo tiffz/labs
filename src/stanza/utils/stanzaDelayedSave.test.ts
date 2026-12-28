@@ -33,16 +33,58 @@ describe('StanzaDelayedSave', () => {
     expect(persist.mock.calls).toEqual([[up(2)]]);
   });
 
-  it('counts as unsaved until the write lands, not only while it waits', async () => {
-    let land = () => {};
+  /** Saves that stay in flight until `land(value)`. */
+  function slowSaves() {
+    const landing = new Map<number, () => void>();
+    return {
+      persist: (patch: Partial<StanzaSong>) =>
+        new Promise<void>((r) =>
+          landing.set(patch.localTransposeSemitones ?? 0, r)
+        ),
+      land: async (value: number) => {
+        landing.get(value)!();
+        await vi.advanceTimersByTimeAsync(0);
+      },
+    };
+  }
+
+  it.each(['the timer', 'flush'])(
+    'shows an edit until its write lands, when %s saves it',
+    async (how) => {
+      const { persist, land } = slowSaves();
+      const saver = new StanzaDelayedSave();
+      const shown = () => saver.withUnsaved(song).localTransposeSemitones;
+      saver.schedule(up(1), song, persist);
+      expect(shown()).toBe(1);
+      expect(saver.withWrites(song)).toBe(song);
+      if (how === 'the timer') vi.advanceTimersByTime(STANZA_DELAYED_SAVE_MS);
+      else saver.flush();
+      expect(shown()).toBe(1);
+      expect(saver.withWrites(song).localTransposeSemitones).toBe(1);
+      expect(saver.withUnsaved({ ...song, id: 'other' })).toEqual({
+        ...song,
+        id: 'other',
+      });
+      // Opening another song flushes again while the first write runs.
+      saver.flush();
+      expect(shown()).toBe(1);
+      await land(1);
+      expect(shown()).toBeUndefined();
+    }
+  );
+
+  it('keeps showing the newer of two writes when the older lands', async () => {
+    const { persist, land } = slowSaves();
     const saver = new StanzaDelayedSave();
-    saver.schedule(up(1), song, () => new Promise<void>((r) => (land = r)));
-    expect(saver.isUnsaved).toBe(true);
-    await vi.advanceTimersByTimeAsync(STANZA_DELAYED_SAVE_MS);
-    expect(saver.isUnsaved).toBe(true);
-    land();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(saver.isUnsaved).toBe(false);
+    saver.schedule(up(1), song, persist);
+    saver.flush();
+    saver.schedule(up(2), song, persist);
+    saver.flush();
+    expect(saver.withUnsaved(song).localTransposeSemitones).toBe(2);
+    await land(1);
+    expect(saver.withUnsaved(song).localTransposeSemitones).toBe(2);
+    await land(2);
+    expect(saver.withUnsaved(song)).toBe(song);
   });
 
   it('notes the edit while it waits, so closing the page keeps it', () => {

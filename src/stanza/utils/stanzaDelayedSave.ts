@@ -4,6 +4,8 @@ import {
 } from '../db/stanzaPendingEdits';
 import type { StanzaSong } from '../db/stanzaDb';
 
+type SaveOptions = { recordUndo: boolean };
+
 /** Long enough to fold a burst of taps or typing into one save and one undo step. */
 export const STANZA_DELAYED_SAVE_MS = 420;
 
@@ -15,17 +17,29 @@ export const STANZA_DELAYED_SAVE_MS = 420;
  */
 export class StanzaDelayedSave {
   private waiting: {
+    patch: StanzaSongPatch;
     timer: number;
     clearNote: () => void;
-    save: (opts?: { recordUndo: boolean }) => void;
+    save: (...opts: [SaveOptions?]) => void;
   } | null = null;
 
-  /** The save now being written. */
-  private running: Promise<unknown> | null = null;
+  /** Edits now being written, oldest first. They may belong to songs that have since closed. */
+  private readonly writing = new Set<StanzaSongPatch>();
 
-  /** An edit is on screen but not stored yet, so the stored value must not replace it. */
-  get isUnsaved(): boolean {
-    return this.waiting != null || this.running != null;
+  /** The song as stored once the edits now being written land. Build the next edit on this. */
+  withWrites(song: StanzaSong): StanzaSong {
+    let next = song;
+    for (const patch of this.writing) {
+      if (patch.id === song.id) next = { ...next, ...patch };
+    }
+    return next;
+  }
+
+  /** The song with every edit not stored yet, waiting ones too. Show this, not the stored one. */
+  withUnsaved(song: StanzaSong): StanzaSong {
+    const next = this.withWrites(song);
+    const patch = this.waiting?.patch;
+    return patch?.id === song.id ? { ...next, ...patch } : next;
   }
 
   schedule(
@@ -33,7 +47,7 @@ export class StanzaDelayedSave {
     base: StanzaSong,
     persist: (
       patch: StanzaSongPatch,
-      opts?: { recordUndo: boolean }
+      opts?: SaveOptions
     ) => Promise<void>
   ): void {
     // Before `cancel`: the new note builds on the old one, which may record a save still running.
@@ -42,16 +56,16 @@ export class StanzaDelayedSave {
       touchUpdatedAt: true,
     });
     this.cancel();
+    const save = (...opts: [SaveOptions?]) => {
+      this.waiting = null;
+      this.writing.add(patch);
+      void persist(patch, ...opts).finally(() => this.writing.delete(patch));
+    };
     this.waiting = {
+      patch,
       clearNote: note.clear,
-      save: (opts) => void persist(patch, opts),
-      timer: window.setTimeout(() => {
-        this.waiting = null;
-        const running = persist(patch).finally(() => {
-          if (this.running === running) this.running = null;
-        });
-        this.running = running;
-      }, STANZA_DELAYED_SAVE_MS),
+      save,
+      timer: window.setTimeout(save, STANZA_DELAYED_SAVE_MS),
     };
   }
 
@@ -64,12 +78,9 @@ export class StanzaDelayedSave {
   }
 
   /** Save now, because the control is about to show something else. */
-  flush(opts?: { recordUndo: boolean }): void {
-    this.running = null;
+  flush(...opts: [SaveOptions?]): void {
     if (!this.waiting) return;
     window.clearTimeout(this.waiting.timer);
-    const { save } = this.waiting;
-    this.waiting = null;
-    save(opts);
+    this.waiting.save(...opts);
   }
 }
