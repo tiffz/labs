@@ -309,6 +309,8 @@ export default function StanzaWorkspace() {
     isReplayingRef,
     clear: clearUndoStack,
   } = useLabsUndo();
+  /** Goes up each time the undo stack is cleared, so a save that began before adds no step. */
+  const undoStackGenerationRef = useRef(0);
   const [initialViewerIntent] = useState(readInitialStanzaViewerIntent);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialViewerIntent.initialSelectedId
@@ -531,9 +533,12 @@ export default function StanzaWorkspace() {
   const [transposeInputStr, setTransposeInputStr] = useState('0');
 
   useEffect(() => {
-    if (transposeSave.isUnsaved) return;
-    setTransposeDraftSemitones(persistedTransposeSemitones);
-    setTransposeInputStr(String(persistedTransposeSemitones));
+    const song = selectedRef.current;
+    const shown = song
+      ? (transposeSave.withUnsaved(song).localTransposeSemitones ?? 0)
+      : 0;
+    setTransposeDraftSemitones(shown);
+    setTransposeInputStr(String(shown));
   }, [selectedId, persistedTransposeSemitones, transposeSave]);
 
   useEffect(() => {
@@ -1413,6 +1418,7 @@ export default function StanzaWorkspace() {
   }, [selectedId, sectionLayoutDuration, songs]);
 
   useEffect(() => {
+    undoStackGenerationRef.current += 1;
     clearUndoStack();
   }, [selectedId, clearUndoStack]);
 
@@ -1468,7 +1474,7 @@ export default function StanzaWorkspace() {
       const recordUndo = opts?.recordUndo !== false && !isReplayingRef.current;
       const touchUpdatedAt = opts?.touchUpdatedAt !== false;
       const now = Date.now();
-      const openSongId = selectedRef.current?.id;
+      const undoStackGeneration = undoStackGenerationRef.current;
       const patch =
         rawPatch.markers != null
           ? {
@@ -1488,8 +1494,8 @@ export default function StanzaWorkspace() {
         )
       );
       if (!recordUndo || !saved) return;
-      // The undo stack was cleared for another song while this was saving.
-      if (selectedRef.current?.id !== openSongId) return;
+      // The song was closed while this was saving, even if it is open again: the stack is new.
+      if (undoStackGenerationRef.current !== undoStackGeneration) return;
       const prevSnap = structuredClone(saved.prev);
       const { next } = saved;
       const nextMarkers = next.markers;
@@ -1625,6 +1631,9 @@ export default function StanzaWorkspace() {
         trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN
       );
       const timingScope = selected.metronomeTimingScope ?? 'song';
+      // Another section's pattern may still be saving. This edit rewrites the whole map, so it
+      // must include that one.
+      const song = drumPatternSave.withWrites(selected);
       const save = (patch: Partial<StanzaSong>) =>
         drumPatternSave.schedule(
           { id: selected.id, ...patch },
@@ -1635,10 +1644,8 @@ export default function StanzaWorkspace() {
         const normalized =
           trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN;
         const { [railCalibSeg.id]: own, ...others } =
-          selected.drumPatternBySegmentId ?? {};
-        if (
-          stanzaDrumPatternsDiffer(normalized, stanzaSongDrumPattern(selected))
-        ) {
+          song.drumPatternBySegmentId ?? {};
+        if (stanzaDrumPatternsDiffer(normalized, stanzaSongDrumPattern(song))) {
           save({
             drumPatternBySegmentId: {
               ...others,
@@ -1672,17 +1679,16 @@ export default function StanzaWorkspace() {
       // Another song or section: save what was typed for the last one, then show this one.
       drumDraftTargetRef.current = target;
       drumPatternSave.flush();
-    } else if (drumPatternSave.isUnsaved) {
-      // Any write to the song runs this. Showing the stored pattern now would drop the typed one.
-      return;
     }
+    // Any write to the song runs this, so the stored pattern may be older than the typed one.
+    const song = drumPatternSave.withUnsaved(selected);
     if (timingScope === 'section' && railCalibSeg) {
       setDrumPatternDraft(
-        stanzaEffectiveDrumPatternForSection(selected, railCalibSeg.id).pattern
+        stanzaEffectiveDrumPatternForSection(song, railCalibSeg.id).pattern
       );
       return;
     }
-    setDrumPatternDraft(stanzaSongDrumPattern(selected));
+    setDrumPatternDraft(stanzaSongDrumPattern(song));
   }, [
     drumPatternSave,
     railCalibSeg,
