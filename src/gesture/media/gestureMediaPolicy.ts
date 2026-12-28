@@ -62,7 +62,7 @@ export async function resolveGesturePreviewTierUrl(
 }
 
 /**
- * Persist preview/session bytes via OAuth alt=media (never fetch() thumbnail URLs — CORS blocks them).
+ * Persist preview/session bytes via OAuth alt=media (never fetch() `drive.google.com/thumbnail` URLs — CORS blocks them).
  * Returns a blob object URL when cached; https thumbnail fallback for display-only when unauthenticated.
  */
 export async function fetchAndCacheGestureMediaBlob(

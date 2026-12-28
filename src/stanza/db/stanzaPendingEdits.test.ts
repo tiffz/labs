@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { StanzaDB, type StanzaSong } from './stanzaDb';
+import { StanzaDB, type StanzaSong, type StanzaStemTrack } from './stanzaDb';
 import {
   notePendingStanzaEdit,
   type StanzaSongPatch,
@@ -80,9 +80,9 @@ describe('stanza pending edits', () => {
     await store();
     const first = note({ id: 's', title: 'A' }, EDIT);
     const second = note({ id: 's', title: 'B' }, { ...EDIT, now: 101 });
-    first.landed();
+    first.clear();
     expect(localStorage.length).toBe(1);
-    second.landed();
+    second.clear();
     expect(localStorage.length).toBe(0);
   });
 
@@ -117,11 +117,53 @@ describe('stanza pending edits', () => {
     });
   });
 
-  it('never notes a patch that holds a recording, which JSON would empty', () => {
-    const localBlob = new Blob(['x']);
-    note({ id: 's', stems: [{ id: 'a', label: 'A', localBlob }] }, EDIT);
-    note({ id: 's', localAudioBlob: localBlob }, EDIT);
+  const layer = (id: string, more: Partial<StanzaStemTrack> = {}) => ({
+    id,
+    label: id,
+    localBlob: new Blob([id]),
+    ...more,
+  });
+
+  it('keeps layer changes and takes their audio from the stored row', async () => {
+    await store({ stems: [layer('a'), layer('b'), layer('c')] });
+    const [a, b] = base.stems!;
+    note({ id: 's', stems: [b, { ...a, muted: true }] });
+    expect(localStorage.length).toBe(1);
+    const stems = (await songAfterReload())?.stems;
+    expect(stems?.map((s) => [s.id, s.muted])).toEqual([
+      ['b', undefined],
+      ['a', true],
+    ]);
+    // fake-indexeddb cannot clone a Blob, so check the stored value came back at all.
+    expect(stems?.every((s) => s.localBlob !== undefined)).toBe(true);
+  });
+
+  it('leaves the layers alone when one was added elsewhere meanwhile', async () => {
+    await store({ stems: [layer('a')] });
+    note({ id: 's', stems: [], title: 'Renamed' });
+    await syncIn({ stems: [layer('a'), layer('b')], updatedAt: 50 });
+    const row = await songAfterReload();
+    expect(row?.stems?.map((s) => s.id)).toEqual(['a', 'b']);
+    expect(row?.title).toBe('Renamed');
+  });
+
+  it('never notes audio the stored row does not have', async () => {
+    await store({ stems: [layer('a')], localAudioBlob: new Blob(['x']) });
+    note({ id: 's', stems: [...base.stems!, layer('new')] });
+    note({ id: 's', localAudioBlob: new Blob(['y']) });
+    note({ id: 's', localAudioBlob: undefined, title: 'Half an edit' });
     expect(localStorage.length).toBe(0);
+  });
+
+  it('keeps a waiting edit when another save lands first', async () => {
+    await store();
+    note({ id: 's', localTransposeSemitones: 2 });
+    note({ id: 's', title: 'Renamed' }, { ...EDIT, now: 200 }).clear();
+    await syncIn({ title: 'Renamed', updatedAt: 200 });
+    expect(await songAfterReload()).toMatchObject({
+      title: 'Renamed',
+      localTransposeSemitones: 2,
+    });
   });
 
   /** Change the stored row behind the note's back, as a sync does: `updatedAt` stays below the note's. */

@@ -25,6 +25,7 @@
  * next tranche extracts self-contained hooks (drive deep-link, transpose pipeline).
  */
 
+import { describeStanzaSaveError } from '../utils/describeStanzaSaveError';
 import { clampStanzaPlaybackRate } from '../utils/stanzaPlaybackRateLimits';
 import {
   useCallback,
@@ -181,7 +182,9 @@ import {
 import {
   applyStanzaSongPatch,
   notePendingStanzaEdit,
+  type StanzaSongPatch,
 } from '../db/stanzaPendingEdits';
+import { StanzaDelayedSave } from '../utils/stanzaDelayedSave';
 import { stanzaSongRestoredByUndo } from '../utils/stanzaSongUndoRestore';
 import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
@@ -368,8 +371,8 @@ export default function StanzaWorkspace() {
   >(null);
   const [transposeDraftSemitones, setTransposeDraftSemitones] = useState(0);
   const [transposeStepperEditing, setTransposeStepperEditing] = useState(false);
-  const transposePersistTimerRef = useRef<number | null>(null);
-  const drumPatternPersistTimerRef = useRef<number | null>(null);
+  const [transposeSave] = useState(() => new StanzaDelayedSave());
+  const [drumPatternSave] = useState(() => new StanzaDelayedSave());
   const [drumPatternDraft, setDrumPatternDraft] = useState<string | null>(null);
   const transposeMirrorRef = useRef<StanzaLocalTransposeMirror | null>(null);
   const transposeStemBusRef = useRef<StanzaLocalTransposeStemBus | null>(null);
@@ -458,16 +461,11 @@ export default function StanzaWorkspace() {
     setMixStemGainDraftById({});
     setMixMetronomeGainDraft(null);
     setMixDrumsGainDraft(null);
-    if (transposePersistTimerRef.current != null) {
-      window.clearTimeout(transposePersistTimerRef.current);
-      transposePersistTimerRef.current = null;
-    }
-    if (drumPatternPersistTimerRef.current != null) {
-      window.clearTimeout(drumPatternPersistTimerRef.current);
-      drumPatternPersistTimerRef.current = null;
-    }
+    // Save the last song's waiting edits; dropping them lost the change.
+    transposeSave.flush();
+    drumPatternSave.flush();
     setTransposeStepperEditing(false);
-  }, [selectedId]);
+  }, [drumPatternSave, selectedId, transposeSave]);
 
   useEffect(() => {
     setStemDropConfirm((cur) => {
@@ -502,10 +500,10 @@ export default function StanzaWorkspace() {
   const [transposeInputStr, setTransposeInputStr] = useState('0');
 
   useEffect(() => {
-    if (transposePersistTimerRef.current != null) return;
+    if (transposeSave.isWaiting) return;
     setTransposeDraftSemitones(persistedTransposeSemitones);
     setTransposeInputStr(String(persistedTransposeSemitones));
-  }, [selectedId, persistedTransposeSemitones]);
+  }, [selectedId, persistedTransposeSemitones, transposeSave]);
 
   useEffect(() => {
     const m = new StanzaLocalTransposeMirror();
@@ -1309,6 +1307,30 @@ export default function StanzaWorkspace() {
     }
   }, [songs]);
 
+  /** Run a slow song write with the edit noted first, so a reload during it keeps the edit. */
+  const writeNoted = useCallback(
+    async <T,>(
+      patch: StanzaSongPatch,
+      opts: { now: number; touchUpdatedAt: boolean },
+      write: () => Promise<T>
+    ): Promise<T> => {
+      const note = notePendingStanzaEdit(
+        patch,
+        songsRef.current?.find((s) => s.id === patch.id),
+        opts
+      );
+      try {
+        const result = await write();
+        note.clear();
+        return result;
+      } catch (error) {
+        note.failed();
+        throw error;
+      }
+    },
+    []
+  );
+
   const persistSong = useCallback(
     async (
       rawPatch: Partial<StanzaSong> & Pick<StanzaSong, 'id'>,
@@ -1334,20 +1356,12 @@ export default function StanzaWorkspace() {
               ),
             }
           : rawPatch;
-      // Synchronous, before the slow write: a reload during the save must not lose the edit.
-      const pendingEdit = notePendingStanzaEdit(
-        patch,
-        songsRef.current?.find((s) => s.id === patch.id),
-        { now, touchUpdatedAt }
-      );
       // One transaction, so a second quick edit starts from the first one's result.
-      const saved = await updateStanzaSongRow(patch.id, (row) =>
-        applyStanzaSongPatch(row, patch, { now, touchUpdatedAt })
-      ).catch((error: unknown) => {
-        pendingEdit.failed();
-        throw error;
-      });
-      pendingEdit.landed();
+      const saved = await writeNoted(patch, { now, touchUpdatedAt }, () =>
+        updateStanzaSongRow(patch.id, (row) =>
+          applyStanzaSongPatch(row, patch, { now, touchUpdatedAt })
+        )
+      );
       if (!recordUndo || !saved) return;
       const prevSnap = structuredClone(saved.prev);
       const { next } = saved;
@@ -1366,41 +1380,45 @@ export default function StanzaWorkspace() {
         );
         const nextMarkersSnap = structuredClone(nextMarkers);
         if (markerTimesEqual(prevMarkers, nextMarkersSnap)) return;
-        const songId = patch.id;
+        const putMarkers = (markers: StanzaMarker[]) => {
+          const at = Date.now();
+          return writeNoted(
+            { id: patch.id, markers },
+            { now: at, touchUpdatedAt: true },
+            () =>
+              updateStanzaSongRow(patch.id, (r) => ({
+                ...r,
+                markers,
+                updatedAt: at,
+              }))
+          );
+        };
         pushUndo({
-          undo: async () => {
-            const r = await stanzaDb.songs.get(songId);
-            if (!r) return;
-            await stanzaDb.songs.put({
-              ...r,
-              markers: prevMarkers,
-              updatedAt: Date.now(),
-            });
-          },
-          redo: async () => {
-            const r = await stanzaDb.songs.get(songId);
-            if (!r) return;
-            await stanzaDb.songs.put({
-              ...r,
-              markers: nextMarkersSnap,
-              updatedAt: Date.now(),
-            });
-          },
+          undo: async () => void (await putMarkers(prevMarkers)),
+          redo: async () => void (await putMarkers(nextMarkersSnap)),
         });
         return;
       }
 
       const nextSnap = structuredClone(next);
+      const restore = async (snap: StanzaSong) => {
+        const at = Date.now();
+        // Note only what this edit changed; the write puts back the whole row.
+        const undone = Object.fromEntries(
+          Object.keys(patch).map((k) => [k, snap[k as keyof StanzaSong]])
+        );
+        await writeNoted(
+          { ...undone, id: patch.id },
+          { now: at, touchUpdatedAt: true },
+          () => stanzaDb.songs.put(stanzaSongRestoredByUndo(snap, at))
+        );
+      };
       pushUndo({
-        undo: async () => {
-          await stanzaDb.songs.put(stanzaSongRestoredByUndo(prevSnap));
-        },
-        redo: async () => {
-          await stanzaDb.songs.put(stanzaSongRestoredByUndo(nextSnap));
-        },
+        undo: () => restore(prevSnap),
+        redo: () => restore(nextSnap),
       });
     },
-    [isReplayingRef, pushUndo]
+    [isReplayingRef, pushUndo, writeNoted]
   );
 
   /** One-time cleanup for redundant 0:00 / track-end markers left from older builds or hover rename. */
@@ -1458,15 +1476,19 @@ export default function StanzaWorkspace() {
   const clearRailSegmentDrumPattern = useCallback(() => {
     if (!selected || !railCalibSeg) return;
     const prev = selected.drumPatternBySegmentId ?? {};
-    if (!prev[railCalibSeg.id]) return;
+    if (!prev[railCalibSeg.id]) {
+      drumPatternSave.cancel();
+      return;
+    }
     const next = { ...prev };
     delete next[railCalibSeg.id];
     void persistSong({
       id: selected.id,
       drumPatternBySegmentId: Object.keys(next).length > 0 ? next : undefined,
     });
+    drumPatternSave.cancel();
     setDrumPatternDraft(stanzaSongDrumPattern(selected));
-  }, [persistSong, railCalibSeg, selected]);
+  }, [drumPatternSave, persistSong, railCalibSeg, selected]);
 
   const schedulePersistDrumPattern = useCallback(
     (pattern: string) => {
@@ -1476,35 +1498,40 @@ export default function StanzaWorkspace() {
         trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN
       );
       const timingScope = selected.metronomeTimingScope ?? 'song';
-      if (drumPatternPersistTimerRef.current != null) {
-        window.clearTimeout(drumPatternPersistTimerRef.current);
-      }
-      drumPatternPersistTimerRef.current = window.setTimeout(() => {
-        drumPatternPersistTimerRef.current = null;
-        if (timingScope === 'section' && railCalibSeg) {
-          const songPattern = stanzaSongDrumPattern(selected);
-          const normalized =
-            trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN;
-          if (!stanzaDrumPatternsDiffer(normalized, songPattern)) {
-            clearRailSegmentDrumPattern();
-            return;
-          }
-          void persistSong({
-            id: selected.id,
+      const save = (patch: Partial<StanzaSong>) =>
+        drumPatternSave.schedule(
+          { id: selected.id, ...patch },
+          selected,
+          (p, opts) => void persistSong(p, opts)
+        );
+      if (timingScope === 'section' && railCalibSeg) {
+        const normalized =
+          trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN;
+        const { [railCalibSeg.id]: own, ...others } =
+          selected.drumPatternBySegmentId ?? {};
+        if (
+          stanzaDrumPatternsDiffer(normalized, stanzaSongDrumPattern(selected))
+        ) {
+          save({
             drumPatternBySegmentId: {
-              ...(selected.drumPatternBySegmentId ?? {}),
+              ...others,
               [railCalibSeg.id]: normalized,
             },
           });
-          return;
+        } else if (own) {
+          save({
+            drumPatternBySegmentId:
+              Object.keys(others).length > 0 ? others : undefined,
+          });
+        } else {
+          // Back to the song's pattern before the change was saved: nothing to save.
+          drumPatternSave.cancel();
         }
-        void persistSong({
-          id: selected.id,
-          drumPattern: trimmed.length > 0 ? trimmed : undefined,
-        });
-      }, 420);
+        return;
+      }
+      save({ drumPattern: trimmed.length > 0 ? trimmed : undefined });
     },
-    [clearRailSegmentDrumPattern, persistSong, railCalibSeg, selected]
+    [drumPatternSave, persistSong, railCalibSeg, selected]
   );
 
   useEffect(() => {
@@ -1536,18 +1563,16 @@ export default function StanzaWorkspace() {
       const clamped = Math.max(-12, Math.min(12, next));
       setTransposeDraftSemitones(clamped);
       setTransposeInputStr(String(clamped));
-      if (transposePersistTimerRef.current != null) {
-        window.clearTimeout(transposePersistTimerRef.current);
-      }
-      transposePersistTimerRef.current = window.setTimeout(() => {
-        transposePersistTimerRef.current = null;
-        void persistSong({
+      transposeSave.schedule(
+        {
           id: selected.id,
           localTransposeSemitones: clamped === 0 ? undefined : clamped,
-        });
-      }, 420);
+        },
+        selected,
+        (patch, opts) => void persistSong(patch, opts)
+      );
     },
-    [persistSong, selected]
+    [persistSong, selected, transposeSave]
   );
 
   const commitSongTitle = useCallback(
@@ -1668,7 +1693,7 @@ export default function StanzaWorkspace() {
           ...(opts?.replaceYoutube ? { ytId: null } : {}),
         });
       } catch (e) {
-        setLocalUploadError(e instanceof Error ? e.message : String(e));
+        setLocalUploadError(describeStanzaSaveError(e));
       }
     },
     [persistSong]
@@ -1804,7 +1829,7 @@ export default function StanzaWorkspace() {
           });
         }
       } catch (e) {
-        setLocalUploadError(e instanceof Error ? e.message : String(e));
+        setLocalUploadError(describeStanzaSaveError(e));
       }
     },
     [isReplayingRef, pushUndo]
@@ -1869,7 +1894,7 @@ export default function StanzaWorkspace() {
           hasYoutube: Boolean(row?.ytId),
         });
       } catch (e) {
-        setLocalUploadError(e instanceof Error ? e.message : String(e));
+        setLocalUploadError(describeStanzaSaveError(e));
       }
     },
     [saveSongFiles]
@@ -3874,16 +3899,13 @@ export default function StanzaWorkspace() {
                         )
                       }
                       onResetTranspose={() => {
-                        if (transposePersistTimerRef.current != null) {
-                          window.clearTimeout(transposePersistTimerRef.current);
-                          transposePersistTimerRef.current = null;
-                        }
                         setTransposeDraftSemitones(0);
                         setTransposeInputStr('0');
                         void persistSong({
                           id: selected.id,
                           localTransposeSemitones: undefined,
                         });
+                        transposeSave.cancel();
                       }}
                       showPlaybackKeyChip={showPlaybackKeyChip}
                       playbackKeyChipLabel={playbackKeyChipLabel}
