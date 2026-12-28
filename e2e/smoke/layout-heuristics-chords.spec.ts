@@ -3,7 +3,7 @@ import { test, expect } from '../labsTest';
 import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScrollHeuristic';
 import {
   expectBarInBudget,
-  expectFitsAcross,
+  expectPanelFitsAcross,
   expectUnderStrip,
   PHONE_BARS,
 } from '../helpers/phoneBar';
@@ -206,7 +206,7 @@ test.describe('Chords layout heuristics', () => {
         )
       )
       .toBeGreaterThanOrEqual(0);
-    await expectFitsAcross(panel);
+    await expectPanelFitsAcross(panel);
     await page.keyboard.press('Escape');
 
     await button(page, 'Customize').click();

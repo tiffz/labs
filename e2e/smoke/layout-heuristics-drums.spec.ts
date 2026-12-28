@@ -4,6 +4,7 @@ import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScro
 import {
   expectBarInBudget,
   expectFitsAcross,
+  expectPanelFitsAcross,
   expectUnderStrip,
   PHONE_BARS,
 } from '../helpers/phoneBar';
@@ -254,7 +255,7 @@ test.describe('Drums layout heuristics', () => {
     await page.goto('/drums/');
     const load = page.getByRole('button', { name: 'Load rhythm' });
     await load.click();
-    await expectFitsAcross(page.locator('.rhythm-presets-menu'));
+    await expectPanelFitsAcross(page.locator('.rhythm-presets-menu'));
     await expectPolished(page, 'rhythm list');
     // Its hover fill once matched its text, so the open button read as blank.
     await expect
@@ -291,7 +292,7 @@ test.describe('Drums layout heuristics', () => {
 
     await more('Download…');
     await expect(page.locator('.shared-export-panel')).toBeVisible();
-    await expectFitsAcross(page.locator('.shared-export-panel'));
+    await expectPanelFitsAcross(page.locator('.shared-export-panel'));
     // The group's name touched the edge, and at 360px the buttons did on the other side.
     const insets = await page.locator('.shared-export-panel').evaluate((el) => {
       const frame = el.parentElement!.getBoundingClientRect();

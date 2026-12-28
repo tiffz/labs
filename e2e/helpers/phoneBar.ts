@@ -10,31 +10,33 @@ export const PHONE_BARS = [
 
 const MOST_TAP_TARGETS = 9;
 
-/**
- * Popovers grow open from three quarters of their size, so one measured on the way looks narrower
- * than it is. Wait until it is drawn at the width it is laid out at.
- */
-async function expectFullSize(control: Locator) {
-  await expect
-    .poll(() =>
-      control.evaluate(
-        (el: HTMLElement) =>
-          el.getBoundingClientRect().width / el.offsetWidth
-      )
-    )
-    .toBeCloseTo(1, 2);
-}
-
 /** Fits from side to side. The page follows a playing song, so its card may be scrolled away. */
 export async function expectFitsAcross(control: Locator) {
   await expect(control).toBeVisible();
-  await expectFullSize(control);
   const [left, right, screen] = await control.evaluate((el) => {
     const box = el.getBoundingClientRect();
     return [box.left, box.right, document.documentElement.clientWidth];
   });
   expect(left).toBeGreaterThanOrEqual(0);
   expect(right).toBeLessThanOrEqual(screen);
+}
+
+/**
+ * The same, for a popover. It grows open from three quarters of its size, so measured on the way it
+ * looks narrower than it is. Wait until it is drawn at the width it is laid out at. Not for a
+ * message that fades: it can be gone before the wait ends.
+ */
+export async function expectPanelFitsAcross(panel: Locator) {
+  await expect(panel).toBeVisible();
+  await expect
+    .poll(() =>
+      panel.evaluate(
+        (el: HTMLElement) =>
+          el.getBoundingClientRect().width / el.offsetWidth
+      )
+    )
+    .toBeCloseTo(1, 2);
+  await expectFitsAcross(panel);
 }
 
 /** Every picker in a strip opens the same way: as wide as the strip, just under it. */
