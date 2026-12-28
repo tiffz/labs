@@ -52,14 +52,20 @@ export async function updateComicArtVersion(
     >
   >,
 ): Promise<ComicArtVersion> {
-  const updated: ComicArtVersion = {
-    ...version,
-    ...patch,
-    label: patch.label?.trim() || version.label,
-    notes: patch.notes?.trim() || undefined,
-    updatedAt: new Date().toISOString(),
-  };
-  await lyreflyDb.artVersions.put(updated);
+  // Build from the stored row, not the caller's copy, so two quick edits cannot undo each other.
+  const updated = await lyreflyDb.transaction('rw', lyreflyDb.artVersions, async () => {
+    const current = (await lyreflyDb.artVersions.get(version.id)) ?? version;
+    const next: ComicArtVersion = {
+      ...current,
+      ...patch,
+      label: patch.label?.trim() || current.label,
+      // Only a patch that names notes may change them. A rename or a new date must not.
+      notes: 'notes' in patch ? patch.notes?.trim() || undefined : current.notes,
+      updatedAt: new Date().toISOString(),
+    };
+    await lyreflyDb.artVersions.put(next);
+    return next;
+  });
   await markLyreflyDirtyRow('art_version', updated.id, 'upsert', version.projectId);
   notifyLyreflyLocalChange();
   return updated;
