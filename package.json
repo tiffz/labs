@@ -109,6 +109,7 @@
     "ci:watch": "node scripts/ci-watch.mjs",
     "report:ci-health": "node scripts/ci-health-report.mjs",
     "report:ci-minutes": "node scripts/ciMinutes.mjs",
+    "report:questions": "node scripts/questionCount.mjs",
     "report:ci-failure": "node scripts/ci-failure-summary.mjs",
     "ci:causes": "node scripts/ci-causes.mjs",
     "report:test-duration": "node scripts/test-duration-report.mjs",

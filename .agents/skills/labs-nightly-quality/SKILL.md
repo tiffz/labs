@@ -112,6 +112,10 @@ wake at any time, so note it at the start), or when `next` says stop. A night th
 else writes one line, so a quiet night does not look like a dead agent:
 `npm run nightly -- log --problem none --outcome quiet --say "<what you measured>"`.
 
+On Mondays, also run `npm run report:questions` and add its first line to your last message. It reads
+Tiff's private chats, so never use `--list`, and put none of its output in an issue, a pull request or the repo.
+A Monday the Mac slept through is skipped: the count is a trend, not a record.
+
 Do not leave a pull request open without a log line (`--pr <n>`) that says where it stands: one with
 `needs-person` or `gave-up` no longer holds up the next night. Your last message is three lines at
-most: what changed for visitors, what you gave up on, what needs Tiff.
+most, four on Mondays: what changed for visitors, what you gave up on, what needs Tiff.

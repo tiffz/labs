@@ -10,7 +10,8 @@ tolerance for breakage is high. A broken screen is cheap — revert and redeploy
 job of these gates is to catch what an agent **cannot verify on its own**, not to slow
 down work an agent can prove correct.
 
-Do not ask permission to merge to `main`. Verify, then ship.
+Do not ask permission to merge to `main`: Tiff has already asked for it
+([`AGENTS.md`](../../AGENTS.md) § Ship by default). Verify, then ship.
 
 ## What actually gates a merge
 
@@ -26,7 +27,7 @@ Only two things:
    conclusion as provisional rather than rounding it up to fact.
 
 That is the whole gate for the overwhelming majority of work: features, bug fixes,
-refactors, UI redesigns, new screens, dependency bumps, deletions.
+refactors, dependency bumps, dead-code deletions.
 
 ## The one thing that is not cheap: irreversible data loss
 
@@ -46,17 +47,13 @@ change that touches sync, merge, tombstones, delete paths, or a Drive/Dexie sche
 
 This is not ceremony — it is the only category where you cannot un-ship the damage.
 
-## Ask a human only when both are true
+## When to ask a human
 
-**High blast radius** AND **you cannot verify it yourself**:
+Only for [`AGENTS.md`](../../AGENTS.md) § Ask first. A screenshot of a new look proves that it
+renders, not that Tiff likes it.
 
-- Auth / OAuth changes you cannot exercise end-to-end.
-- A destructive migration over existing user data with no dry run.
-- Anything where the correctness criterion is the owner's taste, and you have no way to
-  check it — a visual redesign you cannot see, copy in a voice you cannot hear.
-
-If you can verify it, verify it and ship it. "It's a big diff" is not a reason to ask.
-"It touches a `protected` app" is not a reason to ask. Uncertainty you can resolve with
+Otherwise, if you can verify it, verify it and ship it. Neither "it's a big diff" nor "it
+touches a `protected` app" is a reason to ask. Uncertainty you can resolve with
 a test, a screenshot, or a measurement is uncertainty you should resolve, not escalate.
 
 ## Reviewer subagents are for finding, not for permission

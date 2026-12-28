@@ -65,12 +65,12 @@ Or locally after `npm run test:e2e:visual`:
 
 Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) (skill [`labs-visual-judge`](../.cursor/skills/labs-visual-judge/SKILL.md)) — Tier 1 must-fix rows are never baselined over. Summary verdicts:
 
-| Verdict            | Signals                                                                                                | Action                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| **Expected**       | Matches PR intent; catalog entries added; copy/layout redesign; shared token change across many routes | Update baseline                                         |
-| **Platform drift** | Subpixel font/AA only; structure identical; fails on Mac but CI actual looks correct                   | Update from **CI actual**                               |
-| **Bug**            | Overlap, clipping, missing content, error banners, wrong empty state, layout collapse                  | Fix code; **do not** update baseline                    |
-| **Uncertain**      | Cannot explain diff                                                                                    | Escalate to user with actual + expected + diff attached |
+| Verdict            | Signals                                                                                                                                | Action                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| **Expected**       | Matches PR intent; catalog entries added; copy change; a redesign Tiff approved from a picture; shared token change across many routes | Update baseline                                         |
+| **Platform drift** | Subpixel font/AA only; structure identical; fails on Mac but CI actual looks correct                                                   | Update from **CI actual**                               |
+| **Bug**            | Overlap, clipping, missing content, error banners, wrong empty state, layout collapse                                                  | Fix code; **do not** update baseline                    |
+| **Uncertain**      | Cannot explain diff                                                                                                                    | Escalate to user with actual + expected + diff attached |
 
 **Red flags (never auto-approve):**
 
@@ -83,7 +83,7 @@ Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBR
 **Green lights (safe to update):**
 
 - Homepage height change from new catalog cards / Unlisted filter
-- Encore landing redesign (centered card vs old dev placeholder)
+- A redesign Tiff approved from a picture of this version
 - `/ui/` catalog rows shift together (shared component spacing)
 - Pixel ratio ≤ 0.03 with same DOM snapshot in `error-context.md`
 
