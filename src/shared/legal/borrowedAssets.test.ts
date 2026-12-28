@@ -73,14 +73,4 @@ describe('borrowed sounds, models and fonts', () => {
       expect(page.querySelector(`a[href="${source}"]`)).not.toBeNull();
     }
   );
-
-  // Shrink this list. A new sound with no known license does not ship.
-  it('has only these still to settle', () => {
-    const open = BORROWED_ASSETS.filter(
-      (asset) => asset.status === 'unresolved'
-    );
-    expect(open.flatMap((asset) => asset.paths)).toEqual([
-      'src/drums/assets/sounds/click.mp3',
-    ]);
-  });
 });

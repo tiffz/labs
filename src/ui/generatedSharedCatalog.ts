@@ -22110,7 +22110,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask.",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask. If you cannot find the license, use something else: there is no way to list a file as unknown.",
     "tags": [
       "api"
     ],
@@ -22125,7 +22125,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask.",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask. If you cannot find the license, use something else: there is no way to list a file as unknown.",
     "tags": [
       "api"
     ],
