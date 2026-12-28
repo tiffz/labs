@@ -13,6 +13,7 @@ import {
   replaceStanzaPlaybackUrlSearchParams,
   STANZA_DRIVE_FILE_QUERY,
 } from '../utils/stanzaDriveUrlParams';
+import { describeStanzaSaveError } from '../utils/describeStanzaSaveError';
 import { useStanzaPlaybackBootstrap } from './useStanzaPlaybackBootstrap';
 
 type UseStanzaDriveDeepLinkOptions = {
@@ -144,7 +145,7 @@ export function useStanzaDriveDeepLink({
         interactiveOAuth: true,
       });
     } catch (e) {
-      setDriveDeepLinkError(e instanceof Error ? e.message : String(e));
+      setDriveDeepLinkError(describeStanzaSaveError(e));
       setDriveDeepLinkNeedsGesture(null);
     } finally {
       setDriveDeepLinkBusy(false);
@@ -182,7 +183,7 @@ export function useStanzaDriveDeepLink({
         interactiveOAuth: true,
       });
     } catch (e) {
-      setDriveDeepLinkError(e instanceof Error ? e.message : String(e));
+      setDriveDeepLinkError(describeStanzaSaveError(e));
     } finally {
       setDriveDeepLinkBusy(false);
     }
