@@ -5,7 +5,8 @@ import { test, expect, type Page } from '../labsTest';
  * song with unknown words must show no score and save no rhythm, because either would be a guess.
  */
 
-const DICTIONARY = /cmu-pronouncing-dictionary/;
+/** The built file is stressDictionary-<hash>.js. A dev server serves stressDictionary.txt. */
+const DICTIONARY = /stressDictionary(?:-|\.txt)/;
 const SCORE_CODE = /VexLyricScore/;
 /** The samples. A dev server also serves the code that asks for them, as salamanderPianoSamplePool.ts. */
 const PIANO = /\/salamander\/[^/]+\.mp3/;

@@ -5,7 +5,8 @@ Words in Rhythm uses these to work out syllables and stress. Visitors see the sa
 
 ## Included Packages
 
-- `cmu-pronouncing-dictionary` (npm, version `3.0.0`) - ISC
+- `cmu-pronouncing-dictionary` (npm, version `3.0.0`) - ISC. Words ships only each word's stress, in
+  [`stressDictionary.txt`](src/words/data/stressDictionary.txt).
 - `syllable` (npm, version `5.0.1`) - MIT
 
 ## CMUdict Upstream Notice
