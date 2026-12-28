@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 describe('isPublicDriveGuestFetchConfigured', () => {
-  it('is false in test mode without an API key or BFF', () => {
+  it('is false in test mode without an API key', () => {
     vi.stubEnv('VITE_GOOGLE_API_KEY', '');
     vi.stubEnv('VITE_LABS_SESSION_BFF_URL', '');
     expect(isPublicDriveGuestFetchConfigured()).toBe(false);
@@ -23,11 +23,11 @@ describe('isPublicDriveGuestFetchConfigured', () => {
     expect(isPublicDriveGuestFetchConfigured()).toBe(true);
   });
 
-  it('is true in production mode when session BFF URL is set', () => {
+  it('is false in production without an API key, even when the session BFF is set', () => {
     vi.stubEnv('MODE', 'production');
     vi.stubEnv('VITE_GOOGLE_API_KEY', '');
     vi.stubEnv('VITE_LABS_SESSION_BFF_URL', 'https://labs-session-bff.example.workers.dev');
-    expect(isPublicDriveGuestFetchConfigured()).toBe(true);
+    expect(isPublicDriveGuestFetchConfigured()).toBe(false);
   });
 });
 
@@ -53,21 +53,14 @@ describe('buildPublicDriveAltMediaUrl', () => {
     expect(buildPublicDriveAltMediaUrl('x', 'k', { supportsAllDrives: true })).toContain('supportsAllDrives=true');
   });
 
-  it('uses session BFF proxy in production when BFF URL is set', () => {
+  it('goes straight to Google in production, even when the session BFF is set', () => {
     vi.stubEnv('MODE', 'production');
     vi.stubEnv('VITE_LABS_SESSION_BFF_URL', 'https://labs-session-bff.example.workers.dev/');
-    const u = buildPublicDriveAltMediaUrl('fileId1', '');
-    expect(u).toBe(
-      'https://labs-session-bff.example.workers.dev/v1/public-drive/files/fileId1/media?supportsAllDrives=false',
+    expect(buildPublicDriveAltMediaUrl('fileId1', 'k')).toBe(
+      'https://www.googleapis.com/drive/v3/files/fileId1?alt=media&supportsAllDrives=false&key=k',
     );
-  });
-
-  it('buildPublicDriveFileMetadataUrl uses BFF meta route in production', () => {
-    vi.stubEnv('MODE', 'production');
-    vi.stubEnv('VITE_LABS_SESSION_BFF_URL', 'https://labs-session-bff.example.workers.dev');
-    const u = buildPublicDriveFileMetadataUrl('metaFile', '');
-    expect(u).toBe(
-      'https://labs-session-bff.example.workers.dev/v1/public-drive/files/metaFile/meta?supportsAllDrives=false',
+    expect(buildPublicDriveFileMetadataUrl('metaFile', 'k')).toMatch(
+      /^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/metaFile\?fields=/,
     );
   });
 

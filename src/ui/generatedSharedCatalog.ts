@@ -16600,7 +16600,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -16626,7 +16626,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [
       "api"
     ],
@@ -16654,7 +16654,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [
       "api"
     ],
@@ -16669,7 +16669,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -16682,7 +16682,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",

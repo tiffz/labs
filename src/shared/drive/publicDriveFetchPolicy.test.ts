@@ -5,27 +5,22 @@ import {
 } from './buildPublicDriveAltMediaUrl';
 
 /**
- * Guardrail: static hosting cannot call Google Drive `alt=media` directly from the browser
- * (CORS/referrer/redirect). Production must route guest reads through the session BFF when
- * `VITE_LABS_SESSION_BFF_URL` is set. See `docs/AGENT_INVARIANTS.md` and Encore README.
+ * Guardrail: opening a shared link must not depend on a server of ours. Google Drive serves public
+ * files to the browser directly, so a session BFF outage must not break guest links.
+ * See `docs/AGENT_INVARIANTS.md`.
  */
 describe('public Drive fetch policy (static hosting)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it('uses BFF route in production when session BFF URL is configured', () => {
+  it('reads Drive directly in production, with or without the session BFF', () => {
     vi.stubEnv('MODE', 'production');
-    vi.stubEnv('VITE_LABS_SESSION_BFF_URL', 'https://labs-session-bff.example.workers.dev');
-    vi.stubEnv('VITE_GOOGLE_API_KEY', '');
-    expect(resolvePublicDriveFetchRoute()).toBe('bff');
-    expect(isPublicDriveGuestFetchConfigured()).toBe(true);
-  });
-
-  it('does not treat missing API key as unconfigured when BFF route is active', () => {
-    vi.stubEnv('MODE', 'production');
-    vi.stubEnv('VITE_LABS_SESSION_BFF_URL', 'https://labs-session-bff.example.workers.dev');
-    vi.stubEnv('VITE_GOOGLE_API_KEY', '');
-    expect(isPublicDriveGuestFetchConfigured()).toBe(true);
+    vi.stubEnv('VITE_GOOGLE_API_KEY', 'k');
+    for (const bff of ['', 'https://labs-session-bff.example.workers.dev']) {
+      vi.stubEnv('VITE_LABS_SESSION_BFF_URL', bff);
+      expect(resolvePublicDriveFetchRoute()).toBe('direct');
+      expect(isPublicDriveGuestFetchConfigured()).toBe(true);
+    }
   });
 });
