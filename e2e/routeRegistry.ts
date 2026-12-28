@@ -70,11 +70,11 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
   {
     route: '/corp/',
     title: /Corporate Ladder/i,
-    visibleSelector: '#root',
+    visibleSelector: '.wf',
     smoke: true,
-    visual: true,
-    visualId: 'corp',
-    visualReadySelector: '#map-container',
+    // The reference pictures showed the old game. New ones wait for the owner's yes.
+    visual: false,
+    notes: 'full-screen canvas game',
   },
   {
     route: '/count/',

@@ -22,14 +22,14 @@ Words is the first app on the shared chrome contract — dropdown shadows, butto
 
 The app paints first; four things arrive after it. The first three are big enough to slow each other down on a phone, so they take turns ([`useWordsDownloadQueue`](hooks/useWordsDownloadQueue.ts)): the score draws, then the dictionary comes, then the piano.
 
-- **The pronunciation dictionary** (~940 KB). A song that cannot be drawn without it asks for it at once. Until it lands the engine knows only the default song's words ([`defaultSongPronunciations.ts`](utils/defaultSongPronunciations.ts)), so a first visit draws its final score at once. A song with any other word has no rhythm yet (`useSongRhythmStatus`): the score area says so, Play and export are off, and the link saves the lyrics without a rhythm.
+- **The pronunciation dictionary** (~260 KB). It holds each word's stress and no sounds, which is all a rhythm needs. A song that cannot be drawn without it asks for it at once. Until it lands the engine knows only the default song's words ([`defaultSongStress.ts`](utils/defaultSongStress.ts)), so a first visit draws its final score at once. A song with any other word has no rhythm yet (`useSongRhythmStatus`): the score area says so, Play and export are off, and the link saves the lyrics without a rhythm.
 - **VexFlow** (~185 KB). [`LyricScore`](components/LyricScore.tsx) holds each score's exact height until it draws.
 - **The piano samples** (~2 MB). Browsers keep audio off until a tap, so on a page opened from a link their turn passes and Play asks for them. A tap on the Labs page before this one counts, and then they download in turn.
 - **The export panel**, when someone opens it.
 
 If the dictionary or VexFlow fails, its import resolves to a message in place. A rejected import would make the shared crash guard reload the page in production, under someone who may be writing.
 
-`goldenRhythms.json` pins the rhythm of sample lyrics. Links hold lyrics, not rhythms, so a change there rewrites people's songs.
+`goldenRhythms.json` pins the rhythm of sample lyrics. Links hold lyrics, not rhythms, so a change there rewrites people's songs. The dictionary file (`data/stressDictionary.txt`) is in git for the same reason. When `cmu-pronouncing-dictionary` changes, a test fails until you run `npm run generate:words-stress-dictionary`. Look at which words changed before you commit it.
 
 ## Links
 

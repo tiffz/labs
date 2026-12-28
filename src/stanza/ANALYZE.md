@@ -4,7 +4,8 @@ UX contract for optional upload analysis (tempo, section suggestions). Product s
 
 ## Scope
 
-- Analysis runs on **uploaded audio** in Stanza; not a standalone app.
+- Analysis runs on **uploaded audio** in Stanza; not a standalone app. A YouTube song gets **tempo only**, by
+  listening to the shared tab (beta, `listen/`; [ADR 0005](../../docs/adr/0005-shared-find-the-beat-analyzer.md)).
 - Shared algorithms live in **`src/shared/beat/**`** — see [`src/shared/beat/TEST_MATRIX.md`](../shared/beat/TEST_MATRIX.md).
 - Beat library import/migration: [`import/BEAT_MIGRATION.md`](import/BEAT_MIGRATION.md).
 
@@ -46,6 +47,9 @@ section track that shows two bars either side of the playhead. It appears only w
   downbeat on the playhead. Each gesture saves once, so one undo reverts it.
 - It edits whichever calibration made the playing grid: the section's override, else the song's.
   Moving Beat 1 keeps the calibration's `source`, so a detected tempo stays "detected".
+- **Beat 1 not set** (`beatOneUnset`): listening finds the beat, not which one is 1. Every beat then looks and
+  sounds alike until the user presses **Beat 1 here**. A press on a listened song snaps to the nearest beat.
+- **Check the click** (`listen/StanzaBeatCheck.tsx`, YouTube): lowers the video to 30% and offers one-press fixes.
 - **Phase meter** (local uploads): onsets from ±16 beats folded onto one beat. In phase, the peak sits
   on the line. One frame of a dense mix hides the beat (a third of strong onsets fall on one); the
   fold shows it about 3× above the floor. Math: `src/stanza/utils/stanzaBeatLane.ts`.

@@ -164,7 +164,8 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 - Never `await` an asset load inside the scheduling tick; warm samples before the clock starts,
   and skip a not-ready tick **without** advancing the scheduled cursor or the opening beats are
   dropped silently with no retry.
-- The click layer must load its sample before Play (`usePlatformMediaMetronome` warms it when
+- Stanza's click is made in code (`brightClick.ts`), so only its drums and voice load. Elsewhere
+  the click layer must load its sample before Play (`usePlatformMediaMetronome` warms it when
   the metronome is enabled). Loading it in the first poll after Play raced beat 1: on a CI runner
   the opening click landed 99 ms late, and a slower load drops it. It loads when the song opens
   (`preload`), not when the tempo is known: that comes a database read later, and on a slow run the
@@ -264,6 +265,12 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 1. Open a song with local audio.
 2. Run tempo analysis.
 
+Or, for a YouTube song in desktop Chrome or Edge (beta):
+
+1. Press **Listen for tempo** and share the tab.
+2. Answer "Does the click line up?", with one-press fixes if it does not.
+3. Press **Beat 1 here** on the first beat of any bar.
+
 ### Success criteria
 
 - The detected BPM is correct within ±2% (a 2% error drifts ~5 seconds over 4 minutes).
@@ -272,10 +279,12 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 
 ### Automation
 
-| Type | Artifact                                           |
-| ---- | -------------------------------------------------- |
-| Unit | `src/shared/beat/beatAnalysisSampleRate.test.ts`   |
-| Unit | `src/shared/beat/shortClipBpm.integration.test.ts` |
+| Type  | Artifact                                           |
+| ----- | -------------------------------------------------- |
+| Unit  | `src/shared/beat/beatAnalysisSampleRate.test.ts`   |
+| Unit  | `src/shared/beat/shortClipBpm.integration.test.ts` |
+| Unit  | `src/stanza/listen/*.test.ts`                      |
+| Smoke | `e2e/smoke/stanza-listen-beat-check.spec.ts`       |
 
 ### Known traps
 

@@ -1,429 +1,281 @@
-/* Won't Fix prototype: an issue tracker that happens to be a dungeon. */
-.wf {
-  --ink: #27272a;
-  --muted: #52525b;
-  --line: #e4e4e7;
-  --floor-a: #f4f4f5;
-  --floor-b: #ececef;
-  --card: #ffffff;
-  --bug: #facc15;
-  --p1: #fb923c;
-  --outage: #dc2626;
-  --sync: #60a5fa;
-  --thread: #a1a1aa;
-  --prod: #3f3f46;
-  --void: #b91c1c;
-  box-sizing: border-box;
-  height: 100dvh;
-  overflow-y: auto;
-  padding: max(12px, env(safe-area-inset-top)) 12px
-    max(12px, env(safe-area-inset-bottom));
-  background: var(--card);
-  color: var(--ink);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-}
-.wf *,
-.wf *::before {
-  box-sizing: border-box;
-}
-.wf p,
-.wf h1,
-.wf h2,
-.wf ol {
+/* Won't Fix. The canvas draws the floor; this is only the frame around it. */
+/* data-labs-scroll-lock-ok: fullscreen game, so the page itself never scrolls */
+html,
+body {
+  height: 100%;
   margin: 0;
-  padding: 0;
+  overflow: hidden;
+  background: #0b0d17;
 }
-.wf-emoji {
-  font-family:
-    'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif;
-  line-height: 1;
-}
-
-/* The floor. Swipes anywhere on it count, so it fills the screen. */
-.wf-floor {
-  --board: min(100%, 520px, 100dvh - 284px);
-  width: 100%;
-  min-height: 100%;
+.wf {
+  --wf-dark: #0b0d17;
+  --wf-paper: #e9e4d4;
+  --wf-company: #f7dfa0;
+  --wf-kevin: #9ad0c2;
+  --wf-energy: #f2b544;
+  --wf-log: 164px;
+  position: fixed;
+  inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto 178px;
-  justify-items: center;
-  align-content: center;
-  gap: 16px;
-  touch-action: pinch-zoom;
+  grid-template: minmax(0, 1fr) var(--wf-log) / minmax(0, 1fr);
+  background: var(--wf-dark);
+  color: var(--wf-paper);
+  font:
+    14px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  text-align: left;
   user-select: none;
   -webkit-user-select: none;
 }
-.wf-hud {
-  width: var(--board);
-  min-width: min(100%, 300px);
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+.wf p,
+.wf h1 {
+  margin: 0;
 }
-.wf-hud-label {
-  display: block;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-.wf-due {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.wf-pips {
-  display: flex;
-  gap: 3px;
-  padding-top: 3px;
-}
-.wf-pips i {
-  width: 8px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--line);
-}
-.wf-pips i.on {
-  background: var(--ink);
-}
-
-.wf-board {
+.wf-stage {
   position: relative;
-  width: var(--board);
-  aspect-ratio: 1;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  container-type: inline-size;
+  overflow: hidden;
+  touch-action: none;
 }
-.wf-cell {
-  background: var(--floor-a);
-}
-.wf-cell:nth-child(even) {
-  background: var(--floor-b);
-}
-.wf-piece {
+.wf-stage canvas {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: calc(100% / 7);
-  height: calc(100% / 7);
-  transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
-  transition: transform 140ms ease-out;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6cqw;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
-.wf-piece .wf-emoji {
-  font-size: 6.6cqw;
-}
-.wf-tag {
-  font-size: max(10px, 2.3cqw);
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-}
-.wf-ticket::before {
-  content: '';
-  position: absolute;
-  inset: 4%;
-  z-index: -1;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-top: 4px solid var(--tone);
-  border-radius: 6px;
-}
-.wf-ticket {
-  isolation: isolate;
-}
-.wf-bug-1 {
-  --tone: var(--bug);
-}
-.wf-bug-2 {
-  --tone: var(--p1);
-}
-.wf-bug-3 {
-  --tone: var(--outage);
-}
-.wf-sync-1,
-.wf-sync-2 {
-  --tone: var(--sync);
-}
-.wf-thread-1 {
-  --tone: var(--thread);
-}
-/* Sitting out the next turn. */
-.wf-ticket.is-stunned > *,
-.wf-ticket.is-stunned::before {
-  opacity: 0.45;
-}
-/* Next to you and about to act. */
-.wf-ticket.is-ready::before {
-  border-color: var(--void);
-  box-shadow: 0 0 0 2px var(--void);
-}
-.wf-cost {
-  position: absolute;
-  top: -2%;
-  right: 0;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--void);
-  color: var(--card);
-  font-size: 15px;
-  font-weight: 700;
-  animation: wf-cost 220ms ease-out;
-}
-@keyframes wf-cost {
-  from {
-    transform: scale(1.7);
-  }
-}
-.wf-ticket.is-gone {
-  animation: wf-gone 260ms ease-in forwards;
-}
-@keyframes wf-gone {
-  50% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-.wf-prod {
-  background: var(--prod);
-  color: var(--card);
-  border-radius: 0 0 8px 8px;
-}
-.wf-person {
-  z-index: 2;
-}
-.wf-you {
-  z-index: 3;
-}
-.wf-says {
-  position: absolute;
-  bottom: 96%;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--card);
-  font-size: 13px;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.wf-says.is-below {
-  bottom: auto;
-  top: 98%;
-}
-.wf-says.is-left {
-  right: 0;
-}
-.wf-says.is-right {
-  left: 0;
-}
-
-.wf-news {
-  width: min(100%, 520px);
-  text-align: center;
-}
-.wf-news p {
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1.4;
-}
-.wf-news p:first-child {
-  color: var(--ink);
-  font-size: 21px;
-  font-weight: 500;
-  line-height: 1.3;
-  margin-bottom: 6px;
-  text-wrap: balance;
-  animation: wf-news 160ms ease-out;
-}
-@keyframes wf-news {
-  from {
-    transform: translateY(6px);
-  }
-}
-
-/* Nothing happened this turn, so the last thing said steps back. */
-.wf-news.is-old {
-  opacity: 0.6;
-}
-.wf-sr {
+.wf-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-  white-space: nowrap;
 }
-
-/* Kevin's private messages. A chat bubble, so nobody mistakes him for the company. */
-.wf-chat {
-  width: fit-content;
-  max-width: 100%;
-  padding: 7px 12px;
-  border-radius: 4px 14px 14px 14px;
-  background: var(--floor-b);
-  font-size: 15px;
-  line-height: 1.35;
-  text-align: left;
-}
-.wf-chat span {
-  margin-right: 4px;
-  font-weight: 700;
-}
-.wf-news .wf-chat {
-  margin: 0 auto 8px;
-}
-
-/* The packet */
-.wf-packet {
-  width: min(100%, 520px);
-  align-self: center;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-.wf-packet h1 {
-  font-size: 28px;
-  font-weight: 500;
-  line-height: 1.2;
-  outline: none;
-}
-.wf-lede {
-  font-size: 17px;
-  line-height: 1.45;
-}
-.wf-score {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.wf-score strong {
-  color: var(--ink);
-  font-size: 21px;
-}
-.wf-claims {
-  list-style: none;
-}
-.wf-review {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-.wf-review:last-child {
-  border-bottom: 1px solid var(--line);
-}
-.wf-review .wf-chat {
-  grid-column: 1 / -1;
-}
-.wf-points {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.wf-review.is-void .wf-line {
-  text-decoration: line-through;
-}
-.wf-review.is-void .wf-points {
-  color: var(--void);
-}
-.wf-claim {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.wf-claim h2 {
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.3;
-  margin-bottom: 4px;
-}
-.wf-claim button {
-  min-height: 52px;
-  padding: 12px 14px;
+.wf-hud {
+  isolation: isolate;
+  position: absolute;
+  inset: max(10px, env(safe-area-inset-top)) 12px auto;
   display: flex;
   justify-content: space-between;
-  align-items: center;
   gap: 12px;
-  text-align: left;
-  font: inherit;
-  color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--thread);
-  border-radius: 8px;
-  cursor: pointer;
+  pointer-events: none;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px #000,
+    0 0 6px #000;
 }
-@media (hover: hover) {
-  .wf-claim button:hover {
-    background: var(--floor-a);
-  }
+/* Keeps the words readable when a wall slides under them. */
+.wf-hud::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -40px -12px -28px;
+  background: linear-gradient(rgb(11 13 23 / 0.92) 60%, transparent);
 }
-.wf-again {
-  min-height: 48px;
-  padding: 0 24px;
-  justify-self: start;
-  font: inherit;
-  font-weight: 500;
-  color: var(--card);
-  background: var(--ink);
+.wf-right {
+  text-align: right;
+}
+.wf-pips {
+  display: flex;
+  gap: 2px;
+  margin-block: 4px;
+}
+.wf-pips.is-stamps {
+  justify-content: flex-end;
+  gap: 4px;
+}
+.wf-pips i {
+  width: 7px;
+  height: 12px;
+  background: #2a2f45;
+}
+.wf-pips.is-stamps i {
+  width: 12px;
+}
+.wf-pips i.is-on {
+  background: var(--wf-energy);
+}
+.wf-pips.is-stamps i.is-on {
+  background: #6ee08a;
+}
+/* The joke is a real button. It continues. */
+.wf-press {
+  display: block;
+  margin-left: auto;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.wf-press:active {
+  transform: translateY(1px);
+}
+.wf-place {
+  display: block;
+  max-width: 22ch;
+  opacity: 0.8;
+}
+.wf-the-button {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 6px auto;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #fff;
+  font:
+    600 13px/1.4 system-ui,
+    sans-serif;
+  text-shadow: none;
+}
+/* Above the elevator card, so the music can always be turned off. */
+.wf-mute {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--wf-paper);
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.7;
   cursor: pointer;
 }
-.wf button:focus-visible {
-  outline: 3px solid var(--sync);
-  outline-offset: 2px;
+.wf-log {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow: auto;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: #141828;
+  border-top: 3px solid #333b5c;
 }
-
-/* A phone on its side: the board takes the height, the words go beside it. */
-@media (max-height: 500px) and (orientation: landscape) {
-  .wf-floor {
-    --board: calc(100dvh - 24px);
-    grid-template-columns: var(--board) minmax(0, 320px);
-    grid-template-rows: auto minmax(0, 1fr);
-    justify-content: center;
-    column-gap: 24px;
+.wf-log p {
+  max-width: 62ch;
+  color: var(--wf-company);
+}
+.wf-log .wf-kevin {
+  color: var(--wf-kevin);
+}
+.wf-log b {
+  color: var(--wf-paper);
+}
+.wf-log.is-old p {
+  opacity: 0.72;
+}
+.wf-ending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  grid-auto-rows: max-content;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px 20px 52px;
+  overflow: auto;
+  text-align: center;
+  background: rgb(11 13 23 / 86%);
+}
+.wf-ending h1 {
+  font: inherit;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--wf-company);
+}
+.wf-ending p {
+  max-width: 44ch;
+}
+.wf-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.wf-change .wf-the-button {
+  margin: 0;
+}
+.wf-ending .wf-perk {
+  display: grid;
+  gap: 2px;
+  width: min(100%, 420px);
+  padding: 10px 14px;
+  border: 2px solid #4a5480;
+  background: #1c2238;
+  color: var(--wf-paper);
+  font-weight: 400;
+  text-align: left;
+}
+.wf-perk b {
+  color: var(--wf-energy);
+}
+.wf-ending .wf-perk:hover {
+  border-color: var(--wf-energy);
+}
+.wf-ending button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  background: var(--wf-energy);
+  color: #1b1608;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wf-ending button:disabled {
+  opacity: 0.5;
+}
+.wf-press:focus-visible,
+.wf-mute:focus-visible,
+.wf-ending button:focus-visible {
+  outline: 3px solid var(--wf-paper);
+  outline-offset: 3px;
+}
+@media (min-width: 900px) {
+  .wf {
+    --wf-log: 120px;
+    font-size: 16px;
   }
-  .wf-board {
-    grid-column: 1;
-    grid-row: 1 / 3;
-  }
-  .wf-hud {
-    width: 100%;
-    min-width: 0;
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .wf-news {
-    grid-column: 2;
-    grid-row: 2;
-    text-align: left;
-  }
-  .wf-news .wf-chat {
-    margin-left: 0;
+  .wf-log {
+    padding-inline: 32px;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .wf-piece,
-  .wf-cost,
-  .wf-news p:first-child {
-    transition: none;
-    animation: none;
+/* A phone on its side: words go beside the floor, not under it. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .wf {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 240px;
+  }
+  .wf-log {
+    border-top: 0;
+    border-left: 3px solid #333b5c;
+    padding-right: max(16px, env(safe-area-inset-right));
   }
 }
+/* Until the cookie banner is answered it takes its own space, instead of covering the first joke. */
+body:has(.wf):has(> #labs-cookie-consent-root) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  height: 100vh;
+  height: 100dvh;
 
-.wf-next {
-  margin: 4px 0 0;
-  font-size: 14px;
-  opacity: 0.75;
+  & > #root {
+    position: relative;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+  & > #labs-cookie-consent-root {
+    position: static;
+    flex: none;
+  }
+  .wf {
+    position: absolute;
+  }
 }
