@@ -10,6 +10,7 @@ import ChordProgressionInput from '../../shared/components/music/ChordProgressio
 import ChordStyleInput from '../../shared/components/music/ChordStyleInput';
 import DarbukaTrainerIconLink from '../../shared/components/music/DarbukaTrainerIconLink';
 import DrumAccompaniment from '../../shared/components/music/DrumAccompaniment';
+import type { RhythmStyle } from '../utils/prosodyEngineTypes';
 import type { SectionSettingsPosition } from '../hooks/useSectionSettingsPortalPosition';
 import {
   WORDS_HOST_INPUT_DRUM_UX,
@@ -27,6 +28,8 @@ export type WordsSectionSettingsMenuProps = {
   timeSignature: TimeSignature;
   metronomeEnabled: boolean;
   defaultTemplateNotation: string;
+  /** In Natural the words make their own rhythm, so the template only drives the backing beat. */
+  rhythmStyle: RhythmStyle;
   onChordProgressionPreview: (value: string) => void;
   onChordProgressionCommit: (value: string) => void;
   onRandomizeChords: () => void;
@@ -44,6 +47,7 @@ export default function WordsSectionSettingsMenu({
   timeSignature,
   metronomeEnabled,
   defaultTemplateNotation,
+  rhythmStyle,
   onChordProgressionPreview,
   onChordProgressionCommit,
   onRandomizeChords,
@@ -145,6 +149,11 @@ export default function WordsSectionSettingsMenu({
           />
         </div>
       </label>
+      {rhythmStyle === 'natural' ? (
+        <p className="words-generation-hint">
+          For the backing beat. To fit the words to it, choose Groove in Generation settings.
+        </p>
+      ) : null}
       <div className="words-inline-drum-panel">
         <DrumAccompaniment
           {...WORDS_HOST_INPUT_DRUM_UX}

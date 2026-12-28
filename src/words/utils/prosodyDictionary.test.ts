@@ -54,7 +54,7 @@ function defaultSongRhythms(words: Words) {
         words.buildSectionRenderPlans(
           sections,
           words.buildSectionProgressions(sections, words.DEFAULT_SONG_KEY),
-          words.APP_DEFAULT_GENERATION_SETTINGS,
+          words.GROOVE_GENERATION_SETTINGS,
           meter,
           '_'.repeat(sixteenths)
         ),
@@ -85,7 +85,7 @@ function lyricRhythms(words: Words, text: string, cases: string[]) {
       rhythmVariationSeed: Number(seed),
       soundVariationSeed: Number(seed),
       generationSettings: {
-        ...words.APP_DEFAULT_GENERATION_SETTINGS,
+        ...words.GROOVE_GENERATION_SETTINGS,
         ...SETTINGS[settings as keyof typeof SETTINGS],
       },
     });

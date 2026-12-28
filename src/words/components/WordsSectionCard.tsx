@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
+import type { RhythmStyle } from '../utils/prosodyEngineTypes';
 import type { RefObject, ClipboardEvent } from 'react';
 import LabsSelect from '../../shared/components/LabsSelect';
 import type { TimeSignature } from '../../shared/rhythm/types';
@@ -32,6 +33,7 @@ export type WordsSectionCardProps = {
   randomizeAnchorEl: HTMLElement | null;
   chorusLinkAnchorEl: HTMLElement | null;
   defaultTemplateNotation: string;
+  rhythmStyle: RhythmStyle;
   settingsMenuRef: RefObject<HTMLDivElement | null>;
   randomizeMenuRef: RefObject<HTMLDivElement | null>;
   chorusLinkMenuRef: RefObject<HTMLDivElement | null>;
@@ -93,6 +95,7 @@ export default function WordsSectionCard({
   randomizeAnchorEl,
   chorusLinkAnchorEl,
   defaultTemplateNotation,
+  rhythmStyle,
   settingsMenuRef,
   randomizeMenuRef,
   chorusLinkMenuRef,
@@ -229,6 +232,7 @@ export default function WordsSectionCard({
                     timeSignature={timeSignature}
                     metronomeEnabled={metronomeEnabled}
                     defaultTemplateNotation={defaultTemplateNotation}
+                    rhythmStyle={rhythmStyle}
                     onChordProgressionPreview={onChordProgressionPreview}
                     onChordProgressionCommit={onChordProgressionCommit}
                     onRandomizeChords={onRandomizeChords}
