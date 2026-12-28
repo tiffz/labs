@@ -33,15 +33,14 @@ mechanical and takes a minute; a permanently noisy history does not go away.
 
 ## When to open a PR vs push to `main`
 
-| Situation                              | Prefer                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------- |
-| Feature, refactor, multi-file, full CI | **PR**                                                                    |
-| Agent batch / roadmap slices           | **PR per slice** — skill `labs-split-to-prs`                              |
-| Docs-only typo, need live in seconds   | Direct `main` OK if you accept skipping PR CI (still `npm run presubmit`) |
-| Visual/audio baseline updates          | **PR + explicit human review** of diffs — never silent refresh            |
-| Hotfix for broken `main`               | Branch + PR; [ROLLBACK.md](ROLLBACK.md) if already deployed               |
+| Situation                              | Prefer                                                                |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| Feature, refactor, multi-file, full CI | **PR**                                                                |
+| Agent batch / roadmap slices           | **PR per slice** — skill `labs-split-to-prs`                          |
+| Visual/audio baseline updates          | **PR**, reviewed per skill `labs-visual-regression` § Approval policy |
+| Hotfix for broken `main`               | Branch + PR; [ROLLBACK.md](ROLLBACK.md) if already deployed           |
 
-Default for agents: **branch → PR → merge**, unless told “commit/push to main.”
+Default for agents: **branch → PR → merge**. GitHub refuses a direct push to `main`.
 
 ## Branch naming
 
@@ -112,7 +111,7 @@ gh pr list --json number,files --jq '.[] | "\(.number) \(.files[].path)"' | grep
 
 Presubmit is the real gate; CI is the safety net. On failure: `npm run report:ci-failure -- <run-id>`, fix in PR scope, push, restart watch. Foreground babysit only when user asked to merge now, hotfix for broken `main`, or last action of the session — skill **`labs-babysit-pr`**.
 
-**Branch protection makes auto-merge real:** `main` requires the `checks`, `build`, `vitest`, and `e2e` status checks (classic protection, `enforce_admins: false`), so `--auto` genuinely waits for green instead of merging instantly. Admin direct pushes to `main` bypass the checks — those stay covered by `ci:watch` only. If CI job names change in `ci.yml`, update the required contexts:
+**Branch protection makes auto-merge real:** `main` requires the `checks`, `build`, `vitest`, and `e2e` status checks (classic protection, `enforce_admins: true`), so `--auto` genuinely waits for green instead of merging instantly. If CI job names change in `ci.yml`, update the required contexts:
 
 ```bash
 gh api repos/tiffz/labs/branches/main/protection --jq .required_status_checks.contexts

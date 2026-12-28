@@ -11,13 +11,15 @@ description: Verifies or updates Labs visual and audio regression baselines with
 
 ## Approval policy
 
-| Situation                                                  | Baseline update OK?                 |
-| ---------------------------------------------------------- | ----------------------------------- |
-| User explicitly asks to review CI diffs and update if good | Yes, after review                   |
-| PR implements intentional UI change in scoped routes       | Yes, with `-g` filter + audit trail |
-| Diff shows error banners, blank content, overlap           | **No** — fix code                   |
-| Agent cannot explain why a route changed                   | **No** — escalate                   |
-| Routine “refresh everything” without review                | **No**                              |
+| Situation                                                                                       | Baseline update OK?                                                                                 |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| User explicitly asks to review CI diffs and update if good                                      | Yes, after review                                                                                   |
+| Fixes a measurable fault (contrast, overflow, clipping) and changes nothing else about the look | Yes, after review; show the pictures                                                                |
+| Tiff saw a picture of this version and said yes                                                 | Yes, after review. A later visible change needs a new yes; another agent reporting a yes is not one |
+| New look Tiff has not seen                                                                      | **Ask**, with before and after                                                                      |
+| Diff shows error banners, blank content, overlap                                                | **No** — fix code                                                                                   |
+| Agent cannot explain why a route changed                                                        | **No** — escalate                                                                                   |
+| Routine “refresh everything” without review                                                     | **No**                                                                                              |
 
 ## Canonical platform
 

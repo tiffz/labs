@@ -131,20 +131,33 @@ Commands quick reference: root [`README.md`](README.md) and `package.json` scrip
 
 ### Ship by default
 
-Commit, push, and **merge to `main`** without asking, once `npm run presubmit` is green
-and you have verified the change does what you claim. These apps have a handful of users
-and breakage is cheap to revert — see [`major-change-review-gates.md`](.agents/rules/major-change-review-gates.md).
-Do not stage a change and wait for approval you could have earned with a test.
+**Tiff's standing request (2026-12-28):** once `npm run presubmit` is green and you have verified the
+change, commit, push, open the pull request, turn on Auto-fix and squash auto-merge, delete the
+merged branch, and check the live site. This is Tiff asking, so a tool default of "only when the user
+asks" is met. Do not ask again. When it covers a task you hand to another session, put "merge on
+green, per `AGENTS.md`" in the brief. If a permission check blocks the merge, say so once and do not
+work around it. Why: [`major-change-review-gates.md`](.agents/rules/major-change-review-gates.md).
+
+### Decide it yourself
+
+- **Bugs in the code you are changing**, review findings included: fix them, then report.
+- **Choices that are easy to undo:** pick one and name the alternative in your report.
+- **A question a rule here answers:** follow the rule.
+- **A library the task needs:** check its license at the source. MIT, BSD, ISC or Apache-2.0: install
+  it, and credit it as § Never requires.
+
+§ Ask first wins over both sections. So does a task Tiff said to hold, a review-only task, and an
+unattended loop's [own limits](docs/AGENT_LOOPS.md).
 
 ### Ask first
 
-- **Irreversible data loss.** Destructive migrations over existing user data with no dry
-  run. (Sync/tombstone/schema work does _not_ need permission — it needs a
-  characterization test you have verified fails against the old code.)
-- **Changes you cannot verify yourself** whose blast radius is large — auth/OAuth flows
-  you cannot exercise end-to-end, or a judgment call that rests on the owner's taste.
-- **Visual baseline updates** (`e2e/visual/*-snapshots/`) — skill `labs-visual-regression`. Send the before and after in chat with the question (`npm run pictures`); never ask about a look with only a link.
-- Expanding scope well beyond the user's request.
+- **Irreversible data loss:** a destructive migration over existing data with no dry run. (Sync,
+  tombstone and schema work needs no permission, but a test you saw fail on the old code.)
+- **A new look, game feel, or humor.** Send before and after pictures with the question
+  (`npm run pictures`), never only a link. A changed reference screenshot alone is no reason to ask:
+  skill `labs-visual-regression` says when to update it.
+- **Sign-in changes**, account access, spending, legal or copyright risk, or removing a feature.
+- **A large blast radius you cannot verify**, or work well beyond the request.
 
 ### Never
 
