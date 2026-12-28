@@ -137,12 +137,11 @@ export type BeatCallback = (event: BeatEvent) => void;
 export interface VoiceManifest {
   version: number;
   voice: string;
-  sampleRate: number;
+  /** The one audio file that holds every clip. */
+  file: string;
   samples: Array<{
     id: string;
-    text: string;
-    category: string;
-    file: string;
-    duration: number;
+    /** The same sound in a few lengths, in seconds from the start of `file`. */
+    versions: Array<{ start: number; duration: number }>;
   }>;
 }

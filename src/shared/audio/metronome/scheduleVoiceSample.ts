@@ -1,5 +1,50 @@
 import type { VoicePackLoader } from './voicePackLoader';
 
+/**
+ * Play one counted sound inside its slot. The pack picks a version short enough to fit. Do not
+ * speed a clip up to fit: that raises its pitch, so "one" before "e and a" sounded like a chipmunk.
+ */
+export function startVoiceClip(
+  ctx: AudioContext,
+  destination: AudioNode,
+  voicePack: VoicePackLoader,
+  sampleId: string,
+  audioTime: number,
+  volume: number,
+  slotDurationSec: number,
+  trackSource?: (source: AudioBufferSourceNode) => void
+): void {
+  const maxPlayDur = slotDurationSec * 0.92;
+  const buffer = voicePack.getSample(sampleId, maxPlayDur);
+  if (!buffer) return;
+
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+
+  const gain = ctx.createGain();
+  const t = Math.max(audioTime, ctx.currentTime);
+  gain.gain.setValueAtTime(volume, t);
+
+  const tooLong = buffer.duration > maxPlayDur;
+  if (tooLong) {
+    gain.gain.setValueAtTime(volume, t + Math.max(0, maxPlayDur - 0.015));
+    gain.gain.linearRampToValueAtTime(0, t + maxPlayDur);
+  }
+
+  source.connect(gain);
+  gain.connect(destination);
+  // Release the nodes when the one-shot finishes. Without this, 120 BPM with 16th subdivisions
+  // leaves ~8 node pairs per second wired to the output, ~29k an hour.
+  source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
+  };
+
+  trackSource?.(source);
+  source.start(t);
+  if (tooLong) source.stop(t + maxPlayDur);
+}
+
 /** Schedule a counting voice clip on an existing AudioContext (rhythm playback path). */
 export function scheduleVoiceSampleOnContext(
   ctx: AudioContext,
@@ -8,50 +53,18 @@ export function scheduleVoiceSampleOnContext(
   audioTime: number,
   volume: number,
   subdivDurationSec: number,
-  trackSource?: (source: AudioBufferSourceNode) => void,
+  trackSource?: (source: AudioBufferSourceNode) => void
 ): void {
   if (subdivDurationSec < 0.05) return;
-
-  const buffer = voicePack.getSample(sampleId);
-  if (!buffer) return;
-
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-
-  const sampleDur = buffer.duration;
-  const maxPlayDur = subdivDurationSec * 0.92;
-  if (sampleDur > maxPlayDur && maxPlayDur > 0.03) {
-    source.playbackRate.value = Math.min(sampleDur / maxPlayDur, 2.0);
-  }
-
-  const rate = source.playbackRate.value;
-  const rateCompensation = rate > 1.05 ? Math.min(Math.sqrt(rate), 1.5) : 1;
-  const vol = Math.max(0, Math.min(1, volume * rateCompensation));
-
-  const gain = ctx.createGain();
-  const t = Math.max(audioTime, ctx.currentTime);
-  gain.gain.setValueAtTime(vol, t);
-
-  const effectiveDur = sampleDur / rate;
-  if (effectiveDur > maxPlayDur) {
-    const fadeStart = t + Math.max(0, maxPlayDur - 0.015);
-    gain.gain.setValueAtTime(vol, fadeStart);
-    gain.gain.linearRampToValueAtTime(0, t + maxPlayDur);
-  }
-
-  source.connect(gain);
-  gain.connect(ctx.destination);
-  // Release the nodes when the one-shot finishes. The click path (`clickService.playClickSampleAt`)
-  // and `AudioPlayer.playBuffer` both do this; these two did not, so at 120 BPM with 16th
-  // subdivisions ~8 node pairs per second stayed wired to `destination` — ~29k an hour.
-  source.onended = () => {
-    source.disconnect();
-    gain.disconnect();
-  };
-
-  trackSource?.(source);
-  source.start(t);
-  if (effectiveDur > maxPlayDur) {
-    source.stop(t + maxPlayDur);
-  }
+  const level = Math.max(0, Math.min(1, volume));
+  startVoiceClip(
+    ctx,
+    ctx.destination,
+    voicePack,
+    sampleId,
+    audioTime,
+    level,
+    subdivDurationSec,
+    trackSource
+  );
 }
