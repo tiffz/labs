@@ -10,7 +10,7 @@ globs:
 
 # Shared tempo analysis scope
 
-1. **Stanza is the product surface** — optional Analyze tempo, Suggest sections, and key detection run on uploaded audio only. Do not reintroduce a separate Find the Beat app.
+1. **Stanza is the product surface** — optional Analyze tempo, Suggest sections, and key detection run on uploaded audio. YouTube songs get tempo only, by listening to the shared tab ([ADR 0005](../../docs/adr/0005-shared-find-the-beat-analyzer.md)). Do not reintroduce a separate Find the Beat app.
 
 2. **Regression harness** lives under `src/shared/beat/regression/` (synthetic audio hashes, BPM benchmark, CLI runners). Update CI/pre-commit paths when moving tests.
 

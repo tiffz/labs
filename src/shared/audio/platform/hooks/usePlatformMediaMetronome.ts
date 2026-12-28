@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+} from 'react';
 import { ensureAudioContextRunning } from '../../../playback/audioContextLifecycle';
 import { labsPlaybackSafeCallAsync } from '../../../utils/labsPlaybackSafeCall';
 import { MediaTimelineClock } from '../clocks';
@@ -6,6 +12,7 @@ import type { MetronomePreferences } from '../metronome/preferences';
 import type { TimeSignature } from '../../../rhythm/types';
 import {
   GridMetronomeScheduler,
+  type GridClickStyle,
   type GridMetronomePlaybackPrefs,
 } from '../../metronome/gridMetronomePlayback';
 import {
@@ -21,6 +28,8 @@ const METRONOME_LOOK_AHEAD_SEC = MEDIA_SLAVED_LOOK_AHEAD_SEC;
  * and the drums schedule the same window.
  */
 const METRONOME_BACKGROUND_LOOK_AHEAD_SEC = 4.0;
+
+const SAMPLE_CLICK: GridClickStyle = { bright: false, accentBeatOne: true };
 
 let sharedClickCtx: AudioContext | null = null;
 
@@ -89,6 +98,8 @@ export type UsePlatformMediaMetronomeOptions = {
    * `enabled` waits for the tempo, and the samples do not need it. Omitted means wait for `enabled`.
    */
   preload?: boolean;
+  /** Omitted means the shared `click.mp3`. */
+  clickStyle?: GridClickStyle;
 };
 
 /** Whether the click is ready to sound from the first beat, for a host to wait on before Play. */
@@ -128,6 +139,7 @@ export function usePlatformMediaMetronome(
     preferences,
     muted,
     preload = false,
+    clickStyle = SAMPLE_CLICK,
   } = opts;
   // Read at tick time, so a new loop span needs no restart of the poll loop.
   const getLoopEndRef = useRef(getLoopEnd);
@@ -141,6 +153,10 @@ export function usePlatformMediaMetronome(
   const mutedRef = useRef(muted);
   prefsRef.current = preferences;
   mutedRef.current = muted;
+  // Before the effects below, which load what this style needs.
+  useLayoutEffect(() => {
+    schedulerRef.current.setClickStyle(clickStyle);
+  }, [clickStyle]);
 
   useEffect(() => {
     if (

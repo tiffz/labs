@@ -628,6 +628,36 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-metronome-brightclick-ts-createbrightclicks",
+    "name": "createBrightClicks",
+    "path": "src/shared/audio/metronome/brightClick.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "A synthesized click for playing over a finished song. `click.mp3` puts its energy at 1-2 kHz for 11 ms, where vocals and snare already are, so at full volume a mixed song hides it. These sit at 2-4 kHz and last longer. Pitch marks beat 1, so the other beats need not be quiet.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-metronome-brightclick-ts-renderbrightclick",
+    "name": "renderBrightClick",
+    "path": "src/shared/audio/metronome/brightClick.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "One click, peaking at 1.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-metronome-drumpackloader-ts-drumpackloader",
     "name": "DrumPackLoader",
     "path": "src/shared/audio/metronome/drumPackLoader.ts",
@@ -704,6 +734,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-metronome-gridmetronomeplayback-ts-gridclickstyle",
+    "name": "GridClickStyle",
+    "path": "src/shared/audio/metronome/gridMetronomePlayback.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How clicks sound. Omitted means `click.mp3`, with beat 1 accented.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [
+      "chords"
+    ],
+    "exportType": "type",
     "demoId": null
   },
   {
