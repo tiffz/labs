@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import LabsSelect from '../LabsSelect';
 import AnchoredPopover from '../AnchoredPopover';
 import './sharedExportPopover.css';
 import {
@@ -252,7 +253,7 @@ export default function SharedExportPopover({
         {format === 'mp3' ? (
           <div className="shared-export-row shared-export-row-inline">
             <label htmlFor={`mp3-bitrate-${adapter.id}`}>MP3 quality</label>
-            <select
+            <LabsSelect
               id={`mp3-bitrate-${adapter.id}`}
               value={mp3BitrateKbps}
               onChange={(event) => setMp3BitrateKbps(Number(event.target.value))}
@@ -262,7 +263,7 @@ export default function SharedExportPopover({
                   {rate} kbps
                 </option>
               ))}
-            </select>
+            </LabsSelect>
           </div>
         ) : null}
 

@@ -85,7 +85,7 @@ export default function WordsScoreActionsBar({
         onClick={onToggleExportMenu}
         disabled={!hasRhythm}
       >
-        export song
+        Export song
       </button>
       <AnchoredPopover
         open={exportMenuOpen && hasRhythm}
@@ -95,16 +95,32 @@ export default function WordsScoreActionsBar({
         paperClassName="words-dropdown-menu words-export-menu"
       >
         <div className="words-export-menu-list">
-          <button type="button" className="words-button words-export-option" onClick={onCopyLyrics}>
+          <button
+            type="button"
+            className="words-menu-item"
+            onClick={onCopyLyrics}
+          >
             Copy lyrics
           </button>
-          <button type="button" className="words-button words-export-option" onClick={onCopyAsciiChart}>
+          <button
+            type="button"
+            className="words-menu-item"
+            onClick={onCopyAsciiChart}
+          >
             Copy ASCII chord chart
           </button>
-          <button type="button" className="words-button words-export-option" onClick={onDownloadPdf}>
+          <button
+            type="button"
+            className="words-menu-item"
+            onClick={onDownloadPdf}
+          >
             Download chord chart PDF
           </button>
-          <button type="button" className="words-button words-export-option" onClick={onOpenSharedExport}>
+          <button
+            type="button"
+            className="words-menu-item"
+            onClick={onOpenSharedExport}
+          >
             Export audio / MIDI…
           </button>
         </div>

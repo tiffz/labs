@@ -26,6 +26,8 @@
     "PlaybackVolumeRow": "playback-volume-row",
     "AnchoredPopover": "anchored-popover",
     "NumericStepperField": "numeric-stepper-field",
+    "LabsDisclosureChevron": "disclosure-chevron",
+    "LabsSelect": "labs-select",
     "LabsStagedUploadPanel": "staged-upload-panel"
   },
   "stabilityOverrides": {

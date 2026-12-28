@@ -270,7 +270,7 @@ export default function WordsSoundSettingsPanel({
           checked={autoFollowPlayback}
           onChange={(event) => onAutoFollowPlaybackChange(event.target.checked)}
         />
-        auto-follow playback
+        Auto-follow playback
       </label>
       <a
         className="words-credits-link"

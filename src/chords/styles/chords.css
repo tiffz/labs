@@ -251,7 +251,8 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.625rem 1.25rem;
+  height: var(--control-height);
+  padding: 0 1.25rem;
 }
 
 .chords-playback-controls .play-button .material-symbols-outlined {

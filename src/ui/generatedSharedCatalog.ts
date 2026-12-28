@@ -14016,17 +14016,20 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "component",
     "stability": "stable",
     "owner": "shared-ui",
-    "description": "Filled disclosure chevron — same glyph as metronome split menus and Load rhythm. Pointing down when expanded; rotate the wrapper −90° when collapsed.",
+    "description": "The one arrow for \"this opens a menu or a panel\". Drawn here rather than taken from an icon set, because the icon sets were why arrows never matched: MUI and Material Symbols pad the shape differently and bring their own size rules, which beat ours. Here the ink is centred and nearly fills the box, so the size and inset you set are the size and inset you see. Points down when expanded; rotate −90° when a section is collapsed.",
     "tags": [
       "components",
       "api",
       "react"
     ],
     "appsUsing": [
-      "drums"
+      "drums",
+      "ui",
+      "words",
+      "zines"
     ],
     "exportType": "default",
-    "demoId": null
+    "demoId": "disclosure-chevron"
   },
   {
     "id": "src-shared-components-labserrorboundary-tsx-labserrorboundary",
@@ -14199,6 +14202,48 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-labsselect-tsx-labsselect",
+    "name": "LabsSelect",
+    "path": "src/shared/components/LabsSelect.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A native `<select>` with the shared arrow. It keeps the platform's own list, which is best on a phone. It replaces only the arrow, which every browser draws at its own size and pushes against the edge. `className` styles the field.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "default",
+    "demoId": "labs-select"
+  },
+  {
+    "id": "src-shared-components-labsselect-tsx-labsselectprops",
+    "name": "LabsSelectProps",
+    "path": "src/shared/components/LabsSelect.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -15225,7 +15270,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api",
       "react"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -15243,7 +15290,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api",
       "react"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -22032,7 +22081,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "description": "True while the viewport is at or below `maxWidthPx`. Defaults to the `md` breakpoint in `labs-breakpoints.css`. Pass the value matching the CSS this drives — a hook and a media query disagreeing about the breakpoint is its own class of bug.",
     "tags": [],
     "appsUsing": [
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -22047,7 +22097,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "description": "Live `matchMedia` result, correct from the first render onward.",
     "tags": [],
     "appsUsing": [
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null

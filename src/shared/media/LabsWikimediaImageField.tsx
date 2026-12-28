@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactElement } from 'react';
 
+import LabsDisclosureChevron from '../components/LabsDisclosureChevron';
 import AnchoredPopover from '../components/AnchoredPopover';
 import {
   LabsWikimediaImageSearch,
@@ -172,9 +173,7 @@ export function LabsWikimediaImageField({
               <span className="labs-wikimedia-field__empty-copy">Wikimedia Commons</span>
             )}
           </span>
-          <span className="labs-wikimedia-field__chevron" aria-hidden>
-            ▾
-          </span>
+          <LabsDisclosureChevron className="labs-wikimedia-field__chevron" />
         </button>
         {value && onClear ? (
           <button

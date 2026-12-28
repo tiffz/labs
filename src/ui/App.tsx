@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import LabsDisclosureChevron from '../shared/components/LabsDisclosureChevron';
+import LabsSelect from '../shared/components/LabsSelect';
 import SkipToMain from '../shared/components/SkipToMain';
 import { handleSpaLinkClick } from '../shared/navigation/spaLinkClick';
 import BpmInput from '../shared/components/music/BpmInput';
@@ -771,6 +773,58 @@ function PlaybackSoundSelectDemo() {
   );
 }
 
+function DisclosureChevronDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ui-demo-inline">
+      <button
+        type="button"
+        className="ui-demo-button"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.375rem',
+        }}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Close' : 'Open'}
+        <LabsDisclosureChevron open={open} />
+      </button>
+    </div>
+  );
+}
+
+function LabsSelectDemo() {
+  const [meter, setMeter] = useState('4/4');
+  const options = [
+    '3/4',
+    '4/4',
+    '6/8',
+    'A long name that runs out of room',
+  ].map((value) => <option key={value}>{value}</option>);
+  return (
+    <div className="ui-demo-inline">
+      <LabsSelect
+        aria-label="Demo meter"
+        className="ui-demo-select"
+        wrapperClassName="ui-demo-select-wrap"
+        value={meter}
+        onChange={(event) => setMeter(event.target.value)}
+      >
+        {options}
+      </LabsSelect>
+      <LabsSelect
+        aria-label="Demo meter, off"
+        className="ui-demo-select"
+        disabled
+      >
+        {options}
+      </LabsSelect>
+    </div>
+  );
+}
+
 function AnchoredPopoverDemo() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
@@ -1224,6 +1278,10 @@ function DemoPanel({
           }
         />
       );
+    case 'disclosure-chevron':
+      return <DisclosureChevronDemo />;
+    case 'labs-select':
+      return <LabsSelectDemo />;
     case 'app-tooltip':
       return (
         <div className="ui-demo-inline">
@@ -1551,7 +1609,7 @@ function App() {
           <div className="ui-docs-controls">
             <label>
               Kind
-              <select
+              <LabsSelect
                 value={kindFilter}
                 onChange={(event) =>
                   setKindFilter(event.target.value as 'all' | SharedCatalogKind)
@@ -1563,7 +1621,7 @@ function App() {
                     {kind}
                   </option>
                 ))}
-              </select>
+              </LabsSelect>
             </label>
             <label>
               Search

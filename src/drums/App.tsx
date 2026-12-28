@@ -30,6 +30,7 @@ import {
 } from './utils/darbukaPatternPaste';
 import type { TimeSignature } from './types';
 import { createAppAnalytics } from '../shared/utils/analytics';
+import LabsDisclosureChevron from '../shared/components/LabsDisclosureChevron';
 import SkipToMain from '../shared/components/SkipToMain';
 import LabsDebugDock from '../shared/components/LabsDebugDock';
 import { isLabsDebugFull } from '../shared/debug/labsDebugAccess';
@@ -670,9 +671,8 @@ const App: React.FC = () => {
           onClick={handleTogglePaletteSheet}
         >
           <span>Note palette</span>
-          <span className="material-symbols-outlined" aria-hidden>
-            {paletteSheetOpen ? 'expand_more' : 'expand_less'}
-          </span>
+          {/* The sheet opens upward, so the closed arrow points up. */}
+          <LabsDisclosureChevron open={!paletteSheetOpen} />
         </button>
         <div id="drums-palette-sheet-body" className="palette-sheet-body">
           <NotePalette

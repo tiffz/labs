@@ -4,6 +4,7 @@ import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import LinearProgress from '@mui/material/LinearProgress';
+import LabsSelect from '../shared/components/LabsSelect';
 import AppCompactSlider from '../shared/components/AppCompactSlider';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -559,7 +560,8 @@ export default function App(): ReactElement {
                 <Typography variant="body2" sx={{ minWidth: { sm: 88 } }}>
                   Microphone
                 </Typography>
-                <select
+                <LabsSelect
+                  wrapperClassName="agility-field"
                   className="agility-field-select"
                   aria-label="Microphone device"
                   value={micId}
@@ -570,7 +572,7 @@ export default function App(): ReactElement {
                       {d.name}
                     </option>
                   ))}
-                </select>
+                </LabsSelect>
                 <Button size="small" color="secondary" variant="outlined" onClick={() => void refreshDevices()}>
                   Refresh
                 </Button>

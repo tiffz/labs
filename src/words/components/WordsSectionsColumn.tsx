@@ -200,21 +200,45 @@ export default function WordsSectionsColumn({
         })}
       </div>
       <div className="words-section-add-row">
-        <button className="words-button words-button-add" type="button" onClick={() => onAddSection('verse')}>
-          <span className="material-symbols-outlined" aria-hidden="true">add</span>
-          verse
+        <button
+          className="words-button words-button-add"
+          type="button"
+          onClick={() => onAddSection('verse')}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            add
+          </span>
+          Verse
         </button>
-        <button className="words-button words-button-add" type="button" onClick={() => onAddSection('chorus')}>
-          <span className="material-symbols-outlined" aria-hidden="true">add</span>
-          chorus
+        <button
+          className="words-button words-button-add"
+          type="button"
+          onClick={() => onAddSection('chorus')}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            add
+          </span>
+          Chorus
         </button>
-        <button className="words-button words-button-add" type="button" onClick={() => onAddSection('bridge')}>
-          <span className="material-symbols-outlined" aria-hidden="true">add</span>
-          bridge
+        <button
+          className="words-button words-button-add"
+          type="button"
+          onClick={() => onAddSection('bridge')}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            add
+          </span>
+          Bridge
         </button>
-        <button className="words-button words-button-add" type="button" onClick={onImportLyrics}>
-          <span className="material-symbols-outlined" aria-hidden="true">content_paste</span>
-          import lyrics
+        <button
+          className="words-button words-button-add"
+          type="button"
+          onClick={onImportLyrics}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            content_paste
+          </span>
+          Import lyrics
         </button>
       </div>
     </article>

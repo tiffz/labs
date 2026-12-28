@@ -93,8 +93,10 @@ async function openDefaultSong(page: Page): Promise<void> {
   await expect(page.locator('.words-vex-score svg')).toHaveCount(2, { timeout: 15_000 });
 }
 
-const play = (page: Page) => page.getByRole('button', { name: 'play', exact: true });
-const stop = (page: Page) => page.getByRole('button', { name: 'stop', exact: true });
+const play = (page: Page) =>
+  page.getByRole('button', { name: 'Play', exact: true });
+const stop = (page: Page) =>
+  page.getByRole('button', { name: 'Stop', exact: true });
 
 test.describe('Words score redraws', () => {
   test('playing moves the highlight, redraws nothing, and leaves no mark', async ({ page }) => {

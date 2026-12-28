@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import LabsDisclosureChevron from '../LabsDisclosureChevron';
 import AnchoredPopover from '../AnchoredPopover';
 import type { Key } from '../../music/chordTypes';
 import { progressionToChordsInSongKey, songKeyToTonic } from '../../music/chordTheory';
@@ -183,8 +184,10 @@ const ChordProgressionInput: React.FC<ChordProgressionInputProps> = ({
             onClick={() => openMenu()}
             disabled={disabled}
           >
-            <span className="shared-chord-progression-trigger-text">{value || placeholder}</span>
-            <span className="material-symbols-outlined">expand_more</span>
+            <span className="shared-chord-progression-trigger-text">
+              {value || placeholder}
+            </span>
+            <LabsDisclosureChevron />
           </button>
         ) : (
           <input

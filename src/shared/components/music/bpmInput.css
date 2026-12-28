@@ -219,17 +219,9 @@
   opacity: 0.55;
 }
 
-.shared-bpm-arrow .material-symbols-outlined {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 10px;
-  height: 10px;
-  /* Button chrome is ~17-18px tall; the FOUC-clip guard
-     (e2e/visual/visualTestUtils.ts) requires button height >= 1.5x this
-     font-size, so 10px keeps a safe margin instead of 14px's near-miss. */
-  font-size: 10px;
-  line-height: 1;
+/* A stepper stacks two arrows in one row, so they are a size down from a menu's. */
+.shared-bpm-arrow {
+  --labs-disclosure-chevron-size: 0.5625rem;
 }
 
 .shared-bpm-rate-inline {
@@ -435,7 +427,8 @@
 }
 
 .shared-bpm-dropdown:has(.shared-bpm-slider-wrap) .shared-bpm-dropdown-list,
-.shared-bpm-inline-panel:has(.shared-bpm-slider-wrap) .shared-bpm-dropdown-list {
+.shared-bpm-inline-panel:has(.shared-bpm-slider-wrap)
+  .shared-bpm-dropdown-list {
   overflow: visible;
 }
 

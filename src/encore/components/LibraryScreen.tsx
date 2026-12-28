@@ -2,7 +2,6 @@
 import AddIcon from '@mui/icons-material/Add';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import EditIcon from '@mui/icons-material/Edit';
 import FilterListIcon from '@mui/icons-material/FilterList';
@@ -13,6 +12,7 @@ import QueueMusicIcon from '@mui/icons-material/QueueMusic';
 import GraphicEqIcon from '@mui/icons-material/GraphicEq';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
 import { LabsListLoadingState } from '../../shared/components/LabsListLoadingState';
 import Link from '@mui/material/Link';
 import List from '@mui/material/List';
@@ -1975,8 +1975,12 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
               size="small"
               variant="outlined"
               startIcon={<CloudUploadIcon />}
-              endIcon={<ExpandMoreIcon sx={{ fontSize: 18, opacity: 0.85 }} />}
-              aria-controls={importMenuAnchor ? 'encore-library-import-menu' : undefined}
+              endIcon={
+                <LabsDisclosureChevron open={Boolean(importMenuAnchor)} />
+              }
+              aria-controls={
+                importMenuAnchor ? 'encore-library-import-menu' : undefined
+              }
               aria-haspopup="true"
               aria-expanded={importMenuAnchor ? 'true' : undefined}
               onClick={(e) => setImportMenuAnchor(e.currentTarget)}

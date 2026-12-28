@@ -1,5 +1,4 @@
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LogoutIcon from '@mui/icons-material/Logout';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import Box from '@mui/material/Box';
@@ -12,6 +11,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme, type SxProps, type Theme } from '@mui/material/styles';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
 import { useEncore } from '../context/EncoreContext';
 import { SpotifyBrandIcon } from '../components/EncoreBrandIcon';
 import { encoreHairline, encoreShadowSurface } from '../theme/encoreUiTokens';
@@ -117,18 +117,7 @@ export function EncoreSpotifyConnectionChip(props: EncoreSpotifyConnectionChipPr
       }}
     >
       {status}
-      {configured ? (
-        <ExpandMoreIcon
-          sx={{
-            fontSize: 18,
-            color: 'text.secondary',
-            flexShrink: 0,
-            opacity: 0.85,
-            transform: open ? 'rotate(180deg)' : undefined,
-            transition: theme.transitions.create('transform', { duration: 150 }),
-          }}
-        />
-      ) : null}
+      {configured ? <LabsDisclosureChevron open={open} /> : null}
     </ButtonBase>
   ) : (
     <ButtonBase
@@ -185,18 +174,7 @@ export function EncoreSpotifyConnectionChip(props: EncoreSpotifyConnectionChipPr
           }}
         />
         <Box sx={{ minWidth: 0 }}>{status}</Box>
-        {configured ? (
-          <ExpandMoreIcon
-            sx={{
-              fontSize: 20,
-              color: 'text.secondary',
-              flexShrink: 0,
-              opacity: 0.85,
-              transform: open ? 'rotate(180deg)' : undefined,
-              transition: theme.transitions.create('transform', { duration: 150 }),
-            }}
-          />
-        ) : null}
+        {configured ? <LabsDisclosureChevron open={open} /> : null}
       </Stack>
     </ButtonBase>
   );

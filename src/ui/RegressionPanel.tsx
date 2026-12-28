@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import LabsDisclosureChevron from '../shared/components/LabsDisclosureChevron';
 
 type VisualSnapshot = {
   name: string;
@@ -554,14 +562,7 @@ export default function RegressionPanel({
                 ) : null}
               </span>
             </span>
-            <span
-              className={`material-symbols-outlined ui-regression-runner-chevron ${
-                runnerLogExpanded ? 'is-open' : ''
-              }`}
-              aria-hidden
-            >
-              expand_more
-            </span>
+            <LabsDisclosureChevron open={runnerLogExpanded} />
           </button>
           {runnerLogExpanded ? (
             <div className="ui-regression-runner-body">

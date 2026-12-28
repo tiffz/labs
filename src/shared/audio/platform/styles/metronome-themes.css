@@ -8,6 +8,7 @@
      metronome-control.css; keep the final glyph under half-height/1.5 so the
      FOUC-clip guard (e2e/visual/visualTestUtils.ts) sees clearance. */
   --metro-icon-size: 1rem;
+  --metro-split-min-height: 2.25rem;
   --metro-accent: #7c3aed;
   --metro-accent-dot: #7c3aed;
   --metro-split-border: rgba(0, 0, 0, 0.1);
@@ -52,8 +53,6 @@
   --metro-icon-size: calc(
     var(--drums-playback-control-height, 2.5rem) / 1.75 / 0.9
   );
-  --metro-menu-icon-size: 0.75rem;
-  --metro-menu-chevron-opacity: 0.9;
   --metro-state-off-color: var(--text-color, #1f2937);
   --metro-state-on-color: #fff;
   --metro-accent: var(--primary-purple, #7c3aed);
@@ -90,8 +89,6 @@
   --metro-split-radius: 999px;
   --metro-split-min-height: 34px;
   --metro-menu-padding: 0;
-  --metro-menu-icon-size: 0.625rem;
-  --metro-menu-chevron-opacity: 0.88;
   --metro-split-border: color-mix(
     in srgb,
     var(--pastel-6, #0d9488) 20%,
@@ -127,15 +124,12 @@
     #fff
   );
   --metro-menu-hover-bg: color-mix(in srgb, var(--pastel-8, #99f6e4) 62%, #fff);
-  --metro-primary-active-bg: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--pastel-3, #fde68a) 88%, #f59e0b),
-    color-mix(in srgb, var(--pastel-2, #fed7aa) 88%, #ea580c)
-  );
-  --metro-primary-active-color: #fff;
-  --metro-primary-active-border: color-mix(in srgb, #ea580c 82%, #c2410c);
-  --metro-split-active-hover-bg: rgba(255, 255, 255, 0.16);
-  --metro-split-divider-active: rgba(255, 255, 255, 0.32);
+  /* Tinted, not filled: Play sits beside it and is the bar's one filled button. */
+  --metro-primary-active-bg: color-mix(in srgb, #0a8a8f 16%, #fff);
+  --metro-primary-active-color: #0b4f54;
+  --metro-primary-active-border: #0a8a8f;
+  --metro-split-active-hover-bg: rgba(10, 138, 143, 0.1);
+  --metro-split-divider-active: rgba(10, 138, 143, 0.32);
   --metro-focus-ring: 0 0 0 2px
     color-mix(in srgb, var(--pastel-5, #67e8f9) 46%, #67e8f9);
   /* Panel interior — shell chrome from .labs-popover-surface via :root --labs-popover-*. */
@@ -150,7 +144,6 @@
   --metro-split-radius: var(--radius-lg, 10px);
   --metro-split-min-height: 36px;
   --metro-menu-padding: 0;
-  --metro-menu-icon-size: 0.625rem;
   --metro-split-border: var(--piano-border, #e2e8f0);
   --metro-split-border-hover: color-mix(
     in srgb,
@@ -188,7 +181,6 @@
   --metro-split-radius: var(--control-radius, 8px);
   --metro-split-min-height: var(--control-height, 38px);
   --metro-menu-padding: 0;
-  --metro-menu-icon-size: 0.625rem;
   --metro-split-border: var(--border-color, #e2e8f0);
   --metro-split-border-hover: color-mix(
     in srgb,
@@ -242,8 +234,6 @@
   --metro-primary-padding: 0 0.25rem 0 0.35rem;
   --metro-menu-padding: 0;
   --metro-icon-size: 1.125rem;
-  --metro-menu-icon-size: 0.625rem;
-  --metro-menu-chevron-opacity: 0.72;
   --metro-accent: #e848a0;
   --metro-primary-color: var(--stanza-ink, #312b26);
   --metro-menu-color: color-mix(
@@ -270,7 +260,6 @@
   --metro-split-radius: 999px;
   --metro-split-min-height: 36px;
   --metro-menu-padding: 0;
-  --metro-menu-icon-size: 0.625rem;
   --metro-split-border: var(--midi-border, rgba(255, 68, 153, 0.12));
   --metro-split-border-hover: color-mix(
     in srgb,

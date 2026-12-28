@@ -300,6 +300,14 @@ When using `valueLabelDisplay="auto"` or `"on"`:
 
 Single-choice trigger-plus-list controls (`PlaybackSoundSelect`, `ChordStyleInput`) are exempt — their closed trigger already **is** the compact value display, so there is no second popover. Guard: `BpmInput.test.tsx` asserts inline mode mounts no second panel on focus.
 
+### Dropdown arrows and native selects
+
+- **`LabsDisclosureChevron`** is the only arrow for "this opens a menu or a panel". Do not draw one from MUI, Material Symbols or a character: each set pads the shape differently, and MUI's own size rule beats yours. Set the size with `--labs-disclosure-chevron-size` (default `0.75rem`), the colour with `color`, and pass `open` to point it up.
+- **`LabsSelect`** is a native `<select>` with that arrow. It takes the same props. `className` styles the field; `wrapperClassName` sets colour (so the arrow gets it too), width, margin and `--labs-select-arrow-inset` (default `0.625rem`).
+- Leave `0.375rem` between a label and its arrow.
+
+The phone floor checks both on every app: [`docs/RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md) § Polish.
+
 ### Playback field selects (`playbackFieldSelect.css`)
 
 Closed playback pickers (sound, chord style trigger, similar single-choice fields) share one trigger + menu shell so apps stay visually aligned.

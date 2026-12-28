@@ -933,6 +933,19 @@ body {
   flex-wrap: wrap;
 }
 
+.ui-demo-select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 34%, #dcd3f4);
+  border-radius: 10px;
+  background: #fff;
+  color: #45287e;
+}
+
+.ui-demo-select-wrap {
+  width: 10rem;
+}
+
 .ui-demo-button {
   border: 1px solid color-mix(in srgb, var(--ui-primary) 34%, #dcd3f4);
   background: linear-gradient(135deg, #f3ebff 0%, #faf7ff 100%);
@@ -1257,17 +1270,6 @@ body {
   font-size: 0.76rem;
   font-weight: 600;
   color: var(--ui-muted);
-}
-
-.ui-regression-runner-chevron {
-  flex-shrink: 0;
-  font-size: 22px;
-  color: #5c5478;
-  transition: transform 0.18s ease;
-}
-
-.ui-regression-runner-chevron.is-open {
-  transform: rotate(180deg);
 }
 
 .ui-regression-runner-body {

@@ -22,6 +22,7 @@ export function LoopTransport() {
         disabled={disabled}
         onClick={toggleLoopPlayback}
         aria-pressed={state.loopPlaying}
+        sx={{ minHeight: 'var(--control-height, 38px)' }}
       >
         {state.loopPlaying ? 'Stop loop' : 'Play loop'}
       </Button>
