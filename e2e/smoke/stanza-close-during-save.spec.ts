@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '../labsTest';
 import { clickStanzaLibraryCard } from '../helpers/stanzaLibrary';
 import {
+  STANZA_E2E_DUAL_SOURCE_SONG_TITLE,
   STANZA_E2E_SECTION_BEATS_SONG_TITLE,
   STANZA_E2E_SOAK_SONG_TITLE,
   STANZA_E2E_STEM_SONG_TITLE,
@@ -57,6 +58,8 @@ async function freezeSaveDelay(page: Page): Promise<void> {
 }
 
 type SavedSong = {
+  title: string;
+  localAudioBlob?: Blob;
   localTransposeSemitones?: number;
   drumPatternBySegmentId?: Record<string, string>;
   metronomeSongCalibration?: { anchorMediaTime: number };
@@ -106,6 +109,7 @@ const SEEDS = {
   stems: ['seedSongWithStems', STANZA_E2E_STEM_SONG_TITLE],
   soak: ['seedSongWithSoakPlayback', STANZA_E2E_SOAK_SONG_TITLE],
   drums: ['seedSongWithDrumsPlayback', 'E2E Drums Song'],
+  dual: ['seedSongWithDualSources', STANZA_E2E_DUAL_SOURCE_SONG_TITLE],
   sections: ['seedSongWithSectionBeats', STANZA_E2E_SECTION_BEATS_SONG_TITLE],
 } as const;
 
@@ -130,6 +134,8 @@ async function typeDrumPattern(page: Page, pattern: string): Promise<void> {
 
 const closeSong = (page: Page) =>
   page.getByRole('button', { name: /^Back to li/ }).click();
+
+const REMOVE_UPLOAD = /Remove upload/i;
 
 const undoKey = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
 
@@ -346,4 +352,72 @@ test.describe('Stanza edits while another save lands', () => {
       false,
     ]);
   });
+
+  test('undo never reaches a removed upload in a song closed mid-save', async ({
+    page,
+  }) => {
+    await openSong(page, 'dual');
+    await page.evaluate(() => window.__stanzaE2e!.seedSongWithSoakPlayback());
+    const uploads = () =>
+      readSongs(page, (rows) =>
+        rows.filter((s) => s.localAudioBlob).map((s) => s.title)
+      );
+    await page.getByRole('button', { name: REMOVE_UPLOAD }).click();
+    await holdSaves(page);
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await closeSong(page);
+    await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
+    const lane = page.getByRole('slider', { name: 'Beat 1 position' });
+    await expect(lane).toHaveAttribute('aria-valuenow', '0');
+    await releaseSaves(page);
+    await expect.poll(uploads).toEqual([STANZA_E2E_SOAK_SONG_TITLE]);
+
+    await page.keyboard.press(undoKey);
+    // Writes land in order, so once this one is stored, a wrong undo would be too.
+    await lane.press('ArrowRight');
+    await expect.poll(() => savedBeatOnes(page)).toContain(0.01);
+    expect(await uploads()).toEqual([STANZA_E2E_SOAK_SONG_TITLE]);
+  });
+});
+
+test('Stanza says so when a synced change replaces an edit that never saved', async ({
+  page,
+}) => {
+  await openSong(page, 'soak');
+  const lane = page.getByRole('slider', { name: 'Beat 1 position' });
+  await expect(lane).toHaveAttribute('aria-valuenow', '0');
+  await lane.focus();
+  await holdSaves(page);
+  await page.keyboard.press('Shift+ArrowRight');
+  // Leave Stanza, then store another device's Beat 1 as a sync would.
+  await page.goto('/ui/');
+  await page.evaluate(async () => {
+    const req = indexedDB.open('stanza-practice');
+    const db: IDBDatabase = await new Promise((r) => {
+      req.onsuccess = () => r(req.result);
+    });
+    const tx = db.transaction('songs', 'readwrite');
+    const store = tx.objectStore('songs');
+    const all = store.getAll();
+    all.onsuccess = () => {
+      for (const row of all.result) {
+        row.metronomeSongCalibration.anchorMediaTime = 0.25;
+        row.updatedAt = Date.now() + 1000;
+        store.put(row);
+      }
+    };
+    await new Promise((r) => (tx.oncomplete = r));
+    db.close();
+  });
+  await page.goto('/stanza/');
+  const notice = page.getByRole('status').filter({
+    hasText: `A newer version of ${STANZA_E2E_SOAK_SONG_TITLE} replaced your unsaved tempo or Beat 1 change`,
+  });
+  await expect(notice).toBeVisible();
+  expect(await savedBeatOnes(page)).toEqual([0.25]);
+
+  await page.reload();
+  await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
+  await expect(lane).toHaveAttribute('aria-valuenow', '250');
+  await expect(notice).toHaveCount(0);
 });
