@@ -12,7 +12,7 @@ The audio scheduling core. Runs entirely outside React using the Web Audio API *
 
 **Three independent sound sources**, each with a master gain node:
 
-- **Voice** — pre-recorded human speech samples (counting or takadimi)
+- **Voice** — computer-spoken samples (counting or takadimi)
 - **Click** — shared `click.mp3` sample, rate-shifted for subdivisions
 - **Drum** — `dum.wav`/`tak.wav`/`ka.wav` mapped to subdivision hierarchy (dum=beat, tak=off-beat, ka=sub-beat)
 
@@ -95,75 +95,13 @@ SVG icons for each subdivision level. Beamed groups (÷2, ÷3, ÷4) use SVG rect
 
 ### Offline Generation
 
-Voice samples are generated offline using `scripts/generate-pulse-voice-pack.mjs`:
+The count is spoken by Joe, an open text-to-speech voice. [`tools/count-voice/`](../../tools/count-voice/README.md) makes the clips and says how to use a recording instead.
 
-1. **TTS rendering**: Each syllable is embedded in a comma-separated carrier phrase (e.g., `"one, two, three"`) and rendered via macOS `say` (neural TTS, default voice: Samantha) to WAV at 48kHz.
-2. **Phrase splitting**: `ffmpeg` silence detection splits the carrier phrase into individual words at the comma pauses, producing one WAV per syllable.
-3. **Post-processing** (per sample):
-   - High-pass filter at 200Hz to remove low rumble
-   - Silence trimming (leading and trailing)
-   - Duration cap at 150ms for subdivision syllables
-   - Loudness normalization (`loudnorm` at -14 LUFS, peak -3 dBFS)
-   - 20ms fade-out to prevent clicks
-
-The phrase-context approach ensures consistent prosody and timbre across samples — isolated word synthesis often produces unnatural inflections.
-
-### How to Regenerate Voice Samples
-
-**Prerequisites** (macOS only):
-
-- macOS with the `say` command (ships with the OS)
-- `ffmpeg` — install via `brew install ffmpeg`
-- The **Samantha** voice must be installed (or specify a different voice with `--voice`)
-  - To install voices: **System Settings → Accessibility → Spoken Content → System Voice → Manage Voices**
-
-**Steps:**
-
-```sh
-# 1. Preview what the script will do (no files written)
-node scripts/generate-pulse-voice-pack.mjs --dry-run
-
-# 2. Generate all samples with the default voice (Samantha)
-node scripts/generate-pulse-voice-pack.mjs
-
-# 3. Or use a different voice
-node scripts/generate-pulse-voice-pack.mjs --voice "Ava"
-```
-
-The script writes all WAV files and a `manifest.json` to `public/count/voice/`. The manifest is read at runtime by `VoicePackLoader` to discover and load available samples.
-
-**What the script generates:**
-
-- 12 beat-number samples (`beat-1.wav` through `beat-12.wav`) — the spoken numbers "One" through "Twelve"
-- 3 counting syllables (`ee.wav`, `and.wav`, `uh.wav`) — for the "1 e + a" subdivision system
-- 1 counting extension (`la.wav`) — for swing/extended counting
-- 3 triplet syllables (`ta.wav`, `ki.wav`, `da.wav`) — for the Takadimi triplet system
-- 3 Takadimi syllables (`di.wav`, `mi.wav`, `ka.wav`) — for the Takadimi sixteenth-note system
-
-**Tuning parameters** (constants at the top of the script):
-
-| Parameter                 | Default  | Purpose                                                   |
-| ------------------------- | -------- | --------------------------------------------------------- |
-| `SPEECH_RATE`             | 250 WPM  | TTS speaking speed — higher = shorter, snappier syllables |
-| `HIGH_PASS_FREQ`          | 200 Hz   | Removes low-frequency rumble from TTS output              |
-| `LOUDNORM_I`              | -14 LUFS | Target integrated loudness                                |
-| `SUBDIV_MAX_DURATION_SEC` | 0.15 s   | Max duration for subdivision samples (trimmed if longer)  |
-| `SILENCE_THRESHOLD_DB`    | -40 dB   | Threshold for silence trimming                            |
-
-After regeneration, refresh the app — voice samples are loaded on demand and not bundled into the JS build.
-
-### Asset Structure
-
-Generated samples live in `public/count/voice/`:
-
-- `manifest.json` — indexes all WAVs by `id`, `text`, `category`, `duration`
-- `*.wav` — individual audio files (48kHz, mono)
-
-Categories: `number` (1–12), `syllable` (e, &, a, ta, la, uh, up), `takadimi` (ta, ka, di, mi, ga, ma).
+`public/count/voice/joe/` holds one audio file, `voice.wav`, and `manifest.json`, which says where each clip starts. Every sound has three versions: `full`, `short` (up to 150 ms) and `fast` (up to 95 ms).
 
 ### Runtime Loading
 
-`VoicePackLoader` (`engine/voicePackLoader.ts`) fetches `manifest.json` and all referenced WAVs into a `Map<id, AudioBuffer>`. Failed samples are silently skipped — the engine omits any sample it cannot find.
+`VoicePackLoader` (`src/shared/audio/metronome/voicePackLoader.ts`) fetches both files and cuts the clips. `getSample(id, maxSec)` returns the longest version that fits.
 
 ### Syllable Mapping
 
@@ -176,7 +114,7 @@ Two mapping systems in `engine/syllableMap.ts`:
 
 ### Playback Constraints
 
-- **Rate scaling**: For fast tempos where the slot duration is shorter than the sample's natural length, `playbackRate` is increased up to 1.3x to prevent overlap.
+- **Fitting the slot**: `startVoiceClip` plays the longest version that fits, at normal speed. If none fits, it fades the shortest one out. It never raises `playbackRate`, because that raises the pitch.
 - **Voice suppression**: Slots shorter than 100ms suppress voice entirely — the click and drum carry timing at those speeds.
 
 ## Audio Scheduling Architecture
@@ -225,7 +163,7 @@ The hash uses `.`-separated key-value pairs with `-` for sub-values. Channel mut
 
 ## Caveats and Known Limitations
 
-1. **Voice at fast tempos**: Below 100ms per slot, voice samples are suppressed — the click/drum handles timing at those speeds. Between 100ms and the sample's natural duration, playback rate is increased up to 1.3x.
+1. **Voice at fast tempos**: Below 100ms per slot, voice samples are suppressed — the click/drum handles timing at those speeds. Just above that, the 95 ms versions are clipped speech and hard to make out.
 
 2. **Beat grouping for /4**: Disabled by design. /4 time signatures always use 1+1+1+... grouping. Only /8 meters support custom beat groupings (e.g., 3+3+2 for 8/8).
 

@@ -57,6 +57,5 @@ For **multi-bug / upgrade / spot-check** sessions, optimize for wall-clock and t
 14. **A user-visible bug needs a test at the layer the user sees.** Unit tests were green while
     production stayed broken, because the bug lived in the renderer and the tests covered the
     parser. Reproduce in the browser at the reported URL before claiming a visual bug is fixed.
-15. **Codify on second occurrence** of the same root-cause class in-session (test/doc/rule) — see [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md) § Session throughput.
 
 Root cause classes: `warm-state-optimisation` · `local-ci-gate-drift` (a blocking CI job with no presubmit counterpart — guarded by `src/shared/ciPresubmitParity.test.ts`) · `gate-discovered-by-failing` · `session-thrash` when the same bug class is rediscovered without a spike.

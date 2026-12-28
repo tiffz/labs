@@ -56,7 +56,7 @@ The counting syllable mapping and beat display for swing16 were confusing in tes
 - Counting: Uses numeric fallback (1, 2, 3, 4, 5)
 - Takadimi: `TAKADIMI_TABLES[5] = ['ta', 'ka', 'di', 'mi', 'ti']` (already in code)
 
-**Voice sample**: `ti.wav` already exists in `public/count/voice/` and is registered in `manifest.json`.
+**Voice sample**: `ti` is already in the voice pack (`public/count/voice/joe/manifest.json`).
 
 **Volume channels**: All non-beat positions map to `sixteenth` (no natural off-beat hierarchy in quintuplets).
 

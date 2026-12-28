@@ -175,3 +175,19 @@ in a comment what a real behavioural check would need.
 
 Root cause classes: `guardrail-cannot-fail`, `fixture-shares-the-bug`, `guardrail-coverage-gap`,
 `guardrail-proxy-assertion`, `guardrail-wrong-referent`.
+
+## Defends a mistake: the share links that needed no server
+
+In June 2026 shared Encore links went through our sign-in server, because direct Drive reads failed with
+"misleading 404s due to CORS".
+
+- **The evidence disagreed.** A page can only read a 404 if CORS let it through, and the code already told
+  the two apart. No control was run. A link to a snapshot file that had been replaced also gives a 404,
+  and a fix for that had landed hours before. Which one it was is still unknown.
+- **The rule was visible.** ADR 0014 and the server's README both said "never Drive". The change reworded
+  the README, and no test held the line.
+- **The guards made it stick.** Within two hours a retrospective added an invariant, a root cause class,
+  unit tests and a browser smoke, each failing for anyone who read Drive directly. They were falsifiable.
+  What they asserted was wrong.
+
+One request from the live site for a file known to exist would have settled it, and did on 2026-12-27.

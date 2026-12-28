@@ -132,7 +132,7 @@ export async function resolveGestureSessionImageSrc(
   throw new Error('Could not load reference image.');
 }
 
-/** @deprecated Prefer {@link resolveGestureSessionImageSrc} — Drive thumbnails reject CORS fetch. */
+/** @deprecated Prefer {@link resolveGestureSessionImageSrc} — `drive.google.com/thumbnail` rejects CORS fetch. */
 export async function prefetchGestureImageUrl(url: string, key: string): Promise<string> {
   const existing = entries.get(key);
   if (existing) {

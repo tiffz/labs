@@ -12,17 +12,7 @@
 
 ## Art direction
 
-The owner drew the originals and rejected five restyles of them. Fix drawings; do not restyle them. To explore a change, vary one thing at a time and keep the original in the comparison.
-
-1. **The cat is the star.** It is the biggest, darkest and silliest thing in the room. Furniture is plain.
-2. **Few, big, mostly straight-edged shapes.** Corners are softened, not inflated. No arches, outlines, props or patterns.
-3. **Warm and pale, with a few crisp accents.** Dusty pink, peach and honey, plus the dark window frame, the brown door and the hot pink rug. Muting the accents made the room look fuzzy.
-4. **Plenty of bare wall.**
-5. **One faint top-to-bottom gradient per shape** (`art/Fade.tsx`). Strong ones look striped, and flat fills look like cut-out blocks. No glows, except a faint one at a lamp.
-6. **The background sets the mood.** The wall fades from pink to cream like a sunrise, and the floor is a soft, sandy peach, never orange. No sunbeams or patches of light.
-7. **Every object must make sense.** Books touch shelves, furniture stands on the floor, lampshades widen downward, a window shows a real view. The cat is not in the paintings.
-
-Show the owner before and after pictures of any change to the art.
+Read [`DESIGN.md` § Art direction](../DESIGN.md#art-direction) before you change a drawing, a colour or a shadow.
 
 ## Layout rules
 

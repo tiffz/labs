@@ -76,6 +76,9 @@ const HARDWARE_GL_ARGS = [
   '--ignore-gpu-blocklist',
 ];
 
+/** `npm run pictures` serves the commit a branch started from out of this folder. */
+const PICTURES_SERVE = process.env.LABS_PICTURES_SERVE;
+
 export default defineConfig({
   reporter: [
     ['list'],
@@ -190,7 +193,8 @@ export default defineConfig({
   webServer: {
     command: process.env.LABS_E2E_PREVIEW
       ? `vite preview --host 127.0.0.1 --strictPort --port=${DEV_SERVER_PORT}`
-      : `vite --open=false --strictPort --port=${DEV_SERVER_PORT}`,
+      : `vite --open=false --strictPort --port=${DEV_SERVER_PORT}${PICTURES_SERVE ? ' --config pictures.vite.config.ts' : ''}`,
+    cwd: PICTURES_SERVE,
     url: DEV_SERVER_URL,
     // A production-build run must start its own `vite preview`. Reusing a dev server already on
     // the port would test the dev bundle and pass. With reuse off, a busy port fails loudly.

@@ -13,6 +13,11 @@ import { decodeBase64UrlUtf8, encodeBase64UrlUtf8 } from './utils/urlStateCodec'
 import { DEFAULT_SECTIONS } from './utils/wordsAppDefaults';
 
 vi.mock('./components/LyricScore', () => ({ default: () => null }));
+// The default sound downloads ~2 MB of piano samples, and jsdom has no Web Audio to decode them.
+const preloadedSounds = vi.hoisted(() => [] as string[]);
+vi.mock('../shared/hooks/useSampledPianoPreload', () => ({
+  useSampledPianoPreload: (sound: string) => void preloadedSounds.push(sound),
+}));
 
 const DEFAULT_LYRICS = DEFAULT_SECTIONS.map((section) => section.lyrics);
 const FIRST_44_TEMPLATE = DEFAULT_SECTIONS[0].templateNotation;
@@ -270,5 +275,14 @@ describe('a link in an older format', () => {
   ])('that holds %s settings makes the same rhythm', (_format, settings, rhythm) => {
     open(`?gs=${encodeBase64UrlUtf8(JSON.stringify(settings))}`);
     expect(decoded('pat64')?.split('|').slice(0, 2).join('|')).toBe(rhythm);
+  });
+});
+
+describe('a link that names the synth', () => {
+  it('never starts the sampled piano download', () => {
+    preloadedSounds.length = 0;
+    open('?csnd=piano');
+    expect(preloadedSounds.length).toBeGreaterThan(0);
+    expect(preloadedSounds).not.toContain('piano-sampled');
   });
 });

@@ -75,6 +75,8 @@ jobs:
         NODE_ENV: production
         VITE_APP_ENV: production
         VITE_LABS_E2E_HOOKS: '1'
+        # Guest links read Drive with this key. The smokes fake Drive's reply, so any value works.
+        VITE_GOOGLE_API_KEY: e2e-placeholder
       run: npx vite build
 
     # Proves the deploy check's hook markers still match the code: a renamed hook would otherwise

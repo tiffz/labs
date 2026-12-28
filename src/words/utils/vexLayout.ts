@@ -10,6 +10,10 @@ const SCORE_RIGHT_PAD = 24;
  */
 const SCORE_WRAP_SAFETY_PX = 24;
 export const SCORE_LINE_GAP = 150;
+/** Left plus right padding of `.words-vex-score`, which `clientWidth` includes. */
+const SCORE_BOX_PADDING_X = 16;
+/** Room after the last barline when one measure fills the line. */
+const SCORE_FIT_RIGHT_PAD = 8;
 
 export type LyricScoreLayout = {
   measureWidths: number[];
@@ -29,9 +33,7 @@ export function computeMaxLineWidth(
   rightPad: number,
   wrapSafetyPx: number
 ): number {
-  const clampedZoom = Math.max(0.75, Math.min(1.75, zoomLevel));
-  const effectiveContainerWidth = Math.max(320, containerPixelWidth || 960);
-  const availableWidth = Math.max(320, effectiveContainerWidth / clampedZoom);
+  const availableWidth = (containerPixelWidth || 960) / zoomLevel;
   return Math.max(180, availableWidth - leftPad - rightPad - wrapSafetyPx);
 }
 
@@ -77,14 +79,6 @@ export function layoutLyricScore({
   lineGap?: number;
   sectionStartMeasures?: ReadonlySet<number>;
 }): LyricScoreLayout {
-  const zoom = Math.max(0.75, Math.min(1.75, zoomLevel));
-  const maxLineWidth = computeMaxLineWidth(
-    containerPixelWidth,
-    zoom,
-    SCORE_LEFT_PAD,
-    SCORE_RIGHT_PAD,
-    SCORE_WRAP_SAFETY_PX
-  );
   const measureWidths = rhythm.measures.map((measure, measureIndex) => {
     const soundingNotes = measure.notes.filter((note) => note.sound !== 'rest').length;
     const activeSixteenths = measure.notes
@@ -112,12 +106,26 @@ export function layoutLyricScore({
         : withTimeSigOffset;
     return Math.max(148, Math.min(336, withSectionGap));
   });
+  // One measure can be wider than a phone. Shrink the score until its widest measure fits, so 100%
+  // never cuts notes off; zooming in from there scrolls sideways.
+  const widestMeasure = Math.max(0, ...measureWidths);
+  const narrowestDrawing = SCORE_LEFT_PAD + widestMeasure + SCORE_FIT_RIGHT_PAD;
+  const roomForDrawing = (containerPixelWidth || 960) - SCORE_BOX_PADDING_X;
+  const fit = Math.min(1, roomForDrawing / narrowestDrawing);
+  const zoom = Math.max(0.75, Math.min(1.75, zoomLevel)) * fit;
+  const maxLineWidth = computeMaxLineWidth(
+    containerPixelWidth,
+    zoom,
+    SCORE_LEFT_PAD,
+    SCORE_RIGHT_PAD,
+    SCORE_WRAP_SAFETY_PX
+  );
   const lines = wrapMeasureIndexes(measureWidths, maxLineWidth);
   const totalHeight = Math.max(180, SCORE_TOP_PAD + lines.length * lineGap + 28);
   return {
     measureWidths,
     lines,
-    totalWidth: Math.max(320, SCORE_LEFT_PAD + maxLineWidth + SCORE_RIGHT_PAD),
+    totalWidth: Math.max(narrowestDrawing, SCORE_LEFT_PAD + maxLineWidth + SCORE_RIGHT_PAD),
     totalHeight,
     zoom,
     pixelHeight: Math.round(totalHeight * zoom),

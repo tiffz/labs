@@ -101,7 +101,9 @@ test.describe('Stanza beat lane', () => {
     await page.getByRole('button', { name: 'Beat 1 here' }).click();
     await expect(lane).toHaveAttribute('aria-valuenow', '1250');
 
-    // Saved, not just previewed.
+    // Saved, not just previewed. The write lands about 30-50 ms after the lane moves, so wait for
+    // the stored value: this checks the save itself. Leaving before it lands: `stanza-close-during-save.spec.ts`.
+    await expectSavedBeatOne(page, 1.25);
     await page.reload();
     await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
     await expect(page.getByRole('slider', { name: 'Beat 1 position' })).toHaveAttribute(

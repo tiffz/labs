@@ -10,7 +10,8 @@ Nested **`AGENTS.md`** for the Cloudflare Worker at `workers/labs-session-bff/`.
 
 ## Pitfalls
 
-- **Never return `GOOGLE_API_KEY` or the OAuth client secret to browsers** — guest snapshot routes call Drive server-side with the key; the client secret lives only in Worker secrets.
+- **Never return the OAuth client secret to browsers.** It lives only in Worker secrets.
+- **Sign-in only.** The Worker never calls Drive (ADR 0014); `src/scope.test.ts` enforces it.
 - **Cross-site cookie**: the session cookie is set by the Worker's own origin, which is cross-site to `labs.tiffzhang.com` until the custom-domain migration lands (see README § First-party host). Third-party-cookie-blocking browsers drop it — this is a known, tracked limitation, not a bug to "fix" locally.
 - **Callback embeds the token** in the redirect HTML specifically to avoid a redundant post-consent `/access-token` fetch that was hitting IP rate limits — do not reintroduce that extra round trip.
 

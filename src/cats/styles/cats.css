@@ -4439,13 +4439,13 @@ body {
   height: 50px;
   border: none;
   border-radius: 50%;
-  background: rgba(103, 80, 164, 0.9);
-  color: white;
+  background: #fffaf2;
+  color: #7a4426;
   font-size: 20px;
   font-weight: bold;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 6px rgba(122, 68, 38, 0.22);
   z-index: 1500;
 }
 
@@ -4458,12 +4458,14 @@ body {
 }
 
 .pan-button:hover:not(:disabled) {
-  background: rgba(103, 80, 164, 1);
+  background: #ffffff;
   transform: translateY(-50%) scale(1.1);
 }
 
 .pan-button:disabled {
-  background: rgba(0, 0, 0, 0.3);
+  background: rgba(255, 250, 242, 0.55);
+  color: rgba(122, 68, 38, 0.4);
+  box-shadow: none;
   cursor: not-allowed;
   transform: translateY(-50%);
 }
@@ -4485,12 +4487,12 @@ body {
   height: 50px;
   border: none;
   border-radius: 50%;
-  background: rgba(103, 80, 164, 0.9);
-  color: white;
+  background: #fffaf2;
+  color: #7a4426;
   font-size: 20px;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 6px rgba(122, 68, 38, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4505,7 +4507,7 @@ body {
 }
 
 .control-button:hover {
-  background: rgba(103, 80, 164, 1);
+  background: #ffffff;
   transform: scale(1.1);
 }
 
@@ -4544,6 +4546,19 @@ body {
     40vh
   ); /* Use exact floor height from coordinate system */
   background: linear-gradient(180deg, #ffd9d3 0%, #ffe6d2 60%, #ffefcf 100%);
+}
+
+/* Skirting board: gives the wall a clean edge where it meets the floor */
+.back-wall::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--floor-height, 40vh) * 0.03);
+  box-sizing: border-box;
+  background: #fff8ea;
+  border-bottom: 2px solid #dfbd9c;
 }
 
 /* Floor */

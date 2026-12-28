@@ -17,6 +17,7 @@ import {
   type Instrument,
   type WaveformType,
 } from '../../shared/playback/instruments';
+import { isSalamanderPianoReady } from '../../shared/playback/instruments/salamanderPianoSamplePool';
 import { parseRhythm } from '../../shared/rhythm/rhythmParser';
 import type { TimeSignature } from '../../shared/rhythm/types';
 
@@ -68,7 +69,6 @@ export function useWordsChordPlayback(params: {
 
   useEffect(
     () => () => {
-      refs.chordSampledPianoRef.current?.setLoadingProgressCallback(null);
       refs.chordInstrumentRef.current?.stopAll(20);
       refs.chordInstrumentRef.current?.disconnect();
       refs.chordInstrumentRef.current = null;
@@ -121,75 +121,36 @@ export function useWordsChordPlayback(params: {
       const ctx = refs.chordAudioContextRef.current;
       if (ctx.state === 'suspended') await ctx.resume();
 
-      if (
-        refs.chordInstrumentRef.current &&
-        refs.chordInstrumentTypeRef.current === chordSoundType &&
-        (chordSoundType !== 'piano-sampled' ||
-          refs.chordSampledPianoRef.current?.isReady())
-      ) {
-        return { ctx, instrument: refs.chordInstrumentRef.current };
-      }
-
-      refs.chordInstrumentRef.current?.stopAll(20);
-      if (
-        refs.chordInstrumentRef.current &&
-        refs.chordInstrumentRef.current !== refs.chordSampledPianoRef.current
-      ) {
-        refs.chordInstrumentRef.current.disconnect();
-      }
-
+      // The synth covers for the sampled piano until its samples arrive, or for good if they never do.
+      let soundType = chordSoundType;
       if (chordSoundType === 'piano-sampled') {
-        if (!refs.chordSampledPianoRef.current) {
-          refs.chordSampledPianoRef.current = new SampledPiano(ctx);
-        }
-        try {
-          refs.chordSampledPianoRef.current.disconnect();
-        } catch {
-          // Ignore disconnect errors when no active connections exist.
-        }
-        refs.chordSampledPianoRef.current.connect(ctx.destination);
-        refs.chordSampledPianoRef.current.setLoadingProgressCallback(
-          (loaded, total) => {
-            setSampledPianoLoad({
-              loading: loaded < total,
-              loaded,
-              total,
-              ready: false,
-            });
-          }
-        );
-        if (!refs.chordSampledPianoRef.current.isReady()) {
-          setSampledPianoLoad((previous) => ({ ...previous, loading: true }));
-          await refs.chordSampledPianoRef.current.loadSamples();
-        }
-        setSampledPianoLoad((previous) => ({
-          ...previous,
-          loading: false,
-          ready: refs.chordSampledPianoRef.current?.isReady() ?? false,
-          loaded:
-            previous.total > 0
-              ? previous.total
-              : refs.chordSampledPianoRef.current?.isReady()
-                ? 1
-                : 0,
-          total: previous.total > 0 ? previous.total : 1,
-        }));
-        refs.chordInstrumentRef.current = refs.chordSampledPianoRef.current;
-        refs.chordInstrumentTypeRef.current = chordSoundType;
-        return { ctx, instrument: refs.chordSampledPianoRef.current };
+        const piano = (refs.chordSampledPianoRef.current ??= new SampledPiano(ctx));
+        const loading = piano.loadSamples();
+        if (isSalamanderPianoReady()) await loading;
+        if (!piano.isReady()) soundType = 'piano';
       }
+
+      const current = refs.chordInstrumentRef.current;
+      if (current && refs.chordInstrumentTypeRef.current === soundType) {
+        return { ctx, instrument: current };
+      }
+      current?.stopAll(20);
+      current?.disconnect();
+
       const loadState = sampledPianoLoadRef.current;
-      if (loadState.loading || loadState.ready || loadState.total > 0) {
+      if (chordSoundType !== 'piano-sampled' && (loadState.loading || loadState.ready || loadState.total > 0)) {
         setSampledPianoLoad(IDLE_SAMPLED_PIANO_LOAD_STATE);
       }
 
       const instrument =
-        chordSoundType === 'piano'
-          ? new PianoSynthesizer(ctx)
-          : new SimpleSynthesizer(ctx, chordSoundType as WaveformType);
+        soundType === 'piano-sampled' && refs.chordSampledPianoRef.current
+          ? refs.chordSampledPianoRef.current
+          : soundType === 'piano'
+            ? new PianoSynthesizer(ctx)
+            : new SimpleSynthesizer(ctx, soundType as WaveformType);
       instrument.connect(ctx.destination);
       refs.chordInstrumentRef.current = instrument;
-      refs.chordInstrumentTypeRef.current = chordSoundType;
+      refs.chordInstrumentTypeRef.current = soundType;
       return { ctx, instrument };
     };
 

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, type Page, type TestInfo } from '../labsTest';
 import { VISUAL_ROUTE_SPECS, VISUAL_VIEWPORTS } from '../routeRegistry';
+import { pagesToVisit, PICTURES_ONLY, savePicture } from './pagePictures';
 import {
   configureDeterministicBrowserState,
   waitForVisualReady,
@@ -10,7 +11,7 @@ import {
   type VisualRouteSpec,
 } from './visualTestUtils';
 
-const ROUTE_SPECS: VisualRouteSpec[] = VISUAL_ROUTE_SPECS;
+const ROUTE_SPECS: VisualRouteSpec[] = pagesToVisit(VISUAL_ROUTE_SPECS);
 
 /**
  * Per-route preparation that runs after `page.goto` and before readiness waits.
@@ -18,6 +19,11 @@ const ROUTE_SPECS: VisualRouteSpec[] = VISUAL_ROUTE_SPECS;
  * not for data seeding — seed via URL params (`?e2eSeed=1`) in the route registry.
  */
 const VISUAL_PREPARE: Record<string, (page: Page) => Promise<void>> = {
+  // The scene is thin lines on white: a blank one is under the 1% limit, so it would pass.
+  forms: async (page) => {
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Loading 3D scene')).toHaveCount(0, { timeout: 30_000 });
+  },
   'encore-library': async (page) => {
     await page.waitForSelector('#root', { state: 'attached' });
     const continueLocal = page.getByRole('button', { name: 'Continue without Google' });
@@ -106,16 +112,26 @@ test.describe('Visual regression baselines for app routes', () => {
         if (spec.id === 'cats') {
           await warmUpCatsTabbedPanelMaterialFonts(page);
         }
+        const mask = spec.maskSelectors?.map((selector) => page.locator(selector));
+        if (PICTURES_ONLY) {
+          await savePicture(page, snapshotName, mask, testInfo.repeatEachIndex);
+          return;
+        }
         assertBaselineWritesAreLinuxOnly(testInfo, snapshotName);
         // Single capture: toHaveScreenshot is the only full-page shot (avoids mismatch vs a prior screenshot()).
         await attachBaselineIfPresent(testInfo, snapshotName);
-        await expect(page).toHaveScreenshot(snapshotName, {
-          fullPage: true,
-          mask: spec.maskSelectors?.map((selector) => page.locator(selector)),
-          // Screenshot stabilization (two consecutive matching captures) can need
-          // more than the default 5s on heavy shells (WebGL, large full pages).
-          timeout: 20_000,
-        });
+        try {
+          await expect(page).toHaveScreenshot(snapshotName, {
+            fullPage: true,
+            mask,
+            // Screenshot stabilization (two consecutive matching captures) can need
+            // more than the default 5s on heavy shells (WebGL, large full pages).
+            timeout: 20_000,
+          });
+        } finally {
+          // After, not before: the check above must meet the page untouched.
+          await savePicture(page, snapshotName, mask);
+        }
       });
     }
   }

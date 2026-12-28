@@ -9,6 +9,7 @@ import {
 import { encodeBase64UrlUtf8 } from '../utils/urlStateCodec';
 import {
   APP_DEFAULT_GENERATION_SETTINGS,
+  DEFAULT_CHORD_SOUND_TYPE,
   DEFAULT_SECTIONS,
   DEFAULT_SONG_KEY,
   DEFAULT_TIME_SIGNATURE,
@@ -44,7 +45,7 @@ function openWords(link: string, rhythm: string | null) {
           autoFollowPlayback: true,
           generationSettings: APP_DEFAULT_GENERATION_SETTINGS,
           drumsVolume: 100,
-          chordSoundType: 'piano',
+          chordSoundType: DEFAULT_CHORD_SOUND_TYPE,
           chordVolume: 58,
         },
         {

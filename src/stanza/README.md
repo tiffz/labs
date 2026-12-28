@@ -16,6 +16,9 @@ play a drum groove that follows the metronome BPM.
   still exist from older builds.
 - **Undo:** Section splits, boundary drags, joins, renames, mix settings, and other
   song edits go through `persistSong` with the shared Labs undo stack (⌘Z / Ctrl+Z).
+  A save rewrites the song's recording, so a big file takes most of a second. Edits, undo and
+  redo are noted in `localStorage` first, and the next open applies any note left behind
+  (`db/stanzaPendingEdits.ts`). Adding audio, or undoing the removal of a layer, is too big to note.
   Boundary drags record undo from where the drag started. The stack resets when you
   open a different song. See **Keyboard shortcuts** (⌘? / Ctrl+?) for the full list.
 - **Transport keys:** Space (or K) plays and pauses, and M splits, even after a click left a

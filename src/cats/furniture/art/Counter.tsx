@@ -1,49 +1,40 @@
 import { Fade } from './Fade';
 
-/** Kitchen counter with two cabinet doors. */
+const DOORS = [28, 206];
+
+/**
+ * Two doors, two small knobs and a cream top. The pinks match the bookcase and the doors barely show:
+ * a dark base, gold knobs and framed doors once pulled the eye away from the cat.
+ */
 export function CounterArt() {
   return (
     <>
       <defs>
-        <Fade id="cats-counter-top" top="#fffaf2" bottom="#efdfcd" />
-        <Fade id="cats-counter-base" top="#d7a3a3" bottom="#c2827b" />
-        <Fade id="cats-counter-door" top="#edc2c2" bottom="#dba9a9" />
+        <Fade id="cats-counter-top" top="#fff8ee" bottom="#f3e3d0" />
+        <Fade id="cats-counter-base" top="#ecc4c4" bottom="#dca8aa" />
+        <Fade id="cats-counter-door" top="#f0cdcb" bottom="#e4b5b5" />
       </defs>
-      <rect x={24} y={0} width={352} height={24} fill="#8a5650" />
       <rect
         x={10}
-        y={16}
+        y={0}
         width={380}
-        height={196}
+        height={210}
         rx={6}
         fill="url(#cats-counter-base)"
       />
-      <rect
-        x={24}
-        y={34}
-        width={170}
-        height={150}
-        rx={6}
-        fill="url(#cats-counter-door)"
-      />
-      <rect
-        x={206}
-        y={34}
-        width={170}
-        height={150}
-        rx={6}
-        fill="url(#cats-counter-door)"
-      />
-      <circle cx={176} cy={146} r={7} fill="#c9953a" />
-      <circle cx={224} cy={146} r={7} fill="#c9953a" />
-      <rect
-        x={10}
-        y={196}
-        width={380}
-        height={12}
-        fill="#7d3f3a"
-        opacity={0.18}
-      />
+      {DOORS.map((x) => (
+        <rect
+          key={x}
+          x={x}
+          y={22}
+          width={166}
+          height={162}
+          rx={6}
+          fill="url(#cats-counter-door)"
+        />
+      ))}
+      <circle cx={178} cy={112} r={6} fill="#b9786f" />
+      <circle cx={222} cy={112} r={6} fill="#b9786f" />
       <rect
         x={0}
         y={206}

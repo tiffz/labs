@@ -1281,6 +1281,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-metronome-schedulevoicesample-ts-startvoiceclip",
+    "name": "startVoiceClip",
+    "path": "src/shared/audio/metronome/scheduleVoiceSample.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Play one counted sound inside its slot. The pack picks a version short enough to fit. Do not speed a clip up to fit: that raises its pitch, so \"one\" before \"e and a\" sounded like a chipmunk.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-metronome-subdivisionclickschedule-ts-clickvolumeforsubdivision",
     "name": "clickVolumeForSubdivision",
     "path": "src/shared/audio/metronome/subdivisionClickSchedule.ts",
@@ -1765,7 +1780,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The spoken count: one audio file holding every sound, each in a few lengths.",
     "tags": [
       "audio",
       "api"
@@ -16648,7 +16663,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -16674,7 +16689,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [
       "api"
     ],
@@ -16702,7 +16717,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [
       "api"
     ],
@@ -16717,20 +16732,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-buildpublicdrivealtmediaurl-ts-shouldusepublicdrivesameoriginproxy",
-    "name": "shouldUsePublicDriveSameOriginProxy",
-    "path": "src/shared/drive/buildPublicDriveAltMediaUrl.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -22052,6 +22054,36 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-legal-borrowedassets-ts-borrowed-assets",
+    "name": "BORROWED_ASSETS",
+    "path": "src/shared/legal/borrowedAssets.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-legal-borrowedassets-ts-borrowedasset",
+    "name": "BorrowedAsset",
+    "path": "src/shared/legal/borrowedAssets.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-legal-labscookieconsentpolicy-ts-islabslocalhost",
     "name": "isLabsLocalHost",
     "path": "src/shared/legal/labsCookieConsentPolicy.ts",
@@ -22200,6 +22232,23 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-legal-labscredits-ts-labs-credits-href",
+    "name": "LABS_CREDITS_HREF",
+    "path": "src/shared/legal/labsCredits.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Credits and license notices for borrowed sounds, data and models (`public/legal/credits.html`).",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "const",
     "demoId": null
   },
   {
@@ -32148,7 +32197,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "playback"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -32163,7 +32214,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "playback"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -32178,7 +32231,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "playback"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -32193,7 +32248,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "playback"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -32208,7 +32265,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "playback"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -32223,7 +32282,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "playback"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },

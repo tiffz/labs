@@ -1,31 +1,17 @@
 /**
  * Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads).
  *
- * - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`).
- * - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive
- *   server-side (avoids browser CORS/redirect failures and referrer mismatches).
- * - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).
+ * - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the
+ *   key refuses every local address but `127.0.0.1:5173` and each worktree has its own port.
+ * - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests
+ *   from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site
+ *   on 2026-12-27, so guest reads need no server of ours.
  */
 
-export type PublicDriveFetchRoute = 'direct' | 'vite-dev' | 'bff';
-
-function normalizeBaseUrl(raw: string | undefined): string | undefined {
-  const trimmed = raw?.trim();
-  if (!trimmed) return undefined;
-  return trimmed.replace(/\/$/, '');
-}
+export type PublicDriveFetchRoute = 'direct' | 'vite-dev';
 
 export function resolvePublicDriveFetchRoute(): PublicDriveFetchRoute {
-  const mode = import.meta.env.MODE;
-  if (mode === 'test') return 'direct';
-  if (mode === 'development') return 'vite-dev';
-  if (normalizeBaseUrl(import.meta.env.VITE_LABS_SESSION_BFF_URL as string | undefined)) return 'bff';
-  return 'direct';
-}
-
-/** @deprecated Prefer {@link resolvePublicDriveFetchRoute}. */
-export function shouldUsePublicDriveSameOriginProxy(): boolean {
-  return resolvePublicDriveFetchRoute() === 'vite-dev';
+  return import.meta.env.MODE === 'development' ? 'vite-dev' : 'direct';
 }
 
 /** True when the app can attempt a guest snapshot / public Drive JSON read. */
@@ -46,18 +32,6 @@ function buildViteDevProxyUrl(fileId: string, suffix: 'media' | 'meta'): string 
   return `${base}${path}`;
 }
 
-function buildBffProxyUrl(
-  fileId: string,
-  suffix: 'media' | 'meta',
-  supportsAllDrives: boolean,
-): string | undefined {
-  if (resolvePublicDriveFetchRoute() !== 'bff') return undefined;
-  const bff = normalizeBaseUrl(import.meta.env.VITE_LABS_SESSION_BFF_URL as string | undefined);
-  if (!bff) return undefined;
-  const supports = supportsAllDrives ? 'true' : 'false';
-  return `${bff}/v1/public-drive/files/${encodeURIComponent(fileId)}/${suffix}?supportsAllDrives=${supports}`;
-}
-
 export type BuildPublicDriveUrlOpts = {
   /** Default `false` (Encore snapshots live in My Drive). Use `true` for shared-drive files. */
   supportsAllDrives?: boolean;
@@ -70,8 +44,6 @@ export function buildPublicDriveAltMediaUrl(
 ): string {
   const proxiedDev = buildViteDevProxyUrl(fileId, 'media');
   if (proxiedDev) return proxiedDev;
-  const proxiedBff = buildBffProxyUrl(fileId, 'media', opts?.supportsAllDrives === true);
-  if (proxiedBff) return proxiedBff;
   const supportsAllDrives = opts?.supportsAllDrives === true ? 'true' : 'false';
   return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=${supportsAllDrives}&key=${encodeURIComponent(apiKey)}`;
 }
@@ -84,8 +56,6 @@ export function buildPublicDriveFileMetadataUrl(
 ): string {
   const proxiedDev = buildViteDevProxyUrl(fileId, 'meta');
   if (proxiedDev) return proxiedDev;
-  const proxiedBff = buildBffProxyUrl(fileId, 'meta', opts?.supportsAllDrives === true);
-  if (proxiedBff) return proxiedBff;
   const fields = encodeURIComponent('mimeType,name,shortcutDetails');
   const supportsAllDrives = opts?.supportsAllDrives === true ? 'true' : 'false';
   return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}&supportsAllDrives=${supportsAllDrives}&key=${encodeURIComponent(apiKey)}`;

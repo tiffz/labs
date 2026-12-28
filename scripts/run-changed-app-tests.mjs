@@ -62,6 +62,11 @@ if (files.some((f) => f.startsWith('workers/labs-session-bff/'))) {
   console.log(
     'test:changed-apps: session BFF changed — worker vitest + typecheck'
   );
+  if (!existsSync('workers/labs-session-bff/node_modules')) {
+    execSync('npm ci --prefix workers/labs-session-bff --no-audit --no-fund', {
+      stdio: 'inherit',
+    });
+  }
   execSync('npm run test:session-bff', { stdio: 'inherit' });
   execSync('npm run typecheck:session-bff', { stdio: 'inherit' });
 }

@@ -105,6 +105,7 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Agents that run unattended (add, change, judge, stop)** → [`docs/AGENT_LOOPS.md`](docs/AGENT_LOOPS.md), `npm run loops` **(B)** · skill `labs-weekly-scout`
 - **Session retrospective / codify learnings** → [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md), [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(B)** · skill `labs-session-retrospective`
 - **Content-heavy / curriculum / generator apps** → [`docs/CONTENT_ACCURACY.md`](docs/CONTENT_ACCURACY.md) **(B)**; `.agents/rules/content-integrity.md`
+- **Adding a sound, font, 3D model, image, dataset, or data package someone else made** → [`src/shared/legal/borrowedAssets.ts`](src/shared/legal/borrowedAssets.ts), [`public/legal/credits.html`](public/legal/credits.html) **(B)**: read the license at its source first, then list and credit it in the same change. Data packages also need their notice in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - **Agent invariants index** → [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(C)**
 - **E2e smoke / dev fixtures** → [`docs/E2E_SMOKE_CONVENTIONS.md`](docs/E2E_SMOKE_CONVENTIONS.md) **(B)** · skill `labs-e2e-smoke`
 - **Muscle Memory Z-Anatomy GLB export / skin gaps** → [`tools/muscle-anatomy/README.md`](tools/muscle-anatomy/README.md), [`src/muscle/AGENTS.md`](src/muscle/AGENTS.md) **(B)** · skill `labs-muscle-anatomy-export`
@@ -142,7 +143,7 @@ Do not stage a change and wait for approval you could have earned with a test.
   characterization test you have verified fails against the old code.)
 - **Changes you cannot verify yourself** whose blast radius is large — auth/OAuth flows
   you cannot exercise end-to-end, or a judgment call that rests on the owner's taste.
-- **Visual baseline updates** (`e2e/visual/*-snapshots/`) — skill `labs-visual-regression`.
+- **Visual baseline updates** (`e2e/visual/*-snapshots/`) — skill `labs-visual-regression`. Send the before and after in chat with the question (`npm run pictures`); never ask about a look with only a link.
 - Expanding scope well beyond the user's request.
 
 ### Never
@@ -150,6 +151,7 @@ Do not stage a change and wait for approval you could have earned with a test.
 - Cross-app imports (`src/<app-a>/` → `src/<app-b>/`).
 - Disable guardrail tests to land a refactor.
 - Skip a git hook (**`--no-verify`**, `-n`, `HUSKY=0`, `LABS_SKIP_PRESUBMIT_PUSH=1`), **force-push to `main`**, or run destructive git without explicit user request.
+- Ship someone else's work without its source, license, and credit ([`borrowedAssets.ts`](src/shared/legal/borrowedAssets.ts)). If you cannot find the license, say so and use something else.
 - Commit secrets (`.env`, tokens, credentials) or log OAuth tokens / PII.
 - Silently regenerate visual baselines without review.
 - Add new **`!important`** in CSS (`docs/CSS_IMPORTANT_AUDIT.md`).

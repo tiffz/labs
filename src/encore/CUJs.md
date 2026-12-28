@@ -171,7 +171,7 @@ Dev server, hard refresh.
 
 ### Success criteria
 
-- Guest can read published snapshot without signing in (production path: session BFF — see [`README.md`](README.md) § Browser API key + guest reads).
+- Guest can read published snapshot without signing in (production path: the browser reads Drive directly — see [`README.md`](README.md) § Browser API key + guest reads).
 
 ### Performance budgets
 
@@ -181,15 +181,15 @@ Dev server, hard refresh.
 
 ### Known traps
 
-- Local Vite proxy masks production-only CORS failures.
-- Worker missing `GOOGLE_API_KEY` → 503 on BFF guest routes.
+- Local dev reads through a Vite proxy, so it does not prove the direct read production uses. Check that on the live site.
+- Build missing `VITE_GOOGLE_API_KEY`, or a key that refuses the site's address → guests cannot open links.
 
 ### Automation
 
 | Type            | Artifact                                                                         |
 | --------------- | -------------------------------------------------------------------------------- |
 | Smoke           | `e2e/smoke/encore-guest-share.spec.ts`                                           |
-| Policy / Worker | `publicDriveFetchPolicy.test.ts`, `publicDriveProxyWorker.test.ts`               |
+| Policy / Worker | `publicDriveFetchPolicy.test.ts`                                                 |
 | Ops             | [`workers/labs-session-bff/README.md`](../../workers/labs-session-bff/README.md) |
 
 ---

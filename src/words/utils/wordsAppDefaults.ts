@@ -8,6 +8,7 @@ import {
 import { mergePartialGenerationSettings } from './generationSettingsCodec';
 import { getRhythmTemplatePresets } from '../../shared/rhythm/presetDatabase';
 import { createDefaultSection, type SongSection } from '../../shared/music/songSections';
+import type { SoundType } from '../../shared/music/soundOptions';
 import type { SongKey } from '../../shared/music/songKeyFormat';
 
 export const DEFAULT_LYRICS = `Sunrise on the shoreline
@@ -56,6 +57,8 @@ export const DEFAULT_WORD_RESULT: WordRhythmResult = generateWordRhythm(DEFAULT_
 });
 
 export const DEFAULT_SONG_KEY: SongKey = 'C';
+
+export const DEFAULT_CHORD_SOUND_TYPE: SoundType = 'piano-sampled';
 
 export const DEFAULT_SECTIONS: SongSection[] = [
   {
