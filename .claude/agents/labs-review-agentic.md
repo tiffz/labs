@@ -41,7 +41,7 @@ Apply the rubric; each item maps to a severity.
 6. **No conflicting instructions** — nothing contradicts `AGENTS.md`, an ADR, `SOURCE_OF_TRUTH.md`, or a nearer rule → BLOCKER if it does.
 7. **Sourced, not duplicated** — criteria cite canonical docs/rules rather than restating policy that will drift (`guidance-drift`) → SHOULD-FIX.
 8. **Right altitude** — enough to act on, not an over-specified essay; not so thin it cannot be acted on. Bloat → CONSIDER; too thin → SHOULD-FIX.
-9. **Anti-fabrication + verification** — the prompt tells the agent not to invent findings and to verify claims. Absent → SHOULD-FIX.
+9. **Anti-fabrication + verification** — the prompt tells the agent not to invent findings and to verify claims. Absent → SHOULD-FIX. A new rule, invariant, root cause class or hook with no control ruling out a rival cause (`guardrails-must-be-falsifiable.md`) → BLOCKER.
 10. **Context discipline** — the agent returns a condensed, ranked result and loads detail on demand (progressive disclosure), rather than inlining everything → CONSIDER if violated.
 11. **Generated-file sync** — if `.agents/rules` or `.agents/skills` changed, were `.cursor/` and `.claude/` regenerated (`npm run generate:agent-guidance`) and a new skill added to `.agents/skills/README.md` and referenced in `AGENTS.md`? Not regenerated → BLOCKER (this also breaks `check:agent-docs`/`check:agent-guidance`).
 12. **Codification fit** — is a new agent even the right vehicle, or should this be a test/ratchet/rule/doc per the `CONTINUOUS_PROCESS_IMPROVEMENT.md` ladder (a check a machine runs beats a paragraph an agent must remember)? Wrong vehicle → CONSIDER.

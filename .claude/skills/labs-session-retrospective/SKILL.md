@@ -26,9 +26,10 @@ Always-on reminder: [`.agents/rules/session-retrospective-mandatory.md`](../../r
 1. Structure findings as **symptom → root cause class → durable fix**
 2. Reuse labels from [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](../../../docs/CONTINUOUS_PROCESS_IMPROVEMENT.md) and [`docs/AGENT_INVARIANTS.md`](../../../docs/AGENT_INVARIANTS.md)
 3. **Propose** artifacts in priority order: regression test → Cursor rule → doc checklist → skill → PR template → ADR (material only)
-4. **Codify on second occurrence** — same root cause class twice in a session or across sessions → **implement** test/rule/smoke/doc (same PR when practical); do not only backlog
-5. If user asked to codify process improvements, **implement** and run `npm run presubmit`
-6. Record landed items in PR **Process improvements**; deferred items in [`docs/PROCESS_BACKLOG.md`](../../../docs/PROCESS_BACKLOG.md)
+4. **Show the cause** before you codify anything: answer "Is the cause true?" in [`guardrails-must-be-falsifiable.md`](../../rules/guardrails-must-be-falsifiable.md)
+5. **Codify on second occurrence** — same root cause class twice, cause shown → **implement** in the same PR. Cause not shown → backlog the open question
+6. If user asked to codify process improvements, **implement** and run `npm run presubmit`
+7. Record landed items in PR **Process improvements**; deferred items in [`docs/PROCESS_BACKLOG.md`](../../../docs/PROCESS_BACKLOG.md)
 
 ## Deliverable template (paste in chat + PR)
 
@@ -94,7 +95,6 @@ Recommend **`labs-ux-journey`** skill for future similar screens.
 
 1. **Deliver** the retrospective block using the template above.
 2. Propose 1–3 **specific files** to add/update (rule, smoke, `UX_AGENT_GUIDE` section, etc.).
-3. Implement when user asked to codify or same class hit twice this session.
-4. PR **Process improvements** must not be empty on agent PRs — use `None` only for trivial single fixes.
+3. Fill in PR **Process improvements**. `None` is a good answer; an artifact with an unproven cause is not.
 
 Do not turn every typo fix into a process initiative. Scale effort to session complexity.

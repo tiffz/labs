@@ -51,7 +51,6 @@ Structure findings as **symptom → root cause class → durable fix** (same fie
 - `main-thread-jank` — O(n) sort/shuffle/index on interaction path
 - `warmup-storm` — prefetch or queue rebuild on unrelated config changes
 - `pedagogy-reveal-gap` — quiz feedback shows ground truth that contradicts the lesson (e.g. identical chips on gray after a perceived-contrast item); fix with induced-read reveal + copy + minimum perceptual delta gates
-- `static-hosting-cors` — the local Vite proxy can hide browser CORS or referrer failures on GitHub Pages, so test the direct call from the live site. A CORS failure has no status code: a 404 is an answer from the server, not CORS. That mix-up put guest Drive reads behind a server for six months (see `buildPublicDriveAltMediaUrl.ts`)
 - `feasibility-misjudged` — heavy investment in an approach that needed significant **manual human labor** (3D modeling, rigging, pose-matching, asset cleanup) to reach the required quality, when the labor cost and low automation-yield should have been **flagged up front** so the user could choose. Fix: feasibility gate before big new asks — see [`.cursor/rules/feasibility-first.mdc`](../.cursor/rules/feasibility-first.mdc). Prefer a cheap falsifying spike (one import + alignment screenshot) over building the full pipeline first.
 - `ci-blocking-idle` — session time burned watching a CI/CD run (≈8–15 min) instead of backgrounding it. Fix: presubmit is the gate; after push arm auto-merge + background `npm run ci:watch` with a failure-only notification and keep working — see [`.cursor/rules/ci-background-watch.mdc`](../.cursor/rules/ci-background-watch.mdc), [`docs/PR_WORKFLOW.md`](PR_WORKFLOW.md) § CI without blocking.
 - `css-import-order` — extracted or moved `@import` below other rules; browsers silently drop the import and large UI regions lose all styles. Fix: keep `@import` at file top (after `@charset`/comments only); `npm run check:css-import-order`; document in app `DESIGN.md` when splitting CSS files.
@@ -60,6 +59,7 @@ Structure findings as **symptom → root cause class → durable fix** (same fie
 - `warm-state-optimisation` — an optimisation whose correctness depends on state the developer's machine happens to have and a fresh CI runner never does. Parallelising `skills-ref validate` fired 27 concurrent `npx --yes` processes into one shared npx cache; on a warm cache (any machine that has run it before) they all hit and it looks fine, on a cold cache they race and npm dies with `ENOTEMPTY`. Passed locally, failed on CI's first run. Fix: warm the shared resource once serially before fanning out — and when validating a concurrency or caching change, reproduce the COLD path (`npm_config_cache=<empty dir>`, a clean clone, a fresh container), never the path your machine already primed. Related: `fixture-shares-the-bug`, but the missing dimension is environment state rather than fixture data.
 - `local-ci-gate-drift` — a blocking CI job with no presubmit counterpart, so a locally-green run still fails the push ~10 minutes later on a gate the author never saw. `check:react-hooks-ratchet` and `check:agent-guidance` both drifted this way and kept CI red on `main` and `dev-integration` for many consecutive runs; re-adding them cost 7 seconds of presubmit. Now machine-enforced by [`src/shared/ciPresubmitParity.test.ts`](../src/shared/ciPresubmitParity.test.ts). Watch for a stale _reason_ in the exclusion comment — this one said the check "takes >3 min" long after `--cache` had made it ~6s.
 - `gate-discovered-by-failing` — learning what a gate wants by tripping it in an expensive hook instead of running the cheap check first. Fix: `npm run verify:quick` (~7s) before committing; treat hooks as a backstop, not a discovery mechanism.
+- `guardrail-defends-a-mistake` — a lesson written down with an unproven cause, so its guards protect the mistake. A 404 was read as CORS in June 2026; within two hours an invariant, a root cause class, unit tests and a smoke all stood against the simple way, and a needless server route stood for six months. Fix: the "Is the cause true?" questions in `guardrails-must-be-falsifiable.md`; case history in [`GUARDRAIL_SHAPES.md`](GUARDRAIL_SHAPES.md)
 - `guardrail-cannot-fail` — a regression test that passes whether or not the bug is present: constant-vs-constant assertions, circular scoring (judging an output with the machinery that produced it), or a "behavioural" check that silently matches nothing. Four instances shipped real bugs in one session. Fix: [`guardrails-must-be-falsifiable.md`](../.agents/rules/guardrails-must-be-falsifiable.md) — break the code, watch the test fail, then restore.
 - `guardrail-proxy-assertion` — a guardrail that is falsifiable and well-scoped, and still wrong, because it asserts a **stand-in** for the property rather than the property, and the broken case satisfies the stand-in. Maqam's arpeggio described "tonic, third, fifth, octave" on Saba, which has no octave; the guard asserted the top degree's `octaveOffset === 1`, but Saba's _seventh_ is also written in the next octave, so it passed while the claim stayed false. Asserting the real property — the top note is the tonic an octave up — failed immediately, on exactly that one preset. Fix: before landing a guard, ask what ELSE makes the assertion true; if the answer includes the bug, it is a proxy. Rule: [`guardrails-must-be-falsifiable.md`](../.agents/rules/guardrails-must-be-falsifiable.md) § A fifth shape.
 - `guardrail-wrong-referent` — a guardrail asserting the right property against the wrong thing to compare it to. Three shipped in one session, all green while a visible bug sat underneath: "twelve levers, none overlapping" measured the lever bank against **itself**, so a bank at two thirds the octave's scale passed while every lever drifted off the key it labels; "every key name stays readable" measured each colour against its own **background**, which answers "can you read it" and never "do two different meanings look different", so a cell tone sat at CIE76 dE 0.0 from the tonic — the same colour doing four jobs; "the keycap text fits" measured `badge`, a field retired from the UI, while `label` printed `B −503` on the app's central control. The test that catches all three: **if this assertion passes, can a person still see the bug?** The wrong referent is usually the one easier to reach from the module under test, so assert at the last hand before a person sees it. Rule: [`guardrails-must-be-falsifiable.md`](../.agents/rules/guardrails-must-be-falsifiable.md) § A sixth shape.
@@ -125,9 +125,7 @@ Prefer **enforcement + one canonical doc** over long narrative. In priority orde
 4. **PR template / workflow** — handoff fields humans and agents reuse.
 5. **ADR** — only for **material** cross-cutting decisions ([`docs/adr/README.md`](adr/README.md)).
 
-**Codify on second occurrence:** if the same **root cause class** shows up twice in one session or across two sessions, **implement** a durable artifact (test, rule, smoke, doc section) in the same PR when practical — do not wait for a third incident or only add a backlog row.
-
-Implement in the **same PR** when the user asked to codify **or** the root cause class hit twice; otherwise **offer** a short prioritized list and let the user choose.
+**Codify on second occurrence, once [its cause is shown](../.agents/rules/guardrails-must-be-falsifiable.md#is-the-cause-true).** When a root cause class shows up twice, or the user asks, **implement** the artifact in the same PR. Otherwise **offer** a short list. Two sightings of a symptom do not prove its cause: without a control that rules out the rival, log the open question in [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) instead.
 
 ## Handoff types
 
@@ -136,19 +134,6 @@ Implement in the **same PR** when the user asked to codify **or** the root cause
 | **Iteration handoff**     | Next person needs mid-task state       | `DEVELOPMENT.md` § Iteration handoff |
 | **Process retrospective** | Improve workflow after a session       | This file                            |
 | **Bug-fix handoff**       | Record symptom class for searchability | PR template                          |
-
-## Agent default at session end
-
-Before closing a substantial session:
-
-1. **Deliver** a retrospective using the skill template (bullets, not an essay)—**required**, not optional.
-2. If improvements are clear and low-risk, **propose** specific files (rule, doc section, smoke test, `UX_AGENT_GUIDE` section).
-3. If the user asked to codify—or the same root cause class appeared twice—**implement** and run `npm run presubmit`.
-4. Record what landed in the PR **Process improvements** section; deferrals in [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md).
-
-Always-on rule: [`.cursor/rules/session-retrospective-mandatory.mdc`](../.cursor/rules/session-retrospective-mandatory.mdc).
-
-Do not turn every typo fix into a process initiative. Scale effort to session complexity.
 
 ## Session throughput (cut wall-clock and tokens)
 

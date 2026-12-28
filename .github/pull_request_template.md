@@ -30,8 +30,9 @@ Fill these when fixing playback, notation, portal, or async-load UI bugs:
 
 ## Process improvements (required on agent PRs)
 
-<!-- Use "None — trivial single-file fix" only when applicable. See docs/CONTINUOUS_PROCESS_IMPROVEMENT.md -->
+<!-- "None" is a good answer. A new rule, invariant or guard needs its cause shown first:
+     .agents/rules/guardrails-must-be-falsifiable.md § Is the cause true? -->
 
-| Item       | Root cause class                           | Artifact added/updated  |
-| ---------- | ------------------------------------------ | ----------------------- |
-| <!-- … --> | <!-- ux-redundancy · wrong-io-tier · … --> | <!-- path or "None" --> |
+| Item       | Root cause class                           | Rival cause, and what ruled it out | Artifact added/updated  |
+| ---------- | ------------------------------------------ | ---------------------------------- | ----------------------- |
+| <!-- … --> | <!-- ux-redundancy · wrong-io-tier · … --> | <!-- the control you ran -->       | <!-- path or "None" --> |

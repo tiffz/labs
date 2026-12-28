@@ -104,8 +104,8 @@ async function rebuildLabsCookieConsentBundle(): Promise<void> {
 
 /**
  * Local dev only: same-origin proxy for Drive `files.get` alt=media reads used by guest snapshots.
- * Browser calls to googleapis with HTTP-referrer–restricted keys often fail CORS; the dev server
- * forwards the request and sets Referer from the incoming Host (or `VITE_GOOGLE_DRIVE_DEV_PROXY_REFERER`).
+ * Google answers 403 to the key from any local address but `127.0.0.1:5173`, and each worktree has its
+ * own port (measured 2026-12-27; it is not a CORS failure). The dev server forwards the request and sets Referer from the incoming Host (or `VITE_GOOGLE_DRIVE_DEV_PROXY_REFERER`).
  */
 function encoreDrivePublicDevProxyPlugin(): Plugin {
   return {

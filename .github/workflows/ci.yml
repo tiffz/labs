@@ -376,7 +376,10 @@ jobs:
       env:
         INCLUDE_BEAT_BENCHMARK: ${{ needs.scope.outputs.beat_changed }}
       # One retry in CI absorbs rare Vitest worker teardown flakes (BroadcastChannel).
-      run: npm test -- --retry=1
+      # The session worker's tests sit outside the root project, so a full run used to skip them.
+      run: |
+        npm test -- --retry=1
+        npm run test:session-bff
 
     - name: Run tests (scoped)
       if: needs.scope.outputs.vitest_mode == 'scoped'

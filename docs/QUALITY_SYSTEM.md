@@ -86,7 +86,8 @@ and content-heavy apps must have both:
 This is the reinforcing loop in practice. When a session hits a problem:
 
 1. **Name the root-cause class** (reuse a label from `CONTINUOUS_PROCESS_IMPROVEMENT.md` § Root cause classes, or add one).
-2. **On the second occurrence in a session — or when the user asks — codify it**
+2. **On the second occurrence — or when the user asks — codify it, once
+   [its cause is shown](../.agents/rules/guardrails-must-be-falsifiable.md#is-the-cause-true)**
    at the cheapest durable layer that would have prevented it: a test > a
    ratchet > a lint rule > a scoped `.agents/rule` > a doc. Prefer the layer a
    future agent cannot skip.
@@ -103,7 +104,7 @@ gate defends every future cycle. That difference is the whole system.
   improves the metric.
 - **Fixing a flake with a retry.** Retries hide the reinforcing loop's input —
   the flake never gets root-caused, and CI trust decays (`flaky-tests.md`).
-- **Codifying prematurely.** One occurrence is a fix; the _second_ is a pattern.
+- **Codifying prematurely.** One occurrence is a fix; the _second_ may be a pattern, if both share a cause.
   Codifying every one-off grows guidance faster than anyone can read it, which
   is its own decay. Balance implementing over backlog growth.
 - **A green CI that measures the wrong thing.** An advisory nobody reads, or a

@@ -45,9 +45,9 @@ Add **`workers/labs-session-bff`**, a minimal Cloudflare Worker with Workers KV:
 
 **Billing / abuse guardrails (required in worker code):**
 
-- Worker calls **only** `https://oauth2.googleapis.com/token` — never Drive/YouTube APIs.
+- Worker calls **only** Google's sign-in addresses (token, and the user's name and email at sign-in) — never Drive/YouTube APIs. Enforced by `workers/labs-session-bff/src/scope.test.ts`; that no reply carries the refresh token, by `signIn.test.ts`.
 - No cron triggers; refresh only on client request.
-- Per-session rate limits (1 / 30s, 20 / hour) + IP cap.
+- Per-session rate limits (1 / 10s, 20 / hour) + IP cap.
 - Single-flight refresh on the client.
 
 ## Consequences
@@ -67,6 +67,12 @@ Root causes of "Labs keeps making me sign in" were fixed without changing the de
 - **Drive 401 → BFF refresh → retry.** All `driveFetch` helpers retry once with a freshly refreshed token before surfacing an error. Still never GIS (ADR 0010/0011 hold).
 - **Distinct failure codes.** `LabsBffRefreshError` classifies `not_signed_in` / `rate_limited` / `invalid_grant` / `network` instead of a uniform `null` (`readLastLabsBffRefreshErrorCode`).
 - **First-party host prepared.** The remaining top failure — the cross-site cookie on `*.workers.dev` being dropped by third-party-cookie blocking — needs `session.tiffzhang.com`, which requires moving `tiffzhang.com` DNS to Cloudflare (manual step; see `workers/labs-session-bff/README.md` § First-party host and the commented route in `wrangler.toml`).
+
+## Revision — 2026-12-27: the Drive proxy that broke this record
+
+From 2026-06-23 to 2026-12-27 the Worker also proxied guest Drive reads, which this record forbids and
+lists as rejected. A 404 was read as a CORS failure, and nothing checked the "never Drive" line. The
+proxy is gone, guests read Drive directly, and the line now has a test.
 
 ## Alternatives considered
 

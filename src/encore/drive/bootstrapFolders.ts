@@ -206,7 +206,7 @@ function throwGuestPublicDriveFetchFailure(err: PublicDriveFetchErr): never {
       );
     }
     throw new Error(
-      'Could not load this snapshot: the browser was blocked from finishing the Google Drive download (often a CORS issue after a redirect, not a weak Wi-Fi signal). On static hosting, fixing that usually requires a same-origin or server-side fetch to Google Drive; see Encore README (Browser API key). You can still ask the owner to publish again from Encore.',
+      'Could not reach Google Drive to load this snapshot. Check your connection, turn off any blocker for this page, then reload.',
     );
   }
   throw new Error('Could not load this snapshot.');
