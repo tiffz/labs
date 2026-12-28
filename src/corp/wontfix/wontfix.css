@@ -1,0 +1,429 @@
+/* Won't Fix prototype: an issue tracker that happens to be a dungeon. */
+.wf {
+  --ink: #27272a;
+  --muted: #52525b;
+  --line: #e4e4e7;
+  --floor-a: #f4f4f5;
+  --floor-b: #ececef;
+  --card: #ffffff;
+  --bug: #facc15;
+  --p1: #fb923c;
+  --outage: #dc2626;
+  --sync: #60a5fa;
+  --thread: #a1a1aa;
+  --prod: #3f3f46;
+  --void: #b91c1c;
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px
+    max(12px, env(safe-area-inset-bottom));
+  background: var(--card);
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.wf *,
+.wf *::before {
+  box-sizing: border-box;
+}
+.wf p,
+.wf h1,
+.wf h2,
+.wf ol {
+  margin: 0;
+  padding: 0;
+}
+.wf-emoji {
+  font-family:
+    'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif;
+  line-height: 1;
+}
+
+/* The floor. Swipes anywhere on it count, so it fills the screen. */
+.wf-floor {
+  --board: min(100%, 520px, 100dvh - 284px);
+  width: 100%;
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 178px;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wf-hud {
+  width: var(--board);
+  min-width: min(100%, 300px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.wf-hud-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.wf-due {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.wf-pips {
+  display: flex;
+  gap: 3px;
+  padding-top: 3px;
+}
+.wf-pips i {
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.wf-pips i.on {
+  background: var(--ink);
+}
+
+.wf-board {
+  position: relative;
+  width: var(--board);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  container-type: inline-size;
+}
+.wf-cell {
+  background: var(--floor-a);
+}
+.wf-cell:nth-child(even) {
+  background: var(--floor-b);
+}
+.wf-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / 7);
+  height: calc(100% / 7);
+  transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
+  transition: transform 140ms ease-out;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6cqw;
+}
+.wf-piece .wf-emoji {
+  font-size: 6.6cqw;
+}
+.wf-tag {
+  font-size: max(10px, 2.3cqw);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.wf-ticket::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  z-index: -1;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--tone);
+  border-radius: 6px;
+}
+.wf-ticket {
+  isolation: isolate;
+}
+.wf-bug-1 {
+  --tone: var(--bug);
+}
+.wf-bug-2 {
+  --tone: var(--p1);
+}
+.wf-bug-3 {
+  --tone: var(--outage);
+}
+.wf-sync-1,
+.wf-sync-2 {
+  --tone: var(--sync);
+}
+.wf-thread-1 {
+  --tone: var(--thread);
+}
+/* Sitting out the next turn. */
+.wf-ticket.is-stunned > *,
+.wf-ticket.is-stunned::before {
+  opacity: 0.45;
+}
+/* Next to you and about to act. */
+.wf-ticket.is-ready::before {
+  border-color: var(--void);
+  box-shadow: 0 0 0 2px var(--void);
+}
+.wf-cost {
+  position: absolute;
+  top: -2%;
+  right: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--void);
+  color: var(--card);
+  font-size: 15px;
+  font-weight: 700;
+  animation: wf-cost 220ms ease-out;
+}
+@keyframes wf-cost {
+  from {
+    transform: scale(1.7);
+  }
+}
+.wf-ticket.is-gone {
+  animation: wf-gone 260ms ease-in forwards;
+}
+@keyframes wf-gone {
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.wf-prod {
+  background: var(--prod);
+  color: var(--card);
+  border-radius: 0 0 8px 8px;
+}
+.wf-person {
+  z-index: 2;
+}
+.wf-you {
+  z-index: 3;
+}
+.wf-says {
+  position: absolute;
+  bottom: 96%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--card);
+  font-size: 13px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.wf-says.is-below {
+  bottom: auto;
+  top: 98%;
+}
+.wf-says.is-left {
+  right: 0;
+}
+.wf-says.is-right {
+  left: 0;
+}
+
+.wf-news {
+  width: min(100%, 520px);
+  text-align: center;
+}
+.wf-news p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.wf-news p:first-child {
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.3;
+  margin-bottom: 6px;
+  text-wrap: balance;
+  animation: wf-news 160ms ease-out;
+}
+@keyframes wf-news {
+  from {
+    transform: translateY(6px);
+  }
+}
+
+/* Nothing happened this turn, so the last thing said steps back. */
+.wf-news.is-old {
+  opacity: 0.6;
+}
+.wf-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Kevin's private messages. A chat bubble, so nobody mistakes him for the company. */
+.wf-chat {
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 4px 14px 14px 14px;
+  background: var(--floor-b);
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+}
+.wf-chat span {
+  margin-right: 4px;
+  font-weight: 700;
+}
+.wf-news .wf-chat {
+  margin: 0 auto 8px;
+}
+
+/* The packet */
+.wf-packet {
+  width: min(100%, 520px);
+  align-self: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.wf-packet h1 {
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+  outline: none;
+}
+.wf-lede {
+  font-size: 17px;
+  line-height: 1.45;
+}
+.wf-score {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.wf-score strong {
+  color: var(--ink);
+  font-size: 21px;
+}
+.wf-claims {
+  list-style: none;
+}
+.wf-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.wf-review:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.wf-review .wf-chat {
+  grid-column: 1 / -1;
+}
+.wf-points {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.wf-review.is-void .wf-line {
+  text-decoration: line-through;
+}
+.wf-review.is-void .wf-points {
+  color: var(--void);
+}
+.wf-claim {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.wf-claim h2 {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.3;
+  margin-bottom: 4px;
+}
+.wf-claim button {
+  min-height: 52px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--thread);
+  border-radius: 8px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .wf-claim button:hover {
+    background: var(--floor-a);
+  }
+}
+.wf-again {
+  min-height: 48px;
+  padding: 0 24px;
+  justify-self: start;
+  font: inherit;
+  font-weight: 500;
+  color: var(--card);
+  background: var(--ink);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.wf button:focus-visible {
+  outline: 3px solid var(--sync);
+  outline-offset: 2px;
+}
+
+/* A phone on its side: the board takes the height, the words go beside it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .wf-floor {
+    --board: calc(100dvh - 24px);
+    grid-template-columns: var(--board) minmax(0, 320px);
+    grid-template-rows: auto minmax(0, 1fr);
+    justify-content: center;
+    column-gap: 24px;
+  }
+  .wf-board {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .wf-hud {
+    width: 100%;
+    min-width: 0;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .wf-news {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+  }
+  .wf-news .wf-chat {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-piece,
+  .wf-cost,
+  .wf-news p:first-child {
+    transition: none;
+    animation: none;
+  }
+}
+
+.wf-next {
+  margin: 4px 0 0;
+  font-size: 14px;
+  opacity: 0.75;
+}
