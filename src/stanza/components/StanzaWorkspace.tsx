@@ -103,7 +103,6 @@ import {
   canPlaceMarkerAtTime,
   markerTimesEqual,
 } from '../utils/stanzaMarkerSpacing';
-import { recordDeletedMarkerIds } from '../utils/stanzaMarkerTombstones';
 import type { StanzaMarkersChangeContext } from './StanzaTimeline';
 import { useStanzaLocalDecodedDuration } from '../hooks/useStanzaLocalDecodedDuration';
 import { useStanzaLocalPlaybackObjectUrls } from '../hooks/useStanzaLocalPlaybackObjectUrls';
@@ -179,6 +178,10 @@ import {
   fillYoutubePlaceholderTitle,
   updateStanzaSongRow,
 } from '../db/updateStanzaSongRow';
+import {
+  applyStanzaSongPatch,
+  notePendingStanzaEdit,
+} from '../db/stanzaPendingEdits';
 import { stanzaSongRestoredByUndo } from '../utils/stanzaSongUndoRestore';
 import { useStanzaOnsetEnvelope } from '../hooks/useStanzaOnsetEnvelope';
 import StanzaScopeInheritanceControl from './stanzaWorkspace/StanzaScopeInheritanceControl';
@@ -268,6 +271,8 @@ export default function StanzaWorkspace() {
     () => stanzaDb.songs.orderBy('updatedAt').reverse().toArray(),
     []
   );
+  const songsRef = useRef(songs);
+  songsRef.current = songs;
   const {
     push: pushUndo,
     isReplayingRef,
@@ -1306,7 +1311,7 @@ export default function StanzaWorkspace() {
 
   const persistSong = useCallback(
     async (
-      patch: Partial<StanzaSong> & Pick<StanzaSong, 'id'>,
+      rawPatch: Partial<StanzaSong> & Pick<StanzaSong, 'id'>,
       opts?: {
         recordUndo?: boolean;
         touchUpdatedAt?: boolean;
@@ -1317,36 +1322,32 @@ export default function StanzaWorkspace() {
       const recordUndo = opts?.recordUndo !== false && !isReplayingRef.current;
       const touchUpdatedAt = opts?.touchUpdatedAt !== false;
       const now = Date.now();
-      // One transaction, so a second quick edit starts from the first one's result.
-      const saved = await updateStanzaSongRow(patch.id, (row) => {
-        const nextMarkers =
-          patch.markers != null
-            ? // Media duration only. Trimming against the marker-derived layout duration deleted
+      const patch =
+        rawPatch.markers != null
+          ? {
+              ...rawPatch,
+              // Media duration only. Trimming against the marker-derived layout duration deleted
               // the newest section on save (see `stanzaMediaDurationForMarkerTrim`).
-              sanitizeStanzaMarkers(
-                ensureMarkerIds(patch.markers),
+              markers: sanitizeStanzaMarkers(
+                ensureMarkerIds(rawPatch.markers),
                 markerTrimDurationRef.current
-              )
-            : row.markers;
-        return {
-          ...row,
-          ...patch,
-          markers: nextMarkers,
-          // Record section deletions HERE, at the one write every delete path funnels through
-          // (per-marker delete, join-sections, the Delete key). Recording at each call site would
-          // let a future delete path silently regress sync back to the count heuristic.
-          deletedMarkerIds:
-            patch.markers != null
-              ? recordDeletedMarkerIds({
-                  previousMarkers: row.markers,
-                  nextMarkers,
-                  existing: row.deletedMarkerIds,
-                  now,
-                })
-              : row.deletedMarkerIds,
-          updatedAt: touchUpdatedAt ? now : row.updatedAt,
-        };
+              ),
+            }
+          : rawPatch;
+      // Synchronous, before the slow write: a reload during the save must not lose the edit.
+      const pendingEdit = notePendingStanzaEdit(
+        patch,
+        songsRef.current?.find((s) => s.id === patch.id),
+        { now, touchUpdatedAt }
+      );
+      // One transaction, so a second quick edit starts from the first one's result.
+      const saved = await updateStanzaSongRow(patch.id, (row) =>
+        applyStanzaSongPatch(row, patch, { now, touchUpdatedAt })
+      ).catch((error: unknown) => {
+        pendingEdit.failed();
+        throw error;
       });
+      pendingEdit.landed();
       if (!recordUndo || !saved) return;
       const prevSnap = structuredClone(saved.prev);
       const { next } = saved;
