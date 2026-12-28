@@ -1,7 +1,7 @@
 import type Dexie from 'dexie';
 
 import { recordDeletedMarkerIds } from '../utils/stanzaMarkerTombstones';
-import type { StanzaSong } from './stanzaDb';
+import type { StanzaSong, StanzaStemTrack } from './stanzaDb';
 
 /**
  * Song edits that have started saving but have not landed yet.
@@ -11,7 +11,8 @@ import type { StanzaSong } from './stanzaDb';
  * the screen already shows the edit. `localStorage` is synchronous, so a note made before the write
  * starts survives. The next open applies any note left behind (`stanzaDb`'s `ready` hook).
  *
- * One note per song, so edits queued behind a slow save merge into it.
+ * One note per song, so edits queued behind a slow save merge into it. Each field belongs to the last
+ * edit that set it, so one save landing never clears an edit that is still waiting.
  */
 
 const KEY_PREFIX = 'stanza-pending-edit:';
@@ -19,8 +20,8 @@ const KEY_PREFIX = 'stanza-pending-edit:';
 export type StanzaSongPatch = Partial<StanzaSong> & Pick<StanzaSong, 'id'>;
 
 interface PendingEdit {
-  /** Which save wrote this note last; only that save may clear it. */
-  token: string;
+  /** Per field: the last edit that set it. Only that edit may clear it. */
+  owners: Record<string, string>;
   at: number;
   touchUpdatedAt: boolean;
   patch: Partial<StanzaSong>;
@@ -38,6 +39,34 @@ interface PendingEdit {
 const failedTokens = new Set<string>();
 
 const asJson = (value: unknown): string => JSON.stringify(value) ?? 'undefined';
+
+/** Too big to note, and only ever written with the recording itself. */
+const MEDIA_FIELDS = ['localAudioBlob', 'localVideoThumbnailBlob'];
+
+/** A field as it goes into a note: layers without their audio, which stays in the stored row. */
+function withoutLayerAudio(field: string, value: unknown): unknown {
+  if (field !== 'stems' || !Array.isArray(value)) return value;
+  // JSON drops `undefined`.
+  return (value as StanzaStemTrack[]).map((layer) => ({
+    ...layer,
+    localBlob: undefined,
+  }));
+}
+
+/** Noted layers with the row's audio put back, or `null` when the row does not have it. */
+function withLayerAudio(
+  layers: Omit<StanzaStemTrack, 'localBlob'>[],
+  row: StanzaSong
+): StanzaStemTrack[] | null {
+  const stored = new Map(
+    row.stems?.map((layer) => [layer.id, layer.localBlob])
+  );
+  if (!layers.every((layer) => stored.has(layer.id))) return null;
+  return layers.map((layer) => ({
+    ...layer,
+    localBlob: stored.get(layer.id)!,
+  }));
+}
 
 /** The row a patch produces. `patch.markers` must already be cleaned up and have ids. */
 export function applyStanzaSongPatch(
@@ -91,45 +120,93 @@ function readNote(key: string): PendingEdit | null {
   }
 }
 
-function clearNote(key: string, token: string): void {
-  if (readNote(key)?.token === token) localStorage.removeItem(key);
+/** Take fields out of a note. */
+function dropFields(
+  note: PendingEdit,
+  drop: (field: string) => boolean
+): PendingEdit {
+  const keep = <T>(fields: Record<string, T>) =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([field]) => !drop(field))
+    );
+  return {
+    ...note,
+    patch: keep(note.patch),
+    cleared: note.cleared.filter((field) => !drop(field)),
+    seen: keep(note.seen),
+    owners: keep(note.owners ?? {}),
+  };
+}
+
+/** Remove one edit from the note, and the note itself once nothing is left in it. */
+function clearEdit(key: string, token: string, now: number): void {
+  const note = readNote(key);
+  if (!note) return;
+  const rest = dropFields(note, (field) => {
+    const owner = note.owners?.[field];
+    return owner === token || (owner != null && failedTokens.has(owner));
+  });
+  if (Object.keys(rest.seen).length === 0) {
+    localStorage.removeItem(key);
+    return;
+  }
+  // What is left has still not been saved, so it stays newer than the row this save wrote.
+  const next = { ...rest, at: Math.max(rest.at, now + 1) };
+  try {
+    localStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    // The save landed; a leftover note is safe, since replay skips a newer row.
+  }
 }
 
 /**
- * Note an edit before its save starts. `base` is the row the user was looking at. Call `landed` once
- * the save commits, or `failed` if it is refused.
+ * Note an edit before its save starts. `base` is the row the user was looking at. Call `clear` once
+ * the save commits or a newer edit replaces this one, or `failed` if the save is refused.
  *
- * Patches that carry media (layers, a new recording) are too big to note and are skipped.
+ * Skipped when the edit brings audio the stored row does not have: a new recording or layer, or
+ * undoing the removal of one.
  */
 export function notePendingStanzaEdit(
-  { id, ...patch }: StanzaSongPatch,
+  { id, ...rawPatch }: StanzaSongPatch,
   base: StanzaSong | undefined,
   opts: { now: number; touchUpdatedAt: boolean }
-): { landed: () => void; failed: () => void } {
-  const notNoted = { landed: () => {}, failed: () => {} };
-  if (!base || !survivesJson(patch)) return notNoted;
+): { clear: () => void; failed: () => void } {
+  const notNoted = { clear: () => {}, failed: () => {} };
+  if (!base || MEDIA_FIELDS.some((field) => field in rawPatch)) return notNoted;
+  const storedLayers = new Set(base.stems?.map((layer) => layer.id));
+  if (rawPatch.stems?.some((layer) => !storedLayers.has(layer.id)))
+    return notNoted;
+  const patch = Object.fromEntries(
+    Object.entries(rawPatch).map(([field, value]) => [
+      field,
+      withoutLayerAudio(field, value),
+    ])
+  );
+  if (!survivesJson(patch)) return notNoted;
   const key = KEY_PREFIX + id;
   const token = `${opts.now}-${Math.random()}`;
   try {
     const stored = readNote(key);
-    const earlier = stored && !failedTokens.has(stored.token) ? stored : null;
+    const earlier =
+      stored &&
+      dropFields(stored, (field) =>
+        failedTokens.has(stored.owners?.[field] ?? '')
+      );
     const seen = { ...earlier?.seen };
+    const owners = { ...earlier?.owners };
     for (const [field, value] of Object.entries(patch)) {
-      seen[field] = [
-        ...(seen[field] ?? [asJson(base[field as keyof StanzaSong])]),
-        asJson(value),
-      ];
+      const start = withoutLayerAudio(field, base[field as keyof StanzaSong]);
+      seen[field] = [...(seen[field] ?? [asJson(start)]), asJson(value)];
+      owners[field] = token;
     }
-    const isCleared = (field: string) =>
-      patch[field as keyof typeof patch] === undefined;
     const note: PendingEdit = {
-      token,
-      at: opts.now,
+      owners,
+      at: Math.max(opts.now, earlier?.at ?? 0),
       touchUpdatedAt: opts.touchUpdatedAt || earlier?.touchUpdatedAt === true,
       patch: { ...earlier?.patch, ...patch },
       cleared: [
         ...(earlier?.cleared ?? []).filter((field) => !(field in patch)),
-        ...Object.keys(patch).filter(isCleared),
+        ...Object.keys(patch).filter((field) => patch[field] === undefined),
       ],
       seen,
     };
@@ -139,7 +216,7 @@ export function notePendingStanzaEdit(
     return notNoted;
   }
   return {
-    landed: () => clearNote(key, token),
+    clear: () => clearEdit(key, token, opts.now),
     // Only in memory: a save aborted by the page closing may also report failure, and that note is
     // the one to keep.
     failed: () => failedTokens.add(token),
@@ -157,6 +234,7 @@ export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
     return;
   }
   for (const key of keys) {
+    const raw = localStorage.getItem(key);
     const note = readNote(key);
     if (!note) {
       localStorage.removeItem(key);
@@ -172,11 +250,18 @@ export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
         const row = await songs.get(key.slice(KEY_PREFIX.length));
         // Deleted since, already saved, or changed later (another tab, a sync): leave it alone.
         if (!row || row.updatedAt >= note.at) return;
-        const untouched = Object.fromEntries(
+        const untouched: Partial<StanzaSong> = Object.fromEntries(
           Object.entries(patch).filter(([field]) =>
-            note.seen[field]?.includes(asJson(row[field as keyof StanzaSong]))
+            note.seen[field]?.includes(
+              asJson(withoutLayerAudio(field, row[field as keyof StanzaSong]))
+            )
           )
         );
+        if (untouched.stems) {
+          const layers = withLayerAudio(untouched.stems, row);
+          if (layers) untouched.stems = layers;
+          else delete untouched.stems;
+        }
         if (Object.keys(untouched).length === 0) return;
         await songs.put(
           applyStanzaSongPatch(row, untouched, {
@@ -185,7 +270,7 @@ export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
           })
         );
       });
-      clearNote(key, note.token);
+      if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
     } catch (error) {
       // Keep the note for the next open, and never stop the library from opening.
       console.warn('[stanza] could not restore an unsaved edit', error);
