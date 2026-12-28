@@ -5,6 +5,7 @@ import {
   isFromTiff,
   kindOf,
   questionsIn,
+  // @ts-expect-error -- plain .mjs script module, no types
 } from '../../scripts/questionCount.mjs';
 
 const claude = (text: string, at = '2026-12-28T10:00:00Z') => ({
