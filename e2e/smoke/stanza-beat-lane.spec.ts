@@ -101,8 +101,8 @@ test.describe('Stanza beat lane', () => {
     await page.getByRole('button', { name: 'Beat 1 here' }).click();
     await expect(lane).toHaveAttribute('aria-valuenow', '1250');
 
-    // Saved, not just previewed. The lane shows the new value at once and the write lands about
-    // 30-50 ms later, so a reload straight away cancels it: wait for the stored value first.
+    // Saved, not just previewed. The write lands about 30-50 ms after the lane moves, so wait for
+    // the stored value: this checks the save itself. The next test covers leaving before it lands.
     await expectSavedBeatOne(page, 1.25);
     await page.reload();
     await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
@@ -111,5 +111,54 @@ test.describe('Stanza beat lane', () => {
       '1250',
       { timeout: 15_000 },
     );
+  });
+
+  /**
+   * Saving rewrites the song's whole recording, about 700 ms for a 500 MB video. A held write lock
+   * stands in for that file, so the save is always still waiting when the page goes away.
+   */
+  test('Beat 1 survives a reload while the save is still running', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('STANZA_E2E_HOOKS', '1'));
+    await page.goto('/stanza/');
+    await page.waitForFunction(
+      () => (window as Window & { __stanzaE2e?: unknown }).__stanzaE2e != null,
+    );
+    await page.evaluate(async () => {
+      const w = window as Window & { __stanzaE2e?: { seedSongWithSoakPlayback: () => Promise<string> } };
+      await w.__stanzaE2e!.seedSongWithSoakPlayback();
+    });
+    await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
+    const lane = page.getByRole('slider', { name: 'Beat 1 position' });
+    await expect(lane).toHaveAttribute('aria-valuenow', '0', { timeout: 15_000 });
+
+    // The lock is held until the page goes away, so a slow machine cannot let the save through.
+    const shown = await page.evaluate(async () => {
+      const req = indexedDB.open('stanza-practice');
+      const db: IDBDatabase = await new Promise((r) => {
+        req.onsuccess = () => r(req.result);
+      });
+      const store = db.transaction('songs', 'readwrite').objectStore('songs');
+      await new Promise<void>((locked) => {
+        const hold = () => {
+          store.count().onsuccess = () => {
+            locked();
+            hold();
+          };
+        };
+        hold();
+      });
+      const el = document.querySelector<HTMLElement>('[aria-label="Beat 1 position"]')!;
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true }),
+      );
+      await new Promise((r) => setTimeout(r, 100));
+      return el.getAttribute('aria-valuenow');
+    });
+    expect(shown).toBe('500');
+    await page.reload();
+
+    await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
+    await expect(lane).toHaveAttribute('aria-valuenow', '500', { timeout: 15_000 });
+    await expectSavedBeatOne(page, 0.5);
   });
 });
