@@ -10,9 +10,25 @@ export const PHONE_BARS = [
 
 const MOST_TAP_TARGETS = 9;
 
+/**
+ * Popovers grow open from three quarters of their size, so one measured on the way looks narrower
+ * than it is. Wait until it is drawn at the width it is laid out at.
+ */
+async function expectFullSize(control: Locator) {
+  await expect
+    .poll(() =>
+      control.evaluate(
+        (el: HTMLElement) =>
+          el.getBoundingClientRect().width / el.offsetWidth
+      )
+    )
+    .toBeCloseTo(1, 2);
+}
+
 /** Fits from side to side. The page follows a playing song, so its card may be scrolled away. */
 export async function expectFitsAcross(control: Locator) {
   await expect(control).toBeVisible();
+  await expectFullSize(control);
   const [left, right, screen] = await control.evaluate((el) => {
     const box = el.getBoundingClientRect();
     return [box.left, box.right, document.documentElement.clientWidth];
