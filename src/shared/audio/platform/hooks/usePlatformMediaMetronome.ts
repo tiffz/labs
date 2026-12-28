@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useLayoutEffect,
+} from 'react';
 import { ensureAudioContextRunning } from '../../../playback/audioContextLifecycle';
 import { labsPlaybackSafeCallAsync } from '../../../utils/labsPlaybackSafeCall';
 import { MediaTimelineClock } from '../clocks';
@@ -147,7 +153,10 @@ export function usePlatformMediaMetronome(
   const mutedRef = useRef(muted);
   prefsRef.current = preferences;
   mutedRef.current = muted;
-  schedulerRef.current.setClickStyle(clickStyle);
+  // Before the effects below, which load what this style needs.
+  useLayoutEffect(() => {
+    schedulerRef.current.setClickStyle(clickStyle);
+  }, [clickStyle]);
 
   useEffect(() => {
     if (
