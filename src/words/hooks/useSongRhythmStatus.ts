@@ -14,18 +14,19 @@ import type { EffectiveSection } from '../utils/wordsSectionPlans';
 export type SongRhythmStatus = 'ready' | 'loading' | 'failed';
 
 /**
- * Loads the dictionary once the app is on screen, and says whether this song can have its rhythm. A
- * song that already has it does not render again when the dictionary lands.
+ * Says whether this song can have its rhythm, and loads the dictionary at once when it cannot. Any
+ * other song gets the dictionary later (`useWordsDownloadQueue`), and does not render again for it.
  */
 export function useSongRhythmStatus(sections: EffectiveSection[]): SongRhythmStatus {
-  useEffect(() => {
-    void loadProsodyDictionary();
-  }, []);
   const getStatus = useCallback((): SongRhythmStatus => {
     const dictionaryStatus = getProsodyDictionaryStatus();
     if (dictionaryStatus === 'ready') return 'ready';
     const isWaiting = sections.some((section) => lyricsAwaitDictionary(section.effectiveLyrics));
     return isWaiting ? dictionaryStatus : 'ready';
   }, [sections]);
-  return useSyncExternalStore(subscribeToProsodyDictionary, getStatus);
+  const status = useSyncExternalStore(subscribeToProsodyDictionary, getStatus);
+  useEffect(() => {
+    if (status === 'loading') void loadProsodyDictionary();
+  }, [status]);
+  return status;
 }

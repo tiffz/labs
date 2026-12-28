@@ -3,7 +3,7 @@ import { usePlayback } from '../shared/rhythm/usePlayback';
 import { usePlaybackWakeLock } from '../shared/audio/usePlaybackWakeLock';
 import { useMetronomePreferences } from '../shared/audio/platform/metronome';
 import { DEFAULT_PLAYBACK_SETTINGS } from '../shared/rhythm/types';
-import type { PlaybackSettings, TimeSignature } from '../shared/rhythm/types';
+import type { PlaybackSettings } from '../shared/rhythm/types';
 import type { WordRhythmGenerationSettings } from './utils/prosodyEngine';
 import type { SoundType } from '../shared/music/soundOptions';
 import {
@@ -32,8 +32,8 @@ import {
   useWordsBackingBeatMeter,
   useWordsKeyboardShortcuts,
   useWordsPlaybackLifecycle,
-  useWordsTimeSignatureChange,
 } from './hooks/useWordsPlaybackLifecycle';
+import { useWordsDownloadQueue } from './hooks/useWordsDownloadQueue';
 import { useWordsSongModel } from './hooks/useWordsSongModel';
 import { useWordsSectionsColumnProps } from './hooks/useWordsSectionsColumnProps';
 import { useWordsPlaybackRailProps } from './hooks/useWordsPlaybackRailProps';
@@ -53,9 +53,8 @@ import {
 import {
   APP_DEFAULT_GENERATION_SETTINGS,
   BACKING_FALLBACK_TEMPLATE,
-  DEFAULT_TIME_SIGNATURE,
 } from './utils/wordsAppDefaults';
-import { readWordsLink, WORDS_LINK_DEFAULTS } from './utils/wordsLink';
+import { WORDS_LINK_DEFAULTS } from './utils/wordsLink';
 
 const App: React.FC = () => {
   const sectionsState = useWordsSectionsState();
@@ -64,6 +63,9 @@ const App: React.FC = () => {
     setSections,
     songKey,
     setSongKey,
+    timeSignature,
+    setTimeSignature,
+    changeTimeSignature,
     lyricImportOpen,
     setLyricImportOpen,
     lyricImportText,
@@ -71,7 +73,6 @@ const App: React.FC = () => {
   } = sectionsState;
 
   const [linkRhythm, setLinkRhythm] = useState<string | null>(null);
-  const [timeSignature, setTimeSignature] = useState<TimeSignature>(DEFAULT_TIME_SIGNATURE);
 
   const {
     preferences: metronomePreferences,
@@ -100,9 +101,8 @@ const App: React.FC = () => {
   const [drumsMuted, setDrumsMuted] = useState<boolean>(false);
   const [accentMuted, setAccentMuted] = useState<boolean>(false);
   const [metronomeMuted, setMetronomeMuted] = useState<boolean>(false);
-  // Read from the link at once: the default sound would start its download before the link is applied.
   const [chordSoundType, setChordSoundType] = useState<SoundType>(
-    () => readWordsLink(window.location.search).chordSoundType
+    WORDS_LINK_DEFAULTS.chordSoundType
   );
   const [chordVolume, setChordVolume] = useState<number>(WORDS_LINK_DEFAULTS.chordVolume);
   const [chordMuted, setChordMuted] = useState<boolean>(false);
@@ -158,14 +158,10 @@ const App: React.FC = () => {
   const chordInstrumentRef = useRef<Instrument | null>(null);
   const chordInstrumentTypeRef = useRef<SoundType | null>(null);
   const lastChordMeasureRef = useRef<number | null>(null);
-  const urlHistoryStateRef = useRef<UrlRoutingHistoryState>({ lastPushTime: 0 });
+  const urlHistoryStateRef = useRef<UrlRoutingHistoryState>({ lastChangeTime: 0 });
   const handleStopRef = useRef<(() => void) | null>(null);
 
-  const changeTimeSignature = useWordsTimeSignatureChange({
-    timeSignature,
-    setTimeSignature,
-    applySectionsChange: sectionsState.applySectionsChange,
-  });
+  const { onScoreDrawn, mayLoadPiano } = useWordsDownloadQueue();
 
   const songModel = useWordsSongModel({
     sections,
@@ -420,6 +416,7 @@ const App: React.FC = () => {
     notation,
     darbukaEditUrl: songModel.darbukaEditUrl,
     getPlaybackScrollContainer,
+    onScoreDrawn,
   });
 
   useWordsBackingBeatPlayback({
@@ -459,8 +456,7 @@ const App: React.FC = () => {
     setIsScoreActionsStuck
   );
 
-  // The samples are ~2 MB, so on a slow phone they wait until the song can play.
-  useSampledPianoPreload(hasRhythm ? chordSoundType : 'piano', setSampledPianoLoad);
+  useSampledPianoPreload(mayLoadPiano ? chordSoundType : 'piano', setSampledPianoLoad);
 
   useWordsChordPlayback({
     isPlaying,

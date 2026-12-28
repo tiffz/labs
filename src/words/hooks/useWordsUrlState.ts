@@ -107,7 +107,7 @@ export function useWordsUrlState(
     if (!isAsOpened) editedRef.current = opened;
     const isUnedited = editedRef.current !== opened;
     // A quick edit replaces the entry before it, which must not be the song that was just opened.
-    if (isUnedited) urlHistoryStateRef.current.lastPushTime = 0;
+    if (isUnedited) urlHistoryStateRef.current.lastChangeTime = 0;
     const params = new URLSearchParams();
     const generationSettingsJson = encodeGenerationSettingsJson(
       state.generationSettings
