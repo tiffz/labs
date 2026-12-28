@@ -100,6 +100,11 @@ function buildGrid(
 }
 
 export type MediaPollOptions = {
+  /**
+   * `ctx.currentTime` when `timelineSec` was worked out from it. The clock can move between two
+   * reads in one task (measured: 5.3 ms), which shifts every click by that much.
+   */
+  audioTime?: number;
   /** Timeline seconds per audio-clock second (`playbackRate`). Omitted or invalid means 1. */
   rate?: number;
   /**
@@ -121,6 +126,13 @@ export type GridClickStyle = {
   /** False while beat 1 is unknown: every beat then sounds the same. */
   accentBeatOne: boolean;
 };
+
+/**
+ * How far ahead chart and progression playback queue clicks, in seconds. Without it a click is found
+ * only once its beat has passed, so it sounds up to a frame late. It must outlast a slow frame;
+ * stopping, or turning the metronome off, calls off what is queued.
+ */
+export const PLAYBACK_CLICK_LOOK_AHEAD_SEC = 0.2;
 
 /** Default click gain is 0.5; this puts a bright beat 1 at 0.7, the most that leaves headroom. */
 const BRIGHT_CLICK_GAIN = 1.4;
@@ -308,7 +320,7 @@ export class GridMetronomeScheduler {
     // The audio time that goes with `timelineSec`. Read it now: the first poll awaits sample loads
     // below, and reading `ctx.currentTime` after that wait shifted every click of the poll late by
     // the load time.
-    const pollAudioTime = ctx.currentTime;
+    const pollAudioTime = media.audioTime ?? ctx.currentTime;
     // Timeline seconds per audio-clock second: at 0.5x a second of song takes two of audio clock.
     const rate =
       media.rate != null && Number.isFinite(media.rate) && media.rate > 0
@@ -323,7 +335,7 @@ export class GridMetronomeScheduler {
        * With a look-ahead, clicks sit queued long enough for the timeline to move under them: a
        * seek, a speed change, or a media clock that wanders (see `MediaClockTiming`). Every click is
        * timed from one reference reading and re-queued when the timeline leaves it. With no
-       * look-ahead (Chords) none of this runs, and each poll times its clicks from itself.
+       * look-ahead none of this runs, and each poll times its clicks from itself.
        */
       const mediaSlaved = lookAheadSec > 0;
       /** The slot a jump back landed on is owed from here: it may sound later than the rest. */
@@ -437,6 +449,9 @@ export class GridMetronomeScheduler {
 
         const slotTimelineSec = this.anchorSec + slot * this.slotDurationSec;
         const audioTime = audioTimeOf(slotTimelineSec);
+        // Reset while the samples loaded: playback stopped, so there is no time to play at.
+        // Leave the slot count alone, or the next play loses its first beats.
+        if (!Number.isFinite(audioTime)) return;
         // Only the landing's own slot: everything since would fire on the same sample.
         const owed =
           owedFromSec !== null &&

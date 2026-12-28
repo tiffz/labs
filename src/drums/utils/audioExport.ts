@@ -2,6 +2,7 @@ import type { ParsedRhythm } from '../types';
 import type { PlaybackSettings } from '../types/settings';
 import { getDefaultBeatGrouping, getBeatGroupInfo, getBeatGroupingInSixteenths, getSixteenthsPerMeasure } from './timeSignatureUtils';
 import { createReverb, convertReverbStrengthToWetLevel } from './reverb';
+import { startClick } from '../../shared/audio/clickService';
 import { encodeAudioBuffer } from '../../shared/music/audioCodecs';
 
 // Import audio files
@@ -244,7 +245,7 @@ export async function renderRhythmAudio(
             gainNode.connect(offlineContext.destination);
           }
 
-          source.start(downbeatTime);
+          startClick(source, downbeatTime);
         }
 
         // Add beat group starts (one click per beat group)
@@ -272,7 +273,7 @@ export async function renderRhythmAudio(
                 gainNode.connect(offlineContext.destination);
               }
 
-              source.start(beatTime);
+              startClick(source, beatTime);
             }
           }
         });

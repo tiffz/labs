@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '../labsTest';
+import { heardSounds, installHeardSoundsProbe } from '../helpers/heardSounds';
 
 /**
  * CUJ-001 (src/chords/CUJs.md): generate a progression and hear it. The load smoke proves the page
@@ -103,6 +104,35 @@ test.describe('Chord progression playback', () => {
         [...want.pitchClasses].sort((a, b) => a - b),
       );
       expect(Math.min(...chord.notes) % 12, `${want.symbol} bass`).toBe(want.pitchClasses[0]);
+    });
+  });
+
+  test('sounds the metronome with the chords, from beat 1 and across the loop', async ({ page }) => {
+    await installHeardSoundsProbe(page);
+    const tempo = 180;
+    const params = new URLSearchParams({
+      progression: 'I–V–vi–IV',
+      key: 'D',
+      tempo: String(tempo),
+      time: '4/4',
+      styling: 'simple',
+      measuresPerChord: '1',
+    });
+    await page.goto(`/chords/?${params}`);
+    await page.getByRole('button', { name: 'Metronome off' }).first().click();
+    await page.locator('.play-button').click();
+    // One pass is 16 beats; go two bars into the next.
+    const CLICKS = 24;
+    await expect
+      .poll(async () => (await heardSounds(page)).clicks.length, { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(CLICKS);
+    await page.locator('.play-button').click();
+
+    const { clicks, notes } = await heardSounds(page);
+    const beatOne = notes[0];
+    clicks.slice(0, CLICKS).forEach((click, i) => {
+      expect(click.clock, 'clicks share the chords’ clock').toBe(beatOne.clock);
+      expect(click.heard - beatOne.heard, `click ${i + 1}`).toBeCloseTo((i * 60) / tempo, 2);
     });
   });
 });

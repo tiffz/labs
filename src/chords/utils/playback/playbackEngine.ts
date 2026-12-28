@@ -100,7 +100,7 @@ export class PlaybackEngine {
   /**
    * Get or create AudioContext
    */
-  private getAudioContext(): AudioContext {
+  getAudioContext(): AudioContext {
     if (!this.audioContext || this.audioContext.state === 'closed') {
       const managed = createManagedAudioContext();
       this.audioContext = managed.context;
@@ -592,8 +592,9 @@ export class PlaybackEngine {
     // Do an immediate scheduler tick to start audio
     this.schedulerTick();
     
-    // Start UI loop
-    this.uiAnimationFrame = requestAnimationFrame(this.uiTick);
+    // Start UI loop. The first tick runs now, not on the next frame: it queues beat 1's metronome
+    // click, and a slow frame outlasts the lead-in.
+    this.uiTick();
   }
   
   /**
@@ -630,6 +631,20 @@ export class PlaybackEngine {
     }
   }
   
+  /**
+   * The clock the notes play on, one reading of it, and the beat at that reading (see `getSignedBeatsElapsed`). The
+   * metronome plays on this clock, so its clicks land with the notes. Null when stopped.
+   */
+  getMetronomeClock(): { context: AudioContext; audioTime: number; beats: number } | null {
+    if (!this.audioContext || !this.transport?.isPlaying()) return null;
+    const audioTime = this.audioContext.currentTime;
+    return {
+      context: this.audioContext,
+      audioTime,
+      beats: this.transport.getSignedBeatsElapsed(audioTime),
+    };
+  }
+
   /**
    * Check if currently playing
    */

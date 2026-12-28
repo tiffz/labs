@@ -10,6 +10,8 @@ import { test, expect, type Page } from '../labsTest';
 
 interface ScheduledStart {
   when: number;
+  /** How long after `when` the sample is first heard: silence in the file that was not skipped. */
+  delaySec: number;
   rate: number;
   /** File the buffer was decoded from, e.g. `click.mp3`. */
   sample: string;
@@ -61,9 +63,14 @@ async function installProbes(page: Page): Promise<void> {
 
     const originalStart = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: number[]) {
-      const when = args[0] ?? 0;
+      const [when = 0, offset = 0] = args;
+      const samples = this.buffer!.getChannelData(0);
+      let peak = 0;
+      for (const s of samples) peak = Math.max(peak, Math.abs(s));
+      const onset = samples.findIndex((s) => Math.abs(s) >= peak * 0.05) / this.buffer!.sampleRate;
       window.__countStarts!.push({
         when: Math.max(when, this.context.currentTime),
+        delaySec: (onset - offset) / this.playbackRate.value,
         rate: this.playbackRate.value,
         sample: (this.buffer && bufferSource.get(this.buffer)) ?? '',
       });
@@ -126,6 +133,8 @@ test.describe('Count metronome output', () => {
 
     // Audio: only clicks (voice and drum are off), one per eighth, strong on the quarters.
     expect(starts.map((s) => s.sample)).toEqual(Array(SLOTS_PER_BAR * 2).fill('click.mp3'));
+    // Heard on the beat: `click.mp3` opens with 46 ms of silence, 31 ms on the weak clicks.
+    for (const s of starts) expect(Math.abs(s.delaySec)).toBeLessThan(0.002);
     for (let i = 1; i < starts.length; i += 1) {
       expect(starts[i].when - starts[i - 1].when, `gap before click ${i}`).toBeCloseTo(SLOT_SEC, 3);
     }

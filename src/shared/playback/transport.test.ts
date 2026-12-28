@@ -52,4 +52,16 @@ describe('Transport', () => {
     ctx.setTime(10.3); // 0.25 s past beat 0 = half a beat at 120 BPM.
     expect(transport.getPositionInBeats()).toBeCloseTo(0.5, 6);
   });
+
+  it('counts signed beats up to beat 0 and on through a loop, for clicks queued ahead', () => {
+    const ctx = makeContext();
+    ctx.setTime(10);
+    const transport = new Transport(ctx);
+    transport.start(120, 4, { numerator: 4, denominator: 4 }, 0.05);
+    expect(transport.getSignedBeatsElapsed()).toBeCloseTo(-0.1, 6);
+
+    ctx.setTime(12.3); // 2.25 s past beat 0: half a beat into the second loop.
+    expect(transport.getPositionInBeats()).toBeCloseTo(0.5, 6);
+    expect(transport.getSignedBeatsElapsed()).toBeCloseTo(4.5, 6);
+  });
 });

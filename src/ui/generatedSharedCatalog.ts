@@ -228,6 +228,23 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-clickservice-ts-clickleadsec",
+    "name": "clickLeadSec",
+    "path": "src/shared/audio/clickService.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Silence before the click in `buffer`, in seconds. Measured once per buffer.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [
+      "drums"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-clickservice-ts-loadclicksample",
     "name": "loadClickSample",
     "path": "src/shared/audio/clickService.ts",
@@ -238,7 +255,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -254,7 +273,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "interface",
     "demoId": null
   },
@@ -269,7 +290,26 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-clickservice-ts-startclick",
+    "name": "startClick",
+    "path": "src/shared/audio/clickService.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Start a click so it is heard at `when`. Every player of `click.mp3` must use this, not `source.start`: the file opens with 46 ms of silence, so a plain start sounds that much late, and a click pitched up to 1.5x only 31 ms late, which makes the eighths uneven.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -823,6 +863,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "chords"
     ],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-metronome-gridmetronomeplayback-ts-playback-click-look-ahead-sec",
+    "name": "PLAYBACK_CLICK_LOOK_AHEAD_SEC",
+    "path": "src/shared/audio/metronome/gridMetronomePlayback.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How far ahead chart and progression playback queue clicks, in seconds. Without it a click is found only once its beat has passed, so it sounds up to a frame late. It must outlast a slow frame; stopping, or turning the metronome off, calls off what is queued.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [
+      "chords"
+    ],
+    "exportType": "const",
     "demoId": null
   },
   {
