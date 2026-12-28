@@ -27,4 +27,12 @@ describe('the emoji font Corp asks for', () => {
   it('has the digits that count items', () => {
     expect([...'0123456789'].filter((digit) => !asked.has(digit))).toEqual([]);
   });
+
+  it('comes after the Apple font, because Safari draws this one as blanks', () => {
+    const families = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.css'))
+      .flatMap((file) => readFileSync(join(__dirname, file), 'utf8').match(/font-family:[^;]*Noto Color Emoji[^;]*;/g) ?? []);
+    expect(families.length).toBeGreaterThan(2);
+    for (const family of families) expect(family).toMatch(/Apple Color Emoji.*Noto Color Emoji/s);
+  });
 });

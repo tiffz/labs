@@ -92,7 +92,8 @@ body {
 
 .entity {
   font-size: calc(var(--tile-size) * 0.8);
-  font-family: 'Noto Color Emoji', sans-serif;
+  font-family:
+    'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -164,7 +165,8 @@ body {
   justify-content: center;
   align-items: center;
   font-size: 22px;
-  font-family: 'Noto Color Emoji', sans-serif;
+  font-family:
+    'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif;
   cursor: pointer;
   position: relative;
   transition: background-color 0.2s;

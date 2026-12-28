@@ -11,7 +11,7 @@ import { initMaterialIconRuntime } from '../shared/ui/icons/materialIconsBootstr
 import '../shared/components/music/appSharedThemes.css';
 import '../shared/styles/labsChrome.css';
 import './styles/corp.css';
-import CorpApp from './App';
+import CorpRoot from './CorpRoot';
 
 // Install server logging for this app
 installServerLogger('CORP');
@@ -25,7 +25,7 @@ if (rootEl) {
     <LabsErrorBoundary appId="corp">
       <StrictMode>
       <ThemeProvider theme={getAppTheme('corp')}>
-        <CorpApp />
+        <CorpRoot />
       </ThemeProvider>
       </StrictMode>
     </LabsErrorBoundary>,
