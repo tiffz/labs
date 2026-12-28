@@ -7,15 +7,28 @@
  * The edge is the gap between them. Be sharp about the company, kind to the people in it,
  * and never let Kevin be the joke. He makes them.
  */
-import type { Prop, PropKind, RoomKind } from './floor';
-import type { ApproverKind, PerkKind, Problem, Stamp, Want } from './game';
-
-/**
- * `rank` decides what the player reads when several things happen in one turn. Only the top line
- * shows Kevin's reply, so anything that teaches a rule must outrank flavor.
- */
-export type Line = { text: string; kevin?: string; rank?: Rank };
-type Rank = 0 | 1 | 2 | 3 | 4;
+import type { RoomKind } from './floor';
+import type { PerkKind, Problem, Stamp } from './game';
+import type { Line } from './copyLine';
+export { type Line } from './copyLine';
+export {
+  KEVIN_ATTENDS,
+  KEVIN_LEAVES,
+  KEVIN_PROMOTED,
+  KEVIN_BOUNCE,
+  KEVIN_SYNC,
+  APPROVER_NAME,
+  asks,
+  oneMoreThing,
+  approvedBy,
+  alreadyApproved,
+  reassigned,
+  KEVIN_FULL,
+  kevinClosed,
+  chat,
+  takenBy,
+} from './copyPeople';
+export { roomName, enter, liftNeeds, bump } from './copyPlaces';
 
 export const FIRST_BUG = 'Button is slightly blue';
 export const BUG_TITLES = [
@@ -46,32 +59,6 @@ export const MERGE_HINT = 'push two bugs together and it counts as one';
 export const NEW_THREAD: Line = {
   text: 'A friendly reminder about the fridge went to all 4,000 of you. Please do not reply.',
   kevin: "don't touch it. i mean the email",
-  rank: 3,
-};
-
-export const KEVIN_ATTENDS: Line = {
-  text: 'Kevin will represent you in the meeting.',
-  kevin: "i'm in it now. nobody knows who called it",
-  rank: 2,
-};
-export const KEVIN_LEAVES: Line = {
-  text: 'Kevin is out of office. Everything he was doing is now 1 outage, for efficiency.',
-  kevin: 'auto-reply: if this is urgent, it was also urgent in march',
-  rank: 4,
-};
-export const KEVIN_PROMOTED: Line = {
-  text: 'Please join us in congratulating Kevin, who is your manager.',
-  kevin: 'i opened my laptop and this had already happened',
-  rank: 4,
-};
-export const KEVIN_BOUNCE: Line = {
-  text: 'Kevin sees this as a great opportunity for you.',
-  kevin: "i'm not allowed to do things anymore. i asked",
-  rank: 3,
-};
-export const KEVIN_SYNC: Line = {
-  text: 'Kevin has scheduled time to discuss your bandwidth.',
-  kevin: 'the calendar did this by itself. bring a snack',
   rank: 3,
 };
 
@@ -287,254 +274,6 @@ export const comesBack = ({ kind, title }: Problem): Line =>
         rank: 3,
       };
 
-const ROOM_NAME: Record<RoomKind, string> = {
-  team: 'Your team',
-  meeting: 'Room: Clarity',
-  kitchen: 'Micro-kitchen',
-  platform: 'Platform',
-  prod: 'Prod',
-  lobby: 'Elevators',
-  storage: 'Storage',
-};
-const RENAMED: Partial<Record<RoomKind, string>> = {
-  meeting: 'Room: Alignment',
-  kitchen: 'Kitchen',
-  platform: 'Foundations',
-};
-export const roomName = (room: RoomKind, round: number) =>
-  (round % 2 === 1 && RENAMED[room]) || ROOM_NAME[room];
-const ENTER: Record<RoomKind, Line> = {
-  team: { text: 'You are back at your desk.', rank: 0 },
-  meeting: {
-    text: 'You enter Clarity. It is booked until 2031.',
-    kevin: 'back out slowly. they can smell an agenda',
-    rank: 2,
-  },
-  kitchen: {
-    text: 'You enter the micro-kitchen. An email about it already exists.',
-    kevin: 'they took the good snacks. update your resume',
-    rank: 2,
-  },
-  platform: {
-    text: 'You enter Platform. Everyone depends on them. Nobody has told them.',
-    kevin: 'they have a sign that says days since. just "days since"',
-    rank: 2,
-  },
-  prod: {
-    text: 'You enter Prod. Please do not enter Prod.',
-    kevin: "is it warm in there. it shouldn't be warm",
-    rank: 2,
-  },
-  lobby: {
-    text: 'You found the elevator. It goes up, with approval.',
-    kevin: "you need 3. i know. it's an elevator",
-    rank: 2,
-  },
-  storage: {
-    text: 'You enter Storage. This is where launches go.',
-    kevin: "mine's the third box. it did fine. nobody told anyone",
-    rank: 2,
-  },
-};
-
-const ENTER_AGAIN: Record<RoomKind, Line> = {
-  team: { text: 'You are back at your desk.', rank: 0 },
-  meeting: {
-    text: 'Clarity has been renamed Alignment. The chairs are the same.',
-    kevin: 'the booking moved too. still 2031',
-    rank: 2,
-  },
-  kitchen: {
-    text: 'The micro-kitchen has been reduced to a kitchen.',
-    kevin: 'we lost the micro. morale is down',
-    rank: 2,
-  },
-  platform: {
-    text: 'Platform has been renamed Foundations. They found out from you.',
-    kevin: "don't tell them which team is Platform now",
-    rank: 2,
-  },
-  prod: {
-    text: 'You enter Prod. It has been moved closer, for convenience.',
-    kevin: 'whose',
-    rank: 2,
-  },
-  lobby: {
-    text: 'You found the elevator. It has a new mission statement.',
-    kevin: '"up". they got it down to one word. took a year',
-    rank: 2,
-  },
-  storage: {
-    text: 'You enter Storage. Your last floor is in here.',
-    kevin: 'hey, my mug',
-    rank: 2,
-  },
-};
-export const enter = (room: RoomKind, round: number, have: number) =>
-  room === 'lobby' && have >= 3
-    ? {
-        text: 'The elevator is right there.',
-        kevin: 'go go go',
-        rank: 2 as const,
-      }
-    : (round % 2 === 1 ? ENTER_AGAIN : ENTER)[room];
-
-export const APPROVER_NAME: Record<ApproverKind, string> = {
-  design: 'Design',
-  legal: 'Legal',
-  data: 'Data',
-  oncall: 'On-call',
-  dave: 'Dave',
-};
-const ASKS: Record<Want, { text: (who: string) => string; kevin: string }> = {
-  clean: {
-    text: (who) => `${who} will approve once nothing in this room is broken.`,
-    kevin: 'push it out the door. "in this room" is doing a lot of work there',
-  },
-  meeting: {
-    text: (who) => `${who} can only decide in a meeting.`,
-    kevin: 'so bring one. following you is their whole thing',
-  },
-  doc: {
-    text: (who) => `${who} would love to approve. ${who} needs a document.`,
-    kevin: 'any document. seriously. nobody has ever opened one',
-  },
-  prod: {
-    text: (who) => `${who} will approve when Prod is quiet.`,
-    kevin: "it doesn't have to be fixed. it has to be somewhere else",
-  },
-};
-export const asks = (who: ApproverKind, want: Want): Line => ({
-  text: ASKS[want].text(APPROVER_NAME[who]),
-  kevin: ASKS[want].kevin,
-  rank: 3,
-});
-const MORE: Record<Want, string> = {
-  clean: 'Could nothing in this room be broken?',
-  meeting: 'Could we discuss it in a meeting?',
-  doc: 'Could they see a document?',
-  prod: 'Could Prod be quiet?',
-};
-export const oneMoreThing = (who: ApproverKind, want: Want): Line => ({
-  text: `${APPROVER_NAME[who]} loves it. One more thing. ${MORE[want]}`,
-  kevin: "it's never the last thing. it's a law, like gravity",
-  rank: 4,
-});
-const APPROVES: Record<ApproverKind, Line> = {
-  design: {
-    text: 'Design approves. The new blue is called Blue.',
-    kevin: "that's what the old one was called",
-    rank: 4,
-  },
-  legal: {
-    text: 'Legal approves the button, in writing, in this jurisdiction.',
-    kevin: "don't press it in ohio",
-    rank: 4,
-  },
-  data: {
-    text: 'Data approves. They have named a chart after you.',
-    kevin: "it's not going up",
-    rank: 4,
-  },
-  oncall: {
-    text: 'On-call approves. They have asked for one night of sleep.',
-    kevin: 'let them have it',
-    rank: 4,
-  },
-  dave: {
-    text: 'Dave approves. Dave would have approved in January.',
-    kevin: 'nobody asked dave?',
-    rank: 4,
-  },
-};
-export const approvedBy = (
-  who: ApproverKind,
-  count: number,
-  round: number,
-  had?: Want
-): Line =>
-  finish(
-    count,
-    round,
-    had === 'doc'
-      ? {
-          ...LUNCH_MENU,
-          text: `${APPROVER_NAME[who]} approves. ${LUNCH_MENU.text}`,
-        }
-      : round % 2 === 1
-        ? APPROVES_AGAIN[who]
-        : APPROVES[who]
-  );
-const LUNCH_MENU: Line = {
-  text: 'The document was compelling.',
-  kevin: 'it was a lunch menu',
-  rank: 4,
-};
-const finish = (count: number, round: number, line: Line): Line =>
-  count >= 3
-    ? {
-        text: `${line.text} That is all 3!`,
-        kevin: WORD_GOT_OUT[round % WORD_GOT_OUT.length],
-        rank: 4,
-      }
-    : line;
-const WORD_GOT_OUT = [
-  'word got out. everyone has feedback now. follow the lights. RUN',
-  'someone replied "quick question". GO',
-  'they want to loop in finance. GO GO GO',
-  "a vp said the word 'purple'. RUN",
-  "last one. don't make eye contact. RUN",
-];
-const APPROVES_AGAIN: Record<ApproverKind, Line> = {
-  design: {
-    text: 'Design approves. They would like it noted that they cried.',
-    kevin: 'good crying. i think',
-    rank: 4,
-  },
-  legal: {
-    text: 'Legal approves. The approval is 40 pages.',
-    kevin: 'page 31 is just the word "no" crossed out',
-    rank: 4,
-  },
-  data: {
-    text: 'Data approves. The change is statistically significant to Data.',
-    kevin: 'sample size was me',
-    rank: 4,
-  },
-  oncall: {
-    text: 'On-call approves, from under a desk.',
-    kevin: 'that desk is booked until 4',
-    rank: 4,
-  },
-  dave: {
-    text: 'Dave approves. Dave asks how you are.',
-    kevin: 'that was a real question. you can answer it',
-    rank: 4,
-  },
-};
-export const alreadyApproved = (who: ApproverKind, count: number): Line =>
-  [
-    {
-      text: `${APPROVER_NAME[who]} asks what they approved.`,
-      kevin: "don't tell them. walk away. smile",
-      rank: 2 as const,
-    },
-    {
-      text: `${APPROVER_NAME[who]} already approved. Asking again would restart it.`,
-      kevin: 'i did that once. lost a whole spring',
-      rank: 2 as const,
-    },
-  ][count % 2];
-
-export const liftNeeds = (have: number): Line => ({
-  text: `The elevator needs 3 approvals. You have ${have}.`,
-  kevin:
-    have === 0
-      ? 'one of them is a guy named dave. nobody has met dave'
-      : 'i used to take the stairs. they put the stairs behind the elevator',
-  rank: 3,
-});
-
 const COFFEE: readonly Line[] = [
   {
     text: "You found a coffee. It is somebody's.",
@@ -553,99 +292,6 @@ const COFFEE: readonly Line[] = [
   },
 ];
 export const coffee = (count: number) => COFFEE[count % COFFEE.length];
-
-/** What you get for bumping into the furniture. */
-const BUMPS: Record<PropKind, readonly Line[]> = {
-  desk: [
-    { text: 'A standing desk. It is sitting.' },
-    { text: 'A sticky note: "temporary, remove by 2019."' },
-    { text: 'Someone left a tab open. It is 340 tabs.' },
-    { text: 'A rubber duck. It has been promoted.' },
-    {
-      text: 'Four monitors and one good idea.',
-      kevin: 'i know that guy. it is a really good idea',
-    },
-    {
-      text: 'The code is self-documenting. The document is out of date.',
-    },
-    {
-      text: 'This monitor has shown one spinner since March.',
-      kevin: "don't refresh it. it's close",
-    },
-    { text: 'The desk is unassigned. The backpack on it is not.' },
-    {
-      text: 'A script named deploy_real_final.sh. It runs everything.',
-      kevin: 'shh. it can sense doubt',
-    },
-  ],
-  plant: [
-    {
-      text: 'A plastic plant. Someone waters it.',
-      kevin: 'let them have this',
-    },
-    { text: 'A real plant. It was not told about the reorg.' },
-    {
-      text: 'This plant is shared by 3 teams. It is dying.',
-      kevin: 'each team thinks another team has it',
-    },
-    { text: 'This plant has been here longer than the company.' },
-  ],
-  table: [
-    { text: 'The table seats 12. 31 are invited.' },
-    { text: 'Two engineers once met here by accident. It became a platform.' },
-    { text: 'There is an agenda. It says "agenda."' },
-  ],
-  board: [
-    {
-      text: 'The whiteboard says DO NOT ERASE. It is blank.',
-      kevin: 'someone followed the wrong half',
-    },
-  ],
-  fridge: [
-    {
-      text: 'The fridge. Inside is one yogurt and 4,000 opinions.',
-      kevin: "the yogurt's mine. don't tell anyone",
-    },
-  ],
-  coffee: [
-    {
-      text: 'The coffee machine is updating its privacy policy.',
-      kevin: 'just hit accept. everyone does',
-    },
-  ],
-  counter: [
-    { text: 'A bowl of fruit, for photographs.' },
-    {
-      text: 'The healthy snacks are at eye level. The good ones are behind them.',
-    },
-  ],
-  rack: [
-    {
-      text: 'The label says GREG. Nobody knows who Greg is.',
-      kevin: 'greg knows',
-    },
-    { text: 'This server is load-bearing.' },
-    { text: 'It hums in a way that costs money.' },
-    {
-      text: 'A sign: "Do not turn off. We forgot why."',
-      kevin: 'we did not forget. we agreed not to say',
-    },
-  ],
-  lift: [],
-  box: [
-    {
-      text: '400 T-shirts for a product that no longer exists.',
-      kevin: 'ooh what size',
-    },
-    { text: 'A box of awards for a launch. The launch is also in the box.' },
-    { text: 'Laptops from the last reorg. One is still in a meeting.' },
-    { text: 'A banner: WE ARE JUST GETTING STARTED. It is from 2016.' },
-  ],
-};
-export const bump = ({ kind, line }: Prop, count: number): Line => ({
-  ...BUMPS[kind][(line + count) % BUMPS[kind].length],
-  rank: 0,
-});
 
 /** The run: one button, 5 rounds of feedback. `button` is how it looks while you are working on it. */
 export type Task = {
@@ -847,115 +493,6 @@ export const LIFT_OPENS: Line = {
   kevin: 'wait. it works?',
 };
 
-export const reassigned = (count: number): Line =>
-  REASSIGNED[(count - 1) % REASSIGNED.length];
-const REASSIGNED: readonly Line[] = [
-  {
-    text: 'Kevin owns this now. Thank you, Kevin.',
-    kevin: 'wait what is it',
-    rank: 2,
-  },
-  { text: 'Kevin has stepped up.', kevin: 'i was standing still', rank: 2 },
-  {
-    text: 'Kevin is the right person for this.',
-    kevin: 'i was the nearest person for this',
-    rank: 2,
-  },
-  {
-    text: 'Kevin was excited to take this on.',
-    kevin: 'define excited',
-    rank: 2,
-  },
-];
-export const KEVIN_FULL: Line = {
-  text: 'Kevin has identified the right owner. It is you.',
-  kevin: "i'm still on the last one! one more and i'm using my vacation days",
-  rank: 3,
-};
-const KEVIN_CLOSED: readonly Line[] = [
-  {
-    text: 'Kevin finished something. Leadership would like to thank leadership.',
-    kevin: "they thanked each other. i was cc'd",
-    rank: 1,
-  },
-  {
-    text: 'Kevin closed one for you.',
-    kevin: 'it took 10 minutes. getting access took 2 weeks',
-    rank: 1,
-  },
-  {
-    text: 'Kevin fixed it by turning it off.',
-    kevin: "nobody's noticed. it's been off since lunch",
-    rank: 1,
-  },
-  {
-    text: 'Kevin fixed it. A dashboard has turned green.',
-    kevin: 'the dashboard is a picture',
-    rank: 1,
-  },
-];
-export const kevinClosed = (count: number) =>
-  KEVIN_CLOSED[count % KEVIN_CLOSED.length];
-
-const CHATS: readonly Line[] = [
-  {
-    text: 'You and Kevin have met. Notes will follow.',
-    kevin: 'there are no notes',
-    rank: 0,
-  },
-  {
-    text: 'You and Kevin blocked a hallway. It was logged as mentoring.',
-    kevin: "i have a dog now. that's my context",
-    rank: 0,
-  },
-  {
-    text: 'You and Kevin discussed the button.',
-    kevin: 'honestly i liked the first blue',
-    rank: 0,
-  },
-  {
-    text: 'You and Kevin stood near each other, productively.',
-    kevin: 'this is the best part of my day',
-    rank: 0,
-  },
-  {
-    text: 'You and Kevin blocked a hallway. It was logged as mentoring.',
-    kevin: 'which one of us was the mentor',
-    rank: 0,
-  },
-];
-const MANAGER_CHATS: readonly Line[] = [
-  {
-    text: 'You asked your manager for priorities. Everything is a priority.',
-    kevin: "if you drop one, i didn't see it",
-    rank: 3,
-  },
-  {
-    text: 'Your manager values your honesty, in general.',
-    kevin: "i have a 1:1 with myself later. it's going to be tense",
-    rank: 1,
-  },
-  {
-    text: 'Your manager is your advocate.',
-    kevin: 'i said your name in a room. i think it went ok',
-    rank: 1,
-  },
-];
-export const chat = (
-  kevin: { status: string; load: number },
-  count: number
-): Line => {
-  if (kevin.status === 'manager')
-    return MANAGER_CHATS[count % MANAGER_CHATS.length];
-  if (kevin.load > 0)
-    return {
-      text: 'Kevin is heads down.',
-      kevin: 'hang on. this one says "works as intended"',
-      rank: 0,
-    };
-  return CHATS[count % CHATS.length];
-};
-
 export const DOCUMENTS = [
   'PRFAQ-TLDR v7 FINAL (2)',
   'Untitled document 48',
@@ -966,19 +503,6 @@ export const DOCUMENTS = [
 export const foundDocument = (title: string): Line => ({
   text: `You found "${title}." You do not know what it does.`,
   kevin: 'nobody does. somebody will want it though. hang on to it',
-  rank: 3,
-});
-
-const TAKEN: Record<ApproverKind, string> = {
-  design: 'Design owns this now. They have questions about its corners.',
-  legal: 'Legal owns this now. It has been advised not to comment.',
-  data: 'Data owns this now. It is an outlier.',
-  oncall: 'On-call owns this now. They did not look up.',
-  dave: 'Dave owns this now. Dave says no problem.',
-};
-export const takenBy = (who: ApproverKind): Line => ({
-  text: TAKEN[who],
-  kevin: "see, this is why people don't approve things",
   rank: 3,
 });
 

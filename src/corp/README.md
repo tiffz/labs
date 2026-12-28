@@ -42,8 +42,9 @@ until this is ready. Principles and look: [`wontfix/DESIGN.md`](wontfix/DESIGN.m
 - **The elevator** gives back some energy, offers 1 of 3 perks, and deals a new floor. After floor 5 the button ships.
 - `&seed=123` replays one exact floor.
 
-`floor.ts` builds the floor, `game.ts` is the rules, `copy.ts` the lines. All are plain functions with a seed.
-`scene.ts` and `art.ts` draw, `sound.ts` beeps, `describe.ts` puts the floor into words for screen readers.
+`floor.ts` builds the floor and `setup.ts` fills it. `game.ts` plays a turn, with `shove.ts`, `people.ts` and
+`guide.ts` for its parts and `state.ts` for the numbers. `copy*.ts` holds the lines. All are plain functions with a seed.
+`scene*.ts` and `art.ts` draw, `sound.ts` beeps, `describe.ts` puts the floor into words for screen readers.
 `testPlayer.ts` plays whole floors in the tests. A line's `rank` in `copy.ts` decides what the player reads
 first: anything that teaches a rule outranks flavor.
 
