@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../labsTest';
 import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScrollHeuristic';
 import { runPolishHeuristicInBrowser } from '../helpers/polishHeuristic';
@@ -11,6 +11,17 @@ async function openOnPhone(page: Page, width = 390) {
   ).toBeVisible({
     timeout: 30_000,
   });
+}
+
+/** Fits from side to side. The page follows a playing song, so its card may be scrolled away. */
+async function expectFitsAcross(control: Locator) {
+  await expect(control).toBeVisible();
+  const [left, right, screen] = await control.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return [box.left, box.right, document.documentElement.clientWidth];
+  });
+  expect(left).toBeGreaterThanOrEqual(0);
+  expect(right).toBeLessThanOrEqual(screen);
 }
 
 test.describe('Words layout heuristics', () => {
@@ -112,9 +123,9 @@ test.describe('Words layout heuristics', () => {
     }
 
     await page.getByRole('button', { name: 'Play Verse section loop' }).click();
-    await expect(
+    await expectFitsAcross(
       page.getByRole('button', { name: 'Pause Verse section loop' })
-    ).toBeInViewport();
+    );
   });
 
   for (const { width, height, rows, tallest } of [
@@ -153,15 +164,13 @@ test.describe('Words layout heuristics', () => {
     await page
       .getByRole('button', { name: 'Play Chorus section loop' })
       .click();
-    await expect(
+    await expectFitsAcross(
       page.getByRole('button', { name: 'Pause Chorus section loop' })
-    ).toBeInViewport();
+    );
     expect((await type.boundingBox())!.width).toBe(whole);
-    await expect(
+    await expectFitsAcross(
       page.getByRole('button', { name: 'More for Chorus', exact: true })
-    ).toBeInViewport({
-      ratio: 1,
-    });
+    );
   });
 
   test('phone: what the bar and the cards fold away is one tap further', async ({

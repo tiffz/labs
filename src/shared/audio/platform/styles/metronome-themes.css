@@ -8,6 +8,7 @@
      metronome-control.css; keep the final glyph under half-height/1.5 so the
      FOUC-clip guard (e2e/visual/visualTestUtils.ts) sees clearance. */
   --metro-icon-size: 1rem;
+  --metro-split-min-height: 2.25rem;
   --metro-accent: #7c3aed;
   --metro-accent-dot: #7c3aed;
   --metro-split-border: rgba(0, 0, 0, 0.1);
