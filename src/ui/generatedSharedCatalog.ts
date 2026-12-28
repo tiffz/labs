@@ -16116,7 +16116,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "appsUsing": [
       "cats",
       "chords",
-      "corp",
       "drums",
       "forms",
       "story",
@@ -36326,7 +36325,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "corp",
       "drums",
       "forms",
       "story",
@@ -36350,7 +36348,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "corp",
       "drums",
       "forms",
       "story",
@@ -36373,7 +36370,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "corp",
       "drums",
       "forms",
       "story",
