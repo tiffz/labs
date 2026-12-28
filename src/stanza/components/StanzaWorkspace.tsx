@@ -373,6 +373,8 @@ export default function StanzaWorkspace() {
   const [transposeSave] = useState(() => new StanzaDelayedSave());
   const [drumPatternSave] = useState(() => new StanzaDelayedSave());
   const [drumPatternDraft, setDrumPatternDraft] = useState<string | null>(null);
+  /** The song and section `drumPatternDraft` belongs to. */
+  const drumDraftTargetRef = useRef<string | null>(null);
   const transposeMirrorRef = useRef<StanzaLocalTransposeMirror | null>(null);
   const transposeStemBusRef = useRef<StanzaLocalTransposeStemBus | null>(null);
   const transposeDraftRef = useRef(0);
@@ -460,9 +462,10 @@ export default function StanzaWorkspace() {
     setMixStemGainDraftById({});
     setMixMetronomeGainDraft(null);
     setMixDrumsGainDraft(null);
-    // Save the last song's waiting edits; dropping them lost the change.
-    transposeSave.flush();
-    drumPatternSave.flush();
+    // Save the last song's waiting edits; dropping them lost the change. No undo step: the undo
+    // stack now belongs to the song being opened.
+    transposeSave.flush({ recordUndo: false });
+    drumPatternSave.flush({ recordUndo: false });
     setTransposeStepperEditing(false);
   }, [drumPatternSave, selectedId, transposeSave]);
 
@@ -499,7 +502,7 @@ export default function StanzaWorkspace() {
   const [transposeInputStr, setTransposeInputStr] = useState('0');
 
   useEffect(() => {
-    if (transposeSave.isWaiting) return;
+    if (transposeSave.isUnsaved) return;
     setTransposeDraftSemitones(persistedTransposeSemitones);
     setTransposeInputStr(String(persistedTransposeSemitones));
   }, [selectedId, persistedTransposeSemitones, transposeSave]);
@@ -1343,6 +1346,7 @@ export default function StanzaWorkspace() {
       const recordUndo = opts?.recordUndo !== false && !isReplayingRef.current;
       const touchUpdatedAt = opts?.touchUpdatedAt !== false;
       const now = Date.now();
+      const openSongId = selectedRef.current?.id;
       const patch =
         rawPatch.markers != null
           ? {
@@ -1362,6 +1366,8 @@ export default function StanzaWorkspace() {
         )
       );
       if (!recordUndo || !saved) return;
+      // The undo stack was cleared for another song while this was saving.
+      if (selectedRef.current?.id !== openSongId) return;
       const prevSnap = structuredClone(saved.prev);
       const { next } = saved;
       const nextMarkers = next.markers;
@@ -1501,7 +1507,7 @@ export default function StanzaWorkspace() {
         drumPatternSave.schedule(
           { id: selected.id, ...patch },
           selected,
-          (p, opts) => void persistSong(p, opts)
+          persistSong
         );
       if (timingScope === 'section' && railCalibSeg) {
         const normalized =
@@ -1539,6 +1545,15 @@ export default function StanzaWorkspace() {
       return;
     }
     const timingScope = selected.metronomeTimingScope ?? 'song';
+    const target = `${selected.id}:${timingScope === 'section' ? railCalibSeg?.id : ''}`;
+    if (drumDraftTargetRef.current !== target) {
+      // Another song or section: save what was typed for the last one, then show this one.
+      drumDraftTargetRef.current = target;
+      drumPatternSave.flush();
+    } else if (drumPatternSave.isUnsaved) {
+      // Any write to the song runs this. Showing the stored pattern now would drop the typed one.
+      return;
+    }
     if (timingScope === 'section' && railCalibSeg) {
       setDrumPatternDraft(
         stanzaEffectiveDrumPatternForSection(selected, railCalibSeg.id).pattern
@@ -1547,6 +1562,7 @@ export default function StanzaWorkspace() {
     }
     setDrumPatternDraft(stanzaSongDrumPattern(selected));
   }, [
+    drumPatternSave,
     railCalibSeg,
     railCalibSeg?.id,
     selected?.drumPattern,
@@ -1568,7 +1584,7 @@ export default function StanzaWorkspace() {
           localTransposeSemitones: clamped === 0 ? undefined : clamped,
         },
         selected,
-        (patch, opts) => void persistSong(patch, opts)
+        persistSong
       );
     },
     [persistSong, selected, transposeSave]
