@@ -25,6 +25,7 @@
  * next tranche extracts self-contained hooks (drive deep-link, transpose pipeline).
  */
 
+import { describeStanzaSaveError } from '../utils/describeStanzaSaveError';
 import { clampStanzaPlaybackRate } from '../utils/stanzaPlaybackRateLimits';
 import {
   useCallback,
@@ -1668,7 +1669,7 @@ export default function StanzaWorkspace() {
           ...(opts?.replaceYoutube ? { ytId: null } : {}),
         });
       } catch (e) {
-        setLocalUploadError(e instanceof Error ? e.message : String(e));
+        setLocalUploadError(describeStanzaSaveError(e));
       }
     },
     [persistSong]
@@ -1804,7 +1805,7 @@ export default function StanzaWorkspace() {
           });
         }
       } catch (e) {
-        setLocalUploadError(e instanceof Error ? e.message : String(e));
+        setLocalUploadError(describeStanzaSaveError(e));
       }
     },
     [isReplayingRef, pushUndo]
@@ -1869,7 +1870,7 @@ export default function StanzaWorkspace() {
           hasYoutube: Boolean(row?.ytId),
         });
       } catch (e) {
-        setLocalUploadError(e instanceof Error ? e.message : String(e));
+        setLocalUploadError(describeStanzaSaveError(e));
       }
     },
     [saveSongFiles]

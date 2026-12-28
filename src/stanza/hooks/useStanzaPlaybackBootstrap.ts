@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { describeStanzaSaveError } from '../utils/describeStanzaSaveError';
 import { stanzaDb, type StanzaSong } from '../db/stanzaDb';
 import { readStanzaLastSelectedSongId, writeStanzaLastSelectedSongId } from '../db/stanzaLastSelectedSong';
 import {
@@ -172,7 +173,7 @@ export function useStanzaPlaybackBootstrap(params: UseStanzaPlaybackBootstrapPar
           setDriveDeepLinkError(null);
           return;
         }
-        setDriveDeepLinkError(e instanceof Error ? e.message : String(e));
+        setDriveDeepLinkError(describeStanzaSaveError(e));
       } finally {
         setDriveDeepLinkBusy(false);
       }
@@ -222,7 +223,7 @@ export function useStanzaPlaybackBootstrap(params: UseStanzaPlaybackBootstrapPar
           setDriveDeepLinkError(null);
           return;
         }
-        setDriveDeepLinkError(e instanceof Error ? e.message : String(e));
+        setDriveDeepLinkError(describeStanzaSaveError(e));
       } finally {
         if (selectedIdRef.current === hydrateSongId) {
           setDriveDeepLinkBusy(false);
