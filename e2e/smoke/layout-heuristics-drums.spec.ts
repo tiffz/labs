@@ -1,5 +1,19 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../labsTest';
 import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScrollHeuristic';
+import {
+  expectBarInBudget,
+  expectFitsAcross,
+  expectUnderStrip,
+  PHONE_BARS,
+} from '../helpers/phoneBar';
+import { runPolishHeuristicInBrowser } from '../helpers/polishHeuristic';
+
+async function expectPolished(page: Page, what: string) {
+  await expect
+    .poll(() => page.evaluate(runPolishHeuristicInBrowser), { message: what })
+    .toEqual([]);
+}
 
 test.describe('Drums layout heuristics', () => {
   test('main has no horizontal overflow', async ({ page }) => {
@@ -62,6 +76,16 @@ test.describe('Drums layout heuristics', () => {
         return notes!.y + notes!.height <= sheet!.y;
       })
       .toBe(true);
+    // Play stays above the staff: the bar once left with the page, so each new note cost a scroll
+    // back up to hear it.
+    await expect(page.getByRole('button', { name: /^Play rhythm/ })).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const bar = await page.locator('.playback-controls-bar').boundingBox();
+        const notes = await staff.boundingBox();
+        return [bar!.y, notes!.y >= bar!.y + bar!.height];
+      })
+      .toEqual([0, true]);
 
     const notation = page.locator('#rhythm-notation-input');
     const before = await notation.inputValue();
@@ -90,6 +114,42 @@ test.describe('Drums layout heuristics', () => {
 
   // docs/RESPONSIVE_DESIGN.md § Toolbars. A bar that lets flex-wrap decide strands its last group
   // on a row of its own; `npm run mobile:ladder` found this at every width from 641 to 1024.
+  test('900px: Play is the one filled button, and the rhythm tools fold behind ⋯', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 900 });
+    await page.goto('/drums/');
+    await expect(
+      page.getByRole('button', { name: 'More for this rhythm' })
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.icon-button-group .icon-button')).toHaveCount(4);
+    const white = 'rgb(255, 255, 255)';
+    await expect(page.locator('.load-rhythm-button')).toHaveCSS('background-color', white);
+    await expect(page.locator('.play-button')).not.toHaveCSS('background-color', white);
+  });
+
+  test('phone: the notation guide opens across the card on a tap, and closes on the next', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 640 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await page.goto('/drums/');
+    const help = page.getByRole('button', { name: 'Show notation help' });
+    const guide = page.locator('.notation-guide-tooltip');
+    await help.tap({ timeout: 15_000 });
+    // It hung from the "?" and ran 115px off the screen, with Tak and Slap out of reach.
+    await expectFitsAcross(guide);
+    const card = await page.locator('.input-section').boundingBox();
+    expect((await guide.boundingBox())!.width).toBeGreaterThan(card!.width - 6);
+    await page.getByRole('heading', { name: 'Darbuka Rhythm Trainer' }).tap();
+    await expect(guide).toBeHidden();
+    await context.close();
+  });
+
   for (const width of [700, 1024]) {
     test(`${width}px: playback bar is one row`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -110,7 +170,7 @@ test.describe('Drums layout heuristics', () => {
     });
   }
 
-  test('360px phone with touch: the seven edit icons share one row', async ({
+  test('360px phone with touch: the edit icons share one row with Load rhythm', async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -120,18 +180,137 @@ test.describe('Drums layout heuristics', () => {
     });
     const page = await context.newPage();
     await page.goto('/drums/');
-    const icons = page.locator('.icon-button-group .icon-button');
+    const icons = page.locator(
+      '.load-rhythm-button, .icon-button-group .icon-button'
+    );
     await expect(icons.first()).toBeVisible({ timeout: 15_000 });
     const tops = await icons.evaluateAll((els) =>
       els.map((el) => Math.round(el.getBoundingClientRect().top))
     );
-    expect(tops.length).toBe(7);
-    // The trash icon wrapped to a row of its own at 44px each.
+    // Load rhythm, undo, redo, delete last note and ⋯. Seven icons shrank below 44px to fit.
+    expect(tops.length).toBe(5);
     expect(new Set(tops).size, JSON.stringify(tops)).toBe(1);
     const sizes = await icons.evaluateAll((els) =>
       els.map((el) => el.getBoundingClientRect().height)
     );
-    for (const h of sizes) expect(h).toBeGreaterThanOrEqual(24);
+    for (const h of sizes) expect(h).toBeGreaterThanOrEqual(44);
     await context.close();
+  });
+
+  for (const { width, height, ...budget } of PHONE_BARS) {
+    test(`${width}x${height}: the bar is ${budget.rows} row(s) in 7/8 too`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/drums/?time=7/8');
+      // The grouping field used to sit on top of the tempo here.
+      await expect(
+        page.getByRole('button', { name: /^Meter, 7\/8, grouped / })
+      ).toBeVisible({ timeout: 15_000 });
+      await expectBarInBudget(page.locator('.playback-controls-bar'), budget);
+    });
+  }
+
+  test('phone: tempo and meter open their pickers from the bar', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/drums/');
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true });
+
+    await button('Tempo, 120 bpm').click();
+    await expectPolished(page, 'tempo picker');
+    const strip = page.locator('.music-value-strip');
+    await expectUnderStrip(page.locator('.music-value-picker'), strip);
+    await button('100').click();
+    await page.keyboard.press('Escape');
+    await expect(button('Tempo, 100 bpm')).toBeVisible();
+
+    await button('Meter, 4/4').click();
+    await expectPolished(page, 'meter picker');
+    await expectUnderStrip(page.locator('.music-value-picker'), strip);
+    await button('7/8').click();
+    await expect(page.getByText('Must add up to 7')).toBeInViewport();
+    // The picker cropped its last rows inside a scrolling box of its own.
+    const hidden = await page
+      .locator('.shared-time-sig-dropdown')
+      .evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(hidden).toBeLessThanOrEqual(1);
+    await button('12/8').click();
+    const grouping = page.getByLabel('Beat grouping', { exact: true });
+    // The red box once kept its reason to itself.
+    await grouping.fill('3+3+3');
+    await expect(page.getByText('Grouping must add up to 12')).toBeInViewport();
+    await grouping.fill('6+6');
+    await page.keyboard.press('Escape');
+    await expect(button('Meter, 12/8, grouped 6+6')).toBeVisible();
+  });
+
+  test('phone: Load rhythm opens a list that fits, and stays readable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/drums/');
+    const load = page.getByRole('button', { name: 'Load rhythm' });
+    await load.click();
+    await expectFitsAcross(page.locator('.rhythm-presets-menu'));
+    await expectPolished(page, 'rhythm list');
+    // Its hover fill once matched its text, so the open button read as blank.
+    await expect
+      .poll(() =>
+        load.evaluate((el) => {
+          const { color, backgroundColor } = getComputedStyle(el);
+          return color === backgroundColor;
+        })
+      )
+      .toBe(false);
+  });
+
+  test('phone: the rhythm tools behind ⋯ all work', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/drums/');
+    const notation = page.locator('#rhythm-notation-input');
+    const menu = page.getByRole('button', { name: 'More for this rhythm' });
+    const more = async (name: string) => {
+      await menu.click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    };
+
+    await menu.click();
+    await expectPolished(page, 'rhythm menu');
+    await page.keyboard.press('Escape');
+
+    await more('Copy link');
+    // Centred on the ⋯ button, it ran off the screen.
+    await expectFitsAcross(page.locator('.share-feedback-toast'));
+
+    await more('Download…');
+    await expect(page.locator('.shared-export-panel')).toBeVisible();
+    await expectFitsAcross(page.locator('.shared-export-panel'));
+    // The group's name touched the edge, and at 360px the buttons did on the other side.
+    const insets = await page.locator('.shared-export-panel').evaluate((el) => {
+      const frame = el.parentElement!.getBoundingClientRect();
+      return [...el.children]
+        .filter((row) => !row.matches('.shared-export-title'))
+        .flatMap((row) => {
+          const box = row.getBoundingClientRect();
+          return [box.left - frame.left, frame.right - box.right];
+        });
+    });
+    expect(Math.min(...insets)).toBeGreaterThanOrEqual(12);
+    await page.keyboard.press('Escape');
+
+    const before = await notation.inputValue();
+    await more('Random rhythm');
+    await expect(notation).not.toHaveValue(before);
+    await more('Clear rhythm');
+    await expect(notation).toHaveValue('');
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(notation).not.toHaveValue('');
   });
 });

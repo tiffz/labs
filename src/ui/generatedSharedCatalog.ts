@@ -14157,6 +14157,50 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-components-labsmoremenu-tsx-labsmoremenu",
+    "name": "LabsMoreMenu",
+    "path": "src/shared/components/LabsMoreMenu.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "⋯ and the tools behind it, each with its name. For a phone, where a row of more than three icons is a puzzle (docs/RESPONSIVE_DESIGN.md § Rank first, then lay out).",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "default",
+    "demoId": "labs-more-menu"
+  },
+  {
+    "id": "src-shared-components-labsmoremenu-tsx-labsmoremenuitem",
+    "name": "LabsMoreMenuItem",
+    "path": "src/shared/components/LabsMoreMenu.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-components-labsselect-tsx-labsselect",
     "name": "LabsSelect",
     "path": "src/shared/components/LabsSelect.tsx",
@@ -15222,9 +15266,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api",
       "react"
     ],
-    "appsUsing": [
-      "words"
-    ],
+    "appsUsing": [],
     "exportType": "function",
     "demoId": null
   },
@@ -15242,9 +15284,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api",
       "react"
     ],
-    "appsUsing": [
-      "words"
-    ],
+    "appsUsing": [],
     "exportType": "type",
     "demoId": null
   },
@@ -15278,6 +15318,121 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music"
     ],
     "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-keycell",
+    "name": "KeyCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvalueaction",
+    "name": "MusicValueAction",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A row under a picker, such as \"Random tempo\". It leaves the picker open, so you can tap again.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvaluecell",
+    "name": "MusicValueCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A cell whose picker is the app's own.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvaluestrip",
+    "name": "MusicValueStrip",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "Tempo, key and meter in a phone's bar: each cell shows its value and opens its picker. The steppers, ½× and 2×, dice and locks that sit beside these values on a desktop live in the pickers, where there is room to tap them. For a plain list, put a `LabsSelect` with the class `music-value-cell` in the strip.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "default",
+    "demoId": "music-value-strip"
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-tempocell",
+    "name": "TempoCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },

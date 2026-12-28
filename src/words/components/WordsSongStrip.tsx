@@ -1,11 +1,10 @@
-import { useRef, useState } from 'react';
-import AnchoredPopover from '../../shared/components/AnchoredPopover';
 import DiceIcon from '../../shared/components/DiceIcon';
-import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
 import LabsSelect from '../../shared/components/LabsSelect';
-import BpmInput from '../../shared/components/music/BpmInput';
-import { KeyInputPicker } from '../../shared/components/music/KeyInputPicker';
-import { formatSongKeyButtonLabel } from '../../shared/music/songKeyFormat';
+import MusicValueStrip, {
+  KeyCell,
+  MusicValueAction,
+  TempoCell,
+} from '../../shared/components/music/MusicValueStrip';
 import type { WordsPlaybackRailProps } from './WordsPlaybackRail';
 
 type WordsSongStripProps = Pick<
@@ -21,12 +20,7 @@ type WordsSongStripProps = Pick<
   | 'onTimeSignatureChange'
 >;
 
-/**
- * Tempo, key and meter on a phone: three equal cells that show a value and open its picker.
- *
- * The steppers, ½× and 2×, and dice that sit beside these values on a desktop live in the pickers
- * here, where there is room to tap them.
- */
+/** Tempo, key and meter on a phone. A desktop has room for the full fields. */
 export default function WordsSongStrip({
   bpm,
   onBpmChange,
@@ -38,89 +32,39 @@ export default function WordsSongStrip({
   timeSignatureOptions,
   onTimeSignatureChange,
 }: WordsSongStripProps) {
-  const tempoRef = useRef<HTMLButtonElement | null>(null);
-  const keyRef = useRef<HTMLButtonElement | null>(null);
-  const [openPicker, setOpenPicker] = useState<'tempo' | 'key' | null>(null);
-  const close = () => setOpenPicker(null);
-  const keyLabel = formatSongKeyButtonLabel(songKey);
-
   return (
-    <div className="words-song-strip" role="group" aria-label="Song settings">
-      <button
-        ref={tempoRef}
-        type="button"
-        className="words-song-cell"
-        aria-label={`Tempo, ${bpm} bpm`}
-        aria-haspopup="dialog"
-        aria-expanded={openPicker === 'tempo'}
-        onClick={() => setOpenPicker('tempo')}
+    <MusicValueStrip label="Song settings" className="words-song-strip">
+      <TempoCell
+        bpm={bpm}
+        onChange={onBpmChange}
+        min={40}
+        max={220}
+        dropdownClassName="words-bpm-dropdown"
+        sliderClassName="words-bpm-slider"
       >
-        <span>
-          {bpm} <span className="words-song-cell-unit">bpm</span>
-        </span>
-        <LabsDisclosureChevron open={openPicker === 'tempo'} />
-      </button>
-      <AnchoredPopover
-        open={openPicker === 'tempo'}
-        anchorEl={() => tempoRef.current}
-        onClose={close}
-        paperClassName="words-song-picker"
-        slotProps={{ paper: { role: 'dialog', 'aria-label': 'Tempo' } }}
-      >
-        <BpmInput
-          value={bpm}
-          onChange={onBpmChange}
-          min={40}
-          max={220}
-          layout="block"
-          presetPanel="inline"
-          className="words-song-tempo-input"
-          dropdownClassName="words-bpm-dropdown"
-          sliderClassName="words-bpm-slider"
-        />
-        <button
-          type="button"
-          className="words-menu-item"
+        <MusicValueAction
+          icon={<DiceIcon variant="single" size={20} />}
           onClick={onRandomizeBpm}
         >
-          <DiceIcon variant="single" size={20} />
           Random tempo
-        </button>
-      </AnchoredPopover>
+        </MusicValueAction>
+      </TempoCell>
 
-      <button
-        ref={keyRef}
-        type="button"
-        className="words-song-cell"
-        aria-label={`Key, ${keyLabel}`}
-        aria-haspopup="dialog"
-        aria-expanded={openPicker === 'key'}
-        onClick={() => setOpenPicker('key')}
-      >
-        <span>{keyLabel}</span>
-        <LabsDisclosureChevron open={openPicker === 'key'} />
-      </button>
-      <KeyInputPicker
-        open={openPicker === 'key'}
-        anchorEl={keyRef.current}
-        onClose={close}
-        value={songKey}
+      <KeyCell
+        songKey={songKey}
         onChange={onKeyChange}
         dropdownClassName="words-key-dropdown"
-        footer={
-          <button
-            type="button"
-            className="words-menu-item"
-            onClick={onRandomizeKey}
-          >
-            <DiceIcon variant="single" size={20} />
-            Random key
-          </button>
-        }
-      />
+      >
+        <MusicValueAction
+          icon={<DiceIcon variant="single" size={20} />}
+          onClick={onRandomizeKey}
+        >
+          Random key
+        </MusicValueAction>
+      </KeyCell>
 
       <LabsSelect
-        className="words-song-cell"
+        className="music-value-cell"
         aria-label="Meter"
         value={`${timeSignature.numerator}/${timeSignature.denominator}`}
         onChange={(event) => {
@@ -139,6 +83,6 @@ export default function WordsSongStrip({
           </option>
         ))}
       </LabsSelect>
-    </div>
+    </MusicValueStrip>
   );
 }

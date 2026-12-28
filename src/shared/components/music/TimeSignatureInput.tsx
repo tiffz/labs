@@ -30,6 +30,8 @@ export type TimeSignatureInputProps = {
   disabled?: boolean;
   className?: string;
   dropdownClassName?: string;
+  /** Show the beat grouping field. By default, only for the uneven meters such as 7/8. */
+  showGrouping?: boolean;
 };
 
 function clampNumerator(value: number): number {
@@ -40,10 +42,12 @@ function TimeSignaturePickerPanel({
   value,
   onChange,
   onPick,
+  showGrouping = isAsymmetricTimeSignature(value),
 }: {
   value: TimeSignature;
   onChange: (next: TimeSignature) => void;
   onPick?: () => void;
+  showGrouping?: boolean;
 }): ReactElement {
   const [numeratorDraft, setNumeratorDraft] = useState(String(value.numerator));
   const [groupingDraft, setGroupingDraft] = useState(() =>
@@ -66,8 +70,6 @@ function TimeSignaturePickerPanel({
     () => formatBeatGrouping(getDefaultBeatGrouping(value)),
     [value],
   );
-
-  const showGrouping = isAsymmetricTimeSignature(value);
 
   const applyPreset = useCallback(
     (next: TimeSignature) => {
@@ -221,12 +223,14 @@ function TimeSignatureDropdownShell({
   onPick,
   className,
   dropdownClassName,
+  showGrouping,
 }: {
   value: TimeSignature;
   onChange: (next: TimeSignature) => void;
   onPick?: () => void;
   className?: string;
   dropdownClassName?: string;
+  showGrouping?: boolean;
 }): ReactElement {
   return (
     <Box
@@ -239,7 +243,12 @@ function TimeSignatureDropdownShell({
         .filter(Boolean)
         .join(' ')}
     >
-      <TimeSignaturePickerPanel value={value} onChange={onChange} onPick={onPick} />
+      <TimeSignaturePickerPanel
+        value={value}
+        onChange={onChange}
+        onPick={onPick}
+        showGrouping={showGrouping}
+      />
     </Box>
   );
 }
@@ -252,6 +261,7 @@ export default function TimeSignatureInput({
   disabled = false,
   className,
   dropdownClassName,
+  showGrouping,
 }: TimeSignatureInputProps): ReactElement {
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const dropdownPaperRef = useRef<HTMLDivElement | null>(null);
@@ -264,6 +274,7 @@ export default function TimeSignatureInput({
         onChange={onChange}
         className={className}
         dropdownClassName={dropdownClassName}
+        showGrouping={showGrouping}
       />
     );
   }
@@ -306,6 +317,7 @@ export default function TimeSignatureInput({
             value={value}
             onChange={onChange}
             onPick={() => setOpen(false)}
+            showGrouping={showGrouping}
           />
         </AnchoredPopover>
       </Box>

@@ -1,6 +1,7 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect } from '../labsTest';
 import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScrollHeuristic';
+import { expectBarInBudget, expectFitsAcross, PHONE_BARS } from '../helpers/phoneBar';
 import { runPolishHeuristicInBrowser } from '../helpers/polishHeuristic';
 
 async function openOnPhone(page: Page, width = 390) {
@@ -11,17 +12,6 @@ async function openOnPhone(page: Page, width = 390) {
   ).toBeVisible({
     timeout: 30_000,
   });
-}
-
-/** Fits from side to side. The page follows a playing song, so its card may be scrolled away. */
-async function expectFitsAcross(control: Locator) {
-  await expect(control).toBeVisible();
-  const [left, right, screen] = await control.evaluate((el) => {
-    const box = el.getBoundingClientRect();
-    return [box.left, box.right, document.documentElement.clientWidth];
-  });
-  expect(left).toBeGreaterThanOrEqual(0);
-  expect(right).toBeLessThanOrEqual(screen);
 }
 
 test.describe('Words layout heuristics', () => {
@@ -128,26 +118,13 @@ test.describe('Words layout heuristics', () => {
     );
   });
 
-  for (const { width, height, rows, tallest } of [
-    { width: 360, height: 640, rows: 2, tallest: 120 },
-    { width: 390, height: 844, rows: 2, tallest: 120 },
-    { width: 750, height: 342, rows: 1, tallest: 64 },
-  ]) {
-    test(`${width}x${height}: the bar that stays on screen is ${rows} row(s), ${tallest}px at most`, async ({
+  for (const { width, height, ...budget } of PHONE_BARS) {
+    test(`${width}x${height}: the bar that stays on screen is ${budget.rows} row(s), ${budget.tallest}px at most`, async ({
       page,
     }) => {
       await openOnPhone(page, width);
       await page.setViewportSize({ width, height });
-      const bar = page.locator('.words-sticky-controls');
-      expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(tallest);
-
-      const middles = await bar.evaluate((el) =>
-        [...el.querySelectorAll('button, select')].map((control) => {
-          const box = control.getBoundingClientRect();
-          return Math.round((box.top + box.height / 2) / 8);
-        })
-      );
-      expect(new Set(middles).size).toBe(rows);
+      await expectBarInBudget(page.locator('.words-sticky-controls'), budget);
     });
   }
 

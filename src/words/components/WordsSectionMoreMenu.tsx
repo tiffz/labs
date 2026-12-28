@@ -1,14 +1,6 @@
-import type { ReactNode, RefObject } from 'react';
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
-import {
-  getFocusableElements,
-  handleMenuListKeyDown,
-} from '../../shared/a11y/focusable';
-import { useFocusMenuOnOpen } from '../../shared/a11y/useFocusMenuOnOpen';
-import AnchoredPopover from '../../shared/components/AnchoredPopover';
+import type { RefObject } from 'react';
 import DiceIcon from '../../shared/components/DiceIcon';
+import LabsMoreMenu from '../../shared/components/LabsMoreMenu';
 
 type WordsSectionMoreMenuProps = {
   triggerRef: RefObject<HTMLButtonElement | null>;
@@ -44,90 +36,48 @@ export default function WordsSectionMoreMenu({
   onMoveDown,
   onRemove,
 }: WordsSectionMoreMenuProps) {
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  useFocusMenuOnOpen(open, listRef);
-
-  const item = (
-    icon: ReactNode,
-    label: string,
-    onSelect: () => void,
-    disabled = false
-  ) => (
-    <button
-      type="button"
-      role="menuitem"
-      className="words-menu-item"
-      disabled={disabled}
-      onClick={() => {
-        // Closing gives the focus back to ⋯, which scrolls to it. Let that finish first.
-        flushSync(close);
-        onSelect();
-      }}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-
   return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="words-button words-button-icon"
-        aria-label={`More for ${sectionDisplayName}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-      >
-        <MoreHorizIcon aria-hidden />
-      </button>
-      <AnchoredPopover
-        open={open}
-        anchorEl={() => triggerRef.current}
-        onClose={close}
-        placement="bottom-end"
-      >
-        <div
-          ref={listRef}
-          className="words-more-menu"
-          role="menu"
-          tabIndex={-1}
-          aria-label={`More for ${sectionDisplayName}`}
-          onKeyDown={(event) => {
-            if (!listRef.current) return;
-            handleMenuListKeyDown(
-              event,
-              getFocusableElements(listRef.current),
-              { onEscape: close }
-            );
-          }}
-        >
-          {item(
-            <DiceIcon variant="single" size={20} />,
-            'Randomize…',
-            onRandomize,
-            isLocked
-          )}
-          {item(
-            symbol(isLocked ? 'lock_open' : 'lock'),
-            isLocked ? 'Unlock' : 'Lock from randomizing',
-            onToggleLock
-          )}
-          {item(symbol('visibility'), 'Show in notation', onScrollIntoNotation)}
-          {item(symbol('arrow_upward'), 'Move up', onMoveUp, isFirst)}
-          {item(symbol('arrow_downward'), 'Move down', onMoveDown, isLast)}
-          <hr />
-          {item(
-            symbol('delete'),
-            'Delete section',
-            onRemove,
-            isFirst && isLast
-          )}
-        </div>
-      </AnchoredPopover>
-    </>
+    <LabsMoreMenu
+      triggerRef={triggerRef}
+      triggerClassName="words-button words-button-icon"
+      label={`More for ${sectionDisplayName}`}
+      items={[
+        {
+          icon: <DiceIcon variant="single" size={20} />,
+          label: 'Randomize…',
+          onSelect: onRandomize,
+          disabled: isLocked,
+        },
+        {
+          icon: symbol(isLocked ? 'lock_open' : 'lock'),
+          label: isLocked ? 'Unlock' : 'Lock from randomizing',
+          onSelect: onToggleLock,
+        },
+        {
+          icon: symbol('visibility'),
+          label: 'Show in notation',
+          onSelect: onScrollIntoNotation,
+        },
+        {
+          icon: symbol('arrow_upward'),
+          label: 'Move up',
+          onSelect: onMoveUp,
+          disabled: isFirst,
+        },
+        {
+          icon: symbol('arrow_downward'),
+          label: 'Move down',
+          onSelect: onMoveDown,
+          disabled: isLast,
+        },
+        {
+          icon: symbol('delete'),
+          label: 'Delete section',
+          onSelect: onRemove,
+          disabled: isFirst && isLast,
+          separated: true,
+        },
+      ]}
+    />
   );
 }

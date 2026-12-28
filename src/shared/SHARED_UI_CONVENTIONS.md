@@ -308,6 +308,16 @@ Single-choice trigger-plus-list controls (`PlaybackSoundSelect`, `ChordStyleInpu
 
 The phone floor checks both on every app: [`docs/RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md) § Polish.
 
+### Tempo, key and meter on a phone, and the ⋯ menu
+
+For a bar that must fit [`docs/RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md) § Rank first, then lay out. Words, Darbuka and Chords use both.
+
+- **`MusicValueStrip`** — one 44px row of values. Each `TempoCell`, `KeyCell` or `MusicValueCell` (your own picker, such as `TimeSignatureInput layout="block"`) shows its value and opens its picker. Steppers, ½× and 2×, dice and locks go in the picker as `MusicValueAction` rows. Pass `locked` so the bar still says so. A plain list is a `LabsSelect` with the class `music-value-cell`. Every picker is as wide as the strip and made of 44px tiles. `TimeSignatureInput showGrouping` shows the beat grouping for an even meter too. Desktop bars keep `BpmInput`, `KeyInput` and `TimeSignatureInput`.
+- **`LabsMoreMenu`** — ⋯ and the tools behind it, each with an icon and a name. `label` says what they act on ("More for Verse"). Pass `triggerRef` to anchor what a row opens. `separated` sets a risky row apart.
+- **`.labs-menu-item`** (`labsMenuItem.css`) — the row both use. Tint it with `--labs-menu-item-color`.
+
+`e2e/helpers/phoneBar.ts` checks the bar: its rows, height, overlaps and cut values.
+
 ### Playback field selects (`playbackFieldSelect.css`)
 
 Closed playback pickers (sound, chord style trigger, similar single-choice fields) share one trigger + menu shell so apps stay visually aligned.

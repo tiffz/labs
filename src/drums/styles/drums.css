@@ -419,13 +419,7 @@
     }
 
     .input-header {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .rhythm-edit-controls {
-      width: 100%;
-      justify-content: space-between;
+      align-items: center;
     }
 
     .icon-button-group {
@@ -1547,8 +1541,8 @@
   .drums-floating-menu .rhythm-presets-chip--active,
   .drums-floating-menu .time-sig-dropdown-item.is-active {
     border-color: var(--primary-purple);
-    background: #fff;
-    color: var(--primary-purple);
+    background: color-mix(in srgb, var(--primary-purple) 14%, #fff);
+    color: var(--primary-purple-dark);
     font-weight: 700;
     transform: none;
   }
@@ -1775,7 +1769,6 @@
     border: var(--drums-control-border);
     border-radius: 0.375rem;
     background: #fff;
-    overflow: hidden;
   }
 
   .drums-beat-grouping-inline-label {
@@ -1996,6 +1989,18 @@
     transition: var(--transition-base);
     white-space: nowrap;
     box-shadow: var(--shadow-md);
+  }
+
+  /* The glyph carries its own space on the left, so centre what you see. */
+  .play-button > .material-symbols-outlined,
+  .stop-button > .material-symbols-outlined {
+    margin-left: -0.5rem;
+  }
+
+  @media (hover: none) {
+    .playback-buttons > button:hover {
+      transform: none;
+    }
   }
 
   .play-button__label,
@@ -4001,11 +4006,15 @@
     border-radius: 0.375rem;
   }
 
+  .rhythm-info-header-clickable[aria-expanded='false'] {
+    margin-bottom: -0.25rem;
+  }
+
   .rhythm-info-header-clickable:hover {
     background-color: #f9fafb;
   }
 
-  .rhythm-info-header-clickable:focus {
+  .rhythm-info-header-clickable:focus-visible {
     outline: 2px solid var(--primary-purple);
     outline-offset: 2px;
   }
@@ -5010,6 +5019,11 @@
   }
 
   .playback-controls-bar .play-button,
+  .playback-controls-bar .stop-button {
+    min-width: 6.75rem;
+  }
+
+  .playback-controls-bar .play-button,
   .playback-controls-bar .stop-button,
   .playback-controls-bar .drums-shared-time-sig-input .shared-time-sig-trigger,
   .playback-controls-bar .beat-grouping-control-inline,
@@ -5111,7 +5125,10 @@
    * under the staff, so every tap-to-insert meant scrolling down and back up.
    */
   @media (max-width: 900px) {
+    /* The page scrolls. Any other overflow here would make this box the scroller, and the bar
+       would leave with the page. */
     .main-content {
+      overflow: visible;
       padding: 0;
     }
 
@@ -5119,9 +5136,82 @@
       padding: 0.875rem 1rem 0.625rem;
     }
 
+    /* The bar stays on screen, so it is as low as 44px targets allow: one row, or two on a phone. */
+    .playback-controls-bar {
+      --drums-playback-control-height: 44px;
+      column-gap: 0.5rem;
+      margin-bottom: 0;
+      padding: 0.5rem 1rem;
+      border-width: 0 0 1px;
+      border-radius: 0;
+    }
+
+    .timing-controls {
+      display: block;
+      --music-value-border: var(--drums-control-border);
+      --music-value-radius: 0.5rem;
+    }
+
+    .timing-controls .music-value-strip {
+      max-width: 26rem;
+    }
+
     .main-content > .main-workspace {
       padding: 1rem;
       margin-bottom: 0;
+    }
+
+    /* The guide opens across the card, not out of the small "?" near its middle. */
+    .input-section {
+      position: relative;
+    }
+
+    .input-label-group,
+    .help-button-wrapper {
+      position: static;
+    }
+
+    .notation-guide-tooltip {
+      top: 2.75rem;
+      left: 0;
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+      max-width: 32.5rem;
+    }
+
+    /* Load rhythm on the left; undo, redo, delete last note and ⋯ on the right. */
+    .rhythm-edit-controls {
+      flex-wrap: nowrap;
+    }
+
+    .icon-button-group {
+      flex: none;
+      gap: 0;
+    }
+
+    /* One frame each: the card is the frame, so the icons go without. */
+    .icon-button-group .icon-button {
+      border-color: transparent;
+      background-color: transparent;
+    }
+
+    /* Quiet, because Play is the one filled button on the screen. */
+    .load-rhythm-button {
+      padding: 0 0.75rem;
+      border-color: var(--border-color);
+      background-color: white;
+      box-shadow: none;
+      color: var(--primary-purple-dark);
+      letter-spacing: 0;
+    }
+
+    .load-rhythm-button:hover,
+    .load-rhythm-button[aria-expanded='true'] {
+      border-color: var(--primary-purple);
+      background-color: color-mix(in srgb, var(--primary-purple) 8%, white);
+      box-shadow: none;
+      transform: none;
     }
 
     .palette-sidebar {
@@ -5194,18 +5284,42 @@
       padding: 0.75rem;
     }
 
-    /* Load rhythm on its own row; the seven edit icons share one row below it, packed from the
-       left. space-between scattered them across the card at 550px. */
-    .rhythm-edit-controls {
-      flex-direction: column;
-      align-items: flex-start;
+    .playback-controls-bar,
+    .main-content > .header-inline {
+      padding-inline: 0.75rem;
     }
 
-    .icon-button-group {
-      flex: none;
-      flex-wrap: wrap;
-      justify-content: flex-start;
-      gap: 0.25rem;
+    .timing-controls .music-value-strip {
+      max-width: none;
+    }
+
+    /* A row of its own, under the card's name. */
+    .rhythm-edit-controls {
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .input-section,
+    .collapsible-section,
+    .rhythm-info-card {
+      padding: 0.75rem;
+    }
+
+    /* The notation lines up with its label. Two lines tall when you type, one when you do not:
+       with no padding the second line cannot peek in. */
+    .input-field {
+      padding-inline: 0;
+    }
+
+    .input-field-expandable:not(:focus) {
+      padding-block: 0;
+      line-height: 2.5rem;
+    }
+
+    /* As wide as the card it opens in. */
+    .rhythm-presets-menu {
+      min-width: 0;
+      width: calc(100vw - 3rem);
     }
   }
 }
@@ -5271,24 +5385,6 @@
     min-width: 28px;
     min-height: 24px;
     font-size: 0.8125rem;
-  }
-}
-
-/*
- * Seven 44px edit icons need 332px; a 360px phone leaves 302px inside the card, so the trash icon
- * wrapped onto a row of its own. 40px still clears the 24px floor by a wide margin. Unlayered,
- * like the coarse-pointer block above, or it loses to that block's 44px.
- */
-@media (pointer: coarse) and (max-width: 400px) {
-  .icon-button-group {
-    gap: 0.125rem;
-  }
-
-  .icon-button-group .icon-button {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
   }
 }
 

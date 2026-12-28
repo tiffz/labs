@@ -100,11 +100,17 @@
   #root {
     margin: 0 !important;
     padding: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    height: 100dvh !important;
-    overflow: hidden;
     display: block !important;
+  }
+
+  /* Over 980px the panel and the score scroll on their own. Below it the page does. */
+  @media (min-width: 981px) {
+    #root {
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      overflow: hidden;
+    }
   }
 
   /* Material Symbols font */
@@ -161,19 +167,78 @@
   box-sizing: border-box;
 }
 
-.chords-menu-button {
-  display: none !important;
-  width: 42px;
-  height: 42px;
-  border: none !important;
-  background: transparent !important;
-  border-radius: 0.45rem !important;
-  color: var(--text-color) !important;
+.chords-customize-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--primary-dark);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.chords-menu-button .material-symbols-outlined {
-  font-size: 1.5rem;
-  line-height: 1;
+.chords-customize-button:hover {
+  background: rgba(99, 102, 241, 0.08);
+}
+
+.chords-customize-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.chords-randomize-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: var(--control-height);
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  background: var(--bg-card);
+  color: var(--text-color);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chords-randomize-button:hover {
+  border-color: var(--primary-light);
+}
+
+.chords-randomize-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.chords-meter-options {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.chords-meter-options .time-signature-tab {
+  min-height: 44px;
+  padding: 0;
+}
+
+/* Tinted like the key picker's choice: Play is the filled button on this screen. */
+.chords-meter-options .time-signature-tab.active {
+  border-color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 12%, var(--bg-card));
+  color: var(--primary-dark);
 }
 
 .chords-header h1 {
@@ -191,7 +256,7 @@
 
 .play-button {
   padding: 0.625rem 1.25rem;
-  background-color: var(--accent);
+  background-color: var(--primary);
   color: white;
   border: none;
   border-radius: 0.5rem;
@@ -206,9 +271,14 @@
 }
 
 .play-button:hover {
-  background-color: var(--accent-hover);
+  background-color: var(--primary-dark);
   box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+}
+
+@media (hover: hover) {
+  .play-button:hover {
+    transform: translateY(-1px);
+  }
 }
 
 .play-button:active {
@@ -250,12 +320,16 @@
 .chords-playback-controls .play-button {
   display: flex;
   align-items: center;
+  justify-content: center;
+  min-width: 6rem;
   gap: 0.5rem;
   height: var(--control-height);
   padding: 0 1.25rem;
 }
 
+/* The glyph carries its own space on the left, so centre what you see. */
 .chords-playback-controls .play-button .material-symbols-outlined {
+  margin-left: -0.35rem;
   font-size: 1.25rem;
 }
 
@@ -1045,11 +1119,17 @@
   }
 }
 
+/*
+ * Phone and tablet. The page scrolls, so the bar can stick and a phone can hide its address bar.
+ * No box between the score and the page may scroll: the score follows playback in the nearest one.
+ */
 @media (max-width: 980px) {
   .chords-app {
+    width: 100%;
     height: auto;
     min-height: 100vh;
     min-height: 100dvh;
+    overflow: visible;
   }
 
   .chords-main {
@@ -1057,33 +1137,119 @@
     overflow: visible;
   }
 
+  .chords-main-content,
+  .chords-score,
+  .chord-score-container {
+    overflow: clip;
+  }
+
   .chords-main-content {
-    order: 1;
-    overflow-x: hidden;
+    overflow: visible;
+    padding-top: 0;
+  }
+
+  .chords-header {
+    padding-block: 0.25rem;
+    padding-right: 0.5rem;
   }
 
   .chords-playback-controls {
-    flex-wrap: wrap;
+    --control-height: 44px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-areas: 'play dice song metronome more';
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    gap: 0.5rem;
+    margin: 0 -1rem;
+    padding: 0.5rem 1rem;
+    border-width: 0 0 1px;
+    border-radius: 0;
   }
 
-  .chords-menu-button {
-    display: inline-flex !important;
+  .chords-playback-controls > .play-button {
+    grid-area: play;
+    min-width: 5.75rem;
+    justify-content: center;
+    padding: 0 0.75rem;
+  }
+
+  .chords-playback-controls > .chords-randomize-button {
+    grid-area: dice;
+  }
+
+  .chords-playback-controls > .chords-song-strip {
+    grid-area: song;
+  }
+
+  .chords-playback-controls > .labs-metronome-split-control {
+    grid-area: metronome;
+  }
+
+  .chords-playback-controls > .chords-settings-button {
+    grid-area: more;
+  }
+
+  .chords-song-strip {
+    --music-value-radius: 0.5rem;
+  }
+
+  .chords-play-loading-word {
+    display: none;
   }
 }
 
 @media (max-width: 768px) {
-  .chords-header {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
   .chords-header h1 {
-    font-size: 1.2rem;
+    font-size: 1.0625rem;
   }
 
   .chords-main-content,
   .chords-sidebar {
+    padding-inline: 0.75rem;
+  }
+
+  /* Customize brings its own 0.5rem, so its last letter ends where the bar does. */
+  .chords-header {
+    padding-inline: 0.75rem 0.25rem;
+  }
+
+  .chords-playback-controls {
+    margin: 0 -0.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .chords-score {
     padding: 0.75rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .chords-playback-controls {
+    grid-template-areas:
+      'play dice . metronome more'
+      'song song song song song';
+  }
+}
+
+/* The smallest phones: the same names, with less air around them. */
+@media (max-width: 389px) {
+  .chords-header h1 {
+    font-size: 1rem;
+  }
+
+  .chords-playback-controls {
+    column-gap: 0.375rem;
+  }
+
+  .chords-playback-controls > .play-button {
+    min-width: 0;
+    padding: 0 0.625rem;
+  }
+
+  .chords-playback-controls > .chords-randomize-button {
+    padding: 0 0.5rem;
   }
 }
 
@@ -1384,7 +1550,7 @@
 /* Style Preview Grid */
 .style-preview-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
@@ -1450,13 +1616,13 @@
 
 .footer-attribution a {
   color: var(--text-secondary);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
   transition: color 0.2s;
 }
 
 .footer-attribution a:hover {
   color: var(--primary);
-  text-decoration: underline;
 }
 
 /* Loading state for play button */
@@ -1507,4 +1673,33 @@
   .chords-key-input .option-chip-lock {
     min-height: 24px;
   }
+}
+
+/*
+ * The Customize panel on phones and tablets: each name sits over a 44px field as wide as the panel,
+ * with the dice and the lock in one column down the right side.
+ */
+.chords-sidebar-drawer-content .option-chip-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.chords-sidebar-drawer-content .option-chip {
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 0 0 0.75rem;
+}
+
+.chords-sidebar-drawer-content .shared-chord-progression-text:not(:focus) {
+  text-overflow: ellipsis;
+}
+
+.chords-sidebar-drawer-content .option-chip-dice,
+.chords-sidebar-drawer-content .option-chip-lock,
+.chords-sidebar-drawer-content .control-section-randomize,
+.chords-sidebar-drawer-content .control-section-lock {
+  width: 44px;
+  height: 44px;
+  padding: 0;
 }

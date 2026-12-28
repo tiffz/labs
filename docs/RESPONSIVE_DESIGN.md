@@ -65,12 +65,17 @@ An on state beside the filled button is a tint, not a second fill
 ([`SELECTION_VISUAL_HIERARCHY.md`](SELECTION_VISUAL_HIERARCHY.md)).
 
 The shared tempo stepper cannot meet the 44px row: on touch it stacks two 24px buttons and stands
-50px tall. Keep it out of a phone bar. Show the value, and open the stepper from it, as Words does.
+50px tall. Keep it out of a phone bar. `MusicValueStrip` shows the value and opens the stepper from it.
 
 **5. Write names, not more icons.** Past three icons in a row, nobody can tell them apart. Keep the
-two or three people know, and put the rest behind ⋯ with their names.
+two or three people know, and put the rest behind ⋯ with their names (`LabsMoreMenu`).
 
-`npm run mobile:ladder` prints the bar's height, targets and text sizes. The rest you check by eye.
+**6. Let the page scroll.** A shell with a fixed height and `overflow: hidden` keeps the browser's
+address bar on screen and can put the end of the page out of reach: Chords' last lines were. Fix the
+height on a desktop only, and make the bar sticky.
+
+`npm run mobile:ladder` prints the bar's height, targets and text sizes. In a smoke,
+`expectBarInBudget` (`e2e/helpers/phoneBar.ts`) holds the bar to them. The rest you check by eye.
 
 Worked example, Words at 390px (`src/words/README.md` § Phone layout): 16 targets in three rows of
 four heights became nine in two rows of one height. The bar went from 152px to 114px, and each

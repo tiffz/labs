@@ -238,14 +238,14 @@ html.icons-pending
       .labs-split-action-button__primary.active,
       .labs-split-action-button__primary.is-on
     )
-  ):focus-within {
+  ):has(:focus-visible) {
   box-shadow: var(--metro-focus-ring, 0 0 0 3px rgba(124, 58, 237, 0.35));
 }
 
 .labs-split-action-button:has(
     .labs-split-action-button__primary.active,
     .labs-split-action-button__primary.is-on
-  ):focus-within {
+  ):has(:focus-visible) {
   box-shadow: var(
     --metro-focus-ring-active,
     0 0 0 2px #fff,

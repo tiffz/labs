@@ -6,7 +6,6 @@
 import React, { useMemo, useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import type {
   ChordProgressionState,
-  TimeSignature,
   LockedOptions,
   RomanNumeral,
 } from '../types';
@@ -19,6 +18,12 @@ import {
   randomMeasuresPerChord,
 } from '../utils/randomization';
 import { getCompatibleStylingStrategies } from '../utils/stylingCompatibility';
+import {
+  AVAILABLE_TIME_SIGNATURES,
+  isSameTimeSignature,
+  timeSignatureChange,
+  timeSignatureRandomChange,
+} from '../utils/timeSignatures';
 import OptionChip from './OptionChip';
 import { songKeyToTonic } from '../../shared/music/chordTheory';
 import { parseProgressionText } from '../../shared/music/chordProgressionText';
@@ -36,26 +41,8 @@ interface ManualControlsProps {
   onStateChange: (updates: Partial<ChordProgressionState>) => void;
   onLockChange: (option: keyof LockedOptions, locked: boolean) => void;
   onRandomize: () => void;
-}
-
-// Get all time signatures that have at least one compatible styling strategy
-function getAvailableTimeSignatures(): TimeSignature[] {
-  const timeSigs = new Set<string>();
-  Object.values(CHORD_STYLING_STRATEGIES).forEach((config) => {
-    config.compatibleTimeSignatures.forEach((ts) => {
-      timeSigs.add(`${ts.numerator}/${ts.denominator}`);
-    });
-  });
-  return Array.from(timeSigs)
-    .map((str) => {
-      const [num, den] = str.split('/').map(Number);
-      return { numerator: num, denominator: den };
-    })
-    .sort((a, b) => {
-      // Sort by denominator first, then numerator
-      if (a.denominator !== b.denominator) return a.denominator - b.denominator;
-      return a.numerator - b.numerator;
-    });
+  /** Randomize, key, tempo and meter. Off where the playback bar holds them. */
+  showSongValues?: boolean;
 }
 
 const ManualControls: React.FC<ManualControlsProps> = ({
@@ -64,6 +51,7 @@ const ManualControls: React.FC<ManualControlsProps> = ({
   onStateChange,
   onLockChange,
   onRandomize,
+  showSongValues = true,
 }) => {
   const [customProgressionInput, setCustomProgressionInput] = useState<string>(
     state.progression.progression.join('–')
@@ -93,12 +81,6 @@ const ManualControls: React.FC<ManualControlsProps> = ({
   const handleRandomizeMeasuresPerChord = () => {
     onStateChange({ measuresPerChord: randomMeasuresPerChord() });
   };
-
-  // Get available time signatures
-  const availableTimeSignatures = useMemo(
-    () => getAvailableTimeSignatures(),
-    []
-  );
 
   // Get compatible styling strategies for current time signature
   const compatibleStyles = useMemo(() => {
@@ -184,12 +166,13 @@ const ManualControls: React.FC<ManualControlsProps> = ({
   return (
     <>
       <div className="manual-controls">
-        {/* Randomize button at top - always first */}
-        <div className="randomize-section">
-          <button onClick={onRandomize} className="randomize-button-large">
-            Randomize
-          </button>
-        </div>
+        {showSongValues ? (
+          <div className="randomize-section">
+            <button onClick={onRandomize} className="randomize-button-large">
+              Randomize
+            </button>
+          </div>
+        ) : null}
 
         <div className="option-chip-row">
           <span className="option-chip-label">Progression:</span>
@@ -270,119 +253,123 @@ const ManualControls: React.FC<ManualControlsProps> = ({
           <p className="chord-custom-warning">{customProgressionWarning}</p>
         ) : null}
 
-        <div className="option-chip-row">
-          <span className="option-chip-label">Key:</span>
-          <div className="option-chip-container">
-            <div className={`chords-key-shell ${lockedOptions.key ? 'locked' : ''}`}>
-              <KeyInput
-                value={state.key}
-                onChange={(next) => onStateChange({ key: next })}
-                disabled={lockedOptions.key}
-                className="chords-key-input"
-                dropdownClassName="chords-key-dropdown"
-                showStepButtons
-                trailingActions={(
-                  <>
-                    <AppTooltip title="Randomize key">
-                      <button
-                        type="button"
-                        className="option-chip-dice"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleRandomizeKey();
-                        }}
-                        disabled={lockedOptions.key}
-                        aria-label="Randomize key"
-                      >
-                        <DiceIcon variant="single" size={14} />
-                      </button>
-                    </AppTooltip>
-                    <AppTooltip
-                      title={
-                        lockedOptions.key
-                          ? 'Unlock to allow randomization'
-                          : 'Lock to prevent randomization'
-                      }
-                    >
-                      <button
-                        className="option-chip-lock"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onLockChange('key', !lockedOptions.key);
-                        }}
-                        aria-label={lockedOptions.key ? 'Unlock key' : 'Lock key'}
-                      >
-                        <span className="material-symbols-outlined">
-                          {lockedOptions.key ? 'lock' : 'lock_open'}
-                        </span>
-                      </button>
-                    </AppTooltip>
-                  </>
-                )}
-              />
+        {showSongValues ? (
+          <>
+            <div className="option-chip-row">
+              <span className="option-chip-label">Key:</span>
+              <div className="option-chip-container">
+                <div className={`chords-key-shell ${lockedOptions.key ? 'locked' : ''}`}>
+                  <KeyInput
+                    value={state.key}
+                    onChange={(next) => onStateChange({ key: next })}
+                    disabled={lockedOptions.key}
+                    className="chords-key-input"
+                    dropdownClassName="chords-key-dropdown"
+                    showStepButtons
+                    trailingActions={(
+                      <>
+                        <AppTooltip title="Randomize key">
+                          <button
+                            type="button"
+                            className="option-chip-dice"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleRandomizeKey();
+                            }}
+                            disabled={lockedOptions.key}
+                            aria-label="Randomize key"
+                          >
+                            <DiceIcon variant="single" size={14} />
+                          </button>
+                        </AppTooltip>
+                        <AppTooltip
+                          title={
+                            lockedOptions.key
+                              ? 'Unlock to allow randomization'
+                              : 'Lock to prevent randomization'
+                          }
+                        >
+                          <button
+                            className="option-chip-lock"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onLockChange('key', !lockedOptions.key);
+                            }}
+                            aria-label={lockedOptions.key ? 'Unlock key' : 'Lock key'}
+                          >
+                            <span className="material-symbols-outlined">
+                              {lockedOptions.key ? 'lock' : 'lock_open'}
+                            </span>
+                          </button>
+                        </AppTooltip>
+                      </>
+                    )}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div className="option-chip-row">
-          <span className="option-chip-label">Tempo:</span>
-          <div className="option-chip-container">
-            <div className={`chords-tempo-shell ${lockedOptions.tempo ? 'locked' : ''}`}>
-              <BpmInput
-                value={state.tempo}
-                onChange={(next) => {
-                  const tempo = Math.max(20, Math.min(300, Math.round(next)));
-                  onStateChange({ tempo });
-                }}
-                min={20}
-                max={300}
-                disabled={lockedOptions.tempo}
-                className="chords-bpm-input"
-                dropdownClassName="chords-bpm-dropdown"
-                sliderClassName="chords-bpm-slider"
-                dropdownOffsetPx={20}
-                trailingActions={(
-                  <>
-                    <AppTooltip title="Randomize tempo">
-                      <button
-                        type="button"
-                        className="option-chip-dice"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleRandomizeTempo();
-                        }}
-                        disabled={lockedOptions.tempo}
-                        aria-label="Randomize tempo"
-                      >
-                        <DiceIcon variant="single" size={14} />
-                      </button>
-                    </AppTooltip>
-                    <AppTooltip
-                      title={
-                        lockedOptions.tempo
-                          ? 'Unlock to allow randomization'
-                          : 'Lock to prevent randomization'
-                      }
-                    >
-                      <button
-                        className="option-chip-lock"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onLockChange('tempo', !lockedOptions.tempo);
-                        }}
-                        aria-label={lockedOptions.tempo ? 'Unlock tempo' : 'Lock tempo'}
-                      >
-                        <span className="material-symbols-outlined">
-                          {lockedOptions.tempo ? 'lock' : 'lock_open'}
-                        </span>
-                      </button>
-                    </AppTooltip>
-                  </>
-                )}
-              />
+            <div className="option-chip-row">
+              <span className="option-chip-label">Tempo:</span>
+              <div className="option-chip-container">
+                <div className={`chords-tempo-shell ${lockedOptions.tempo ? 'locked' : ''}`}>
+                  <BpmInput
+                    value={state.tempo}
+                    onChange={(next) => {
+                      const tempo = Math.max(20, Math.min(300, Math.round(next)));
+                      onStateChange({ tempo });
+                    }}
+                    min={20}
+                    max={300}
+                    disabled={lockedOptions.tempo}
+                    className="chords-bpm-input"
+                    dropdownClassName="chords-bpm-dropdown"
+                    sliderClassName="chords-bpm-slider"
+                    dropdownOffsetPx={20}
+                    trailingActions={(
+                      <>
+                        <AppTooltip title="Randomize tempo">
+                          <button
+                            type="button"
+                            className="option-chip-dice"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleRandomizeTempo();
+                            }}
+                            disabled={lockedOptions.tempo}
+                            aria-label="Randomize tempo"
+                          >
+                            <DiceIcon variant="single" size={14} />
+                          </button>
+                        </AppTooltip>
+                        <AppTooltip
+                          title={
+                            lockedOptions.tempo
+                              ? 'Unlock to allow randomization'
+                              : 'Lock to prevent randomization'
+                          }
+                        >
+                          <button
+                            className="option-chip-lock"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onLockChange('tempo', !lockedOptions.tempo);
+                            }}
+                            aria-label={lockedOptions.tempo ? 'Unlock tempo' : 'Lock tempo'}
+                          >
+                            <span className="material-symbols-outlined">
+                              {lockedOptions.tempo ? 'lock' : 'lock_open'}
+                            </span>
+                          </button>
+                        </AppTooltip>
+                      </>
+                    )}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </>
+        ) : null}
 
         <OptionChip
           label="Measures per chord"
@@ -409,110 +396,64 @@ const ManualControls: React.FC<ManualControlsProps> = ({
           onRandomize={handleRandomizeMeasuresPerChord}
         />
 
-        {/* Time Signature Tabs */}
-        <div className="control-section">
-          <div className="control-section-header">
-            <label className="control-section-label">Time Signature</label>
-            <div
-              style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}
-            >
-              <AppTooltip title="Randomize time signature">
-                <button
-                  className="control-section-randomize"
-                  onClick={() => {
-                  if (!lockedOptions.timeSignature) {
-                    // If styling is locked, only randomize compatible time signatures
-                    let availableTimeSigs = availableTimeSignatures;
-                    if (lockedOptions.stylingStrategy) {
-                      // Get time signatures compatible with the locked styling strategy
-                      const strategyConfig =
-                        CHORD_STYLING_STRATEGIES[state.stylingStrategy];
-                      const compatibleTimeSigs =
-                        strategyConfig.compatibleTimeSignatures;
-                      availableTimeSigs = availableTimeSignatures.filter((ts) =>
-                        compatibleTimeSigs.some(
-                          (compatTs) =>
-                            compatTs.numerator === ts.numerator &&
-                            compatTs.denominator === ts.denominator
-                        )
-                      );
-                    }
-                    if (availableTimeSigs.length > 0) {
-                      const randomTs =
-                        availableTimeSigs[
-                          Math.floor(Math.random() * availableTimeSigs.length)
-                        ];
-                      const compatibleStyles =
-                        getCompatibleStylingStrategies(randomTs);
-                      onStateChange({
-                        timeSignature: randomTs,
-                        stylingStrategy: lockedOptions.stylingStrategy
-                          ? state.stylingStrategy
-                          : compatibleStyles.length > 0
-                            ? compatibleStyles[0]
-                            : state.stylingStrategy,
-                      });
-                    }
-                  }
-                  }}
-                  disabled={lockedOptions.timeSignature}
-                  aria-label="Randomize time signature"
-                >
-                  <DiceIcon variant="single" size={14} />
-                </button>
-              </AppTooltip>
-              <AppTooltip
-                title={
-                  lockedOptions.timeSignature
-                    ? 'Unlock to allow randomization'
-                    : 'Lock to prevent randomization'
-                }
+        {showSongValues ? (
+          <div className="control-section">
+            <div className="control-section-header">
+              <label className="control-section-label">Time Signature</label>
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}
               >
-                <button
-                  className={`control-section-lock ${lockedOptions.timeSignature ? 'locked' : ''}`}
-                  onClick={() =>
-                    onLockChange('timeSignature', !lockedOptions.timeSignature)
+                <AppTooltip title="Randomize time signature">
+                  <button
+                    className="control-section-randomize"
+                    onClick={() => onStateChange(timeSignatureRandomChange(state, lockedOptions))}
+                    disabled={lockedOptions.timeSignature}
+                    aria-label="Randomize time signature"
+                  >
+                    <DiceIcon variant="single" size={14} />
+                  </button>
+                </AppTooltip>
+                <AppTooltip
+                  title={
+                    lockedOptions.timeSignature
+                      ? 'Unlock to allow randomization'
+                      : 'Lock to prevent randomization'
                   }
-                  aria-label={lockedOptions.timeSignature ? 'Unlock time signature' : 'Lock time signature'}
                 >
-                  <span className="material-symbols-outlined">
-                    {lockedOptions.timeSignature ? 'lock' : 'lock_open'}
-                  </span>
-                </button>
-              </AppTooltip>
+                  <button
+                    className={`control-section-lock ${lockedOptions.timeSignature ? 'locked' : ''}`}
+                    onClick={() =>
+                      onLockChange('timeSignature', !lockedOptions.timeSignature)
+                    }
+                    aria-label={lockedOptions.timeSignature ? 'Unlock time signature' : 'Lock time signature'}
+                  >
+                    <span className="material-symbols-outlined">
+                      {lockedOptions.timeSignature ? 'lock' : 'lock_open'}
+                    </span>
+                  </button>
+                </AppTooltip>
+              </div>
+            </div>
+            <div className="time-signature-tabs">
+              {AVAILABLE_TIME_SIGNATURES.map((ts) => {
+                const tsString = `${ts.numerator}/${ts.denominator}`;
+                const isActive = isSameTimeSignature(ts, state.timeSignature);
+                return (
+                  <button
+                    key={tsString}
+                    className={`time-signature-tab ${isActive ? 'active' : ''}`}
+                    onClick={() => {
+                      if (!isActive) onStateChange(timeSignatureChange(state, ts));
+                    }}
+                    disabled={lockedOptions.timeSignature}
+                  >
+                    {tsString}
+                  </button>
+                );
+              })}
             </div>
           </div>
-          <div className="time-signature-tabs">
-            {availableTimeSignatures.map((ts) => {
-              const tsString = `${ts.numerator}/${ts.denominator}`;
-              const isActive =
-                state.timeSignature.numerator === ts.numerator &&
-                state.timeSignature.denominator === ts.denominator;
-              return (
-                <button
-                  key={tsString}
-                  className={`time-signature-tab ${isActive ? 'active' : ''}`}
-                  onClick={() => {
-                    if (!isActive && !lockedOptions.timeSignature) {
-                      const compatibleStyles =
-                        getCompatibleStylingStrategies(ts);
-                      onStateChange({
-                        timeSignature: ts,
-                        stylingStrategy:
-                          compatibleStyles.length > 0
-                            ? compatibleStyles[0]
-                            : state.stylingStrategy,
-                      });
-                    }
-                  }}
-                  disabled={lockedOptions.timeSignature}
-                >
-                  {tsString}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        ) : null}
 
         {/* Styling with Visual Previews */}
         <div className="control-section">
