@@ -1,0 +1,132 @@
+/* Listen for tempo on a YouTube song (StanzaListenPanel.tsx) and the Beat 1 prompt after it. */
+.stanza-listen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--stanza-paper-line-faint);
+  border-radius: calc(var(--stanza-radius-chip) + 1px);
+  font-family: var(--stanza-font-ui);
+}
+.stanza-listen__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.stanza-listen__bpm {
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--stanza-ink);
+}
+.stanza-listen__unit,
+.stanza-listen__note,
+.stanza-listen__hint,
+.stanza-beat-one-prompt {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--stanza-ink-muted);
+}
+.stanza-listen__note {
+  margin-left: auto;
+}
+.stanza-listen__hint,
+.stanza-listen__problem {
+  margin: 0;
+}
+.stanza-listen__problem {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--stanza-ink);
+}
+.stanza-listen__progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--stanza-rose);
+}
+.stanza-listen-again {
+  align-self: flex-start;
+}
+.stanza-beat-one-prompt {
+  margin: 8px 0 0;
+  color: var(--stanza-ink);
+}
+.stanza-beat-one-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stanza-beat-check {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  font-family: var(--stanza-font-ui);
+}
+.stanza-beat-check__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stanza-beat-check__question,
+.stanza-beat-check__note {
+  margin: 0;
+}
+.stanza-beat-check__question {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--stanza-ink);
+}
+.stanza-beat-check__question:focus {
+  outline: none;
+}
+.stanza-beat-check__note {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--stanza-ink-muted);
+}
+.stanza-beat-check__fixes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.stanza-beat-check__answers {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .stanza-beat-check__fixes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .stanza-listen button,
+  .stanza-listen-links button,
+  .stanza-beat-check button,
+  .stanza-app .stanza-beat-lane__here {
+    min-height: 44px;
+  }
+  .stanza-beat-check__answers .MuiIconButton-root {
+    min-width: 44px;
+  }
+}
+.stanza-listen button:focus-visible,
+.stanza-listen-links button:focus-visible,
+.stanza-beat-check button:focus-visible,
+.stanza-beat-lane__here:focus-visible {
+  outline: 2px solid var(--stanza-rose-strong);
+  outline-offset: 2px;
+}
+.stanza-beat-check__fixes button[aria-disabled='true'] {
+  opacity: 0.45;
+}
+/* The check sets its own levels: sliders that showed others would mislead. */
+.stanza-mix-paused {
+  opacity: 0.45;
+}

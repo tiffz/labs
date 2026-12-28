@@ -6,6 +6,7 @@ import type { MetronomePreferences } from '../metronome/preferences';
 import type { TimeSignature } from '../../../rhythm/types';
 import {
   GridMetronomeScheduler,
+  type GridClickStyle,
   type GridMetronomePlaybackPrefs,
 } from '../../metronome/gridMetronomePlayback';
 import {
@@ -21,6 +22,8 @@ const METRONOME_LOOK_AHEAD_SEC = MEDIA_SLAVED_LOOK_AHEAD_SEC;
  * and the drums schedule the same window.
  */
 const METRONOME_BACKGROUND_LOOK_AHEAD_SEC = 4.0;
+
+const SAMPLE_CLICK: GridClickStyle = { bright: false, accentBeatOne: true };
 
 let sharedClickCtx: AudioContext | null = null;
 
@@ -89,6 +92,8 @@ export type UsePlatformMediaMetronomeOptions = {
    * `enabled` waits for the tempo, and the samples do not need it. Omitted means wait for `enabled`.
    */
   preload?: boolean;
+  /** Omitted means the shared `click.mp3`. */
+  clickStyle?: GridClickStyle;
 };
 
 /** Whether the click is ready to sound from the first beat, for a host to wait on before Play. */
@@ -128,6 +133,7 @@ export function usePlatformMediaMetronome(
     preferences,
     muted,
     preload = false,
+    clickStyle = SAMPLE_CLICK,
   } = opts;
   // Read at tick time, so a new loop span needs no restart of the poll loop.
   const getLoopEndRef = useRef(getLoopEnd);
@@ -141,6 +147,9 @@ export function usePlatformMediaMetronome(
   const mutedRef = useRef(muted);
   prefsRef.current = preferences;
   mutedRef.current = muted;
+  const clickStyleRef = useRef(clickStyle);
+  clickStyleRef.current = clickStyle;
+  schedulerRef.current.setClickStyle(clickStyle);
 
   useEffect(() => {
     if (
@@ -251,7 +260,13 @@ export function usePlatformMediaMetronome(
       if (!ctx || ctx.state === 'closed') return;
       const mediaTime = getMediaTime();
       const prefs = prefsRef.current as GridMetronomePlaybackPrefs;
-      const legacyMetVolume = prefs.masterMuted ? 0 : prefs.masterVolume;
+      // The scheduler multiplies this by `masterVolume` again, so half on the slider played a
+      // quarter. Bright clicks apply it once; the rest keep the level their users are used to.
+      const legacyMetVolume = prefs.masterMuted
+        ? 0
+        : clickStyleRef.current.bright
+          ? 100
+          : prefs.masterVolume;
       /*
        * Schedule ahead far enough to survive the gap between polls. A hidden tab clamps the timer
        * below to roughly 1Hz, so without a horizon that covers a whole second the click drops to
