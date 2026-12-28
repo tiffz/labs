@@ -1,5 +1,5 @@
 /**
- * "Does the click line up?" (prototype): one question at a time under the video.
+ * "Does the click line up?" (beta): one question at a time under the video.
  *
  * Owns: the wording and which question shows.
  * Does not own: playback, volume or saving. The parent lowers the video while this is open.
@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
+import CloseIcon from '@mui/icons-material/Close';
 import ReplayIcon from '@mui/icons-material/Replay';
 import AppTooltip from '../../shared/components/AppTooltip';
 import {
@@ -27,6 +28,9 @@ export interface StanzaBeatCheckProps {
   onCheckLater: () => void;
   onReplay: () => void;
   onYes: () => void;
+  /** Leave without an answer. */
+  onClose: () => void;
+  onTapInstead: () => void;
 }
 
 const FIXES: { fix: StanzaBeatFix; label: string }[] = [
@@ -45,6 +49,8 @@ export default function StanzaBeatCheck({
   onCheckLater,
   onReplay,
   onYes,
+  onClose,
+  onTapInstead,
 }: StanzaBeatCheckProps) {
   const [fixing, setFixing] = useState(unsure);
   const [said, setSaid] = useState<string | null>(null);
@@ -134,6 +140,11 @@ export default function StanzaBeatCheck({
           >
             {fixing ? 'It lines up' : 'Yes'}
           </Button>
+          <AppTooltip title="Close">
+            <IconButton aria-label="Close click check" onClick={onClose}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </AppTooltip>
         </div>
       </div>
       {fixing ? (
@@ -166,6 +177,13 @@ export default function StanzaBeatCheck({
             }}
           >
             Check later part
+          </Button>
+          <Button
+            color="inherit"
+            className="stanza-btn-pill stanza-beat-check__tap"
+            onClick={onTapInstead}
+          >
+            None of these? Tap it
           </Button>
         </div>
       ) : null}

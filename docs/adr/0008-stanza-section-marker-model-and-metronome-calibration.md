@@ -70,6 +70,8 @@ A calibration carries:
 - `bpm` — beats per minute.
 - `anchorMediaTime` — media time (seconds) where a beat lands. Used directly by
   the metronome rAF (`useStanzaMetronomeSync`) for click scheduling.
+- `beatOneUnset` — true while the grid is known but nobody has said which beat is 1
+  (listened songs, ADR 0005). Absent means Beat 1 is set.
 - `firstBeatOffsetSec` — `anchorMediaTime − segmentStart`. Stored alongside so
   that **moving the section's start** can re-anchor the click without losing the
   user's tap-aligned offset (see `calibrationEffectiveAnchorMediaTime`).

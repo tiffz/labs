@@ -302,6 +302,62 @@ describe('click count is independent of poll cadence', () => {
   });
 });
 
+describe('bright clicks', () => {
+  const fourFour = { numerator: 4, denominator: 4 };
+  const makeCtx = () =>
+    ({
+      currentTime: 10,
+      sampleRate: 8000,
+      createBuffer: (_channels: number, length: number) => ({
+        length,
+        getChannelData: () => new Float32Array(length),
+      }),
+    }) as unknown as AudioContext;
+  /** One bar from beat 1, as [seconds after it, buffer length, volume]. */
+  async function bar(accentBeatOne: boolean, prefs = basePrefs, volume = 100) {
+    vi.mocked(playClickSampleAt).mockClear();
+    vi.mocked(loadClickSample).mockClear();
+    const scheduler = new GridMetronomeScheduler();
+    scheduler.setClickStyle({ bright: true, accentBeatOne });
+    scheduler.configure(120, fourFour, prefs, 0);
+    const ctx = makeCtx();
+    expect(scheduler.isWarm(prefs)).toBe(false);
+    await scheduler.warm(ctx, prefs);
+    expect(scheduler.isWarm(prefs)).toBe(true);
+    await scheduler.pollTimeline(ctx, 0, prefs, volume, 0, 1.6);
+    expect(loadClickSample).not.toHaveBeenCalled();
+    return vi
+      .mocked(playClickSampleAt)
+      .mock.calls.map(([, sample, at, level]) => ({
+        at: (at as number) - 10,
+        length: (sample as { buffer: AudioBuffer }).buffer.length,
+        level: level as number,
+      }));
+  }
+
+  it('land on the beat, with a longer, louder beat 1', async () => {
+    const [one, ...rest] = await bar(true);
+    expect([one!.at, ...rest.map((c) => c.at)]).toEqual([0, 0.5, 1, 1.5]);
+    for (const c of rest) {
+      expect(c.length).toBeLessThan(one!.length);
+      expect(c.level).toBeLessThanOrEqual(one!.level);
+    }
+  });
+
+  it('all sound alike while beat 1 is unknown', async () => {
+    const clicks = await bar(false);
+    expect(new Set(clicks.map((c) => `${c.length} ${c.level}`)).size).toBe(1);
+  });
+
+  it('play at half when the slider is at half, and not at all at zero', async () => {
+    const full = await bar(true);
+    const half = await bar(true, { ...basePrefs, masterVolume: 50 }, 50);
+    expect(half[0]!.level).toBeCloseTo(full[0]!.level / 2, 5);
+    const none = await bar(true, { ...basePrefs, masterVolume: 0 }, 0);
+    expect(none.every((c) => c.level === 0)).toBe(true);
+  });
+});
+
 /*
  * Media-slaved clicks (Stanza) are queued half a second ahead, so a main-thread stall cannot drop
  * one. Everything queued has to be called off when the moment it was timed for stops existing: a

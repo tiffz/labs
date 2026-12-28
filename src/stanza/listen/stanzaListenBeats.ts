@@ -11,8 +11,6 @@ export interface StanzaHeardOnsets {
 
 /** The detector is within this of the beat; farther would jump to a neighbouring hit. */
 const GRID_REACH_SEC = 0.1;
-/** A person's tap lands within this of the beat they meant. */
-const TAP_REACH_SEC = 0.12;
 const STEP_SEC = 0.005;
 
 export function heardOnsets(heard: StanzaHeardAudio): StanzaHeardOnsets {
@@ -86,17 +84,6 @@ export function fitGridToHits(
     if (fit.strength > best.strength + 1e-9) best = { bpm: tryBpm, ...fit };
   }
   return { bpm: best.bpm, anchorSec: pivot + best.shift };
-}
-
-/** Move a "Beat 1 here" press onto the hit the user meant. */
-export function alignTapToHits(
-  onsets: StanzaHeardOnsets,
-  tapSec: number,
-  bpm: number
-): number {
-  const period = 60 / bpm;
-  const reach = Math.min(TAP_REACH_SEC, period / 4);
-  return tapSec + bestShift(onsets, tapSec, period, reach).shift;
 }
 
 /** The beat lane draws from song time 0; pad what was not heard. */

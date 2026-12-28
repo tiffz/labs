@@ -131,6 +131,32 @@ function longestStretch(
   );
 }
 
+/** Hands over the context before anything can fail, so the caller can always close it. */
+async function openListener(
+  track: MediaStreamTrack,
+  onChunk: (chunk: [number, Float32Array]) => void,
+  onContext: (ctx: AudioContext) => void
+): Promise<AudioContext> {
+  const ctx = new AudioContext({ sampleRate: STANZA_LISTEN_SAMPLE_RATE });
+  onContext(ctx);
+  const url = URL.createObjectURL(
+    new Blob([WORKLET], { type: 'text/javascript' })
+  );
+  try {
+    await ctx.audioWorklet.addModule(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const node = new AudioWorkletNode(ctx, 'stanza-tab-listen', {
+    numberOfOutputs: 0,
+  });
+  node.port.onmessage = (e: MessageEvent<[number, Float32Array]>) =>
+    onChunk(e.data);
+  ctx.createMediaStreamSource(new MediaStream([track])).connect(node);
+  await ctx.resume();
+  return ctx;
+}
+
 /** Ask to share this tab, then listen. Call from a click: the browser requires one. */
 export async function startTabListener(opts: {
   getMediaTime: () => number;
@@ -165,49 +191,44 @@ export async function startTabListener(opts: {
     throw new StanzaListenError('no-audio');
   }
 
-  const ctx = new AudioContext({ sampleRate: STANZA_LISTEN_SAMPLE_RATE });
   const runs: Run[] = [];
   let open: Run | null = null;
   let poll = 0;
   let stopped = false;
+  let ctx: AudioContext | null = null;
   const stop = () => {
     if (stopped) return;
     stopped = true;
     window.clearInterval(poll);
     stream.getTracks().forEach((t) => t.stop());
-    void ctx.close();
+    if (ctx) void ctx.close();
     runs.length = 0;
     open = null;
   };
 
+  // Anything that fails from here must stop the share, or the tab stays shared with nobody listening.
+  let listening: AudioContext;
   try {
-    const url = URL.createObjectURL(
-      new Blob([WORKLET], { type: 'text/javascript' })
+    listening = await openListener(
+      track,
+      (chunk) => open?.chunks.push(chunk),
+      (made) => {
+        ctx = made;
+      }
     );
-    try {
-      await ctx.audioWorklet.addModule(url);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    // "Stop sharing" while that was setting up.
+    if (track.readyState === 'ended') throw new Error('Sharing ended');
   } catch {
     stop();
     throw new StanzaListenError('failed');
   }
-  const node = new AudioWorkletNode(ctx, 'stanza-tab-listen', {
-    numberOfOutputs: 0,
-  });
-  node.port.onmessage = (e: MessageEvent<[number, Float32Array]>) => {
-    open?.chunks.push(e.data);
-  };
-  ctx.createMediaStreamSource(new MediaStream([track])).connect(node);
-  await ctx.resume();
 
   poll = window.setInterval(() => {
     if (!opts.isPlaying() || Math.abs(opts.getPlaybackRate() - 1) > 0.001) {
       open = null;
       return;
     }
-    const at = ctx.currentTime;
+    const at = listening.currentTime;
     const offset = at - opts.getMediaTime();
     if (open) {
       const recent = open.offsets.slice(-9).map((o) => o.offset);

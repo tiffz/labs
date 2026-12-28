@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   fitGridToHits,
-  alignTapToHits,
   onsetsFromSongStart,
   type StanzaHeardOnsets,
 } from './stanzaListenBeats';
@@ -32,10 +31,6 @@ describe('placing the listened grid', () => {
       ).toBeLessThan(0.06);
     }
   );
-  it('keeps a late tap on the beat it was meant for', () => {
-    const at = alignTapToHits(hits(), 15.23 + 0.07, 120);
-    expect(Math.abs(at - 15.23)).toBeLessThan(0.011);
-  });
   it('leaves the grid alone when nothing was heard', () => {
     const quiet = { values: new Float32Array(500), hopSec: 0.01, startSec: 0 };
     expect(fitGridToHits(quiet, 2.6, 120)).toEqual({

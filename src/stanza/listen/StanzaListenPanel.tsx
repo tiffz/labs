@@ -1,5 +1,5 @@
 /**
- * Listen for tempo on a YouTube song (prototype): share this tab, play, and the tempo appears.
+ * Listen for tempo on a YouTube song (beta): share this tab, play, and the tempo appears.
  *
  * Owns: the browser prompt, the listening session, detection at 20, 30 and 40 s heard, stopping once sure.
  * Does not own: saving, playback, or silencing the click while it listens. The parent does those.
@@ -16,7 +16,6 @@ import {
 import type { StanzaBeatGrid } from './stanzaBeatFixes';
 import {
   StanzaListenError,
-  canListenToTab,
   startTabListener,
   type StanzaHeardAudio,
   type StanzaTabListener,
@@ -35,7 +34,10 @@ export interface StanzaListenPanelProps {
   /** Permission given: play at normal speed. */
   onStartPlayback: () => void;
   onResult: (result: StanzaListenResult) => void;
+  /** It ended with no tempo, and why. */
+  onNoTempo?: (reason: StanzaListenProblem) => void;
   onTapInstead: () => void;
+  onTypeInstead: () => void;
   onCancel?: () => void;
 }
 
@@ -75,9 +77,11 @@ const PROBLEMS = {
   'no-beat': "Couldn't find a steady beat. Try a part with drums, or tap it.",
   broken:
     'Stanza needs 30 seconds of the song without a break, at 1× speed. Turn off looping and try again.',
+  paused: 'Listening stopped because the song was paused. Try again.',
   stopped:
     'Sharing stopped before Stanza was sure of the tempo. Try again, or tap it.',
 } as const;
+export type StanzaListenProblem = keyof typeof PROBLEMS;
 
 const isSilent = (heard: StanzaHeardAudio) =>
   !heard.samples.some((s) => Math.abs(s) > SILENCE_PEAK);
@@ -121,7 +125,9 @@ export default function StanzaListenPanel({
   onListeningChange,
   onStartPlayback,
   onResult,
+  onNoTempo,
   onTapInstead,
+  onTypeInstead,
   onCancel,
 }: StanzaListenPanelProps) {
   const [phase, setPhase] = useState<Phase>({ name: 'idle' });
@@ -139,6 +145,7 @@ export default function StanzaListenPanel({
     isPlaying,
     onListeningChange,
     onResult,
+    onNoTempo,
   });
   useEffect(() => {
     latest.current = {
@@ -147,14 +154,18 @@ export default function StanzaListenPanel({
       isPlaying,
       onListeningChange,
       onResult,
+      onNoTempo,
     };
   });
 
-  const end = useCallback((problem?: string) => {
+  const end = useCallback((problem?: StanzaListenProblem) => {
     listenerRef.current?.stop();
     listenerRef.current = null;
     latest.current.onListeningChange(false);
-    if (aliveRef.current) setPhase({ name: 'idle', problem });
+    if (aliveRef.current) {
+      setPhase({ name: 'idle', problem: problem && PROBLEMS[problem] });
+      if (problem) latest.current.onNoTempo?.(problem);
+    }
   }, []);
 
   useEffect(() => {
@@ -174,7 +185,7 @@ export default function StanzaListenPanel({
     let most = 0;
     let movedAt = performance.now();
     let playedAt = performance.now();
-    const finish = (problem: string) => {
+    const finish = (problem: StanzaListenProblem) => {
       const result = sure;
       end(result ? undefined : problem);
       if (result) latest.current.onResult(result);
@@ -194,8 +205,12 @@ export default function StanzaListenPanel({
       setPhase((p) =>
         p.name === 'listening' ? { ...p, heardSec, paused } : p
       );
-      if (now - movedAt > STALL_MS || now - playedAt > PAUSE_LIMIT_MS) {
-        finish(PROBLEMS.broken);
+      if (now - playedAt > PAUSE_LIMIT_MS) {
+        finish('paused');
+        return;
+      }
+      if (now - movedAt > STALL_MS) {
+        finish('broken');
         return;
       }
       if (heardSec < CHECK_AT_SEC[next]!) return;
@@ -204,7 +219,7 @@ export default function StanzaListenPanel({
       const last = next === CHECK_AT_SEC.length - 1;
       next += 1;
       if (isSilent(heard)) {
-        end(PROBLEMS.silent);
+        end('silent');
         return;
       }
       busy = true;
@@ -220,7 +235,7 @@ export default function StanzaListenPanel({
           if (listenerRef.current !== listener) return;
           sure = result ?? sure;
           if (last || (result && heardSec >= ENOUGH_SEC)) {
-            finish(PROBLEMS['no-beat']);
+            finish('no-beat');
           } else if (result) {
             setPhase((p) =>
               p.name === 'listening' ? { ...p, bpm: result.bpm } : p
@@ -239,7 +254,7 @@ export default function StanzaListenPanel({
         getMediaTime: () => latest.current.getMediaTime(),
         isPlaying: () => latest.current.isPlaying(),
         getPlaybackRate: () => latest.current.getPlaybackRate(),
-        onEnded: () => end(PROBLEMS.stopped),
+        onEnded: () => end('stopped'),
       });
       if (!aliveRef.current) {
         listener.stop();
@@ -250,13 +265,12 @@ export default function StanzaListenPanel({
       setPhase({ name: 'listening', heardSec: 0, bpm: null, paused: false });
       onStartPlayback();
     } catch (err) {
-      end(PROBLEMS[err instanceof StanzaListenError ? err.kind : 'failed']);
+      end(err instanceof StanzaListenError ? err.kind : 'failed');
     }
   };
 
   if (phase.name === 'listening') {
     const { bpm, heardSec, paused } = phase;
-    const goal = heardSec > ENOUGH_SEC + 1 ? LISTEN_SEC : ENOUGH_SEC;
     return (
       <div className="stanza-listen">
         <div className="stanza-listen__row" aria-live="polite">
@@ -274,8 +288,8 @@ export default function StanzaListenPanel({
         </div>
         <progress
           className="stanza-listen__progress"
-          max={goal}
-          value={Math.min(goal, heardSec)}
+          max={LISTEN_SEC}
+          value={Math.min(LISTEN_SEC, heardSec)}
           aria-label="Listening progress"
         />
         <div className="stanza-listen__row">
@@ -293,7 +307,6 @@ export default function StanzaListenPanel({
     );
   }
 
-  const canListen = canListenToTab();
   const problem = phase.name === 'idle' ? phase.problem : undefined;
   return (
     <div className="stanza-listen">
@@ -303,26 +316,29 @@ export default function StanzaListenPanel({
         </p>
       ) : null}
       <div className="stanza-listen__row">
-        {canListen ? (
-          <Button
-            className="stanza-btn-pill"
-            variant="contained"
-            disableElevation
-            ref={mainRef}
-            disabled={phase.name === 'asking'}
-            onClick={() => void start()}
-          >
-            Listen for tempo
-          </Button>
-        ) : null}
         <Button
           className="stanza-btn-pill"
-          variant={canListen ? 'text' : 'contained'}
-          color={canListen ? 'inherit' : 'primary'}
+          variant="contained"
           disableElevation
+          ref={mainRef}
+          disabled={phase.name === 'asking'}
+          onClick={() => void start()}
+        >
+          Listen for tempo
+        </Button>
+        <Button
+          className="stanza-btn-pill"
+          color="inherit"
           onClick={onTapInstead}
         >
-          {canListen ? 'Tap it instead' : 'Tap tempo'}
+          Tap it
+        </Button>
+        <Button
+          className="stanza-btn-pill"
+          color="inherit"
+          onClick={onTypeInstead}
+        >
+          Type it
         </Button>
         {onCancel ? (
           <Button
@@ -334,12 +350,10 @@ export default function StanzaListenPanel({
           </Button>
         ) : null}
       </div>
-      {canListen ? (
-        <p className="stanza-listen__hint">
-          Your browser will ask to share this tab. Stanza listens for the beat
-          and saves no audio.
-        </p>
-      ) : null}
+      <p className="stanza-listen__hint">
+        <span className="stanza-listen__beta">Beta</span> Takes about 30
+        seconds. Your browser will ask to share this tab. No audio is saved.
+      </p>
     </div>
   );
 }

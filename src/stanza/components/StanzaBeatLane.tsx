@@ -296,8 +296,9 @@ export default function StanzaBeatLane({
     commit(shiftBeatOneAnchor(baseAnchor, dir * step, bpm, scopeStart));
   };
 
-  const pressBeatOne = () => {
-    const at = getMediaTime();
+  /** Song time the button went down. The click fires on release, late by the length of the press. */
+  const pressedAtRef = useRef<number | null>(null);
+  const pressBeatOne = (at: number) => {
     const next = beatOneAnchorAt(alignPress ? alignPress(at) : at, bpm, scopeStart);
     if (!onSetBeatOne) {
       commit(next);
@@ -336,20 +337,22 @@ export default function StanzaBeatLane({
         </AppTooltip>
       ) : null}
       {hideBeatOne ? null : (
-        <AppTooltip title="Put Beat 1 on the playhead. Pause on a downbeat, or press as it plays.">
+        <AppTooltip title="Put Beat 1 on the playhead. Pause on the first beat of a bar, or press as it plays.">
           <Button
             size="small"
             variant={beatOneUnset ? 'contained' : 'outlined'}
             color={beatOneUnset ? 'primary' : 'inherit'}
             disableElevation
             className={`${beatOneUnset ? 'stanza-btn-pill ' : 'stanza-btn-soft-outline '}stanza-beat-lane__here`}
-            // On the way down: a click fires on release, which is late by the length of the press.
-            onPointerDown={(e) => {
-              if (e.button === 0) pressBeatOne();
+            onPointerDown={() => {
+              pressedAtRef.current = getMediaTime();
             }}
+            // Saved on the click, so a scroll that starts here saves nothing.
             onClick={(e) => {
               // Keyboard and screen readers send a click with no pointer.
-              if (e.detail === 0) pressBeatOne();
+              const pressedAt = e.detail === 0 ? null : pressedAtRef.current;
+              pressedAtRef.current = null;
+              pressBeatOne(pressedAt ?? getMediaTime());
             }}
           >
             Beat 1 here

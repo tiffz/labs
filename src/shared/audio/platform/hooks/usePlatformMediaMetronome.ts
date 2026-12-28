@@ -147,8 +147,6 @@ export function usePlatformMediaMetronome(
   const mutedRef = useRef(muted);
   prefsRef.current = preferences;
   mutedRef.current = muted;
-  const clickStyleRef = useRef(clickStyle);
-  clickStyleRef.current = clickStyle;
   schedulerRef.current.setClickStyle(clickStyle);
 
   useEffect(() => {
@@ -260,13 +258,7 @@ export function usePlatformMediaMetronome(
       if (!ctx || ctx.state === 'closed') return;
       const mediaTime = getMediaTime();
       const prefs = prefsRef.current as GridMetronomePlaybackPrefs;
-      // The scheduler multiplies this by `masterVolume` again, so half on the slider played a
-      // quarter. Bright clicks apply it once; the rest keep the level their users are used to.
-      const legacyMetVolume = prefs.masterMuted
-        ? 0
-        : clickStyleRef.current.bright
-          ? 100
-          : prefs.masterVolume;
+      const legacyMetVolume = prefs.masterMuted ? 0 : prefs.masterVolume;
       /*
        * Schedule ahead far enough to survive the gap between polls. A hidden tab clamps the timer
        * below to roughly 1Hz, so without a horizon that covers a whole second the click drops to

@@ -101,6 +101,8 @@ export interface StanzaSectionMetronomeRailProps {
   onPersistAnalysisCache?: (cache: PersistedAnalysisBundle) => void;
   /** Mount with the tap dialog open ("Tap it instead"). */
   startWithTap?: boolean;
+  /** The dialog opened: the next mount should not open it again. */
+  onStartedWithTap?: () => void;
   /** Nobody has said which beat is 1: show that, not a number that looks measured. */
   beatOneUnset?: boolean;
   /** Scope switcher + grouped groove chrome (tempo + drums). */
@@ -157,6 +159,7 @@ export default function StanzaSectionMetronomeRail({
   analysisCache,
   onPersistAnalysisCache,
   startWithTap = false,
+  onStartedWithTap,
   beatOneUnset = false,
   scopeHeader,
   grooveFooter,
@@ -386,6 +389,9 @@ export default function StanzaSectionMetronomeRail({
   /** Something was typed in the "Not set" box, so show it. Until then the draft is a hidden guess. */
   const [beatOneTyped, setBeatOneTyped] = useState(false);
   const [tapModalOpen, setTapModalOpen] = useState(startWithTap);
+  useEffect(() => {
+    if (startWithTap) onStartedWithTap?.();
+  }, [startWithTap, onStartedWithTap]);
   const [modalDraftBpm, setModalDraftBpm] = useState<number | null>(null);
   const [modalDraftOffsetSec, setModalDraftOffsetSec] = useState<number | null>(null);
   const [modalAnalysisConfidence, setModalAnalysisConfidence] = useState<number | undefined>(undefined);

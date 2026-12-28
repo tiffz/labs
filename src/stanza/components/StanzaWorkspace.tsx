@@ -135,6 +135,7 @@ import {
   buildStanzaSegmentCalibration,
   calibrationEffectiveAnchorMediaTime,
   roundStanzaBpm,
+  inheritedFirstBeatOffsetSecFromSongCalibration,
 } from '../utils/stanzaMetronome';
 import {
   resolveStanzaDrumInheritanceMode,
@@ -190,7 +191,9 @@ import {
   applyBeatFix,
   nearestBeat,
   type StanzaBeatFix,
+  type StanzaBeatGrid,
 } from '../listen/stanzaBeatFixes';
+import { noteBeatAnswer, noteListen } from '../listen/stanzaListenLog';
 import '../listen/stanza-listen.css';
 import { stanzaTransportHotkeyFor } from '../utils/stanzaTransportHotkeys';
 import {
@@ -291,7 +294,7 @@ const STANZA_ACCOMPANIMENT_WAIT_MS = 1000;
 const BEAT_CHECK_VIDEO_GAIN = 0.3;
 const BEAT_CHECK_REPLAY_SEC = 10;
 const VIDEO_RAMP_MS = 3000;
-/** Where in the song "Drifts later" goes: far enough for a small tempo error to show. */
+/** Where in the song "Check later part" goes: far enough for a small tempo error to show. */
 const BEAT_CHECK_LATER_SHARE = 0.75;
 
 export default function StanzaWorkspace() {
@@ -909,6 +912,29 @@ export default function StanzaWorkspace() {
     if (wasCheckingBeatRef.current && !checkingBeat) setBeatCheck(null);
     wasCheckingBeatRef.current = checkingBeat;
   }, [checkingBeat]);
+  /** Grids this check has saved. A tempo from anywhere else, such as an undo, closes it. */
+  const checkedGridsRef = useRef<StanzaBeatGrid[]>([]);
+  /** The latest fix until its save lands, so two quick presses add up. */
+  const unsavedFixRef = useRef<StanzaBeatGrid | null>(null);
+  const checkSongBpm = selected?.metronomeSongCalibration?.bpm;
+  const checkSongAnchor = selected?.metronomeSongCalibration?.anchorMediaTime;
+  const seenGridRef = useRef<string | null>(null);
+  useEffect(() => {
+    const seen = seenGridRef.current;
+    const grid = `${checkSongBpm} ${checkSongAnchor}`;
+    seenGridRef.current = checkingBeat ? grid : null;
+    if (!checkingBeat) {
+      unsavedFixRef.current = null;
+      return;
+    }
+    const isSaved = (g: StanzaBeatGrid) =>
+      g.bpm === checkSongBpm &&
+      Math.abs(g.anchorSec - (checkSongAnchor ?? 0)) < 0.001;
+    if (unsavedFixRef.current && isSaved(unsavedFixRef.current))
+      unsavedFixRef.current = null;
+    if (seen != null && seen !== grid && !checkedGridsRef.current.some(isSaved))
+      setBeatCheck(null);
+  }, [checkingBeat, checkSongBpm, checkSongAnchor]);
   /** Turned down for the check only; the saved level and its slider do not move. */
   const heardVideoGain = checkingBeat
     ? Math.min(playbackPrimaryGain ?? 1, BEAT_CHECK_VIDEO_GAIN)
@@ -1031,15 +1057,16 @@ export default function StanzaWorkspace() {
     getLocalMainMedia,
   ]);
 
+  const videoMuted = selected != null && primaryPlaybackMuted(selected);
+  const openSongId = selected?.id;
   useEffect(() => {
-    if (!usesYoutubeTransport || !selected) return;
-    const muted = primaryPlaybackMuted(selected);
+    if (!usesYoutubeTransport || !openSongId) return;
     const to = stanzaSanitizeLinearBusGain(heardVideoGain, 1);
     const rampFrom = videoRampFromRef.current;
     videoRampFromRef.current = checkingBeat ? to : null;
     const apply = (linearGain: number) =>
       applyStanzaYoutubeControllerMix(ytControllerRef.current, {
-        muted,
+        muted: videoMuted,
         linearGain,
       });
     if (checkingBeat || rampFrom == null || rampFrom >= to) {
@@ -1058,9 +1085,11 @@ export default function StanzaWorkspace() {
       if (share === 1) window.clearInterval(id);
     }, 100);
     return () => window.clearInterval(id);
+    // Not the whole song: any save, such as Beat 1, would cut the rise short.
   }, [
     usesYoutubeTransport,
-    selected,
+    openSongId,
+    videoMuted,
     primaryMixKey,
     heardVideoGain,
     checkingBeat,
@@ -1287,7 +1316,10 @@ export default function StanzaWorkspace() {
     onsets: StanzaHeardOnsets;
   } | null>(null);
   /** The tempo rail shows these songs' own controls instead of the listen panel, or the reverse. */
-  const [tapInsteadSongId, setTapInsteadSongId] = useState<string | null>(null);
+  const [byHandSongId, setByHandSongId] = useState<string | null>(null);
+  /** Open the tap dialog when the rail next appears, once. */
+  const [tapNext, setTapNext] = useState(false);
+  const clearTapNext = useCallback(() => setTapNext(false), []);
   const [listenAgainSongId, setListenAgainSongId] = useState<string | null>(
     null
   );
@@ -2880,7 +2912,7 @@ export default function StanzaWorkspace() {
       anchorMediaTime: number,
       change: { bpm?: number; beatOneSet?: boolean } = {}
     ) => {
-      if (!beatLaneTarget) return;
+      if (!beatLaneTarget) return null;
       // No preview here: the lane then shows the saved anchor, never one an undo cannot reach yet.
       // A drag has already previewed its anchor; it is cleared below once the save lands.
       const { segment, cal, scopeStart } = beatLaneTarget;
@@ -2914,17 +2946,21 @@ export default function StanzaWorkspace() {
             : live
         )
       );
+      return { bpm, anchorSec: next.anchorMediaTime };
     },
     [beatLaneTarget, saveSegmentMetronome, saveSongMetronome]
   );
 
   const commitBeatLaneAnchor = useCallback(
-    (anchorMediaTime: number) => commitBeatGrid(anchorMediaTime),
+    (anchorMediaTime: number) => {
+      commitBeatGrid(anchorMediaTime);
+    },
     [commitBeatGrid]
   );
   const setBeatOneAt = useCallback(
-    (anchorMediaTime: number) =>
-      commitBeatGrid(anchorMediaTime, { beatOneSet: true }),
+    (anchorMediaTime: number) => {
+      commitBeatGrid(anchorMediaTime, { beatOneSet: true });
+    },
     [commitBeatGrid]
   );
   const beatOneUnset = beatLaneTarget?.cal.beatOneUnset === true;
@@ -3249,11 +3285,23 @@ export default function StanzaWorkspace() {
     [heardOnsetsForSong]
   );
   const songTempoBpm = selected?.metronomeSongCalibration?.bpm ?? 0;
+  const hasSectionTempo = Object.values(
+    selected?.metronomeBySegmentId ?? {}
+  ).some((cal) => cal.bpm > 0);
   const showListenPanel =
     selected != null &&
     practiceSource === 'youtube' &&
+    canListenToTab() &&
     (listenAgainSongId === selected.id ||
-      (!(songTempoBpm > 0) && tapInsteadSongId !== selected.id));
+      (!(songTempoBpm > 0) &&
+        !hasSectionTempo &&
+        !selected.drumsEnabled &&
+        byHandSongId !== selected.id));
+
+  // The rail is gone, so its last tempo must not play on: an undone listen kept clicking.
+  useEffect(() => {
+    if (showListenPanel) setRailLiveTiming(null);
+  }, [showListenPanel, selectedId]);
 
   const speedBeforeListeningRef = useRef<number | null>(null);
   const startListeningPlayback = useCallback(() => {
@@ -3288,9 +3336,12 @@ export default function StanzaWorkspace() {
       const { anchorSec, maybeBetween, onsets } = result;
       const bpm = roundStanzaBpm(result.bpm);
       setHeardSong({ songId, onsets });
+      noteListen({ songId, bpm, score: result.score });
       // A tempo typed in the rail before this would otherwise still play over the new one.
       setRailLiveTiming(null);
       setListenAgainSongId(null);
+      const anchor = normalizeBeatOneAnchor(anchorSec, bpm, 0);
+      checkedGridsRef.current = [{ bpm, anchorSec: anchor }];
       setBeatCheck({ songId, unsure: maybeBetween, pinSec: null });
       // One save, so one undo takes back the tempo and the click together.
       void persistSong({
@@ -3301,7 +3352,7 @@ export default function StanzaWorkspace() {
           ...buildStanzaSegmentCalibration({
             segmentStart: 0,
             bpm,
-            firstBeatOffsetSec: normalizeBeatOneAnchor(anchorSec, bpm, 0),
+            firstBeatOffsetSec: anchor,
             source: 'analysis',
             analyzedAt: Date.now(),
           }),
@@ -3317,15 +3368,26 @@ export default function StanzaWorkspace() {
   const fixBeat = useCallback(
     (fix: StanzaBeatFix) => {
       if (!beatLaneTarget) return;
+      if (beatCheck)
+        noteBeatAnswer(
+          beatCheck.songId,
+          beatCheck.pinSec == null ? fix : `later-${fix}`
+        );
       const next = applyBeatFix(
-        { bpm: beatLaneTarget.bpm, anchorSec: beatLaneTarget.anchor },
+        unsavedFixRef.current ?? {
+          bpm: beatLaneTarget.bpm,
+          anchorSec: beatLaneTarget.anchor,
+        },
         fix,
         readLiveTransportTime(),
         beatCheck?.pinSec ?? null
       );
-      commitBeatGrid(next.anchorSec, { bpm: next.bpm });
+      const saved = commitBeatGrid(next.anchorSec, { bpm: next.bpm });
+      if (!saved) return;
+      unsavedFixRef.current = saved;
+      checkedGridsRef.current.push(saved);
     },
-    [beatCheck?.pinSec, beatLaneTarget, commitBeatGrid, readLiveTransportTime]
+    [beatCheck, beatLaneTarget, commitBeatGrid, readLiveTransportTime]
   );
 
   const checkLaterInSong = useCallback(() => {
@@ -3803,7 +3865,17 @@ export default function StanzaWorkspace() {
                             onFix={fixBeat}
                             onCheckLater={checkLaterInSong}
                             onReplay={replayBeatCheck}
+                            onClose={() => setBeatCheck(null)}
+                            onTapInstead={() => {
+                              noteBeatAnswer(selected.id, 'tap');
+                              setBeatCheck(null);
+                              setTapNext(true);
+                            }}
                             onYes={() => {
+                              noteBeatAnswer(
+                                selected.id,
+                                beatCheck?.pinSec == null ? 'yes' : 'later-yes'
+                              );
                               setBeatCheck(null);
                               // Next question: keep the keyboard on it.
                               requestAnimationFrame(() =>
@@ -3951,9 +4023,17 @@ export default function StanzaWorkspace() {
                         onResult={(result) =>
                           applyListenResult(selected.id, result)
                         }
+                        onNoTempo={(problem) =>
+                          noteListen({ songId: selected.id, problem })
+                        }
                         onTapInstead={() => {
                           setListenAgainSongId(null);
-                          setTapInsteadSongId(selected.id);
+                          setByHandSongId(selected.id);
+                          setTapNext(true);
+                        }}
+                        onTypeInstead={() => {
+                          setListenAgainSongId(null);
+                          setByHandSongId(selected.id);
                         }}
                         onCancel={
                           songTempoBpm > 0
@@ -3964,7 +4044,8 @@ export default function StanzaWorkspace() {
                     ) : railCalibSeg && !checkingBeat ? (
                       <StanzaSectionMetronomeRail
                         beatOneUnset={beatOneUnset}
-                        startWithTap={tapInsteadSongId === selected.id}
+                        startWithTap={tapNext}
+                        onStartedWithTap={clearTapNext}
                         segment={railCalibSeg}
                         timingScope={selected.metronomeTimingScope ?? 'song'}
                         songDurationSec={playback.duration}
@@ -4016,9 +4097,30 @@ export default function StanzaWorkspace() {
                             opts
                           );
                         }}
-                        onPersistSegmentCalibration={(cal, opts) =>
-                          void saveSegmentMetronome(railCalibSeg.id, cal, opts)
-                        }
+                        onPersistSegmentCalibration={(cal, opts) => {
+                          const own =
+                            selected.metronomeBySegmentId?.[railCalibSeg.id];
+                          const song = selected.metronomeSongCalibration;
+                          const was = own ?? song;
+                          const wasAnchor =
+                            own?.anchorMediaTime ??
+                            (song
+                              ? railCalibSeg.start +
+                                inheritedFirstBeatOffsetSecFromSongCalibration(
+                                  railCalibSeg.start,
+                                  song
+                                )
+                              : null);
+                          const sameBeat =
+                            was?.beatOneUnset === true &&
+                            wasAnchor != null &&
+                            Math.abs(cal.anchorMediaTime - wasAnchor) < 0.002;
+                          void saveSegmentMetronome(
+                            railCalibSeg.id,
+                            sameBeat ? { ...cal, beatOneUnset: true } : cal,
+                            opts
+                          );
+                        }}
                         onClearSegmentCalibration={clearRailSegmentMetronome}
                         onSnapSectionBoundariesToBeat={
                           railCalibSegIdx != null
@@ -4175,6 +4277,14 @@ export default function StanzaWorkspace() {
                             color="inherit"
                             onClick={() => {
                               primeStanzaMetronomeAudio();
+                              checkedGridsRef.current = [
+                                {
+                                  bpm: songTempoBpm,
+                                  anchorSec:
+                                    selected.metronomeSongCalibration
+                                      ?.anchorMediaTime ?? 0,
+                                },
+                              ];
                               setBeatCheck({
                                 songId: selected.id,
                                 unsure: false,
@@ -4197,11 +4307,11 @@ export default function StanzaWorkspace() {
                             color="inherit"
                             onClick={() => setListenAgainSongId(selected.id)}
                           >
-                            {songTempoBpm > 0
-                              ? 'Listen again'
-                              : 'Listen for tempo'}
+                            Listen for tempo
                           </Button>
-                        ) : null}
+                        ) : hasDualPracticeSources ? null : (
+                          <StanzaYoutubeLocalFeaturesNotice />
+                        )}
                       </Box>
                     )
                   ) : (

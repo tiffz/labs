@@ -458,7 +458,9 @@ export class GridMetronomeScheduler {
         const click = resolveRhythmMetronomeClick(
           { ...dot, subdivision: tier },
           prefs,
-          legacyMetVolume
+          // `prefs` holds the slider too, so half on it played a quarter. Bright clicks apply it
+          // once; the rest keep the level their users are used to.
+          bright && legacyMetVolume > 0 ? 100 : legacyMetVolume
         );
         if (click && bright && this.brightClicks) {
           this.track(
