@@ -136,6 +136,33 @@ it('marks the command as covered even where there is no lock, so the pre-commit 
   expect(out.trim()).toBe('held=1');
 });
 
+it.skipIf(!existsSync('/usr/bin/lockf'))(
+  'uses its own checkout’s lock when run from a folder outside any repo',
+  () => {
+    const outside = mkdtempSync(join(tmpdir(), 'gate-lock-outside-'));
+    const repo = join(outside, 'repo');
+    // Git sets `GIT_*` inside a hook, where `git init` would then rewrite the shared `.git/config`
+    // instead of making this repo. It set `core.bare`, and git stopped working in every worktree.
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([name]) =>
+          !/^(CI|LABS_GATE_LOCK_FILE|LABS_GATE_LOCK_HELD|GIT_.*)$/.test(name)
+      )
+    );
+    try {
+      execFileSync('git', ['init', '-q', repo], { env });
+      writeFileSync(join(repo, 'lock.mjs'), readFileSync(WRAPPER));
+      execFileSync(process.execPath, [join(repo, 'lock.mjs'), 'true'], {
+        cwd: outside,
+        env,
+      });
+      expect(existsSync(join(repo, '.git/labs-gate.lock'))).toBe(true);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  }
+);
+
 describe('heavy gates go through the lock', () => {
   const { scripts } = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8')

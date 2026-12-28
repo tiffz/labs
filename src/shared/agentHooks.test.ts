@@ -1,8 +1,19 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  judgeHeavyCommand,
+  // @ts-expect-error -- plain .mjs script module, no types
+} from '../../scripts/agent-hooks/heavyCommands.mjs';
 import {
   judgeCommand,
   judgeEdit,
@@ -99,6 +110,106 @@ describe('commands that skip the git gates', () => {
   });
 });
 
+describe('heavy commands outside the machine-wide lock', () => {
+  const LOCK = 'node scripts/with-gate-lock.mjs';
+  /** `true`: judge as on the owner's Mac, so these also run on Linux CI. */
+  const judge = (command: string, cwd = ROOT) =>
+    judgeHeavyCommand(command, cwd, true);
+  let dir = '';
+  beforeAll(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'heavy-commands-'));
+    const write = (name: string, text: string) =>
+      writeFileSync(path.join(dir, name), text);
+    write('play.mjs', "import x from '/x y/node_modules/playwright/index.mjs';\n");
+    write('shot.py', 'from playwright.sync_api import x\n');
+    write('count.mjs', 'console.log(1)\n');
+    write('p.sh', 'for i in 1 2; do node play.mjs $i; done\n');
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it.each([
+    'npx vitest run',
+    'npx vitest run src/words 2>&1 | tail -5',
+    'npx vitest run src/cats/App.test.tsx src/cats/components',
+    'npx vitest run a.test.ts b.test.ts c.test.ts d.test.ts',
+    'npm test',
+    'npm run test:staged',
+    'npx eslint .',
+    'npx eslint --max-warnings 0 src/words',
+    'npx eslint src/drums src/zines/index.ts',
+    'npm run lint',
+    'node scripts/check-react-hooks-ratchet.mjs',
+    'npx tsc -p tsconfig.app.json --noEmit',
+    'npm run build > "$S/build.log" 2>&1',
+    'cd /tmp && NODE_ENV=production npx vite build',
+    'LABS_E2E_PORT=5979 npx playwright test e2e/smoke/x.spec.ts',
+    'timeout 300 ./node_modules/.bin/playwright test',
+    'for i in 1 2; do npx playwright test x; done',
+    "sh -c 'npx vitest run src/words'",
+    `${LOCK} npx eslint . && npx vitest run`,
+    "node - <<'E'\nimport { chromium } from 'playwright';\nE",
+    "cat > /tmp/new-x.mjs <<'E'\ncreateRequire(here)('playwright');\nE\nnode /tmp/new-x.mjs",
+  ])('denies: %s', (command) => {
+    expect(judge(command)).toMatchObject({ decision: 'deny' });
+  });
+
+  it.each(['node play.mjs 390', 'python3 shot.py', 'sh p.sh', 'npx tsx play.mjs'])(
+    'denies a script that opens a browser: %s',
+    (command) => {
+      const deny = { decision: 'deny' };
+      expect(judge(command, dir)).toMatchObject(deny);
+      expect(judge(`cd ${dir} && ${command}`)).toMatchObject(deny);
+      expect(judge(`D=${dir}; cd $D; ${command}`)).toMatchObject(deny);
+    }
+  );
+
+  it.each([
+    `${LOCK} npx vitest run`,
+    `LABS_E2E_PORT=5979 ${LOCK} npx playwright test x.spec.ts 2>&1 | tail`,
+    `node "/a b [c]/scripts/with-gate-lock.mjs" sh -c 'npm run build && npm run lint'`,
+    'npm run presubmit',
+    'npm run test:fast -- src/words',
+    'npm run typecheck:full',
+    'npm run verify:quick',
+    'git push -u origin x',
+    'git commit -m "npx vitest run"',
+    'npx vitest run src/shared/agentHooks.test.ts < /dev/null 2>&1',
+    'npx eslint src/a.tsx src/b.ts --max-warnings 0',
+    'npx eslint $FILES',
+    'npx playwright test --list',
+    'npx tsc --version',
+    'npx vite --port 5545 --strictPort',
+    'npm run dev',
+    'ps aux | grep -E "vitest|playwright test|vite build"',
+    'grep -rn "npx playwright test" docs',
+    "cat > notes.md <<'E'\nnpx vitest run\nE",
+  ])('has no opinion on: %s', (command) => {
+    expect(judge(command)).toBeNull();
+  });
+
+  it('has no opinion on a script that opens no browser', () => {
+    expect(judge('node count.mjs', dir)).toBeNull();
+  });
+
+  it('names the piece to change and a lock script that exists', () => {
+    const { reason } = judge('git status && npx vitest run src/words') as {
+      reason: string;
+    };
+    expect(reason).toContain('`npx vitest run src/words` is heavy');
+    expect(existsSync(/node "([^"]+)"/.exec(reason)?.[1] ?? '')).toBe(true);
+  });
+
+  it('stays out of the way where there is no lock to take', () => {
+    expect(judgeHeavyCommand('npx vitest run', ROOT, false)).toBeNull();
+  });
+
+  it('asks before a command claims to hold the lock already', () => {
+    expect(judgeCommand('LABS_GATE_LOCK_HELD=1 npx vitest run')).toMatchObject({
+      decision: 'ask',
+    });
+  });
+});
+
 describe('the hook as Claude Code runs it', () => {
   const [{ matcher, hooks }] = settings.hooks.PreToolUse;
   const run = (call: object) => {
@@ -127,6 +238,18 @@ describe('the hook as Claude Code runs it', () => {
       hookEventName: 'PreToolUse',
       permissionDecision: 'ask',
       permissionDecisionReason: expect.stringContaining('HUSKY=0'),
+    });
+  });
+
+  it.skipIf(!existsSync('/usr/bin/lockf'))('denies an unlocked heavy command', () => {
+    const out = run({
+      tool_name: 'Bash',
+      tool_input: { command: 'npx vitest run' },
+      cwd: ROOT,
+    });
+    expect(JSON.parse(out.stdout).hookSpecificOutput).toMatchObject({
+      permissionDecision: 'deny',
+      permissionDecisionReason: expect.stringContaining('with-gate-lock.mjs'),
     });
   });
 
