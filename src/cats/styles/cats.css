@@ -116,7 +116,7 @@ body.wand-mode-active * {
   background: transparent;
   color: #49454f; /* M3 On Surface Variant */
   font-size: 0.8rem;
-  font-weight: 500;
+  font-weight: 400;
   cursor: pointer;
   transition:
     background-color 0.2s ease,
@@ -4442,6 +4442,8 @@ body {
   background: #fffaf2;
   color: #7a4426;
   font-size: 20px;
+  /* It holds one arrow character. Roboto would download two files to draw it. */
+  font-family: system-ui, sans-serif;
   font-weight: bold;
   cursor: pointer;
   transition: all 0.2s ease;

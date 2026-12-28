@@ -62,7 +62,7 @@ export function useWordsRandomization(params: {
         mode === 'everything' ? clampBpm(Math.round(80 + Math.random() * 70)) : bpm;
 
       if (mode === 'everything') {
-        const before: WordsDocumentSnapshot = { sections, songKey, bpm };
+        const before: WordsDocumentSnapshot = { sections, songKey, timeSignature, bpm };
         const nextSections = applyRandomizationTransform(sections, {
           mode,
           sectionId,
@@ -72,6 +72,7 @@ export function useWordsRandomization(params: {
         const after: WordsDocumentSnapshot = {
           sections: nextSections,
           songKey: nextKey,
+          timeSignature,
           bpm: nextBpm,
         };
         const beforeClone = cloneWordsDocumentSnapshot(before);
@@ -115,6 +116,7 @@ export function useWordsRandomization(params: {
       songKey,
       bpm,
       sections,
+      timeSignature,
       setBpm,
       setSongKey,
       setSections,

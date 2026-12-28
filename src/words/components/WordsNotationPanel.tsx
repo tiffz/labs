@@ -41,6 +41,7 @@ export type WordsNotationPanelProps = {
   playbackScrollContainer: HTMLElement | null;
   notation: string;
   darbukaEditUrl: string;
+  onScoreDrawn: () => void;
 };
 
 /** Stands in for the score while the song's words wait for their pronunciations. */
@@ -100,6 +101,7 @@ export default function WordsNotationPanel({
   playbackScrollContainer,
   notation,
   darbukaEditUrl,
+  onScoreDrawn,
 }: WordsNotationPanelProps) {
   return (
     <article className="words-rhythm-card" ref={notationScrollRef}>
@@ -157,6 +159,7 @@ export default function WordsNotationPanel({
                   isPlaying={isPlaying}
                   zoomLevel={scoreZoom}
                   scrollContainer={playbackScrollContainer}
+                  onDrawn={onScoreDrawn}
                 />
               </section>
             ))}
