@@ -45,12 +45,7 @@ export async function captureComicArtVersion(
 
 export async function updateComicArtVersion(
   version: ComicArtVersion,
-  patch: Partial<
-    Pick<
-      ComicArtVersion,
-      'label' | 'notes' | 'completedAt' | 'shareEnabled' | 'shareSnapshotDriveFileId'
-    >
-  >,
+  patch: Partial<Pick<ComicArtVersion, 'label' | 'notes' | 'completedAt'>>,
 ): Promise<ComicArtVersion> {
   // Build from the stored row, not the caller's copy, so two quick edits cannot undo each other.
   const updated = await lyreflyDb.transaction('rw', lyreflyDb.artVersions, async () => {
