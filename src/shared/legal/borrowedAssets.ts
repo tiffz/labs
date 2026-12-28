@@ -71,12 +71,10 @@ export const BORROWED_ASSETS: BorrowedAsset[] = [
     todo: "Read the license on the recording's own page and credit it, or use the generated reverb.",
   },
   {
-    paths: ['public/count/voice/'],
-    source:
-      'The macOS system voice, through scripts/generate-pulse-voice-pack.mjs',
-    license:
-      'Apple macOS license, which seems to rule out sharing system voices in public',
-    status: 'unresolved',
-    todo: 'Record a person, or generate the pack with a voice whose license allows sharing.',
+    paths: ['public/count/voice/joe/'],
+    source: 'https://github.com/OHF-Voice/voice-datasets',
+    license: 'CC0',
+    status: 'credited',
+    credit: 'Joe, a voice made with Piper',
   },
 ];

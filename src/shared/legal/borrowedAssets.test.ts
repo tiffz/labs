@@ -82,7 +82,6 @@ describe('borrowed sounds, models and fonts', () => {
     expect(open.flatMap((asset) => asset.paths)).toEqual([
       'src/drums/assets/sounds/click.mp3',
       'src/drums/assets/sounds/domestic-living-room.mp4',
-      'public/count/voice/',
     ]);
   });
 });

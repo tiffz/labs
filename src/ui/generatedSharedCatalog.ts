@@ -1233,6 +1233,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-metronome-schedulevoicesample-ts-startvoiceclip",
+    "name": "startVoiceClip",
+    "path": "src/shared/audio/metronome/scheduleVoiceSample.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Play one counted sound inside its slot. The pack picks a version short enough to fit. Do not speed a clip up to fit: that raises its pitch, so \"one\" before \"e and a\" sounded like a chipmunk.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-metronome-subdivisionclickschedule-ts-clickvolumeforsubdivision",
     "name": "clickVolumeForSubdivision",
     "path": "src/shared/audio/metronome/subdivisionClickSchedule.ts",
@@ -1717,7 +1732,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The spoken count: one audio file holding every sound, each in a few lengths.",
     "tags": [
       "audio",
       "api"

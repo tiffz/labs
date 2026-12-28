@@ -7,6 +7,7 @@ import { CLICK_SAMPLE_URL } from '../drumSampleUrls';
 import { loadClickSample } from '../clickService';
 import type { LoadedClickSample } from '../clickService';
 import { PreciseScheduler } from '../preciseScheduler';
+import { startVoiceClip } from './scheduleVoiceSample';
 import { VoicePackLoader } from './voicePackLoader';
 import { DrumPackLoader } from './drumPackLoader';
 import type {
@@ -522,42 +523,18 @@ export class MetronomeEngine {
     if (!this.ctx || !this.voiceMasterGain) return;
     if (subdivDur < 0.10) return;
 
-    const buffer = this.voicePack.getSample(sampleId);
     const gainNode = this.subdivGainNodes.get(subdivision);
-    if (!buffer || !gainNode) return;
-
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-
-    const sampleDur = buffer.duration;
-    const maxPlayDur = subdivDur * 0.92;
-    if (sampleDur > maxPlayDur && maxPlayDur > 0.03) {
-      source.playbackRate.value = Math.min(sampleDur / maxPlayDur, 2.0);
-    }
-
-    const rate = source.playbackRate.value;
-    const rateCompensation = rate > 1.05 ? Math.min(Math.sqrt(rate), 1.5) : 1;
-    const vol = perBeatVol * rateCompensation;
-
-    const gain = this.ctx.createGain();
-    const t = Math.max(audioTime, this.ctx.currentTime);
-    gain.gain.setValueAtTime(vol, t);
-
-    const effectiveDur = sampleDur / rate;
-    if (effectiveDur > maxPlayDur) {
-      const fadeStart = t + Math.max(0, maxPlayDur - 0.015);
-      gain.gain.setValueAtTime(vol, fadeStart);
-      gain.gain.linearRampToValueAtTime(0, t + maxPlayDur);
-    }
-
-    source.connect(gain);
-    gain.connect(gainNode);
-
-    this.scheduler.trackSource(source);
-    source.start(t);
-    if (effectiveDur > maxPlayDur) {
-      source.stop(t + maxPlayDur);
-    }
+    if (!gainNode) return;
+    startVoiceClip(
+      this.ctx,
+      gainNode,
+      this.voicePack,
+      sampleId,
+      audioTime,
+      perBeatVol,
+      subdivDur,
+      (source) => this.scheduler.trackSource(source)
+    );
   }
 
   private scheduleClick(
@@ -639,37 +616,15 @@ export class MetronomeEngine {
    */
   private scheduleCountInVoice(sampleId: string, audioTime: number, subdivDur: number): void {
     if (!this.ctx) return;
-    const buffer = this.voicePack.getSample(sampleId);
-    if (!buffer) return;
-
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-
-    const maxPlayDur = subdivDur * 0.92;
-    if (buffer.duration > maxPlayDur && maxPlayDur > 0.03) {
-      source.playbackRate.value = Math.min(buffer.duration / maxPlayDur, 2.0);
-    }
-
-    const rate = source.playbackRate.value;
-    const rateCompensation = rate > 1.05 ? Math.min(Math.sqrt(rate), 1.5) : 1;
-
-    const gain = this.ctx.createGain();
-    const t = Math.max(audioTime, this.ctx.currentTime);
-    gain.gain.setValueAtTime(rateCompensation, t);
-
-    const effectiveDur = buffer.duration / rate;
-    if (effectiveDur > maxPlayDur) {
-      const fadeStart = t + Math.max(0, maxPlayDur - 0.015);
-      gain.gain.setValueAtTime(rateCompensation, fadeStart);
-      gain.gain.linearRampToValueAtTime(0, t + maxPlayDur);
-    }
-
-    source.connect(gain);
-    gain.connect(this.ctx.destination);
-    this.scheduler.trackSource(source);
-    source.start(t);
-    if (effectiveDur > maxPlayDur) {
-      source.stop(t + maxPlayDur);
-    }
+    startVoiceClip(
+      this.ctx,
+      this.ctx.destination,
+      this.voicePack,
+      sampleId,
+      audioTime,
+      1,
+      subdivDur,
+      (source) => this.scheduler.trackSource(source)
+    );
   }
 }
