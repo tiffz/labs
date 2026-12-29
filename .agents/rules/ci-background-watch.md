@@ -1,6 +1,6 @@
 ---
 description: Default to non-blocking, background CI/CD after push — keep working, fix on failure
-alwaysApply: true
+trigger: always_on
 ---
 
 # CI/CD is non-blocking by default

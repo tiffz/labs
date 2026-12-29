@@ -1,11 +1,7 @@
 ---
 description: React interaction performance — isolate control state from heavy grids; avoid O(n) work on click paths.
-globs:
-  - src/**/PracticeTab.tsx
-  - src/**/PracticeSessionControls.tsx
-  - src/**/*CollectionGrid*.tsx
-  - src/**/*Tab.tsx
-alwaysApply: false
+trigger: glob
+globs: 'src/**/PracticeTab.tsx, src/**/PracticeSessionControls.tsx, src/**/*CollectionGrid*.tsx, src/**/*Tab.tsx'
 ---
 
 # React interaction performance

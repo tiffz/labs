@@ -1,11 +1,7 @@
 ---
 description: Fix flaky tests at the root cause — never only retry or widen timeouts
-globs:
-  - '**/*.test.ts'
-  - '**/*.test.tsx'
-  - '**/*.spec.ts'
-  - '**/setupTests.ts'
-  - 'vite.config.ts'
+trigger: glob
+globs: '**/*.test.ts, **/*.test.tsx, **/*.spec.ts, **/setupTests.ts, vite.config.ts'
 ---
 
 # Flaky tests

@@ -1,10 +1,7 @@
 ---
 description: Avoid unintended horizontal scroll on primary page surfaces; fix on sight and add smoke coverage when touching layout.
-globs:
-  - src/**/*.tsx
-  - src/**/*.css
-  - e2e/smoke/**/*.spec.ts
-alwaysApply: false
+trigger: glob
+globs: 'src/**/*.tsx, src/**/*.css, e2e/smoke/**/*.spec.ts'
 ---
 
 # No unintended horizontal scroll

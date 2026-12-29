@@ -1,7 +1,7 @@
 ---
 description: Encore Originals song view scroll and M3 spacing tokens
-globs:
-  - src/encore/originals/**
+trigger: glob
+globs: 'src/encore/originals/**'
 ---
 
 # Encore Originals layout

@@ -1,7 +1,7 @@
 ---
 description: User-visible copy — Labs voice and parallel verbs
-globs:
-  - src/**/*.tsx
+trigger: glob
+globs: 'src/**/*.tsx'
 ---
 
 # User-visible copy

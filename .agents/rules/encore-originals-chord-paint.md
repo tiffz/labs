@@ -1,8 +1,7 @@
 ---
 description: Encore Originals chord paint editor — selection, move, dismiss handlers
-globs:
-  - src/encore/originals/**/*
-  - src/shared/music/chordPro/**/*
+trigger: glob
+globs: 'src/encore/originals/**/*, src/shared/music/chordPro/**/*'
 ---
 
 # Encore Originals chord paint

@@ -1,6 +1,6 @@
 ---
 description: Clarity rules for all agent-authored writing — docs, commit messages, PR descriptions, retrospectives, code comments, chat responses
-alwaysApply: true
+trigger: always_on
 ---
 
 # Writing style
