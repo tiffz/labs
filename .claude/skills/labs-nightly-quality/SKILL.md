@@ -32,7 +32,13 @@ uncommitted work, a past night died there: read it, then commit it to its branch
 
 ## 2. Ask what to do
 
-`npm run nightly -- next` answers with one of these. Ask again after each finishes.
+Read the week's plan usage (`get_usage`, "Weekly · all models") and pass it to `next`:
+
+```bash
+npm run nightly -- next --usage <percent>
+```
+
+`next` checks both `docs/agent-loops.json` (master switch, stop-state limits, and `maxWeeklyUsagePercent`) and the `nightly-agent` log issue. Ask again after each step finishes. If `get_usage` cannot return a number, stop.
 
 | `do`         | What it means                                                                                                                                                                                                           |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
