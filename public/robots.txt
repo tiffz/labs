@@ -21,6 +21,7 @@ Disallow: /scripts/
 Disallow: /styles/
 Disallow: /ui/
 Disallow: /drums/universal_tom/
+Disallow: /cats/overhaul/
 Disallow: /sw.js
 Disallow: /build-version.txt
 

@@ -17,6 +17,7 @@ describe('meritUpgradeData', () => {
       meritUpgradeData.forEach(upgrade => {
         expect(upgrade).toHaveProperty('id');
         expect(upgrade).toHaveProperty('name');
+        expect(upgrade).toHaveProperty('description');
         expect(upgrade).toHaveProperty('icon');
         expect(upgrade).toHaveProperty('maxLevel');
         expect(upgrade).toHaveProperty('effectType');
@@ -24,6 +25,7 @@ describe('meritUpgradeData', () => {
         
         expect(typeof upgrade.id).toBe('string');
         expect(typeof upgrade.name).toBe('string');
+        expect(typeof upgrade.description).toBe('string');
         expect(typeof upgrade.icon).toBe('string');
         expect(typeof upgrade.maxLevel).toBe('number');
         expect(typeof upgrade.effectType).toBe('string');

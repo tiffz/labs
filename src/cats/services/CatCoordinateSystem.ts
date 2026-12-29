@@ -25,22 +25,19 @@ interface FloorDimensions {
   worldScale: number;   // Uniform world scale factor
 }
 
-/** Matches `.side-panel-fixed` on phones in cats.css. */
-const PHONE_PANEL_SHARE = 0.54;
-
 /**
  * Height the side panel occupies, which the world has to give up.
  *
- * Column layout puts the panel along the bottom (`.side-panel-fixed` in cats.css); wider layouts put it beside
+ * Column layout puts the panel along the bottom 40% (`.side-panel-fixed` in cats.css); wider layouts put it beside
  * the world, where it costs no height. Shared with World2D so the two cannot
  * drift apart — they disagreeing is what produced the load-time jump.
  */
 export function initialSidePanelHeight(): number {
   if (typeof window === 'undefined') return 0;
-  return window.innerWidth <= 768 ? Math.round(window.innerHeight * PHONE_PANEL_SHARE) : 0;
+  return window.innerWidth <= 768 ? Math.round(window.innerHeight * 0.4) : 0;
 }
 
-export const WORLD_DEPTH = 1200;
+const WORLD_DEPTH = 1200;
 const MIN_SCALE = 0.4; // at the back wall
 const MAX_SCALE = 1.9; // at the front edge
 
@@ -49,13 +46,6 @@ export function perspectiveScale(z: number): number {
   const depth = Math.max(0, Math.min(1, z / WORLD_DEPTH));
   return MIN_SCALE + (MAX_SCALE - MIN_SCALE) * depth;
 }
-
-/** The cat's height counts in units this much smaller than the furniture's, which sets how high it jumps. */
-const CAT_HEIGHT_UNIT = 0.8;
-/** The cat's height when it stands this many furniture units up. */
-export const catHeight = (furnitureUnits: number): number => furnitureUnits / CAT_HEIGHT_UNIT;
-/** How far up the screen that is, for something at this scale. */
-export const catLift = (y: number, scale: number): number => Math.max(0, y) * CAT_HEIGHT_UNIT * scale;
 
 /**
  * How far the camera may move, in pixels. A room narrower than the view is centred, which makes

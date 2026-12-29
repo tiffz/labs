@@ -45,7 +45,7 @@ const answers = [];
 for (const [name, options] of SHEETS) {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1.5 });
   const query = new URLSearchParams(Object.entries({ kind, ...options }).map(([k, v]) => [k, `${v}`]));
-  await page.goto(`${base}/cats/?artlab&${query}`);
+  await page.goto(`${base}/cats/overhaul/?artlab&${query}`);
   const summary = await page.getByTestId('artlab-summary').innerText();
   const room = options.view === 'room';
   // The tool page around the sheet is not part of the review, and rule names would give hints.
@@ -83,7 +83,7 @@ for (const [name, options] of SHEETS) {
   );
   if (names.length === 0) throw new Error(`${name}: nothing on the sheet`);
   await page.locator(room ? '.artlab-room' : '.artlab-sheet').screenshot({ path: path.join(folder, `${name}.png`) });
-  index.push(`## ${name}.png (${base}/cats/?artlab&${query})`, ...names.map((what, i) => `${i + 1}. ${what}`), '');
+  index.push(`## ${name}.png (${base}/cats/overhaul/?artlab&${query})`, ...names.map((what, i) => `${i + 1}. ${what}`), '');
   console.log(`${name}: ${summary}`);
   await page.close();
 }

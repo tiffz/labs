@@ -330,6 +330,7 @@ export class CatGameStateManager {
       });
       
       // Update cat state  
+      this.getActions().updateEnergy(-5); // Energy cost for pounce
       this.state.lastPounceTime = timestamp;
       this.resetPounceState();
     }

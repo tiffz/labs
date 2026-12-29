@@ -1,20 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import HeartIcon from '../../icons/HeartIcon';
 import FishIcon from '../../icons/FishIcon';
-import type { EconomyCalculations } from '../../services/GameEconomyService';
-import { lovePerPet } from '../../systems/lovePerInteractionSystem';
 import { TooltipManager } from './TooltipManager';
 
 interface CurrencyTooltipProps {
   children: React.ReactNode;
   type: 'treats' | 'love';
-  economy: EconomyCalculations;
+  treatsPerSecond: number;
+  conversionRate: number;
+  loveMultiplier: number;
+  currentTreats: number;
+  // New love per interaction props
+  baseLovePerInteraction?: number;
 }
 
-const rate = (amount: number) =>
-  amount.toLocaleString('en-US', { maximumFractionDigits: amount < 10 ? 1 : 0 });
-
-const CurrencyTooltip: React.FC<CurrencyTooltipProps> = ({ children, type, economy }) => {
+const CurrencyTooltip: React.FC<CurrencyTooltipProps> = ({
+  children,
+  type,
+  treatsPerSecond,
+  conversionRate,
+  loveMultiplier,
+  currentTreats,
+  baseLovePerInteraction
+}) => {
   const [isVisible, setIsVisible] = useState(false);
   const [timeoutId, setTimeoutId] = useState<NodeJS.Timeout | null>(null);
   const tooltipId = `tooltip-${type}`;
@@ -49,38 +57,111 @@ const CurrencyTooltip: React.FC<CurrencyTooltipProps> = ({ children, type, econo
     };
   }, [timeoutId]);
 
-  const { treatsPerSecond, treatsEaten, autoLovePerSecond, lovePerSecond, baseLovePerInteraction } = economy;
-  const Icon = type === 'treats' ? FishIcon : HeartIcon;
-  const total = type === 'treats' ? treatsPerSecond - treatsEaten : lovePerSecond;
-  const lines: [string, string][] =
-    type === 'treats'
-      ? [
-          ['From work', `${rate(treatsPerSecond)}/sec`],
-          ['Eaten', `${rate(treatsEaten)}/sec`],
-        ]
-      : [
-          ['From treats', `${rate(lovePerSecond - autoLovePerSecond)}/sec`],
-          ['From the room', `${rate(autoLovePerSecond)}/sec`],
-          ['Each pet', `${rate(lovePerPet(baseLovePerInteraction, economy.meritMultipliers))}`],
-        ];
+  // Calculate how many treats can be converted per second
+  // This is limited by: conversion rate OR available treats per second (if no stockpile)
+  const maxConvertiblePerSecond = currentTreats > 0 ? conversionRate : Math.min(conversionRate, treatsPerSecond);
+  const treatsConvertedPerSecond = maxConvertiblePerSecond;
+  const lovePerSecond = treatsConvertedPerSecond * loveMultiplier;
+  const finalTreatsPerSecond = treatsPerSecond - treatsConvertedPerSecond;
+  const isHungry = conversionRate > treatsPerSecond && currentTreats === 0;
 
-  const renderTooltipContent = () => (
-    <div className="currency-tooltip-content">
-      <div className="tooltip-total">
-        <Icon className="tooltip-total-icon" />
-        <span className="tooltip-total-text">
-          <strong>{rate(total)}</strong> {type} per second
-        </span>
-      </div>
-      <div className="tooltip-breakdown">
-        {lines.map(([label, amount]) => (
-          <div key={label} className="tooltip-breakdown-line">
-            <span>{label}: <strong>{amount}</strong></span>
+  const renderTooltipContent = () => {
+    if (type === 'treats') {
+      return (
+        <div className="currency-tooltip-content">
+          {/* Primary total first */}
+          <div className="tooltip-total">
+            <FishIcon className="tooltip-total-icon" />
+            <span className="tooltip-total-text">
+              <strong>{Math.floor(finalTreatsPerSecond)}</strong> treats per second
+            </span>
           </div>
-        ))}
-      </div>
-    </div>
-  );
+          
+          {/* Breakdown details */}
+          <div className="tooltip-breakdown">
+            <div className="tooltip-breakdown-line">
+              <FishIcon className="tooltip-breakdown-icon" />
+                             <span>Earned from jobs: <strong>{Math.floor(treatsPerSecond)}</strong>/sec</span>
+            </div>
+            <div className="tooltip-breakdown-line">
+              <div className="tooltip-conversion">
+                <FishIcon className="tooltip-breakdown-icon" />
+                <span className="conversion-arrow">→</span>
+                <HeartIcon className="tooltip-breakdown-icon" />
+              </div>
+                             <span>Converted to love: <strong>{Math.floor(treatsConvertedPerSecond)}</strong>/sec</span>
+            </div>
+          </div>
+          
+          <div className="tooltip-flavor">
+            {finalTreatsPerSecond > 0 
+              ? "Your cat is building a treat stash!" 
+              : finalTreatsPerSecond === 0 
+                ? "Perfect balance - your cat eats everything fresh!"
+                : "Your cat is eating more than you can provide."
+            }
+          </div>
+        </div>
+      );
+    } else {
+      return (
+        <div className="currency-tooltip-content">
+          {/* Primary total first */}
+          <div className="tooltip-total">
+            <HeartIcon className="tooltip-total-icon" />
+            <span className="tooltip-total-text">
+              <strong>{Math.floor(lovePerSecond)}</strong> love per second
+            </span>
+          </div>
+          
+          {/* Breakdown details */}
+          <div className="tooltip-breakdown">
+            <div className="tooltip-breakdown-line">
+              <FishIcon className="tooltip-breakdown-icon" />
+                             <span>Treats earned: <strong>{Math.floor(treatsPerSecond)}</strong>/sec</span>
+            </div>
+            <div className="tooltip-breakdown-line">
+              <div className="tooltip-conversion">
+                <FishIcon className="tooltip-breakdown-icon" />
+                <span className="conversion-arrow">→</span>
+                <HeartIcon className="tooltip-breakdown-icon" />
+              </div>
+                             <span>Conversion rate: <strong>{Math.floor(conversionRate)}</strong>/sec max</span>
+            </div>
+            <div className="tooltip-breakdown-line">
+              <HeartIcon className="tooltip-breakdown-icon" />
+                             <span>Love multiplier: <strong>{Math.floor(loveMultiplier)}x</strong> per treat</span>
+            </div>
+            {baseLovePerInteraction && (
+              <div className="tooltip-breakdown-line">
+                <HeartIcon className="tooltip-breakdown-icon" />
+                               <span>Love per interaction: <strong>{baseLovePerInteraction}</strong> base</span>
+              </div>
+            )}
+          </div>
+          
+          {isHungry && (
+            <div className="tooltip-warning">
+              <span>Your cat wants more treats than you can provide!</span>
+            </div>
+          )}
+          
+
+          
+          <div className="tooltip-flavor">
+            {lovePerSecond > 0 
+              ? isHungry 
+                ? "Your cat is grateful but still hungry!"
+                : "Your cat is purring with contentment!"
+              : "Aww, there's no treats… yet?"
+            }
+          </div>
+        </div>
+      );
+    }
+  };
+
+
 
   const handleMouseEnter = () => {
     if (timeoutId) {
@@ -92,15 +173,14 @@ const CurrencyTooltip: React.FC<CurrencyTooltipProps> = ({ children, type, econo
     setIsVisible(true);
   };
 
-  const handleMouseLeave = (event: React.PointerEvent) => {
+  const handleMouseLeave = () => {
     const id = setTimeout(() => {
       // Only clear if this tooltip is still the active one
       if (TooltipManager.getActiveTooltip() === tooltipId) {
         TooltipManager.setActiveTooltip(null);
       }
       setIsVisible(false);
-      // A finger leaves the moment it lifts, so give a tap time to be read.
-    }, event.pointerType === 'touch' ? 3000 : 200);
+    }, 200);
     setTimeoutId(id);
   };
 

@@ -28,7 +28,7 @@ const MaterialIcon: React.FC<MaterialIconProps> = ({
   }
 
   return (
-    <span aria-hidden="true"
+    <span
       className={`material-symbols-outlined ${className || ''}`}
       style={style}
     >

@@ -93,7 +93,8 @@ describe('MeritsPanel', () => {
 
     render(<MeritsPanel {...props} />);
     
-    expect(document.querySelector('.upgrades-available-info')).toHaveTextContent('1');
+    // Should show available merits in the badge
+    expect(document.querySelector('.available-badge')).toBeInTheDocument();
   });
 
   test('displays milestone count', () => {
@@ -119,11 +120,11 @@ describe('MeritsPanel', () => {
     const props = {
       ...defaultProps,
       availableAwards: [
-        { id: 'a1', title: 'A1', description: '', hint: '', type: 'special_action' as const, target: { actionType: 'nose_click' as const, count: 1 }, icon: 'star', color: 'gold', isSecret: true },
-        { id: 'a2', title: 'A2', description: '', hint: '', type: 'special_action' as const, target: { actionType: 'happy_jump' as const, count: 1 }, icon: 'star', color: 'gold', isSecret: true }
+        { id: 'a1', title: 'A1', description: '', type: 'special_action' as const, target: { actionType: 'nose_click' as const, count: 1 }, icon: 'star', color: 'gold', isSecret: true },
+        { id: 'a2', title: 'A2', description: '', type: 'special_action' as const, target: { actionType: 'happy_jump' as const, count: 1 }, icon: 'star', color: 'gold', isSecret: true }
       ],
       earnedAwards: [
-        { id: 'a1', title: 'A1', description: '', hint: '', type: 'special_action' as const, target: { actionType: 'nose_click' as const, count: 1 }, icon: 'star', color: 'gold', isSecret: true }
+        { id: 'a1', title: 'A1', description: '', type: 'special_action' as const, target: { actionType: 'nose_click' as const, count: 1 }, icon: 'star', color: 'gold', isSecret: true }
       ]
     };
 

@@ -47,7 +47,7 @@ Each new thing also lifts the others of its kind (boxes 1.25 times, the rest 2 t
 
 ## Art
 
-Boxes and bowls come from a kit that follows [the perspective rules](../../src/cats/DESIGN.md#perspective): sizes, colours, lids, tape and marks. Trees, beds, feeders, dispensers, perches and catnip each need a drawing the owner has seen, then a few variants.
+Boxes and bowls come from a kit that follows [the perspective rules](../../src/cats/overhaul/DESIGN.md#perspective): sizes, colours, lids, tape and marks. Trees, beds, feeders, dispensers, perches and catnip each need a drawing the owner has seen, then a few variants.
 
 ## Build order
 

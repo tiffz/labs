@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import MaterialIcon from '../../icons/MaterialIcon';
+import HeartIcon from '../../icons/HeartIcon';
+import FishIcon from '../../icons/FishIcon';
 import { gameAwards, type Award } from '../../data/awardData';
 
 interface AwardPanelProps {
@@ -79,6 +81,7 @@ const AwardPanel: React.FC<AwardPanelProps> = ({
 
   return (
     <div className="award-panel">
+      <p className="award-flavor-text">Uncover the secrets of cat.</p>
       <div className="awards-badges-container">
         {gameAwards.map(award => {
           const isEarned = earnedAwards.some(e => e.id === award.id);
@@ -162,10 +165,30 @@ const AwardPanel: React.FC<AwardPanelProps> = ({
               } as React.CSSProperties}
             >
               <div className="award-tooltip-header">
-                <MaterialIcon icon={isEarned ? award.icon : 'help_outline'} className="award-tooltip-icon" />
+                <MaterialIcon icon={award.icon} className="award-tooltip-icon" />
                 <h4 className="award-tooltip-title">{isEarned ? award.title : '???'}</h4>
+                <div className={`award-status-badge ${isEarned ? 'earned' : 'locked'}`}>
+                  {isEarned ? '✓ Unlocked' : 'In Progress'}
+                </div>
               </div>
-              <p className="award-tooltip-description">{isEarned ? award.description : award.hint}</p>
+              <p className="award-tooltip-description">{isEarned ? award.description : 'A mysterious secret awaits discovery…'}</p>
+              {isEarned && (award.reward?.love || award.reward?.treats) && (
+                <div className="award-tooltip-details">
+                  <div className="award-tooltip-rewards">
+                    <strong>Rewards:</strong>
+                    {award.reward.love && (
+                      <span className="reward-detail love-reward">
+                        +{award.reward.love} <HeartIcon className="tooltip-breakdown-icon love-icon" />
+                      </span>
+                    )}
+                    {award.reward.treats && (
+                      <span className="reward-detail treats-reward">
+                        +{award.reward.treats} <FishIcon className="tooltip-breakdown-icon treats-icon" />
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           );
         })(),

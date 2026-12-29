@@ -7,7 +7,7 @@ import { pagesToVisit, PICTURES_ONLY, savePicture } from './pagePictures';
 import {
   configureDeterministicBrowserState,
   waitForVisualReady,
-  warmUpCatsControls,
+  warmUpCatsTabbedPanelMaterialFonts,
   type VisualRouteSpec,
 } from './visualTestUtils';
 
@@ -110,7 +110,7 @@ test.describe('Visual regression baselines for app routes', () => {
         await VISUAL_PREPARE[spec.id]?.(page);
         await waitForVisualReady(page, spec);
         if (spec.id === 'cats') {
-          await warmUpCatsControls(page);
+          await warmUpCatsTabbedPanelMaterialFonts(page);
         }
         const mask = spec.maskSelectors?.map((selector) => page.locator(selector));
         if (PICTURES_ONLY) {

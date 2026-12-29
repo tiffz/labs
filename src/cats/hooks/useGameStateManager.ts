@@ -7,11 +7,11 @@
 
 import React, { useState, useCallback, useMemo } from 'react';
 import type { GameState } from '../game/types';
-import { getPromotionCost } from '../systems/jobTrainingSystem';
+import { performTraining, canPromoteToNextLevel } from '../systems/jobTrainingSystem';
 import { performInterview, canAffordInterview } from '../systems/interviewSystem';
-import { getAvailableMeritPoints, getMeritUpgradeCost, meritUpgradeData } from '../data/meritUpgradeData';
-import { buy, newSeed, reroll, sell } from '../game/items';
-import { GameEconomyService } from '../services/GameEconomyService';
+import { getMeritUpgradeCost } from '../data/meritUpgradeData';
+import { getThingPrice, thingsData } from '../data/thingsData';
+import { jobData } from '../data/jobData';
 
 // Define the order in which jobs unlock (when reaching level 5 in previous job)
 const JOB_UNLOCK_ORDER = [
@@ -58,22 +58,20 @@ interface GameStateManager {
   currency: {
     addLove: (amount: number) => void;
     addTreats: (amount: number) => void;
-    /** Pays for this many seconds. */
-    applyPassiveIncome: (seconds: number) => void;
+    applyPassiveIncome: (finalTreats: number, loveGained: number) => void;
   };
   
   // Job system operations
   jobs: {
     promoteJob: (jobId: string) => boolean;
+    trainForJob: (jobId: string) => boolean;
     interviewForJob: (jobId: string) => boolean;
   };
   
   // Purchase operations
   purchases: {
     buyUpgrade: (upgradeId: string) => boolean;
-    buyThing: (thingId: string) => void;
-    sellItem: (id: string) => void;
-    rerollItem: (id: string) => void;
+    buyThing: (thingId: string) => boolean;
   };
   
   // Debug operations (only in dev mode)
@@ -112,73 +110,115 @@ export const useGameStateManager = ({
     }));
   }, []);
   
-  const applyPassiveIncome = useCallback((seconds: number) => {
-    // Worked out from the latest state, so a purchase in the same moment is never undone
-    setGameState(current => {
-      const { finalTreats, loveGained } = GameEconomyService.calculatePassiveIncomeFromState(current, seconds);
-      return finalTreats === current.treats && loveGained === 0
-        ? current
-        : { ...current, treats: finalTreats, love: current.love + loveGained };
-    });
+  const applyPassiveIncome = useCallback((finalTreats: number, loveGained: number) => {
+    setGameState(current => ({ 
+      ...current, 
+      treats: finalTreats, 
+      love: current.love + loveGained 
+    }));
   }, []);
   
   // === Job System Operations ===
   
   const promoteJob = useCallback((jobId: string): boolean => {
-    const level = gameState.jobLevels[jobId] || 0;
-    const cost = getPromotionCost(jobId, level);
-    if (cost === null || gameState.love < cost) return false;
-
-    setGameState(prev => {
-      // A double click must not pay for the same promotion twice
-      if (prev.jobLevels[jobId] !== level || prev.love < cost) return prev;
-      const next = {
-        ...prev,
-        love: prev.love - cost,
-        jobLevels: { ...prev.jobLevels, [jobId]: level + 1 },
-      };
-      return { ...next, unlockedJobs: checkJobUnlocks(next) };
-    });
-    return true;
-  }, [gameState.love, gameState.jobLevels]);
-
-  /** Two rejections, then a job that pays from that second. */
-  const interviewForJob = useCallback((jobId: string): boolean => {
-    if (gameState.jobLevels[jobId] || !canAffordInterview(gameState.love, jobId)) return false;
-
-    const before = gameState.jobInterviews[jobId];
-    const rejections = before?.rejections ?? 0;
-    const { success, message, loveCost } = performInterview(jobId, rejections, before?.lastRejectionReason);
-
-    setGameState(prev => {
-      if (prev.jobLevels[jobId] || prev.love < loveCost) return prev;
-      return {
-        ...prev,
-        love: prev.love - loveCost,
-        jobLevels: success ? { ...prev.jobLevels, [jobId]: 1 } : prev.jobLevels,
-        jobInterviews: {
-          ...prev.jobInterviews,
-          [jobId]: {
-            hasOffer: false,
-            lastRejectionReason: message,
-            rejections: rejections + (success ? 0 : 1),
+    const currentLevel = gameState.jobLevels[jobId] || 0;
+    const currentExperience = gameState.jobExperience[jobId] || 0;
+    const interviewState = gameState.jobInterviews[jobId];
+    const job = jobData.find(j => j.id === jobId);
+    
+    if (!job || currentLevel >= job.levels.length) return false;
+    
+    // If level 0 (unemployed), this is accepting a job offer
+    if (currentLevel === 0) {
+      // Must have a job offer to accept
+      if (!interviewState?.hasOffer) return false;
+      
+      // Accept the job offer - clear interview state and set to level 1
+      setGameState(prev => {
+        const newState = {
+          ...prev,
+          jobLevels: { ...prev.jobLevels, [jobId]: 1 },
+          jobInterviews: { 
+            ...prev.jobInterviews, 
+            [jobId]: { hasOffer: false, lastRejectionReason: undefined } 
           },
+        };
+        
+        // Check for job unlocks after promotion
+        const updatedUnlocks = checkJobUnlocks(newState);
+        return { ...newState, unlockedJobs: updatedUnlocks };
+      });
+      return true;
+    } else {
+      // Regular promotion (level > 0) - check experience requirements  
+      if (!canPromoteToNextLevel(jobData, jobId, currentLevel, currentExperience)) return false;
+      
+      // Promotions are purely experience-based, no love cost
+      setGameState(prev => {
+        const newState = {
+          ...prev,
+          jobLevels: { ...prev.jobLevels, [jobId]: currentLevel + 1 },
+        };
+        
+        // Check for job unlocks after promotion
+        const updatedUnlocks = checkJobUnlocks(newState);
+        return { ...newState, unlockedJobs: updatedUnlocks };
+      });
+      return true;
+    }
+  }, [gameState.jobLevels, gameState.jobExperience, gameState.jobInterviews]);
+  
+  const trainForJob = useCallback((jobId: string): boolean => {
+    const currentExperience = gameState.jobExperience[jobId] || 0;
+    const trainingResult = performTraining(jobId, currentExperience);
+    
+    if (gameState.love >= trainingResult.loveCost) {
+      setGameState(prev => ({
+        ...prev,
+        love: prev.love - trainingResult.loveCost,
+        jobExperience: { 
+          ...prev.jobExperience, 
+          [jobId]: (prev.jobExperience[jobId] || 0) + trainingResult.experienceGained 
         },
-      };
-    });
-    return success;
-  }, [gameState.love, gameState.jobLevels, gameState.jobInterviews]);
+      }));
+      
+      // Training completed successfully
+      return true;
+    }
+    return false;
+  }, [gameState.love, gameState.jobExperience]);
+  
+  const interviewForJob = useCallback((jobId: string): boolean => {
+    if (!canAffordInterview(gameState.love, jobId)) return false;
+    
+    const interviewResult = performInterview(jobId);
+    
+    // Deduct love cost and update interview state
+    setGameState(prev => ({
+      ...prev,
+      love: prev.love - interviewResult.loveCost,
+      jobInterviews: {
+        ...prev.jobInterviews,
+        [jobId]: {
+          hasOffer: interviewResult.success,
+          lastRejectionReason: interviewResult.success ? undefined : interviewResult.message,
+        },
+      },
+    }));
+    
+    // Interview attempt completed
+    return interviewResult.success;
+  }, [gameState.love]);
   
   // === Purchase Operations ===
   
   const buyUpgrade = useCallback((upgradeId: string): boolean => {
     const currentLevel = gameState.spentMerits[upgradeId] || 0;
     const cost = getMeritUpgradeCost(currentLevel);
-    const availablePoints = getAvailableMeritPoints(gameState.earnedMerits, gameState.spentMerits, gameState.story.merits);
+    const availablePoints = gameState.earnedMerits.length - Object.values(gameState.spentMerits).reduce((sum, spent) => sum + spent, 0);
     
     // Check if player can afford this upgrade
-    const maxLevel = meritUpgradeData.find(({ id }) => id === upgradeId)?.maxLevel ?? 0;
-    if (availablePoints < cost || currentLevel >= maxLevel) {
+    if (availablePoints < cost) {
       return false;
     }
     
@@ -191,21 +231,26 @@ export const useGameStateManager = ({
       }
     }));
     return true;
-  }, [gameState.spentMerits, gameState.earnedMerits, gameState.story.merits]);
+  }, [gameState.spentMerits, gameState.earnedMerits]);
   
-  // Rolled here, not in the update, because React may run an update twice.
-  const buyThing = useCallback((thingId: string) => {
-    const seed = newSeed();
-    setGameState(prev => buy(prev, thingId, seed));
-  }, []);
-
-  const sellItem = useCallback((id: string) => setGameState(prev => sell(prev, id)), []);
-
-  const rerollItem = useCallback((id: string) => {
-    const seed = newSeed();
-    setGameState(prev => reroll(prev, id, seed));
-  }, []);
-
+  const buyThing = useCallback((thingId: string): boolean => {
+    const currentQuantity = gameState.thingQuantities[thingId] || 0;
+    const thing = thingsData.find(t => t.id === thingId);
+    if (!thing) return false;
+    
+    const price = getThingPrice(thing, currentQuantity);
+    
+    if (gameState.treats >= price) {
+      setGameState(prev => ({
+        ...prev,
+        treats: prev.treats - price,
+        thingQuantities: { ...prev.thingQuantities, [thingId]: currentQuantity + 1 },
+      }));
+      return true;
+    }
+    return false;
+  }, [gameState.treats, gameState.thingQuantities]);
+  
   // === Debug Operations ===
   
   const giveDebugLove = useCallback(() => {
@@ -239,13 +284,12 @@ export const useGameStateManager = ({
     },
     jobs: {
       promoteJob,
+      trainForJob,
       interviewForJob,
     },
     purchases: {
       buyUpgrade,
       buyThing,
-      sellItem,
-      rerollItem,
     },
     debug: {
       giveDebugLove,
@@ -259,11 +303,10 @@ export const useGameStateManager = ({
     addTreats,
     applyPassiveIncome,
     promoteJob,
+    trainForJob,
     interviewForJob,
     buyUpgrade,
     buyThing,
-    sellItem,
-    rerollItem,
     giveDebugLove,
     giveDebugTreats,
     skipTime,

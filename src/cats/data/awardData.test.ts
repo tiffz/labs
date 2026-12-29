@@ -52,6 +52,21 @@ describe('awardData', () => {
     });
   });
 
+  test('award rewards are appropriate', () => {
+    gameAwards.forEach((award) => {
+      if (award.reward) {
+        if (award.reward.love) {
+          expect(typeof award.reward.love).toBe('number');
+          expect(award.reward.love).toBeGreaterThan(0);
+        }
+        if (award.reward.treats) {
+          expect(typeof award.reward.treats).toBe('number');
+          expect(award.reward.treats).toBeGreaterThan(0);
+        }
+      }
+    });
+  });
+
   test('specific awards exist', () => {
     const awardIds = gameAwards.map(a => a.id);
     

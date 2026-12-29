@@ -1,8 +1,6 @@
 // Minimal ECS scaffolding tailored for the cat world
 
 import type { PlacedFurniture } from '../furniture/room';
-import type { Spot } from '../furniture/spots';
-import type { OwnedItem } from '../game/items';
 
 export type EntityId = string;
 
@@ -23,40 +21,6 @@ export interface Renderable {
   kind: 'cat' | 'heart' | 'wand' | string;
   /** What to draw, for furniture. The entity's transform says where. */
   furniture?: PlacedFurniture;
-  /** For a box or bowl of yours. */
-  owned?: OwnedItem;
-}
-
-/** Where the cat is, when it is on, in or beside something. */
-export interface Seat {
-  entity: EntityId;
-  owned?: OwnedItem;
-  use: Spot['use'];
-  /** Such as `in cardboard_box`, `couch`. */
-  name: string;
-  sleep: boolean;
-  x: number;
-  y: number;
-  z: number;
-}
-
-/** What the cat is up to. Times are milliseconds left. */
-export type CatPlan =
-  | { phase: 'rest' | 'stay'; left: number }
-  | { phase: 'walk'; to: { x: number; z: number }; seat: Seat | null; left: number }
-  | { phase: 'hop'; from: Transform3; to: Transform3; seat: Seat | null; done: number };
-
-/** What the rest of the game tells the cat. */
-export interface CatWish {
-  /** False while you hold the wand or steer. */
-  free?: boolean;
-  sleepy?: boolean;
-  asleep?: boolean;
-  /** You touched it since the last tick. */
-  petted?: boolean;
-  /** Something new to look at. */
-  curious?: EntityId;
-  noticed?: boolean;
 }
 
 export interface ShadowProps {
@@ -161,11 +125,6 @@ export class World {
   readonly catAnims = new ComponentStore<CatAnim>();
   readonly runControls = new ComponentStore<RunControlIntent>();
   readonly jumpStates = new ComponentStore<JumpState>();
-  readonly seats = new ComponentStore<Seat>();
-  readonly catPlans = new ComponentStore<CatPlan>();
-  readonly catWishes = new ComponentStore<CatWish>();
-  /** What the cat used last, so that it picks something else. */
-  lastUse?: string;
   /** The current room's seed; its furniture lives in entities. */
   room?: { seed: number };
   debug: WorldDebug = {};

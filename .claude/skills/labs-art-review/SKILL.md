@@ -1,6 +1,6 @@
 ---
 name: labs-art-review
-description: Review randomly generated art (Cat Clicker boxes, bowls and any new furniture kit) before the owner sees it — machine-check every possible result, photograph the extremes, then send three blind art directors over numbered sheets, turn what they find into rules, and repeat with new directors until a round finds nothing serious. Use when adding or changing a furniture kit, option, colour, size range or odds under src/cats/furniture/kit, or before showing generated art to the owner. For one hand-drawn piece, follow "How to change the art" in src/cats/DESIGN.md instead.
+description: Review randomly generated art (Cat Clicker boxes, bowls and any new furniture kit) before the owner sees it — machine-check every possible result, photograph the extremes, then send three blind art directors over numbered sheets, turn what they find into rules, and repeat with new directors until a round finds nothing serious. Use when adding or changing a furniture kit, option, colour, size range or odds under src/cats/overhaul/furniture/kit, or before showing generated art to the owner. For one hand-drawn piece, follow "How to change the art" in src/cats/overhaul/DESIGN.md instead.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-art-review/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
@@ -13,7 +13,7 @@ people look only for what rules cannot say: is it charming, does it make sense, 
 ## 1. The machine checks everything
 
 ```bash
-npx vitest run src/cats/furniture/kit
+npx vitest run src/cats/overhaul/furniture/kit
 ```
 
 It draws every set of options across the range of sizes and measures each against `RULES` in
@@ -24,7 +24,7 @@ A new kit joins `KITS` in the test, the lab and `scripts/art-sheets.mjs`.
 
 ## 2. Look yourself
 
-Open `/cats/?artlab`. Look at **Extremes**, **Closest to breaking** and **In the room**, for each kit.
+Open `/cats/overhaul/?artlab`. Look at **Extremes**, **Closest to breaking** and **In the room**, for each kit.
 Fix what is plainly wrong before you spend directors on it.
 
 ## 3. Send three directors
@@ -47,7 +47,7 @@ Spawn three `general-purpose` agents at once with the brief below. Change only t
 ### The brief (copy it whole)
 
 > You are an art director for a small, cozy, flat, minimal cat game. Your lens is **{lens}**.
-> Read `src/cats/DESIGN.md` from "Art direction" to the end: those are the owner's rules and the ideas
+> Read `src/cats/overhaul/DESIGN.md` from "Art direction" to the end: those are the owner's rules and the ideas
 > they turned down. Then open every PNG in `{folder}` with Read. `index.txt` there names each numbered
 > thing. Rooms use random spots, so ignore where things stand, but not how they look together.
 >

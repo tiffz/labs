@@ -271,9 +271,9 @@ describe('Responsive World Scaling', () => {
       expect(cameraRange(1000, 1500)).toEqual({ min: -250, max: -250 });
     });
 
-    it('gives a phone panel the 54% the stylesheet gives it', () => {
+    it('gives a phone panel the 40% the stylesheet gives it', () => {
       mockWindow(390, 850);
-      expect(initialSidePanelHeight()).toBe(459);
+      expect(initialSidePanelHeight()).toBe(340);
       mockWindow(1280, 850);
       expect(initialSidePanelHeight()).toBe(0);
     });

@@ -9,7 +9,6 @@ import React from 'react';
 import HeartIcon from '../../icons/HeartIcon';
 import FishIcon from '../../icons/FishIcon';
 import CurrencyTooltip from './CurrencyTooltip';
-import { formatAmount } from '../../utils/formatAmount';
 import type { EconomyCalculations } from '../../services/GameEconomyService';
 
 interface CurrencyDisplayProps {
@@ -23,18 +22,33 @@ const CurrencyDisplay: React.FC<CurrencyDisplayProps> = ({
   treats,
   economy
 }) => {
+  const { treatsPerSecond, conversionRate, loveMultiplier, baseLovePerInteraction } = economy;
+
   return (
     <div className="currency-display">
-      <CurrencyTooltip type="love" economy={economy}>
+      <CurrencyTooltip
+        type="love"
+        treatsPerSecond={treatsPerSecond}
+        conversionRate={conversionRate}
+        loveMultiplier={loveMultiplier}
+        currentTreats={treats}
+        baseLovePerInteraction={baseLovePerInteraction}
+      >
         <div className="currency-chip">
           <HeartIcon className="currency-icon" />
-          <span className="currency-value">{formatAmount(love)}</span>
+          <span className="currency-value">{love.toFixed(0)}</span>
         </div>
       </CurrencyTooltip>
-      <CurrencyTooltip type="treats" economy={economy}>
+      <CurrencyTooltip
+        type="treats"
+        treatsPerSecond={treatsPerSecond}
+        conversionRate={conversionRate}
+        loveMultiplier={loveMultiplier}
+        currentTreats={treats}
+      >
         <div className="currency-chip">
           <FishIcon className="currency-icon" />
-          <span className="currency-value" data-testid="treats-amount">{formatAmount(treats)}</span>
+          <span className="currency-value" data-testid="treats-amount">{treats.toFixed(0)}</span>
         </div>
       </CurrencyTooltip>
     </div>

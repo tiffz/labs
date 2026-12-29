@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import type { World } from '../engine';
-import { spawnCat, spawnRoom } from '../engine/spawn';
-import { DEFAULT_ROOM_SEED } from '../furniture/room';
+import { DEFAULT_ROOM_SEED, spawnCat, spawnRoom } from '../engine/spawn';
 
 /**
  * Ensures a cat and a furnished room exist in the ECS world.

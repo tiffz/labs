@@ -373,6 +373,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
       meritMultipliers
     );
     onLoveGained(loveFromClick);
+    catActions.addEnergy(-1);
     // Mirror into ECS intent to drive state machine during transition
     if (entityId) {
       const intent = world.catIntents.get(entityId) || {};
@@ -478,6 +479,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
       meritMultipliers
     );
     onLoveGained(loveFromClick);
+    catActions.addEnergy(-1);
     setIsPetting(true);
     setTimeout(() => setIsPetting(false), 200);
     

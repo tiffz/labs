@@ -3,8 +3,6 @@ import { PIECES, type FurnitureKind } from './pieces';
 import { createRng } from './rng';
 
 export const ROOM_WIDTH = 1400;
-/** The room every player starts in. */
-export const DEFAULT_ROOM_SEED = 3281;
 /** The wall is at least this tall, in world units, at every window size. */
 const WALL_HEIGHT = 450;
 /** Bare wall between neighbours. The calm comes from the empty space, so keep it generous. */
@@ -42,7 +40,7 @@ const widthOf = (column: Column) =>
   Math.max(...column.map((item) => sizeOf(item).width));
 
 /** Where the resting cat is drawn: a little left of the room's middle, because its tail is on the right. */
-export const CAT_X = ROOM_WIDTH / 2 - 18;
+const CAT_X = ROOM_WIDTH / 2 - 18;
 
 /** Sets columns side by side, centred in the room. */
 function pack(columns: Column[]): PlacedFurniture[] {
@@ -57,15 +55,10 @@ function pack(columns: Column[]): PlacedFurniture[] {
   });
 }
 
-/** Left of the cat, close enough to see on a phone. */
-const BED_X = CAT_X - 335;
-
-/** The post stands low and near the front, so the resting cat or the bed would cover it. */
+/** The post stands low and near the front, so the resting cat would cover it. */
 const hidesPost = (furniture: PlacedFurniture[]) =>
   furniture.some(
-    ({ kind, x }) =>
-      kind === 'scratching post' &&
-      (Math.abs(x - CAT_X) < 190 || Math.abs(x - BED_X) < 175)
+    ({ kind, x }) => kind === 'scratching post' && Math.abs(x - CAT_X) < 190
   );
 
 /**
@@ -116,20 +109,6 @@ export function createRoom(seed: number): Room {
   };
 }
 
-/**
- * Where bought things go, by shop id. They stand in front of the furniture, on either side of the
- * cat, so they fit every room and stay in view on a phone.
- */
-export const BOUGHT_FURNITURE: Record<string, PlacedFurniture> = {
-  heated_bed: {
-    kind: 'cat bed',
-    mount: 'floor',
-    x: BED_X,
-    y: 0,
-    z: 880,
-  },
-};
-
 /** World-space box of a placed piece; y is height above the skirting. */
 function boxOf(item: PlacedFurniture, floorDepth: number) {
   const { width, height } = sizeOf(item);
@@ -149,7 +128,7 @@ function boxOf(item: PlacedFurniture, floorDepth: number) {
  */
 export function roomProblems(room: Room, floorDepth = 320): string[] {
   const problems = hidesPost(room.furniture)
-    ? ['the cat or the bed hides the scratching post']
+    ? ['the cat hides the scratching post']
     : [];
   const boxes = room.furniture.map((item) => ({
     ...item,

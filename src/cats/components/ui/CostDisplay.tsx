@@ -1,7 +1,6 @@
 import React from 'react';
 import HeartIcon from '../../icons/HeartIcon';
 import FishIcon from '../../icons/FishIcon';
-import { formatPrice } from '../../utils/formatAmount';
 
 interface CostDisplayProps {
   treatCost?: number;
@@ -25,7 +24,7 @@ const CostDisplay: React.FC<CostDisplayProps> = ({
     if (treatCost !== undefined) {
       parts.push(
         <span key="treats" className="inline-cost">
-          <FishIcon className="cost-icon fish-icon" /> {formatPrice(treatCost)}
+          <FishIcon className="cost-icon fish-icon" /> {treatCost.toLocaleString()}
         </span>
       );
     }

@@ -11,7 +11,9 @@ import { initMaterialIconRuntime } from '../shared/ui/icons/materialIconsBootstr
 import '../shared/components/music/appSharedThemes.css';
 import '../shared/styles/labsChrome.css';
 import './styles/cats.css'
-import CatsRoot from './CatsRoot'
+import App from './App.tsx'
+import { CoordinateSystemProvider } from './context/CoordinateSystemContext'
+import WorldProvider from './context/WorldProvider'
 
 // Install server logging for this app
 installServerLogger('CATS');
@@ -22,7 +24,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <LabsErrorBoundary appId="cats">
   <StrictMode>
     <ThemeProvider theme={getAppTheme('cats')}>
-      <CatsRoot />
+      <CoordinateSystemProvider>
+        <WorldProvider>
+          <App />
+        </WorldProvider>
+      </CoordinateSystemProvider>
     </ThemeProvider>
   </StrictMode>
   </LabsErrorBoundary>

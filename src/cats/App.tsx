@@ -27,33 +27,22 @@ import World2D from './components/game/World2D';
 import DevPanel from './components/ui/DevPanel';
 import html2canvas from 'html2canvas';
 import CurrencyDisplay from './components/ui/CurrencyDisplay';
-import GamePanel from './components/panels/GamePanel';
-import ItemCard from './components/panels/ItemCard';
-import { rerollPrice, sellPrice } from './game/items';
-import { useCatLife } from './hooks/useCatLife';
-import { usePickedItem } from './hooks/usePickedItem';
-import StoryCaption from './story/StoryCaption';
+import TabbedPanel from './components/panels/TabbedPanel';
 
 import { useCatSystem } from './hooks/useCatSystem';
 import { useCatPositionNew } from './hooks/useCatPositionNew';
 
+import { useEventsSystem } from './hooks/useEventsSystem';
 import { HeartSpawningService, type HeartVisuals } from './services/HeartSpawningService';
 import { useAchievementSystem } from './hooks/useAchievementSystem';
 import { useGameStateManager } from './hooks/useGameStateManager';
 import { GameEconomyService } from './services/GameEconomyService';
-import { newGame } from './game/newGame';
-import { loadGame } from './game/save';
-import { useSavedGame } from './game/useSavedGame';
+import type { GameState } from './game/types';
 import { ErrorReporter } from './components/ui/ErrorReporter';
 import { catCoordinateSystem } from './services/CatCoordinateSystem';
 import { ViewportProvider } from './context/ViewportContext';
 import { readLabsDebugFromLocation } from '../shared/debug/readLabsDebugParams';
 import { isLabsDebugFull } from '../shared/debug/labsDebugAccess';
-
-import { spawnFurniture } from './engine/spawn';
-import { BOUGHT_FURNITURE } from './furniture/room';
-import { countPet } from './story/progress';
-import { useStory } from './story/useStory';
 
 import './styles/cats.css';
 
@@ -76,11 +65,26 @@ interface ZzzType {
   scale: number;
 }
 
-/** A tab left in the background earns for this long at most. */
-const MAX_AWAY_SECONDS = 60 * 60;
-
-/** The Merits tab shows what you earned, so the story log stays the story's. */
-const noNotification = () => {};
+const initialGameState: GameState = {
+  love: 0,
+  treats: 0,
+  unlockedJobs: ['box_factory'],
+  jobLevels: {},
+  jobExperience: {},
+  jobInterviews: {},
+  thingQuantities: {},
+  earnedMerits: [],
+  spentMerits: {},
+  // New achievement system fields
+  earnedAwards: [],
+  awardProgress: {},
+  specialActions: {
+    noseClicks: 0,
+    earClicks: 0,
+    cheekPets: 0,
+    happyJumps: 0,
+  },
+};
 
 function App() {
 
@@ -89,10 +93,8 @@ function App() {
   // Unified mouse tracking system
   const mouseState = useMouseTracking();
   
-  const [initialState] = useState(() => loadGame() ?? newGame());
-  const gameStateManager = useGameStateManager({ initialState });
+  const gameStateManager = useGameStateManager({ initialState: initialGameState });
   const { gameState } = gameStateManager;
-  const { isWaiting, startOver } = useSavedGame(gameState, gameStateManager.updateState);
   
   // Viewport state management - centralized for both cat and furniture
   const [floorRatio, setFloorRatio] = useState(0.4);
@@ -126,23 +128,24 @@ function App() {
   const catScreenPosition = renderData.screenPosition;
   const catPosition = renderData.worldCoordinates; // For backwards compatibility
   
-  // The story and small observations share one log
-  const notice = useStory(gameState, gameStateManager.updateState);
-  const eventLoggers = useMemo(() => ({
-    logPetting: () => notice('petting'),
-    logPouncing: () => notice('pouncing'),
-    logHappy: () => notice('happy'),
-    logNoseClick: () => notice('noseClick'),
-    logEarClick: () => notice('earClick'),
-    logCheekPet: () => notice('cheekPet'),
-  }), [notice]);
-
+  // Events system for game interaction logging
+  const {
+    events,
+    addAchievementEvent,
+    logPetting,
+    logPouncing,
+    logHappy,
+    logNoseClick,
+    logEarClick,
+    logCheekPet,
+    clearEvents
+  } = useEventsSystem();
   
   // Initialize cat's rest and world position on mount
   // Position initialization is now handled automatically by the new coordinate system
   
 
-  const { love, treats, thingQuantities } = gameState;
+  const { love, treats, jobLevels, jobExperience, jobInterviews, thingQuantities, spentMerits } = gameState;
 
 
   const [hearts, setHearts] = useState<HeartType[]>([]);
@@ -159,13 +162,16 @@ function App() {
   const [isDrowsy, setIsDrowsy] = useState(false);
 
   // Systems
+  // Notification system removed - replaced with Events system
   const { 
     earnedMerits, 
     availableMerits, 
     earnedAwards,
     availableAwards,
     trackSpecialAction 
-  } = useAchievementSystem(gameState, gameStateManager.updateState, noNotification);
+  } = useAchievementSystem(gameState, gameStateManager.updateState, (notification: { title: string; message: string; type?: 'merit' | 'general' }) => {
+    addAchievementEvent(notification.title, notification.message);
+  });
   
   // Heart spawning service
   const heartSpawningService = useMemo(() => {
@@ -191,9 +197,7 @@ function App() {
 
   // === Stable callbacks to prevent infinite loops ===
   const onLoveGained = useStableCallback<(amount: number) => void>((amount: number) => {
-    petCat();
     gameStateManager.currency.addLove(amount);
-    gameStateManager.updateState(countPet);
   });
 
   // Energy is now managed entirely by useCatSystem
@@ -432,8 +436,7 @@ function App() {
           spawnY = catRect.top + catRect.height * 0.3; // 30% from top for head
         }
 
-        // Three at a time. More pile into a smudge.
-        setZzzs((currentZzzs) => [...currentZzzs.slice(-2), {
+        setZzzs((currentZzzs) => [...currentZzzs, {
             id: Date.now(),
             x: spawnX + (Math.random() * 40 - 20),
             y: spawnY - 40 + (Math.random() * 20 - 10), // Above cat's head
@@ -507,21 +510,31 @@ function App() {
     gameStateManager.debug.giveDebugLove();
   });
 
-  // A browser slows the clock in a hidden tab, so pay for the time that passed, not the ticks
-  const { applyPassiveIncome } = gameStateManager.currency;
+  // Store gameStateManager in a ref to avoid restarting interval on every change
+  const gameStateManagerRef = useRef(gameStateManager);
+  gameStateManagerRef.current = gameStateManager;
+
   useEffect(() => {
-    let last = Date.now();
     const treatInterval = setInterval(() => {
-      const now = Date.now();
-      const seconds = Math.min(Math.max((now - last) / 1000, 0), MAX_AWAY_SECONDS);
-      last = now;
-      if (!isWaiting()) applyPassiveIncome(seconds);
+      // Get current state from ref to avoid dependency issues
+      const currentState = gameStateManagerRef.current.gameState;
+      const currentEconomy = GameEconomyService.calculateEconomy(currentState);
+      const result = GameEconomyService.calculatePassiveIncome(currentState.treats, 1, currentEconomy);
+      
+      // Only apply if there's actually income to apply (avoid unnecessary state updates)
+      if (result.treatsGained > 0 || result.loveGained > 0) {
+        gameStateManagerRef.current.currency.applyPassiveIncome(result.finalTreats, result.loveGained);
+      }
     }, 1000);
     return () => clearInterval(treatInterval);
-  }, [applyPassiveIncome, isWaiting]);
+  }, []); // Empty deps - interval runs once and uses ref for current values
 
   const handlePromotion = (jobId: string) => {
     gameStateManager.jobs.promoteJob(jobId);
+  };
+
+  const handleTraining = (jobId: string) => {
+    gameStateManager.jobs.trainForJob(jobId);
   };
 
   const handleInterview = (jobId: string) => {
@@ -554,23 +567,6 @@ function App() {
 
   useInitialSpawn(world, catPosition);
 
-  useEffect(() => {
-    for (const [id, item] of Object.entries(BOUGHT_FURNITURE)) {
-      if ((thingQuantities[id] ?? 0) > 0) spawnFurniture(world, item);
-    }
-  }, [world, thingQuantities]);
-
-  const petCat = useCatLife({
-    world,
-    items: gameState.items,
-    free: !wandMode && !playerControlMode,
-    isDrowsy,
-    isSleeping,
-  });
-
-  const { picked, pickItem, putDown, rollPicked, sellPicked, takeBackPicked } =
-    usePickedItem(gameState, gameStateManager);
-
   const viewportProviderProps = useMemo(() => ({
     floorRatio,
     isResizing
@@ -578,7 +574,6 @@ function App() {
 
   return (
     <ViewportProvider {...viewportProviderProps}>
-    <>
       <SkipToMain />
       <main id="main" className="game-layout">
       {/* Currency Display - Fixed outside world */}
@@ -587,11 +582,6 @@ function App() {
           love={love} 
           treats={treats} 
           economy={economy} 
-        />
-        <StoryCaption
-          lines={gameState.story.log}
-          said={gameState.story.said}
-          isPaused={gameState.story.open !== null}
         />
       </div>
 
@@ -642,7 +632,6 @@ function App() {
           <WorldRenderer
             economy={economy}
             mouseState={mouseState}
-            onPickItem={wandMode ? undefined : pickItem}
             ui={{
               catEnergy,
               wandMode,
@@ -661,7 +650,7 @@ function App() {
               onLoveGained,
               trackSpecialAction,
               heartSpawningService,
-              eventLoggers,
+              eventLoggers: { logPetting, logPouncing, logHappy, logNoseClick, logEarClick, logCheekPet },
             }}
           />
         </World2D>
@@ -669,35 +658,29 @@ function App() {
 
       {/* Side Panel - Fixed outside world viewport */}
       <div className="side-panel-fixed">
-        <GamePanel
-          game={gameState}
-          economy={economy}
-          updateGame={gameStateManager.updateState}
+        <TabbedPanel
+          jobLevels={jobLevels}
+          jobExperience={jobExperience}
+          jobInterviews={jobInterviews}
           onPromote={handlePromotion}
+          onTrain={handleTraining}
           onInterview={handleInterview}
+          unlockedJobs={gameState.unlockedJobs}
+          thingQuantities={thingQuantities}
           onPurchaseThing={handlePurchaseThing}
+          spentMerits={spentMerits}
           onPurchaseUpgrade={handlePurchaseUpgrade}
-          onStartOver={startOver}
           earnedMerits={earnedMerits}
           availableMerits={availableMerits}
           earnedAwards={earnedAwards}
           availableAwards={availableAwards}
+          specialActions={gameState.specialActions}
+          currentLove={love}
+          currentTreats={treats}
+          gameEvents={events}
+          onClearEvents={clearEvents}
         />
       </div>
-
-      {picked && gameState.story.open === null && (
-        <ItemCard
-          item={picked.item}
-          anchor={picked.anchor}
-          treats={treats}
-          rollPrice={rerollPrice(gameState, picked.item.thing)}
-          sellPrice={sellPrice(gameState, picked.item.thing)}
-          onRoll={rollPicked}
-          onSell={sellPicked}
-          onTakeBack={takeBackPicked}
-          onClose={putDown}
-        />
-      )}
 
       {/* Dev Panel - Fixed to viewport, outside world */}
       {isDevMode && (
@@ -755,7 +738,6 @@ function App() {
         </div>
       )}
       </main>
-    </>
     </ViewportProvider>
   );
 }
