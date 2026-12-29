@@ -333,14 +333,18 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
       setDriveUploadLayout(null);
       return;
     }
+    let cancelled = false;
     void (async () => {
       try {
         const layout = await ensureEncoreDriveLayout(googleAccessToken);
-        setDriveUploadLayout(layout);
+        if (!cancelled) setDriveUploadLayout(layout);
       } catch {
-        setDriveUploadLayout(null);
+        if (!cancelled) setDriveUploadLayout(null);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [googleAccessToken, hubActive]);
 
   const chartUploadFolderId = useMemo(
@@ -430,10 +434,8 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
     clientId,
     hubActive,
   });
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!hubActive) return;
-    if (searchTimer.current) clearTimeout(searchTimer.current);
     if (!spotifyLinked || !clientId) {
       setSpotifyOptions([]);
       return;
@@ -443,28 +445,37 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
       setSpotifyOptions([]);
       return;
     }
-    searchTimer.current = setTimeout(() => {
+    let cancelled = false;
+    let searching = false;
+    const timer = setTimeout(() => {
       void (async () => {
+        searching = true;
         setSpotifyLoading(true);
         setSpotifyError(null);
         try {
           const token = await ensureSpotifyAccessToken(clientId);
+          if (cancelled) return;
           if (!token) {
             setSpotifyOptions([]);
             return;
           }
           const tracks = await searchTracks(token, q, 8);
+          if (cancelled) return;
           setSpotifyOptions(tracks);
         } catch (e) {
+          if (cancelled) return;
           setSpotifyError(e instanceof Error ? e.message : String(e));
           setSpotifyOptions([]);
         } finally {
-          setSpotifyLoading(false);
+          searching = false;
+          if (!cancelled) setSpotifyLoading(false);
         }
       })();
     }, 400);
     return () => {
-      if (searchTimer.current) clearTimeout(searchTimer.current);
+      cancelled = true;
+      clearTimeout(timer);
+      if (searching) setSpotifyLoading(false);
     };
   }, [spotifySearchListQuery, spotifyLinked, clientId, hubActive]);
   const bootstrappedSearchRef = useRef<string | null>(null);

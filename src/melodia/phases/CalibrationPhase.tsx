@@ -121,8 +121,14 @@ export default function CalibrationPhase({
       cleanup();
       return;
     }
+    // Left or skipped: `cleanup` let go of this mic, so its capture must not save a note.
+    if (inputRef.current !== input) return;
     startRef.current = performance.now();
     const tickHandle = window.setInterval(() => {
+      if (inputRef.current !== input) {
+        window.clearInterval(tickHandle);
+        return;
+      }
       const elapsed = performance.now() - startRef.current;
       setProgress(Math.min(1, elapsed / CAPTURE_MS));
       if (elapsed >= CAPTURE_MS) {

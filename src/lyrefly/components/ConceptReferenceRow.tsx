@@ -9,7 +9,9 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
-import { useEffect, useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
+
+import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
 
 import type { VisualDevAsset } from '../types';
 import { conceptShelfKindCaption, conceptShelfOpenUrl } from '../utils/conceptShelfUtils';
@@ -27,17 +29,14 @@ export function ConceptReferenceRow({
 }: ConceptReferenceRowProps): ReactElement {
   const theme = useTheme();
   const openUrl = conceptShelfOpenUrl(asset);
-  const [titleDraft, setTitleDraft] = useState(asset.title);
-  const [notesDraft, setNotesDraft] = useState(asset.markdown ?? '');
-
-  useEffect(() => {
-    setTitleDraft(asset.title);
-    setNotesDraft(asset.markdown ?? '');
-  }, [asset.id, asset.markdown, asset.title]);
+  const [titleDraft, setTitleDraft] = useSyncedDraft(asset.title, asset.id);
+  const [notesDraft, setNotesDraft] = useSyncedDraft(asset.markdown ?? '', asset.id);
 
   const commit = (): void => {
     const nextTitle = titleDraft.trim() || asset.title;
     const nextNotes = notesDraft.trim() || undefined;
+    setTitleDraft(nextTitle);
+    setNotesDraft(nextNotes ?? '');
     if (nextTitle === asset.title && nextNotes === (asset.markdown ?? undefined)) return;
     onChange(asset, { ...asset, title: nextTitle, markdown: nextNotes });
   };

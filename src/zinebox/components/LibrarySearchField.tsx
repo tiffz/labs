@@ -15,8 +15,9 @@ export default function LibrarySearchField({
   const inputId = useId();
   const [draft, setDraft] = useState(value);
 
+  // Our own search comes back trimmed. Leave the box alone then, or a pause after "dark " eats the space.
   useEffect(() => {
-    setDraft(value);
+    setDraft((current) => (current.trim() === value.trim() ? current : value));
   }, [value]);
 
   useEffect(() => {

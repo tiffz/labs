@@ -187,6 +187,8 @@ function countViolations(targets = null) {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
+      // An uncached full scan needs almost Node's default 4 GB, and crashed there on 2026-12-28.
+      env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=6144`.trim() },
     });
   } catch (e) {
     out = `${e.stdout ?? ''}`;
