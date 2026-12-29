@@ -4,7 +4,7 @@ import {
   parseBeatGrouping,
 } from '../../rhythm/timeSignatureUtils';
 import { CLICK_SAMPLE_URL } from '../drumSampleUrls';
-import { loadClickSample } from '../clickService';
+import { clickLeadSec, loadClickSample, startClick } from '../clickService';
 import type { LoadedClickSample } from '../clickService';
 import { PreciseScheduler } from '../preciseScheduler';
 import { startVoiceClip } from './scheduleVoiceSample';
@@ -557,7 +557,8 @@ export class MetronomeEngine {
     const t = Math.max(audioTime, this.ctx.currentTime);
     gain.gain.setValueAtTime(Math.max(0, Math.min(1, vol)), t);
 
-    const effectiveDur = this.clickSample.buffer.duration / rate;
+    const { buffer } = this.clickSample;
+    const effectiveDur = (buffer.duration - clickLeadSec(buffer)) / rate;
     const maxPlayDur = subdivDur * 0.92;
     if (effectiveDur > maxPlayDur) {
       const fadeStart = t + Math.max(0, maxPlayDur - 0.015);
@@ -568,7 +569,7 @@ export class MetronomeEngine {
     source.connect(gain);
     gain.connect(this.clickMasterGain);
     this.scheduler.trackSource(source);
-    source.start(t);
+    startClick(source, t);
     if (effectiveDur > maxPlayDur) {
       source.stop(t + maxPlayDur);
     }

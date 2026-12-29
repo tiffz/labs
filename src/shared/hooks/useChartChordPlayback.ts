@@ -26,7 +26,7 @@ import { attachTransportVisibilityGuard } from '../audio/platform/scheduling/tra
 import { usePlaybackWakeLock } from '../audio/usePlaybackWakeLock';
 import { ensureAudioContextRunning } from '../playback/audioContextLifecycle';
 import {
-  measureStartAudioTimeFromEpoch,
+  SteadyAudioClock,
   PLAYBACK_SCHEDULE_LEAD_MS,
 } from '../playback/measureClock';
 import type { SampledPianoLoadState } from '../music/sampledPianoLoadState';
@@ -41,6 +41,7 @@ import {
   GridMetronomeScheduler,
   type GridMetronomePlaybackPrefs,
 } from '../audio/metronome/gridMetronomePlayback';
+import { MEDIA_SLAVED_LOOK_AHEAD_SEC } from '../audio/platform/clocks/mediaClockStep';
 import type { AudioPlayer } from '../audio/audioPlayer';
 import type { Instrument } from '../playback/instruments';
 
@@ -128,8 +129,19 @@ export function useChartChordPlayback({
   const metronomePrefsRef = useRef(metronomePreferences);
   metronomePrefsRef.current = metronomePreferences;
   const metronomeSchedulerRef = useRef<GridMetronomeScheduler | null>(null);
-  /** AudioContext time of beat 0 (the first measure's start) for the current play. */
-  const metronomeAnchorAudioTimeRef = useRef(0);
+  /**
+   * AudioContext time of beat 0 (the first measure's start) for the current play. Null until it is
+   * set: `playing` turns on while samples load, and a click timed from an old start is a stray.
+   */
+  const metronomeAnchorAudioTimeRef = useRef<number | null>(null);
+  const steadyClockRef = useRef(new SteadyAudioClock());
+
+  /** Audio time of a moment in this play. A stall moves the chords, so the clicks move with them. */
+  const audioTimeAt = useCallback((ctx: AudioContext, perfMs: number): number => {
+    const { time, shiftSec } = steadyClockRef.current.audioTimeAt(ctx, perfMs);
+    if (metronomeAnchorAudioTimeRef.current !== null) metronomeAnchorAudioTimeRef.current += shiftSec;
+    return time;
+  }, []);
 
   const steps = useMemo(() => chartLayoutToPlayablePlaybackSteps(layout), [layout]);
 
@@ -151,6 +163,7 @@ export function useChartChordPlayback({
     instrumentSessionRef.current?.stopAll();
     drumPlayerRef.current?.stopAll();
     metronomeSchedulerRef.current?.reset();
+    metronomeAnchorAudioTimeRef.current = null;
   }, [instrumentSessionRef]);
 
   const stop = useCallback(() => {
@@ -216,11 +229,9 @@ export function useChartChordPlayback({
       const measureDurationSec = measureMs / 1000;
       // One clock, one measure start for chord AND drum (ADR 0025) — the drum player
       // borrows this same context, so there is no separate drum clock and no clamp.
-      const measureStartTime = measureStartAudioTimeFromEpoch(
+      const measureStartTime = audioTimeAt(
         chordCtx,
-        playbackEpochPerfRef.current,
-        stepIndex,
-        measureMs,
+        playbackEpochPerfRef.current + stepIndex * measureMs,
       );
 
       // Metronome no longer rides the per-measure chord path — the shared grid
@@ -242,7 +253,7 @@ export function useChartChordPlayback({
         shouldContinue: () => generation === playbackGenerationRef.current,
       });
     },
-    [tempo],
+    [audioTimeAt, tempo],
   );
 
   const beginPlayback = useCallback(
@@ -291,19 +302,29 @@ export function useChartChordPlayback({
           if (generation !== playbackGenerationRef.current) return;
         }
 
-        if (ready.ctx.state !== 'running') return;
+        if (!metronomeSchedulerRef.current) metronomeSchedulerRef.current = new GridMetronomeScheduler();
+        if (settingsRef.current.metronomeEnabled) {
+          // Loaded before beat 1, or its click sounds late. A failed load must not stop the chords.
+          await metronomeSchedulerRef.current
+            .warm(ready.ctx, metronomePrefsRef.current as GridMetronomePlaybackPrefs)
+            .catch(() => undefined);
+          if (generation !== playbackGenerationRef.current) return;
+        }
+
+        // The browser can suspend audio while samples load. Bring it back, or show that nothing plays.
+        const running = await ensureAudioContextRunning(ready.ctx);
+        if (generation !== playbackGenerationRef.current) return;
+        if (!running) {
+          stop();
+          return;
+        }
 
         playbackEpochPerfRef.current = performance.now() + CHART_SCHEDULE_LEAD_MS;
         const measureMs = chartPlaybackMeasureDurationMs(tempo);
         // Anchor the metronome grid to beat 0 (the first measure's start) on the shared
         // clock, then reset the scheduler so it counts from that anchor.
-        metronomeAnchorAudioTimeRef.current = measureStartAudioTimeFromEpoch(
-          ready.ctx,
-          playbackEpochPerfRef.current,
-          0,
-          measureMs,
-        );
-        if (!metronomeSchedulerRef.current) metronomeSchedulerRef.current = new GridMetronomeScheduler();
+        steadyClockRef.current.sync(ready.ctx);
+        metronomeAnchorAudioTimeRef.current = audioTimeAt(ready.ctx, playbackEpochPerfRef.current);
         metronomeSchedulerRef.current.reset();
         if (!transportRef.current) transportRef.current = new LookAheadAudioScheduler();
         const transport = transportRef.current;
@@ -359,11 +380,9 @@ export function useChartChordPlayback({
                 // still-ringing voices AT the loop boundary on the audio clock, BEFORE
                 // scheduling the next pass, so voices can't accumulate across wraps —
                 // bounded no matter how far ahead the horizon scheduled.
-                const wrapBoundaryAudioTime = measureStartAudioTimeFromEpoch(
+                const wrapBoundaryAudioTime = audioTimeAt(
                   ready.ctx,
-                  playbackEpochPerfRef.current,
-                  currentSteps.length,
-                  measureMs,
+                  playbackEpochPerfRef.current + currentSteps.length * measureMs,
                 );
                 ready.instrument.stopAllVoicesAt?.(wrapBoundaryAudioTime);
                 drumPlayer?.stopAllSounds(wrapBoundaryAudioTime);
@@ -392,6 +411,7 @@ export function useChartChordPlayback({
       ensureDrumPlayerReady,
       instrumentSessionRef,
       onActiveStepChange,
+      audioTimeAt,
       resetTransport,
       scheduleMeasureSync,
       stop,
@@ -438,13 +458,20 @@ export function useChartChordPlayback({
       if (settingsRef.current.metronomeEnabled) {
         const ctx = instrumentSessionRef.current?.getAudioContext();
         const scheduler = metronomeSchedulerRef.current;
-        if (ctx && ctx.state === 'running' && scheduler) {
+        const anchor = metronomeAnchorAudioTimeRef.current;
+        if (ctx && ctx.state === 'running' && scheduler && anchor !== null) {
           const prefs = metronomePrefsRef.current as GridMetronomePlaybackPrefs;
           scheduler.configure(tempo, CHART_CHORD_PLAYBACK_TIME_SIGNATURE, prefs, 0);
-          const elapsed = ctx.currentTime - metronomeAnchorAudioTimeRef.current;
+          const audioTime = ctx.currentTime;
           const masterVolume = prefs.masterMuted ? 0 : prefs.masterVolume;
-          void scheduler.pollTimeline(ctx, elapsed, prefs, masterVolume, 0.03);
+          void scheduler.pollTimeline(
+            ctx, audioTime - anchor, prefs, masterVolume, 0, MEDIA_SLAVED_LOOK_AHEAD_SEC,
+            { trustFrozen: true, audioTime },
+          );
         }
+      } else {
+        // Turned off mid-play: call off the clicks already queued.
+        metronomeSchedulerRef.current?.reset();
       }
 
       const elapsedSec = (now - measureStartPerfRef.current) / 1000;
@@ -505,6 +532,8 @@ export function useChartChordPlayback({
         // lands at now + lead. Overdue measures were skipped by the late gate.
         playbackEpochPerfRef.current =
           performance.now() + CHART_SCHEDULE_LEAD_MS - stepIndexRef.current * measureMs;
+        steadyClockRef.current.sync(ctx);
+        metronomeAnchorAudioTimeRef.current = audioTimeAt(ctx, playbackEpochPerfRef.current);
       });
     };
 

@@ -22,7 +22,7 @@ import { useUrlState } from './hooks/useUrlState';
 import { CHORD_STYLING_STRATEGIES } from './data/chordStylingStrategies';
 import { MetronomeSplitControl, useMetronomePreferences } from '../shared/audio/platform/metronome';
 import { GridMetronomeScheduler } from '../shared/audio/metronome/gridMetronomePlayback';
-import { ensureAudioContextRunning } from '../shared/playback/audioContextLifecycle';
+import { MEDIA_SLAVED_LOOK_AHEAD_SEC } from '../shared/audio/platform/clocks/mediaClockStep';
 import Stack from '@mui/material/Stack';
 import AppTooltip from '../shared/components/AppTooltip';
 import DiceIcon from '../shared/components/DiceIcon';
@@ -135,20 +135,8 @@ const App: React.FC = () => {
   const isResponsiveLayout = useMediaQuery('(max-width:980px)');
   const metronomeSchedulerRef = useRef(new GridMetronomeScheduler());
   const metronomePrefsRef = useRef(metronomePreferences);
-  const metronomeCtxRef = useRef<AudioContext | null>(null);
   const tempoRef = useRef(state.tempo);
 
-  // Close on unmount. Browsers cap AudioContexts per document (Chrome: 6) and the constructor
-  // THROWS past the cap, so a leaked context is a latent crash, not a quiet degradation. This root
-  // mounts once per page load so it leaks at most one — unlike the Stanza rail, which remounted and
-  // did crash. Guarded by src/shared/audio/audioContextsAreClosed.test.ts.
-  useEffect(
-    () => () => {
-      void metronomeCtxRef.current?.close();
-      metronomeCtxRef.current = null;
-    },
-    [],
-  );
   const [exportOpen, setExportOpen] = useState(false);
 
   // Helper function to generate styled chords
@@ -316,20 +304,17 @@ const App: React.FC = () => {
     );
   }, [state.tempo, state.timeSignature, metronomePreferences]);
 
-  const getMetronomeAudioContext = useCallback((): AudioContext | null => {
-    const Ctor =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return null;
-    if (!metronomeCtxRef.current || metronomeCtxRef.current.state === 'closed') {
-      metronomeCtxRef.current = new Ctor();
-    }
-    return metronomeCtxRef.current;
-  }, []);
-
   useEffect(() => {
     metronomeEnabledRef.current = metronomeEnabled;
   }, [metronomeEnabled]);
+
+  // Loaded when the metronome turns on: beat 1's click sounds late if Play has to load it first.
+  useEffect(() => {
+    if (!metronomeEnabled) return;
+    void metronomeSchedulerRef.current
+      .warm(getPlaybackEngine().getAudioContext(), metronomePreferences)
+      .catch(() => undefined); // The first poll tries again.
+  }, [metronomeEnabled, metronomePreferences]);
 
   useEffect(() => {
     masterVolumeRef.current = masterVolume;
@@ -372,23 +357,30 @@ const App: React.FC = () => {
       const currentChordIdx = Math.floor(positionInBeats / beatsPerMeasure);
 
       if (metronomeEnabledRef.current) {
-        const ctx = getMetronomeAudioContext();
-        if (ctx) {
-          void ensureAudioContextRunning(ctx);
-          const timelineSec = positionInBeats * (60 / tempoRef.current);
+        const clock = getPlaybackEngine().getMetronomeClock();
+        if (clock) {
           void metronomeSchedulerRef.current.pollTimeline(
-            ctx,
-            timelineSec,
+            clock.context,
+            clock.beats * (60 / tempoRef.current),
             metronomePrefsRef.current,
             Math.round(metronomeVolumeRef.current * masterVolumeRef.current * 100),
-            0.05,
+            0,
+            MEDIA_SLAVED_LOOK_AHEAD_SEC,
+            { trustFrozen: true, audioTime: clock.audioTime },
           );
         }
+      } else {
+        // Turned off mid-play: call off the clicks already queued.
+        metronomeSchedulerRef.current.reset();
       }
       setCurrentChordIndex(currentChordIdx);
-      setActiveNoteGroups(noteGroups);
+      // Runs every frame: a new but equal set would redraw the whole app each time, and on a slow
+      // device that holds up the clicks and notes.
+      setActiveNoteGroups((shown) =>
+        shown.size === noteGroups.size && [...noteGroups].every((group) => shown.has(group)) ? shown : noteGroups,
+      );
     };
-  }, [getMetronomeAudioContext]);
+  }, []);
 
   const handleRandomize = () => {
     analytics.trackEvent('randomize');

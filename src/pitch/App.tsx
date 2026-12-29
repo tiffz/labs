@@ -90,8 +90,13 @@ export default function App(): React.ReactElement {
         });
       },
     });
-    await input.start(deviceId);
+    // Set before the wait, so Stop works while the browser is still opening the mic.
     inputRef.current = input;
+    await input.start(deviceId);
+    if (inputRef.current !== input) {
+      input.stop();
+      return;
+    }
     setListening(true);
     setActiveInputLabel(input.getActiveInputLabel());
     void refreshDevices();

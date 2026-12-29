@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '../labsTest';
+import { expectChordOnEachBar, heardSounds, installHeardSoundsProbe, slowDevice } from '../helpers/heardSounds';
 
 /**
  * CUJ-001 (src/chords/CUJs.md): generate a progression and hear it. The load smoke proves the page
@@ -125,5 +126,54 @@ test.describe('Chord progression playback', () => {
     await page.goBack();
     await expect(page.getByRole('button', { name: 'Tempo, 200 bpm' })).toBeVisible();
     await expect.poll(lastBar, { timeout: 12_000 }).toBeCloseTo(1.2, 2);
+  });
+
+  test('sounds the metronome with the chords, from beat 1 and across the loop', async ({ page }) => {
+    await installHeardSoundsProbe(page);
+    const tempo = 180;
+    const params = new URLSearchParams({
+      progression: 'I–V–vi–IV',
+      key: 'D',
+      tempo: String(tempo),
+      time: '4/4',
+      styling: 'simple',
+      measuresPerChord: '1',
+    });
+    await page.goto(`/chords/?${params}`);
+    await page.getByRole('button', { name: 'Metronome off' }).first().click();
+    // Start as a slow device does: a CI runner took 90 ms to queue beat 1, a fast laptop never does.
+    await slowDevice(page);
+    await page.locator('.play-button').click();
+    // One pass is 16 beats; go two bars into the next.
+    const CLICKS = 24;
+    await expect
+      .poll(async () => (await heardSounds(page)).clicks.length, { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(CLICKS);
+    await page.locator('.play-button').click();
+
+    const { clicks, notes } = await heardSounds(page);
+    const beatOne = notes[0];
+    clicks.slice(0, CLICKS).forEach((click, i) => {
+      expect(click.clock, 'clicks share the chords’ clock').toBe(beatOne.clock);
+      expect(click.heard - beatOne.heard, `click ${i + 1}`).toBeCloseTo((i * 60) / tempo, 2);
+    });
+    expectChordOnEachBar(clicks.slice(0, CLICKS), notes, 4);
+  });
+
+  test('leaves the score alone while the same notes sound', async ({ page }) => {
+    // Redrawing the app every frame starved the clicks and notes on slow devices.
+    await page.goto('/chords/?progression=I%E2%80%93V&key=D&tempo=60&time=4%2F4&styling=simple&measuresPerChord=1');
+    await page.locator('.play-button').click();
+    await page.waitForTimeout(500);
+    const redraws = await page.evaluate(async () => {
+      let batches = 0;
+      const observer = new MutationObserver(() => { batches += 1; });
+      observer.observe(document.body, { subtree: true, attributes: true, childList: true });
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      observer.disconnect();
+      return batches;
+    });
+    // One chord holds for the whole two seconds, which is about 120 frames.
+    expect(redraws).toBeLessThan(20);
   });
 });

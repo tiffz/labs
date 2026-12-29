@@ -1,10 +1,7 @@
 ---
 description: Stanza viewer layout — CSS module and shell; no width in sx
-globs:
-  - src/stanza/stanza-viewer-layout.css
-  - src/stanza/stanza.css
-  - src/stanza/components/StanzaViewerLayout.tsx
-  - src/stanza/components/StanzaWorkspace.tsx
+trigger: glob
+globs: 'src/stanza/stanza-viewer-layout.css, src/stanza/stanza.css, src/stanza/components/StanzaViewerLayout.tsx, src/stanza/components/StanzaWorkspace.tsx'
 ---
 
 # Stanza viewer layout

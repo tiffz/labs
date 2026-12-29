@@ -2,6 +2,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { useChartChordPlayback } from './useChartChordPlayback';
+import { ensureAudioContextRunning } from '../playback/audioContextLifecycle';
 import type { ChartLayout } from '../music/chordPro/chordChartLayout';
 import { chartPlaybackMeasureDurationMs } from '../music/chordPro/chartPlaybackSequence';
 
@@ -60,6 +61,7 @@ vi.mock('../audio/metronome/gridMetronomePlayback', () => ({
     reset(...args: unknown[]) {
       gridReset(...args);
     }
+    async warm() {}
     pollTimeline(...args: unknown[]) {
       return gridPollTimeline(...args);
     }
@@ -408,10 +410,53 @@ describe('useChartChordPlayback stop', () => {
 
     // The shared grid scheduler is polled on the chart's AudioContext — one transport.
     expect(gridPollTimeline).toHaveBeenCalled();
+    // Queued ahead with no delay: a lead here sounds every click that much after the chord.
+    const [, , , , leadSec, lookAheadSec] = gridPollTimeline.mock.calls[0];
+    expect(leadSec).toBe(0);
+    expect(lookAheadSec).toBeGreaterThan(0);
 
     act(() => {
       result.current.stop();
     });
+    vi.useRealTimers();
+  });
+
+  it('stops when the browser suspends audio while samples load, rather than show a silent play', async () => {
+    const { result } = renderHook(() =>
+      useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-suspended' }),
+    );
+    vi.mocked(ensureAudioContextRunning).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(result.current.playing).toBe(false);
+    expect(scheduleStyledChordMeasure).not.toHaveBeenCalled();
+  });
+
+  it('stays silent while the instrument loads, on a second play too', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() =>
+      useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-metronome-loading' }),
+    );
+    act(() => result.current.updateSettings({ metronomeEnabled: true }));
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    act(() => result.current.stop());
+    gridPollTimeline.mockClear();
+
+    // `playing` is on, but the chords have no start time yet: a click now is a stray.
+    ensureInstrument.mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(result.current.playing).toBe(true);
+    expect(gridPollTimeline).not.toHaveBeenCalled();
+
+    act(() => result.current.stop());
     vi.useRealTimers();
   });
 

@@ -40,6 +40,33 @@ interface PendingEdit {
   savedWith?: Record<string, string[]>;
 }
 
+/** An edit that could not be restored, because something newer had changed the same song. */
+export interface DroppedStanzaEdit {
+  title: string;
+  /** What the edit changed, in the words the screen uses. */
+  changed: string;
+}
+
+const FIELD_NAMES: Partial<Record<keyof StanzaSong, string>> = {
+  drumPattern: 'drum pattern',
+  drumPatternBySegmentId: 'drum pattern',
+  localTransposeSemitones: 'pitch',
+  markers: 'section',
+  metronomeBySegmentId: 'tempo or Beat 1',
+  metronomeSongCalibration: 'tempo or Beat 1',
+  stems: 'layer',
+  title: 'title',
+};
+
+let droppedEdits: DroppedStanzaEdit[] = [];
+
+/** Edits dropped when the library opened. Each is returned once, so the user hears of it once. */
+export function takeDroppedStanzaEdits(): DroppedStanzaEdit[] {
+  const taken = droppedEdits;
+  droppedEdits = [];
+  return taken;
+}
+
 /** Notes whose save failed while the page stayed open. A later edit must not carry them along. */
 const failedTokens = new Set<string>();
 
@@ -258,12 +285,34 @@ export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
         ...note.patch,
         ...Object.fromEntries(note.cleared.map((field) => [field, undefined])),
       };
+      let dropped = null as DroppedStanzaEdit | null;
       await db.transaction('rw', 'songs', async (tx) => {
         const songs = tx.table<StanzaSong, string>('songs');
         const row = await songs.get(key.slice(KEY_PREFIX.length));
         // Deleted, or changed later (another tab, a sync): leave it alone. An equal time is not proof
         // that this edit landed, since two saves can start in the same millisecond.
-        if (!row || row.updatedAt > note.at) return;
+        if (!row) return;
+        /** Remember what the user loses. A field already holding the edit's value is no loss. */
+        const drop = (fields: string[], title = row.title) => {
+          const lost = fields.filter(
+            (field) =>
+              asJson(withoutLayerAudio(field, row[field as keyof StanzaSong])) !==
+              asJson(withoutLayerAudio(field, patch[field as keyof StanzaSong]))
+          );
+          if (lost.length === 0) return;
+          const names = new Set(
+            lost.map((field) => FIELD_NAMES[field as keyof StanzaSong])
+          );
+          const [only] = names;
+          dropped = {
+            title,
+            changed: names.size === 1 && only ? `${only} change` : 'changes',
+          };
+        };
+        if (row.updatedAt > note.at) {
+          drop(Object.keys(patch));
+          return;
+        }
         const layers = patch.stems && withLayerAudio(patch.stems, row);
         const canApply = (field: string) =>
           !(field === 'stems' && layers === null) &&
@@ -277,6 +326,10 @@ export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
             )
           )
         );
+        drop(
+          Object.keys(patch).filter((field) => !(field in untouched)),
+          untouched.title
+        );
         if (untouched.stems && layers) untouched.stems = layers;
         if (Object.keys(untouched).length === 0) return;
         await songs.put(
@@ -286,6 +339,7 @@ export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
           })
         );
       });
+      if (dropped) droppedEdits.push(dropped);
       if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
     } catch (error) {
       // Keep the note for the next open, and never stop the library from opening.

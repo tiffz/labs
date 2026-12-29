@@ -283,6 +283,8 @@ export default function App(): ReactElement {
     );
     micRef.current = input;
     await input.start(micId);
+    // Stopped while the browser was opening the mic.
+    if (micRef.current !== input) return;
     const stream = input.getMediaStream();
     if (stream) {
       const rec = new SingPerformanceRecorder();

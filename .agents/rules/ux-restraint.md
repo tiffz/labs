@@ -1,9 +1,7 @@
 ---
 description: Subtraction-first UX — remove any element the design works without; no redundant help text, duplicate controls, or over-carding
-globs:
-  - src/**/components/**
-  - src/**/*.tsx
-  - src/**/*.css
+trigger: glob
+globs: 'src/**/components/**, src/**/*.tsx, src/**/*.css'
 ---
 
 # UX restraint (subtraction first)

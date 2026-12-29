@@ -38,6 +38,8 @@ describe('edits to generated files', () => {
     '.claude/rules/react-a11y.md',
     '.claude/skills/labs-e2e-smoke/SKILL.md',
     '.cursor/rules/x.mdc',
+    '.agents/agents/labs-review-code.md',
+    '.agents/mcp_config.json',
     'src/ui/generatedSharedCatalog.ts',
   ])('denies %s', (file) => {
     expect(judgeEdit(path.join(ROOT, file))).toMatchObject({
@@ -305,21 +307,28 @@ describe('the hook as Antigravity runs it (.agents/hooks.json)', () => {
 
   it('matches Antigravity command and file-editing tools', () => {
     expect(matcher.split('|').sort()).toEqual([
+      'edit_file',
       'multi_replace_file_content',
       'replace_file_content',
       'run_command',
+      'write_file',
       'write_to_file',
     ]);
   });
 
-  it('denies generated file edits with strict camelCase output', () => {
+  // Antigravity matches the tool's current name only, and renamed both the tools and the argument.
+  it.each([
+    ['write_file', 'Path'],
+    ['edit_file', 'Path'],
+    ['replace_file_content', 'TargetFile'],
+  ])('denies generated file edits by %s with strict output', (name, arg) => {
     const out = run({
       hookEventName: 'PreToolUse',
       cwd: ROOT,
       toolCall: {
         id: 't1',
-        name: 'replace_file_content',
-        args: { TargetFile: path.join(ROOT, '.claude/rules/react-a11y.md') },
+        name,
+        args: { [arg]: path.join(ROOT, '.claude/rules/react-a11y.md') },
       },
     });
     expect(out.status).toBe(0);

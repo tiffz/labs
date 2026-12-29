@@ -1,6 +1,6 @@
 ---
 description: Ship to prod by default — automated gates decide, human review is reserved for changes that are both high-blast-radius and hard for an agent to verify
-alwaysApply: true
+trigger: always_on
 ---
 
 # Review gates (ship-fast posture)

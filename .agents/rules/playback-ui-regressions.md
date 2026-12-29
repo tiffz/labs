@@ -1,13 +1,7 @@
 ---
 description: Playback UI — empty states, stable props, async stop, portal skins
-globs:
-  - src/shared/components/music/**/*
-  - src/shared/hooks/useChartChordPlayback.ts
-  - src/shared/notation/**/*
-  - src/**/hooks/*Playback*
-  - src/**/components/*Playback*
-  - src/**/components/*Renderer*
-  - src/encore/originals/**/*
+trigger: glob
+globs: 'src/shared/components/music/**/*, src/shared/hooks/useChartChordPlayback.ts, src/shared/notation/**/*, src/**/hooks/*Playback*, src/**/components/*Playback*, src/**/components/*Renderer*, src/encore/originals/**/*'
 ---
 
 # Playback UI regressions

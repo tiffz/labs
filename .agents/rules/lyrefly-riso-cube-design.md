@@ -1,7 +1,7 @@
 ---
 description: Lyrefly Riso Cube design — White Cube gallery + Riso Alley fluoro
-globs:
-  - src/lyrefly/**/*
+trigger: glob
+globs: 'src/lyrefly/**/*'
 ---
 
 # Lyrefly — Riso Cube design
