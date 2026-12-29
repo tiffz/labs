@@ -296,7 +296,7 @@ export const TIERS: Tier[] = [
           right:
             'RH starts on 2, thumb on G.',
           left:
-            'LH starts on 3 - verify printed fingering.',
+            'LH starts on 2, then thumb on G.',
         },
         helpUrl: ytSearch('how to play E flat major arpeggio piano fingering'),
       }),
@@ -348,7 +348,7 @@ export const TIERS: Tier[] = [
       }),
       exercise('B', 'natural-minor-scale', {
         guidance:
-          'Two sharps; relative of D major. Standard C-major fingering.',
+          'Two sharps; relative of D major. Fingered like B major: LH starts on 4.',
         helpUrl: ytSearch('how to play B natural minor scale piano fingering'),
       }),
       exercise('B', 'harmonic-minor-scale', {
@@ -383,7 +383,7 @@ export const TIERS: Tier[] = [
       exercise('F', 'natural-minor-scale', {
         guidance: {
           right:
-            'Four flats; RH on thumb unlike A\u266D parallel major.',
+            'Four flats; RH on thumb unlike A\u266D relative major.',
           left:
             'LH matches F-major fingering with flats.',
         },
@@ -409,7 +409,7 @@ export const TIERS: Tier[] = [
           right:
             'RH starts on 2, thumb on C.',
           left:
-            'LH on 3; hand forward.',
+            'LH on 2, thumb on C; hand forward.',
         },
         helpUrl: ytSearch('how to play A flat major arpeggio piano fingering'),
       }),
@@ -478,7 +478,7 @@ export const TIERS: Tier[] = [
       }),
       exercise('Ab', 'melodic-minor-scale', {
         guidance:
-          'Most note toggles of any melodic minor here - trust the score.',
+          'Raised 6-7 up (F, G natural); flats return descending.',
         helpUrl: ytSearch('how to play A flat melodic minor scale piano fingering'),
       }),
       exercise('B', 'arpeggio-major', {
@@ -489,18 +489,18 @@ export const TIERS: Tier[] = [
       exercise('Db', 'arpeggio-major', {
         guidance: {
           right:
-            'RH on 2; two blacks - very ergonomic.',
+            'RH on 2, thumb on F; two blacks - very ergonomic.',
           left:
-            'LH on 3.',
+            'LH on 2, thumb on F.',
         },
         helpUrl: ytSearch('how to play D flat major arpeggio piano fingering'),
       }),
       exercise('F#', 'arpeggio-major', {
         guidance: {
           right:
-            'All black keys; RH on 2, hand forward.',
+            'All black keys; RH on thumb, hand forward.',
           left:
-            'LH on 4.',
+            'LH on 5.',
         },
         helpUrl: ytSearch('how to play F sharp major arpeggio piano fingering'),
       }),
@@ -521,12 +521,12 @@ export const TIERS: Tier[] = [
       }),
       exercise('Bb', 'arpeggio-minor', {
         guidance:
-          'B\u266D-D\u266D-F: parallel to B\u266D major shape.',
+          'B\u266D-D\u266D-F: RH on 2, thumb on F (B\u266D major puts it on D).',
         helpUrl: ytSearch('how to play B flat minor arpeggio piano fingering'),
       }),
       exercise('Eb', 'arpeggio-minor', {
         guidance:
-          'All black arpeggio; RH on 2, forward wrist.',
+          'All black arpeggio; RH on thumb, forward wrist.',
         helpUrl: ytSearch('how to play E flat minor arpeggio piano fingering'),
       }),
       exercise('Ab', 'arpeggio-minor', {

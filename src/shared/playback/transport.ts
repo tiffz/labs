@@ -87,6 +87,15 @@ export class Transport {
     return this.elapsedSeconds() * (this._tempo / 60);
   }
 
+  /**
+   * Beats since beat 0 across every loop, negative during the lead-in. For a click queued ahead: a
+   * position held at 0 through the lead-in would sound beat 1 early.
+   */
+  getSignedBeatsElapsed(audioTime = this.audioContext.currentTime): number {
+    if (!this.playing) return 0;
+    return (audioTime - this.startTime) * (this._tempo / 60);
+  }
+
   /** Seconds since beat 0; zero during the lead-in, so position and loop never go negative. */
   private elapsedSeconds(): number {
     return Math.max(0, this.audioContext.currentTime - this.startTime);

@@ -2,6 +2,33 @@ export interface LoadedClickSample {
   buffer: AudioBuffer;
 }
 
+/** The click begins where the sound first reaches this share of its peak. */
+const CLICK_ONSET_FRACTION = 0.05;
+
+const leadSecByBuffer = new WeakMap<AudioBuffer, number>();
+
+/** Silence before the click in `buffer`, in seconds. Measured once per buffer. */
+export function clickLeadSec(buffer: AudioBuffer): number {
+  const known = leadSecByBuffer.get(buffer);
+  if (known !== undefined) return known;
+  const samples = buffer.getChannelData(0);
+  let peak = 0;
+  for (const s of samples) peak = Math.max(peak, Math.abs(s));
+  const first = samples.findIndex((s) => Math.abs(s) >= peak * CLICK_ONSET_FRACTION);
+  const leadSec = peak > 0 ? first / buffer.sampleRate : 0;
+  leadSecByBuffer.set(buffer, leadSec);
+  return leadSec;
+}
+
+/**
+ * Start a click so it is heard at `when`. Every player of `click.mp3` must use this, not
+ * `source.start`: the file opens with 46 ms of silence, so a plain start sounds that much late, and
+ * a click pitched up to 1.5x only 31 ms late, which makes the eighths uneven.
+ */
+export function startClick(source: AudioBufferSourceNode, when: number): void {
+  source.start(when, source.buffer ? clickLeadSec(source.buffer) : 0);
+}
+
 const clickBufferCache = new Map<string, AudioBuffer>();
 
 export async function loadClickSample(
@@ -40,7 +67,7 @@ export function playClickSampleAt(
     source.disconnect();
     gain.disconnect();
   };
-  source.start(startAt);
+  startClick(source, startAt);
   return source;
 }
 

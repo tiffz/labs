@@ -21,7 +21,10 @@ vi.mock('../assets/sounds/click.mp3', () => ({ default: '/mock-click.mp3' }));
 
 const SAMPLE_RATE = 44100;
 
-type ScheduledStart = { url: string; timeSec: number; volume: number };
+type ScheduledStart = { url: string; timeSec: number; offsetSec: number; volume: number };
+
+/** Every mock sample opens with this many silent samples, as `click.mp3` does. */
+const LEAD_SAMPLES = 441;
 
 let scheduledStarts: ScheduledStart[] = [];
 
@@ -49,17 +52,18 @@ beforeEach(() => {
         sampleRate,
         numberOfChannels: 2,
         duration: 1000 / sampleRate,
-        getChannelData: () => new Float32Array(1000),
+        getChannelData: () => new Float32Array(1000).fill(0.8, LEAD_SAMPLES),
         _url: (arrayBuffer as ArrayBuffer & { _url?: string })._url ?? 'unknown',
       })),
       createBufferSource: vi.fn(() => {
         const source = {
           buffer: null as ({ _url?: string } | null),
           connect: vi.fn(),
-          start: vi.fn((timeSec: number) => {
+          start: vi.fn((timeSec: number, offsetSec = 0) => {
             scheduledStarts.push({
               url: source.buffer?._url ?? 'unknown',
               timeSec,
+              offsetSec,
               volume: NaN,
             });
           }),
@@ -133,6 +137,8 @@ describe('renderRhythmAudio onset regression', () => {
 
     const clickStarts = scheduledStarts.filter((s) => s.url.includes('click'));
     expect(onsetSamples(clickStarts)).toEqual([0, 22050, 44100, 66150]);
+    // The file's opening silence is skipped, so the click sounds with the drum.
+    for (const { offsetSec } of clickStarts) expect(offsetSec).toBeCloseTo(LEAD_SAMPLES / SAMPLE_RATE, 6);
   });
 
   it('tempo scales onset spacing exactly (60 BPM doubles every gap)', async () => {

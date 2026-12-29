@@ -12,13 +12,28 @@ export function perfMsToAudioContextTime(ctx: AudioContext, targetPerfMs: number
   return ctx.currentTime + (targetPerfMs - performance.now()) / 1000;
 }
 
-/** Absolute AudioContext start time for chart/measure step `stepIndex`. */
-export function measureStartAudioTimeFromEpoch(
-  ctx: AudioContext,
-  epochPerfMs: number,
-  stepIndex: number,
-  measureDurationMs: number,
-): number {
-  const targetPerfMs = epochPerfMs + stepIndex * measureDurationMs;
-  return perfMsToAudioContextTime(ctx, targetPerfMs);
+/** Further apart than this and the audio clock stalled; closer is only jitter between two readings. */
+const CLOCK_STALL_SEC = 0.05;
+
+/**
+ * `perfMsToAudioContextTime` with one reading of the two clocks for a whole play. The audio clock
+ * steps in blocks, so converting afresh for each measure moved every chord by up to 8 ms (measured
+ * on CI) against clicks that count from a single start.
+ */
+export class SteadyAudioClock {
+  /** Audio time minus performance time, in seconds. Null before `sync`. */
+  private offsetSec: number | null = null;
+
+  sync(ctx: AudioContext): void {
+    this.offsetSec = perfMsToAudioContextTime(ctx, 0);
+  }
+
+  /** Audio time of `perfMs`, and how far a stalled clock moved the mapping since the last call. */
+  audioTimeAt(ctx: AudioContext, perfMs: number): { time: number; shiftSec: number } {
+    const live = perfMsToAudioContextTime(ctx, 0);
+    const before = this.offsetSec ?? live;
+    const offset = Math.abs(live - before) > CLOCK_STALL_SEC ? live : before;
+    this.offsetSec = offset;
+    return { time: offset + perfMs / 1000, shiftSec: offset - before };
+  }
 }
