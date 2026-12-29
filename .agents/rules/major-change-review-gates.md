@@ -5,78 +5,34 @@ alwaysApply: true
 
 # Review gates (ship-fast posture)
 
-**Default: land it.** These apps have a handful of users and the owner's stated risk
-tolerance for breakage is high. A broken screen is cheap — revert and redeploy. So the
-job of these gates is to catch what an agent **cannot verify on its own**, not to slow
-down work an agent can prove correct.
+**Default: land it.** Breakage is cheap (revert and redeploy); irreversible user data loss is not. Do not ask permission to merge to `main`: Tiff already asked for it ([`AGENTS.md`](../../AGENTS.md) § Ship by default). Verify, then ship.
 
-Do not ask permission to merge to `main`: Tiff has already asked for it
-([`AGENTS.md`](../../AGENTS.md) § Ship by default). Verify, then ship.
+## What gates a merge
 
-## What actually gates a merge
+1. **`npm run presubmit` is green** (including scoped e2e).
+2. **You verified the claim by running it:** a test that fails on the old code, a browser check, or a measurement — not "it typechecks".
+   **Name your instrument** ("measured in the browser", "read from source", "inferred"). Mark unobserved conclusions as provisional.
 
-Only two things:
+## The hard boundary: irreversible data loss
 
-1. **`npm run presubmit` is green** — including the e2e stage.
-2. **You verified the change does what you claim**, by running it: a test that fails
-   against the old code, a browser check, a measurement. Not "it typechecks".
+Tolerance is high for behaviour breakage and near-zero for durability (songs, journals, performances, Drive/Dexie data). Before merging changes to sync, merge, tombstones, delete paths, or Drive/Dexie schemas:
 
-   **Say which instrument produced a finding** — "measured in the browser", "read from the
-   source", "inferred from the merge order". A reader can discount an inference; they cannot
-   discount one they believe is a measurement. If you could not observe it, report the
-   conclusion as provisional rather than rounding it up to fact.
-
-That is the whole gate for the overwhelming majority of work: features, bug fixes,
-refactors, dependency bumps, dead-code deletions.
-
-## The one thing that is not cheap: irreversible data loss
-
-Breakage is reversible. **The owner's songwriting, performance log, and practice
-history are not.** Nearly every serious incident in this repo has been that class —
-ADR 0019's empty-over-filled clobber, #99's cross-device video loss, the originals
-delete sweep. A bad deploy costs an hour; a silent sync bug costs work that does not
-exist anywhere else.
-
-So the risk tolerance is high for _behaviour_ and low for _durability_. Before merging a
-change that touches sync, merge, tombstones, delete paths, or a Drive/Dexie schema:
-
-- Write the characterization test **and verify it fails against the old code**. A test
-  that passes both ways proves nothing.
-- Run [`labs-qa-review`](../skills/labs-qa-review/SKILL.md) when the change spans more
-  than one of those surfaces at once.
-
-This is not ceremony — it is the only category where you cannot un-ship the damage.
+- Write a characterization test and **confirm it fails on the old code**.
+- Run [`labs-qa-review`](../skills/labs-qa-review/SKILL.md) when a change spans more than one of those surfaces.
 
 ## When to ask a human
 
-Only for [`AGENTS.md`](../../AGENTS.md) § Ask first. A screenshot of a new look proves that it
-renders, not that Tiff likes it.
+Only for [`AGENTS.md`](../../AGENTS.md) § Ask first. Neither a big diff nor touching a `protected` app is a reason to ask: resolve verifiable uncertainty with a test, screenshot, or measurement.
 
-Otherwise, if you can verify it, verify it and ship it. Neither "it's a big diff" nor "it
-touches a `protected` app" is a reason to ask. Uncertainty you can resolve with
-a test, a screenshot, or a measurement is uncertainty you should resolve, not escalate.
+## Reviewer subagents are advisory, not approval gates
 
-## Reviewer subagents are for finding, not for permission
-
-[`labs-local-review`](../skills/labs-local-review/SKILL.md) and the specialist gates
-still earn their keep on large or unfamiliar changes — a fresh reader catches what the
-author stopped seeing, and on this repo they have caught real blockers. Run them when
-the change is big enough that a second opinion is likely to find something.
-
-But they are **advisory input to your judgment**, not an approval step. Verify each
-finding against the code, fix what is real, note what you deferred, and merge. Do not
-wait on a reviewer to bless a change you have already proven correct.
+[`labs-local-review`](../skills/labs-local-review/SKILL.md) and the specialist gates ([ADR 0024](../../docs/adr/0024-major-change-ux-qa-review-gates.md)) earn their keep on large or unfamiliar changes, but they inform your judgment rather than gate merges. Verify each finding against code, fix real defects, note deferrals, and merge.
 
 ## Right-size by app quality tier
 
-Tier still tells you how much a regression costs
-([`docs/app-quality-tiers.json`](../../docs/app-quality-tiers.json)):
+See [`docs/app-quality-tiers.json`](../../docs/app-quality-tiers.json):
 
-- **`protected`** (drums, encore, count) — keep e2e/visual green and never weaken a
-  guardrail. Tier raises the bar on _durability_, not on how much permission you need.
-- **`standard` / `experimental`** — move fast; sweeping changes are fine with light
-  testing.
+- **`protected`** (drums, encore, count) — keep e2e/visual green and never weaken guardrails (raises the bar on durability, not permission).
+- **`standard` / `experimental`** — move fast; light testing is fine on `experimental`.
 
-Root cause classes: `product-scope-drift`, `architecture-review-gap`,
-`ux-design-review-gap`, `qa-escaped-defect`, `permission-theater` (asking for approval
-on a change you could have verified and shipped).
+Root cause classes: `product-scope-drift`, `architecture-review-gap`, `ux-design-review-gap`, `qa-escaped-defect`, `permission-theater`.
