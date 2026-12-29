@@ -69,14 +69,23 @@ test('a tune sung in tune is all right, and one flat note is named', async ({ pa
 test('tapping the rhythm scores it, and tapping every beat does not pass', async ({ page }) => {
   await openLesson(page);
   await page.getByRole('button', { name: 'Tap', exact: true }).click();
+  // The page taps for itself, from the moment it says to. Taps sent from here arrive as late as the
+  // machine is slow, and this step is about time.
+  await page.evaluate(
+    ({ beats, beatMs }) => {
+      const watch = new MutationObserver(() => {
+        if (!document.querySelector('.melodia-now')) return;
+        watch.disconnect();
+        const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }));
+        for (let beat = 0; beat < beats; beat += 1) window.setTimeout(press, beat * beatMs);
+      });
+      watch.observe(document.body, { childList: true, subtree: true, attributes: true });
+    },
+    { beats: TUNE.totalBeats, beatMs: BEAT_MS }
+  );
   await page.getByRole('button', { name: 'Start tapping' }).click();
-  await page.locator('.melodia-now').waitFor();
-  const from = Date.now();
-  for (let beat = 0; beat < TUNE.totalBeats; beat += 1) {
-    await page.waitForTimeout(Math.max(0, from + beat * BEAT_MS - Date.now()));
-    await page.keyboard.press('Space');
-  }
-  await expect(page.getByText(/5 of 5 notes on time.*3 extra taps/)).toBeVisible({ timeout: 10_000 });
+  // The count-in and the tune take 11 seconds.
+  await expect(page.getByText(/5 of 5 notes on time.*3 extra taps/)).toBeVisible({ timeout: 20_000 });
 });
 
 test('a double tap on Next never opens the mic', async ({ page }) => {

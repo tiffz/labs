@@ -1,7 +1,7 @@
 import type { Lesson } from '../types';
 import { parseTune } from './notation';
 
-function lesson(
+function fourTunes(
   id: string,
   title: string,
   goal: string,
@@ -17,31 +17,31 @@ function lesson(
  * again trains memory, not reading.
  */
 export const LESSONS: Lesson[] = [
-  lesson('steps-3', 'Do, re, mi', 'Move by step between 3 notes.', [
+  fourTunes('steps-3', 'Do, re, mi', 'Move by step between 3 notes.', [
     'd4 r4 m2 | r2 d2',
     'd2 r2 | m4 r4 d2',
     'd4 d4 r4 r4 | m4 r4 d2',
     'd4 r4 m4 r4 | m4 r4 d2',
   ]),
-  lesson('steps-5', 'Up to sol', 'Keep moving by step, now as far as sol.', [
+  fourTunes('steps-5', 'Up to sol', 'Keep moving by step, now as far as sol.', [
     'd4 r4 m4 f4 | s2 s2 | s4 f4 m4 r4 | d1',
     'd4 r4 m2 | m4 f4 s2 | s4 f4 m4 r4 | d1',
     'd2 r2 | m4 f4 s2 | f4 m4 f4 m4 | r2 d2',
     'd4 r4 m4 f4 | s4 f4 m2 | f4 m4 r4 m4 | r2 d2',
   ]),
-  lesson('home-notes', 'Do, mi, sol', 'Skip between the 3 home notes.', [
+  fourTunes('home-notes', 'Do, mi, sol', 'Skip between the 3 home notes.', [
     'd4 m4 s2 | s4 m4 d2',
     'd2 m2 | s2 m2 | s4 m4 s4 m4 | d1',
     'd4 m4 d4 m4 | s2 m2 | s4 s4 m4 m4 | d1',
     'd4 s4 m2 | d4 m4 s2 | m4 s4 m2 | d1',
   ]),
-  lesson('steps-and-skips', 'Steps and skips', 'Mix both, and start on mi or sol.', [
+  fourTunes('steps-and-skips', 'Steps and skips', 'Mix both, and start on mi or sol.', [
     'm4 r4 d2 | m4 s4 s2 | s4 f4 m4 r4 | d1',
     's4 m4 d2 | r4 m4 f2 | s4 m4 r4 r4 | d1',
     'm4 f4 s2 | s4 m4 d2 | d4 r4 m4 r4 | d1',
     's4 f4 m4 r4 | d4 m4 s2 | s4 f4 m4 r4 | d1',
   ]),
-  lesson(
+  fourTunes(
     'eighths',
     'Eighth notes',
     'Sing 2 even notes to a beat.',
