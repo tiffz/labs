@@ -11,29 +11,7 @@
  *   1 = e2e-only (skip vitest; still run scoped e2e)
  *   2 = default (full presubmit gates)
  */
-import { execSync } from 'node:child_process';
-
-function gitRef(base) {
-  if (base && base !== '--json') return base;
-  try {
-    execSync('git rev-parse --verify origin/main', { stdio: 'ignore' });
-    return 'origin/main';
-  } catch {
-    return 'HEAD~1';
-  }
-}
-
-function changedFiles(baseRef) {
-  try {
-    return execSync(`git diff --name-only ${baseRef}...HEAD`, { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-  } catch {
-    return execSync(`git diff --name-only ${baseRef} HEAD`, { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-  }
-}
+import { listChangedFiles, resolveBaseRef } from './lib/changedFiles.mjs';
 
 const jsonMode = process.argv.includes('--json');
 // Skip argv[0] (node binary) and argv[1] (this script). The old
@@ -41,11 +19,11 @@ const jsonMode = process.argv.includes('--json');
 // so baseRef became the executable path and every `git diff` threw, silently
 // disabling the docs-only / e2e-only fast paths (they fell back to full runs).
 const baseArg = process.argv.slice(2).find((a) => a !== '--json');
-const baseRef = gitRef(baseArg);
-const files = changedFiles(baseRef);
+const baseRef = resolveBaseRef(baseArg);
+const files = listChangedFiles(baseRef);
 
 const DOC_PATH =
-  /^(docs\/|\.cursor\/(rules|skills)\/|README\.md$|AGENTS\.md$|GEMINI\.md$|DEVELOPMENT\.md$|STYLE_GUIDE\.md$)/;
+  /^(docs\/|\.(?:agents|claude|cursor)\/(rules|skills|agents)\/|README\.md$|AGENTS\.md$|CLAUDE\.md$|GEMINI\.md$|DEVELOPMENT\.md$|STYLE_GUIDE\.md$)/;
 const isDocFile = (f) => f.endsWith('.md') || DOC_PATH.test(f);
 
 const isE2eFile = (f) => f.startsWith('e2e/') || f === 'playwright.config.ts';

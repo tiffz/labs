@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (July 2026)
+Accepted (July 2026); **amended December 2026** — under the ship-fast posture ([`AGENTS.md`](../../AGENTS.md) § Ship by default, [`major-change-review-gates.md`](../../.agents/rules/major-change-review-gates.md)), `npm run presubmit` + self-verification gate routine merges and this trio runs as an **advisory** second opinion on large, unfamiliar, or high-risk changes.
 
 ## Context
 

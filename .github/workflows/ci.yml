@@ -155,10 +155,11 @@ jobs:
           BASE_REF="${{ github.event.before }}"
         fi
         CHANGED="$(git diff --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
-        # No page loads a .md file, so a browser test cannot tell. Vitest still runs: guards read docs.
-        if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '\.md$'; then
+        # No page loads docs, agent guidance, git hooks, or Vitest unit tests, so browser e2e cannot tell.
+        # Vitest and static checks still run (and non-markdown data files like docs/*.json still run e2e).
+        if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '(\.md$|^(\.agents|\.claude|\.cursor|\.husky)/|^src/.*\.test\.tsx?$)'; then
           echo "mode=skip" >> $GITHUB_OUTPUT
-          echo "Markdown only — no e2e"
+          echo "Docs, agent guidance, hooks, or unit tests only — no e2e"
         # src/types/ holds shared type defs — treat as cross-cutting, not an app.
         elif echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|e2e/|vite\.config|playwright\.config|package|\.github/workflows/)'; then
           echo "mode=full" >> $GITHUB_OUTPUT

@@ -5,43 +5,18 @@
  */
 import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { listChangedFiles, resolveBaseRef } from './lib/changedFiles.mjs';
 import { listRepoWideGuardTests } from './repoWideGuardTests.mjs';
 
-function gitRef(base) {
-  if (base) return base;
-  try {
-    execSync('git rev-parse --verify origin/main', { stdio: 'ignore' });
-    return 'origin/main';
-  } catch {
-    return 'HEAD~1';
-  }
-}
-
-function changedFiles(baseRef) {
-  try {
-    return execSync(`git diff --name-only ${baseRef}...HEAD`, {
-      encoding: 'utf8',
-    })
-      .split('\n')
-      .filter(Boolean);
-  } catch {
-    return execSync(`git diff --name-only ${baseRef} HEAD`, {
-      encoding: 'utf8',
-    })
-      .split('\n')
-      .filter(Boolean);
-  }
-}
-
-const baseRef = gitRef(process.argv[2]);
+const baseRef = resolveBaseRef(process.argv[2]);
 const extraArgsIndex = process.argv.indexOf('--');
 const vitestExtraArgs =
   extraArgsIndex >= 0 ? process.argv.slice(extraArgsIndex + 1).join(' ') : '';
-const files = changedFiles(baseRef);
+const files = listChangedFiles(baseRef);
 
 const docOnly = (f) =>
   f.endsWith('.md') ||
-  /^(docs\/|\.cursor\/(rules|skills)\/|README\.md$|AGENTS\.md$|GEMINI\.md$|DEVELOPMENT\.md$|STYLE_GUIDE\.md$)/.test(
+  /^(docs\/|\.(?:agents|claude|cursor)\/(rules|skills|agents)\/|README\.md$|AGENTS\.md$|CLAUDE\.md$|GEMINI\.md$|DEVELOPMENT\.md$|STYLE_GUIDE\.md$)/.test(
     f
   );
 const e2eOnly = (f) => f.startsWith('e2e/') || f === 'playwright.config.ts';

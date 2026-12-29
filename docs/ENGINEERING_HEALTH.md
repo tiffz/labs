@@ -75,7 +75,9 @@ proof.
   the three-strike rule if it goes red three `main` pushes running without a real defect.
   **Record, 2026-12-27:** 80 runs since its last false alarm on 2026-12-20, 6 red, all real: a bug in
   the app (`words-link-gets-old-rhythm-back`), a mismatched ffmpeg update, and four runs of two merges
-  that crossed. So it has earned promotion. #425 merged while it was red. Branch protection is Tiff's to change.
+  that crossed. So it has earned promotion. #425 merged while it was red. `e2e-prod-build.yml` now
+  fast-passes non-browser PRs in-job (no `paths-ignore` deadlock on doc PRs) so it is safe to require
+  in branch protection.
 
 ## Newest blocking check
 
