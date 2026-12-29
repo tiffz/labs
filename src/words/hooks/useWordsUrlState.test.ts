@@ -30,6 +30,7 @@ function openWords(link: string, rhythm: string | null) {
   return renderHook(
     (props: { rhythm: string | null; lyrics?: string }) => {
       const [sections, setSections] = useState(DEFAULT_SECTIONS);
+      const [generationSettings, setGenerationSettings] = useState(APP_DEFAULT_GENERATION_SETTINGS);
       const isDefaultSong = sections === DEFAULT_SECTIONS;
       const ignore = vi.fn();
       useWordsUrlState(
@@ -43,7 +44,7 @@ function openWords(link: string, rhythm: string | null) {
           timeSignature: DEFAULT_TIME_SIGNATURE,
           metronomeEnabled: true,
           autoFollowPlayback: true,
-          generationSettings: APP_DEFAULT_GENERATION_SETTINGS,
+          generationSettings,
           drumsVolume: 100,
           chordSoundType: DEFAULT_CHORD_SOUND_TYPE,
           chordVolume: 58,
@@ -56,7 +57,7 @@ function openWords(link: string, rhythm: string | null) {
           setTimeSignature: ignore,
           setMetronomeEnabled: ignore,
           setAutoFollowPlayback: ignore,
-          setGenerationSettings: ignore,
+          setGenerationSettings,
           setDrumsVolume: ignore,
           setChordSoundType: ignore,
           setChordVolume: ignore,
