@@ -12,6 +12,8 @@ This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/ski
 | [`labs-visual-regression`](labs-visual-regression/SKILL.md)             | Visual or audio baseline verify/update                                                            |
 | [`labs-visual-judge`](labs-visual-judge/SKILL.md)                       | Judge screenshot diffs against the rubric (must-fix / accept / escalate)                          |
 | [`labs-session-retrospective`](labs-session-retrospective/SKILL.md)     | Substantial session complete; **deliver** retrospective; codify learnings                         |
+| [`agent-bankruptcy`](agent-bankruptcy/SKILL.md)                         | `/agent-bankruptcy`: clear the pile of open sessions onto one private list; `next` picks one up   |
+| [`closeout`](closeout/SKILL.md)                                         | `/closeout`: check loose ends, run the retro, close this conversation                             |
 | [`labs-grill-plan`](labs-grill-plan/SKILL.md)                           | Pressure-test a rough/half-formed plan interactively (one question at a time) before design/build |
 | [`labs-ux-journey`](labs-ux-journey/SKILL.md)                           | New/major UI; journey hierarchy; gestalt, redundancy, visual weight                               |
 | [`labs-mobile-ux`](labs-mobile-ux/SKILL.md)                             | App looks wrong on a phone or tablet; width ladder, contact sheets, smell list                    |
