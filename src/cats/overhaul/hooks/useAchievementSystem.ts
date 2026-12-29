@@ -15,15 +15,9 @@ export const useAchievementSystem = (
 
   
   // Create stable dependencies that only change when achievement-relevant values change
-  const jobLevelStableKey = useMemo(() => {
-    return JSON.stringify(jobLevels);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(jobLevels)]);
+  const jobLevelStableKey = JSON.stringify(jobLevels);
   
-  const thingQuantityStableKey = useMemo(() => {
-    return JSON.stringify(thingQuantities);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(thingQuantities)]);
+  const thingQuantityStableKey = JSON.stringify(thingQuantities);
   
   const earnedMeritsStableKey = useMemo(() => {
     return earnedMerits.length;

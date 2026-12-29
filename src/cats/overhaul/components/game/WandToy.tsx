@@ -101,7 +101,7 @@ const WandToy: React.FC<WandToyProps> = ({ onWandClick, initialPosition, mouseSt
         transformOrigin: '50% 0',
         transition: 'transform 0.1s ease-out',
         transform: 'translate(-50%, 0)',
-        cursor: 'pointer',
+        cursor: 'default',
         background: 'transparent',
         border: 'none',
         padding: 0,

@@ -6,7 +6,7 @@
  * This replaces the complex useWandSystem with better separation of concerns.
  */
 
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, useInsertionEffect } from 'react';
 import { CatGameStateManager } from '../game/GameState';
 import { CatAnimationController } from '../animation/AnimationController';
 import type { CatGameState, CatGameEvents } from '../game/GameState';
@@ -65,7 +65,8 @@ export const useCatSystem = ({
   
   // Store economy data in a ref to avoid recreating the system when it changes
   const economyDataRef = useRef(economyData);
-  economyDataRef.current = economyData;
+  // Lets anything here ask for the redraw defined below
+  const forceUpdateRef = useRef<() => void>(() => {});
   
   // React state for triggering re-renders (cat-specific only)
   const [catState, setCatState] = useState<CatGameState>(() => ({
@@ -248,9 +249,6 @@ export const useCatSystem = ({
     }
   }, [initialEnergy]);
 
-  // Create a stable reference to forceUpdate to prevent actions recreation
-  const forceUpdateRef = useRef<() => void>(() => {});
-  
   // Sync cat state changes to React state on demand
   const forceUpdate = useCallback(() => {
     if (!catGameStateRef.current || !animationControllerRef.current) return;
@@ -287,8 +285,11 @@ export const useCatSystem = ({
     });
   }, []);
   
-  // Update the ref so actions can always access the latest forceUpdate
-  forceUpdateRef.current = forceUpdate;
+  // Keep both refs up to date, before any effect can read them
+  useInsertionEffect(() => {
+    economyDataRef.current = economyData;
+    forceUpdateRef.current = forceUpdate;
+  });
 
   // Mouse tracking and wand logic for when wand mode is active
   useEffect(() => {

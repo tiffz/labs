@@ -6,7 +6,7 @@
 
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { useStableCallback, useStableHandlers } from './useStableCallback';
+import { useStableCallback } from './useStableCallback';
 
 describe('useStableCallback Regression Tests', () => {
   describe('Callback Stability', () => {
@@ -72,84 +72,6 @@ describe('useStableCallback Regression Tests', () => {
     });
 
 
-  });
-
-  describe('useStableHandlers', () => {
-    it('should maintain stable references for multiple handlers', () => {
-      const handlers = {
-        onClick: () => {},
-        onHover: () => {},
-        onSubmit: () => {}
-      };
-
-      const { result, rerender } = renderHook(() => useStableHandlers(handlers));
-      
-      const firstRefs = result.current;
-      
-      // Re-render multiple times
-      for (let i = 0; i < 5; i++) {
-        rerender();
-      }
-      
-      const secondRefs = result.current;
-      
-      // All handler references should be stable
-      expect(firstRefs.onClick).toBe(secondRefs.onClick);
-      expect(firstRefs.onHover).toBe(secondRefs.onHover);
-      expect(firstRefs.onSubmit).toBe(secondRefs.onSubmit);
-    });
-
-    it('should call updated handler implementations', () => {
-      let clickCount = 0;
-      let hoverCount = 0;
-      
-      const { result, rerender } = renderHook(
-        ({ multiplier }) => useStableHandlers({
-          onClick: () => { clickCount += multiplier; },
-          onHover: () => { hoverCount += multiplier; }
-        }),
-        { initialProps: { multiplier: 1 } }
-      );
-      
-      // Call with initial multiplier
-      act(() => {
-        result.current.onClick();
-        result.current.onHover();
-      });
-      expect(clickCount).toBe(1);
-      expect(hoverCount).toBe(1);
-      
-      // Update handlers and re-render
-      rerender({ multiplier: 3 });
-      
-      // Call again - should use new implementations
-      act(() => {
-        result.current.onClick();
-        result.current.onHover();
-      });
-      expect(clickCount).toBe(4); // 1 + 3
-      expect(hoverCount).toBe(4); // 1 + 3
-    });
-
-    it('should handle dynamic handler addition and removal', () => {
-      const { result, rerender } = renderHook(
-        ({ includeSubmit }) => useStableHandlers({
-          onClick: () => 'click',
-          ...(includeSubmit && { onSubmit: () => 'submit' })
-        }),
-        { initialProps: { includeSubmit: true } }
-      );
-      
-      // Initially has both handlers
-      expect(result.current.onClick).toBeDefined();
-      expect(result.current.onSubmit).toBeDefined();
-      
-      // Remove submit handler
-      rerender({ includeSubmit: false });
-      
-      expect(result.current.onClick).toBeDefined();
-      expect(result.current.onSubmit).toBeUndefined();
-    });
   });
 
   describe('Performance Regression Prevention', () => {

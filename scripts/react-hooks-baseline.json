@@ -63,48 +63,6 @@
     "src/cats/hooks/useStableCallback.ts": {
       "react-hooks/refs": 8
     },
-    "src/cats/overhaul/App.tsx": {
-      "react-hooks/refs": 2,
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/cats/overhaul/components/game/CatInteractionManager.tsx": {
-      "react-hooks/purity": 2,
-      "react-hooks/refs": 9
-    },
-    "src/cats/overhaul/components/game/World2D.tsx": {
-      "react-hooks/refs": 5,
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/cats/overhaul/components/ui/NotificationQueue.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/cats/overhaul/context/WorldProvider.tsx": {
-      "react-hooks/immutability": 1,
-      "react-hooks/refs": 3
-    },
-    "src/cats/overhaul/context/useWorld.ts": {
-      "react-hooks/immutability": 1
-    },
-    "src/cats/overhaul/hooks/useAchievementSystem.ts": {
-      "react-hooks/use-memo": 2
-    },
-    "src/cats/overhaul/hooks/useCatPositionNew.ts": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/cats/overhaul/hooks/useCatSystem.ts": {
-      "react-hooks/immutability": 1,
-      "react-hooks/refs": 2
-    },
-    "src/cats/overhaul/hooks/useInitialSpawn.ts": {
-      "react-hooks/refs": 1
-    },
-    "src/cats/overhaul/hooks/useMouseTracking.ts": {
-      "react-hooks/purity": 1,
-      "react-hooks/refs": 2
-    },
-    "src/cats/overhaul/hooks/useStableCallback.ts": {
-      "react-hooks/refs": 8
-    },
     "src/chords/App.tsx": {
       "react-hooks/refs": 3,
       "react-hooks/set-state-in-effect": 1
@@ -732,5 +690,5 @@
       "react-hooks/static-components": 8
     }
   },
-  "note": "Per-file \u00d7 per-rule React-compiler react-hooks ratchet across src (14 rules held off in eslint.config.js to keep lint fast). Ratchet DOWN only. Regenerate: node scripts/check-react-hooks-ratchet.mjs --update"
+  "note": "Per-file × per-rule React-compiler react-hooks ratchet across src (14 rules held off in eslint.config.js to keep lint fast). Ratchet DOWN only. Regenerate: node scripts/check-react-hooks-ratchet.mjs --update"
 }

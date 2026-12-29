@@ -107,20 +107,12 @@ const config: KnipConfig = {
     'src/shared/notation/drumSymbols.ts',
     // Deprecated/parked UI & systems (kept for future work but not referenced)
     'src/cats/components/ui/CatFact.tsx',
-    // The shelved overhaul's copy of the line above
-    'src/cats/overhaul/components/ui/CatFact.tsx',
     // Parked notification queue UI (not wired in current Cats build)
     'src/cats/components/ui/NotificationQueue.tsx',
-    // The shelved overhaul's copy of the line above
-    'src/cats/overhaul/components/ui/NotificationQueue.tsx',
     // Parked notification hook (paired with NotificationQueue)
     'src/cats/hooks/useNotificationSystem.ts',
-    // The shelved overhaul's copy of the line above
-    'src/cats/overhaul/hooks/useNotificationSystem.ts',
     // Parked notification seed data
     'src/cats/data/notificationData.ts',
-    // The shelved overhaul's copy of the line above
-    'src/cats/overhaul/data/notificationData.ts',
     // Starter templates (copied into new apps; not imported by the build)
     'src/shared/templates/**',
     // Kimberly System: Content generation library with many unused exports (intentional API)

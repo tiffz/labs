@@ -89,6 +89,7 @@ class CatCoordinateSystem {
   
   private listeners: Set<() => void> = new Set();
   private notificationPending: boolean = false;
+  private version: number = 0;
   private batchedUpdatePending: boolean = false;
   private cachedFloorDimensions: FloorDimensions | null = null;
   
@@ -102,8 +103,14 @@ class CatCoordinateSystem {
     return () => this.listeners.delete(listener);
   }
   
+  /** Goes up on every change, so React can tell whether it has drawn the latest one. */
+  getVersion(): number {
+    return this.version;
+  }
+
   // Notify all listeners of coordinate system changes (debounced to avoid render loops)
   private notifyListeners(): void {
+    this.version += 1;
     // Debounce notifications to prevent excessive updates
     if (this.notificationPending) {
       return;

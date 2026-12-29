@@ -354,7 +354,7 @@ const Cat = React.forwardRef<SVGSVGElement, CatProps>(
               new MouseEvent('click', { bubbles: true, clientX: left + width / 2, clientY: top + height / 2 })
             );
           }}
-          style={{ cursor: 'pointer' }}
+          style={{ cursor: wandMode ? 'default' : 'pointer' }}
         >
           {/* Catches quick pets low on the belly while the cat hops */}
           <ellipse cx="100" cy="165" rx="72" ry="26" fill="transparent" />
@@ -367,7 +367,7 @@ const Cat = React.forwardRef<SVGSVGElement, CatProps>(
                 e.stopPropagation();
                 onTailClick(e);
               }}
-              style={{ cursor: 'pointer' }}
+              style={{ cursor: wandMode ? 'default' : 'pointer' }}
             />
           </g>
 
@@ -420,7 +420,7 @@ const Cat = React.forwardRef<SVGSVGElement, CatProps>(
                     cy="95"
                     r="25"
                     fill="rgba(0,0,0,0)"
-                    style={{ cursor: 'pointer' }}
+                    style={{ cursor: wandMode ? 'default' : 'pointer' }}
                     onClick={(e) => onCheekClick('left', e)}
                   />
                   {/* Right Cheek */}
@@ -429,7 +429,7 @@ const Cat = React.forwardRef<SVGSVGElement, CatProps>(
                     cy="95"
                     r="25"
                     fill="rgba(0,0,0,0)"
-                    style={{ cursor: 'pointer' }}
+                    style={{ cursor: wandMode ? 'default' : 'pointer' }}
                     onClick={(e) => onCheekClick('right', e)}
                   />
                 </g>
@@ -534,7 +534,7 @@ const Cat = React.forwardRef<SVGSVGElement, CatProps>(
                   d="M 97 90 L 103 90 L 100 94 Z"
                   fill="white"
                   onClick={onNoseClick}
-                  style={{ cursor: 'pointer' }}
+                  style={{ cursor: wandMode ? 'default' : 'pointer' }}
                 />
               </g>
             </g>

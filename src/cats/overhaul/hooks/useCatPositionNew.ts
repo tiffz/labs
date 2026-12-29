@@ -21,9 +21,11 @@ export const useCatPositionNew = () => {
   // Removed internal RAF loop; keyboard handled in App
   
   // Update render data when coordinate system changes (triggered by useCoordinateSystem)
-  useEffect(() => {
+  const [drawnVersion, setDrawnVersion] = useState(coordinateVersion);
+  if (drawnVersion !== coordinateVersion) {
+    setDrawnVersion(coordinateVersion);
     setRenderData(catPositionServiceNew.getRenderData());
-  }, [coordinateVersion]); // Re-run when coordinate system version changes
+  }
 
   // Update render data when position changes
   const handleUpdate = useCallback((newRenderData: CatRenderData) => {

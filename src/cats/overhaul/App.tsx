@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, useInsertionEffect } from 'react';
 import ReactDOM from 'react-dom';
 import SkipToMain from '../../shared/components/SkipToMain';
 import { useStableCallback } from './hooks/useStableCallback';
@@ -107,7 +107,9 @@ function App() {
 
 
   // Energy is now managed by useCatSystem only
-  const [isDevMode, setIsDevMode] = useState(false);
+  // Dev mode sends screenshots to the dev-only snapshot endpoint, so it needs the
+  // full tier (localhost or signed-in owner). The read-only overlay stays visible. ADR 0026.
+  const [isDevMode] = useState(() => isLabsDebugFull());
   const [playerControlMode, setPlayerControlMode] = useState(false);
   // Removed: wandInitialPosition was unused
   
@@ -193,21 +195,14 @@ function App() {
   
 
 
-  // Use cat energy from the cat system directly
-  const energyRef = useRef(catEnergy);
-  energyRef.current = catEnergy; // No useEffect needed for simple ref updates
-  
   // Store latest catActions in ref to avoid stale closures
   const catActionsRef = useRef(catActions);
-  catActionsRef.current = catActions;
+  useInsertionEffect(() => {
+    catActionsRef.current = catActions;
+  });
 
   useEffect(() => {
-    // Dev mode sends screenshots to the dev-only snapshot endpoint, so it needs the
-    // full tier (localhost or signed-in owner). The read-only overlay stays visible. ADR 0026.
     const { overlay } = readLabsDebugFromLocation();
-    if (isLabsDebugFull()) {
-      setIsDevMode(true);
-    }
     if (overlay) {
       (window as unknown as { __CAT_OVERLAY__?: boolean }).__CAT_OVERLAY__ = true;
     }

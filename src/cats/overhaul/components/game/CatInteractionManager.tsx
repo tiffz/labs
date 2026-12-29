@@ -5,7 +5,7 @@
  * Extracted from App.tsx to improve component organization and separation of concerns.
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useInsertionEffect, useLayoutEffect } from 'react';
 import Cat from './Cat';
 import CatView from './CatView';
 import { calculateFinalLoveGain } from '../../systems/lovePerInteractionSystem';
@@ -54,8 +54,9 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   const walkingLastActiveRef = useRef<number>(0);
   const walkingLastTsRef = useRef<number | null>(null);
   const filteredSpeedRef = useRef<number>(0);
-  const walkingWarmupStartRef = useRef<number>(performance.now());
-  const lastNearZeroRef = useRef<number>(performance.now());
+  const [mountedAt] = useState(() => performance.now());
+  const walkingWarmupStartRef = useRef<number>(mountedAt);
+  const lastNearZeroRef = useRef<number>(mountedAt);
   const debugRafRef = useRef<number | null>(null);
   const rapidClickTimestampsRef = useRef<number[]>([]);
   const timeoutRefs = useRef<NodeJS.Timeout[]>([]);
@@ -69,6 +70,18 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   
   // Refs and other state
   const catRef = useRef<SVGSVGElement>(null);
+
+  // Draws nothing (CatView draws the cat). It feeds debug snapshots.
+  useLayoutEffect(() => {
+    lastMassBoxVBRef.current = recordOverlayFrame({
+      catWorldCoords,
+      shadowCenterOverride,
+      svg: catRef.current,
+      lastMassBox: lastMassBoxVBRef.current,
+      shadowContainer: shadowContainerRef.current,
+      catContainer: catContainerRef.current,
+    });
+  });
 
   // Update parent with cat position for Z spawning
   useEffect(() => {
@@ -128,11 +141,13 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   // Walking detection driven by world-tick, reading ECS transforms directly
   // to avoid dependency on React re-render frequency.
   const isWalkingUIRef = useRef(isWalkingUI);
-  isWalkingUIRef.current = isWalkingUI;
   const isJumpingRef = useRef(isJumping);
-  isJumpingRef.current = isJumping;
   const isPouncingRef = useRef(isPouncing);
-  isPouncingRef.current = isPouncing;
+  useInsertionEffect(() => {
+    isWalkingUIRef.current = isWalkingUI;
+    isJumpingRef.current = isJumping;
+    isPouncingRef.current = isPouncing;
+  });
 
   useEffect(() => {
     if (!entityId) return;
@@ -466,15 +481,6 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
         return (
         <>
       {(() => {
-        // Nothing below draws the cat (CatView does). It feeds debug snapshots.
-        lastMassBoxVBRef.current = recordOverlayFrame({
-          catWorldCoords,
-          shadowCenterOverride,
-          svg: catRef.current,
-          lastMassBox: lastMassBoxVBRef.current,
-          shadowContainer: shadowContainerRef.current,
-          catContainer: catContainerRef.current,
-        });
         return (
           <React.Fragment>
             {/* === CAT VIEW (visuals only) with ECS-derived flags === */}

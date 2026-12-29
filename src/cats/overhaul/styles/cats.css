@@ -13,14 +13,10 @@ body {
   box-sizing: border-box;
 }
 
+/* The id outranks every button's own cursor. */
 body.wand-mode-active,
-body.wand-mode-active * {
-  cursor: default !important;
-}
-
-/* Ensure wand click area doesn't interfere with notifications */
-.wand-click-area {
-  z-index: 10 !important; /* Keep wand area below notifications */
+body.wand-mode-active #root * {
+  cursor: default;
 }
 
 /* Wand toy styles */
@@ -33,7 +29,7 @@ body.wand-mode-active * {
 }
 
 .wand-toy.shaking {
-  animation: wand-shake 0.6s ease-in-out !important;
+  animation: wand-shake 0.6s ease-in-out;
 }
 
 @keyframes wand-shake {
@@ -831,12 +827,12 @@ body.wand-mode-active * {
   }
 
   .main-panel {
-    width: 100% !important;
-    max-width: 100% !important;
+    width: 100%;
+    max-width: 100%;
   }
 
   .dev-panel {
-    width: 100% !important;
+    width: 100%;
     max-height: 40vh;
     order: -1; /* Show dev panel at top on mobile */
   }
@@ -2448,11 +2444,11 @@ body.wand-mode-active * {
 
 /* Fish icons blue when affordable, gray when expensive */
 .thing-card.affordable .cost-icon.fish-icon {
-  color: #00a5e0 !important;
+  color: #00a5e0;
 }
 
 .thing-card.expensive .cost-icon.fish-icon {
-  color: #939393 !important;
+  color: #939393;
 }
 
 /* Style the inline cost display within thing cards */
@@ -3213,11 +3209,11 @@ body.wand-mode-active * {
 }
 
 .love-icon {
-  color: red !important;
+  color: red;
 }
 
 .treats-icon {
-  color: #00a5e0 !important;
+  color: #00a5e0;
 }
 
 .upgrades-available-info {
@@ -3457,7 +3453,7 @@ body.wand-mode-active * {
 }
 
 .milestone-icon-small.material-symbols-outlined {
-  font-size: 14px !important; /* Slightly larger than 12px, smaller than default 24px */
+  font-size: 14px; /* Slightly larger than 12px, smaller than default 24px */
 }
 
 .milestone-item-compact:hover .milestone-icon-compact {
@@ -4003,10 +3999,10 @@ body {
   height: auto; /* Let content determine height */
   margin: 0;
   /* Neutralize legacy container behavior that interferes with math-driven sizing */
-  display: block !important; /* disable legacy flex centering */
-  align-items: normal !important;
-  justify-content: normal !important;
-  contain: none !important; /* allow content size to influence container correctly */
+  display: block; /* disable legacy flex centering */
+  align-items: normal;
+  justify-content: normal;
+  contain: none; /* allow content size to influence container correctly */
 }
 
 .world-2d-container .cat-svg {
@@ -4025,17 +4021,17 @@ body {
 
 /* Walking bob applies to the container to ensure visibility */
 .cat-walk-bobber {
-  animation: none !important;
-  animation-play-state: paused !important;
+  animation: none;
+  animation-play-state: paused;
 }
 .cat-inner.walking .cat-walk-bobber {
-  animation: cat-walk-bob 0.7s ease-in-out infinite !important;
+  animation: cat-walk-bob 0.7s ease-in-out infinite;
   will-change: transform;
-  animation-play-state: running !important;
+  animation-play-state: running;
 }
 .cat-inner:not(.walking) .cat-walk-bobber {
-  animation: none !important;
-  animation-play-state: paused !important;
+  animation: none;
+  animation-play-state: paused;
 }
 
 @keyframes cat-walk-bob {
@@ -4054,18 +4050,18 @@ body {
 /* Keep absolute-position math as the single source of truth */
 .world-2d-container .cat-container {
   /* Ensure legacy block styles do not interfere */
-  margin: 0 !important;
+  margin: 0;
 }
 
 /* Disable transitions that introduce subpixel drift across z */
 .world-2d-container .cat-container,
 .world-2d-container .cat-container * {
-  transition: none !important;
+  transition: none;
 }
 
 /* Do not cancel walking animation, but neutralize other animations/transforms */
 .world-2d-container .cat-inner:not(.walking) .cat-walk-bobber {
-  animation: none !important;
+  animation: none;
 }
 
 /* Prevent stray transforms on the top-level SVG from altering layout */
@@ -4117,7 +4113,7 @@ body {
 
 /* Upgrades container in 2D world - fixed position outside world transform */
 .upgrades-container {
-  position: fixed !important;
+  position: fixed;
   bottom: 30px;
   left: calc(50% - 200px);
   transform: translateX(-50%);
@@ -4132,15 +4128,9 @@ body {
   min-height: 0;
 }
 
-/* Updated pounce animations for 2D physics */
-.world-2d-container #cat-container {
-  /* Add gravity effect to pounce animations */
-  transition: transform 0.1s ease-out;
-}
-
 /* Restore smooth cheek-tilt on the head while keeping container transitions disabled */
 .world-2d-container .cat-svg #head-tilt-wrapper {
-  transition: transform 140ms ease-in-out !important;
+  transition: transform 140ms ease-in-out;
   will-change: transform;
 }
 

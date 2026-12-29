@@ -1,8 +1,21 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useInsertionEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import BottomControlSvgIcon from '../../icons/BottomControlSvgIcon';
 import { cameraRange, catCoordinateSystem, initialSidePanelHeight } from '../../services/CatCoordinateSystem';
 import { ViewportProvider } from '../../context/ViewportContext';
 import { useWorld } from '../../context/useWorld';
+
+// Viewport width calculation (for centering UI elements, not limiting camera)
+const getSidePanelWidth = () => {
+  if (typeof window === 'undefined') return 450;
+  const width = window.innerWidth;
+  if (width <= 768) return 0;
+  if (width <= 1024) return 350;
+  if (width <= 1200) return 400;
+  return 450;
+};
+
+const subscribeToRoom = (listener: () => void) => catCoordinateSystem.subscribe(listener);
+const readFloorRatio = () => catCoordinateSystem.getFloorRatio();
 
 interface World2DProps {
   children: React.ReactNode;
@@ -28,33 +41,15 @@ const World2D: React.FC<World2DProps> = ({
 }) => {
   const world = useWorld();
   
-  // Viewport width calculation (for centering UI elements, not limiting camera)
-  const getSidePanelWidth = () => {
-    if (typeof window === 'undefined') return 450;
-    const width = window.innerWidth;
-    if (width <= 768) return 0;
-    if (width <= 1024) return 350;
-    if (width <= 1200) return 400;
-    return 450;
-  };
-
-  const getSidePanelHeight = initialSidePanelHeight;
   
   const [sidePanelWidth, setSidePanelWidth] = useState(getSidePanelWidth);
-  const [sidePanelHeight, setSidePanelHeight] = useState(getSidePanelHeight);
+  const [sidePanelHeight, setSidePanelHeight] = useState(initialSidePanelHeight);
   const [viewportWidth, setViewportWidth] = useState(() => {
     if (typeof window !== 'undefined') {
       const currentSidePanelWidth = getSidePanelWidth();
       return window.innerWidth - currentSidePanelWidth;
     }
     return 800;
-  });
-  const [, setViewportHeight] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const currentSidePanelHeight = getSidePanelHeight();
-      return window.innerHeight - currentSidePanelHeight;
-    }
-    return 600;
   });
 
   // Camera position is stored as a ref (NOT React state) to allow direct DOM mutation
@@ -73,15 +68,16 @@ const World2D: React.FC<World2DProps> = ({
   /** Long enough to look round the room. The middle button, or a pet, goes back to the cat. */
   const LOOK_ROUND_MS = 20_000;
 
-  // Derived value: re-render counter for button disabled state (low-frequency)
-  const [, forceButtonUpdate] = useState(0);
-  
-  const range = cameraRange(catCoordinateSystem.getWorldWidthPx(), viewportWidth);
-  const cameraRangeRef = useRef(range);
-  cameraRangeRef.current = range;
+  // Which ends the camera has reached. Only the pan buttons need this, so it changes rarely.
+  const [atLeftEnd, setAtLeftEnd] = useState(false);
+  const [atRightEnd, setAtRightEnd] = useState(false);
+
   const clampCameraX = useCallback(
-    (x: number) => Math.max(cameraRangeRef.current.min, Math.min(cameraRangeRef.current.max, x)),
-    []
+    (x: number) => {
+      const range = cameraRange(catCoordinateSystem.getWorldWidthPx(), viewportWidth);
+      return Math.max(range.min, Math.min(range.max, x));
+    },
+    [viewportWidth]
   );
 
   // Apply camera position to DOM and coordinate system in a single call.
@@ -92,18 +88,15 @@ const World2D: React.FC<World2DProps> = ({
       worldContentRef.current.style.transform = `translate3d(${(-newX).toFixed(2)}px, 0, 0)`;
     }
     catCoordinateSystem.setCameraX(newX);
-  }, []);
+    const range = cameraRange(catCoordinateSystem.getWorldWidthPx(), viewportWidth);
+    setAtLeftEnd(newX <= range.min);
+    setAtRightEnd(newX >= range.max);
+  }, [viewportWidth]);
   
   const [isResizing, setIsResizing] = useState(false);
   const resizeDebounceRef = React.useRef<number | null>(null);
   
-  const [floorRatio, setFloorRatio] = useState(() => {
-    try {
-      return catCoordinateSystem.getFloorRatio();
-    } catch {
-      return 0.4;
-    }
-  });
+  const floorRatio = useSyncExternalStore(subscribeToRoom, readFloorRatio, readFloorRatio);
 
   const centerCatOnScreen = useCallback(() => {
     isManualCenteringRef.current = true;
@@ -120,7 +113,6 @@ const World2D: React.FC<World2DProps> = ({
     
     applyCameraX(clampedCameraX);
     cameraTargetRef.current = clampedCameraX;
-    forceButtonUpdate(v => (v + 1) & 0x3fffffff);
     
     if (centerTimeoutRef.current) {
       clearTimeout(centerTimeoutRef.current);
@@ -132,66 +124,52 @@ const World2D: React.FC<World2DProps> = ({
   }, [catWorldPosition.x, catWorldPosition.y, catWorldPosition.z, viewportWidth, applyCameraX, clampCameraX]);
   
 
+  // Keep a ref to centerCatOnScreen so the mount/resize effect doesn't
+  // re-fire when catWorldPosition changes (which would block the camera lerp).
+  const centerCatOnScreenRef = useRef(centerCatOnScreen);
+  useInsertionEffect(() => {
+    centerCatOnScreenRef.current = centerCatOnScreen;
+  });
+
   // Update viewport dimensions on window resize and recenter camera. A layout effect, as are the two
   // below: the first frame must already show the room in place, or a slow phone paints it and then
   // slides it across.
   useLayoutEffect(() => {
-    const handleResize = () => {
-      setIsResizing(true);
-      const newSidePanelWidth = getSidePanelWidth();
-      const newSidePanelHeight = getSidePanelHeight();
-      const newViewportWidth = window.innerWidth - newSidePanelWidth;
-      const newViewportHeight = window.innerHeight - newSidePanelHeight;
-      setSidePanelWidth(newSidePanelWidth);
-      setSidePanelHeight(newSidePanelHeight);
-      setViewportWidth(newViewportWidth);
-      setViewportHeight(newViewportHeight);
-      
-      try {
-        catCoordinateSystem.batchUpdate(() => {
-          catCoordinateSystem.setSidePanelWidth(newSidePanelWidth);
-          catCoordinateSystem.setSidePanelHeight(newSidePanelHeight);
-          catCoordinateSystem.updateViewport();
-        });
-        setFloorRatio(catCoordinateSystem.getFloorRatio());
-      } catch {
-        // ignore in non-DOM contexts
-      }
-      
+    const measureRoom = () => {
+      catCoordinateSystem.batchUpdate(() => {
+        catCoordinateSystem.setSidePanelWidth(getSidePanelWidth());
+        catCoordinateSystem.setSidePanelHeight(initialSidePanelHeight());
+        catCoordinateSystem.updateViewport();
+      });
+    };
+
+    const centerWhenSettled = () => {
       if (resizeDebounceRef.current) {
         window.clearTimeout(resizeDebounceRef.current);
       }
-      
       resizeDebounceRef.current = window.setTimeout(() => {
-        centerCatOnScreen();
+        centerCatOnScreenRef.current();
         setIsResizing(false);
         resizeDebounceRef.current = null;
       }, 200);
     };
-    
-    if (typeof window !== 'undefined') {
-      handleResize();
-      try {
-        catCoordinateSystem.batchUpdate(() => {
-          catCoordinateSystem.setSidePanelWidth(getSidePanelWidth());
-          catCoordinateSystem.setSidePanelHeight(getSidePanelHeight());
-          catCoordinateSystem.updateViewport();
-        });
-        setFloorRatio(catCoordinateSystem.getFloorRatio());
-      } catch {
-        // ignore in non-DOM contexts
-      }
-      
-      window.addEventListener('resize', handleResize);
-      return () => window.removeEventListener('resize', handleResize);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
-  // Keep a ref to centerCatOnScreen so the mount/resize effect doesn't
-  // re-fire when catWorldPosition changes (which would block the camera lerp).
-  const centerCatOnScreenRef = useRef(centerCatOnScreen);
-  centerCatOnScreenRef.current = centerCatOnScreen;
+    const handleResize = () => {
+      setIsResizing(true);
+      setSidePanelWidth(getSidePanelWidth());
+      setSidePanelHeight(initialSidePanelHeight());
+      setViewportWidth(window.innerWidth - getSidePanelWidth());
+      measureRoom();
+      centerWhenSettled();
+    };
+
+    // State already holds the size on the first render. Only the room needs measuring.
+    measureRoom();
+    centerWhenSettled();
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Center on initial mount and when viewport dimensions actually change
   useLayoutEffect(() => {
@@ -245,11 +223,9 @@ const World2D: React.FC<World2DProps> = ({
       if (e.key === 'ArrowLeft') {
         suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
         applyCameraX(clampCameraX(cameraXRef.current - panSpeed));
-        forceButtonUpdate(v => (v + 1) & 0x3fffffff);
       } else if (e.key === 'ArrowRight') {
         suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
         applyCameraX(clampCameraX(cameraXRef.current + panSpeed));
-        forceButtonUpdate(v => (v + 1) & 0x3fffffff);
       } else if (e.key === 'ArrowUp') {
         centerCatOnScreen();
       }
@@ -291,9 +267,8 @@ const World2D: React.FC<World2DProps> = ({
             onClick={() => {
               suppressCameraFollowUntilRef.current = performance.now() + LOOK_ROUND_MS;
               applyCameraX(clampCameraX(cameraXRef.current - 100));
-              forceButtonUpdate(v => (v + 1) & 0x3fffffff);
             }}
-            disabled={cameraXRef.current <= range.min}
+            disabled={atLeftEnd}
           >
             ←
           </button>
@@ -302,9 +277,8 @@ const World2D: React.FC<World2DProps> = ({
             onClick={() => {
               suppressCameraFollowUntilRef.current = performance.now() + LOOK_ROUND_MS;
               applyCameraX(clampCameraX(cameraXRef.current + 100));
-              forceButtonUpdate(v => (v + 1) & 0x3fffffff);
             }}
-            disabled={cameraXRef.current >= range.max}
+            disabled={atRightEnd}
           >
             →
           </button>
@@ -351,7 +325,8 @@ const World2D: React.FC<World2DProps> = ({
           className="world-content" 
           style={{ 
             width: `${catCoordinateSystem.getWorldWidthPx()}px`,
-            transform: `translate3d(${-cameraXRef.current}px, 0, 0)`,
+            // Where the camera starts. applyCameraX moves it from then on, and React leaves it alone.
+            transform: 'translate3d(0px, 0, 0)',
             '--floor-ratio': floorRatio.toString(),
             '--floor-height': `${Math.round(catCoordinateSystem.getFloorDimensions().screenHeight)}px`,
           } as React.CSSProperties}

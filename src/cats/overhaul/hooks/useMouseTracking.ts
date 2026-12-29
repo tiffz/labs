@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 
 interface MousePosition {
   x: number;
@@ -44,14 +44,15 @@ export function useMouseTracking(options: UseMouseTrackingOptions = {}): MouseSt
 
   // All mouse tracking data stored in refs to avoid React state updates
   const positionRef = useRef<MousePosition>(initialPosition);
-  const lastMovementTimeRef = useRef<number>(Date.now());
+  const [startedAt] = useState(() => Date.now());
+  const lastMovementTimeRef = useRef<number>(startedAt);
   const smoothPositionRef = useRef<MousePosition>(initialPosition);
   const animationFrameRef = useRef<number | undefined>(undefined);
   const lastSmoothUpdateRef = useRef<number>(0);
   const callbacksRef = useRef<Set<(position: MousePosition) => void>>(new Set());
 
-  // Frame interval for smooth tracking - STABLE VALUE
-  const frameInterval = useRef(1000 / smoothTrackingFPS).current;
+  // Frame interval for smooth tracking
+  const frameInterval = 1000 / smoothTrackingFPS;
 
   // Check if mouse has moved recently
   const hasRecentMovement = useCallback((thresholdMs: number = 1000): boolean => {
