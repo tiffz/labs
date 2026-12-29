@@ -1,8 +1,7 @@
 ---
 description: Cross-app SPA CSS — viewport, focus, motion, touch
-globs:
-  - src/**/*.css
-  - public/styles/**/*.css
+trigger: glob
+globs: 'src/**/*.css, public/styles/**/*.css'
 ---
 
 # SPA CSS conventions

@@ -1,13 +1,13 @@
 {
-  "total": 633,
+  "total": 627,
   "byRule": {
     "react-hooks/static-components": 9,
     "react-hooks/use-memo": 2,
     "react-hooks/preserve-manual-memoization": 23,
     "react-hooks/immutability": 15,
     "react-hooks/globals": 0,
-    "react-hooks/refs": 395,
-    "react-hooks/set-state-in-effect": 182,
+    "react-hooks/refs": 394,
+    "react-hooks/set-state-in-effect": 177,
     "react-hooks/error-boundaries": 0,
     "react-hooks/purity": 7,
     "react-hooks/set-state-in-render": 0,
@@ -235,9 +235,6 @@
     "src/encore/components/SharePanel.tsx": {
       "react-hooks/set-state-in-effect": 2
     },
-    "src/encore/components/song/NewSongDraftForm.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
     "src/encore/components/song/PracticeResourceDnD.tsx": {
       "react-hooks/refs": 2
     },
@@ -246,9 +243,6 @@
     },
     "src/encore/components/SongPage.tsx": {
       "react-hooks/set-state-in-effect": 2
-    },
-    "src/encore/components/SongResourcesEditDialog.tsx": {
-      "react-hooks/set-state-in-effect": 1
     },
     "src/encore/components/SpotifyPrivacyAckDialog.tsx": {
       "react-hooks/set-state-in-effect": 1
@@ -387,7 +381,6 @@
       "react-hooks/set-state-in-effect": 1
     },
     "src/gesture/components/PackPreviewCell.tsx": {
-      "react-hooks/refs": 1,
       "react-hooks/set-state-in-effect": 1
     },
     "src/gesture/components/PracticeTab.tsx": {
@@ -414,16 +407,10 @@
     "src/lyrefly/components/ArtPageGrid.tsx": {
       "react-hooks/set-state-in-effect": 1
     },
-    "src/lyrefly/components/ArtVersionPanel.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
     "src/lyrefly/components/ComicProfileView.tsx": {
       "react-hooks/set-state-in-effect": 1
     },
     "src/lyrefly/components/ConceptArtDetailDialog.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/ConceptReferenceRow.tsx": {
       "react-hooks/set-state-in-effect": 1
     },
     "src/lyrefly/components/LyreflyComicBookPreview.tsx": {
@@ -451,8 +438,7 @@
       "react-hooks/set-state-in-effect": 1
     },
     "src/lyrefly/components/PublishDateChip.tsx": {
-      "react-hooks/refs": 1,
-      "react-hooks/set-state-in-effect": 1
+      "react-hooks/refs": 1
     },
     "src/lyrefly/components/PublishPlatformIcon.tsx": {
       "react-hooks/static-components": 1

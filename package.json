@@ -25,6 +25,7 @@
     "check:icon-font": "node scripts/icon-font.mjs",
     "generate:icon-font": "node scripts/icon-font.mjs --write",
     "check:workflows": "sh scripts/check-workflows.sh",
+    "check:opsec": "node scripts/check-opsec.mjs --repo",
     "check:prod-build-mode": "node scripts/check-prod-build-mode.mjs",
     "check:ci-gating": "node scripts/check-ci-gating.mjs",
     "check:jscpd-ratchet": "node scripts/check-jscpd-ratchet.mjs",

@@ -8,8 +8,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEncore } from '../../context/EncoreContext';
-import { ensureSpotifyAccessToken } from '../../spotify/pkce';
-import { searchTracks, type SpotifySearchTrack } from '../../spotify/spotifyApi';
+import { useDebouncedSpotifyTrackSearch } from '../../hooks/useDebouncedSpotifyTrackSearch';
+import type { SpotifySearchTrack } from '../../spotify/spotifyApi';
 import { renderSpotifyTrackAutocompleteOption } from '../../ui/renderSpotifyTrackAutocompleteOption';
 import { SpotifyBrandIcon } from '../EncoreBrandIcon';
 import { EncoreSpotifyConnectionChip } from '../../ui/EncoreSpotifyConnectionChip';
@@ -53,10 +53,12 @@ export function NewSongDraftForm({
   const clientId = (import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined)?.trim() ?? '';
   const spotifyAvailable = Boolean(clientId && spotifyLinked) && !hideSpotifyControls;
 
-  const [spotifyOptions, setSpotifyOptions] = useState<SpotifySearchTrack[]>([]);
   const [searchInput, setSearchInput] = useState('');
-  const [loading, setLoading] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { results: spotifyOptions, loading } = useDebouncedSpotifyTrackSearch({
+    query: searchInput,
+    clientId,
+    enabled: spotifyAvailable,
+  });
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -67,32 +69,6 @@ export function NewSongDraftForm({
       target?.focus();
     });
   }, [autoFocusOnMount, spotifyAvailable]);
-
-  useEffect(() => {
-    if (!spotifyAvailable) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    const term = searchInput.trim();
-    if (term.length < 2) {
-      setSpotifyOptions([]);
-      return;
-    }
-    debounceRef.current = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const token = await ensureSpotifyAccessToken(clientId);
-        if (!token) return;
-        const results = await searchTracks(token, term, 8);
-        setSpotifyOptions(results);
-      } catch {
-        /* search is best-effort; user can fall back to manual input */
-      } finally {
-        setLoading(false);
-      }
-    }, 220);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [searchInput, spotifyAvailable, clientId]);
 
   const trackLabel = useCallback((t: SpotifySearchTrack) => {
     const artists = t.artists?.map((a) => a.name).join(', ') ?? '';

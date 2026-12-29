@@ -60,18 +60,25 @@ const PrintSheetCanvas: React.FC<PrintSheetCanvasProps> = memo(({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // Older images can finish loading last. Without this they would draw over, and be cached as, the new sheet.
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+    };
+
     // Check cache first
     const cached = canvasCache.get(cacheKey);
     if (cached) {
       const img = new Image();
       img.onload = () => {
+        if (cancelled) return;
         canvas.width = renderWidth;
         canvas.height = renderHeight;
         ctx.drawImage(img, 0, 0, renderWidth, renderHeight);
         setIsRendering(false);
       };
       img.src = cached;
-      return;
+      return cancel;
     }
 
     setIsRendering(true);
@@ -106,6 +113,7 @@ const PrintSheetCanvas: React.FC<PrintSheetCanvasProps> = memo(({
     });
 
     Promise.all(imageLoadPromises).then(loadedImagesData => {
+      if (cancelled) return;
       loadedImagesData.forEach(({ img, slotConfig }) => {
         const col = (slotConfig.gridOrder - 1) % 4;
         const row = Math.floor((slotConfig.gridOrder - 1) / 4);
@@ -167,9 +175,11 @@ const PrintSheetCanvas: React.FC<PrintSheetCanvasProps> = memo(({
       
       setIsRendering(false);
     }).catch(error => {
+      if (cancelled) return;
       console.error("Error loading images for canvas:", error);
       setIsRendering(false);
     });
+    return cancel;
   }, [images, imageFitModes, paperConfig, pageSlotsConfig, cacheKey, renderWidth, renderHeight]);
 
   return (

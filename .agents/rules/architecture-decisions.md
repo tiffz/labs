@@ -1,13 +1,7 @@
 ---
 description: Record material cross-cutting architecture decisions under docs/adr when changing routing, hosting, or contracts
-globs:
-  - docs/adr/**/*
-  - vite.config.ts
-  - playwright.config.ts
-  - scripts/check-import-boundaries.mjs
-  - src/**/routes/**/*
-  - src/shared/importBoundaries.test.ts
-  - workers/**/*
+trigger: glob
+globs: 'docs/adr/**/*, vite.config.ts, playwright.config.ts, scripts/check-import-boundaries.mjs, src/**/routes/**/*, src/shared/importBoundaries.test.ts, workers/**/*'
 ---
 
 # Architecture Decision Records

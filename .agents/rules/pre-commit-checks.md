@@ -1,6 +1,6 @@
 ---
 description: Require running pre-commit checks before considering a task complete
-alwaysApply: true
+trigger: always_on
 ---
 
 # Pre-commit verification

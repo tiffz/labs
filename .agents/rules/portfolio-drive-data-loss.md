@@ -1,11 +1,7 @@
 ---
 description: P0 data-loss guards when editing Drive sync, merge, delete, or backup hooks
-globs:
-  - src/**/drive/**
-  - src/**/hooks/use*DriveBackup.ts
-  - src/shared/drive/**
-  - src/encore/drive/**
-  - src/encore/context/EncoreSyncContext.tsx
+trigger: glob
+globs: 'src/**/drive/**, src/**/hooks/use*DriveBackup.ts, src/shared/drive/**, src/encore/drive/**, src/encore/context/EncoreSyncContext.tsx'
 ---
 
 # Drive sync — data-loss guards (P0)

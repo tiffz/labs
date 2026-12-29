@@ -93,6 +93,15 @@ const pickMeter = (value: string) => {
   fireEvent.change(meter(), { target: { value } });
   address();
 };
+const styleButton = (name: 'Natural' | 'Groove') => {
+  if (!screen.queryByRole('dialog', { name: 'Generation settings' })) {
+    fireEvent.click(screen.getByRole('button', { name: 'Generation settings' }));
+  }
+  return screen.getByRole('button', { name });
+};
+const styleShown = () =>
+  styleButton('Natural').getAttribute('aria-pressed') === 'true' ? 'Natural' : 'Groove';
+
 async function travel(direction: 'back' | 'forward') {
   const arrived = new Promise((resolve) =>
     window.addEventListener('popstate', resolve, { once: true })
@@ -258,10 +267,69 @@ describe('the address of the default song', () => {
     expect(address()).toBe('?bpm=130');
   });
 
-  it('drops the rhythm that earlier versions put there', () => {
+  it('drops the rhythm that earlier versions put there, and still opens with it', () => {
     open(`?pat64=${encodeBase64UrlUtf8(DEFAULT_RHYTHM)}`);
     expect(lyrics()).toEqual(DEFAULT_LYRICS);
-    expect(address()).toBe('');
+    expect(address()).toBe('?style=groove');
+    expect(styleShown()).toBe('Groove');
+  });
+});
+
+/** Links hold lyrics, not rhythms, so a link that changes style changes someone's song. */
+describe('the rhythm style of a link', () => {
+  const lyricsOnly = `l=${encodeBase64UrlUtf8(EDITED)}`;
+
+  it.each([
+    ['a song', `?song=${SONG_44}`],
+    ['lyrics', `?${lyricsOnly}`],
+    ['settings', `?gs=${encodeBase64UrlUtf8(JSON.stringify({ v: 2, m: 37, sa: 1, wa: 2 }))}`],
+    ['a rhythm', '?pat=D---T---K---T---'],
+    ['only a tempo', '?bpm=130'],
+    ['only a meter', '?time=6/8'],
+  ])('is Groove when the link holds %s from before styles', (_format, link) => {
+    open(link);
+    expect(styleShown()).toBe('Groove');
+    expect(param('style')).toBeNull();
+  });
+
+  it('is Natural for a new song, and stays so once the song is edited and opened again', () => {
+    open('');
+    expect(styleShown()).toBe('Natural');
+    typeLyrics(DEFAULT_LYRICS[1]);
+    expect(param('style')).toBe('natural');
+    const link = address();
+    const rhythm = decoded('pat64');
+    cleanup();
+    open(link);
+    expect(styleShown()).toBe('Natural');
+    expect(decoded('pat64')).toBe(rhythm);
+    expect(address()).toBe(link);
+  });
+
+  it('is Natural for a visitor whose address holds only other sites’ params', () => {
+    open('?utm_source=mail');
+    expect(styleShown()).toBe('Natural');
+  });
+
+  it('is kept when Groove is chosen for a new song, and Back undoes it', async () => {
+    open('');
+    address();
+    fireEvent.click(styleButton('Groove'));
+    expect(address()).toBe('?style=groove');
+    await travel('back');
+    expect(styleShown()).toBe('Natural');
+  });
+
+  it('can change to Natural on an old song, and the song’s own groove rules come back with Groove', () => {
+    const link = `?song=${SONG_44}&gs=${encodeBase64UrlUtf8(JSON.stringify({ v: 2, m: 37, sa: 1, wa: 2 }))}`;
+    open(link);
+    fireEvent.click(styleButton('Natural'));
+    const settings = param('gs');
+    const natural = decoded('pat64');
+    fireEvent.click(styleButton('Groove'));
+    expect(param('gs')).toBe(settings);
+    expect(param('style')).toBeNull();
+    expect(decoded('pat64')).not.toBe(natural);
   });
 });
 

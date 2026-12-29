@@ -1,11 +1,7 @@
 ---
 description: Labs shared breakpoint scale and responsive layout defaults — use when editing CSS/layout or adding app shells.
-globs:
-  - src/**/*.css
-  - src/**/*.tsx
-  - src/shared/templates/**
-  - e2e/smoke/layout-heuristics*.spec.ts
-alwaysApply: false
+trigger: glob
+globs: 'src/**/*.css, src/**/*.tsx, src/shared/templates/**, e2e/smoke/layout-heuristics*.spec.ts'
 ---
 
 # Responsive design (Labs)

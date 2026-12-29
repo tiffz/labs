@@ -6,6 +6,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState, type KeyboardEvent, type ReactElement } from 'react';
 
+import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
 import { loadVisualDevBlobUrl } from '../db/lyreflyProjectMutations';
 import type { VisualDevAsset } from '../types';
 import { conceptShelfOpenUrl } from '../utils/conceptShelfUtils';
@@ -32,17 +33,17 @@ export function ConceptArtDetailDialog({
   onNavigateNext,
 }: ConceptArtDetailDialogProps): ReactElement {
   const [url, setUrl] = useState<string | null>(null);
-  const [notesDraft, setNotesDraft] = useState('');
+  const [notesDraft, setNotesDraft] = useSyncedDraft(asset?.markdown ?? '', open && asset ? asset.id : null);
+  const shownAssetId = open ? asset?.id : undefined;
 
   useEffect(() => {
-    if (!asset || !open) {
+    if (!shownAssetId) {
       setUrl(null);
       return undefined;
     }
-    setNotesDraft(asset.markdown ?? '');
     let cancelled = false;
     let objectUrl: string | null = null;
-    void loadVisualDevBlobUrl(asset.id).then((loaded) => {
+    void loadVisualDevBlobUrl(shownAssetId).then((loaded) => {
       if (cancelled) return;
       objectUrl = loaded;
       setUrl(loaded);
@@ -51,7 +52,7 @@ export function ConceptArtDetailDialog({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [asset, open]);
+  }, [shownAssetId]);
 
   const commitNotes = (): void => {
     if (!asset) return;

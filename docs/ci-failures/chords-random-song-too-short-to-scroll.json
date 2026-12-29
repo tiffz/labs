@@ -1,0 +1,49 @@
+{
+  "title": "The Chords scrolling test sometimes opened a random song too short to scroll",
+  "kind": "test",
+  "class": "flaky-test-merged",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [52606514457],
+  "rate": {
+    "red": 1,
+    "of": 45
+  },
+  "match": [
+    {
+      "test": "layout-heuristics-chords.spec.ts",
+      "error": "Received:    53"
+    }
+  ],
+  "whys": {
+    "Why was the bar 53 px down?": [
+      {
+        "because": "The page had not scrolled. ii–V–I in 12/8 and Ab fits a 390x844 screen exactly, so the credits were in view and the bar stayed under the 53 px header. The same song gives 0 px of scroll and a bar at 53 px locally in 3 of the 4 styles that rendered.",
+        "level": "event",
+        "basis": "measured",
+        "source": "trace of run 52606514457; local runs, 2026-12-29"
+      },
+      {
+        "because": "Chords opens on a random song, meter and chord style, and the test took whichever it got while assuming a page taller than the screen.",
+        "level": "code",
+        "basis": "read",
+        "source": "src/chords/utils/randomization.ts"
+      },
+      {
+        "because": "The test merged because it passed. Ten repeats before merge miss a failure that needs one song of eight and certain styles.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "ruledOut": [
+    "PR 483, the branch it failed on: the only file it changes that Chords loads gained one comment."
+  ],
+  "siblings": "The other tests in this file set the key and meter they need, or mean to try any song. Words and Drums can also randomize; their specs were not checked.",
+  "wrongIf": "It fails again with the eight-chord song, which scrolls at least 701 px at all three sizes.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "The test opens an eight-chord song by link. FLAKY_TESTS.md lists random starts as a cause.",
+    "guard": "e2e/smoke/layout-heuristics-chords.spec.ts"
+  }
+}

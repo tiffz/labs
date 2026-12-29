@@ -1,8 +1,7 @@
 ---
 description: SPA shell requirements for every app's index.html entry point
-globs:
-  - src/*/index.html
-  - src/**/index.html
+trigger: glob
+globs: 'src/*/index.html, src/**/index.html'
 ---
 
 # App entry HTML (`src/*/index.html`)

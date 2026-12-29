@@ -1,9 +1,7 @@
 ---
 description: Shared tempo analysis — Stanza Analyze path and regression harness
-globs:
-  - src/shared/beat/**
-  - src/stanza/components/StanzaSectionMetronomeRail.tsx
-  - src/stanza/components/StanzaSuggestSectionsDialog.tsx
+trigger: glob
+globs: 'src/shared/beat/**, src/stanza/components/StanzaSectionMetronomeRail.tsx, src/stanza/components/StanzaSuggestSectionsDialog.tsx'
 ---
 
 # Shared tempo analysis scope

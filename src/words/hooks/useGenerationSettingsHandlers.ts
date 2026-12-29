@@ -4,7 +4,7 @@ import type {
   NoteValueBias,
   WordRhythmGenerationSettings,
 } from '../utils/prosodyEngine';
-import { APP_DEFAULT_GENERATION_SETTINGS } from '../utils/wordsAppDefaults';
+import { APP_DEFAULT_GENERATION_SETTINGS, GROOVE_GENERATION_SETTINGS } from '../utils/wordsAppDefaults';
 
 export function useGenerationSettingsHandlers(
   setGenerationSettings: React.Dispatch<
@@ -72,7 +72,9 @@ export function useGenerationSettingsHandlers(
   }, [setGenerationSettings]);
 
   const handleResetGenerationSettings = useCallback(() => {
-    setGenerationSettings(APP_DEFAULT_GENERATION_SETTINGS);
+    setGenerationSettings((previous) =>
+      previous.style === 'groove' ? GROOVE_GENERATION_SETTINGS : APP_DEFAULT_GENERATION_SETTINGS
+    );
   }, [setGenerationSettings]);
 
   return {

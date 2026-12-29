@@ -31,11 +31,13 @@ fi
 
 # .cursor/rules, .cursor/skills, .claude/rules, and .claude/skills are all
 # generated from .agents/rules and .agents/skills (the tool-agnostic source
-# of truth) — keep them in sync so no tool silently drifts from another.
+# of truth); .agents/agents and .agents/mcp_config.json come from .claude/agents
+# and .mcp.json. Keep them in sync so no tool silently drifts from another.
 npm run generate:agent-guidance
-if ! git diff --quiet -- .cursor/rules .cursor/skills .claude/rules .claude/skills; then
-  git add .cursor/rules .cursor/skills .claude/rules .claude/skills
-  echo "Staged updated agent guidance (.cursor/, .claude/ regenerated from .agents/)."
+GENERATED_GUIDANCE=".cursor/rules .cursor/skills .claude/rules .claude/skills .agents/agents .agents/mcp_config.json"
+if [ -n "$(git status --porcelain -- $GENERATED_GUIDANCE)" ]; then
+  git add $GENERATED_GUIDANCE
+  echo "Staged updated agent guidance (generated copies for Claude, Cursor and Antigravity)."
 fi
 
 STAGED_FILES="$(git diff --cached --name-only)"
@@ -45,6 +47,9 @@ if [ -z "$STAGED_FILES" ]; then
 fi
 
 # ── Fast checks first (fail within seconds) ──────────────────────────
+
+# Redacted opsec guard (staged diff, filenames, and git email allowlist when configured).
+node scripts/check-opsec.mjs --staged
 
 # Always run canonical import-boundary guard so local presubmit
 # matches CI behavior and catches boundary regressions early.

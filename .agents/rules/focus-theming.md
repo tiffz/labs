@@ -1,13 +1,7 @@
 ---
 description: Focus ring theming — tokens, inset vs outset, sticky bar bleed, portal-safe accent
-globs:
-  - '**/*.css'
-  - '**/labsChrome.css'
-  - '**/appSharedThemes.css'
-  - '**/metronome-*.css'
-  - '**/*metronome*'
-  - 'src/shared/components/**'
-  - 'src/**/main.tsx'
+trigger: glob
+globs: '**/*.css, **/labsChrome.css, **/appSharedThemes.css, **/metronome-*.css, **/*metronome*, src/shared/components/**, src/**/main.tsx'
 ---
 
 # Focus theming

@@ -1,11 +1,7 @@
 ---
 description: Gesture preview vs session media — resolution order and blob ownership
-globs:
-  - src/gesture/media/**
-  - src/gesture/hooks/usePackPreviewUrls.ts
-  - src/gesture/hooks/useGestureMediaWarmup.ts
-  - src/gesture/hooks/useGestureSession*.ts
-  - src/gesture/components/PackPreview*.tsx
+trigger: glob
+globs: 'src/gesture/media/**, src/gesture/hooks/usePackPreviewUrls.ts, src/gesture/hooks/useGestureMediaWarmup.ts, src/gesture/hooks/useGestureSession*.ts, src/gesture/components/PackPreview*.tsx'
 ---
 
 # Gesture media tiers

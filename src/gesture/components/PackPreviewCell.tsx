@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 type PackPreviewCellProps = {
   url?: string;
@@ -23,8 +23,7 @@ function PackPreviewCell({
   onImageError,
 }: PackPreviewCellProps): React.ReactElement {
   const imgRef = useRef<HTMLImageElement>(null);
-  const onImageErrorRef = useRef(onImageError);
-  onImageErrorRef.current = onImageError;
+  const reportImageError = useEffectEvent(() => onImageError?.());
   const [visible, setVisible] = useState(() => Boolean(url));
   const [failed, setFailed] = useState(false);
   const loadedUrlRef = useRef<string | undefined>(url);
@@ -60,7 +59,7 @@ function PackPreviewCell({
 
     const onLoad = () => setVisible(true);
     const onError = () => {
-      if (url?.startsWith('https:')) onImageErrorRef.current?.();
+      if (url?.startsWith('https:')) reportImageError();
       setFailed(true);
     };
     img.addEventListener('load', onLoad);

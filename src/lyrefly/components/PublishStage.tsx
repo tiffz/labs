@@ -12,7 +12,6 @@ export type PublishStageProps = {
   revisions: PageRevision[];
   artVersions: ComicArtVersion[];
   archive: ComicArchiveBinder | null;
-  archiveHydrated: boolean;
 };
 
 export function PublishStage({
@@ -21,7 +20,6 @@ export function PublishStage({
   revisions,
   artVersions,
   archive,
-  archiveHydrated,
 }: PublishStageProps): ReactElement {
   const [localArchive, setLocalArchive] = useState<ComicArchiveBinder | null>(archive);
 
@@ -47,7 +45,6 @@ export function PublishStage({
       <LyreflyPublishLogGrid
         project={project}
         archive={localArchive}
-        archiveHydrated={archiveHydrated}
         onArchiveChange={setLocalArchive}
       />
       <LyreflyExportPanel

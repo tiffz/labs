@@ -4,8 +4,9 @@ import Chip from '@mui/material/Chip';
 import Menu from '@mui/material/Menu';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 
+import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
 import { formatPublishDateDisplay, isoToDateInputValue, parsePublishDateText } from '../utils/publishDateUtils';
 
 export type PublishDateChipProps = {
@@ -24,12 +25,8 @@ export function PublishDateChip({
 }: PublishDateChipProps): ReactElement {
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(() => isoToDateInputValue(isoValue));
+  const [draft, setDraft] = useSyncedDraft(isoToDateInputValue(isoValue), open ? 'open' : 'closed');
   const display = isoValue ? formatPublishDateDisplay(isoValue) : 'Add date';
-
-  useEffect(() => {
-    setDraft(isoToDateInputValue(isoValue));
-  }, [isoValue]);
 
   const close = (): void => setOpen(false);
 

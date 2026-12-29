@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -54,7 +54,12 @@ export default function StanzaSuggestSectionsDialog({
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Array<{ time: number; label: string }> | null>(null);
 
+  /** Bumped when a newer run starts or the dialog closes, so a slow older run cannot show its result. */
+  const runRef = useRef(0);
+
   const runDetection = useCallback(async () => {
+    runRef.current += 1;
+    const run = runRef.current;
     setBusy(true);
     setError(null);
     setPreview(null);
@@ -65,12 +70,14 @@ export default function StanzaSuggestSectionsDialog({
         mediaUrl,
         isVideo: isLocalVideo,
       });
+      if (runRef.current !== run) return;
       const result = await detectSections(buffer, [], {
         bpm: bpm && bpm > 0 ? bpm : 120,
         // The bar grid starts at Beat 1. From 0 s it put every boundary mid-bar whenever the song
         // has a pickup or silence (two beats early on the reporting song).
         musicStartTime: beatOneSec != null && Number.isFinite(beatOneSec) && beatOneSec >= 0 ? beatOneSec : 0,
       });
+      if (runRef.current !== run) return;
       const suggested = sectionsToSuggestedMarkers(result.sections);
       if (suggested.length === 0) {
         setError('No section boundaries detected. Add markers manually or analyze tempo first.');
@@ -78,9 +85,10 @@ export default function StanzaSuggestSectionsDialog({
       }
       setPreview(suggested);
     } catch (e) {
+      if (runRef.current !== run) return;
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      if (runRef.current === run) setBusy(false);
     }
   }, [beatOneSec, bpm, isLocalVideo, localAudioBlob, localSongTitle, mediaUrl]);
 
@@ -92,6 +100,9 @@ export default function StanzaSuggestSectionsDialog({
       return;
     }
     void runDetection();
+    return () => {
+      runRef.current += 1;
+    };
   }, [open, runDetection]);
 
   const apply = () => {

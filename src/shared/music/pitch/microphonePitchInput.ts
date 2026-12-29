@@ -115,8 +115,13 @@ export class MicrophonePitchInput {
     }
   }
 
+  /** Changes on every start and stop, so a start that is still waiting can tell it was stopped. */
+  private startId = 0;
+
   async start(preferredDeviceId?: string): Promise<void> {
     if (this.running) return;
+    this.startId += 1;
+    const startId = this.startId;
 
     const baseConstraints: MediaTrackConstraints = {
       echoCancellation: false,
@@ -131,27 +136,35 @@ export class MicrophonePitchInput {
       audio: { ...baseConstraints, deviceId: { ideal: deviceId } },
     });
 
+    let stream: MediaStream;
     if (preferredDeviceId && preferredDeviceId !== 'default') {
       try {
-        this.stream = await requestByExactId(preferredDeviceId);
+        stream = await requestByExactId(preferredDeviceId);
       } catch {
         try {
-          this.stream = await requestByIdealId(preferredDeviceId);
+          stream = await requestByIdealId(preferredDeviceId);
         } catch {
-          this.stream = await fallbackStream();
+          stream = await fallbackStream();
         }
       }
     } else {
       try {
-        this.stream = await requestByIdealId('default');
+        stream = await requestByIdealId('default');
       } catch {
-        this.stream = await fallbackStream();
+        stream = await fallbackStream();
       }
     }
 
+    // Stopped while the browser was still opening the mic: without this it stays on with no owner.
+    if (this.startId !== startId) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    this.stream = stream;
     this.audioContext = new AudioContext();
     if (this.audioContext.state === 'suspended') {
       await this.audioContext.resume();
+      if (this.startId !== startId) return;
     }
     const source = this.audioContext.createMediaStreamSource(this.stream);
     this.analyser = this.audioContext.createAnalyser();
@@ -164,6 +177,7 @@ export class MicrophonePitchInput {
   }
 
   stop(): void {
+    this.startId += 1;
     this.running = false;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);

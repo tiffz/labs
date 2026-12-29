@@ -1,13 +1,7 @@
 ---
 description: Encore keep-alive list tabs — gate heavy memos, MRT columns, and document listeners when inactive.
-globs:
-  - src/encore/components/EncoreMainShell.tsx
-  - src/encore/components/LibraryScreen.tsx
-  - src/encore/components/PerformancesScreen.tsx
-  - src/encore/components/PracticeScreen.tsx
-  - src/encore/originals/components/OriginalsLibraryScreen.tsx
-  - src/encore/context/**
-alwaysApply: false
+trigger: glob
+globs: 'src/encore/components/EncoreMainShell.tsx, src/encore/components/LibraryScreen.tsx, src/encore/components/PerformancesScreen.tsx, src/encore/components/PracticeScreen.tsx, src/encore/originals/components/OriginalsLibraryScreen.tsx, src/encore/context/**'
 ---
 
 # Encore list tab performance
