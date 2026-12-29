@@ -52,7 +52,6 @@ const MULTI_APP_INPUTS = {
   melodia: resolve(__dirname, 'src/melodia/index.html'),
   count: resolve(__dirname, 'src/count/index.html'),
   ui: resolve(__dirname, 'src/ui/index.html'),
-  agility: resolve(__dirname, 'src/agility/index.html'),
   encore: resolve(__dirname, 'src/encore/index.html'),
   stanza: resolve(__dirname, 'src/stanza/index.html'),
   sight: resolve(__dirname, 'src/sight/index.html'),

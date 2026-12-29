@@ -17,7 +17,6 @@ const APP_DIRS = new Set([
   'ui',
   'words',
   'zines',
-  'agility',
   'encore',
   'sight',
   'gesture',

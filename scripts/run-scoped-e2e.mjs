@@ -103,7 +103,6 @@ const APP_SMOKE_SPECS = {
   maqam: [
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/maqam/' },
   ],
-  agility: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/agility/' }],
   cats: [
     'src/cats/e2e/cats-init.spec.ts',
     'src/cats/e2e/cats-interactions.spec.ts',
@@ -126,6 +125,7 @@ const APP_SMOKE_SPECS = {
   ],
   melodia: [
     'e2e/smoke/layout-heuristics-melodia.spec.ts',
+    'e2e/smoke/melodia-lesson.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/melodia/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/melodia/' },
   ],

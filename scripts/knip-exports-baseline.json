@@ -64,7 +64,6 @@
     "src/shared/audio/platform/players/index.ts": 2,
     "src/shared/audio/platform/scheduling/index.ts": 8,
     "src/shared/audio/platform/scheduling/LookAheadAudioScheduler.ts": 1,
-    "src/shared/audio/rhythmGuard.ts": 1,
     "src/shared/beat/findTheBeatAnalyzer.ts": 4,
     "src/shared/beat/wholeSongBeatAnalysis.ts": 1,
     "src/shared/components/music/KeyInput.tsx": 3,

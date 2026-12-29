@@ -1,4 +1,4 @@
-import type { Key, PianoScore } from '../scoreTypes';
+import type { PianoScore } from '../scoreTypes';
 
 export type PedagogicalSeverity = 'info' | 'warn' | 'error';
 
@@ -41,19 +41,3 @@ export interface NormalizedMelodiaExercise {
   manualReview?: boolean;
 }
 
-/**
- * One row in the shipped Melodia curriculum (learner app).
- */
-export interface MelodiaCurriculumExercise {
-  id: string;
-  book: number;
-  number: number;
-  title?: string;
-  melodiaLevel: number;
-  key: Key;
-  timeSignature: { numerator: number; denominator: number };
-  tempoSuggestion: number;
-  score: PianoScore;
-  /** Optional fingerprint of OMR source for traceability */
-  sourceOmHash?: string;
-}

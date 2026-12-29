@@ -77,7 +77,7 @@ Midi loop capture playback and the Chords/Encore chart transport both run on
 
 ## Exceptions (documented, not templates)
 
-- **Agility** — `singInTimeClock` oscillators; out of scope
+- **Melodia**: a tune is a few bars and fully known, so `lessonAudio.ts` places every click on the audio clock before it starts. There is no look-ahead loop to keep alive.
 
 ## Lifecycle
 

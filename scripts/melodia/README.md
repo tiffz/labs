@@ -21,13 +21,13 @@ npm run melodia:ingest -- ./my-melodia-xml ./dist/melodia-corpus --level=1 --fai
 
 Outputs:
 
-- One `<id>.json` per input file (**`NormalizedMelodiaExercise`** from `normalizePianoScore` — includes `score`, `hrmf`, `validation_report`; not identical to learner `curriculum/data` JSON).
+- One `<id>.json` per input file (**`NormalizedMelodiaExercise`** from `normalizePianoScore` — includes `score`, `hrmf`, `validation_report`; the app does not read it).
 - `corpus.jsonl` — all exercises concatenated.
 - `REPORT.md` — human summary and flag counts.
 
 ## Textbook import — full status & checklist
 
-For how this fits **shipping exercises in the app** (manual mapping to `MelodiaCurriculumExercise`, `path.json`, licensing, OMR caveats, and a full-port checklist), see **[`IMPORT_PIPELINE.md`](./IMPORT_PIPELINE.md)**.
+For how this fits **shipping exercises in the app** (it does not feed the app today), licensing, OMR caveats, and a full-port checklist, see **[`IMPORT_PIPELINE.md`](./IMPORT_PIPELINE.md)**.
 
 ## Licensing
 
