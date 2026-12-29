@@ -455,6 +455,7 @@ export function EncoreAuthProvider({ children }: { children: ReactNode }): React
           deferReady = true;
           void tryRefreshGoogleAccessTokenViaBff().then((token) => {
             if (token) {
+              // eslint-disable-next-line labs-effects/guard-async-effect -- a fresh token is right whichever run fetched it
               setGoogleAccessToken(token);
               setGoogleSessionExpired(false);
               writeGoogleGateBypassed(false);
@@ -499,6 +500,7 @@ export function EncoreAuthProvider({ children }: { children: ReactNode }): React
         if (isLabsGoogleSessionBffEnabled()) {
           const token = await tryRefreshGoogleAccessTokenViaBff();
           if (token) {
+            // eslint-disable-next-line labs-effects/guard-async-effect -- a fresh token is right whichever run fetched it
             setGoogleAccessToken(token);
             setGoogleSessionExpired(false);
             writeGoogleGateBypassed(false);

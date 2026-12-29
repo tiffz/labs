@@ -48,6 +48,9 @@ fi
 
 # ── Fast checks first (fail within seconds) ──────────────────────────
 
+# Redacted opsec guard (staged diff, filenames, and git email allowlist when configured).
+node scripts/check-opsec.mjs --staged
+
 # Always run canonical import-boundary guard so local presubmit
 # matches CI behavior and catches boundary regressions early.
 npm run check:import-boundaries

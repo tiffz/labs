@@ -9,9 +9,10 @@ import {
 } from '../helpers/phoneBar';
 import { runPolishHeuristicInBrowser } from '../helpers/polishHeuristic';
 
-async function openChords(page: Page, width = 390, height = 844) {
+/** Chords opens on a random song. Pass `query` when the check depends on how long the song is. */
+async function openChords(page: Page, width = 390, height = 844, query = '') {
   await page.setViewportSize({ width, height });
-  await page.goto('/chords/');
+  await page.goto(`/chords/${query}`);
   await expect(
     page.locator('.chord-score-container .vf-stavenote').first()
   ).toBeVisible({ timeout: 30_000 });
@@ -25,7 +26,8 @@ test.describe('Chords layout heuristics', () => {
     test(`${width}x${height}: the bar is ${budget.rows} row(s), and stays while the page scrolls to its end`, async ({
       page,
     }) => {
-      await openChords(page, width, height);
+      // Eight chords. The three-chord song fits a 390x844 screen, so there is nothing to scroll.
+      await openChords(page, width, height, `?progression=${encodeURIComponent('I–V–vi–iii–IV–I–IV–V')}`);
       const bar = page.locator('.chords-playback-controls');
       await expectBarInBudget(bar, budget);
 

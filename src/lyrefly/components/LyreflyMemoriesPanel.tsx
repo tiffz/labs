@@ -23,7 +23,6 @@ import { LyreflyDateChip } from './LyreflyDateChip';
 export type LyreflyMemoriesPanelProps = {
   project: ComicProject;
   archive: ComicArchiveBinder | null;
-  archiveHydrated: boolean;
   onArchiveChange: (archive: ComicArchiveBinder) => void;
 };
 
@@ -81,7 +80,6 @@ function MemoryCard({
 export function LyreflyMemoriesPanel({
   project,
   archive,
-  archiveHydrated,
   onArchiveChange,
 }: LyreflyMemoriesPanelProps): ReactElement {
   const [localArchive, setLocalArchive] = useState<ComicArchiveBinder | null>(archive);
@@ -96,15 +94,6 @@ export function LyreflyMemoriesPanel({
   useEffect(() => {
     setLocalArchive(archive);
   }, [archive]);
-
-  useEffect(() => {
-    if (!archiveHydrated) return;
-    if (localArchive) return;
-    void ensureLyreflyArchive(project).then((binder) => {
-      setLocalArchive(binder);
-      onArchiveChange(binder);
-    });
-  }, [archiveHydrated, localArchive, onArchiveChange, project]);
 
   const persistArchive = (next: ComicArchiveBinder): void => {
     setLocalArchive(next);

@@ -18,21 +18,22 @@ When a preview/image cell runs `useEffect` / `useLayoutEffect` that loads or res
 
 ## Pattern (canonical)
 
-Ref-wrap the callback; depend on stable props only (`url`, `loading`, `eager`):
+Wrap the callback in `useEffectEvent`; depend on stable props only (`url`, `loading`, `eager`):
 
 ```tsx
-const onImageErrorRef = useRef(onImageError);
-onImageErrorRef.current = onImageError;
+const reportImageError = useEffectEvent(() => onImageError?.());
 
 useLayoutEffect(() => {
   // ...
-  img.onerror = () => onImageErrorRef.current?.();
+  img.onerror = () => reportImageError();
 }, [url, loading, eager]); // not onImageError
 ```
+
+Do not write `ref.current = prop` while rendering. See [`docs/REACT_EFFECTS.md`](../../docs/REACT_EFFECTS.md).
 
 Reference: [`src/gesture/components/PackPreviewCell.tsx`](../../src/gesture/components/PackPreviewCell.tsx).
 
 ## When adding new preview strips
 
-- Memoize handlers at the grid level (`useCallback` + stable ids) **or** ref-wrap inside the cell.
+- Memoize handlers at the grid level (`useCallback` + stable ids) **or** use `useEffectEvent` inside the cell when only an effect calls it.
 - After canvas/GLB or preview pipeline changes, hard-refresh affected routes — HMR can mask stale effect bugs.

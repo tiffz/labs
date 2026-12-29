@@ -15,7 +15,13 @@ export function useWordsDownloadQueue(): { onScoreDrawn: () => void; mayLoadPian
   useEffect(() => {
     if (!isScoreDrawn) return;
     // Settles when the dictionary fails too, so the piano still gets its turn.
-    void loadProsodyDictionary().then(() => setMayLoadPiano(true));
+    let cancelled = false;
+    void loadProsodyDictionary().then(() => {
+      if (!cancelled) setMayLoadPiano(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isScoreDrawn]);
 
   return { onScoreDrawn, mayLoadPiano };

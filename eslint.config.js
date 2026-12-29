@@ -5,6 +5,7 @@ import pluginReactHooks from 'eslint-plugin-react-hooks';
 import pluginReactRefresh from 'eslint-plugin-react-refresh';
 import pluginJsxA11y from 'eslint-plugin-jsx-a11y';
 import js from '@eslint/js';
+import effectRules from './eslint-rules/effects.mjs';
 
 export default [
   // Global ignores
@@ -44,6 +45,7 @@ export default [
       'react-hooks': pluginReactHooks,
       'react-refresh': pluginReactRefresh,
       'jsx-a11y': pluginJsxA11y,
+      'labs-effects': effectRules,
     },
     languageOptions: {
       globals: {
@@ -85,6 +87,9 @@ export default [
       // eslint-disable with a documented reason), so promote to 'error': new
       // undisabled violations now fail CI instead of silently warning.
       'react-hooks/exhaustive-deps': 'error',
+      // The two effect bugs this repo keeps writing: docs/REACT_EFFECTS.md.
+      'labs-effects/guard-async-effect': 'error',
+      'labs-effects/no-draft-reset-in-effect': 'error',
       // Function size / complexity are held `off` here and tracked by an ADVISORY
       // ratchet (scripts/check-complexity-ratchet.mjs, baseline complexity-baseline.json)
       // that reports growth but never fails the build. The file-size guard

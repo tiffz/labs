@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { judgeHeavyCommand } from './heavyCommands.mjs';
+import { judgeOpsecToolCall } from './opsecScanner.mjs';
 import { ASSIGNMENT, SHELLS, simpleCommands } from './shellCommands.mjs';
 
 /** Files a generator overwrites. A hand edit is lost at the next commit. */
@@ -205,7 +206,9 @@ export function judgeCommand(command) {
 }
 
 /** @returns {{decision: 'deny' | 'ask', reason: string} | null} null means this policy has no opinion. */
-export function judgeToolCall({ tool_name: tool, tool_input: input, cwd }) {
+export function judgeToolCall({ tool_name: tool, tool_input: input, cwd }, options = {}) {
+  const opsec = judgeOpsecToolCall(tool, input, options);
+  if (opsec) return opsec;
   if (tool === 'Bash' && typeof input?.command === 'string') {
     return judgeCommand(input.command) ?? judgeHeavyCommand(input.command, cwd);
   }
@@ -225,9 +228,11 @@ const ANTIGRAVITY_EDIT_TOOLS = new Map([
 ]);
 
 /** Antigravity PreToolUse payload adapter (camelCase protojson). */
-export function judgeAntigravityToolCall({ toolCall, cwd }) {
+export function judgeAntigravityToolCall({ toolCall, cwd }, options = {}) {
   const name = toolCall?.name;
   const args = toolCall?.args;
+  const opsec = judgeOpsecToolCall(name, args, options);
+  if (opsec) return opsec;
   if (name === 'run_command' && typeof args?.CommandLine === 'string') {
     return judgeCommand(args.CommandLine) ?? judgeHeavyCommand(args.CommandLine, cwd);
   }

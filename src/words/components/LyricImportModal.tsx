@@ -56,6 +56,7 @@ export const LyricImportModal: React.FC<LyricImportModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    // eslint-disable-next-line labs-effects/no-draft-reset-in-effect -- sections are parsed again from the pasted text
     setDrafts(syncMatchingChorusLinks(parseLyricSections(rawText)));
   }, [rawText, isOpen, syncMatchingChorusLinks]);
 

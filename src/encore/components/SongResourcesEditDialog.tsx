@@ -5,7 +5,8 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
 import { useEncore } from '../context/EncoreContext';
 import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
 import { normalizeSongTags } from '../repertoire/songTags';
@@ -66,19 +67,17 @@ export function SongResourcesEditDialog(props: {
 }): ReactElement {
   const { open, song, initialSection = 'all', onClose } = props;
   const { songs, repertoireExtras, googleAccessToken, signInWithGoogle, spotifyLinked, saveSong } = useEncore();
-  const [draft, setDraft] = useState<EncoreSong | null>(null);
   const [saving, setSaving] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const milestoneTemplate = repertoireExtras.milestoneTemplate;
 
-  useEffect(() => {
-    if (!open || !song) {
-      setDraft(null);
-      return;
-    }
+  const savedSong = useMemo(() => {
+    if (!open || !song) return null;
     const latest = songs.find((s) => s.id === song.id) ?? song;
-    setDraft(ensureSongHasDerivedMediaLinks({ ...latest }));
+    return ensureSongHasDerivedMediaLinks({ ...latest });
   }, [open, song, songs]);
+  // `songs` is a new array after every save or sync of any song, so unsaved edits must survive it.
+  const [draft, setDraft] = useSyncedDraft<EncoreSong | null>(savedSong, savedSong?.id ?? null);
 
   const persistAfterMetadataRefresh = useCallback(
     async (raw: EncoreSong) => {

@@ -62,6 +62,7 @@ function TimeSignaturePickerPanel({
 
   useEffect(() => {
     setNumeratorDraft(String(value.numerator));
+    // eslint-disable-next-line labs-effects/no-draft-reset-in-effect -- a new meter must replace the old grouping
     setGroupingDraft(value.beatGrouping?.length ? formatBeatGrouping(value.beatGrouping) : '');
     setGroupingError('');
   }, [value.numerator, value.denominator, value.beatGrouping]);
