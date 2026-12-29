@@ -1,5 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { DISPLAY_KEYS_12, type MusicKey } from '../../music/musicInputConstants';
+import LabsDisclosureChevron from '../LabsDisclosureChevron';
+import {
+  DISPLAY_KEYS_12,
+  type MusicKey,
+} from '../../music/musicInputConstants';
 import type { HarmonicMode } from '../../music/chordTheory';
 import {
   formatSongKey,
@@ -143,7 +147,7 @@ const KeyInput: React.FC<KeyInputProps> = ({
             >
               {buttonLabel ?? placeholder ?? '-'}
             </span>
-            <span className="material-symbols-outlined">expand_more</span>
+            <LabsDisclosureChevron open={isOpen} />
           </button>
         {clearable && hasValue ? (
           <button

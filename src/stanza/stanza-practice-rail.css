@@ -1588,11 +1588,6 @@
   white-space: nowrap;
 }
 
-.stanza-drums-panel .preset-btn--picker .preset-btn-chevron {
-  font-size: 1.1rem;
-  flex-shrink: 0;
-  opacity: 0.65;
-}
 .stanza-drums-panel .preset-btn {
   background: var(--stanza-rail-control-bg, var(--stanza-tray-bg-strong));
   border: 1px solid

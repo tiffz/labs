@@ -30,6 +30,7 @@ import {
 } from './utils/darbukaPatternPaste';
 import type { TimeSignature } from './types';
 import { createAppAnalytics } from '../shared/utils/analytics';
+import LabsDisclosureChevron from '../shared/components/LabsDisclosureChevron';
 import SkipToMain from '../shared/components/SkipToMain';
 import LabsDebugDock from '../shared/components/LabsDebugDock';
 import { isLabsDebugFull } from '../shared/debug/labsDebugAccess';
@@ -210,8 +211,10 @@ const App: React.FC = () => {
           const staff = noteDisplayRef.current?.getBoundingClientRect();
           const sheet = paletteSidebarRef.current?.getBoundingClientRect();
           if (!staff || !sheet || getComputedStyle(paletteSidebarRef.current!).position !== 'sticky') return;
+          const barHeight = document.querySelector('.playback-controls-bar')?.clientHeight ?? 0;
           const overlap = staff.bottom + 8 - sheet.top;
-          if (overlap > 0) window.scrollBy({ top: Math.min(overlap, staff.top - 8), behavior: 'smooth' });
+          const roomAbove = staff.top - barHeight - 8;
+          if (overlap > 0) window.scrollBy({ top: Math.min(overlap, roomAbove), behavior: 'smooth' });
         });
       }
       return !open;
@@ -326,11 +329,11 @@ const App: React.FC = () => {
     if (next !== null) setNotation(next);
   }, [notation, setNotation]);
 
-  const handleShare = useCallback(async (event?: React.MouseEvent<HTMLButtonElement>) => {
-    // Get button position if event is provided
+  const handleShare = useCallback(async (from: Element | null) => {
+    // Say "copied" beside the control that was tapped
     let position: { top: number; left: number } | null = null;
-    if (event?.currentTarget) {
-      const rect = event.currentTarget.getBoundingClientRect();
+    if (from) {
+      const rect = from.getBoundingClientRect();
       const toastHeight = 60; // Approximate height of toast
       const spacing = 10; // Space between button and toast
 
@@ -670,9 +673,8 @@ const App: React.FC = () => {
           onClick={handleTogglePaletteSheet}
         >
           <span>Note palette</span>
-          <span className="material-symbols-outlined" aria-hidden>
-            {paletteSheetOpen ? 'expand_more' : 'expand_less'}
-          </span>
+          {/* The sheet opens upward, so the closed arrow points up. */}
+          <LabsDisclosureChevron open={!paletteSheetOpen} />
         </button>
         <div id="drums-palette-sheet-body" className="palette-sheet-body">
           <NotePalette
@@ -708,11 +710,14 @@ const App: React.FC = () => {
       {showShareFeedback && shareFeedbackPosition && (
         <div
           className="share-feedback-toast"
+          role="status"
           style={{
             position: 'fixed',
             top: `${shareFeedbackPosition.top}px`,
-            left: `${shareFeedbackPosition.left}px`,
-            transform: 'translateX(-50%)',
+            // Centred on the control, but never past the edge: on a phone it is next to it
+            left: `clamp(9rem, ${shareFeedbackPosition.left}px, calc(100vw - 9rem))`,
+            // Not `transform`: the fade animates that, and would drop the centring
+            translate: '-50% 0',
             backgroundColor: 'var(--primary-purple)',
             color: 'white',
             padding: '0.75rem 1.25rem',
@@ -727,7 +732,7 @@ const App: React.FC = () => {
           }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>check_circle</span>
-          <span style={{ fontWeight: 500 }}>URL copied to clipboard!</span>
+          <span style={{ fontWeight: 500 }}>Link copied</span>
         </div>
       )}
     </div>

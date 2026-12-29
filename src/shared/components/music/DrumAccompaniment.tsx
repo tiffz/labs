@@ -1,8 +1,8 @@
 import React, { lazy, Suspense, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
+import LabsDisclosureChevron from '../LabsDisclosureChevron';
 import type { TimeSignature } from '../../rhythm/types';
 import { parseRhythm } from '../../rhythm/rhythmParser';
 import { getRhythmTemplatePresets, getTemplatePresetVariationIndex, getTemplatePresetVariations } from '../../rhythm/presetDatabase';
@@ -587,7 +587,7 @@ const DrumAccompaniment: React.FC<DrumAccompanimentProps> = ({
           onClick={(event) => setPresetMenuAnchor(event.currentTarget)}
         >
           <span className="preset-btn-label">{activePresetLabel}</span>
-          <ArrowDropDownIcon className="preset-btn-chevron" aria-hidden />
+          <LabsDisclosureChevron open={Boolean(presetMenuAnchor)} />
         </button>
         <Menu
           anchorEl={presetMenuAnchor}

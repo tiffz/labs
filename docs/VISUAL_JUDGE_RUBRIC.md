@@ -36,24 +36,24 @@ Fix the code. Updating the baseline to absorb any of these is a policy violation
 Update via `scripts/import-visual-baselines-from-artifacts.mjs` (Linux CI actuals)
 and list **each PNG + why** in the commit body.
 
-| #   | Signal                                                                                                     |
-| --- | ---------------------------------------------------------------------------------------------------------- |
-| 2.1 | The intentional change itself (this PR's redesign, new component, copy change) rendered as designed        |
-| 2.2 | Reflow downstream of an intentional change (content below a taller header shifts down)                     |
-| 2.3 | Catalog/list growth from added entries (homepage cards, `/ui/` rows)                                       |
-| 2.4 | Sub-pixel anti-aliasing or font-hinting drift with identical structure (compare DOM in `error-context.md`) |
-| 2.5 | Baseline was stale (route changed in an earlier reviewed PR, refresh lagged)                               |
+| #   | Signal                                                                                                                                             |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2.1 | The intentional change itself (a measurable fix, copy change, or look Tiff has approved) rendered as designed. A new look Tiff has not seen is 3.3 |
+| 2.2 | Reflow downstream of an intentional change (content below a taller header shifts down)                                                             |
+| 2.3 | Catalog/list growth from added entries (homepage cards, `/ui/` rows)                                                                               |
+| 2.4 | Sub-pixel anti-aliasing or font-hinting drift with identical structure (compare DOM in `error-context.md`)                                         |
+| 2.5 | Baseline was stale (route changed in an earlier reviewed PR, refresh lagged)                                                                       |
 
 ## Tier 3 — Escalate (stop; ask the user with images attached)
 
 Do not fix or baseline. Post actual + expected + diff and a one-line hypothesis.
 
-| #   | Signal                                                                                                        |
-| --- | ------------------------------------------------------------------------------------------------------------- |
-| 3.1 | Diffs on routes **outside the PR's scope** with no shared-layer explanation                                   |
-| 3.2 | Unexplained multi-app drift (many shells changed; you cannot name the shared cause)                           |
-| 3.3 | Aesthetic judgment calls (spacing/color looks _different_ but no rubric row or `DESIGN.md` clause decides it) |
-| 3.4 | Anything you cannot confidently classify after viewing all three images                                       |
+| #   | Signal                                                                                                                                         |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.1 | Diffs on routes **outside the PR's scope** with no shared-layer explanation                                                                    |
+| 3.2 | Unexplained multi-app drift (many shells changed; you cannot name the shared cause)                                                            |
+| 3.3 | Aesthetic judgment calls (spacing/color looks _different_ but no rubric row or `DESIGN.md` clause decides it), or a new look Tiff has not seen |
+| 3.4 | Anything you cannot confidently classify after viewing all three images                                                                        |
 
 ## Judging procedure
 

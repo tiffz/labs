@@ -1,7 +1,7 @@
 import BookmarksOutlinedIcon from '@mui/icons-material/BookmarksOutlined';
+import LabsDisclosureChevron from '../../../shared/components/LabsDisclosureChevron';
 import { useDebouncedSearchDraft } from './useDebouncedSearchDraft';
 import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd';
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import SearchIcon from '@mui/icons-material/Search';
 import ViewListIcon from '@mui/icons-material/ViewList';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
@@ -139,7 +139,7 @@ export function LibraryRepertoireFiltersPanel(props: LibraryRepertoireFiltersPan
         variant="outlined"
         size="small"
         startIcon={<BookmarksOutlinedIcon sx={{ fontSize: 20 }} />}
-        endIcon={<KeyboardArrowDownIcon sx={{ fontSize: 20 }} />}
+        endIcon={<LabsDisclosureChevron open={savedSearchMenuOpen} />}
         id={`${savedSearchMenuId}-trigger`}
         aria-controls={savedSearchMenuOpen ? `${savedSearchMenuId}-menu` : undefined}
         aria-haspopup="true"

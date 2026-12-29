@@ -11,7 +11,7 @@ import {
  * Use for CUJ interaction budgets — not a substitute for Chrome trace on load perf.
  */
 export async function measureClickUntil(
-  page: Page,
+  _page: Page,
   target: Locator,
   until: () => Promise<void>,
 ): Promise<number> {

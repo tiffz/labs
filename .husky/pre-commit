@@ -24,9 +24,9 @@ if ! git diff --quiet -- src/ui/generatedSharedCatalog.ts; then
 fi
 
 npm run generate:labs-catalog
-if ! git diff --quiet -- src/index.html; then
-  git add src/index.html
-  echo "Staged updated Labs homepage catalog (src/index.html)."
+if ! git diff --quiet -- src/index.html src/404.html; then
+  git add src/index.html src/404.html
+  echo "Staged updated Labs homepage catalog (src/index.html, src/404.html)."
 fi
 
 # .cursor/rules, .cursor/skills, .claude/rules, and .claude/skills are all
@@ -57,7 +57,7 @@ if printf '%s\n' "$STAGED_FILES" | grep -Eq '\.tsx$'; then
 fi
 
 # Doc/agent hygiene when guidance files change (matches presubmit subset).
-if printf '%s\n' "$STAGED_FILES" | grep -Eq '(^AGENTS\.md$|^docs/|^\.cursor/|/AGENTS\.md$)'; then
+if printf '%s\n' "$STAGED_FILES" | grep -Eq '(^[^/]+\.md$|^docs/|^\.agents/|^\.claude/|^\.cursor/|/AGENTS\.md$)'; then
   npm run check:doc-links
   npm run check:agent-docs
 fi

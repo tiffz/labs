@@ -93,7 +93,7 @@ const RhythmPresets: React.FC<RhythmPresetsProps> = ({
         {...getTriggerA11yProps(isOpen)}
       >
         <span className="load-rhythm-button__label">Load rhythm</span>
-        <LabsDisclosureChevron className="load-rhythm-button__chevron" />
+        <LabsDisclosureChevron />
       </button>
 
       {isOpen ? (

@@ -37,7 +37,25 @@ controls it belongs with. **(M)** _Fix:_ keep it on its row with a grid area (§
 **Toolbar keyed to the window, not its column.** Right at 700, wrong at 1024, because a sidebar
 appears at `md` and the column shrinks back. _Fix:_ container query on the column (§ Toolbars).
 
+**Desktop squeezed.** Every desktop control is still on the bar, only smaller, and the content
+starts halfway down. **(M)** as the bar's share of the screen, its number of controls and its text
+sizes. _Fix:_ § Rank first, then lay out. Shrinking gaps is not a fix.
+
+**Mixed heights.** Controls on one row at 28, 34 and 40px. **(M)** as `uneven-row`. _Fix:_ one
+height token on the outer frame of each control (§ Polish).
+
 ## Controls
+
+**Icon wall.** Four or more boxed icons in a row, on every card. _Fix:_ keep the two or three in
+constant use, drop their boxes, and put the rest in a ⋯ menu with names.
+
+**Hidden state.** Folding a control also hid that it was on. _Fix:_ show the state on the card
+whenever it is not the default.
+
+**Mismatched arrow.** Dropdown arrows of different shapes or sizes, off centre, or against the edge.
+**(M)** as `arrow-*`. _Fix:_ `LabsDisclosureChevron` or `LabsSelect`, never an icon.
+
+**Menu of pills.** A menu whose rows are outlined buttons. _Fix:_ plain rows, one hover wash.
 
 **Tiny tap target.** **(M)** _Fix:_ coarse-pointer bump, per
 [`responsive-design.mdc`](../../../rules/responsive-design.mdc) item 7. Inside a field's edge, where
@@ -53,6 +71,9 @@ with `flex: 1`, cap with `max-width`.
 _Fix:_ § Mobile interaction parity.
 
 ## Type
+
+**Clipped number.** "100" shows as "10" and half a zero. **(M)** as `number-cut-off`. _Fix:_
+§ Polish.
 
 **Tiny text.** Readable text under 12px. **(M)** Icon-font ligatures are skipped.
 

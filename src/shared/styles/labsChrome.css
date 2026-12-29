@@ -7,6 +7,14 @@
 @import './labsVolumeSlider.css';
 
 @layer shared-base {
+  /* Browsers set these in Arial, not in the page font. */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
   .labs-popover-surface {
     border: var(--labs-popover-border);
     border-radius: var(--labs-popover-radius);
@@ -116,26 +124,19 @@
     letter-spacing: normal;
   }
 
-  /** Disclosure / dropdown chevron — matches split-action menus (ArrowDropDown). */
+  /** The one arrow for "opens a menu" (LabsDisclosureChevron). Same size in every app. */
   .labs-disclosure-chevron {
+    display: block;
     flex-shrink: 0;
-    width: var(
-      --labs-disclosure-chevron-size,
-      var(--metro-menu-icon-size, 0.625rem)
-    );
-    height: var(
-      --labs-disclosure-chevron-size,
-      var(--metro-menu-icon-size, 0.625rem)
-    );
-    font-size: var(
-      --labs-disclosure-chevron-size,
-      var(--metro-menu-icon-size, 0.625rem)
-    );
-    color: var(--labs-disclosure-chevron-color, currentColor);
-    opacity: var(--labs-disclosure-chevron-opacity, 0.88);
+    width: var(--labs-disclosure-chevron-size, 0.75rem);
+    height: var(--labs-disclosure-chevron-size, 0.75rem);
     transition:
       transform 0.2s ease,
       color 0.15s ease;
+  }
+
+  .labs-disclosure-chevron.is-open {
+    transform: rotate(180deg);
   }
 
   /**

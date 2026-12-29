@@ -27,11 +27,11 @@ a change legitimately raises it. Bundle size, Lighthouse floors, the duplication
 ratchet, the cycle allowlist, and the CSS-`!important` baseline all work this
 way.
 
-The keystone that closes both loops on every change: the **merge gate**
-([`labs-local-review`](../.agents/skills/labs-local-review/SKILL.md), [ADR 0023](adr/0023-local-review-merge-gate.md)) —
-three fresh-context reviewers (code / product / guidance) plus the automated
-gates run before merge to `main`, so a regression in any attribute has to get
-past both a machine and an independent opinion.
+The keystone that closes both loops on every change: **presubmit + CI +
+self-verification** ([`major-change-review-gates.md`](../.agents/rules/major-change-review-gates.md)),
+backed by advisory fresh-context reviewers ([`labs-local-review`](../.agents/skills/labs-local-review/SKILL.md),
+[ADR 0023](adr/0023-local-review-merge-gate.md)) on large, unfamiliar, or
+multi-surface durability changes.
 
 **The loop runs itself at night.** The [nightly quality agent](NIGHTLY_QUALITY.md) takes the worst
 measured problem, fixes it, and merges only when the numbers improve and nothing else got worse.

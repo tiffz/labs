@@ -34,7 +34,7 @@ Apps remap **brand tint only** (same as `--theme-primary`). Do not add per-toggl
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Metronome settings toggles                      | `--metro-toggle-selected-*` derived from **`--metro-accent`** on appearance wrapper (portal-safe; do not use `:root` `--labs-selection-secondary-*`) |
 | BPM / key / style preset chips                  | `--bpm-chip-active-*`, `--key-chip-active-*`, `--cp-chip-active-*`, `--cs-chip-active-*` → secondary (already tinted)                                |
-| Metronome split **on**                          | `--metro-primary-active-bg` → primary (solid)                                                                                                        |
+| Metronome split **on**                          | `--metro-primary-active-bg` → a tint when it shares a bar with a filled Play: one fill per bar. The Piano, MIDI and default themes are still solid   |
 | MUI contained CTA                               | `variant="contained"` + `color="primary"`                                                                                                            |
 | Drums / Encore floating menu chips `.is-active` | secondary tint (match chip-active)                                                                                                                   |
 | Drum pattern edit menu `.preset-btn.active`     | `--labs-selection-secondary-*` on `.drum-pattern-edit-menu` (portaled; Stanza mirrors rose)                                                          |

@@ -1,0 +1,16 @@
+{
+  "labs-pre-tool-use": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|replace_file_content|write_to_file|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ../scripts/agent-hooks/pre-tool-use.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

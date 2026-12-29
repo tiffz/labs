@@ -22,14 +22,14 @@ Words is the first app on the shared chrome contract — dropdown shadows, butto
 
 The app paints first; four things arrive after it. The first three are big enough to slow each other down on a phone, so they take turns ([`useWordsDownloadQueue`](hooks/useWordsDownloadQueue.ts)): the score draws, then the dictionary comes, then the piano.
 
-- **The pronunciation dictionary** (~940 KB). A song that cannot be drawn without it asks for it at once. Until it lands the engine knows only the default song's words ([`defaultSongPronunciations.ts`](utils/defaultSongPronunciations.ts)), so a first visit draws its final score at once. A song with any other word has no rhythm yet (`useSongRhythmStatus`): the score area says so, Play and export are off, and the link saves the lyrics without a rhythm.
+- **The pronunciation dictionary** (~260 KB). It holds each word's stress and no sounds, which is all a rhythm needs. A song that cannot be drawn without it asks for it at once. Until it lands the engine knows only the default song's words ([`defaultSongStress.ts`](utils/defaultSongStress.ts)), so a first visit draws its final score at once. A song with any other word has no rhythm yet (`useSongRhythmStatus`): the score area says so, Play and export are off, and the link saves the lyrics without a rhythm.
 - **VexFlow** (~185 KB). [`LyricScore`](components/LyricScore.tsx) holds each score's exact height until it draws.
 - **The piano samples** (~2 MB). Browsers keep audio off until a tap, so on a page opened from a link their turn passes and Play asks for them. A tap on the Labs page before this one counts, and then they download in turn.
 - **The export panel**, when someone opens it.
 
 If the dictionary or VexFlow fails, its import resolves to a message in place. A rejected import would make the shared crash guard reload the page in production, under someone who may be writing.
 
-`goldenRhythms.json` pins the rhythm of sample lyrics. Links hold lyrics, not rhythms, so a change there rewrites people's songs.
+`goldenRhythms.json` pins the rhythm of sample lyrics. Links hold lyrics, not rhythms, so a change there rewrites people's songs. The dictionary file (`data/stressDictionary.txt`) is in git for the same reason. When `cmu-pronouncing-dictionary` changes, a test fails until you run `npm run generate:words-stress-dictionary`. Look at which words changed before you commit it.
 
 ## Links
 
@@ -48,6 +48,15 @@ A song lives in its link, so a link that opens as another song is lost work. [`w
 
 - A param that is missing means the default, on Back as on a fresh load. Never "whatever is on screen".
 - Only a person's change makes a history entry, and changes to the song less than 0.9 s apart share one, so a run of typing is one step Back. Tidying an older link, or adding a rhythm that has just arrived, rewrites the entry in place. A link that cannot be read is left as it came.
+
+## Phone layout
+
+At 760px and under (`WORDS_PHONE_MAX_WIDTH_PX`), ranked per [`RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md) § Rank first, then lay out:
+
+- **Sticky bar, two rows** (one when the phone is held sideways). Play, Randomize, metronome and sound, then tempo, key and meter (`WordsSongStrip`). Each value opens its picker, which holds the steppers, ½× and 2×, and dice.
+- **Section cards.** Type, chorus link, settings and loop stay. The rest is in ⋯ (`WordsSectionMoreMenu`). A locked section also shows its lock.
+- **The Randomize menu runs a mode at once.** The desktop button names the mode that is set; the phone has no room to, so it keeps none. Generation settings opens from the same menu.
+- A new desktop control needs a place here too. `layout-heuristics-words.spec.ts` checks the bar's height and that each folded tool still works.
 
 ## Generation settings UX
 

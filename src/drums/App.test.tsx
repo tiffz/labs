@@ -361,7 +361,7 @@ describe('App', () => {
 
       // Verify feedback toast appears
       await waitFor(() => {
-        expect(screen.getByText('URL copied to clipboard!')).toBeInTheDocument();
+        expect(screen.getByText('Link copied')).toBeInTheDocument();
       });
     });
 

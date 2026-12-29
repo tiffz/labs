@@ -56,7 +56,6 @@ const config: KnipConfig = {
     'src/midi/main.tsx',
     'src/maqam/main.tsx',
     'src/ui/main.tsx',
-    'src/corp/App.tsx',
     'src/**/*.test.{ts,tsx}',
     // CLI tools for beat finder analysis (run via npx tsx, not imported by app)
     'src/shared/beat/regression/tempoAnalysisRunner.ts',
@@ -114,8 +113,6 @@ const config: KnipConfig = {
     'src/cats/data/notificationData.ts',
     // Starter templates (copied into new apps; not imported by the build)
     'src/shared/templates/**',
-    // Parked legacy bootstrap kept for reference
-    'src/corp/main.ts',
     // Kimberly System: Content generation library with many unused exports (intentional API)
     'src/story/kimberly/**/*.ts',
     // Beat finder: deprecated exports kept for API compatibility (shared implementation)

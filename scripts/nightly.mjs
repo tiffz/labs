@@ -40,6 +40,7 @@ import {
 } from './nightly/judge.mjs';
 import { BRANCH_PREFIX, judgeBranch, undoneBy } from './nightly/limits.mjs';
 import { freshUrl, measure } from './nightly/measure.mjs';
+import { isTrusted, judgeLoop, revertedIn, whyNotStart } from './lib/agentLoops.mjs';
 
 const LIVE = 'https://labs.tiffzhang.com';
 const LABEL = 'nightly-agent';
@@ -287,7 +288,7 @@ const { values, positionals } = parseArgs({
     ...Object.fromEntries(
       [
         ...['out', 'live', 'problem', 'before'],
-        ...['after', 'outcome', 'say', 'pr'],
+        ...['after', 'outcome', 'say', 'pr', 'usage'],
       ].map((name) => [name, { type: 'string' }])
     ),
   },
@@ -299,6 +300,54 @@ const need = (...names) =>
     return values[name];
   });
 
+/**
+ * Checks docs/agent-loops.json (`nightly-quality`), stop-state health (reverts/rejected/waiting),
+ * the master `agent-loops` switch issue (when present), and `--usage` against `maxWeeklyUsagePercent`.
+ */
+function readLoopBlockers(usageRaw) {
+  const config = json('docs/agent-loops.json');
+  const loop = config.loops.find((candidate) => candidate.id === 'nightly-quality');
+  const now = Date.now();
+  const since = new Date(now - 60 * 24 * 60 * 60 * 1000).toISOString();
+  const switchIssue = gh(
+    ...['api', '--paginate', '--slurp'],
+    `repos/${REPO}/issues?labels=agent-loops&state=all&per_page=100`
+  )
+    .flat()
+    .find((item) => !item.pull_request && isTrusted(item));
+  const pulls = gh(
+    'api',
+    `repos/${REPO}/pulls?state=all&sort=created&direction=desc&per_page=100`
+  );
+  const commits = gh(
+    ...['api', '--paginate', '--slurp'],
+    `repos/${REPO}/commits?sha=main&since=${since}&per_page=100`
+  ).flat();
+  const health =
+    loop &&
+    judgeLoop(
+      loop,
+      {
+        pulls,
+        comments: [],
+        revertedShas: revertedIn(commits.map((c) => c.commit.message)),
+      },
+      now
+    );
+  // If no `agent-loops` master switch issue has been created yet, defer to `nightly-agent` (#404);
+  // once created, closing `agent-loops` stops nightly-quality too.
+  const switchState = switchIssue ? switchIssue.state : 'open';
+  const usagePercent =
+    usageRaw === undefined ? 0 : Number(usageRaw);
+  return whyNotStart({
+    loop,
+    switchState,
+    health,
+    usagePercent,
+    maxUsage: config.maxWeeklyUsagePercent,
+  });
+}
+
 const commands = {
   next() {
     const { issue, log } = readState();
@@ -307,6 +356,7 @@ const commands = {
       log,
       pulls: nightlyPulls(),
       mainRun: latestMainRun(),
+      loopBlockers: readLoopBlockers(values.usage),
     });
     console.log(JSON.stringify(step, null, 2));
   },

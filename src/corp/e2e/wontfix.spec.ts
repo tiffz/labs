@@ -49,11 +49,11 @@ const walk = (page: Page, keys: string[]) =>
       window.dispatchEvent(new KeyboardEvent('keydown', { key }));
   }, keys);
 
-test.describe("Won't Fix prototype", () => {
+test.describe("Won't Fix", () => {
   test('a whole floor can be won by keyboard, and the elevator opens a new one', async ({
     page,
   }) => {
-    await page.goto(`/corp/?prototype&seed=${SEED}`);
+    await page.goto(`/corp/?seed=${SEED}`);
     const log = page.locator('.wf-log');
     await expect(log).toContainText('Your project: make a button less blue');
     const keys = winningKeys(SEED);
@@ -81,7 +81,7 @@ test.describe("Won't Fix prototype", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto(`/corp/?prototype&seed=${SEED}`);
+    await page.goto(`/corp/?seed=${SEED}`);
     await expect(page.locator('.wf-log')).toContainText('Your project');
     // The walk and the impatient taps are one action, so a slow test cannot turn them into patient ones.
     await page.evaluate(async (all) => {
@@ -107,7 +107,7 @@ test.describe("Won't Fix prototype", () => {
   test('running out of energy ends the run, and you can start again', async ({
     page,
   }) => {
-    await page.goto(`/corp/?prototype&seed=${SEED}`);
+    await page.goto(`/corp/?seed=${SEED}`);
     const main = page.locator('.wf');
     await expect(main).toHaveAttribute('data-phase', 'floor');
     await walk(page, losingKeys(SEED));
@@ -130,7 +130,7 @@ test.describe("Won't Fix prototype", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      await page.goto('/corp/?prototype&labs_preview_cookie_banner=1');
+      await page.goto('/corp/?labs_preview_cookie_banner=1');
       const banner = page.locator('#labs-cookie-consent-root');
       await expect(banner).toBeVisible();
       await expect(page.locator('.wf-kevin')).toBeVisible();
@@ -143,11 +143,11 @@ test.describe("Won't Fix prototype", () => {
     });
 });
 
-test.describe("Won't Fix prototype on a touch screen", () => {
+test.describe("Won't Fix on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
   test('a tap on the first bug walks you into it', async ({ page }) => {
-    await page.goto(`/corp/?prototype&seed=${SEED}`);
+    await page.goto(`/corp/?seed=${SEED}`);
     await expect(page.locator('.wf-log')).toContainText(
       'Your project: make a button less blue'
     );

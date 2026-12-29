@@ -11,8 +11,4 @@ set -e
 # Worktrees made by the Claude app start out on the main checkout's hooks, however old those are.
 node scripts/use-own-hooks.mjs
 
-if [ "${LABS_PRESUBMIT_SEQUENTIAL:-}" = "1" ]; then
-  exec sh scripts/presubmit-sequential.sh
-fi
-
 exec node scripts/presubmit-parallel.mjs

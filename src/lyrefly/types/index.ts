@@ -330,10 +330,6 @@ export interface ComicArtVersion {
   pageRevisions: Record<string, string>;
   /** When this version was completed — inferred from files or edited manually. */
   completedAt?: string;
-  /** When true, a public Drive snapshot is published for guest preview. */
-  shareEnabled?: boolean;
-  /** Drive file id for the published guest snapshot JSON. */
-  shareSnapshotDriveFileId?: string;
   createdAt: string;
   updatedAt: string;
 }

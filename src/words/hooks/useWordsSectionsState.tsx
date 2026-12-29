@@ -373,30 +373,25 @@ export function useWordsSectionsState() {
 
 export type WordsSectionsState = ReturnType<typeof useWordsSectionsState>;
 
+/** Bring a section's score into view, in whichever box scrolls (`utils/scrollOwner.ts`). */
 export function useWordsSectionScroll(
-  notationScrollRef: RefObject<HTMLElement | null>,
+  getScrollContainer: () => HTMLElement | null,
   notationSectionRefs: RefObject<Map<string, HTMLElement>>
 ) {
   return useCallback(
     (sectionId: string) => {
-      const container = notationScrollRef.current;
       const target = notationSectionRefs.current.get(sectionId);
-      if (!container || !target) return;
-      const containerRect = container.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      const upperBuffer = 72;
-      const lowerBuffer = 120;
-      if (
-        targetRect.top >= containerRect.top + upperBuffer &&
-        targetRect.bottom <= containerRect.bottom - lowerBuffer
-      ) {
-        return;
-      }
-      const targetTopWithinContainer =
-        targetRect.top - containerRect.top + container.scrollTop;
-      const desiredTop = Math.max(0, targetTopWithinContainer - upperBuffer);
-      container.scrollTo({ top: desiredTop, behavior: 'auto' });
+      if (!target) return;
+      const { top, bottom } = target.getBoundingClientRect();
+      const view = getScrollContainer()?.getBoundingClientRect() ?? {
+        top: 0,
+        bottom: window.innerHeight,
+      };
+      // The CSS sets this to clear the bars that stay on screen.
+      const covered = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+      if (top >= view.top + covered && bottom <= view.bottom) return;
+      target.scrollIntoView({ block: 'start' });
     },
-    [notationScrollRef, notationSectionRefs]
+    [getScrollContainer, notationSectionRefs]
   );
 }

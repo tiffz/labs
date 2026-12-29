@@ -8,10 +8,12 @@
  */
 import { dictionary } from 'cmu-pronouncing-dictionary';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import stressDictionaryText from '../data/stressDictionary.txt?raw';
 import golden from '../test/goldenRhythms.json';
 import type { WordRhythmResult } from './prosodyEngine';
+import { readStressDictionary } from './stressDictionary';
 
-const DICTIONARY_PACKAGE = 'cmu-pronouncing-dictionary';
+const DICTIONARY_FILE = '../data/stressDictionary.txt?raw';
 
 /** The app as a new visitor's browser has it: evaluated before the dictionary arrives. */
 async function freshWords() {
@@ -29,6 +31,13 @@ type Words = Awaited<ReturnType<typeof freshWords>>;
 
 const describeWords = (analyses: WordRhythmResult['analyses']) =>
   analyses.map((a) => `${a.syllables.join('-')}:${a.stressPattern.join('')}:${a.source}`).join(' ');
+
+/** The digits that end a pronunciation's vowels. A word with no vowel sound ("hmm") is one unstressed syllable. */
+const stressIn = (pronunciation: string) =>
+  pronunciation
+    .split(' ')
+    .flatMap((sound) => /\d$/.exec(sound) ?? [])
+    .join('') || '0';
 
 const meterOf = (name: string) => {
   const [numerator, denominator] = name.split('/').map(Number);
@@ -109,10 +118,29 @@ describe('before the dictionary arrives', () => {
   });
 
   it('uses the dictionary’s own entries for the default song’s words', async () => {
-    const { DEFAULT_SONG_PRONUNCIATIONS } = await import('./defaultSongPronunciations');
-    for (const [word, pronunciation] of Object.entries(DEFAULT_SONG_PRONUNCIATIONS)) {
-      expect(pronunciation, word).toBe(dictionary[word]);
+    const { DEFAULT_SONG_STRESS } = await import('./defaultSongStress');
+    for (const [word, stress] of DEFAULT_SONG_STRESS) {
+      expect(stress, word).toBe(stressIn(dictionary[word]));
     }
+  });
+});
+
+describe('the dictionary the app downloads', () => {
+  it('has the stress of every word a lyric can look up in the CMU dictionary, and no other word', () => {
+    const wanted = Object.entries(dictionary).filter(([word]) => /^[a-z']+$/.test(word));
+    expect(wanted.length).toBeGreaterThan(120_000);
+    const stressByWord = readStressDictionary(stressDictionaryText);
+    // Compared by hand: a failed `toEqual` would print the whole dictionary.
+    const wrong = wanted.filter(([word, sounds]) => stressByWord.get(word) !== stressIn(sounds));
+    expect(wrong.slice(0, 10)).toEqual([]);
+    expect(stressByWord.size).toBe(wanted.length);
+  });
+
+  it('leaves out no word whose only entry is an alternate one', () => {
+    const alternates = Object.keys(dictionary).filter((word) => /^[a-z']+\(\d+\)$/.test(word));
+    expect(alternates.length).toBeGreaterThan(9_000);
+    const only = alternates.filter((word) => !Object.hasOwn(dictionary, word.replace(/\(.*/, '')));
+    expect(only).toEqual([]);
   });
 });
 
@@ -131,12 +159,12 @@ describe('once the dictionary is in', () => {
 
 describe('when the download fails', () => {
   beforeEach(() => {
-    vi.doMock(DICTIONARY_PACKAGE, () => {
+    vi.doMock(DICTIONARY_FILE, () => {
       throw new Error('offline');
     });
   });
   afterEach(() => {
-    vi.doUnmock(DICTIONARY_PACKAGE);
+    vi.doUnmock(DICTIONARY_FILE);
   });
 
   it('says so, keeps lyrics waiting, and loads on a later try', async () => {
@@ -148,7 +176,7 @@ describe('when the download fails', () => {
     expect(words.getProsodyDictionaryStatus()).toBe('failed');
     expect(words.lyricsAwaitDictionary('Tomorrow the guitar')).toBe(true);
 
-    vi.doUnmock(DICTIONARY_PACKAGE);
+    vi.doUnmock(DICTIONARY_FILE);
     await words.loadProsodyDictionary();
     expect(words.lyricsAwaitDictionary('Tomorrow the guitar')).toBe(false);
     expect(seen).toEqual(['failed', 'loading', 'ready']);

@@ -1,6 +1,7 @@
 import TextField from '@mui/material/TextField';
 import { useId, useRef, useState, type ReactElement } from 'react';
 
+import LabsDisclosureChevron from '../components/LabsDisclosureChevron';
 import AnchoredPopover from '../components/AnchoredPopover';
 import { LabsPaletteBuilder, type LabsPaletteBuilderVariant } from './LabsPaletteBuilder';
 import { createPaletteFromHexes } from './types';
@@ -110,9 +111,10 @@ export function LabsPaletteField({
             />
           ))}
         </span>
-        <span className="labs-palette-field__chevron" aria-hidden>
-          ▾
-        </span>
+        <LabsDisclosureChevron
+          className="labs-palette-field__chevron"
+          open={open}
+        />
       </button>
 
       <AnchoredPopover

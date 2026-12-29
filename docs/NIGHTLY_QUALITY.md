@@ -7,9 +7,7 @@ are code.
 - **Steps:** skill [`labs-nightly-quality`](../.agents/skills/labs-nightly-quality/SKILL.md).
 - **Tools:** [`scripts/nightly.mjs`](../scripts/nightly.mjs) (`npm run nightly -- next`).
 - **Tests:** [`nightlyAgent.test.ts`](../src/shared/nightlyAgent.test.ts).
-- **Log and off switch:** the GitHub issue labelled `nightly-agent`. **Close it and the agent stops
-  before its next step.** Reopen it to start again. The schedule itself is a task in the Claude app on
-  the owner's Mac, so it runs only while that Mac is awake with the app open.
+- **Log and off switch:** the GitHub issue labelled `nightly-agent` (**close it and the agent stops before its next step**; reopen to start again), plus `docs/agent-loops.json` (`on: false`, `maxWeeklyUsagePercent` via `--usage`, stop-state limits, and the `agent-loops` master switch when present). The schedule itself is a task in the Claude app on the owner's Mac, so it runs only while that Mac is awake with the app open.
 
 ## What it looks at
 
