@@ -2,6 +2,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { useChartChordPlayback } from './useChartChordPlayback';
+import { ensureAudioContextRunning } from '../playback/audioContextLifecycle';
 import type { ChartLayout } from '../music/chordPro/chordChartLayout';
 import { chartPlaybackMeasureDurationMs } from '../music/chordPro/chartPlaybackSequence';
 
@@ -418,6 +419,19 @@ describe('useChartChordPlayback stop', () => {
       result.current.stop();
     });
     vi.useRealTimers();
+  });
+
+  it('stops when the browser suspends audio while samples load, rather than show a silent play', async () => {
+    const { result } = renderHook(() =>
+      useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-suspended' }),
+    );
+    vi.mocked(ensureAudioContextRunning).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(result.current.playing).toBe(false);
+    expect(scheduleStyledChordMeasure).not.toHaveBeenCalled();
   });
 
   it('stays silent while the instrument loads, on a second play too', async () => {

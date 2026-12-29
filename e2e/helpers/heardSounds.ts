@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** One sound the page scheduled, timed by when it is heard rather than when its source starts. */
 export interface HeardSound {
@@ -97,4 +97,15 @@ export async function heardSounds(page: Page): Promise<{ clicks: HeardSound[]; n
 export async function slowDevice(page: Page): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: process.env.CI ? 3 : 6 });
+}
+
+/** Every bar that starts under these clicks has a chord on its first click, on the same clock. */
+export function expectChordOnEachBar(clicks: HeardSound[], notes: HeardSound[], beatsPerBar: number): void {
+  clicks.forEach((click, i) => {
+    if (i % beatsPerBar !== 0) return;
+    const nearest = Math.min(
+      ...notes.filter((note) => note.clock === click.clock).map((note) => Math.abs(note.heard - click.heard)),
+    );
+    expect(nearest, `chord at click ${i + 1}`).toBeLessThan(0.005);
+  });
 }

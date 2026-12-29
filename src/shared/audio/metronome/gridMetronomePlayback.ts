@@ -153,7 +153,11 @@ export class GridMetronomeScheduler {
   private configuredKey = '';
   private pollInFlight = false;
   /** Sounds scheduled on the context, so the ones still in the future can be called off. */
-  private pending: { source: AudioScheduledSourceNode; startAt: number }[] = [];
+  private pending: { source: AudioScheduledSourceNode; startAt: number; slot: number }[] = [];
+  /** What the queued sounds were made from; their level is fixed once queued. */
+  private queuedPrefs: GridMetronomePlaybackPrefs | null = null;
+  private queuedVolume = 0;
+  private tempoChanged = false;
   /** The timeline reading every queued click is timed from; tells a seek or drift from playback. */
   private readonly timing = new MediaClockTiming();
 
@@ -190,6 +194,7 @@ export class GridMetronomeScheduler {
     this.grid = grid;
     this.slotsPerMeasure = slotsPerMeasure;
     this.slotDurationSec = slotDurationSec;
+    if (this.beatSec !== 60 / bpm) this.tempoChanged = true;
     this.beatSec = 60 / bpm;
     this.anchorSec = anchorSec;
   }
@@ -224,9 +229,25 @@ export class GridMetronomeScheduler {
 
   private track(
     source: AudioScheduledSourceNode | undefined,
-    startAt: number
+    startAt: number,
+    slot: number
   ): void {
-    if (source) this.pending.push({ source, startAt });
+    if (source) this.pending.push({ source, startAt, slot });
+  }
+
+  /** Muting or turning down a sound reaches the ones already queued: call them off and queue again. */
+  private requeueOnChange(
+    ctx: AudioContext,
+    prefs: GridMetronomePlaybackPrefs,
+    volume: number
+  ): void {
+    if (this.queuedPrefs === prefs && this.queuedVolume === volume) return;
+    this.queuedPrefs = prefs;
+    this.queuedVolume = volume;
+    const waiting = this.pending.filter((p) => p.startAt > ctx.currentTime);
+    if (waiting.length === 0) return;
+    this.cancelPending();
+    this.lastGlobalSlot = Math.min(...waiting.map((p) => p.slot)) - 1;
   }
 
   private async ensureAudio(
@@ -267,6 +288,7 @@ export class GridMetronomeScheduler {
       if (!this.clickLoading) {
         this.clickLoading = loadClickSample(ctx, CLICK_SAMPLE_URL).then((s) => {
           this.clickSample = s;
+          if (!s) this.clickLoading = null; // Offline, say: the next beat tries again.
           return s;
         });
       }
@@ -276,6 +298,7 @@ export class GridMetronomeScheduler {
       if (!this.drumLoading) {
         this.drumLoading = loadMetronomeDrumSamples(ctx).then((samples) => {
           this.drumSamples = samples;
+          if (samples.size === 0) this.drumLoading = null;
           return samples;
         });
       }
@@ -324,6 +347,7 @@ export class GridMetronomeScheduler {
       const globalSlot = Math.floor(adjusted / this.slotDurationSec + 1e-9);
 
       this.pending = this.pending.filter((p) => p.startAt > pollAudioTime);
+      this.requeueOnChange(ctx, prefs, legacyMetVolume);
       /*
        * With a look-ahead, clicks sit queued long enough for the timeline to move under them: a
        * seek, a speed change, or a media clock that wanders (see `MediaClockTiming`). Every click is
@@ -331,6 +355,10 @@ export class GridMetronomeScheduler {
        * look-ahead none of this runs, and each poll times its clicks from itself.
        */
       const mediaSlaved = lookAheadSec > 0;
+      // Chords and charts work their position out from the tempo, so changing it moves them. A small
+      // move passes for clock jitter, which would keep the old timing.
+      if (this.tempoChanged && media.trustFrozen) this.timing.reset();
+      this.tempoChanged = false;
       /** The slot a jump back landed on is owed from here: it may sound later than the rest. */
       let owedFromSec: number | null = null;
       if (mediaSlaved) {
@@ -480,7 +508,8 @@ export class GridMetronomeScheduler {
               audioTime,
               click.volume * BRIGHT_CLICK_GAIN
             ),
-            audioTime
+            audioTime,
+            slot
           );
         } else if (click && this.clickSample) {
           this.track(
@@ -491,7 +520,8 @@ export class GridMetronomeScheduler {
               click.volume,
               click.playbackRate
             ),
-            audioTime
+            audioTime,
+            slot
           );
         }
 
@@ -510,7 +540,7 @@ export class GridMetronomeScheduler {
             audioTime,
             voice.volume,
             this.slotDurationSec / rate,
-            (source) => this.track(source, audioTime)
+            (source) => this.track(source, audioTime, slot)
           );
         }
 
@@ -525,7 +555,8 @@ export class GridMetronomeScheduler {
               drum.volume,
               this.slotDurationSec / rate
             ),
-            audioTime
+            audioTime,
+            slot
           );
         }
       }

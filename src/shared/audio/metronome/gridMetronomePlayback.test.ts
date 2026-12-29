@@ -258,6 +258,59 @@ describe('click count is independent of poll cadence', () => {
     expect(vi.mocked(playClickSampleAt).mock.calls[0]?.[2]).toBeCloseTo(10.05, 6);
   });
 
+  it('takes up a small tempo change at once', async () => {
+    vi.mocked(playClickSampleAt).mockClear();
+    const ctx = { currentTime: 10, state: 'running' } as unknown as AudioContext;
+    const scheduler = new GridMetronomeScheduler();
+    const poll = (bpm: number) => {
+      scheduler.configure(bpm, { numerator: 4, denominator: 4 }, basePrefs, 0);
+      // Beat 2.2, whatever the tempo: the position is worked out from beats, as Chords does.
+      return scheduler.pollTimeline(ctx, 2.2 * (60 / bpm), basePrefs, 100, 0, 0.5, { trustFrozen: true });
+    };
+    await poll(120);
+    await poll(121);
+    const last = vi.mocked(playClickSampleAt).mock.calls.at(-1)?.[2];
+    expect(last).toBeCloseTo(10 + 0.8 * (60 / 121), 6);
+  });
+
+  it('calls off queued clicks and queues them again when the volume or a mute changes', async () => {
+    const ctx = { currentTime: 10, state: 'running' } as unknown as AudioContext;
+    const stop = vi.fn();
+    vi.mocked(playClickSampleAt).mockClear();
+    vi.mocked(playClickSampleAt).mockReturnValue({ context: ctx, stop } as unknown as AudioBufferSourceNode);
+    const scheduler = new GridMetronomeScheduler();
+    scheduler.configure(120, { numerator: 4, denominator: 4 }, basePrefs, 0);
+    const poll = (prefs: typeof basePrefs, volume: number) =>
+      scheduler.pollTimeline(ctx, 0.1, prefs, volume, 0, 0.5, { trustFrozen: true });
+    const queued = () => vi.mocked(playClickSampleAt).mock.calls.map((call) => call[2]);
+
+    await poll(basePrefs, 100);
+    await poll(basePrefs, 100);
+    expect(queued()).toHaveLength(1); // beat 2, due in 0.4 s
+    expect(stop).not.toHaveBeenCalled();
+
+    await poll(basePrefs, 20);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(queued()).toHaveLength(2);
+    expect(queued()[1]).toBeCloseTo(queued()[0], 6);
+
+    // Clicks switched off: the one waiting is called off and nothing replaces it.
+    await poll({ ...basePrefs, sourceEnabled: { ...basePrefs.sourceEnabled, click: false } }, 20);
+    expect(stop).toHaveBeenCalledTimes(2);
+    expect(queued()).toHaveLength(2);
+    vi.mocked(playClickSampleAt).mockReset();
+  });
+
+  it('loads its sample again after a failed load', async () => {
+    const ctx = { currentTime: 10, state: 'running' } as unknown as AudioContext;
+    const scheduler = new GridMetronomeScheduler();
+    vi.mocked(loadClickSample).mockResolvedValueOnce(null);
+    await scheduler.warm(ctx, basePrefs);
+    expect(scheduler.isWarm(basePrefs)).toBe(false);
+    await scheduler.warm(ctx, basePrefs);
+    expect(scheduler.isWarm(basePrefs)).toBe(true);
+  });
+
   it('queues at once, before the caller goes on, when its samples are loaded', async () => {
     const ctx = { currentTime: 10, state: 'running' } as unknown as AudioContext;
     const scheduler = new GridMetronomeScheduler();

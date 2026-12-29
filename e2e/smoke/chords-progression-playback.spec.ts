@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '../labsTest';
-import { heardSounds, installHeardSoundsProbe, slowDevice } from '../helpers/heardSounds';
+import { expectChordOnEachBar, heardSounds, installHeardSoundsProbe, slowDevice } from '../helpers/heardSounds';
 
 /**
  * CUJ-001 (src/chords/CUJs.md): generate a progression and hear it. The load smoke proves the page
@@ -136,6 +136,7 @@ test.describe('Chord progression playback', () => {
       expect(click.clock, 'clicks share the chords’ clock').toBe(beatOne.clock);
       expect(click.heard - beatOne.heard, `click ${i + 1}`).toBeCloseTo((i * 60) / tempo, 2);
     });
+    expectChordOnEachBar(clicks.slice(0, CLICKS), notes, 4);
   });
 
   test('leaves the score alone while the same notes sound', async ({ page }) => {

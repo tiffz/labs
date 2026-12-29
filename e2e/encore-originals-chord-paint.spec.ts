@@ -1,7 +1,7 @@
 import { test, expect } from './labsTest';
 import { RADIO_PLUTO_PASTE } from '../src/shared/music/chordPro/radioPlutoPaste.fixture';
 import { enterEncoreApp } from './helpers/enterEncoreApp';
-import { heardSounds, installHeardSoundsProbe, slowDevice } from './helpers/heardSounds';
+import { expectChordOnEachBar, heardSounds, installHeardSoundsProbe, slowDevice } from './helpers/heardSounds';
 
 test.describe('Encore Originals chord paint', () => {
   test.beforeEach(async ({ page }) => {
@@ -33,11 +33,12 @@ test.describe('Encore Originals chord paint', () => {
 
     const { clicks, notes } = await heardSounds(page);
     const beatOne = notes[0];
-    const beatSec = clicks[1].heard - clicks[0].heard;
+    const beatSec = 60 / 80; // a new song's tempo
     clicks.slice(0, CLICKS).forEach((click, i) => {
       expect(click.clock, 'clicks share the chords’ clock').toBe(beatOne.clock);
       expect(click.heard - beatOne.heard, `click ${i + 1}`).toBeCloseTo(i * beatSec, 2);
     });
+    expectChordOnEachBar(clicks.slice(0, CLICKS), notes, 4);
   });
 
   test('moves a selected chord when clicking another word', async ({ page }) => {

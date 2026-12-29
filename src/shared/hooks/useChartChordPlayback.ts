@@ -311,7 +311,13 @@ export function useChartChordPlayback({
           if (generation !== playbackGenerationRef.current) return;
         }
 
-        if (ready.ctx.state !== 'running') return;
+        // The browser can suspend audio while samples load. Bring it back, or show that nothing plays.
+        const running = await ensureAudioContextRunning(ready.ctx);
+        if (generation !== playbackGenerationRef.current) return;
+        if (!running) {
+          stop();
+          return;
+        }
 
         playbackEpochPerfRef.current = performance.now() + CHART_SCHEDULE_LEAD_MS;
         const measureMs = chartPlaybackMeasureDurationMs(tempo);
