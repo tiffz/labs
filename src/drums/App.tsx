@@ -214,7 +214,14 @@ const App: React.FC = () => {
           const barHeight = document.querySelector('.playback-controls-bar')?.clientHeight ?? 0;
           const overlap = staff.bottom + 8 - sheet.top;
           const roomAbove = staff.top - barHeight - 8;
-          if (overlap > 0) window.scrollBy({ top: Math.min(overlap, roomAbove), behavior: 'smooth' });
+          if (overlap <= 0) return;
+          // Too tall for the gap: show the selected notes, or the last line, where a new note lands.
+          const edited = overlap > roomAbove
+            ? noteDisplayRef.current!.querySelector('.selection-highlight')
+              ?? [...noteDisplayRef.current!.querySelectorAll('.vf-stave')].at(-1)
+            : undefined;
+          const top = edited ? edited.getBoundingClientRect().bottom + 12 - sheet.top : Math.min(overlap, roomAbove);
+          window.scrollBy({ top: Math.max(0, top), behavior: 'smooth' });
         });
       }
       return !open;

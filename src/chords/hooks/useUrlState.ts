@@ -105,6 +105,23 @@ function parseUrlParams(): Partial<ChordProgressionState> | null {
 const DEBOUNCE_MS = 800;
 const REPLACE_DEBOUNCE_PARAMS = new Set(['tempo']);
 
+const SONG_PARAMS = [
+  'progression',
+  'progressionText',
+  'key',
+  'tempo',
+  'time',
+  'styling',
+  'measuresPerChord',
+];
+
+/** Whatever else is in the address, such as `debug` or a campaign tag. Not ours to drop. */
+function otherParams(): string {
+  const params = new URLSearchParams(window.location.search);
+  for (const name of SONG_PARAMS) params.delete(name);
+  return params.toString();
+}
+
 function buildUrl(state: ChordProgressionState): string {
   const params: string[] = [];
 
@@ -142,6 +159,9 @@ function buildUrl(state: ChordProgressionState): string {
     params.push(`measuresPerChord=${state.measuresPerChord}`);
   }
 
+  const others = otherParams();
+  if (others) params.push(others);
+
   return params.length > 0
     ? `${window.location.pathname}?${params.join('&')}`
     : window.location.pathname;
@@ -157,6 +177,14 @@ export function useUrlState() {
     useCallback((): Partial<ChordProgressionState> | null => {
       return parseUrlParams();
     }, []);
+
+  /**
+   * Put the song the page opened with in its address. A page opened without a song picks one at
+   * random, and an address without it has nothing for Back to return to.
+   */
+  const recordOpenedState = useCallback((state: ChordProgressionState): void => {
+    throttledReplaceState(buildUrl(state));
+  }, []);
 
   /**
    * Sync current state to URL. Uses pushState to support back/forward navigation,
@@ -191,7 +219,8 @@ export function useUrlState() {
     (onStateChange: (state: Partial<ChordProgressionState> | null) => void) => {
       const handlePopState = () => {
         const newState = parseUrlParams();
-        onStateChange(newState);
+        // The address leaves out one measure per chord, so a missing one means 1.
+        onStateChange(newState && { measuresPerChord: 1, ...newState });
       };
 
       window.addEventListener('popstate', handlePopState);
@@ -202,6 +231,7 @@ export function useUrlState() {
 
   return {
     getInitialState,
+    recordOpenedState,
     syncToUrl,
     setupPopStateListener,
   };

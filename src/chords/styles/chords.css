@@ -1195,6 +1195,27 @@
     --music-value-radius: 0.5rem;
   }
 
+  .chords-score {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .chords-score-progression {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--text-color);
+  }
+
+  .chords-score-progression .material-symbols-outlined {
+    font-size: 1rem;
+    color: var(--theme-primary);
+  }
+
   .chords-play-loading-word {
     display: none;
   }

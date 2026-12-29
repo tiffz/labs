@@ -2439,8 +2439,7 @@
   /* ===== RHYTHM DISPLAY ===== */
 
   .rhythm-display {
-    /* Styles moved to CollapsibleSection - this is just a wrapper now */
-    min-height: 200px;
+    margin-bottom: 1rem;
   }
 
   .time-signature-display {
@@ -2464,12 +2463,12 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 176px;
+    min-height: 136px;
   }
 
   /* One line of notation, from the moment the renderer mounts until its font lands and it draws. */
   .vexflow-container:not(:has(svg)) {
-    min-height: 180px;
+    min-height: 140px;
   }
 
   .staff-loading-placeholder {
@@ -5216,7 +5215,8 @@
 
     .palette-sidebar {
       position: sticky;
-      bottom: 0;
+      /* On a first visit the cookie banner has the bottom of the screen until it is answered. */
+      bottom: var(--labs-cc-height, 0px);
       z-index: 200;
       padding: 0;
       background-color: white;
@@ -5293,16 +5293,25 @@
       max-width: none;
     }
 
-    /* A row of its own, under the card's name. */
-    .rhythm-edit-controls {
-      justify-content: space-between;
-      width: 100%;
-    }
-
     .input-section,
     .collapsible-section,
     .rhythm-info-card {
       padding: 0.75rem;
+    }
+
+    /* As wide as the card it opens in. */
+    .rhythm-presets-menu {
+      min-width: 0;
+      width: calc(100vw - 3rem);
+    }
+  }
+
+  /* A phone, upright or on its side: the notation card is narrow. */
+  @media (max-width: 640px), (max-width: 900px) and (max-height: 480px) {
+    /* A row of its own, under the card's name. */
+    .rhythm-edit-controls {
+      justify-content: space-between;
+      width: 100%;
     }
 
     /* The notation lines up with its label. Two lines tall when you type, one when you do not:
@@ -5315,11 +5324,40 @@
       padding-block: 0;
       line-height: 2.5rem;
     }
+  }
 
-    /* As wide as the card it opens in. */
-    .rhythm-presets-menu {
+  /* A phone on its side has room beside the notation, not under it: the staff started below the
+     first screen. The first column is as wide as Load rhythm and its four icons. */
+  @media (min-width: 641px) and (max-width: 900px) and (max-height: 480px) {
+    .main-content > .header-inline {
+      padding-block: 0.375rem 0.25rem;
+    }
+
+    .main-content > .main-workspace {
+      display: grid;
+      grid-template-columns: 20.75rem minmax(0, 1fr);
+      align-items: start;
+      gap: 0.5rem;
+      padding-block: 0.5rem;
+    }
+
+    .main-workspace > * {
+      grid-column: 1 / -1;
       min-width: 0;
-      width: calc(100vw - 3rem);
+      margin-bottom: 0;
+    }
+
+    .main-workspace > .input-section {
+      grid-column: 1;
+    }
+
+    .main-workspace > .rhythm-display {
+      grid-column: 2;
+    }
+
+    .input-section,
+    .collapsible-section {
+      padding: 0.5rem 0.625rem;
     }
   }
 }

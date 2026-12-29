@@ -48,6 +48,45 @@ test.describe('Chords layout heuristics', () => {
     });
   }
 
+  test('phone: Back returns the first song, even after a reload', async ({ page }) => {
+    await openChords(page);
+    // Its chords by name, and the values in the bar.
+    const song = () =>
+      page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            '.chord-score-container svg > text, .music-value-cell__value'
+          ),
+        ].map((el) => el.textContent)
+      );
+    const first = await song();
+    await expect(page).toHaveURL(/tempo=/);
+    const address = page.url();
+    await button(page, 'Randomize').click();
+    await expect(page).not.toHaveURL(address);
+    await expect.poll(song).not.toEqual(first);
+    await page.reload();
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect.poll(song).toEqual(first);
+  });
+
+  test('the progression heads the score on a phone, and says when it is locked', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/chords/?progressionText=${encodeURIComponent('ii–V–I–vi')}&key=C`);
+    const heading = page.getByRole('heading', { name: 'ii–V–I–vi' });
+    await expect(heading).toBeInViewport({ ratio: 1, timeout: 15_000 });
+    await button(page, 'Customize').click();
+    await page.getByRole('button', { name: 'Lock progression' }).click();
+    await page.keyboard.press('Escape');
+    await expect(heading).toHaveAccessibleName('Locked ii–V–I–vi');
+    // The side panel shows it there.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(heading).toHaveCount(0);
+  });
+
   test('360px: with all three values locked, each still fits its cell', async ({
     page,
   }) => {
@@ -198,7 +237,13 @@ test.describe('Chords layout heuristics', () => {
     await page.getByRole('menuitem', { name: 'Export…' }).click();
     // The popover clipped 13px of the panel, and its Export button with it.
     const panel = page.locator('.shared-export-panel');
+    // The checkboxes were the browser's blue beside radio buttons in the app's colour.
     await expect(panel).toBeVisible();
+    const colours = await panel
+      .locator('input')
+      .evaluateAll((inputs) => inputs.map((input) => getComputedStyle(input).accentColor));
+    expect(new Set(colours).size).toBe(1);
+    expect(colours[0]).not.toBe('auto');
     await expect
       .poll(() =>
         panel.evaluate(

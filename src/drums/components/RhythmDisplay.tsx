@@ -60,7 +60,7 @@ const RhythmDisplay = forwardRef<HTMLDivElement, RhythmDisplayProps>(({
 
   if (measures.length === 0) {
     return (
-      <div ref={ref} style={{ marginBottom: '1rem' }}>
+      <div ref={ref} className="rhythm-display">
         <CollapsibleSection title="Note Display" defaultExpanded={true}>
           <div className="empty-state">
             <div className="empty-state-icon">🥁</div>
@@ -74,7 +74,7 @@ const RhythmDisplay = forwardRef<HTMLDivElement, RhythmDisplayProps>(({
   }
 
   return (
-    <div ref={ref} style={{ marginBottom: '1rem' }}>
+    <div ref={ref} className="rhythm-display">
       <CollapsibleSection title="Note Display" defaultExpanded={true}>
         {!isValid && error && (
           <div className="error-message">
@@ -83,7 +83,7 @@ const RhythmDisplay = forwardRef<HTMLDivElement, RhythmDisplayProps>(({
           </div>
         )}
 
-        <div className="staff-container" style={{ minHeight: '150px' }}>
+        <div className="staff-container">
           <Suspense fallback={<StaffLoadingPlaceholder />}>
             <VexFlowRenderer
               rhythm={rhythm}

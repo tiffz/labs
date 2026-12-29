@@ -212,6 +212,113 @@ test.describe('Drums layout heuristics', () => {
     });
   }
 
+  // The staff started under the fold, below a notation card as wide as the screen.
+  for (const { width, height } of [
+    { width: 667, height: 375 },
+    { width: 750, height: 342 },
+    { width: 844, height: 390 },
+  ]) {
+    test(`${width}x${height}: the staff is whole on the first screen of a phone on its side`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/drums/');
+      await expect(page.locator('.vexflow-container .vf-stave').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      const inTheWay = () =>
+        page.evaluate(() => {
+          const box = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const staff = box('.vexflow-container .vf-stave');
+          const card = box('.input-section');
+          return {
+            bar: staff.top < box('.playback-controls-bar').bottom,
+            palette: staff.bottom > box('.palette-sidebar').top,
+            card: staff.left < card.right && staff.top < card.bottom,
+            edge: staff.right > document.documentElement.clientWidth,
+          };
+        });
+      await expect
+        .poll(inTheWay)
+        .toEqual({ bar: false, palette: false, card: false, edge: false });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+  }
+
+  // The sheet covered the notes on a phone on its side, and the end of a long rhythm on any phone.
+  for (const { width, height, bars } of [
+    { width: 750, height: 342, bars: 1 },
+    { width: 390, height: 844, bars: 5 },
+  ]) {
+    test(`${width}x${height}: opening the palette keeps the last of ${bars} line(s) in view, drum signs too`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/drums/?rhythm=${encodeURIComponent('D-T-__T-D---T---'.repeat(bars))}`);
+      const lines = page.locator('.vexflow-container .vf-stave');
+      await expect(lines).toHaveCount(bars, { timeout: 30_000 });
+      await page.getByRole('button', { name: 'Note palette' }).click();
+      const room = () =>
+        lines.last().evaluate((line) => {
+          const edge = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const staff = line.getBoundingClientRect();
+          return {
+            // The signs stand up to 28px above the line.
+            above: staff.top - 28 - edge('.playback-controls-bar').bottom >= 0,
+            below: edge('.palette-sidebar').top - staff.bottom >= 8,
+          };
+        });
+      await expect.poll(room).toEqual({ above: true, below: true });
+    });
+  }
+
+  test('phone: each line of the staff fills its box, with no gap above the notes', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const rhythm = encodeURIComponent('|: D-T-__T-D---T--- :|x4 D---T---D---T---');
+    await page.goto(`/drums/?rhythm=${rhythm}`);
+    const staff = page.locator('.vexflow-container');
+    await expect(staff.locator('.vf-stave')).toHaveCount(2, { timeout: 30_000 });
+    const found = await staff.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const count = el.querySelector('.repeat-count-text')!.getBoundingClientRect();
+      const drawing = el.querySelector('svg')!.getBoundingClientRect();
+      return {
+        scrolls: el.scrollWidth - el.clientWidth,
+        ends: [...el.querySelectorAll('.vf-stave')].map((stave) =>
+          Math.round(box.right - stave.getBoundingClientRect().right)
+        ),
+        countCutOff: count.top < drawing.top,
+        blankAbove: count.top - box.top,
+      };
+    });
+    expect(found).toMatchObject({ scrolls: 0, ends: [10, 10], countCutOff: false });
+    expect(found.blankAbove).toBeLessThan(32);
+  });
+
+  // It lay over the only way into the palette, on every first visit.
+  test('phone: the cookie banner leaves the Note palette button free', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/drums/?labs_preview_cookie_banner=1');
+    const banner = page.getByRole('region', { name: 'Cookie consent' });
+    const palette = page.getByRole('button', { name: 'Note palette' });
+    await expect(banner).toBeVisible({ timeout: 15_000 });
+    // A real click: it fails if the banner is on top.
+    await palette.click();
+    await expect(palette).toHaveAttribute('aria-expanded', 'true');
+    await palette.click();
+    const bottom = () =>
+      page.locator('.palette-sidebar').evaluate((el) => el.getBoundingClientRect().bottom);
+    await expect
+      .poll(async () => (await bottom()) - (await banner.boundingBox())!.y)
+      .toBeCloseTo(0, 0);
+    await banner.getByRole('button', { name: 'Reject' }).click();
+    await expect.poll(bottom).toBe(844);
+  });
+
   test('phone: tempo and meter open their pickers from the bar', async ({
     page,
   }) => {

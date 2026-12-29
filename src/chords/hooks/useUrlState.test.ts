@@ -138,6 +138,42 @@ describe('useUrlState (chords)', () => {
       expect(window.location.search).toContain('tempo=130');
     });
 
+    it('puts the song the page opened with in its address, without a new history entry', () => {
+      const entries = window.history.length;
+      const { result } = renderHook(() => useUrlState());
+      act(() => {
+        result.current.recordOpenedState(makeState({ key: 'G', tempo: 90 }));
+        flushPendingHistoryUpdates();
+      });
+      expect(result.current.getInitialState()).toMatchObject({ key: 'G', tempo: 90 });
+      expect(window.history.length).toBe(entries);
+    });
+
+    it('keeps what else is in the address, and replaces the old song', () => {
+      window.history.replaceState({}, '', '/chords/?debug&key=D&utm_source=mail');
+      const { result } = renderHook(() => useUrlState());
+      act(() => {
+        result.current.recordOpenedState(makeState({ key: 'G' }));
+        flushPendingHistoryUpdates();
+      });
+      const params = new URLSearchParams(window.location.search);
+      expect(params.getAll('key')).toEqual(['G']);
+      expect(params.has('debug')).toBe(true);
+      expect(params.get('utm_source')).toBe('mail');
+    });
+
+    it('reads one measure per chord from an address that leaves it out', () => {
+      const { result } = renderHook(() => useUrlState());
+      const callback = vi.fn();
+      const stop = result.current.setupPopStateListener(callback);
+      for (const [search, measuresPerChord] of [['?key=D', 1], ['?key=D&measuresPerChord=2', 2]]) {
+        window.history.replaceState({}, '', `/chords/${search}`);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        expect(callback).toHaveBeenLastCalledWith({ key: 'D', measuresPerChord });
+      }
+      stop();
+    });
+
     it('should support popstate listener for back/forward navigation', () => {
       const { result } = renderHook(() => useUrlState());
       const callback = vi.fn();

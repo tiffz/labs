@@ -41,8 +41,12 @@ function loadAnalytics(): void {
   document.head.appendChild(s);
 }
 
+/** How much of the screen's bottom the banner covers. A bar pinned there sits on top of it. */
+const BANNER_HEIGHT_VAR = '--labs-cc-height';
+
 function dismissBanner(root: HTMLElement): void {
   root.remove();
+  document.documentElement.style.removeProperty(BANNER_HEIGHT_VAR);
 }
 
 function showBanner(): void {
@@ -108,6 +112,13 @@ function showBanner(): void {
 
   const target = document.body ?? document.documentElement;
   target.appendChild(root);
+
+  if (typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(() => {
+    if (!root.isConnected) return observer.disconnect();
+    document.documentElement.style.setProperty(BANNER_HEIGHT_VAR, `${root.offsetHeight}px`);
+  });
+  observer.observe(root);
 }
 
 const hostname = window.location.hostname;
