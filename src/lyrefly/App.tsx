@@ -53,7 +53,7 @@ function ComicProfileRoute({ projectId }: { projectId: string }): ReactElement {
   const pageNodeIds = pageNodes.map((node) => node.id);
   const { revisions } = useLyreflyPageRevisions(pageNodeIds);
   const { artVersions } = useLyreflyArtVersions(projectId);
-  const { archive, archiveHydrated } = useLyreflyArchive(project?.archiveId);
+  const { archive } = useLyreflyArchive(project?.archiveId);
 
   if (!projectHydrated || !project) {
     return (
@@ -83,7 +83,6 @@ function ComicProfileRoute({ projectId }: { projectId: string }): ReactElement {
           revisions={revisions}
           artVersions={artVersions}
           archive={archive}
-          archiveHydrated={archiveHydrated}
         />
       </div>
     </div>
@@ -104,6 +103,7 @@ export default function App(): ReactElement {
   useEffect(() => {
     touchLabsGoogleSessionConsumer('lyrefly');
     if (e2eSeedRequested) {
+      // eslint-disable-next-line labs-effects/guard-async-effect -- test-only seed; the flag only ever turns on
       void seedLyreflyE2eProjectIfEmpty().finally(() => setE2eSeedReady(true));
     }
     if (!window.location.hash) {

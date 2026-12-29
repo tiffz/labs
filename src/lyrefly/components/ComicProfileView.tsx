@@ -21,7 +21,6 @@ export type ComicProfileViewProps = {
   revisions: PageRevision[];
   artVersions: ComicArtVersion[];
   archive: ComicArchiveBinder | null;
-  archiveHydrated: boolean;
 };
 
 export function ComicProfileView({
@@ -32,7 +31,6 @@ export function ComicProfileView({
   revisions,
   artVersions,
   archive,
-  archiveHydrated,
 }: ComicProfileViewProps): ReactElement {
   const [localArchive, setLocalArchive] = useState<ComicArchiveBinder | null>(archive);
 
@@ -107,14 +105,12 @@ export function ComicProfileView({
                 <LyreflyPublishLogGrid
                   project={project}
                   archive={localArchive}
-                  archiveHydrated={archiveHydrated}
                   onArchiveChange={setLocalArchive}
                 />
               </div>
               <LyreflyMemoriesPanel
                 project={project}
                 archive={localArchive}
-                archiveHydrated={archiveHydrated}
                 onArchiveChange={setLocalArchive}
               />
             </div>

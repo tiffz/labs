@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { fireEvent, render, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LibrarySearchField from './LibrarySearchField';
 
@@ -26,5 +27,37 @@ describe('LibrarySearchField', () => {
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith('cats');
     });
+  });
+});
+
+function Host() {
+  const [q, setQ] = useState('');
+  return (
+    <>
+      <LibrarySearchField value={q} onChange={(next) => setQ(next ?? '')} />
+      <button onClick={() => setQ('')}>Clear from outside</button>
+    </>
+  );
+}
+const box = () => screen.getByTestId<HTMLInputElement>('zinebox-library-search');
+
+describe('LibrarySearchField with its own search echoed back', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps the space when you pause between two words', () => {
+    render(<Host />);
+    fireEvent.change(box(), { target: { value: 'dark ' } });
+    act(() => void vi.advanceTimersByTime(300));
+    expect(box().value).toBe('dark ');
+  });
+
+  it('empties when the search is cleared from outside', () => {
+    render(<Host />);
+    fireEvent.change(box(), { target: { value: 'dark ' } });
+    act(() => void vi.advanceTimersByTime(300));
+    fireEvent.click(screen.getByText('Clear from outside'));
+    act(() => void vi.advanceTimersByTime(300));
+    expect(box().value).toBe('');
   });
 });

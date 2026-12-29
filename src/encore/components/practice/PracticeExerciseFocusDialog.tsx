@@ -1575,6 +1575,7 @@ const SectionNarrativeEditor = forwardRef<
   );
 
   useEffect(() => {
+    // eslint-disable-next-line labs-effects/no-draft-reset-in-effect -- runs only when the stored lyrics text changes
     if (!hasLyrics) setPasteDraft(song.lyricsSourceGenius ?? '');
   }, [hasLyrics, song.lyricsSourceGenius]);
 

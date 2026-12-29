@@ -29,6 +29,7 @@
       "Bash(npm run check:ui-copy)",
       "Bash(npm run check:volume-slider)",
       "Bash(npm run check:workflows)",
+      "Bash(npm run check:opsec)",
       "Bash(npm run generate:agent-guidance)",
       "Bash(npm run generate:agent-guidance --check)",
       "Bash(npm run generate:labs-catalog)",

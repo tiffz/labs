@@ -23,7 +23,6 @@ import { PublishPlatformIcon } from './PublishPlatformIcon';
 export type LyreflyPublishLogGridProps = {
   project: ComicProject;
   archive: ComicArchiveBinder | null;
-  archiveHydrated: boolean;
   onArchiveChange: (archive: ComicArchiveBinder) => void;
 };
 
@@ -76,7 +75,6 @@ function PublishLogCard({ entry, onDateChange }: PublishLogCardProps): ReactElem
 export function LyreflyPublishLogGrid({
   project,
   archive,
-  archiveHydrated,
   onArchiveChange,
 }: LyreflyPublishLogGridProps): ReactElement {
   const [localArchive, setLocalArchive] = useState<ComicArchiveBinder | null>(archive);
@@ -90,15 +88,6 @@ export function LyreflyPublishLogGrid({
   useEffect(() => {
     setLocalArchive(archive);
   }, [archive]);
-
-  useEffect(() => {
-    if (!archiveHydrated) return;
-    if (localArchive) return;
-    void ensureLyreflyArchive(project).then((binder) => {
-      setLocalArchive(binder);
-      onArchiveChange(binder);
-    });
-  }, [archiveHydrated, localArchive, onArchiveChange, project]);
 
   const persistArchive = (next: ComicArchiveBinder): void => {
     setLocalArchive(next);

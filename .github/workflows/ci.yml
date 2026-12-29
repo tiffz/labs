@@ -261,6 +261,14 @@ jobs:
     - name: Workflow guardrails (single Pages deploy)
       run: npm run check:workflows
 
+    - name: Opsec guard (redacted denylist and email checks)
+      env:
+        OPSEC_DENY_TERMS: ${{ secrets.OPSEC_DENY_TERMS }}
+        OPSEC_ALLOWED_EMAILS: ${{ secrets.OPSEC_ALLOWED_EMAILS }}
+        OPSEC_REQUIRE_DENYLIST: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.OPSEC_REQUIRE_DENYLIST || '' }}
+        OPSEC_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+      run: npm run check:opsec
+
     - name: Knip ignore config comments
       run: npm run check:knip-config
 

@@ -31,6 +31,9 @@ if ! npm run check:labs-catalog >/dev/null 2>&1; then
   echo "Labs homepage catalog is out of date (non-blocking): run 'npm run generate:labs-catalog' when convenient."
 fi
 
+# Redacted opsec guard on outgoing commits, emails, and remote allowlist (never skipped by LABS_SKIP_PRESUBMIT_PUSH).
+node scripts/check-opsec.mjs --push
+
 # Full pre-push gate (presubmit + e2e smoke). Matches CI test job smoke step.
 # Skip with LABS_SKIP_PRESUBMIT_PUSH=1 for emergency fast push only.
 if [ "$LABS_SKIP_PRESUBMIT_PUSH" = "1" ]; then
