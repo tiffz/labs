@@ -9,7 +9,13 @@ vi.mock('./reverb', () => ({
   convertReverbStrengthToWetLevel: vi.fn((s: number) => s / 100),
 }));
 
-const fakeBuffer = { duration: 0.3 } as AudioBuffer;
+/** Opens with 46 ms of silence, as `click.mp3` does. */
+const samples = new Float32Array(300).fill(0.8, 46);
+const fakeBuffer = {
+  duration: 0.3,
+  sampleRate: 1000,
+  getChannelData: () => samples,
+} as unknown as AudioBuffer;
 
 let mockCtx: MockAudioContext & { addEventListener?: ReturnType<typeof vi.fn>; removeEventListener?: ReturnType<typeof vi.fn> };
 
@@ -58,6 +64,16 @@ describe('AudioPlayer', () => {
     const source = mockCtx._sources.at(-1)!;
     expect(source.start).toHaveBeenCalledWith(2.25);
     expect(mockCtx._gains.at(-1)!.gain.setValueAtTime).toHaveBeenCalledWith(0.8, 2.25);
+  });
+
+  it('skips the silence that opens the click, and leaves drum samples alone', async () => {
+    const player = await makePlayer();
+    player.playClickNowIfReady(1, 2, 1.5);
+    expect(mockCtx._sources.at(-1)!.start).toHaveBeenCalledWith(2, 0.046);
+    await player.playClick();
+    expect(mockCtx._sources.at(-1)!.start).toHaveBeenCalledWith(0, 0.046);
+    player.playNowIfReady('dum', 1, undefined, 2);
+    expect(mockCtx._sources.at(-1)!.start).toHaveBeenCalledWith(2);
   });
 
   it('never schedules a sound in the past', async () => {

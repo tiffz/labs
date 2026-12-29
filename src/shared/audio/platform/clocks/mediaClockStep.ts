@@ -45,6 +45,8 @@ export type MediaClockReading = {
  * re-render blocks the main thread for 260-350 ms at 4x CPU throttle (measured); at the old 250 ms
  * a stall just before a beat dropped it on CI. Pause, seek, loop wrap, Beat 1 and speed changes
  * cancel what is queued, so a longer horizon leaves nothing stale sounding.
+ *
+ * The clicks beside Chords and Encore charts use it too: building the next chord blocks as long.
  */
 export const MEDIA_SLAVED_LOOK_AHEAD_SEC = 0.5;
 
