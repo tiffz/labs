@@ -1,16 +1,7 @@
 ---
 description: Generative / curriculum content needs an exhaustive validity test and expert review — the accuracy attribute has no compiler
-globs:
-  - 'src/scales/curriculum/**'
-  - 'src/scales/progress/**'
-  - 'src/sight/curriculum/**'
-  - 'src/sight/generators/**'
-  - 'src/sight/modules/**'
-  - 'src/muscle/curriculum/**'
-  - 'src/shared/music/scales.ts'
-  - 'src/shared/music/**rhythm**'
-  - 'src/**/curriculum/**'
-  - 'src/**/generators/**'
+trigger: glob
+globs: 'src/scales/curriculum/**, src/scales/progress/**, src/sight/curriculum/**, src/sight/generators/**, src/sight/modules/**, src/muscle/curriculum/**, src/shared/music/scales.ts, src/shared/music/**rhythm**, src/**/curriculum/**, src/**/generators/**'
 ---
 
 # Content integrity

@@ -1,9 +1,7 @@
 ---
 description: Avoid stale preview/image state from unstable parent callbacks in useEffect deps
-globs:
-  - src/**/components/**Preview*.tsx
-  - src/**/components/**/*Preview*.tsx
-  - src/gesture/**
+trigger: glob
+globs: 'src/**/components/**Preview*.tsx, src/**/components/**/*Preview*.tsx, src/gesture/**'
 ---
 
 # Stale preview state — callback deps

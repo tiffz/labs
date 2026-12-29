@@ -1,6 +1,5 @@
 ---
 description: Labs shared breakpoint scale and responsive layout defaults — use when editing CSS/layout or adding app shells.
-alwaysApply: false
 globs:
   - src/**/*.css
   - src/**/*.tsx

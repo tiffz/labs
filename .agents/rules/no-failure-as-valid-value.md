@@ -1,10 +1,7 @@
 ---
 description: Never encode "unknown", "failed", or "stale" as a value that reads as legitimate
-globs:
-  - 'src/**/*.ts'
-  - 'src/**/*.tsx'
-  - 'scripts/**'
-  - 'workers/**'
+trigger: glob
+globs: 'src/**/*.ts, src/**/*.tsx, scripts/**, workers/**'
 ---
 
 > Never encode "unknown", "failed", or "stale" as a value that reads as legitimate — return an explicit absence instead

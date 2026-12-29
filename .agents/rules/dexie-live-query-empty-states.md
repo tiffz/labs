@@ -1,11 +1,7 @@
 ---
 description: Dexie useLiveQuery loading vs empty — never flash false empty states
-globs:
-  - src/gesture/**/*.tsx
-  - src/gesture/**/*.ts
-  - src/encore/context/**/*Library*.tsx
-  - src/stanza/**/*.tsx
-  - src/shared/dexie/**
+trigger: glob
+globs: 'src/gesture/**/*.tsx, src/gesture/**/*.ts, src/encore/context/**/*Library*.tsx, src/stanza/**/*.tsx, src/shared/dexie/**'
 ---
 
 # Dexie live query — loading vs empty

@@ -1,7 +1,7 @@
 ---
 description: React a11y baseline — landmarks, labels, MUI imports, menus
-globs:
-  - src/**/*.tsx
+trigger: glob
+globs: 'src/**/*.tsx'
 ---
 
 # React accessibility
