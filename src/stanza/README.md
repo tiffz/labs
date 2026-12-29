@@ -29,6 +29,9 @@ play a drum groove that follows the metronome BPM.
   A save rewrites the song's recording, so a big file takes most of a second. Edits, undo and
   redo are noted in `localStorage` first, and the next open applies any note left behind
   (`db/stanzaPendingEdits.ts`). Adding audio, or undoing the removal of a layer, is too big to note.
+  If a sync or another tab changed the same thing first, the newer change stays and a message says so.
+  **Known problem:** Safari can refuse to store the recording again, and the edit is then lost without
+  a message (`docs/PROCESS_BACKLOG.md`, `silent-durability-failure`).
   Boundary drags record undo from where the drag started. The stack resets when you
   open a different song. See **Keyboard shortcuts** (⌘? / Ctrl+?) for the full list.
 - **Transport keys:** Space (or K) plays and pauses, and M splits, even after a click left a
