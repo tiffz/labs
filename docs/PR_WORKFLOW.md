@@ -93,7 +93,7 @@ Use [`.github/pull_request_template.md`](../.github/pull_request_template.md). S
 
 ### 4. Auto-merge + CI without blocking
 
-**Default agent flow** (do not idle on CI): rule [`.cursor/rules/ci-background-watch.mdc`](../.cursor/rules/ci-background-watch.mdc).
+**Default agent flow** (do not idle on CI): rule [`.agents/rules/ci-background-watch.md`](../.agents/rules/ci-background-watch.md).
 
 ```bash
 gh pr merge <n> --auto --squash --delete-branch
@@ -122,7 +122,7 @@ gh api repos/tiffz/labs/branches/main/protection --jq .required_status_checks.co
 | Do locally before push                               | Defer to CI                   |
 | ---------------------------------------------------- | ----------------------------- |
 | `npm run presubmit`                                  | Full Vitest, e2e smoke, build |
-| `npm run test:e2e:smoke` when touching routes/shells | Visual regression (advisory)  |
+| `npm run test:e2e:smoke` when touching routes/shells | Visual regression (Linux CI)  |
 
 Honest limits: background watchers are session-scoped; auto-merge still lands green PRs after the session ends. Never claim merged/green without observing it. Reliability notes: [`CI_RELIABILITY.md`](CI_RELIABILITY.md).
 
@@ -140,7 +140,7 @@ Stacked PRs: merge foundation first; rebase/merge `main` into downstream before 
 
 ## Splitting large work
 
-Skill **`labs-split-to-prs`**. Feature trains that touch CI + multiple apps + e2e: infra slice → app slice(s) → baselines slice. Merge sequentially (green CI each). Set `LABS_PRESUBMIT_PUSH=1` to enforce e2e on every push via Husky.
+Skill **`labs-split-to-prs`**. Feature trains that touch CI + multiple apps + e2e: infra slice → app slice(s) → baselines slice. Merge sequentially (green CI each). Set `LABS_FULL_E2E_PUSH=1` to run the full cross-app e2e smoke on push via Husky.
 
 ## Agent + user conventions
 

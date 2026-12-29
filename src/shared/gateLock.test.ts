@@ -16,8 +16,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 const root = resolve(__dirname, '../..');
 const WRAPPER = join(root, 'scripts/with-gate-lock.mjs');
 
-// macOS only: Linux CI has no `lockf`, and one job per machine. The wiring tests below run everywhere.
-describe.skipIf(!existsSync('/usr/bin/lockf'))('with-gate-lock', () => {
+// Runs on macOS (`lockf`) and Linux (`flock`), including CI.
+const hasLockTool = existsSync('/usr/bin/lockf') || existsSync('/usr/bin/flock');
+describe.skipIf(!hasLockTool)('with-gate-lock', () => {
   let dir: string;
   let log: string;
 

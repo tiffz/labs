@@ -32,9 +32,11 @@ import { fileURLToPath } from 'node:url';
 
 const SELF = fileURLToPath(import.meta.url);
 const LOCKF = '/usr/bin/lockf';
+const FLOCK = '/usr/bin/flock';
+const LOCK_BIN = existsSync(LOCKF) ? LOCKF : existsSync(FLOCK) ? FLOCK : null;
 const CAFFEINATE = '/usr/bin/caffeinate';
 const HELD = 'LABS_GATE_LOCK_HELD';
-/** sysexits EX_TEMPFAIL: `lockf` gave up waiting. */
+/** sysexits EX_TEMPFAIL: lock tool gave up waiting. */
 const LOCK_BUSY = 75;
 const REMIND_SECONDS = Number(process.env.LABS_GATE_LOCK_REMIND_SECONDS) || 60;
 
@@ -108,9 +110,11 @@ function freePort() {
 
 /** Last wake time from the kernel, or null when this machine cannot say. */
 function lastWake() {
+  if (process.platform !== 'darwin') return null;
   try {
     return execFileSync('/usr/sbin/sysctl', ['-n', 'kern.waketime'], {
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
   } catch {
     return null;
@@ -188,13 +192,28 @@ async function acquireAndRun(command, args) {
   const infoFile = `${lock}.json`;
   const dir = mkdtempSync(path.join(os.tmpdir(), 'labs-gate-'));
   const marker = path.join(dir, 'started');
-  const lockf = (...options) =>
-    run(
-      LOCKF,
-      [
-        ...['-k', '-s', ...options, lock, process.execPath, SELF],
-        ...['--holding', marker, infoFile, command, ...args],
-      ],
+  const inner = [
+    process.execPath,
+    SELF,
+    '--holding',
+    marker,
+    infoFile,
+    command,
+    ...args,
+  ];
+  const lockRun = (nonBlocking) => {
+    const lockArgs =
+      LOCK_BIN === LOCKF
+        ? ['-k', '-s', ...(nonBlocking ? ['-t', '0'] : []), lock, ...inner]
+        : [
+            '-F',
+            ...(nonBlocking ? ['-n', '-E', String(LOCK_BUSY)] : []),
+            lock,
+            ...inner,
+          ];
+    return run(
+      LOCK_BIN,
+      lockArgs,
       process.env,
       // `lockf` swallows SIGTERM, so a cancelled gate kept running. Signal the process inside it.
       (child) =>
@@ -202,20 +221,21 @@ async function acquireAndRun(command, args) {
           ? [Number(readFileSync(marker, 'utf8'))]
           : processTree(child.pid)
     );
+  };
   const remind = () =>
     existsSync(marker) ||
     say(
       `waiting for ${describeHolder(infoFile)}. One heavy gate runs at a time.`
     );
   try {
-    const code = await lockf('-t', '0');
+    const code = await lockRun(true);
     // The command itself may exit 75, so the marker, not the code, says whether it ran.
     if (existsSync(marker) || code !== LOCK_BUSY) return code;
     remind();
-    // One long wait: `lockf` serves in order, and giving up to print a reminder loses the place.
+    // One long wait: kernel lock serves in order, and giving up to print a reminder loses the place.
     const reminder = setInterval(remind, REMIND_SECONDS * 1000);
     try {
-      return await lockf();
+      return await lockRun(false);
     } finally {
       clearInterval(reminder);
     }
@@ -234,8 +254,7 @@ if (argv.length === 0) {
   process.exit(64);
 }
 const [command, ...args] = argv;
-const direct =
-  process.env[HELD] === '1' || process.env.CI || !existsSync(LOCKF);
+const direct = process.env[HELD] === '1' || process.env.CI || !LOCK_BIN;
 process.exit(
   await (direct
     ? // Marked here too: the pre-commit hook re-runs itself through this script until it sees the mark.

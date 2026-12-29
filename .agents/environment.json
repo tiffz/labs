@@ -1,0 +1,3 @@
+{
+  "install": "npm ci && npm ci --prefix workers/labs-session-bff && npm ci --prefix workers/labs-crash-beacon && npx playwright install chromium"
+}

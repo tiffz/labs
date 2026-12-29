@@ -81,27 +81,79 @@ function skipFlag(subcommand, args) {
   return null;
 }
 
-/** @returns {string | null} how this one command skips the git hooks */
-function bypassIn(words) {
+/** `git push` options whose value is the next word. */
+const PUSH_VALUE_OPTION = /^(?:--(?:repo|receive-pack|exec|push-option|signed)|-o)$/;
+
+function isProtectedBranchRef(ref) {
+  const target = ref.includes(':') ? ref.slice(ref.lastIndexOf(':') + 1) : ref;
+  const clean = target.replace(/^\+/, '').replace(/^refs\/heads\//, '');
+  return clean === 'main' || clean === 'master';
+}
+
+function forcePushMainIn(args) {
+  let force = false;
+  let hasRepoFlag = false;
+  const positionals = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') {
+      positionals.push(...args.slice(i + 1));
+      break;
+    }
+    if (arg === '--repo' || arg.startsWith('--repo=')) {
+      hasRepoFlag = true;
+      if (arg === '--repo') i += 1;
+      continue;
+    }
+    if (arg === '--force' || arg === '--force-with-lease' || arg.startsWith('--force-with-lease=')) {
+      force = true;
+      continue;
+    }
+    if (/^-[a-zA-Z]+$/.test(arg) && !arg.startsWith('--')) {
+      if (arg.slice(1).includes('f')) force = true;
+      if (arg === '-o') i += 1;
+      continue;
+    }
+    if (PUSH_VALUE_OPTION.test(arg)) {
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('-')) continue;
+    positionals.push(arg);
+  }
+  const refs = hasRepoFlag ? positionals : positionals.slice(1);
+  if (refs.some((ref) => ref.startsWith('+') && isProtectedBranchRef(ref))) {
+    return 'force-pushing to main/master via +refspec is forbidden by AGENTS.md';
+  }
+  if (force && refs.some(isProtectedBranchRef)) {
+    return 'force-pushing to main/master is forbidden by AGENTS.md';
+  }
+  return null;
+}
+
+/** @returns {{ decision: 'deny' | 'ask', reason: string } | null} how this one command violates policy */
+function violationIn(words) {
   let i = 0;
   while (i < words.length && (ASSIGNMENT.test(words[i]) || ['env', 'export', 'command', 'time', 'nohup'].includes(words[i]))) i += 1;
   const [program, ...rest] = words.slice(i);
   const installs = program === 'npm' && /^(ci|i|install)$/.test(rest[0] ?? '');
   if (!installs) {
     const variable = words.slice(0, i).find((w) => w in SKIP_VARIABLES);
-    if (variable) return SKIP_VARIABLES[variable];
+    if (variable) return { decision: 'ask', reason: SKIP_VARIABLES[variable] };
   }
   if (SHELLS.has(program) || program === 'eval') {
     const at = program === 'eval' ? 0 : rest.findIndex((w) => /^-[a-z]*c$/.test(w)) + 1;
     if (program !== 'eval' && at === 0) return null;
-    return findBypass(program === 'eval' ? rest.join(' ') : (rest[at] ?? ''));
+    return findViolation(program === 'eval' ? rest.join(' ') : (rest[at] ?? ''));
   }
   if (program !== 'git') return null;
 
   let g = 0;
   for (; g < rest.length && rest[g].startsWith('-'); g++) {
     if (!GIT_VALUE_OPTIONS.has(rest[g])) continue;
-    if (/^core\.hooksPath=/i.test(rest[g + 1] ?? '')) return 'core.hooksPath redirects the git hooks';
+    if (/^core\.hooksPath=/i.test(rest[g + 1] ?? '')) {
+      return { decision: 'ask', reason: 'core.hooksPath redirects the git hooks' };
+    }
     g += 1;
   }
   const subcommand = rest[g];
@@ -109,27 +161,43 @@ function bypassIn(words) {
   if (subcommand === 'config') {
     const at = args.findIndex((w) => /^core\.hooksPath$/i.test(w));
     const reads = args.some((w) => /^--(get|list|show)/.test(w)) || args[at + 1] === undefined;
-    return at >= 0 && !reads ? 'core.hooksPath redirects the git hooks' : null;
+    return at >= 0 && !reads
+      ? { decision: 'ask', reason: 'core.hooksPath redirects the git hooks' }
+      : null;
+  }
+  if (subcommand === 'push') {
+    const forceMain = forcePushMainIn(args);
+    if (forceMain) return { decision: 'deny', reason: forceMain };
   }
   if (subcommand !== 'commit' && subcommand !== 'push') return null;
-  return skipFlag(subcommand, args);
+  const skip = skipFlag(subcommand, args);
+  return skip ? { decision: 'ask', reason: skip } : null;
 }
 
-function findBypass(command) {
+function findViolation(command) {
+  let askHit = null;
   for (const words of simpleCommands(command)) {
-    const hit = bypassIn(words);
-    if (hit) return hit;
+    const hit = violationIn(words);
+    if (!hit) continue;
+    if (hit.decision === 'deny') return hit;
+    askHit ??= hit;
   }
-  return null;
+  return askHit;
 }
 
 export function judgeCommand(command) {
-  const hit = findBypass(command);
+  const hit = findViolation(command);
   if (!hit) return null;
+  if (hit.decision === 'deny') {
+    return {
+      decision: 'deny',
+      reason: `${hit.reason}. Push to a feature branch and open a pull request instead.`,
+    };
+  }
   return {
     decision: 'ask',
     reason:
-      `${hit}. The owner decides that each time. If the gate failed, read the failure first: ` +
+      `${hit.reason}. The owner decides that each time. If the gate failed, read the failure first: ` +
       'a busy or sleeping machine can break a run, but so can the code. Fix it or rerun it rather than skip.',
   };
 }
@@ -141,6 +209,25 @@ export function judgeToolCall({ tool_name: tool, tool_input: input, cwd }) {
   }
   if ((tool === 'Edit' || tool === 'Write') && typeof input?.file_path === 'string') {
     return judgeEdit(input.file_path, cwd);
+  }
+  return null;
+}
+
+const ANTIGRAVITY_EDIT_TOOLS = new Set([
+  'write_to_file',
+  'replace_file_content',
+  'multi_replace_file_content',
+]);
+
+/** Antigravity PreToolUse payload adapter (camelCase protojson). */
+export function judgeAntigravityToolCall({ toolCall, cwd }) {
+  const name = toolCall?.name;
+  const args = toolCall?.args;
+  if (name === 'run_command' && typeof args?.CommandLine === 'string') {
+    return judgeCommand(args.CommandLine);
+  }
+  if (ANTIGRAVITY_EDIT_TOOLS.has(name) && typeof args?.TargetFile === 'string') {
+    return judgeEdit(args.TargetFile, cwd);
   }
   return null;
 }
