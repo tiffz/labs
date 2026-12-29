@@ -53,7 +53,6 @@ vi.mock('../music/scheduleDrumMeasure', () => ({
 }));
 
 vi.mock('../audio/metronome/gridMetronomePlayback', () => ({
-  PLAYBACK_CLICK_LOOK_AHEAD_SEC: 0.2,
   GridMetronomeScheduler: class {
     configure(...args: unknown[]) {
       gridConfigure(...args);

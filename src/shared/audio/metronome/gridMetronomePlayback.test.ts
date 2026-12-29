@@ -258,6 +258,18 @@ describe('click count is independent of poll cadence', () => {
     expect(vi.mocked(playClickSampleAt).mock.calls[0]?.[2]).toBeCloseTo(10.05, 6);
   });
 
+  it('queues at once, before the caller goes on, when its samples are loaded', async () => {
+    const ctx = { currentTime: 10, state: 'running' } as unknown as AudioContext;
+    const scheduler = new GridMetronomeScheduler();
+    scheduler.configure(120, { numerator: 4, denominator: 4 }, basePrefs, 0);
+    await scheduler.warm(ctx, basePrefs);
+    vi.mocked(playClickSampleAt).mockClear();
+
+    const poll = scheduler.pollTimeline(ctx, -0.1, basePrefs, 100, 0, 0.2, { trustFrozen: true });
+    expect(playClickSampleAt).toHaveBeenCalledTimes(1);
+    await poll;
+  });
+
   it('keeps beat 1 for the next play when a stop lands while the samples load', async () => {
     vi.mocked(playClickSampleAt).mockClear();
     const ctx = { currentTime: 10 } as unknown as AudioContext;

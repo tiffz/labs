@@ -41,7 +41,7 @@ Grid-aligned hit (click, dum/tak, pattern note)?
 `source.start`. The file opens with 46 ms of silence, and `startClick` skips it.
 
 **Clicks beside notes** (Chords, Encore charts): poll `GridMetronomeScheduler` on the notes' own
-`AudioContext`, with a lead of 0 and `PLAYBACK_CLICK_LOOK_AHEAD_SEC`. A lead does not queue clicks
+`AudioContext`, with a lead of 0 and `MEDIA_SLAVED_LOOK_AHEAD_SEC`. A lead does not queue clicks
 early; it sounds every one that much late. Pass `audioTime`, the clock reading the position came from.
 
 ## Decision tree — mix

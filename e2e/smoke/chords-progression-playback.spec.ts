@@ -120,6 +120,9 @@ test.describe('Chord progression playback', () => {
     });
     await page.goto(`/chords/?${params}`);
     await page.getByRole('button', { name: 'Metronome off' }).first().click();
+    // Start as a slow device does: a CI runner took 90 ms to queue beat 1, a fast laptop never does.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
     await page.locator('.play-button').click();
     // One pass is 16 beats; go two bars into the next.
     const CLICKS = 24;

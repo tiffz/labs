@@ -23,6 +23,9 @@ test.describe('Encore Originals chord paint', () => {
     await page.getByRole('button', { name: 'Metronome', exact: true }).click();
     const loop = page.getByRole('button', { name: 'Loop song' });
     if ((await loop.getAttribute('aria-pressed')) !== 'true') await loop.click();
+    // Start as a slow device does, or beat 1's click can be lost there and pass here.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     const CLICKS = 8;
     await expect

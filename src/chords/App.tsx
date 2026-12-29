@@ -21,7 +21,8 @@ import { useSampledPianoPreload } from '../shared/hooks/useSampledPianoPreload';
 import { useUrlState } from './hooks/useUrlState';
 import { CHORD_STYLING_STRATEGIES } from './data/chordStylingStrategies';
 import { MetronomeSplitControl, useMetronomePreferences } from '../shared/audio/platform/metronome';
-import { GridMetronomeScheduler, PLAYBACK_CLICK_LOOK_AHEAD_SEC } from '../shared/audio/metronome/gridMetronomePlayback';
+import { GridMetronomeScheduler } from '../shared/audio/metronome/gridMetronomePlayback';
+import { MEDIA_SLAVED_LOOK_AHEAD_SEC } from '../shared/audio/platform/clocks/mediaClockStep';
 import Stack from '@mui/material/Stack';
 import AppTooltip from '../shared/components/AppTooltip';
 import DiceIcon from '../shared/components/DiceIcon';
@@ -366,7 +367,7 @@ const App: React.FC = () => {
             metronomePrefsRef.current,
             Math.round(metronomeVolumeRef.current * masterVolumeRef.current * 100),
             0,
-            PLAYBACK_CLICK_LOOK_AHEAD_SEC,
+            MEDIA_SLAVED_LOOK_AHEAD_SEC,
             { trustFrozen: true, audioTime: clock.audioTime },
           );
         }

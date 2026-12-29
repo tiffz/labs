@@ -127,13 +127,6 @@ export type GridClickStyle = {
   accentBeatOne: boolean;
 };
 
-/**
- * How far ahead chart and progression playback queue clicks, in seconds. Without it a click is found
- * only once its beat has passed, so it sounds up to a frame late. It must outlast a slow frame;
- * stopping, or turning the metronome off, calls off what is queued.
- */
-export const PLAYBACK_CLICK_LOOK_AHEAD_SEC = 0.2;
-
 /** Default click gain is 0.5; this puts a bright beat 1 at 0.7, the most that leaves headroom. */
 const BRIGHT_CLICK_GAIN = 1.4;
 
@@ -436,7 +429,9 @@ export class GridMetronomeScheduler {
 
       if (horizonSlot <= this.lastGlobalSlot) return;
 
-      await this.ensureAudio(ctx, prefs);
+      // With everything loaded, queue now: even a settled await lets the caller's own work run first,
+      // and building a chord takes 260 ms on a slow device.
+      if (ctx.state !== 'running' || !this.isWarm(prefs)) await this.ensureAudio(ctx, prefs);
 
       // Never emit a negative slot: those are before beat 1 and are not part of the grid.
       for (
