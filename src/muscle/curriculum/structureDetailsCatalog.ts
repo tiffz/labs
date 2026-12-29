@@ -11,7 +11,7 @@ export const STRUCTURE_DETAILS_BY_ID: Record<string, StructureDetails> = {
   },
   bone_sternum: {
     definition:
-      'Chest keystone on the center line; the manubrium projects forward and anchors the clavicles.',
+      'Chest keystone on the center line; the sternal angle projects forward and the manubrium anchors the clavicles.',
     latinName: 'Sternum',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Sternum',
   },
@@ -25,13 +25,13 @@ export const STRUCTURE_DETAILS_BY_ID: Record<string, StructureDetails> = {
     definition:
       'Central post from skull base to pelvis; C7 and lumbar curves read in profile and back views.',
     colloquialNames: ['spine', 'backbone', 'vertebral column'],
-    latinName: 'Vertebral column',
+    latinName: 'Columna vertebralis',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Vertebral_column',
   },
   bone_pelvis: {
     definition:
       'Torso base bucket; ASIS landmarks and pelvic tilt drive contrapposto and leg attachment.',
-    colloquialNames: ['hip bone', 'pelvic girdle'],
+    colloquialNames: ['pelvic girdle'],
     latinName: 'Pelvis',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Pelvis',
   },
@@ -42,7 +42,7 @@ export const STRUCTURE_DETAILS_BY_ID: Record<string, StructureDetails> = {
   },
   bone_radius: {
     definition: 'Forearm bone that crosses the ulna in pronation; shapes the front forearm wedge.',
-    latinName: 'Radius (bone)',
+    latinName: 'Radius',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Radius_(bone)',
   },
   bone_ulna: {
@@ -137,7 +137,7 @@ export const STRUCTURE_DETAILS_BY_ID: Record<string, StructureDetails> = {
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Deltoid_muscle',
   },
   muscle_deltoid_lateral: {
-    definition: 'Shoulder cap width in three-quarter views; caps the acromion and reads as the widest point of the shoulder.',
+    definition: 'Shoulder cap width in three-quarter views; hangs from the acromion and reads as the widest point of the shoulder.',
     colloquialNames: ['side delt', 'middle deltoid'],
     latinName: 'Musculus deltoideus',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Deltoid_muscle',
@@ -259,7 +259,7 @@ export const STRUCTURE_DETAILS_BY_ID: Record<string, StructureDetails> = {
   bone_phalanges_hand: {
     definition: 'Finger segments in linked cylinders, three per finger and two in the thumb; knuckle spacing drives hand gesture.',
     colloquialNames: ['finger bones'],
-    latinName: 'Phalanges of the hand',
+    latinName: 'Phalanges manus',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Phalanx_bone',
   },
   muscle_thenar_eminence: {
@@ -382,7 +382,7 @@ export const STRUCTURE_DETAILS_BY_ID: Record<string, StructureDetails> = {
   bone_phalanges_foot: {
     definition: 'Toe segments in shorter cylinders than the hand; big toe has two, others three.',
     colloquialNames: ['toe bones'],
-    latinName: 'Phalanges of the foot',
+    latinName: 'Phalanges pedis',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Phalanx_bone',
   },
   muscle_abductor_hallucis: {
@@ -391,7 +391,7 @@ export const STRUCTURE_DETAILS_BY_ID: Record<string, StructureDetails> = {
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Abductor_hallucis_muscle',
   },
   muscle_flexor_digitorum_brevis: {
-    definition: 'Plantar muscle flexing the four small toes; shapes the forefoot pad on the sole.',
+    definition: 'Plantar muscle flexing the four small toes; fills the middle of the sole.',
     latinName: 'Musculus flexor digitorum brevis',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Flexor_digitorum_brevis_muscle',
   },
@@ -401,7 +401,7 @@ export const STRUCTURE_DETAILS_BY_ID: Record<string, StructureDetails> = {
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Lumbricals_of_the_foot',
   },
   muscle_extensor_digitorum_brevis: {
-    definition: 'Dorsal foot volume above metatarsals; lifts on toe extension.',
+    definition: 'Small mound on top of the foot, just in front of the outer ankle; lifts on toe extension.',
     latinName: 'Musculus extensor digitorum brevis',
     wikipediaUrl: 'https://en.wikipedia.org/wiki/Extensor_digitorum_brevis_muscle',
   },

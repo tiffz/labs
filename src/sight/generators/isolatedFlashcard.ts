@@ -1,5 +1,6 @@
 import { getLevelConfig } from '../levels';
 import type { PracticeGenConstraints } from '../progress/types';
+import { displayedColor } from '../scoring/displayedColor';
 import { clampColorState } from '../scoring/perceptualScore';
 import { coolerSide, warmerSide } from '../scoring/temperature';
 import type {
@@ -131,8 +132,15 @@ function pairForAxis(
   const rightPair = applyAxisDelta(rightBase, axis, deltaL, deltaC, deltaH);
 
   const swap = rng() < 0.5;
-  const left = swap ? leftPair.low : leftPair.high;
-  const right = swap ? rightPair.high : rightPair.low;
+  const asked = {
+    left: swap ? leftPair.low : leftPair.high,
+    right: swap ? rightPair.high : rightPair.low,
+  };
+  // Clipping to sRGB can swap which side is lighter, so grade lightness on what the screen shows.
+  // Chroma and temperature stay as asked: published measures disagree about those close calls.
+  const byLightness = axis === 'lighter' || axis === 'darker';
+  const left = byLightness ? displayedColor(asked.left) : asked.left;
+  const right = byLightness ? displayedColor(asked.right) : asked.right;
 
   return { left, right, correct: correctSideForAxis(axis, left, right) };
 }
