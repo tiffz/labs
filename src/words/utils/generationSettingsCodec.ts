@@ -248,6 +248,8 @@ function parseCompactV3(parsed: CompactGsV3): WordRhythmGenerationSettings {
   const rules = rulesFromMask(parsed.r);
   const [s16, s8, dot, s4] = parsed.nv;
   return {
+    // Settings from before styles existed. The link names the style beside them.
+    style: 'groove',
     ...rules,
     noteValueBias: {
       sixteenth: clampBias(s16),
@@ -296,6 +298,7 @@ function migrateV2ToV3(v2: V2Shape): WordRhythmGenerationSettings {
   }
 
   return {
+    style: 'groove',
     fillRests: Boolean(mut.midMeasureRests),
     subdivideNotes: hasGrooveMutations,
     stretchSyllables: Boolean(mut.crossBarTies),

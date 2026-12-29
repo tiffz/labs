@@ -7,6 +7,7 @@ import {
 } from '../../shared/rhythm/timeSignatureUtils';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import { parseRhythm } from '../../shared/rhythm/rhythmParser';
+import { buildNaturalRhythm } from './naturalRhythm';
 import { getWordShape, fitWordShapeToSlot } from './wordShapeTemplates';
 import { mutateTemplate, applyFreestyle, enforceMinDuration } from './generationPipeline';
 
@@ -38,6 +39,7 @@ import type {
   MutationId,
   NoteValueBias,
   PhrasingMode,
+  RhythmStyle,
   SyllableHit,
   WordAnalysis,
   WordRhythmResult,
@@ -58,6 +60,9 @@ interface GenerateOptions {
 }
 
 export interface WordRhythmGenerationSettings {
+  /** Natural follows the words' stress. Groove fits the words to a drum pattern, using the rules below. */
+  style: RhythmStyle;
+
   // Template mutation rules
   fillRests: boolean;
   subdivideNotes: boolean;
@@ -88,6 +93,7 @@ export interface WordRhythmGenerationSettings {
 
 export const DEFAULT_WORD_RHYTHM_GENERATION_SETTINGS: WordRhythmGenerationSettings =
   {
+    style: 'groove',
     fillRests: false,
     subdivideNotes: false,
     stretchSyllables: false,
@@ -558,6 +564,7 @@ function mergeGenerationSettings(
   });
 
   return {
+    style: overrides.style ?? base.style,
     fillRests: overrides.fillRests ?? base.fillRests,
     subdivideNotes: overrides.subdivideNotes ?? base.subdivideNotes,
     stretchSyllables: overrides.stretchSyllables ?? base.stretchSyllables,
@@ -2105,16 +2112,27 @@ export function generateWordRhythm(
     }
   }
 
-  const mapped = buildNotationFromAnalyses(
-    analyses,
-    options.timeSignature,
-    rhythmSeed,
-    soundSeed,
-    lineStartWordIndices,
-    lineByWordIndex,
-    lineSyllableCounts,
-    options.generationSettings
-  );
+  const mapped =
+    options.generationSettings?.style === 'natural'
+      ? buildNaturalRhythm({
+          lines: lines.map((_, lineIndex) =>
+            analyses.filter((_analysis, index) => lineByWordIndex.get(index) === lineIndex)
+          ),
+          timeSignature: options.timeSignature,
+          rhythmSeed,
+          soundSeed,
+          random: seededUnit,
+        })
+      : buildNotationFromAnalyses(
+          analyses,
+          options.timeSignature,
+          rhythmSeed,
+          soundSeed,
+          lineStartWordIndices,
+          lineByWordIndex,
+          lineSyllableCounts,
+          options.generationSettings
+        );
   const dictionaryCount = analyses.filter(
     (item) => item.source === 'dictionary'
   ).length;

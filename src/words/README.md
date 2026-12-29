@@ -31,6 +31,12 @@ If the dictionary or VexFlow fails, its import resolves to a message in place. A
 
 `goldenRhythms.json` pins the rhythm of sample lyrics. Links hold lyrics, not rhythms, so a change there rewrites people's songs. The dictionary file (`data/stressDictionary.txt`) is in git for the same reason. When `cmu-pronouncing-dictionary` changes, a test fails until you run `npm run generate:words-stress-dictionary`. Look at which words changed before you commit it.
 
+## Rhythm styles
+
+- **Natural** ([`naturalRhythm.ts`](utils/naturalRhythm.ts)) is the default for a new song. Strong syllables land on the beat, and light ones share it. Randomize varies it. It ignores the section's drum pattern, which still drives the backing beat.
+- **Groove** ([`prosodyEngine.ts`](utils/prosodyEngine.ts)) fits the words to the section's drum pattern, shaped by the rules in Generation settings. Every song from before styles existed uses it.
+- Natural reads only stress. On 2026-12-28 we also tried timing measured from 2.6 million recorded words (LibriSpeech). In a blind test of ten phrases the owner chose it 4 times, where 8 was the bar, so it was left out.
+
 ## Links
 
 A song lives in its link, so a link that opens as another song is lost work. [`wordsLink.ts`](utils/wordsLink.ts) reads one, in every format Words has written; [`useWordsUrlState`](hooks/useWordsUrlState.ts) writes one.
@@ -40,13 +46,15 @@ A song lives in its link, so a link that opens as another song is lost work. [`w
 | `song`                 | sections and key, as base64url JSON                           | it is the default song                                              |
 | `pat64`                | a copy of the rhythm. Only a link with no song plays it       | it is the default song's own rhythm, or the dictionary has not come |
 | `gs`                   | generation settings, as base64url JSON (three versions)       | default                                                             |
+| `style`                | `natural` or `groove`                                         | see below                                                           |
 | `time`, `bpm`          | meter, tempo                                                  | 4/4, 100                                                            |
 | `met`, `af`            | metronome and auto-follow, `0` or `1`                         | on                                                                  |
 | `dvol`, `csnd`, `cvol` | drum volume, chord sound, chord volume                        | 100, `piano`, 58                                                    |
 | `ckey`                 | the key again                                                 | C                                                                   |
 | `l`, `pat`             | the first section's lyrics, a plain rhythm. Read, not written | always                                                              |
 
-- A param that is missing means the default, on Back as on a fresh load. Never "whatever is on screen".
+- **A link that holds anything but names no `style` is Groove.** It is from before styles existed, and Natural would rewrite its song. Only an empty address is Natural. So a Natural song always writes `style`, and a Groove one writes it only when the link would otherwise be empty.
+- Any other param that is missing means the default, on Back as on a fresh load. Never "whatever is on screen".
 - Only a person's change makes a history entry, and changes to the song less than 0.9 s apart share one, so a run of typing is one step Back. Tidying an older link, or adding a rhythm that has just arrived, rewrites the entry in place. A link that cannot be read is left as it came.
 
 ## Phone layout
@@ -60,6 +68,7 @@ At 760px and under (`WORDS_PHONE_MAX_WIDTH_PX`), ranked per [`RESPONSIVE_DESIGN.
 
 ## Generation settings UX
 
+- The rhythm style comes first. In Natural the Groove rules are hidden, because they do nothing there; they come back as they were.
 - Generation controls include inline info tooltips for quick guidance.
 - `line-break empty-space bias` is enabled by default and biases short rests between dense lyric lines.
 - `template influence` and motif/adventure settings can be combined for tighter or looser phrasing.

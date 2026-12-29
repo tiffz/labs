@@ -8,6 +8,7 @@ import {
   mergePartialGenerationSettings,
 } from './generationSettingsCodec';
 import type { WordRhythmGenerationSettings } from './prosodyEngine';
+import type { RhythmStyle } from './prosodyEngineTypes';
 import { normalizeSectionsSnapshot } from './sectionSnapshot';
 import { decodeBase64UrlUtf8 } from './urlStateCodec';
 import {
@@ -16,6 +17,7 @@ import {
   DEFAULT_SECTIONS,
   DEFAULT_SONG_KEY,
   DEFAULT_TIME_SIGNATURE,
+  GROOVE_GENERATION_SETTINGS,
   TIME_SIGNATURE_OPTIONS,
   URL_PARAM_AUTOFOLLOW,
   URL_PARAM_BPM,
@@ -29,9 +31,27 @@ import {
   URL_PARAM_PATTERN,
   URL_PARAM_PATTERN_B64,
   URL_PARAM_SECTIONS,
+  URL_PARAM_STYLE,
   URL_PARAM_TIME,
 } from './wordsAppDefaults';
 import { resetTemplatesForTimeSignature } from './wordsTemplateHelpers';
+
+/** Every param a link could hold before styles existed. */
+const WORDS_LINK_PARAMS = [
+  URL_PARAM_SECTIONS,
+  URL_PARAM_LYRICS,
+  URL_PARAM_PATTERN,
+  URL_PARAM_PATTERN_B64,
+  URL_PARAM_GENERATION_SETTINGS,
+  URL_PARAM_TIME,
+  URL_PARAM_BPM,
+  URL_PARAM_METRONOME,
+  URL_PARAM_AUTOFOLLOW,
+  URL_PARAM_DRUMS_VOLUME,
+  URL_PARAM_CHORD_SOUND,
+  URL_PARAM_CHORD_VOLUME,
+  URL_PARAM_CHORD_KEY,
+];
 
 /** Everything a link says about the song. The address leaves out whatever is at its default. */
 export type WordsLinkState = {
@@ -60,15 +80,18 @@ export const WORDS_LINK_DEFAULTS: Readonly<WordsLinkState> = {
   chordVolume: 58,
 };
 
-/** Whether the words, key, meter and settings, which make the rhythm, are all still the default's. */
-export function isDefaultSong(
+/**
+ * Whether a link's own rhythm belongs to this song: the default words, key and meter, in the Groove
+ * settings that every such link was made with.
+ */
+export function canPlayLinkRhythm(
   song: Pick<WordsLinkState, 'sections' | 'songKey' | 'timeSignature' | 'generationSettings'>
 ): boolean {
   return (
     song.sections === WORDS_LINK_DEFAULTS.sections &&
     song.songKey === WORDS_LINK_DEFAULTS.songKey &&
     song.timeSignature === WORDS_LINK_DEFAULTS.timeSignature &&
-    song.generationSettings === WORDS_LINK_DEFAULTS.generationSettings
+    song.generationSettings === GROOVE_GENERATION_SETTINGS
   );
 }
 
@@ -97,7 +120,17 @@ function readTimeSignature(param: string | null): TimeSignature | undefined {
 function readGenerationSettings(param: string | null): WordRhythmGenerationSettings | undefined {
   const decoded = param ? decodeBase64UrlUtf8(param) : null;
   const parsed = decoded ? decodeGenerationSettingsJson(decoded) : null;
-  return parsed ? mergePartialGenerationSettings(APP_DEFAULT_GENERATION_SETTINGS, parsed) : undefined;
+  return parsed ? mergePartialGenerationSettings(GROOVE_GENERATION_SETTINGS, parsed) : undefined;
+}
+
+/**
+ * An address with nothing in it is a new song, so it gets today's default. One that holds anything
+ * but names no style is from before styles existed, when every song was Groove.
+ */
+function readStyle(params: URLSearchParams): RhythmStyle {
+  const style = params.get(URL_PARAM_STYLE);
+  if (style === 'natural' || style === 'groove') return style;
+  return WORDS_LINK_PARAMS.some((name) => params.has(name)) ? 'groove' : 'natural';
 }
 
 const readSwitch = (param: string | null, fallback: boolean) =>
@@ -135,6 +168,7 @@ export function readWordsLink(search: string): WordsLink {
   const lyrics = lyricsParam ? decodeBase64UrlUtf8(lyricsParam) : null;
   const settingsParam = params.get(URL_PARAM_GENERATION_SETTINGS);
   const settings = readGenerationSettings(settingsParam);
+  const style = readStyle(params);
 
   let sections = song.sections;
   if (!sections) {
@@ -155,7 +189,12 @@ export function readWordsLink(search: string): WordsLink {
     timeSignature,
     metronomeEnabled: readSwitch(params.get(URL_PARAM_METRONOME), defaults.metronomeEnabled),
     autoFollowPlayback: readSwitch(params.get(URL_PARAM_AUTOFOLLOW), defaults.autoFollowPlayback),
-    generationSettings: settings ?? defaults.generationSettings,
+    generationSettings:
+      style === 'groove'
+        ? (settings ?? GROOVE_GENERATION_SETTINGS)
+        : settings
+          ? { ...settings, style }
+          : defaults.generationSettings,
     drumsVolume: readNumber(params.get(URL_PARAM_DRUMS_VOLUME), 0, 100, defaults.drumsVolume),
     chordSoundType:
       SOUND_OPTIONS.find((option) => option.value === soundParam)?.value ?? defaults.chordSoundType,
@@ -167,7 +206,7 @@ export function readWordsLink(search: string): WordsLink {
     (patternParam ? decodeBase64UrlUtf8(patternParam) : null) ?? params.get(URL_PARAM_PATTERN);
   return {
     ...state,
-    rhythm: isDefaultSong(state) && pattern?.trim() ? pattern : null,
+    rhythm: canPlayLinkRhythm(state) && pattern?.trim() ? pattern : null,
     isReadable:
       !(songParam && !song.sections) &&
       !(lyricsParam && lyrics === null) &&
