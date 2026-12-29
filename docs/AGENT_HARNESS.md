@@ -8,11 +8,32 @@ the choices. Read it before you add a rule, skill, hook or gate.
 | It is…                                              | Put it in                            | Why                                            |
 | --------------------------------------------------- | ------------------------------------ | ---------------------------------------------- |
 | Something that must happen, or never happen         | A hook, a test or a `check:` script  | Prose is advice. Agents skip it under pressure |
-| A fact every session needs                          | `AGENTS.md` or an `alwaysApply` rule | Costs every session, so it has a size budget   |
-| A constraint on some files                          | A rule with `globs:`                 | Loads only when a matching file is touched     |
+| A fact every session needs                          | `AGENTS.md` or an `always_on` rule   | Costs every session, so it has a size budget   |
+| A constraint on some files                          | A rule with `trigger: glob`          | Loads only when a matching file is touched     |
 | A procedure with steps                              | A skill                              | Loads only when used                           |
 | Work a script can decide (count, compare, classify) | A script the skill or workflow calls | Same answer every time, and no tokens          |
 | The story behind a rule                             | `docs/`, linked from the rule        | Useful once, costly every time                 |
+
+## One source, three tools
+
+`npm run generate:agent-guidance` writes every copy, and `check:agent-guidance` fails when one is stale.
+
+| What                | Edit this               | Antigravity reads         | Claude Code reads       | Cursor reads      |
+| ------------------- | ----------------------- | ------------------------- | ----------------------- | ----------------- |
+| Rules               | `.agents/rules/`        | the source                | `.claude/rules/`        | `.cursor/rules/`  |
+| Skills              | `.agents/skills/`       | the source                | `.claude/skills/`       | `.cursor/skills/` |
+| Reviewer subagents  | `.claude/agents/`       | `.agents/agents/`         | the source              | none              |
+| MCP servers         | `.mcp.json`             | `.agents/mcp_config.json` | the source              | none              |
+| Tool hook           | `scripts/agent-hooks/`  | `.agents/hooks.json`      | `.claude/settings.json` | none              |
+| Allow and deny list | `.claude/settings.json` | none: set it in the app   | the source              | none              |
+
+What Antigravity does differently ([its docs](https://antigravity.google/docs/rules), read 2026-12-29):
+
+- It drops a rule without a valid `trigger:`, and cuts a rule file or `AGENTS.md` off at 24,000 bytes,
+  both without a message. The generator fails on either.
+- It does not load `src/<app>/AGENTS.md` by itself. Open the one for the app you are editing.
+- It matches a hook against the tool's current name only. Tools have been renamed once already.
+- It blocks this repo's hooks, MCP servers and subagents until you trust the folder.
 
 ## What runs, in order
 
@@ -20,7 +41,8 @@ the choices. Read it before you add a rule, skill, hook or gate.
    `.claude/settings.json`. It denies hand edits to generated files, denies heavy commands
    that do not hold the machine-wide lock ([`CI_RELIABILITY.md`](CI_RELIABILITY.md)), and asks
    the owner before the common ways to skip the git hooks (`git commit --no-verify` is denied
-   outright). Claude Code only; Cursor and others rely on the git hooks. A session reads its hooks
+   outright). Claude Code and Antigravity (`.agents/hooks.json`) run it; Cursor and others rely on the
+   git hooks. A session reads its hooks
    when it starts, so test a hook change in a new one.
 2. **Before a commit or push:** `.husky/`. Run one heavy gate at a time on this machine:
    [`CI_RELIABILITY.md`](CI_RELIABILITY.md).

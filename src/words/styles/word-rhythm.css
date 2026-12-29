@@ -656,6 +656,31 @@ body,
 }
 
 /* Generation settings — flat two-column grid */
+.words-rhythm-style {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.words-rhythm-style-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.words-rhythm-style .words-generation-hint {
+  flex-basis: 100%;
+  margin: 2px 0 8px;
+  font-size: 0.75rem;
+}
+
+.words-section-settings-menu .words-generation-hint {
+  margin: -2px 0 8px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #475569;
+}
+
 .words-gs-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

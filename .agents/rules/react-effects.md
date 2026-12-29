@@ -1,8 +1,7 @@
 ---
 description: Before writing a useEffect - use one only for things outside React, never to reset a draft, and always guard async work
-globs:
-  - 'src/**/*.tsx'
-  - 'src/**/use*.ts'
+trigger: glob
+globs: 'src/**/*.tsx, src/**/use*.ts'
 ---
 
 # React effects

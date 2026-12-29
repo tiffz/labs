@@ -1,6 +1,5 @@
 ---
 description: Avoid unintended horizontal scroll on primary page surfaces; fix on sight and add smoke coverage when touching layout.
-alwaysApply: false
 globs:
   - src/**/*.tsx
   - src/**/*.css

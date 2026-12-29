@@ -39,10 +39,16 @@ export type TemplatePreset = (typeof TEMPLATE_PRESETS)[number];
 
 export const BACKING_FALLBACK_TEMPLATE = 'D---D---D---D---';
 
-export const APP_DEFAULT_GENERATION_SETTINGS: WordRhythmGenerationSettings =
+/** Every song had these before the Natural style, and links from then still open with them. */
+export const GROOVE_GENERATION_SETTINGS: WordRhythmGenerationSettings =
   mergePartialGenerationSettings(DEFAULT_WORD_RHYTHM_GENERATION_SETTINGS, {
     templateNotation: TEMPLATE_PRESETS[0].notation,
   });
+
+export const APP_DEFAULT_GENERATION_SETTINGS: WordRhythmGenerationSettings = {
+  ...GROOVE_GENERATION_SETTINGS,
+  style: 'natural',
+};
 
 export const SECTION_CREATE_DEFAULTS = {
   templateNotation: TEMPLATE_PRESETS[0].notation,
@@ -88,6 +94,7 @@ export const URL_PARAM_TIME = 'time';
 export const URL_PARAM_METRONOME = 'met';
 export const URL_PARAM_AUTOFOLLOW = 'af';
 export const URL_PARAM_GENERATION_SETTINGS = 'gs';
+export const URL_PARAM_STYLE = 'style';
 export const URL_PARAM_DRUMS_VOLUME = 'dvol';
 export const URL_PARAM_CHORD_SOUND = 'csnd';
 export const URL_PARAM_CHORD_VOLUME = 'cvol';
@@ -101,6 +108,7 @@ export const URL_HISTORY_REPLACE_DEBOUNCE_PARAMS = new Set<string>([
   URL_PARAM_PATTERN_B64,
   URL_PARAM_BPM,
   URL_PARAM_GENERATION_SETTINGS,
+  URL_PARAM_STYLE,
   URL_PARAM_DRUMS_VOLUME,
   URL_PARAM_CHORD_VOLUME,
 ]);

@@ -1,14 +1,7 @@
 ---
 description: Encore practice resource chip DnD — stable DOM during drag, post-drop click suppress
-globs:
-  - src/encore/components/song/PracticeResourceDnD.tsx
-  - src/encore/components/song/practiceResourceDragContext.ts
-  - src/encore/components/song/PracticeResourcesPanel*.tsx
-  - src/encore/components/song/usePracticeResourceDnD.ts
-  - src/encore/ui/EncoreMediaLinkRow.tsx
-  - src/encore/repertoire/practiceResourceOrder.ts
-  - src/encore/repertoire/practiceResourceDragIds.ts
-  - e2e/smoke/encore-practice-resource-dnd.spec.ts
+trigger: glob
+globs: 'src/encore/components/song/PracticeResourceDnD.tsx, src/encore/components/song/practiceResourceDragContext.ts, src/encore/components/song/PracticeResourcesPanel*.tsx, src/encore/components/song/usePracticeResourceDnD.ts, src/encore/ui/EncoreMediaLinkRow.tsx, src/encore/repertoire/practiceResourceOrder.ts, src/encore/repertoire/practiceResourceDragIds.ts, e2e/smoke/encore-practice-resource-dnd.spec.ts'
 ---
 
 # Encore practice resource DnD

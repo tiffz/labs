@@ -1,6 +1,6 @@
 ---
 description: Spike first, run cheap gates early, and prove which code and machine a result came from
-alwaysApply: true
+trigger: always_on
 ---
 
 # Session throughput

@@ -18,6 +18,7 @@ type SectionColumnContext = Pick<
   | 'isPlaying'
   | 'canPlay'
   | 'defaultTemplateNotation'
+  | 'rhythmStyle'
   | 'songKey'
   | 'bpm'
   | 'timeSignature'

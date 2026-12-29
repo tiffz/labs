@@ -15,6 +15,8 @@ import { ASSIGNMENT, SHELLS, simpleCommands } from './shellCommands.mjs';
 /** Files a generator overwrites. A hand edit is lost at the next commit. */
 const GENERATED = [
   { re: /^\.(?:claude|cursor)\/(?:rules|skills)\//, source: '.agents/', command: 'npm run generate:agent-guidance' },
+  { re: /^\.agents\/agents\//, source: '.claude/agents/', command: 'npm run generate:agent-guidance' },
+  { re: /^\.agents\/mcp_config\.json$/, source: '.mcp.json', command: 'npm run generate:agent-guidance' },
   {
     re: /^src\/ui\/generatedSharedCatalog\.ts$/,
     source: 'the shared components it lists',
@@ -213,10 +215,13 @@ export function judgeToolCall({ tool_name: tool, tool_input: input, cwd }) {
   return null;
 }
 
-const ANTIGRAVITY_EDIT_TOOLS = new Set([
-  'write_to_file',
-  'replace_file_content',
-  'multi_replace_file_content',
+/** Edit tools and the argument that names the file. The last three are the names before 2.43. */
+const ANTIGRAVITY_EDIT_TOOLS = new Map([
+  ['write_file', 'Path'],
+  ['edit_file', 'Path'],
+  ['write_to_file', 'TargetFile'],
+  ['replace_file_content', 'TargetFile'],
+  ['multi_replace_file_content', 'TargetFile'],
 ]);
 
 /** Antigravity PreToolUse payload adapter (camelCase protojson). */
@@ -226,8 +231,6 @@ export function judgeAntigravityToolCall({ toolCall, cwd }) {
   if (name === 'run_command' && typeof args?.CommandLine === 'string') {
     return judgeCommand(args.CommandLine) ?? judgeHeavyCommand(args.CommandLine, cwd);
   }
-  if (ANTIGRAVITY_EDIT_TOOLS.has(name) && typeof args?.TargetFile === 'string') {
-    return judgeEdit(args.TargetFile, cwd);
-  }
-  return null;
+  const file = args?.[ANTIGRAVITY_EDIT_TOOLS.get(name)];
+  return typeof file === 'string' ? judgeEdit(file, cwd) : null;
 }

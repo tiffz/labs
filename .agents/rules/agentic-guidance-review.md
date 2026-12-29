@@ -1,11 +1,7 @@
 ---
 description: Adding or editing agent guidance (subagents, skills, rules) runs the labs-agentic-review gate and regenerates the tool copies
-globs:
-  - .agents/rules/**
-  - .agents/skills/**
-  - .claude/agents/**
-  - .claude/settings.json
-  - scripts/agent-hooks/**
+trigger: glob
+globs: '.agents/rules/**, .agents/skills/**, .claude/agents/**, .claude/settings.json, scripts/agent-hooks/**'
 ---
 
 # Agentic guidance review

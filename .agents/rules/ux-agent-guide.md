@@ -1,10 +1,7 @@
 ---
 description: UX gestalt, journey hierarchy, redundancy, and spec hygiene for Labs UI
-globs:
-  - src/**/components/**
-  - src/**/App.tsx
-  - src/**/*.css
-  - src/**/phases/**
+trigger: glob
+globs: 'src/**/components/**, src/**/App.tsx, src/**/*.css, src/**/phases/**'
 ---
 
 # UX agent guide (scoped)
