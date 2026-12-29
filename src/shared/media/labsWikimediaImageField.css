@@ -117,9 +117,6 @@
 }
 
 .labs-wikimedia-field__chevron {
-  flex: 0 0 auto;
-  font-size: 0.7rem;
-  line-height: 1;
   color: var(--text-muted, #6b7280);
 }
 

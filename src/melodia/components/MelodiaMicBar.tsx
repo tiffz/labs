@@ -10,6 +10,7 @@ import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
 import AnchoredPopover from '../../shared/components/AnchoredPopover';
 import type { MicrophoneDevice } from '../../shared/music/pitch/microphonePitchInput';
 
@@ -137,11 +138,7 @@ export default function MelodiaMicBar({
             px: 1.25,
             textTransform: 'none',
           }}
-          endIcon={(
-            <Box component="span" aria-hidden sx={{ fontSize: '0.8rem', lineHeight: 1, opacity: panelOpen ? 1 : 0.75 }}>
-              ▼
-            </Box>
-          )}
+          endIcon={<LabsDisclosureChevron open={panelOpen} />}
         >
           <Typography variant="caption" sx={{ fontWeight: 700, mr: 0.5 }}>
             {compactLabel}

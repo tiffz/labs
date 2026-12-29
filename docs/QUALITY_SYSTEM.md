@@ -27,11 +27,11 @@ a change legitimately raises it. Bundle size, Lighthouse floors, the duplication
 ratchet, the cycle allowlist, and the CSS-`!important` baseline all work this
 way.
 
-The keystone that closes both loops on every change: the **merge gate**
-([`labs-local-review`](../.agents/skills/labs-local-review/SKILL.md), [ADR 0023](adr/0023-local-review-merge-gate.md)) —
-three fresh-context reviewers (code / product / guidance) plus the automated
-gates run before merge to `main`, so a regression in any attribute has to get
-past both a machine and an independent opinion.
+The keystone that closes both loops on every change: **presubmit + CI +
+self-verification** ([`major-change-review-gates.md`](../.agents/rules/major-change-review-gates.md)),
+backed by advisory fresh-context reviewers ([`labs-local-review`](../.agents/skills/labs-local-review/SKILL.md),
+[ADR 0023](adr/0023-local-review-merge-gate.md)) on large, unfamiliar, or
+multi-surface durability changes.
 
 **The loop runs itself at night.** The [nightly quality agent](NIGHTLY_QUALITY.md) takes the worst
 measured problem, fixes it, and merges only when the numbers improve and nothing else got worse.
@@ -86,7 +86,8 @@ and content-heavy apps must have both:
 This is the reinforcing loop in practice. When a session hits a problem:
 
 1. **Name the root-cause class** (reuse a label from `CONTINUOUS_PROCESS_IMPROVEMENT.md` § Root cause classes, or add one).
-2. **On the second occurrence in a session — or when the user asks — codify it**
+2. **On the second occurrence — or when the user asks — codify it, once
+   [its cause is shown](../.agents/rules/guardrails-must-be-falsifiable.md#is-the-cause-true)**
    at the cheapest durable layer that would have prevented it: a test > a
    ratchet > a lint rule > a scoped `.agents/rule` > a doc. Prefer the layer a
    future agent cannot skip.
@@ -103,7 +104,7 @@ gate defends every future cycle. That difference is the whole system.
   improves the metric.
 - **Fixing a flake with a retry.** Retries hide the reinforcing loop's input —
   the flake never gets root-caused, and CI trust decays (`flaky-tests.md`).
-- **Codifying prematurely.** One occurrence is a fix; the _second_ is a pattern.
+- **Codifying prematurely.** One occurrence is a fix; the _second_ may be a pattern, if both share a cause.
   Codifying every one-off grows guidance faster than anyone can read it, which
   is its own decay. Balance implementing over backlog growth.
 - **A green CI that measures the wrong thing.** An advisory nobody reads, or a

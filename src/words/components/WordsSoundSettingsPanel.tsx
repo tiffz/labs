@@ -3,6 +3,7 @@ import { useFocusMenuOnOpen } from '../../shared/a11y/useFocusMenuOnOpen';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import type { PlaybackSettings } from '../../shared/rhythm/types';
 import type { SampledPianoLoadState } from '../../shared/music/sampledPianoLoadState';
+import { LABS_CREDITS_HREF } from '../../shared/legal/labsCredits';
 import type { SoundType } from '../../shared/music/soundOptions';
 import { PlaybackSoundSelect } from '../../shared/components/music/PlaybackSoundSelect';
 import { PlaybackVolumeRow } from '../../shared/components/music/PlaybackVolumeRow';
@@ -269,8 +270,16 @@ export default function WordsSoundSettingsPanel({
           checked={autoFollowPlayback}
           onChange={(event) => onAutoFollowPlaybackChange(event.target.checked)}
         />
-        auto-follow playback
+        Auto-follow playback
       </label>
+      <a
+        className="words-credits-link"
+        href={LABS_CREDITS_HREF}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Credits and licenses
+      </a>
     </div>
   );
 }

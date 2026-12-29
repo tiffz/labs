@@ -34,7 +34,9 @@ describe('WordsScoreActionsBar', () => {
     expect(screen.getByText('Copy ASCII chord chart')).toBeInTheDocument();
 
     rerender(<WordsScoreActionsBar {...props} hasRhythm={false} />);
-    await waitFor(() => expect(screen.queryByText('Copy ASCII chord chart')).toBeNull());
-    expect(screen.getByRole('button', { name: 'export song' })).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.queryByText('Copy ASCII chord chart')).toBeNull()
+    );
+    expect(screen.getByRole('button', { name: 'Export song' })).toBeDisabled();
   });
 });

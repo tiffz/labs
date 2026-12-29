@@ -61,7 +61,7 @@ function openWords(link: string, rhythm: string | null) {
           setChordSoundType: ignore,
           setChordVolume: ignore,
         },
-        { current: { lastPushTime: 0 } }
+        { current: { lastChangeTime: 0 } }
       );
     },
     { initialProps: { rhythm } as { rhythm: string | null; lyrics?: string } }

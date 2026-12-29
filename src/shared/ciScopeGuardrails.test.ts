@@ -76,3 +76,43 @@ describe('scoped Vitest always runs the repo-wide guards', () => {
     expect(readers.filter((rel) => !guards.includes(rel))).toEqual([]);
   });
 });
+
+describe('local presubmit scoping (scripts/lib/changedFiles.mjs)', () => {
+  it('excludes src/shared unit tests from full browser smoke fan-out while keeping runtime & helper code', async () => {
+    const { needsFullE2eSmoke } = await import(
+      // @ts-expect-error -- plain .mjs script module, no types
+      '../../scripts/lib/changedFiles.mjs'
+    );
+    expect(
+      needsFullE2eSmoke(['src/shared/agentHooks.test.ts', 'scripts/with-gate-lock.mjs']),
+    ).toBe(false);
+    expect(needsFullE2eSmoke(['src/shared/audio/clickService.ts'])).toBe(true);
+    expect(needsFullE2eSmoke(['src/shared/test/contrastAuditCore.ts'])).toBe(true);
+    expect(needsFullE2eSmoke(['e2e/smoke/app-shells.spec.ts'])).toBe(true);
+  });
+
+  it('sees uncommitted local changes when ci=false so pre-commit presubmit scopes accurately', async () => {
+    const { listChangedFiles } = await import(
+      // @ts-expect-error -- plain .mjs script module, no types
+      '../../scripts/lib/changedFiles.mjs'
+    );
+    const { execFileSync } = await import('node:child_process');
+    const { tmpdir } = await import('node:os');
+    const dir = fs.mkdtempSync(path.join(tmpdir(), 'labs-changed-files-'));
+    try {
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
+      git('init', '-b', 'main');
+      git('config', 'user.email', 'test@example.com');
+      git('config', 'user.name', 'Test');
+      fs.writeFileSync(path.join(dir, 'README.md'), 'init\n');
+      git('add', 'README.md');
+      git('commit', '-m', 'init');
+      fs.writeFileSync(path.join(dir, 'docs-note.md'), 'untracked\n');
+
+      expect(listChangedFiles('main', { cwd: dir, ci: true })).toEqual([]);
+      expect(listChangedFiles('main', { cwd: dir, ci: false })).toEqual(['docs-note.md']);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

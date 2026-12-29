@@ -3840,6 +3840,8 @@ body {
   background: #fffaf2;
   color: #6750a4;
   font-size: 20px;
+  /* It holds one arrow character. Roboto would download two files to draw it. */
+  font-family: system-ui, sans-serif;
   font-weight: bold;
   cursor: pointer;
   transition: all 0.2s ease;

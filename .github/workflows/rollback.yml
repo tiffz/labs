@@ -86,6 +86,13 @@ jobs:
 
       - name: Build rollback artifact
         env:
+          # The same settings as ci.yml's build, or the rolled-back site loses what they switch on:
+          # without the API key, no shared link opens. `rollbackBuildSettings.test.ts` compares them.
+          VITE_GOOGLE_API_KEY: ${{ secrets.VITE_GOOGLE_API_KEY }}
+          VITE_LABS_DRIVE_TESTER_HASHES: ${{ secrets.VITE_LABS_DRIVE_TESTER_HASHES }}
+          VITE_LABS_SESSION_BFF_URL: ${{ secrets.VITE_LABS_SESSION_BFF_URL || 'https://labs-session-bff.tiffz.workers.dev' }}
+          VITE_LABS_CRASH_BEACON_URL: ${{ vars.VITE_LABS_CRASH_BEACON_URL }}
+          VITE_APP_ENV: production
           # Same reason as ci.yml's build job — a non-production NODE_ENV ships React's
           # development bundle. See scripts/check-prod-build-mode.mjs.
           NODE_ENV: production

@@ -1,0 +1,281 @@
+/* Won't Fix. The canvas draws the floor; this is only the frame around it. */
+/* data-labs-scroll-lock-ok: fullscreen game, so the page itself never scrolls */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0b0d17;
+}
+.wf {
+  --wf-dark: #0b0d17;
+  --wf-paper: #e9e4d4;
+  --wf-company: #f7dfa0;
+  --wf-kevin: #9ad0c2;
+  --wf-energy: #f2b544;
+  --wf-log: 164px;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) var(--wf-log) / minmax(0, 1fr);
+  background: var(--wf-dark);
+  color: var(--wf-paper);
+  font:
+    14px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wf p,
+.wf h1 {
+  margin: 0;
+}
+.wf-stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+}
+.wf-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.wf-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.wf-hud {
+  isolation: isolate;
+  position: absolute;
+  inset: max(10px, env(safe-area-inset-top)) 12px auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px #000,
+    0 0 6px #000;
+}
+/* Keeps the words readable when a wall slides under them. */
+.wf-hud::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -40px -12px -28px;
+  background: linear-gradient(rgb(11 13 23 / 0.92) 60%, transparent);
+}
+.wf-right {
+  text-align: right;
+}
+.wf-pips {
+  display: flex;
+  gap: 2px;
+  margin-block: 4px;
+}
+.wf-pips.is-stamps {
+  justify-content: flex-end;
+  gap: 4px;
+}
+.wf-pips i {
+  width: 7px;
+  height: 12px;
+  background: #2a2f45;
+}
+.wf-pips.is-stamps i {
+  width: 12px;
+}
+.wf-pips i.is-on {
+  background: var(--wf-energy);
+}
+.wf-pips.is-stamps i.is-on {
+  background: #6ee08a;
+}
+/* The joke is a real button. It continues. */
+.wf-press {
+  display: block;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.wf-press:active {
+  transform: translateY(1px);
+}
+.wf-place {
+  display: block;
+  max-width: 22ch;
+  opacity: 0.8;
+}
+.wf-the-button {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 6px auto;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #fff;
+  font:
+    600 13px/1.4 system-ui,
+    sans-serif;
+  text-shadow: none;
+}
+/* Above the elevator card, so the music can always be turned off. */
+.wf-mute {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--wf-paper);
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.wf-log {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow: auto;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: #141828;
+  border-top: 3px solid #333b5c;
+}
+.wf-log p {
+  max-width: 62ch;
+  color: var(--wf-company);
+}
+.wf-log .wf-kevin {
+  color: var(--wf-kevin);
+}
+.wf-log b {
+  color: var(--wf-paper);
+}
+.wf-log.is-old p {
+  opacity: 0.72;
+}
+.wf-ending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  grid-auto-rows: max-content;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px 20px 52px;
+  overflow: auto;
+  text-align: center;
+  background: rgb(11 13 23 / 86%);
+}
+.wf-ending h1 {
+  font: inherit;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--wf-company);
+}
+.wf-ending p {
+  max-width: 44ch;
+}
+.wf-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.wf-change .wf-the-button {
+  margin: 0;
+}
+.wf-ending .wf-perk {
+  display: grid;
+  gap: 2px;
+  width: min(100%, 420px);
+  padding: 10px 14px;
+  border: 2px solid #4a5480;
+  background: #1c2238;
+  color: var(--wf-paper);
+  font-weight: 400;
+  text-align: left;
+}
+.wf-perk b {
+  color: var(--wf-energy);
+}
+.wf-ending .wf-perk:hover {
+  border-color: var(--wf-energy);
+}
+.wf-ending button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  background: var(--wf-energy);
+  color: #1b1608;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wf-ending button:disabled {
+  opacity: 0.5;
+}
+.wf-press:focus-visible,
+.wf-mute:focus-visible,
+.wf-ending button:focus-visible {
+  outline: 3px solid var(--wf-paper);
+  outline-offset: 3px;
+}
+@media (min-width: 900px) {
+  .wf {
+    --wf-log: 120px;
+    font-size: 16px;
+  }
+  .wf-log {
+    padding-inline: 32px;
+  }
+}
+/* A phone on its side: words go beside the floor, not under it. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .wf {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 240px;
+  }
+  .wf-log {
+    border-top: 0;
+    border-left: 3px solid #333b5c;
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+}
+/* Until the cookie banner is answered it takes its own space, instead of covering the first joke. */
+body:has(.wf):has(> #labs-cookie-consent-root) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  height: 100vh;
+  height: 100dvh;
+
+  & > #root {
+    position: relative;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+  & > #labs-cookie-consent-root {
+    position: static;
+    flex: none;
+  }
+  .wf {
+    position: absolute;
+  }
+}

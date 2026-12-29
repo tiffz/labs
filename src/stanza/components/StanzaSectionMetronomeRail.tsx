@@ -99,6 +99,12 @@ export interface StanzaSectionMetronomeRailProps {
   /** Device-local cached whole-song analysis (ADR 0013). */
   analysisCache?: PersistedAnalysisBundle;
   onPersistAnalysisCache?: (cache: PersistedAnalysisBundle) => void;
+  /** Mount with the tap dialog open ("Tap it instead"). */
+  startWithTap?: boolean;
+  /** The dialog opened: the next mount should not open it again. */
+  onStartedWithTap?: () => void;
+  /** Nobody has said which beat is 1: show that, not a number that looks measured. */
+  beatOneUnset?: boolean;
   /** Scope switcher + grouped groove chrome (tempo + drums). */
   scopeHeader: React.ReactNode;
   grooveFooter?: React.ReactNode;
@@ -152,6 +158,9 @@ export default function StanzaSectionMetronomeRail({
   onPrimeMetronomeAudio,
   analysisCache,
   onPersistAnalysisCache,
+  startWithTap = false,
+  onStartedWithTap,
+  beatOneUnset = false,
   scopeHeader,
   grooveFooter,
 }: StanzaSectionMetronomeRailProps) {
@@ -377,7 +386,12 @@ export default function StanzaSectionMetronomeRail({
   const [analysisBusy, setAnalysisBusy] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisModalOpen, setAnalysisModalOpen] = useState(false);
-  const [tapModalOpen, setTapModalOpen] = useState(false);
+  /** Something was typed in the "Not set" box, so show it. Until then the draft is a hidden guess. */
+  const [beatOneTyped, setBeatOneTyped] = useState(false);
+  const [tapModalOpen, setTapModalOpen] = useState(startWithTap);
+  useEffect(() => {
+    if (startWithTap) onStartedWithTap?.();
+  }, [startWithTap, onStartedWithTap]);
   const [modalDraftBpm, setModalDraftBpm] = useState<number | null>(null);
   const [modalDraftOffsetSec, setModalDraftOffsetSec] = useState<number | null>(null);
   const [modalAnalysisConfidence, setModalAnalysisConfidence] = useState<number | undefined>(undefined);
@@ -759,10 +773,17 @@ export default function StanzaSectionMetronomeRail({
               type="text"
               inputMode="numeric"
               className="stanza-rail-beat-offset-value"
-              value={beatOneInput.value}
+              value={beatOneUnset && !beatOneTyped ? '' : beatOneInput.value}
+              placeholder={beatOneUnset ? 'Not set' : undefined}
               onFocus={beatOneInput.onFocus}
-              onChange={beatOneInput.onChange}
-              onBlur={handleOffsetBlur}
+              onChange={(e) => {
+                setBeatOneTyped(true);
+                beatOneInput.onChange(e);
+              }}
+              onBlur={() => {
+                setBeatOneTyped(false);
+                handleOffsetBlur();
+              }}
               aria-label="Beat 1 offset in milliseconds"
             />
           </Box>

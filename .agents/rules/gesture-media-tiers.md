@@ -37,7 +37,7 @@ Network resolution order (when https not cached):
 ## Invariants
 
 - **Blob URL owner:** `gestureMediaCache` only — preview https cache must not retain revoked `blob:` URLs.
-- **No `fetch()` on lh3 / thumbnail URLs** — CORS blocks; use `<img>` / `probeImageUrlLoads`.
+- **Show thumbnails with `<img>` / `probeImageUrlLoads`, not `fetch()`.** Measured 2026-12-27 (Chromium, signed out, 3 public videos): CORS blocks `fetch()` of `drive.google.com/thumbnail`, but not of the Drive API's `thumbnailLink` (lh3). Private files are untested.
 - **Display-ready:** session pipeline decodes one photo at a time (`gestureSessionPhotoPipeline`).
 - **Tab-active fetch:** `usePackPreviewUrls(..., previewFetchEnabled)` — tab visibility gates all network; **`previewFetchEnabled && near`** gates each strip (see `PackPreviewStrip`).
 

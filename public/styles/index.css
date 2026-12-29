@@ -34,6 +34,7 @@ body {
 }
 
 .filter-chip {
+  font-family: inherit;
   border: 1px solid rgba(99, 102, 241, 0.26);
   background: rgba(255, 255, 255, 0.8);
   color: #4338ca;

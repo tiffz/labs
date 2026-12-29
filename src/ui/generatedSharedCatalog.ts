@@ -628,6 +628,36 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-metronome-brightclick-ts-createbrightclicks",
+    "name": "createBrightClicks",
+    "path": "src/shared/audio/metronome/brightClick.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "A synthesized click for playing over a finished song. `click.mp3` puts its energy at 1-2 kHz for 11 ms, where vocals and snare already are, so at full volume a mixed song hides it. These sit at 2-4 kHz and last longer. Pitch marks beat 1, so the other beats need not be quiet.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-metronome-brightclick-ts-renderbrightclick",
+    "name": "renderBrightClick",
+    "path": "src/shared/audio/metronome/brightClick.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "One click, peaking at 1.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-metronome-drumpackloader-ts-drumpackloader",
     "name": "DrumPackLoader",
     "path": "src/shared/audio/metronome/drumPackLoader.ts",
@@ -704,6 +734,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-metronome-gridmetronomeplayback-ts-gridclickstyle",
+    "name": "GridClickStyle",
+    "path": "src/shared/audio/metronome/gridMetronomePlayback.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How clicks sound. Omitted means `click.mp3`, with beat 1 accented.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [
+      "chords"
+    ],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -1233,6 +1281,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-metronome-schedulevoicesample-ts-startvoiceclip",
+    "name": "startVoiceClip",
+    "path": "src/shared/audio/metronome/scheduleVoiceSample.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Play one counted sound inside its slot. The pack picks a version short enough to fit. Do not speed a clip up to fit: that raises its pitch, so \"one\" before \"e and a\" sounded like a chipmunk.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-metronome-subdivisionclickschedule-ts-clickvolumeforsubdivision",
     "name": "clickVolumeForSubdivision",
     "path": "src/shared/audio/metronome/subdivisionClickSchedule.ts",
@@ -1717,7 +1780,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
+    "description": "The spoken count: one audio file holding every sound, each in a few lengths.",
     "tags": [
       "audio",
       "api"
@@ -13956,17 +14019,20 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "component",
     "stability": "stable",
     "owner": "shared-ui",
-    "description": "Filled disclosure chevron — same glyph as metronome split menus and Load rhythm. Pointing down when expanded; rotate the wrapper −90° when collapsed.",
+    "description": "The one arrow for \"this opens a menu or a panel\". Drawn here rather than taken from an icon set, because the icon sets were why arrows never matched: MUI and Material Symbols pad the shape differently and bring their own size rules, which beat ours. Here the ink is centred and nearly fills the box, so the size and inset you set are the size and inset you see. Points down when expanded; rotate −90° when a section is collapsed.",
     "tags": [
       "components",
       "api",
       "react"
     ],
     "appsUsing": [
-      "drums"
+      "drums",
+      "ui",
+      "words",
+      "zines"
     ],
     "exportType": "default",
-    "demoId": null
+    "demoId": "disclosure-chevron"
   },
   {
     "id": "src-shared-components-labserrorboundary-tsx-labserrorboundary",
@@ -14139,6 +14205,92 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-labsmoremenu-tsx-labsmoremenu",
+    "name": "LabsMoreMenu",
+    "path": "src/shared/components/LabsMoreMenu.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "⋯ and the tools behind it, each with its name. For a phone, where a row of more than three icons is a puzzle (docs/RESPONSIVE_DESIGN.md § Rank first, then lay out).",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "default",
+    "demoId": "labs-more-menu"
+  },
+  {
+    "id": "src-shared-components-labsmoremenu-tsx-labsmoremenuitem",
+    "name": "LabsMoreMenuItem",
+    "path": "src/shared/components/LabsMoreMenu.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-labsselect-tsx-labsselect",
+    "name": "LabsSelect",
+    "path": "src/shared/components/LabsSelect.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A native `<select>` with the shared arrow. It keeps the platform's own list, which is best on a phone. It replaces only the arrow, which every browser draws at its own size and pushes against the edge. `className` styles the field.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "default",
+    "demoId": "labs-select"
+  },
+  {
+    "id": "src-shared-components-labsselect-tsx-labsselectprops",
+    "name": "LabsSelectProps",
+    "path": "src/shared/components/LabsSelect.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -15221,6 +15373,121 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-keycell",
+    "name": "KeyCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvalueaction",
+    "name": "MusicValueAction",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A row under a picker, such as \"Random tempo\". It leaves the picker open, so you can tap again.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvaluecell",
+    "name": "MusicValueCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A cell whose picker is the app's own.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvaluestrip",
+    "name": "MusicValueStrip",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "Tempo, key and meter in a phone's bar: each cell shows its value and opens its picker. The steppers, ½× and 2×, dice and locks that sit beside these values on a desktop live in the pickers, where there is room to tap them. For a plain list, put a `LabsSelect` with the class `music-value-cell` in the strip.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "default",
+    "demoId": "music-value-strip"
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-tempocell",
+    "name": "TempoCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-components-music-numericfielddraftutils-ts-parsenumericfielddraft",
     "name": "parseNumericFieldDraft",
     "path": "src/shared/components/music/numericFieldDraftUtils.ts",
@@ -16056,7 +16323,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "appsUsing": [
       "cats",
       "chords",
-      "corp",
       "drums",
       "forms",
       "story",
@@ -16603,7 +16869,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -16629,7 +16895,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [
       "api"
     ],
@@ -16657,7 +16923,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [
       "api"
     ],
@@ -16672,20 +16938,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-buildpublicdrivealtmediaurl-ts-shouldusepublicdrivesameoriginproxy",
-    "name": "shouldUsePublicDriveSameOriginProxy",
-    "path": "src/shared/drive/buildPublicDriveAltMediaUrl.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`). - **Production:** when `VITE_LABS_SESSION_BFF_URL` is set, the session BFF proxies Drive server-side (avoids browser CORS/redirect failures and referrer mismatches). - **Fallback:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY` (fragile on static hosting).",
+    "description": "Browser URL for Drive `files.get` **alt=media** (guest / anyone-with-link reads). - **Local dev:** same-origin Vite route `/__encore/drive-public/…` (see `vite.config.ts`), because the key refuses every local address but `127.0.0.1:5173` and each worktree has its own port. - **Production:** direct `googleapis.com` with `VITE_GOOGLE_API_KEY`. The key only accepts requests from Labs addresses. Drive answers with CORS headers and no redirect, measured on the live site on 2026-12-27, so guest reads need no server of ours.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -21986,7 +22239,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "description": "True while the viewport is at or below `maxWidthPx`. Defaults to the `md` breakpoint in `labs-breakpoints.css`. Pass the value matching the CSS this drives — a hook and a media query disagreeing about the breakpoint is its own class of bug.",
     "tags": [],
     "appsUsing": [
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -22001,9 +22255,40 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "description": "Live `matchMedia` result, correct from the first render onward.",
     "tags": [],
     "appsUsing": [
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-legal-borrowedassets-ts-borrowed-assets",
+    "name": "BORROWED_ASSETS",
+    "path": "src/shared/legal/borrowedAssets.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask. If you cannot find the license, use something else: there is no way to list a file as unknown.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-legal-borrowedassets-ts-borrowedasset",
+    "name": "BorrowedAsset",
+    "path": "src/shared/legal/borrowedAssets.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask. If you cannot find the license, use something else: there is no way to list a file as unknown.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -22155,6 +22440,23 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-legal-labscredits-ts-labs-credits-href",
+    "name": "LABS_CREDITS_HREF",
+    "path": "src/shared/legal/labsCredits.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Credits and license notices for borrowed sounds, data and models (`public/legal/credits.html`).",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "const",
     "demoId": null
   },
   {
@@ -36234,7 +36536,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "corp",
       "drums",
       "forms",
       "story",
@@ -36258,7 +36559,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "corp",
       "drums",
       "forms",
       "story",
@@ -36281,7 +36581,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [
       "chords",
-      "corp",
       "drums",
       "forms",
       "story",

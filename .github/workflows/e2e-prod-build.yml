@@ -17,14 +17,13 @@ name: e2e prod build (advisory)
 # cancels a superseded main run, which keeps an older run from deploying over a newer one, and
 # that cancelled this lane before it could report: two of five main runs on 2026-12-13.
 
-# Skips a change that only touches Markdown: the build would be identical.
+# Runs on every push/PR so branch protection never hangs on Markdown-only PRs;
+# non-browser PRs fast-pass in the scope step below (~10s, no build/Playwright).
 on:
   push:
     branches: [ main ]
-    paths-ignore: [ '**.md' ]
   pull_request:
     branches: [ main ]
-    paths-ignore: [ '**.md' ]
 
 concurrency:
   group: e2e-prod-build-${{ github.ref }}
@@ -47,6 +46,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
+      with:
+        fetch-depth: 0  # Need base history to scope non-browser pull requests
 
     # Decides whether a red run gets written down: yes for a push to main or a Dependabot PR (it
     # merges itself, and its merge starts no main run), no for a PR someone is looking at.
@@ -54,36 +55,65 @@ jobs:
       id: watch
       run: node scripts/ciUnattendedRun.mjs
 
+    # Fast-pass pull requests that cannot affect the production browser bundle (docs, agent
+    # guidance, hooks, Vitest unit tests) so branch protection gets a green check in ~10s without
+    # spending 10 runner minutes. Pushes to main always run in full.
+    - name: Check whether prod build e2e is needed
+      id: scope
+      run: |
+        if [ "${{ github.event_name }}" != "pull_request" ]; then
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "Push to main — running full prod-build e2e"
+          exit 0
+        fi
+        CHANGED="$(git diff --name-only "origin/${{ github.base_ref }}" HEAD 2>/dev/null || true)"
+        if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '(\.md$|^(\.agents|\.claude|\.cursor|\.husky)/|^src/.*\.test\.tsx?$)'; then
+          echo "run=false" >> "$GITHUB_OUTPUT"
+          echo "Docs, agent guidance, hooks, or unit tests only — skipping prod-build e2e"
+        else
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "Runtime, config, data, or e2e changes — running prod-build e2e"
+        fi
+
     - name: Setup project (Node + cached deps)
+      if: steps.scope.outputs.run == 'true'
       uses: ./.github/actions/setup-project
 
     - name: Resolve Playwright version
       id: playwright-version
+      if: steps.scope.outputs.run == 'true'
       run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
     - name: Cache Playwright browsers
+      if: steps.scope.outputs.run == 'true'
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
     - name: Install Playwright browsers
+      if: steps.scope.outputs.run == 'true'
       run: npx playwright install --with-deps chromium
 
     - name: Production build with e2e hooks (never deployed)
+      if: steps.scope.outputs.run == 'true'
       env:
         NODE_ENV: production
         VITE_APP_ENV: production
         VITE_LABS_E2E_HOOKS: '1'
+        # Guest links read Drive with this key. The smokes fake Drive's reply, so any value works.
+        VITE_GOOGLE_API_KEY: e2e-placeholder
       run: npx vite build
 
     # Proves the deploy check's hook markers still match the code: a renamed hook would otherwise
     # leave the `build` job's no-hooks check silently blind.
     - name: Hooks present in this build
+      if: steps.scope.outputs.run == 'true'
       run: node scripts/check-prod-build-mode.mjs --expect-e2e-hooks
 
     - name: Run e2e smokes against vite preview
       id: smoke
+      if: steps.scope.outputs.run == 'true'
       env:
         LABS_E2E_PREVIEW: '1'
       run: npm run test:e2e:smoke

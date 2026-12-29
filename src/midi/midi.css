@@ -127,6 +127,13 @@
   min-width: 4.5rem;
 }
 
+/* The tempo field beside it stacks two 24px stepper buttons on touch, so it is 50px tall there. */
+@media (pointer: coarse) {
+  .midi-metronome-rail .shared-playback-field-select {
+    --pfs-height: 50px;
+  }
+}
+
 .midi-playground-sheet {
   position: relative;
   background: var(--midi-surface);

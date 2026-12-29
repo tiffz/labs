@@ -18,6 +18,6 @@ Deliverable sections (max ~12 bullets total):
 6. Durable fixes (test → rule → doc) — or **None**
 7. Deferred items → [`docs/PROCESS_BACKLOG.md`](../../docs/PROCESS_BACKLOG.md)
 
-If codifying: user explicitly asked **or** same root cause class twice → implement + presubmit.
+If codifying: user explicitly asked **or** same root cause class twice, with its cause shown → implement + presubmit.
 
 Canonical: [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](../../docs/CONTINUOUS_PROCESS_IMPROVEMENT.md)

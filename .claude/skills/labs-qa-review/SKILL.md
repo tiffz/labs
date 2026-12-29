@@ -81,8 +81,9 @@ have caught it):
 - "Fixed 1 of N" class bug → a `*Guardrails.test.ts` that enumerates **all** surfaces, not a point-fix (`single-surface-guard` lesson).
 - Visual / audio regression → Linux-CI baseline PNG or SHA-256 audio hash.
 
-Name the **root-cause class**; on the second occurrence of a class, the durable
-artifact is mandatory — do not wait for a third. A bug fixed without a test is a bug
+Name the **root-cause class**; on the second occurrence of a class, once
+[its cause is shown](../../rules/guardrails-must-be-falsifiable.md#is-the-cause-true), the durable
+artifact is mandatory. A bug fixed without a test is a bug
 that returns; a bug turned into a failing gate is caught for every future feature.
 That compounding is why QA gets cheaper, not more expensive, over time.
 

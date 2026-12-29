@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactElement } from 'react';
 
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
 import AnchoredPopover from '../../shared/components/AnchoredPopover';
 import {
   arrangementsForSpeakerCount,
@@ -43,11 +44,16 @@ export function ScrapboardArrangementField({
         data-testid="scrapboard-arrangement-trigger"
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
-        <span className="scrapboard-arrangement-field__name">{active?.label ?? 'Arrange'}</span>
-        <span className="scrapboard-arrangement-field__meta">{speakerCount} on panel</span>
-        <span className="scrapboard-arrangement-field__chevron" aria-hidden>
-          ▾
+        <span className="scrapboard-arrangement-field__name">
+          {active?.label ?? 'Arrange'}
         </span>
+        <span className="scrapboard-arrangement-field__meta">
+          {speakerCount} on panel
+        </span>
+        <LabsDisclosureChevron
+          className="scrapboard-arrangement-field__chevron"
+          open={open}
+        />
       </button>
 
       <AnchoredPopover

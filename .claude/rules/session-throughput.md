@@ -20,6 +20,6 @@
    function.
 9. **Test a user-visible bug where the user sees it.** Reproduce it in the browser first.
 10. **Test caching and concurrency changes cold:** empty cache, clean clone.
-11. **Second time you hit a root cause, codify it** as a test, hook or script before prose.
+11. **Second time you hit a root cause, show it is the cause, then codify it** as a test, hook or script before prose.
 
 Recipes and the incidents behind each: [`docs/SESSION_THROUGHPUT.md`](../../docs/SESSION_THROUGHPUT.md).

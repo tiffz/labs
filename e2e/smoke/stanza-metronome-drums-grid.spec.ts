@@ -101,6 +101,16 @@ async function installAudioProbe(
       );
       return bytes;
     };
+    // Stanza makes its clicks rather than loading them. Nothing else it plays here is made.
+    const originalCreate = BaseAudioContext.prototype.createBuffer;
+    BaseAudioContext.prototype.createBuffer = function (
+      this: BaseAudioContext,
+      ...args: Parameters<typeof originalCreate>
+    ) {
+      const made = originalCreate.apply(this, args);
+      bufferSource.set(made, 'made click');
+      return made;
+    };
     const originalDecode = BaseAudioContext.prototype.decodeAudioData;
     BaseAudioContext.prototype.decodeAudioData = function (
       this: BaseAudioContext,
@@ -172,12 +182,12 @@ const LATE_BUDGET_SEC = 0.05;
 const toleranceFor = (beat: number) =>
   beat === 0 ? LATE_BUDGET_SEC : TOLERANCE_SEC;
 /**
- * How late every drum and click sample arrives, as on a cold first load. Long enough that Play is
+ * How late every drum sample arrives, as on a cold first load. Long enough that Play is
  * always pressed before they decode: Stanza must wait for them, or beat 1 is lost.
  */
 const SAMPLE_DELAY_MS = 400;
 /**
- * The drum and click samples, by name. A production build adds an 8-character hash
+ * The drum samples, by name. A production build adds an 8-character hash
  * (`dum-ByyThUrk.wav`); without it here the prod lane never delayed them and so never tested this.
  */
 /**
@@ -197,8 +207,7 @@ const WRAP_LATE_SEC = 0.2;
  * the media clock creeps ahead of the music as it starts, and a plain start trusts its first motion.
  */
 const START_TOLERANCE_SEC = 0.1;
-const SAMPLE_URL =
-  /\/(?:dum|tak|ka|slap2)(?:-[\w-]{8})?\.wav|\/click(?:-[\w-]{8})?\.mp3/;
+const SAMPLE_URL = /\/(?:dum|tak|ka|slap2)(?:-[\w-]{8})?\.wav/;
 
 type SeedHook =
   | 'seedSongWithSoakPlayback'
@@ -265,7 +274,7 @@ function expectEveryBeat(hits: ScheduledHit[]): void {
   // them, and the first tick to reach back for the beat the media clock has just passed.
   // Clicks: every beat, from the first. Beat 1 used to lose a race with the click sample's
   // first load (99 ms late on a CI runner); the metronome now loads it before Play.
-  for (const sample of ['dum.wav', 'click.mp3']) {
+  for (const sample of ['dum.wav', 'made click']) {
     const times = onGrid(sample);
     expect(times, `${sample} at ${describe(times)}`).toHaveLength(BEATS.length);
     times.forEach((t, i) => {
@@ -339,7 +348,7 @@ const VERSE_START_SEC = 2;
 const VERSE_END_SEC = 4;
 const OUTRO_START_SEC = 6;
 const SONG_END_SEC = 8;
-const SAMPLES = ['dum.wav', 'click.mp3'] as const;
+const SAMPLES = ['dum.wav', 'made click'] as const;
 /** Hits within this of a restart are that restart's downbeat, or a stray copy of it. */
 const DOWNBEAT_WINDOW_SEC = 0.4;
 

@@ -39,6 +39,14 @@ export interface StanzaBeatLaneProps {
   onPreviewAnchor: (anchorSec: number) => void;
   /** Drag released, key pressed, or "Beat 1 here": save it. */
   onCommitAnchor: (anchorSec: number) => void;
+  /** Nobody has said which beat is 1: draw every beat alike, and ask. */
+  beatOneUnset?: boolean;
+  /** The beat a "Beat 1 here" press meant. Defaults to the exact moment pressed. */
+  alignPress?: (timeSec: number) => number;
+  /** Something else is being asked about this lane: show the beats alone. */
+  hideBeatOne?: boolean;
+  /** Beat 1 was pressed. The parent saves it as known, even when the anchor does not move. */
+  onSetBeatOne?: (anchorSec: number) => void;
 }
 
 const LANE_HEIGHT_PX = 56;
@@ -81,6 +89,10 @@ export default function StanzaBeatLane({
   showPhaseMeter,
   onPreviewAnchor,
   onCommitAnchor,
+  beatOneUnset = false,
+  alignPress,
+  hideBeatOne = false,
+  onSetBeatOne,
 }: StanzaBeatLaneProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<HTMLCanvasElement | null>(null);
@@ -118,10 +130,10 @@ export default function StanzaBeatLane({
   };
 
   // The rAF loop reads the newest props without restarting each frame.
-  const latest = useRef({ bpm, anchor: shownAnchor, envelope, currentTime });
+  const latest = useRef({ bpm, anchor: shownAnchor, envelope, currentTime, beatOneUnset });
   useLayoutEffect(() => {
-    latest.current = { bpm, anchor: shownAnchor, envelope, currentTime };
-  }, [bpm, shownAnchor, envelope, currentTime]);
+    latest.current = { bpm, anchor: shownAnchor, envelope, currentTime, beatOneUnset };
+  }, [bpm, shownAnchor, envelope, currentTime, beatOneUnset]);
 
   const draw = useCallback((playhead: number) => {
     const canvas = canvasRef.current;
@@ -159,7 +171,7 @@ export default function StanzaBeatLane({
 
     for (const tick of beatLaneTicks(anchor, b, win.start, win.end)) {
       const tx = Math.round(x(tick.time)) + 0.5;
-      const isOne = tick.beatInBar === 1;
+      const isOne = tick.beatInBar === 1 && !latest.current.beatOneUnset;
       ctx.strokeStyle = isOne ? colors.bar : colors.beat;
       ctx.lineWidth = (isOne ? 2 : 1) * dpr;
       ctx.beginPath();
@@ -239,7 +251,7 @@ export default function StanzaBeatLane({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [draw, getMediaTime, isPlaying, currentTime, shownAnchor, bpm, envelope]);
+  }, [draw, getMediaTime, isPlaying, currentTime, shownAnchor, bpm, envelope, beatOneUnset]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
@@ -284,9 +296,22 @@ export default function StanzaBeatLane({
     commit(shiftBeatOneAnchor(baseAnchor, dir * step, bpm, scopeStart));
   };
 
+  /** Song time the button went down. The click fires on release, late by the length of the press. */
+  const pressedAtRef = useRef<number | null>(null);
+  const pressBeatOne = (at: number) => {
+    const next = beatOneAnchorAt(alignPress ? alignPress(at) : at, bpm, scopeStart);
+    if (!onSetBeatOne) {
+      commit(next);
+      return;
+    }
+    setPendingAnchor(next);
+    onSetBeatOne(next);
+  };
+
   const beatOneMs = Math.round((shownAnchor - scopeStart) * 1000);
 
   return (
+    <>
     <div className="stanza-beat-lane">
       <AppTooltip title="Drag the beats to line them up with the music. Arrow keys nudge 10 ms; Shift+arrow moves Beat 1 by a beat.">
         <canvas
@@ -294,11 +319,11 @@ export default function StanzaBeatLane({
           className={`stanza-beat-lane__canvas${dragAnchor != null ? ' is-dragging' : ''}`}
           role="slider"
           tabIndex={0}
-          aria-label="Beat 1 position"
+          aria-label={beatOneUnset ? 'Click position' : 'Beat 1 position'}
           aria-valuemin={0}
           aria-valuemax={Math.round((240 / bpm) * 1000)}
           aria-valuenow={beatOneMs}
-          aria-valuetext={`Beat 1 at ${beatOneMs} ms`}
+          aria-valuetext={`${beatOneUnset ? 'Click' : 'Beat 1'} at ${beatOneMs} ms`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -311,17 +336,33 @@ export default function StanzaBeatLane({
           <canvas ref={phaseRef} className="stanza-beat-lane__phase" aria-hidden="true" />
         </AppTooltip>
       ) : null}
-      <AppTooltip title="Put Beat 1 on the playhead. Pause on a downbeat, then press.">
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          className="stanza-btn-soft-outline stanza-beat-lane__here"
-          onClick={() => commit(beatOneAnchorAt(getMediaTime(), bpm, scopeStart))}
-        >
-          Beat 1 here
-        </Button>
-      </AppTooltip>
+      {hideBeatOne ? null : (
+        <AppTooltip title="Put Beat 1 on the playhead. Pause on the first beat of a bar, or press as it plays.">
+          <Button
+            size="small"
+            variant={beatOneUnset ? 'contained' : 'outlined'}
+            color={beatOneUnset ? 'primary' : 'inherit'}
+            disableElevation
+            className={`${beatOneUnset ? 'stanza-btn-pill ' : 'stanza-btn-soft-outline '}stanza-beat-lane__here`}
+            onPointerDown={() => {
+              pressedAtRef.current = getMediaTime();
+            }}
+            // Saved on the click, so a scroll that starts here saves nothing.
+            onClick={(e) => {
+              // Keyboard and screen readers send a click with no pointer.
+              const pressedAt = e.detail === 0 ? null : pressedAtRef.current;
+              pressedAtRef.current = null;
+              pressBeatOne(pressedAt ?? getMediaTime());
+            }}
+          >
+            Beat 1 here
+          </Button>
+        </AppTooltip>
+      )}
     </div>
+    {beatOneUnset && !hideBeatOne ? (
+      <p className="stanza-beat-one-prompt">Press on the first beat of any bar.</p>
+    ) : null}
+    </>
   );
 }

@@ -57,4 +57,5 @@ Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 | ----------- | ------------------------------------------------------------- | ------ | --------------------------------------------------------------------------- |
 | Open        | first paint, 390px, 150 ms latency, 200 KB/s, 4x CPU slowdown | ≤ 4 s  | by hand; `check:page-load` and the bundle size gate watch what it downloads |
 | Score draws | the rhythm equals the one Words has always given the lyrics   | —      | `src/words/utils/prosodyDictionary.test.ts`                                 |
+| Download    | the score, then the dictionary, then the piano                | —      | `e2e/smoke/words-dictionary-wait.spec.ts`                                   |
 | Wait, fail  | no guessed score, no rhythm saved to the link                 | —      | `e2e/smoke/words-dictionary-wait.spec.ts`                                   |

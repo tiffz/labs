@@ -1,5 +1,6 @@
 import { useId, useMemo, useState, type ReactElement } from 'react';
 
+import LabsSelect from '../components/LabsSelect';
 import type { LabsWikimediaLicenseFilter } from './wikimediaLicense';
 import {
   fetchRandomScenicWikimediaImage,
@@ -132,7 +133,7 @@ export function LabsWikimediaImageSearch({
 
         <label className="labs-wikimedia-search__field" htmlFor={licenseId}>
           <span className="labs-wikimedia-search__field-label">License</span>
-          <select
+          <LabsSelect
             id={licenseId}
             className="labs-wikimedia-search__select"
             value={licenseFilter}
@@ -144,7 +145,7 @@ export function LabsWikimediaImageSearch({
                 {option.label}
               </option>
             ))}
-          </select>
+          </LabsSelect>
         </label>
 
         <div className="labs-wikimedia-search__actions">

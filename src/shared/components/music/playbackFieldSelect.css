@@ -7,7 +7,8 @@
  */
 .shared-playback-field-select {
   width: 100%;
-  --pfs-height: 2.125rem;
+  /* The height of the tempo and key fields it sits beside. */
+  --pfs-height: var(--control-height, 2.375rem);
   --pfs-radius: 0.5rem;
   --pfs-font-size: 0.8125rem;
   --pfs-padding-x: 0.625rem;
@@ -15,7 +16,6 @@
   --pfs-border: color-mix(in srgb, var(--theme-primary, #6366f1) 34%, #c7d2fe);
   --pfs-bg: var(--theme-surface, #fff);
   --pfs-text: var(--theme-text, #0f172a);
-  --pfs-icon: rgba(15, 23, 42, 0.52);
   --pfs-focus-border: color-mix(
     in srgb,
     var(--theme-primary, #7c3aed) 56%,
@@ -43,7 +43,6 @@
   --pfs-border: rgba(124, 58, 237, 0.18);
   --pfs-bg: #fff;
   --pfs-text: rgba(15, 23, 42, 0.92);
-  --pfs-icon: rgba(109, 40, 217, 0.52);
   --pfs-focus-border: rgba(139, 92, 246, 0.55);
   --pfs-focus-ring: 0 0 0 2px rgba(124, 58, 237, 0.1);
   --pfs-menu-border: rgba(124, 58, 237, 0.12);
@@ -113,14 +112,6 @@
   font-weight: 600;
 }
 
-.shared-playback-field-select__chevron {
-  flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
-  color: var(--pfs-icon);
-  font-size: 1.125rem;
-}
-
 .shared-playback-field-select__menu {
   overflow: hidden;
 }
@@ -149,7 +140,6 @@
   --pfs-border: color-mix(in srgb, #0a8a8f 34%, #bfeef0);
   --pfs-focus-border: color-mix(in srgb, #0a8a8f 58%, #67e8f9);
   --pfs-focus-ring: 0 0 0 2px rgba(10, 138, 143, 0.14);
-  --pfs-icon: rgba(10, 138, 143, 0.58);
   --pfs-text: #0f172a;
 }
 
@@ -157,14 +147,12 @@
   --pfs-border: color-mix(in srgb, #6366f1 28%, #c7d2fe);
   --pfs-focus-border: color-mix(in srgb, #4f46e5 58%, #a5b4fc);
   --pfs-focus-ring: 0 0 0 2px rgba(99, 102, 241, 0.14);
-  --pfs-icon: rgba(79, 70, 229, 0.58);
 }
 
 .shared-playback-field-select--piano {
   --pfs-border: color-mix(in srgb, #7c3aed 26%, #d8b4fe);
   --pfs-focus-border: color-mix(in srgb, #7c3aed 60%, #c4b5fd);
   --pfs-focus-ring: 0 0 0 2px rgba(124, 58, 237, 0.14);
-  --pfs-icon: rgba(109, 40, 217, 0.52);
 }
 
 .shared-playback-field-select__menu--words {
@@ -258,6 +246,21 @@
   font-size: 0.6875rem;
   line-height: 1.35;
   color: var(--pfs-option-desc-color, rgba(100, 116, 139, 0.95));
+}
+
+.shared-playback-field-select__credit {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid rgba(100, 116, 139, 0.2);
+  background-color: var(--pfs-bg, #fff);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #475569;
+}
+
+.shared-playback-field-select__credit a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .shared-playback-field-select__option-trailing {

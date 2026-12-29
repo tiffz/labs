@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useCallback, useState } from 'react';
-import { Renderer, Stave, StaveNote, Voice, Formatter, StaveConnector, BarlineType, Dot } from 'vexflow/core';
+import { Renderer, Stave, StaveNote, StaveConnector, BarlineType } from 'vexflow/core';
 import type { ChordProgressionState, Key } from '../types';
 import { progressionToChordsInSongKey, harmonicModeFromSongKey, songKeyToTonic } from '../../shared/music/chordTheory';
 import type { Chord } from '../../shared/music/chordTypes';
@@ -12,8 +12,8 @@ import { transposeMusicKey } from '../../shared/music/musicInputConstants';
 import { generateVoicing } from '../../shared/music/chordVoicing';
 import { generateStyledChordNotes } from '../utils/chordStyling';
 import { getKeySignature } from '../utils/keySignature';
+import { buildMeasure, formatMeasure, notesWidth, noteTopY } from '../utils/chordMeasures';
 import { scrollPlaybackTarget, type PlaybackAutoScrollState } from '../../shared/utils/playbackAutoScroll';
-import { midiToPitchStringForKey } from '../../shared/music/scoreTypes';
 import {
   setVexFlowNoteGroupColor,
   syncKeyedSvgHighlights,
@@ -75,49 +75,17 @@ function keySignatureForSongKey(songKey: string): ReturnType<typeof getKeySignat
   return getKeySignature(tonic);
 }
 
-function notesToStaveNote(
-  notes: number[],
-  duration: string,
-  clef: 'bass' | 'treble',
-  key: string
-): StaveNote {
-  if (notes.length === 0) {
-    const restPitch = clef === 'bass' ? 'b/3' : 'b/4';
-    const restDuration = duration.includes('r') ? duration : duration + 'r';
-    const staveNote = new StaveNote({
-      keys: [restPitch],
-      duration: restDuration,
-      clef: clef,
-    });
-    return staveNote;
-  }
-  
-  const pitches = notes.map((midiNote) => midiToPitchStringForKey(midiNote, key));
-  const isDotted = duration.includes('d') && !duration.includes('r');
-  
-  const staveNote = new StaveNote({
-    keys: pitches,
-    duration: duration,
-    clef: clef,
-    autoStem: false,
-  });
-
-  const normalizedDuration = duration.replace('r', '').replace('d', '');
-  const isWholeNote = normalizedDuration === 'w';
-  const isLikelyBeamed = normalizedDuration === '8' || normalizedDuration === '16';
-  if (!isWholeNote && !isLikelyBeamed) {
-    staveNote.setStemDirection(clef === 'treble' ? 1 : -1);
-  }
-  
-  if (isDotted) {
-    Dot.buildAndAttach([staveNote], { all: true });
-  }
-  
-  return staveNote;
-}
-
 const HIGHLIGHT_COLOR = '#ef4444';
 const DEFAULT_COLOR = '#000000';
+
+/** Room for the brace before a line of staves, and for the bar line after it. */
+const LINE_START_PX = 20;
+const LINE_END_PX = 4;
+
+/** Kept clear between the last note and the bar line. */
+const MEASURE_END_PX = 25;
+
+const CHORD_NAME_PX = 14;
 
 const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
   state,
@@ -264,23 +232,58 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
       const complexityScale = Math.max(minScale, maxScale - ((complexityScore - baseComplexity) / (maxComplexity - baseComplexity)) * (maxScale - minScale));
       
       const densityScale = 0.85;
-      const finalScale = complexityScale * densityScale;
+      const idealScale = complexityScale * densityScale;
       
       const measuredWidth = layoutWidth > 0 ? layoutWidth : containerRef.current.clientWidth;
       const containerWidth = measuredWidth > 0 ? measuredWidth : 1200;
       const baseMeasureWidth = 320;
       const defaultMeasuresPerLine = 4;
       
-      const measureWidth = (baseMeasureWidth + Math.max(0, (maxNotesPerMeasure - 4) * 15)) * finalScale;
+      const idealMeasureWidth = (baseMeasureWidth + Math.max(0, (maxNotesPerMeasure - 4) * 15)) * idealScale;
       
-      const maxMeasuresByWidth = Math.floor((containerWidth - 120) / measureWidth);
+      const maxMeasuresByWidth = Math.floor((containerWidth - 120) / idealMeasureWidth);
       const measuresPerLine = maxMeasuresByWidth >= defaultMeasuresPerLine 
         ? defaultMeasuresPerLine 
         : Math.max(1, maxMeasuresByWidth);
+      // When the screen sets the line length, fill it: a busy measure ran off a phone's edge, and a
+      // plain one stopped short.
+      const measureWidth = measuresPerLine === defaultMeasuresPerLine
+        ? idealMeasureWidth
+        : (containerWidth - LINE_START_PX - LINE_END_PX) / measuresPerLine;
       const numLines = Math.ceil(totalMeasures / measuresPerLine);
+
+      const normalizedKey = vexFlowKeyLabel(state.key);
+      const keySig = keySignatureForSongKey(state.key);
+      const createStave = (clef: 'treble' | 'bass', x: number, y: number, width: number, opensLine: boolean) => {
+        const stave = new Stave(x, y, width);
+        if (!opensLine) return stave;
+        stave.addClef(clef);
+        if (keySig.count > 0) {
+          try {
+            stave.addKeySignature(normalizedKey);
+          } catch (e) {
+            console.warn('Failed to add key signature:', e);
+          }
+        }
+        return stave.addTimeSignature(`${state.timeSignature.numerator}/${state.timeSignature.denominator}`);
+      };
+
+      // Twelve eighths after three sharps are wider than a phone. Draw the whole score smaller, so
+      // every note stays on the staff and every line stays the same size.
+      const opening = createStave('treble', 0, 0, measureWidth / idealScale, true).getNoteStartX();
+      const roomPx = measureWidth - MEASURE_END_PX;
+      const finalScale = styledChords.reduce((scale, styledChord) => {
+        const measure = buildMeasure(styledChord, state);
+        formatMeasure(measure, Math.max(30, roomPx / idealScale - opening));
+        return Math.min(scale, roomPx / (opening + notesWidth(measure)));
+      }, idealScale);
       
       const baseLineHeight = 240;
-      const baseLineSpacing = 40;
+      // One measure to a line leaves a tall score, so close it up. A chord's name keeps its size as
+      // the staff shrinks, so a small score needs a little of the space back.
+      const baseLineSpacing = measuresPerLine === 1
+        ? Math.max(0, 2 * (CHORD_NAME_PX / finalScale - 20))
+        : 40;
       const baseStaffSpacing = 100;
       const lineHeight = baseLineHeight * finalScale;
       const lineSpacing = baseLineSpacing * finalScale;
@@ -294,9 +297,6 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
       context.scale(finalScale, finalScale);
       
       const scaleFactor = 1 / finalScale;
-      
-      const normalizedKey = vexFlowKeyLabel(state.key);
-      const keySig = keySignatureForSongKey(state.key);
       
       let lastTrebleStaveGlobal: Stave | null = null;
       let lastBassStaveGlobal: Stave | null = null;
@@ -313,45 +313,19 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
         
         for (let measureIndex = startMeasure; measureIndex < endMeasure; measureIndex++) {
           const localMeasureIndex = measureIndex - startMeasure;
-          const xPosition = (20 * scaleFactor) + (localMeasureIndex * (measureWidth * scaleFactor));
+          const xPosition = (LINE_START_PX * scaleFactor) + (localMeasureIndex * (measureWidth * scaleFactor));
           const isLastMeasure = measureIndex === totalMeasures - 1;
           
-          const trebleStave = new Stave(xPosition, trebleY, measureWidth * scaleFactor);
-          if (localMeasureIndex === 0) {
-            trebleStave.addClef('treble');
-            if (keySig.count > 0) {
-              try {
-                trebleStave.addKeySignature(normalizedKey);
-              } catch (e) {
-                console.warn('Failed to add key signature:', e);
-              }
-            }
-            trebleStave.addTimeSignature(`${state.timeSignature.numerator}/${state.timeSignature.denominator}`);
-          }
-          if (isLastMeasure) {
-            trebleStave.setEndBarType(BarlineType.REPEAT_END);
-          } else {
-            trebleStave.setEndBarType(BarlineType.SINGLE);
-          }
+          const opensLine = localMeasureIndex === 0;
+          const endBar = isLastMeasure ? BarlineType.REPEAT_END : BarlineType.SINGLE;
+          const staveWidth = measureWidth * scaleFactor;
+
+          const trebleStave = createStave('treble', xPosition, trebleY, staveWidth, opensLine);
+          trebleStave.setEndBarType(endBar);
           trebleStaves.push(trebleStave);
-          
-          const bassStave = new Stave(xPosition, bassY, measureWidth * scaleFactor);
-          if (localMeasureIndex === 0) {
-            bassStave.addClef('bass');
-            if (keySig.count > 0) {
-              try {
-                bassStave.addKeySignature(normalizedKey);
-              } catch (e) {
-                console.warn('Failed to add key signature:', e);
-              }
-            }
-            bassStave.addTimeSignature(`${state.timeSignature.numerator}/${state.timeSignature.denominator}`);
-          }
-          if (isLastMeasure) {
-            bassStave.setEndBarType(BarlineType.REPEAT_END);
-          } else {
-            bassStave.setEndBarType(BarlineType.SINGLE);
-          }
+
+          const bassStave = createStave('bass', xPosition, bassY, staveWidth, opensLine);
+          bassStave.setEndBarType(endBar);
           bassStaves.push(bassStave);
         }
         
@@ -380,7 +354,7 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
           lastBassStaveGlobal = bassStaves[bassStaves.length - 1];
         }
         
-        const firstNoteRefs: Map<number, { note: StaveNote; stave: Stave }> = new Map();
+        const firstNoteRefs: Map<number, { note: StaveNote; trebleNotes: StaveNote[] }> = new Map();
         
         for (let measureIndex = startMeasure; measureIndex < endMeasure; measureIndex++) {
           const localMeasureIndex = measureIndex - startMeasure;
@@ -388,66 +362,12 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
           const bassStave = bassStaves[localMeasureIndex];
           const styledChord = expandedStyledChords[measureIndex];
           
-          const trebleNotes: StaveNote[] = [];
-          const bassNotes: StaveNote[] = [];
+          const measure = buildMeasure(styledChord, state);
+          const { trebleNotes, bassNotes, trebleVoice, bassVoice } = measure;
           
-          // Note group key -> StaveNote mapping (populated after draw for SVG element capture)
-          const trebleNoteKeys: { key: string; note: StaveNote }[] = [];
-          const bassNoteKeys: { key: string; note: StaveNote }[] = [];
-          
-          styledChord.trebleNotes.forEach((trebleGroup, groupIndex) => {
-            const trebleNote = notesToStaveNote(
-              trebleGroup.notes,
-              trebleGroup.duration,
-              'treble',
-              state.key
-            );
-            const noteKey = `${measureIndex}:treble:${groupIndex}`;
-            trebleNoteKeys.push({ key: noteKey, note: trebleNote });
-            trebleNotes.push(trebleNote);
-          });
-          
-          styledChord.bassNotes.forEach((bassGroup, groupIndex) => {
-            const bassNote = notesToStaveNote(
-              bassGroup.notes,
-              bassGroup.duration,
-              'bass',
-              state.key
-            );
-            const noteKey = `${measureIndex}:bass:${groupIndex}`;
-            bassNoteKeys.push({ key: noteKey, note: bassNote });
-            bassNotes.push(bassNote);
-          });
-          
-          const trebleVoice = new Voice({ 
-            numBeats: state.timeSignature.numerator, 
-            beatValue: state.timeSignature.denominator 
-          });
-          trebleVoice.setStrict(true);
-          trebleVoice.addTickables(trebleNotes);
-          
-          const bassVoice = new Voice({ 
-            numBeats: state.timeSignature.numerator, 
-            beatValue: state.timeSignature.denominator 
-          });
-          bassVoice.setStrict(true);
-          bassVoice.addTickables(bassNotes);
-          
-          const noteStartX = trebleStave.getNoteStartX();
-          const staveWidth = trebleStave.getWidth();
-          const staveX = trebleStave.getX();
-          const staveEndX = staveX + staveWidth;
-          
-          const barlineWidth = 10 * scaleFactor;
-          const rightPadding = 15 * scaleFactor;
-          const formatWidth = Math.max(30 * scaleFactor, Math.min(
-            staveEndX - noteStartX - barlineWidth - rightPadding,
-            staveWidth - (noteStartX - staveX) - barlineWidth - rightPadding
-          ));
-          
-          const formatter = new Formatter();
-          formatter.joinVoices([trebleVoice, bassVoice]);
-          formatter.format([trebleVoice, bassVoice], formatWidth);
+          const formatWidth = trebleStave.getX() + trebleStave.getWidth()
+            - trebleStave.getNoteStartX() - MEASURE_END_PX * scaleFactor;
+          formatMeasure(measure, Math.max(30 * scaleFactor, formatWidth));
 
           const trebleBeams = generateChordClefBeams(trebleNotes, state.timeSignature, 'treble');
           const bassBeams = generateChordClefBeams(bassNotes, state.timeSignature, 'bass');
@@ -464,18 +384,16 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
           bassBeams.forEach(beam => beam.setContext(context).draw());
 
           // Capture SVG element references for later highlight toggling
-          for (const { key, note } of trebleNoteKeys) {
-            const svgEl = note.getSVGElement();
-            if (svgEl) noteElementMapRef.current.set(key, svgEl);
-          }
-          for (const { key, note } of bassNoteKeys) {
-            const svgEl = note.getSVGElement();
-            if (svgEl) noteElementMapRef.current.set(key, svgEl);
+          for (const [clef, notes] of [['treble', trebleNotes], ['bass', bassNotes]] as const) {
+            notes.forEach((note, groupIndex) => {
+              const svgEl = note.getSVGElement();
+              if (svgEl) noteElementMapRef.current.set(`${measureIndex}:${clef}:${groupIndex}`, svgEl);
+            });
           }
           
           const firstNote = trebleNotes.length > 0 ? trebleNotes[0] : (bassNotes.length > 0 ? bassNotes[0] : null);
           if (firstNote) {
-            firstNoteRefs.set(measureIndex, { note: firstNote, stave: trebleStave });
+            firstNoteRefs.set(measureIndex, { note: firstNote, trebleNotes });
             const anchorElement = firstNote.getSVGElement();
             if (anchorElement) {
               measureAnchorMapRef.current.set(measureIndex, anchorElement);
@@ -509,14 +427,20 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
               xPosition = trebleStave.getX() + (localMeasureIndex === 0 ? 100 + (keySig.count * 7) : 25);
             }
             
-            const yPosition = trebleY + (5 * scaleFactor);
+            const nameEndX = xPosition + chordName.length * CHORD_NAME_PX * 0.7 * scaleFactor;
+            const notesTopY = Math.min(
+              Infinity,
+              ...(noteRef?.trebleNotes ?? [])
+                .filter((note) => note.getAbsoluteX() < nameEndX)
+                .map(noteTopY)
+            );
+            const yPosition = Math.min(trebleY + 5 * scaleFactor, notesTopY - 5 * scaleFactor);
             
             const textElement = document.createElementNS('http://www.w3.org/2000/svg', 'text');
             textElement.setAttribute('x', String(xPosition));
             textElement.setAttribute('y', String(yPosition));
             textElement.setAttribute('font-family', 'Arial, sans-serif');
-            const chordNameFontSize = 14 / finalScale;
-            textElement.setAttribute('font-size', String(chordNameFontSize));
+            textElement.setAttribute('font-size', String(CHORD_NAME_PX * scaleFactor));
             textElement.setAttribute('font-weight', 'bold');
             textElement.setAttribute('fill', '#1e293b');
             textElement.setAttribute('text-anchor', 'start');

@@ -11,6 +11,7 @@ import {
   type ParsedLyricSectionDraft,
 } from '../../shared/music/lyricSectionParser';
 import type { SongKey } from '../../shared/music/songKeyFormat';
+import type { TimeSignature } from '../../shared/rhythm/types';
 import {
   cloneSectionsSnapshot,
   normalizeSectionsSnapshot,
@@ -30,18 +31,25 @@ import {
 import {
   DEFAULT_SECTIONS,
   DEFAULT_SONG_KEY,
-  SECTION_CREATE_DEFAULTS,
+  DEFAULT_TIME_SIGNATURE,
 } from '../utils/wordsAppDefaults';
+import {
+  isSameTimeSignature,
+  resetTemplatesForTimeSignature,
+  sectionDefaultsFor,
+} from '../utils/wordsTemplateHelpers';
 import { useLabsConfirm } from '../../shared/components/useLabsConfirm';
 
 export function useWordsSectionsState() {
   const { push, isReplayingRef } = useLabsUndo();
   const [sections, setSections] = useState<SongSection[]>(DEFAULT_SECTIONS);
   const [songKey, setSongKey] = useState<SongKey>(DEFAULT_SONG_KEY);
+  const [timeSignature, setTimeSignature] = useState<TimeSignature>(DEFAULT_TIME_SIGNATURE);
   const [lyricImportOpen, setLyricImportOpen] = useState(false);
   const [lyricImportText, setLyricImportText] = useState('');
   const sectionsRef = useRef(sections);
   const songKeyRef = useRef<SongKey>(songKey);
+  const timeSignatureRef = useRef(timeSignature);
 
   useEffect(() => {
     sectionsRef.current = sections;
@@ -50,6 +58,10 @@ export function useWordsSectionsState() {
   useEffect(() => {
     songKeyRef.current = songKey;
   }, [songKey]);
+
+  useEffect(() => {
+    timeSignatureRef.current = timeSignature;
+  }, [timeSignature]);
 
   const pushDocumentUndo = useCallback(
     (before: WordsDocumentSnapshot, after: WordsDocumentSnapshot) => {
@@ -63,6 +75,7 @@ export function useWordsSectionsState() {
             normalizeSectionsSnapshot(cloneSectionsSnapshot(beforeClone.sections))
           );
           setSongKey(beforeClone.songKey);
+          setTimeSignature(beforeClone.timeSignature);
           isReplayingRef.current = false;
         },
         redo: () => {
@@ -71,6 +84,7 @@ export function useWordsSectionsState() {
             normalizeSectionsSnapshot(cloneSectionsSnapshot(afterClone.sections))
           );
           setSongKey(afterClone.songKey);
+          setTimeSignature(afterClone.timeSignature);
           isReplayingRef.current = false;
         },
       });
@@ -90,19 +104,23 @@ export function useWordsSectionsState() {
       const previous: WordsDocumentSnapshot = {
         sections: sectionsRef.current,
         songKey: songKeyRef.current,
+        timeSignature: timeSignatureRef.current,
       };
       const result = transform(previous);
       if (!result) return;
-      const nextSections = normalizeSectionsSnapshot(result.sections);
-      if (nextSections === previous.sections && result.songKey === previous.songKey) {
+      // Compared before normalizing, which always makes a new array.
+      if (
+        result.sections === previous.sections &&
+        result.songKey === previous.songKey &&
+        isSameTimeSignature(result.timeSignature, previous.timeSignature)
+      ) {
         return;
       }
-      pushDocumentUndo(previous, {
-        sections: nextSections,
-        songKey: result.songKey,
-      });
+      const nextSections = normalizeSectionsSnapshot(result.sections);
+      pushDocumentUndo(previous, { ...result, sections: nextSections });
       setSections(nextSections);
       setSongKey(result.songKey);
+      setTimeSignature(result.timeSignature);
     },
     [pushDocumentUndo]
   );
@@ -110,8 +128,20 @@ export function useWordsSectionsState() {
   const applySectionsChange = useCallback(
     (transform: (previous: SongSection[]) => SongSection[]) => {
       applyDocumentChange((previous) => ({
+        ...previous,
         sections: transform(previous.sections),
-        songKey: previous.songKey,
+      }));
+    },
+    [applyDocumentChange]
+  );
+
+  /** The meter menu. Picking a meter gives every section a template that fits it. */
+  const changeTimeSignature = useCallback(
+    (next: TimeSignature) => {
+      applyDocumentChange((previous) => ({
+        ...previous,
+        timeSignature: next,
+        sections: resetTemplatesForTimeSignature(previous.sections, previous.timeSignature, next),
       }));
     },
     [applyDocumentChange]
@@ -172,24 +202,23 @@ export function useWordsSectionsState() {
 
   const addSection = useCallback(
     (type: SongSectionType) => {
-      applySectionsChange((previous) => {
+      applyDocumentChange((previous) => {
+        const { sections: current, timeSignature: meter } = previous;
         const previousChorus =
-          type === 'chorus'
-            ? findPreviousChorus(previous, previous.length)
-            : null;
+          type === 'chorus' ? findPreviousChorus(current, current.length) : null;
         const nextSection = createDefaultSection(
           type,
-          SECTION_CREATE_DEFAULTS,
+          sectionDefaultsFor(meter),
           previousChorus ?? undefined
         );
         if (type === 'chorus') {
           nextSection.linkedToPreviousChorusLyrics = true;
           nextSection.linkedToPreviousChorusTemplate = true;
         }
-        return [...previous, nextSection];
+        return { ...previous, sections: [...current, nextSection] };
       });
     },
-    [applySectionsChange]
+    [applyDocumentChange]
   );
 
   const { confirm: confirmRemoveSection, dialog: removeSectionDialog } = useLabsConfirm();
@@ -265,7 +294,7 @@ export function useWordsSectionsState() {
           const previousChorus = findPreviousChorus(nextSections, nextSections.length);
           const nextSection = createDefaultSection(
             draft.type,
-            SECTION_CREATE_DEFAULTS,
+            sectionDefaultsFor(timeSignatureRef.current),
             previousChorus ?? undefined
           );
           nextSection.type = draft.type;
@@ -314,6 +343,9 @@ export function useWordsSectionsState() {
     setSections,
     songKey,
     setSongKey,
+    timeSignature,
+    setTimeSignature,
+    changeTimeSignature,
     lyricImportOpen,
     setLyricImportOpen,
     lyricImportText,
@@ -341,30 +373,25 @@ export function useWordsSectionsState() {
 
 export type WordsSectionsState = ReturnType<typeof useWordsSectionsState>;
 
+/** Bring a section's score into view, in whichever box scrolls (`utils/scrollOwner.ts`). */
 export function useWordsSectionScroll(
-  notationScrollRef: RefObject<HTMLElement | null>,
+  getScrollContainer: () => HTMLElement | null,
   notationSectionRefs: RefObject<Map<string, HTMLElement>>
 ) {
   return useCallback(
     (sectionId: string) => {
-      const container = notationScrollRef.current;
       const target = notationSectionRefs.current.get(sectionId);
-      if (!container || !target) return;
-      const containerRect = container.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      const upperBuffer = 72;
-      const lowerBuffer = 120;
-      if (
-        targetRect.top >= containerRect.top + upperBuffer &&
-        targetRect.bottom <= containerRect.bottom - lowerBuffer
-      ) {
-        return;
-      }
-      const targetTopWithinContainer =
-        targetRect.top - containerRect.top + container.scrollTop;
-      const desiredTop = Math.max(0, targetTopWithinContainer - upperBuffer);
-      container.scrollTo({ top: desiredTop, behavior: 'auto' });
+      if (!target) return;
+      const { top, bottom } = target.getBoundingClientRect();
+      const view = getScrollContainer()?.getBoundingClientRect() ?? {
+        top: 0,
+        bottom: window.innerHeight,
+      };
+      // The CSS sets this to clear the bars that stay on screen.
+      const covered = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+      if (top >= view.top + covered && bottom <= view.bottom) return;
+      target.scrollIntoView({ block: 'start' });
     },
-    [notationScrollRef, notationSectionRefs]
+    [getScrollContainer, notationSectionRefs]
   );
 }

@@ -5,13 +5,12 @@ we know they are worth it. Roster and limits: [`agent-loops.json`](agent-loops.j
 
 ## The loops
 
-| Loop                                                             | Finds work by                  | May do                                   |
-| ---------------------------------------------------------------- | ------------------------------ | ---------------------------------------- |
-| **[nightly-quality](NIGHTLY_QUALITY.md)**                        | Measuring the live site        | Merge, when code proves the gain         |
-| **audit-fixer**                                                  | A failed nightly or weekly job | Merge, when CI passes                    |
-| [**weekly-scout**](../.agents/skills/labs-weekly-scout/SKILL.md) | Using one app like a skeptic   | Open one pull request; file one proposal |
+| Loop                                                             | Finds work by                                             | May do                                                        |
+| ---------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
+| **[nightly-quality](NIGHTLY_QUALITY.md)**                        | Measuring the live site; a failed nightly or weekly audit | Merge, when code proves the gain. An audit fix waits for Tiff |
+| [**weekly-scout**](../.agents/skills/labs-weekly-scout/SKILL.md) | Using one app like a skeptic                              | Open one pull request; file one proposal                      |
 
-Three loops, each with one kind of evidence. Add one only when none of these can see the problem.
+Add a loop only when neither of these can see the problem.
 
 **A loop earns the right to merge.** It starts by opening pull requests for Tiff. After five in a row
 merged without rework, Tiff may let it merge. Two undone merges in 28 days take that away. Nothing
@@ -22,7 +21,8 @@ nowhere else.
 
 The audit fixer started on 2026-10-09. It ran every day, wrote fixes, and reported success. GitHub
 refused every push, so by 2026-12-26 it had opened no pull request. Nobody noticed for 79 days,
-because the only signal was its own report.
+because the only signal was its own report. On 2026-12-27 the nightly agent took over its job and it was
+switched off.
 
 So a loop must leave a mark that needs write access: a pull request, or a line on its log issue, even
 on a quiet run. Every Monday a GitHub workflow with no agent in it
@@ -43,8 +43,7 @@ and opens a `loop-health` issue when a loop is:
 - **Money:** a run does not start once the week's plan usage reaches `maxWeeklyUsagePercent`.
 - **Bad deploy:** revert the pull request, or use [`ROLLBACK.md`](ROLLBACK.md).
 
-A loop has to ask (`npm run loops -- start`). The audit fixer and the nightly agent do not ask yet:
-the first is stopped from its schedule, the second by its own issue.
+A loop has to ask: `weekly-scout` runs `npm run loops -- start weekly-scout --usage <percent>`, and `nightly-quality` enforces the same `agent-loops` rules inside `npm run nightly -- next --usage <percent>`.
 
 ## Proposals
 

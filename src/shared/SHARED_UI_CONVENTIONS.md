@@ -300,12 +300,30 @@ When using `valueLabelDisplay="auto"` or `"on"`:
 
 Single-choice trigger-plus-list controls (`PlaybackSoundSelect`, `ChordStyleInput`) are exempt — their closed trigger already **is** the compact value display, so there is no second popover. Guard: `BpmInput.test.tsx` asserts inline mode mounts no second panel on focus.
 
+### Dropdown arrows and native selects
+
+- **`LabsDisclosureChevron`** is the only arrow for "this opens a menu or a panel". Do not draw one from MUI, Material Symbols or a character: each set pads the shape differently, and MUI's own size rule beats yours. Set the size with `--labs-disclosure-chevron-size` (default `0.75rem`), the colour with `color`, and pass `open` to point it up.
+- **`LabsSelect`** is a native `<select>` with that arrow. It takes the same props. `className` styles the field; `wrapperClassName` sets colour (so the arrow gets it too), width, margin and `--labs-select-arrow-inset` (default `0.625rem`).
+- Leave `0.375rem` between a label and its arrow.
+
+The phone floor checks both on every app: [`docs/RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md) § Polish.
+
+### Tempo, key and meter on a phone, and the ⋯ menu
+
+For a bar that must fit [`docs/RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md) § Rank first, then lay out. Words, Darbuka and Chords use both.
+
+- **`MusicValueStrip`** — one 44px row of values. Each `TempoCell`, `KeyCell` or `MusicValueCell` (your own picker, such as `TimeSignatureInput layout="block"`) shows its value and opens its picker. Steppers, ½× and 2×, dice and locks go in the picker as `MusicValueAction` rows. Pass `locked` so the bar still says so. A plain list is a `LabsSelect` with the class `music-value-cell`. Every picker is as wide as the strip and made of 44px tiles. `TimeSignatureInput showGrouping` shows the beat grouping for an even meter too. Desktop bars keep `BpmInput`, `KeyInput` and `TimeSignatureInput`.
+- **`LabsMoreMenu`** — ⋯ and the tools behind it, each with an icon and a name. `label` says what they act on ("More for Verse"). Pass `triggerRef` to anchor what a row opens. `separated` sets a risky row apart.
+- **`.labs-menu-item`** (`labsMenuItem.css`) — the row both use. Tint it with `--labs-menu-item-color`.
+
+`e2e/helpers/phoneBar.ts` checks the bar: its rows, height, overlaps and cut values.
+
 ### Playback field selects (`playbackFieldSelect.css`)
 
 Closed playback pickers (sound, chord style trigger, similar single-choice fields) share one trigger + menu shell so apps stay visually aligned.
 
 - **`PlaybackFieldSelectTrigger`** — closed `<button>` chrome; pass `appearance="default" | "encore"` and optional `triggerClassName` for app tweaks.
-- **`PlaybackSoundSelect`** — sound picker built on the shared trigger + list popover; pass the same `appearance` as adjacent pickers (`words`, `chords`, `piano`, …). Inside floating panels with document-level click-outside handlers, treat `.shared-playback-field-select-popover` as in-panel via `isPlaybackFieldSelectPopoverTarget`.
+- **`PlaybackSoundSelect`** — sound picker built on the shared trigger + list popover; pass the same `appearance` as adjacent pickers (`words`, `chords`, `piano`, …). Inside floating panels with document-level click-outside handlers, treat `.shared-playback-field-select-popover` as in-panel via `isPlaybackFieldSelectPopoverTarget`. Its menu credits the piano recordings, which CC BY 3.0 requires; keep the credit in any new picker, and add borrowed sounds or data to `public/legal/credits.html`.
 - **Audio regression tests** — `src/shared/playback/audioContextLifecycle.test.ts`, `scorePlayback.audio.test.ts`, `chordInstrumentSession.test.ts`, `scheduleStyledChordMeasure.test.ts`, and `playbackFieldSelect.test.ts` guard silent-playback failures (suspended context, zero-velocity schedule, portaled menu dismissal).
 - **`ChordStyleInput`** — uses the shared trigger for its closed state; maps `appearance="encore"` (and host skins like `piano` / `words` / `chords`) onto shared `--pfs-*` CSS variables for the trigger while keeping its grid menu for rich style cards.
 - **Helpers** (`playbackFieldSelect.ts`): `PlaybackFieldSelectAppearance`, `playbackFieldSelectPopoverSlotProps`, `playbackFloatingPanelSlotProps`, `forwardWheelToPageScroller`, `resolvePlaybackFieldSelectAppearance`.

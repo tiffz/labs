@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 
 import type { PersistedAnalysisBundle } from '../../shared/beat/analysisVersion';
 import type { SongKey } from '../../shared/music/songKeyFormat';
+import { replayPendingStanzaEdits } from './stanzaPendingEdits';
 
 export interface StanzaMarker {
   /** Stable key for segment ids and drag; assigned on save if missing. */
@@ -33,6 +34,8 @@ export interface StanzaSegmentMetronomeCalibration {
   /** Present when `source === 'analysis'` (0–1). */
   confidence?: number;
   analyzedAt?: number;
+  /** The grid sits on the beats, but nobody has said which one is 1. Show no "1" and accent none. */
+  beatOneUnset?: true;
 }
 
 /** Optional extra audio layers (e.g. instrumental) mixed with the primary local/Drive blob. See ADR 0003. */
@@ -223,6 +226,8 @@ export class StanzaDB extends Dexie {
       takes: 'id, songId, segmentId, createdAt, isGuided',
       undoSnapshots: '++id, createdAt',
     });
+    // Dexie holds every other query until this resolves, so nothing reads or syncs the old row.
+    this.on('ready', (db) => replayPendingStanzaEdits(db));
   }
 }
 

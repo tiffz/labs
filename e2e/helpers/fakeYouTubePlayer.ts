@@ -17,6 +17,8 @@ export interface FakeYouTubeMedia {
   readonly paused: boolean;
   readonly seeking: boolean;
   readonly playbackRate: number;
+  /** 0 to 100, as last set by the app. */
+  readonly volume: number;
 }
 
 declare global {
@@ -78,6 +80,7 @@ function installFakeYouTube(options: {
         time: () => this.getCurrentTime(),
         state: () => this.state,
         rate: () => this.rate,
+        volume: () => this.volume,
       };
       window.__fakeYouTubeMedia = {
         get currentTime() {
@@ -94,6 +97,9 @@ function installFakeYouTube(options: {
         },
         get playbackRate() {
           return read.rate();
+        },
+        get volume() {
+          return read.volume();
         },
       };
       window.__fakeYouTubePressInVideo = () =>

@@ -7,14 +7,15 @@ description: Run a "second opinion" local review before merging to main — spaw
 
 # Labs local review
 
-A pre-merge gate. The point is a **fresh** opinion: reviewer subagents start with
-no memory of writing the code, so they catch what the author stopped seeing.
-They only find; you fix. Nothing they claim blocks the merge until you have
-checked it against the code yourself — independent agents are confidently wrong
-too.
+An **advisory second opinion** for large, unfamiliar, or high-risk changes ([`major-change-review-gates.mdc`](../../rules/major-change-review-gates.mdc)).
+The point is fresh eyes: reviewer subagents start with no memory of writing the
+code, so they catch what the author stopped seeing. They only find; you verify
+and fix. Nothing they claim blocks a merge until you confirm it against the code
+yourself — independent agents are confidently wrong too.
 
-Merge to main is allowed once this gate is green. This is the process that earns
-that.
+Routine verified changes ship on green `presubmit` + CI without requiring this
+review ([`AGENTS.md`](../../../AGENTS.md) § Ship by default). Run it when the
+diff is big or risky enough that a second opinion is likely to find something.
 
 ## 1. Scope the change
 

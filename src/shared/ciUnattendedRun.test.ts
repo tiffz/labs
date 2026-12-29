@@ -71,5 +71,8 @@ describe('unattendedRun', () => {
     // A newer push must not cancel the lane on main; ci.yml still cancels its own main runs, which
     // is what keeps an older run from deploying over a newer one.
     expect(yml).toMatch(/cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
+    // Required status checks must never use paths-ignore (would hang Markdown-only PRs forever).
+    expect(yml).not.toMatch(/^\s*paths-ignore:/m);
+    expect(yml).toMatch(/id: scope/);
   });
 });

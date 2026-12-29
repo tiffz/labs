@@ -47,7 +47,7 @@ Full layer table: **[`LAYOUT.md`](./LAYOUT.md)**. CSS in **`stanza-viewer-layout
 
 ## Tap tempo
 
-- **Audio gates** — `onMetronomeTapActiveChange` (count-in + tapping) mutes metronome clicks **and** drums (`stanzaTapMetronomeTapActive` in `StanzaWorkspace`). Preview phase enables metronome via `onTapMetronomePreviewChange` only.
+- **Audio gates** — `onMetronomeTapActiveChange` (count-in + tapping) mutes metronome clicks **and** drums (`stanzaTapMetronomeTapActive` in `StanzaWorkspace`). Preview phase enables metronome via `onTapMetronomePreviewChange` only. Listening for tempo (`stanzaListening`) mutes both too, so Stanza does not hear itself. The click check (`checkingBeat`) mutes drums, plays the click at full, lowers the video to 30% and locks the Mix.
 - **Dialog UX** — Prefer MUI `Stack` spacing (3–4 between steps), centered hero header, tonal hint card; avoid step connector lines and nested tinted row boxes. Primary action in `DialogActions` with generous padding (`maxWidth="xs"`). Do **not** use viewport `sm:` row breakpoints inside this dialog — the paper is already `xs` width, so side-by-side rows squeeze caption text beside playback buttons. Stack preview fields and play actions vertically; put helper copy on its own line below buttons.
 
 ## Mix row

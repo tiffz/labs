@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import LabsSelect from '../shared/components/LabsSelect';
 import SkipToMain from '../shared/components/SkipToMain';
 import OnscreenPianoKeyboard from '../shared/components/music/OnscreenPianoKeyboard';
 import {
@@ -248,7 +249,7 @@ export default function App(): React.ReactElement {
           <div className="pitch-header-input">
             <label className="pitch-device">
               <span>Input</span>
-              <select
+              <LabsSelect
                 value={selectedDeviceId}
                 onChange={(event) => {
                   const nextId = event.target.value;
@@ -259,7 +260,7 @@ export default function App(): React.ReactElement {
                 {devices.map((device) => (
                   <option key={device.id} value={device.id}>{device.name}</option>
                 ))}
-              </select>
+              </LabsSelect>
             </label>
             <button
               className={`pitch-listen-btn ${listening ? 'active' : ''}`}

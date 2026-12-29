@@ -179,6 +179,36 @@ else
   fail "could not fetch skills-ref with npm"
 fi
 
+echo "== check:agent-docs: claude reviewer subagents =="
+
+for agent_md in .claude/agents/*.md; do
+  [ -f "$agent_md" ] || continue
+  agent_file=$(basename "$agent_md" .md)
+
+  frontmatter=$(awk 'BEGIN{f=0} /^---$/{f++; next} f==1{print} f==2{exit}' "$agent_md")
+  yaml_name=$(printf '%s\n' "$frontmatter" | sed -n 's/^name:[[:space:]]*//p' | head -1 | tr -d '\r')
+  yaml_desc=$(printf '%s\n' "$frontmatter" | sed -n 's/^description:[[:space:]]*//p' | head -1 | tr -d '\r')
+  yaml_tools=$(printf '%s\n' "$frontmatter" | sed -n 's/^tools:[[:space:]]*//p' | head -1 | tr -d '\r')
+
+  if [ -z "$yaml_name" ]; then
+    fail "${agent_md}: missing name in frontmatter"
+  elif [ "$yaml_name" != "$agent_file" ]; then
+    fail "${agent_md}: name '${yaml_name}' must match filename '${agent_file}'"
+  fi
+
+  if [ -z "$yaml_desc" ]; then
+    fail "${agent_md}: missing description in frontmatter"
+  elif printf '%s' "$yaml_desc" | grep -qE '^[^"'\'']*: '; then
+    fail "${agent_md}: unquoted ': ' in description breaks YAML frontmatter parsers"
+  fi
+
+  if [ -z "$yaml_tools" ]; then
+    fail "${agent_md}: missing tools list in frontmatter"
+  elif printf '%s' "$yaml_tools" | grep -qE '(^|,[[:space:]]*)(Edit|Write|NotebookEdit|MultiEdit)([[:space:]]*,|$)'; then
+    fail "${agent_md}: reviewer subagent must be read-only (tools must exclude Edit/Write)"
+  fi
+done
+
 if [ "$failures" -gt 0 ]; then
   echo "check:agent-docs failed with ${failures} error(s)" >&2
   exit 1

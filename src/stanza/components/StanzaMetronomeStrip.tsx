@@ -23,6 +23,8 @@ export interface StanzaMetronomeStripProps {
    * Shows a short "set BPM" hint inline with the placeholder so we don't need a separate Alert row.
    */
   needsCalibration?: boolean;
+  /** Nobody has said which beat is 1: count nothing, just show the pulse. */
+  beatOneUnset?: boolean;
   preferences: MetronomePreferences;
   onPreferencesChange: (next: MetronomePreferences) => void;
   timeSignature?: TimeSignature;
@@ -41,6 +43,7 @@ export default function StanzaMetronomeStrip({
   getMediaTime,
   isPlaying,
   needsCalibration = false,
+  beatOneUnset = false,
   preferences,
   onPreferencesChange,
   timeSignature = { numerator: 4, denominator: 4 },
@@ -131,7 +134,8 @@ export default function StanzaMetronomeStrip({
           ]
             .filter(Boolean)
             .join(' ')}
-          aria-live="polite"
+          // Dots say nothing worth reading out.
+          aria-live={beatOneUnset ? undefined : 'polite'}
           aria-label="Metronome count"
         >
           <Box className="stanza-beat-counts">
@@ -142,7 +146,7 @@ export default function StanzaMetronomeStrip({
                 className={[
                   'stanza-beat-count',
                   activeSlotIndex === entry.slotIndex ? 'stanza-beat-count--active' : '',
-                  entry.isAccent ? 'stanza-beat-count--downbeat' : '',
+                  entry.isAccent && !beatOneUnset ? 'stanza-beat-count--downbeat' : '',
                   showSubdivisions && entry.isBeat ? 'stanza-beat-count--beat' : '',
                   showSubdivisions && !entry.isBeat ? 'stanza-beat-count--subdivision' : '',
                   entry.isSwingSilent ? 'stanza-beat-count--swing-silent' : '',
@@ -150,7 +154,7 @@ export default function StanzaMetronomeStrip({
                   .filter(Boolean)
                   .join(' ')}
               >
-                {entry.label}
+                {beatOneUnset ? '•' : entry.label}
               </Box>
             ))}
           </Box>

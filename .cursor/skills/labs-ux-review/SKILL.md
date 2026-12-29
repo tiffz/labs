@@ -77,7 +77,7 @@ for a human decision; they never block.
 A design miss that repeats is a gate that should exist. When the reviewer's finding
 maps to a **root-cause class** you have now seen twice (`ux-gestalt`,
 `ux-redundancy`, `ux-visual-weight`, `ux-spec-violation`, `ux-journey-overload`,
-`ux-design-review-gap`), codify it in the same PR at the cheapest durable layer
+`ux-design-review-gap`) and whose cause is shown, codify it in the same PR at the cheapest durable layer
 (`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md` ladder): a `check-*` contract, a visual
 guardrail row (`docs/VISUAL_JUDGE_RUBRIC.md`), an ESLint rule, or a line in the
 app's `DESIGN.md` / `docs/UX_AGENT_GUIDE.md`. A recurring taste call encoded as a

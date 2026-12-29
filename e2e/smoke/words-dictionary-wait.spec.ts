@@ -5,8 +5,11 @@ import { test, expect, type Page } from '../labsTest';
  * song with unknown words must show no score and save no rhythm, because either would be a guess.
  */
 
-const DICTIONARY = /cmu-pronouncing-dictionary/;
+/** The built file is stressDictionary-<hash>.js. A dev server serves stressDictionary.txt. */
+const DICTIONARY = /stressDictionary(?:-|\.txt)/;
 const SCORE_CODE = /VexLyricScore/;
+/** The samples. A dev server also serves the code that asks for them, as salamanderPianoSamplePool.ts. */
+const PIANO = /\/salamander\/[^/]+\.mp3/;
 const LYRICS = 'Tomorrow the guitar will record';
 const RHYTHM = 'D---T---K---T---';
 
@@ -51,7 +54,8 @@ const markPageLoad = (page: Page) => page.evaluate(() => document.body.setAttrib
 const expectSamePageLoad = (page: Page) => expect(page.locator('body[data-same-load]')).toHaveCount(1);
 
 const score = (page: Page) => page.locator('.words-vex-score svg').first();
-const play = (page: Page) => page.getByRole('button', { name: 'play', exact: true });
+const play = (page: Page) =>
+  page.getByRole('button', { name: 'Play', exact: true });
 
 test.describe('Words before its dictionary arrives', () => {
   test('a shared song shows its lyrics, waits for its score, and keeps its link', async ({ page }) => {
@@ -97,6 +101,39 @@ test.describe('Words before its dictionary arrives', () => {
     await expect(score(page).locator('title', { hasText: 'word: Tomorrow' }).first()).toBeAttached({
       timeout: 15_000,
     });
+  });
+
+  test('the score, the dictionary and the piano download in turn', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (DICTIONARY.test(request.url())) asked.push('dictionary');
+      if (PIANO.test(request.url())) asked.push('piano');
+    });
+    const drawScore = await hold(page, SCORE_CODE);
+    const releaseDictionary = await hold(page, DICTIONARY);
+    await page.goto('/words/');
+    await expect(page.locator('.words-section-textarea').first()).toBeVisible();
+    // Give a download that does not wait its turn time to start.
+    await page.waitForTimeout(500);
+    expect(asked).toEqual([]);
+
+    drawScore();
+    await expect(score(page)).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => asked).toContain('dictionary');
+    await page.waitForTimeout(500);
+    expect(asked).not.toContain('piano');
+
+    releaseDictionary();
+    await expect.poll(() => asked).toContain('piano');
+  });
+
+  test('play asks for the piano without waiting for its turn', async ({ page }) => {
+    await hold(page, DICTIONARY);
+    await page.goto('/words/');
+    await expect(score(page)).toBeVisible({ timeout: 15_000 });
+    const piano = page.waitForRequest(PIANO);
+    await play(page).click();
+    await piano;
   });
 
   test('each score has its final height before the notation library arrives', async ({ page }) => {

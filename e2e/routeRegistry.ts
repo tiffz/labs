@@ -70,11 +70,13 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
   {
     route: '/corp/',
     title: /Corporate Ladder/i,
-    visibleSelector: '#root',
+    visibleSelector: '.wf',
     smoke: true,
     visual: true,
     visualId: 'corp',
-    visualReadySelector: '#map-container',
+    // The game has drawn its first floor. The seeded Math.random makes it the same floor every time.
+    visualReadySelector: '.wf[data-turn="0"]',
+    notes: 'full-screen canvas game',
   },
   {
     route: '/count/',

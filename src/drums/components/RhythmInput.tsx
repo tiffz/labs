@@ -8,6 +8,9 @@ import { detectTabType, isTab, type TabType } from '../utils/tabDetector';
 import type { ExportSourceAdapter } from '../../shared/music/exportTypes';
 import { formatRhythm } from '../utils/formatting';
 import AppTooltip from '../../shared/components/AppTooltip';
+import LabsMoreMenu from '../../shared/components/LabsMoreMenu';
+import { useIsNarrowViewport } from '../../shared/layout/useViewportMatch';
+import { DRUMS_SHEET_MAX_WIDTH_PX } from '../utils/drumsLayout';
 
 const TabImportWizard = lazy(() =>
   import('./TabImportWizard').then((m) => ({ default: m.TabImportWizard })),
@@ -30,10 +33,17 @@ interface RhythmInputProps {
   onUndo: () => void;
   onRedo: () => void;
   onRandomize: () => void;
-  onShare: (event?: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Say "copied" beside the control that was tapped. */
+  onShare: (from: Element | null) => void;
   canUndo: boolean;
   canRedo: boolean;
 }
+
+const symbol = (name: string) => (
+  <span className="material-symbols-outlined" aria-hidden="true">
+    {name}
+  </span>
+);
 
 const RhythmInput: React.FC<RhythmInputProps> = ({
   notation,
@@ -54,6 +64,7 @@ const RhythmInput: React.FC<RhythmInputProps> = ({
   canRedo,
 }) => {
   const [showTooltip, setShowTooltip] = useState(false);
+  const guideRef = useRef<HTMLDivElement>(null);
   const [showDownloadDropdown, setShowDownloadDropdown] = useState(false);
   const [showTabImportModal, setShowTabImportModal] = useState(false);
   const [pastedTabText, setPastedTabText] = useState('');
@@ -61,6 +72,25 @@ const RhythmInput: React.FC<RhythmInputProps> = ({
   const [exportAdapter, setExportAdapter] = useState<ExportSourceAdapter | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const isTouchLayout = useIsNarrowViewport(DRUMS_SHEET_MAX_WIDTH_PX);
+
+  // A finger has no hover to end, so the guide closes on a tap outside it, or Escape.
+  useEffect(() => {
+    if (!showTooltip) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!guideRef.current?.contains(event.target as Node)) setShowTooltip(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowTooltip(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showTooltip]);
 
   const exportAdapterOptions = useMemo(
     () => ({
@@ -166,17 +196,22 @@ const RhythmInput: React.FC<RhythmInputProps> = ({
             <label className="input-label" htmlFor="rhythm-notation-input">
               Rhythm Notation
             </label>
-            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover wrapper; button inside is the interactive element */}
             <div
               className="help-button-wrapper"
-              onMouseEnter={() => setShowTooltip(true)}
-              onMouseLeave={() => setShowTooltip(false)}
+              ref={guideRef}
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse') setShowTooltip(true);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === 'mouse') setShowTooltip(false);
+              }}
             >
               <button
                 className="help-button"
                 onClick={() => setShowTooltip(!showTooltip)}
                 type="button"
                 aria-label="Show notation help"
+                aria-expanded={showTooltip}
               >
                 ?
               </button>
@@ -261,50 +296,41 @@ const RhythmInput: React.FC<RhythmInputProps> = ({
               }}
             />
             <div className="icon-button-group">
-              <AppTooltip title="Share">
-                <button
-                  className="icon-button"
-                  onClick={(e) => onShare(e)}
-                  type="button"
-                  aria-label="Share rhythm"
-                >
-                  <span className="material-symbols-outlined">share</span>
-                </button>
-              </AppTooltip>
-              <div style={{ position: 'relative' }}>
-                <AppTooltip title="Download">
-                  <button
-                    ref={downloadButtonRef}
-                    className="icon-button"
-                    onClick={() => setShowDownloadDropdown(!showDownloadDropdown)}
-                    type="button"
-                    aria-label="Download rhythm"
-                  >
-                    <span className="material-symbols-outlined">download</span>
-                  </button>
-                </AppTooltip>
-                {showDownloadDropdown && exportAdapter && (
-                  <Suspense fallback={null}>
-                    <SharedExportPopover
-                      open={showDownloadDropdown}
-                      anchorEl={downloadButtonRef.current}
-                      onClose={() => setShowDownloadDropdown(false)}
-                      adapter={exportAdapter}
-                      persistKey="drums"
-                    />
-                  </Suspense>
-                )}
-              </div>
-              <AppTooltip title="Randomize">
-                <button
-                  className="icon-button"
-                  onClick={onRandomize}
-                  type="button"
-                  aria-label="Randomize rhythm"
-                >
-                  <span className="material-symbols-outlined">shuffle</span>
-                </button>
-              </AppTooltip>
+              {isTouchLayout ? null : (
+                <>
+                  <AppTooltip title="Share">
+                    <button
+                      className="icon-button"
+                      onClick={(e) => onShare(e.currentTarget)}
+                      type="button"
+                      aria-label="Share rhythm"
+                    >
+                      <span className="material-symbols-outlined">share</span>
+                    </button>
+                  </AppTooltip>
+                  <AppTooltip title="Download">
+                    <button
+                      ref={downloadButtonRef}
+                      className="icon-button"
+                      onClick={() => setShowDownloadDropdown(!showDownloadDropdown)}
+                      type="button"
+                      aria-label="Download rhythm"
+                    >
+                      <span className="material-symbols-outlined">download</span>
+                    </button>
+                  </AppTooltip>
+                  <AppTooltip title="Randomize">
+                    <button
+                      className="icon-button"
+                      onClick={onRandomize}
+                      type="button"
+                      aria-label="Randomize rhythm"
+                    >
+                      <span className="material-symbols-outlined">shuffle</span>
+                    </button>
+                  </AppTooltip>
+                </>
+              )}
               <AppTooltip title="Undo">
                 <button
                   className="icon-button"
@@ -338,17 +364,60 @@ const RhythmInput: React.FC<RhythmInputProps> = ({
                   <span className="material-symbols-outlined">backspace</span>
                 </button>
               </AppTooltip>
-              <AppTooltip title="Clear">
-                <button
-                  className="icon-button icon-button-danger"
-                  onClick={onClear}
-                  type="button"
-                  disabled={notation.length === 0}
-                  aria-label="Clear rhythm"
-                >
-                  <span className="material-symbols-outlined">delete</span>
-                </button>
-              </AppTooltip>
+              {isTouchLayout ? (
+                <LabsMoreMenu
+                  triggerRef={moreButtonRef}
+                  triggerClassName="icon-button"
+                  label="More for this rhythm"
+                  items={[
+                    {
+                      icon: symbol('share'),
+                      label: 'Copy link',
+                      onSelect: () => onShare(moreButtonRef.current),
+                    },
+                    {
+                      icon: symbol('download'),
+                      label: 'Download…',
+                      onSelect: () => setShowDownloadDropdown(true),
+                    },
+                    {
+                      icon: symbol('shuffle'),
+                      label: 'Random rhythm',
+                      onSelect: onRandomize,
+                    },
+                    {
+                      icon: symbol('delete'),
+                      label: 'Clear rhythm',
+                      onSelect: onClear,
+                      disabled: notation.length === 0,
+                      separated: true,
+                    },
+                  ]}
+                />
+              ) : (
+                <AppTooltip title="Clear">
+                  <button
+                    className="icon-button icon-button-danger"
+                    onClick={onClear}
+                    type="button"
+                    disabled={notation.length === 0}
+                    aria-label="Clear rhythm"
+                  >
+                    <span className="material-symbols-outlined">delete</span>
+                  </button>
+                </AppTooltip>
+              )}
+              {showDownloadDropdown && exportAdapter && (
+                <Suspense fallback={null}>
+                  <SharedExportPopover
+                    open={showDownloadDropdown}
+                    anchorEl={(isTouchLayout ? moreButtonRef : downloadButtonRef).current}
+                    onClose={() => setShowDownloadDropdown(false)}
+                    adapter={exportAdapter}
+                    persistKey="drums"
+                  />
+                </Suspense>
+              )}
             </div>
           </div>
         </div>

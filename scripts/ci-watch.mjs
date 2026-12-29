@@ -7,15 +7,15 @@
  * Usage:
  *   node scripts/ci-watch.mjs [<pr-number>|<run-id>|<branch>|<run-url>] [--interval=20] [--timeout=2400]
  *   npm run ci:watch -- <pr-number>
- *   npm run ci:watch -- main          # latest run on branch (direct push to main)
+ *   npm run ci:watch -- main          # the CI/CD run of the branch's newest commit
  *   npm run ci:watch -- 28727869247   # specific workflow run id
  *
  * Sentinels (always exactly one, last line):
  *   CI_WATCH: PASS pr=<n> url=<pr-url>
- *   CI_WATCH: PASS branch=<b> run=<id> url=<run-url>
+ *   CI_WATCH: PASS branch=<b> commit=<sha> run=<id> url=<run-url>
  *   CI_WATCH: PASS run=<id> url=<run-url>
  *   CI_WATCH: FAIL pr=<n> failed="a, b" run=<run-id> url=<failing-check-url>
- *   CI_WATCH: FAIL branch=<b> run=<id> failed="a, b" url=<run-url>
+ *   CI_WATCH: FAIL branch=<b> commit=<sha> run=<id> failed="a, b" url=<run-url>
  *   CI_WATCH: FAIL run=<id> failed="a, b" url=<run-url>
  *   CI_WATCH: TIMEOUT pr=<n> url=<pr-url>
  *   CI_WATCH: TIMEOUT branch=<b> url=<run-url>
@@ -43,7 +43,7 @@ const flags = Object.fromEntries(
 );
 
 const inputRef = positional[0] ?? '';
-const intervalMs = Math.max(5, Number(flags.interval ?? 20)) * 1000;
+const intervalMs = Math.max(1, Number(flags.interval ?? 20)) * 1000;
 const timeoutMs = Math.max(60, Number(flags.timeout ?? 2400)) * 1000;
 /** How long to keep waiting for checks to register before declaring NO_CHECKS. */
 const startupGraceMs = 150 * 1000;
@@ -126,12 +126,23 @@ function fetchRun(runId) {
   }
 }
 
-function latestBranchRun(branch) {
-  const res = gh(['run', 'list', '--branch', branch, '--limit', '1', '--json', 'databaseId,status,url']);
+/** The branch's newest commit on GitHub, or null when GitHub does not say. */
+function branchHead(branch) {
+  const res = gh(['api', `repos/{owner}/{repo}/branches/${encodeURIComponent(branch)}`, '--jq', '.commit.sha']);
+  return (res.ok && res.out.trim()) || null;
+}
+
+/**
+ * The CI/CD run of one commit, or null while it has none. The newest run on a branch is often another
+ * workflow (the live site check, Dependabot), or the commit before, and either passes for this one.
+ */
+function ciRunOf(branch, commit) {
+  const res = gh([
+    'run', 'list', '--workflow', 'ci.yml', '--branch', branch, '--commit', commit, '--limit', '1', '--json', 'databaseId',
+  ]);
   if (!res.ok) return null;
   try {
-    const rows = JSON.parse(res.out);
-    return rows[0] ?? null;
+    return JSON.parse(res.out)[0] ?? null;
   } catch {
     return null;
   }
@@ -175,21 +186,35 @@ async function watchRun(runId, label) {
 
 async function watchBranch(branch) {
   const started = Date.now();
+  let commit = null;
+  let commitSeenAt = started;
   let runId = '';
 
   for (;;) {
-    const elapsed = Date.now() - started;
-    if (elapsed > timeoutMs) {
+    if (Date.now() - started > timeoutMs) {
       const url = runId
         ? `https://github.com/tiffz/labs/actions/runs/${runId}`
         : `branch=${branch}`;
       emit(`CI_WATCH: TIMEOUT branch=${branch} url=${url}`, 2);
     }
 
-    const latest = latestBranchRun(branch);
-    if (!latest?.databaseId) {
-      if (elapsed > startupGraceMs) {
-        emit(`CI_WATCH: ERROR no workflow runs found for branch ${branch}`, 3);
+    // Asked every time: a newer push cancels this commit's run, and its own run is the one to follow.
+    const head = branchHead(branch);
+    if (head && head !== commit) {
+      commit = head;
+      commitSeenAt = Date.now();
+      runId = '';
+    }
+
+    const latest = commit && ciRunOf(branch, commit);
+    if (!latest) {
+      if (Date.now() - commitSeenAt > startupGraceMs) {
+        emit(
+          commit
+            ? `CI_WATCH: ERROR no CI/CD run for ${commit.slice(0, 8)}, the newest commit on ${branch}`
+            : `CI_WATCH: ERROR could not find branch ${branch} on GitHub`,
+          3,
+        );
       }
       await sleep(intervalMs);
       continue;
@@ -197,14 +222,11 @@ async function watchBranch(branch) {
 
     runId = String(latest.databaseId);
     const run = fetchRun(runId);
-    if (!run) {
-      await sleep(intervalMs);
-      continue;
-    }
-
-    if (run.status === 'completed') {
+    // A push that landed since we asked may have cancelled this run, which is not a failure.
+    const isNewest = () => (branchHead(branch) ?? commit) === commit;
+    if (run?.status === 'completed' && isNewest()) {
       const url = run.url ?? `https://github.com/tiffz/labs/actions/runs/${runId}`;
-      const label = `branch=${branch} run=${runId}`;
+      const label = `branch=${branch} commit=${commit.slice(0, 8)} run=${runId}`;
       if (run.conclusion === 'success') {
         emit(`CI_WATCH: PASS ${label} url=${url}`, 0);
       }

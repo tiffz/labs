@@ -253,6 +253,8 @@
 .scrapboard-stepper {
   display: inline-flex;
   align-items: center;
+  box-sizing: border-box;
+  height: var(--scrapboard-control-h, 1.85rem);
   border: 2px solid var(--scrapboard-ink);
   border-radius: 6px;
   overflow: hidden;
@@ -265,7 +267,7 @@
   align-items: center;
   justify-content: center;
   width: 1.85rem;
-  height: 1.85rem;
+  height: 100%;
   border: 0;
   background: transparent;
   color: var(--scrapboard-ink);
@@ -1002,7 +1004,8 @@
   gap: 0.1rem;
   max-width: min(18rem, 100%);
   min-width: 0;
-  min-height: var(--scrapboard-control-h);
+  box-sizing: border-box;
+  height: var(--scrapboard-control-h);
   padding: 0 0.28rem 0 0;
   border: 2px solid var(--scrapboard-ink);
   border-radius: 0.2rem 0.45rem 0.15rem 0.35rem / 0.35rem 0.15rem 0.4rem 0.2rem;
@@ -1252,8 +1255,6 @@
 }
 
 .scrapboard-arrangement-field__chevron {
-  flex: 0 0 auto;
-  font-size: 0.7rem;
   color: var(--scrapboard-muted);
 }
 

@@ -1,13 +1,14 @@
 import type { VoiceManifest } from './types';
 
+/** The spoken count: one audio file holding every sound, each in a few lengths. */
 export class VoicePackLoader {
-  private buffers = new Map<string, AudioBuffer>();
-  private manifest: VoiceManifest | null = null;
+  /** Each sound's versions, longest first. */
+  private versions = new Map<string, AudioBuffer[]>();
   private loadPromise: Promise<void> | null = null;
   private basePath: string;
 
   constructor(options?: { basePath?: string }) {
-    this.basePath = options?.basePath ?? '/count/voice';
+    this.basePath = options?.basePath ?? '/count/voice/joe';
   }
 
   async load(ctx: AudioContext): Promise<void> {
@@ -19,31 +20,45 @@ export class VoicePackLoader {
     return this.loadPromise;
   }
 
-  private async doLoad(ctx: AudioContext): Promise<void> {
-    const resp = await fetch(`${this.basePath}/manifest.json`);
-    this.manifest = (await resp.json()) as VoiceManifest;
-
-    const loads = this.manifest.samples.map(async (sample) => {
-      try {
-        const url = `${this.basePath}/${sample.file}`;
-        const audioResp = await fetch(url);
-        if (!audioResp.ok) return;
-        const arrayBuf = await audioResp.arrayBuffer();
-        const audioBuffer = await ctx.decodeAudioData(arrayBuf);
-        this.buffers.set(sample.id, audioBuffer);
-      } catch {
-        // Skip samples that fail to load — the engine will silently omit them
-      }
-    });
-
-    await Promise.all(loads);
+  private async fetchFile(file: string): Promise<Response> {
+    const resp = await fetch(`${this.basePath}/${file}`);
+    if (!resp.ok)
+      throw new Error(`Voice file ${file} failed to load (${resp.status})`);
+    return resp;
   }
 
-  getSample(id: string): AudioBuffer | undefined {
-    return this.buffers.get(id);
+  private async doLoad(ctx: AudioContext): Promise<void> {
+    const manifest = (await (
+      await this.fetchFile('manifest.json')
+    ).json()) as VoiceManifest;
+    const bytes = await (await this.fetchFile(manifest.file)).arrayBuffer();
+    const all = await ctx.decodeAudioData(bytes);
+    const audio = all.getChannelData(0);
+    for (const sample of manifest.samples) {
+      const clips = sample.versions.map(({ start, duration }) => {
+        const from = Math.round(start * all.sampleRate);
+        const clip = ctx.createBuffer(
+          1,
+          Math.round(duration * all.sampleRate),
+          all.sampleRate
+        );
+        clip.copyToChannel(audio.slice(from, from + clip.length), 0);
+        return clip;
+      });
+      this.versions.set(
+        sample.id,
+        clips.sort((a, b) => b.duration - a.duration)
+      );
+    }
+  }
+
+  /** The longest version that fits in `maxSec`, or the shortest there is. */
+  getSample(id: string, maxSec = Infinity): AudioBuffer | undefined {
+    const clips = this.versions.get(id);
+    return clips?.find((clip) => clip.duration <= maxSec) ?? clips?.at(-1);
   }
 
   isLoaded(): boolean {
-    return this.manifest !== null && this.buffers.size > 0;
+    return this.versions.size > 0;
   }
 }

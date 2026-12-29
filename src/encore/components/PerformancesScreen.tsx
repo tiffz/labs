@@ -1,4 +1,4 @@
- 
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
 import {
   filterPerformancesByScope,
   parsePerformanceScope,
@@ -11,7 +11,6 @@ import Alert from '@mui/material/Alert';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import EditIcon from '@mui/icons-material/Edit';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import GraphicEqIcon from '@mui/icons-material/GraphicEq';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import QueueMusicIcon from '@mui/icons-material/QueueMusic';
@@ -896,8 +895,14 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
                 size="small"
                 variant="outlined"
                 startIcon={<CloudUploadIcon />}
-                endIcon={<ExpandMoreIcon sx={{ fontSize: 18, opacity: 0.85 }} />}
-                aria-controls={importMenuAnchor ? 'encore-performances-import-menu' : undefined}
+                endIcon={
+                  <LabsDisclosureChevron open={Boolean(importMenuAnchor)} />
+                }
+                aria-controls={
+                  importMenuAnchor
+                    ? 'encore-performances-import-menu'
+                    : undefined
+                }
                 aria-haspopup="true"
                 aria-expanded={importMenuAnchor ? 'true' : undefined}
                 onClick={(e) => setImportMenuAnchor(e.currentTarget)}

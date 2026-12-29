@@ -7,9 +7,7 @@ are code.
 - **Steps:** skill [`labs-nightly-quality`](../.agents/skills/labs-nightly-quality/SKILL.md).
 - **Tools:** [`scripts/nightly.mjs`](../scripts/nightly.mjs) (`npm run nightly -- next`).
 - **Tests:** [`nightlyAgent.test.ts`](../src/shared/nightlyAgent.test.ts).
-- **Log and off switch:** the GitHub issue labelled `nightly-agent`. **Close it and the agent stops
-  before its next step.** Reopen it to start again. The schedule itself is a task in the Claude app on
-  the owner's Mac, so it runs only while that Mac is awake with the app open.
+- **Log and off switch:** the GitHub issue labelled `nightly-agent` (**close it and the agent stops before its next step**; reopen to start again), plus `docs/agent-loops.json` (`on: false`, `maxWeeklyUsagePercent` via `--usage`, stop-state limits, and the `agent-loops` master switch when present). The schedule itself is a task in the Claude app on the owner's Mac, so it runs only while that Mac is awake with the app open.
 
 ## What it looks at
 
@@ -24,6 +22,13 @@ are code.
 Worst first, weighted by [app tier](APP_QUALITY_TIERS.md). It skips an app another branch or checkout
 is changing, a problem it failed at twice, and everything in
 [`nightly-quality.json`](nightly-quality.json).
+
+## Failed audits
+
+Before it measures, it looks for a failed audit: an open `nightly-audit`, `ci-health` or
+`security-audit` issue, or a red last run of the workflows behind them. The steps are in the task's own
+instructions in the Claude app. These fixes have no before and after numbers, so it never merges one:
+it opens a pull request, or logs the cause when the fix is outside its limits, as `needs-person`.
 
 ## What it may not do
 
@@ -66,7 +71,7 @@ Worse means an undo. The limits accept only an exact undo of a merge the log lis
 
 - **Taste.** It logs a fix that changes the look as `needs-person`. The usual sign is a red
   `e2e (visual)` check: more than 1% of a reference screenshot changed, and it may not replace one. It
-  leaves the pull request open. After a yes, cut a branch with another name from the agent's (the
+  leaves the pull request open, with the before and after in a comment. After a yes, cut a branch with another name from the agent's (the
   limits refuse a reference screenshot on a `nightly/` branch), import the picture from that run's
   `visual-regression-artifacts` (skill
   [`labs-visual-regression`](../.agents/skills/labs-visual-regression/SKILL.md)), and merge that.

@@ -38,4 +38,4 @@ Read [references/decomposition-pattern.md](references/decomposition-pattern.md) 
 
 ## Visual baselines
 
-Decomposition PRs should **not** update snapshots. If snapshots change, behavior changed — fix before merge. For intentional visual updates, use skill `labs-visual-regression` (ask first).
+Decomposition PRs should **not** update snapshots. If snapshots change, behavior changed — fix before merge. For intentional visual updates, follow the approval policy in skill `labs-visual-regression`.

@@ -30,6 +30,7 @@ export interface UseStanzaMetronomeSyncOptions {
   gain: number;
   muted: boolean;
   preload?: UsePlatformMediaMetronomeOptions['preload'];
+  clickStyle?: UsePlatformMediaMetronomeOptions['clickStyle'];
   timeSignature?: TimeSignature;
   /** Advanced metronome preferences (optional). */
   preferences?: MetronomePreferences;
@@ -69,6 +70,7 @@ export function useStanzaMetronomeSync(
     preferences,
     muted: opts.muted,
     preload: opts.preload,
+    clickStyle: opts.clickStyle,
   };
 
   return usePlatformMediaMetronome(platformOpts);

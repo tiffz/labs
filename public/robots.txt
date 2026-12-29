@@ -5,7 +5,6 @@ Allow: /
 Allow: /beat/
 Allow: /cats/
 Allow: /chords/
-Allow: /corp/
 Allow: /drums/
 Allow: /forms/
 Allow: /pitch/

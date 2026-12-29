@@ -1,5 +1,6 @@
 import { lazy, Suspense, type RefObject } from 'react';
 import AnchoredPopover from '../../shared/components/AnchoredPopover';
+import '../../shared/components/labsMenuItem.css';
 import type { ExportSourceAdapter } from '../../shared/music/exportTypes';
 
 // Its audio encoders are ~60 KB, so they load when someone exports.
@@ -85,7 +86,7 @@ export default function WordsScoreActionsBar({
         onClick={onToggleExportMenu}
         disabled={!hasRhythm}
       >
-        export song
+        Export song
       </button>
       <AnchoredPopover
         open={exportMenuOpen && hasRhythm}
@@ -95,16 +96,32 @@ export default function WordsScoreActionsBar({
         paperClassName="words-dropdown-menu words-export-menu"
       >
         <div className="words-export-menu-list">
-          <button type="button" className="words-button words-export-option" onClick={onCopyLyrics}>
+          <button
+            type="button"
+            className="labs-menu-item"
+            onClick={onCopyLyrics}
+          >
             Copy lyrics
           </button>
-          <button type="button" className="words-button words-export-option" onClick={onCopyAsciiChart}>
+          <button
+            type="button"
+            className="labs-menu-item"
+            onClick={onCopyAsciiChart}
+          >
             Copy ASCII chord chart
           </button>
-          <button type="button" className="words-button words-export-option" onClick={onDownloadPdf}>
+          <button
+            type="button"
+            className="labs-menu-item"
+            onClick={onDownloadPdf}
+          >
             Download chord chart PDF
           </button>
-          <button type="button" className="words-button words-export-option" onClick={onOpenSharedExport}>
+          <button
+            type="button"
+            className="labs-menu-item"
+            onClick={onOpenSharedExport}
+          >
             Export audio / MIDI…
           </button>
         </div>

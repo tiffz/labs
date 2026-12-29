@@ -107,6 +107,7 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Agents that run unattended (add, change, judge, stop)** → [`docs/AGENT_LOOPS.md`](docs/AGENT_LOOPS.md), `npm run loops` **(B)** · skill `labs-weekly-scout`
 - **Session retrospective / codify learnings** → [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md), [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(B)** · skill `labs-session-retrospective`
 - **Content-heavy / curriculum / generator apps** → [`docs/CONTENT_ACCURACY.md`](docs/CONTENT_ACCURACY.md) **(B)**; `.agents/rules/content-integrity.md`
+- **Adding a sound, font, 3D model, image, dataset, or data package someone else made** → [`src/shared/legal/borrowedAssets.ts`](src/shared/legal/borrowedAssets.ts), [`public/legal/credits.html`](public/legal/credits.html) **(B)**: read the license at its source first, then list and credit it in the same change. Data packages also need their notice in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - **Agent invariants index** → [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(C)**
 - **E2e smoke / dev fixtures** → [`docs/E2E_SMOKE_CONVENTIONS.md`](docs/E2E_SMOKE_CONVENTIONS.md) **(B)** · skill `labs-e2e-smoke`
 - **Muscle Memory Z-Anatomy GLB export / skin gaps** → [`tools/muscle-anatomy/README.md`](tools/muscle-anatomy/README.md), [`src/muscle/AGENTS.md`](src/muscle/AGENTS.md) **(B)** · skill `labs-muscle-anatomy-export`
@@ -132,26 +133,40 @@ Commands quick reference: root [`README.md`](README.md) and `package.json` scrip
 
 ### Ship by default
 
-Commit, push, and **merge to `main`** without asking, once `npm run presubmit` is green
-and you have verified the change does what you claim. These apps have a handful of users
-and breakage is cheap to revert — see [`major-change-review-gates.md`](.agents/rules/major-change-review-gates.md).
-Do not stage a change and wait for approval you could have earned with a test.
+**Tiff's standing request (2026-12-28):** once `npm run presubmit` is green and you have verified the
+change, commit, push, open the pull request, turn on Auto-fix and squash auto-merge, delete the
+merged branch, and check the live site. This is Tiff asking, so a tool default of "only when the user
+asks" is met. Do not ask again. When it covers a task you hand to another session, put "merge on
+green, per `AGENTS.md`" in the brief. If a permission check blocks the merge, say so once and do not
+work around it. Why: [`major-change-review-gates.md`](.agents/rules/major-change-review-gates.md).
+
+### Decide it yourself
+
+- **Bugs in the code you are changing**, review findings included: fix them, then report.
+- **Choices that are easy to undo:** pick one and name the alternative in your report.
+- **A question a rule here answers:** follow the rule.
+- **A library the task needs:** check its license at the source. MIT, BSD, ISC or Apache-2.0: install
+  it, and credit it as § Never requires.
+
+§ Ask first wins over both sections. So does a task Tiff said to hold, a review-only task, and an
+unattended loop's [own limits](docs/AGENT_LOOPS.md).
 
 ### Ask first
 
-- **Irreversible data loss.** Destructive migrations over existing user data with no dry
-  run. (Sync/tombstone/schema work does _not_ need permission — it needs a
-  characterization test you have verified fails against the old code.)
-- **Changes you cannot verify yourself** whose blast radius is large — auth/OAuth flows
-  you cannot exercise end-to-end, or a judgment call that rests on the owner's taste.
-- **Visual baseline updates** (`e2e/visual/*-snapshots/`) — skill `labs-visual-regression`.
-- Expanding scope well beyond the user's request.
+- **Irreversible data loss:** a destructive migration over existing data with no dry run. (Sync,
+  tombstone and schema work needs no permission, but a test you saw fail on the old code.)
+- **A new look, game feel, or humor.** Send before and after pictures with the question
+  (`npm run pictures`), never only a link. A changed reference screenshot alone is no reason to ask:
+  skill `labs-visual-regression` says when to update it.
+- **Sign-in changes**, account access, spending, legal or copyright risk, or removing a feature.
+- **A large blast radius you cannot verify**, or work well beyond the request.
 
 ### Never
 
 - Cross-app imports (`src/<app-a>/` → `src/<app-b>/`).
 - Disable guardrail tests to land a refactor.
 - Skip a git hook (**`--no-verify`**, `-n`, `HUSKY=0`, `LABS_SKIP_PRESUBMIT_PUSH=1`), **force-push to `main`**, or run destructive git without explicit user request.
+- Ship someone else's work without its source, license, and credit ([`borrowedAssets.ts`](src/shared/legal/borrowedAssets.ts)). If you cannot find the license, say so and use something else.
 - Commit secrets (`.env`, tokens, credentials) or log OAuth tokens / PII.
 - Silently regenerate visual baselines without review.
 - Add new **`!important`** in CSS (`docs/CSS_IMPORTANT_AUDIT.md`).

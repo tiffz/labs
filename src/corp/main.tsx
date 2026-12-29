@@ -1,5 +1,5 @@
 import '../shared/ui/fonts/appFonts';
-import React, { StrictMode } from 'react';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ThemeProvider } from '@mui/material/styles';
 // Initialize server logger BEFORE any app modules so import-time errors are captured
@@ -10,8 +10,7 @@ import { getAppTheme } from '../shared/ui/theme/appTheme';
 import { initMaterialIconRuntime } from '../shared/ui/icons/materialIconsBootstrap';
 import '../shared/components/music/appSharedThemes.css';
 import '../shared/styles/labsChrome.css';
-import './styles/corp.css';
-import CorpApp from './App';
+import WontFix from './wontfix/WontFix';
 
 // Install server logging for this app
 installServerLogger('CORP');
@@ -25,7 +24,7 @@ if (rootEl) {
     <LabsErrorBoundary appId="corp">
       <StrictMode>
       <ThemeProvider theme={getAppTheme('corp')}>
-        <CorpApp />
+        <WontFix />
       </ThemeProvider>
       </StrictMode>
     </LabsErrorBoundary>,

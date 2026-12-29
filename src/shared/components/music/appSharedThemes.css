@@ -319,17 +319,6 @@
     padding: 0 0.25rem;
   }
 
-  .words-key-input .shared-key-value-btn .material-symbols-outlined,
-  .ui-words-key-input .shared-key-value-btn .material-symbols-outlined {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1rem;
-    height: 1rem;
-    font-size: 0.92rem;
-    line-height: 1;
-  }
-
   .shared-bpm-dropdown.words-bpm-dropdown,
   .shared-bpm-dropdown.ui-words-bpm-dropdown {
     --bpm-focus: #0a8a8f;
@@ -1064,14 +1053,6 @@
     color: var(--text-primary, #e8e6f0);
   }
 
-  .ui-theme-beat
-    .shared-key-input
-    .shared-key-value-btn
-    .material-symbols-outlined,
-  .ui-beat-key-input .shared-key-value-btn .material-symbols-outlined {
-    color: var(--text-muted, var(--text-secondary, #b8b4c8));
-  }
-
   .ui-theme-beat .shared-key-input .shared-key-steps,
   .ui-beat-key-input .shared-key-steps {
     display: flex;
@@ -1578,13 +1559,6 @@
   .drums-shared-bpm-input .shared-bpm-arrow,
   .ui-drums-bpm-input .shared-bpm-arrow {
     width: 18px;
-  }
-
-  .drums-shared-bpm-input .shared-bpm-arrow .material-symbols-outlined,
-  .ui-drums-bpm-input .shared-bpm-arrow .material-symbols-outlined {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
   }
 
   .drums-shared-bpm-input .shared-bpm-value,

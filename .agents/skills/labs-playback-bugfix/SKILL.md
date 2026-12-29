@@ -24,9 +24,9 @@ description: Diagnoses and fixes Labs playback, notation, VexFlow, and portaled 
 3. **Add regression test** — Vitest for logic; `e2e/playback-ui-regressions.spec.ts` for user-visible integration
 4. **Fill PR bug-fix handoff** — [`.github/pull_request_template.md`](../../../.github/pull_request_template.md)
 
-## Ask first
+## Visual baselines
 
-- Visual baseline updates (`e2e/visual/*-snapshots/`) — use skill `labs-visual-regression`
+Follow the approval policy in skill `labs-visual-regression`.
 
 ## Verify
 

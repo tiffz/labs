@@ -9,7 +9,11 @@ import {
   getRhythmTemplatePresets,
   getTemplatePresetVariations,
 } from '../../shared/rhythm/presetDatabase';
-import { BACKING_FALLBACK_TEMPLATE, TEMPLATE_PRESETS } from './wordsAppDefaults';
+import {
+  BACKING_FALLBACK_TEMPLATE,
+  SECTION_CREATE_DEFAULTS,
+  TEMPLATE_PRESETS,
+} from './wordsAppDefaults';
 import type { EffectiveSection, SectionRenderPlan } from './wordsSectionPlans';
 
 export type TemplatePresetOption = {
@@ -30,6 +34,12 @@ export function buildTemplatePresets(
 
 export function isSameTimeSignature(a: TimeSignature, b: TimeSignature): boolean {
   return a.numerator === b.numerator && a.denominator === b.denominator;
+}
+
+/** What a new section starts with. 3/4 has no templates of its own and keeps the 4/4 one. */
+export function sectionDefaultsFor(timeSignature: TimeSignature): typeof SECTION_CREATE_DEFAULTS {
+  const templateNotation = buildTemplatePresets(timeSignature)[0]?.notation;
+  return templateNotation ? { templateNotation } : SECTION_CREATE_DEFAULTS;
 }
 
 /**

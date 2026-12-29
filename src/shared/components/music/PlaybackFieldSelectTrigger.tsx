@@ -1,5 +1,5 @@
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import type { ReactElement, ReactNode } from 'react';
+import LabsDisclosureChevron from '../LabsDisclosureChevron';
 import {
   playbackFieldSelectRootClass,
   type PlaybackFieldSelectAppearance,
@@ -54,7 +54,10 @@ export function PlaybackFieldSelectTrigger({
           {valueLabel}
           {trailing}
         </span>
-        <KeyboardArrowDownIcon className="shared-playback-field-select__chevron" aria-hidden />
+        <LabsDisclosureChevron
+          className="shared-playback-field-select__chevron"
+          open={ariaExpanded}
+        />
       </button>
     </div>
   );

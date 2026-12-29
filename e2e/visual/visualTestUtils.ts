@@ -83,7 +83,7 @@ export async function configureDeterministicBrowserState(page: Page): Promise<vo
     const realStart = NativeDate.now();
     const deterministicNow = () => FIXED_BASE_MS + (NativeDate.now() - realStart);
     class LabsVisualDate extends NativeDate {
-      constructor(...args: ConstructorParameters<typeof Date>) {
+      constructor(...args: [] | ConstructorParameters<typeof Date>) {
         if (args.length === 0) {
           super(deterministicNow());
         } else {

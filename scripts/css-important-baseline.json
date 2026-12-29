@@ -1,6 +1,6 @@
 {
   "src/cats/styles/cats.css": 26,
-  "src/chords/styles/chords.css": 23,
+  "src/chords/styles/chords.css": 17,
   "src/count/styles/pulse.css": 1,
   "src/drums/styles/drums.css": 23,
   "src/forms/styles/forms.css": 10,
@@ -19,7 +19,7 @@
   "src/stanza/stanza-practice-rail.css": 4,
   "src/stanza/stanza.css": 13,
   "src/ui/styles/ui.css": 12,
-  "src/words/styles/word-rhythm.css": 32,
+  "src/words/styles/word-rhythm.css": 31,
   "src/zinebox/styles/zinebox.css": 14,
   "src/zines/styles/zines.css": 10
 }

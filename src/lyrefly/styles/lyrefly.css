@@ -4126,10 +4126,6 @@
   max-height: min(78vh, 820px);
 }
 
-.lyrefly-version-share__book-stage {
-  min-height: min(68vh, 640px);
-}
-
 .lyrefly-scroll-reader-dialog {
   max-width: min(96vw, 1120px);
 }
