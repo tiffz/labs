@@ -15,7 +15,7 @@ export const torsoNodes = [
     layout: { position: [0.32, 1.05, 0.12], scale: [0.12, 0.25, 0.06] },
     cameraPresetKey: 'chest',
   }),
-  muscle('muscle_latissimus_dorsi', 'Latissimus dorsi', 'torso', 1, 'box', {
+  muscle('muscle_latissimus_dorsi', 'Latissimus dorsi', 'torso', 0, 'box', {
     originBoneId: 'bone_pelvis',
     insertionBoneId: 'bone_humerus',
     layout: { position: [-0.15, 0.95, -0.12], scale: [0.35, 0.35, 0.12] },
