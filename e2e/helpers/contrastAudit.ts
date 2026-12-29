@@ -10,7 +10,7 @@ export {
   type ContrastViolation,
 } from '../../src/shared/test/contrastAuditCore';
 
-import type { ContrastViolation } from '../../src/shared/test/contrastAuditCore';
+import type { ContrastAuditResult, ContrastViolation } from '../../src/shared/test/contrastAuditCore';
 
 export type ContrastAuditPageOptions = {
   rootSelector: string;
