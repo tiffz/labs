@@ -1,6 +1,5 @@
 ---
 description: React interaction performance — isolate control state from heavy grids; avoid O(n) work on click paths.
-alwaysApply: false
 globs:
   - src/**/PracticeTab.tsx
   - src/**/PracticeSessionControls.tsx

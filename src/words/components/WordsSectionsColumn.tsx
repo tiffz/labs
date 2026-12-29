@@ -1,3 +1,4 @@
+import type { RhythmStyle } from '../utils/prosodyEngineTypes';
 import type { RefObject } from 'react';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import type { SongKey } from '../../shared/music/songKeyFormat';
@@ -24,6 +25,7 @@ export type WordsSectionsColumnProps = {
   isPlaying: boolean;
   canPlay: boolean;
   defaultTemplateNotation: string;
+  rhythmStyle: RhythmStyle;
   songKey: SongKey;
   bpm: number;
   timeSignature: TimeSignature;
@@ -77,6 +79,7 @@ export default function WordsSectionsColumn({
   isPlaying,
   canPlay,
   defaultTemplateNotation,
+  rhythmStyle,
   songKey,
   bpm,
   timeSignature,
@@ -143,6 +146,7 @@ export default function WordsSectionsColumn({
               randomizeAnchorEl={sectionRandomizeAnchorRefs.current?.get(section.id) ?? null}
               chorusLinkAnchorEl={sectionChorusLinkAnchorRefs.current?.get(section.id) ?? null}
               defaultTemplateNotation={defaultTemplateNotation}
+              rhythmStyle={rhythmStyle}
               settingsMenuRef={sectionSettingsMenuRef}
               randomizeMenuRef={sectionRandomizeMenuRef}
               chorusLinkMenuRef={sectionChorusLinkMenuRef}

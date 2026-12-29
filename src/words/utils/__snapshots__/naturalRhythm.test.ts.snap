@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Natural style > gives a lyric the rhythm it has always had: "Find the fire burning by the sea\\nSo you can come and dance with me" in 3/4 1`] = `"D-K-T-K-TKKK|D---________|D-KKT-K-T-KK"`;
+
+exports[`the Natural style > gives a lyric the rhythm it has always had: "Find the fire burning by the sea\\nSo you can come and dance with me" in 4/4 1`] = `"D-K-T-K-DKKKT---|D-KKT-K-D-KK____"`;
+
+exports[`the Natural style > gives a lyric the rhythm it has always had: "Find the fire burning by the sea\\nSo you can come and dance with me" in 6/8 1`] = `"D---K-D---K-|D-K-KKD-----|D-K-K-D---K-|D-K-K-______"`;
+
+exports[`the Natural style > gives a lyric the rhythm it has always had: "Sunrise on the shoreline\\nOcean wind through palm trees" in 4/4 1`] = `"D---T-KKD---T---|D-K-T-K-D---T---"`;
+
+exports[`the Natural style > gives a lyric the rhythm it has always had: "Tomorrow the guitar will record\\n\\nI would have been there for you, 25 times" in 4/4 1`] = `"D---TKKKD-KKT---|DKKKT-KKD-K-T---|D---____________"`;

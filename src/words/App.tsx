@@ -302,6 +302,7 @@ const App: React.FC = () => {
       isPlaying,
       canPlay: hasRhythm,
       defaultTemplateNotation: APP_DEFAULT_GENERATION_SETTINGS.templateNotation ?? '',
+      rhythmStyle: generationSettings.style,
       songKey,
       bpm,
       timeSignature,

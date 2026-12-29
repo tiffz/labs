@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StanzaDB, type StanzaSong, type StanzaStemTrack } from './stanzaDb';
 import {
   notePendingStanzaEdit,
+  takeDroppedStanzaEdits,
   type StanzaSongPatch,
 } from './stanzaPendingEdits';
 
@@ -43,6 +44,7 @@ async function songAfterReload() {
 describe('stanza pending edits', () => {
   beforeEach(async () => {
     localStorage.clear();
+    takeDroppedStanzaEdits();
     const db = new StanzaDB();
     await db.songs.clear();
     db.close();
@@ -91,10 +93,25 @@ describe('stanza pending edits', () => {
     note({ id: 's', title: 'Old edit' }, EDIT);
     note({ id: 'gone', title: 'Old edit' }, EDIT);
     expect((await songAfterReload())?.title).toBe('Newer');
+    expect(takeDroppedStanzaEdits()).toEqual([
+      { title: 'Newer', changed: 'title change' },
+    ]);
     const db = new StanzaDB();
     expect(await db.songs.count()).toBe(1);
     db.close();
     expect(localStorage.length).toBe(0);
+  });
+
+  it('reports nothing lost when the edit landed or was restored', async () => {
+    await store({ title: 'Old' });
+    note({ id: 's', title: 'New' });
+    await songAfterReload();
+    // The save landed and the page closed before its note was cleared; then the song was synced.
+    note({ id: 's', title: 'New' });
+    await syncIn({ title: 'New', updatedAt: 200 });
+    await songAfterReload();
+    expect(localStorage.length).toBe(0);
+    expect(takeDroppedStanzaEdits()).toEqual([]);
   });
 
   it('records a section deletion for sync, as a normal save does', async () => {
@@ -192,6 +209,11 @@ describe('stanza pending edits', () => {
       markers: [{ ...start, label: 'B' }],
       metronomeBySegmentId: beats(0.25),
     });
+    expect(takeDroppedStanzaEdits()).toEqual([
+      { title: 'Renamed', changed: 'changes' },
+    ]);
+    // Told once.
+    expect(takeDroppedStanzaEdits()).toEqual([]);
   });
 
   it('applies an edit made in the same millisecond as one that landed', async () => {

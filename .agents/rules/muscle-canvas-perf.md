@@ -1,10 +1,7 @@
 ---
 description: Muscle Memory 3D canvas performance guardrails
-globs:
-  - 'src/muscle/components/canvas/**/*'
-  - 'src/muscle/store/**'
-  - 'src/muscle/canvasPerfGuardrails.test.ts'
-  - 'src/muscle/muscleAssetPerfBudget.test.ts'
+trigger: glob
+globs: 'src/muscle/components/canvas/**/*, src/muscle/store/**, src/muscle/canvasPerfGuardrails.test.ts, src/muscle/muscleAssetPerfBudget.test.ts'
 ---
 
 # Muscle canvas performance

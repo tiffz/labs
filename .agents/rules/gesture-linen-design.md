@@ -1,7 +1,7 @@
 ---
 description: The Gesture Room Linen design system — tokens, flat sage aesthetic, account menu
-globs:
-  - src/gesture/**/*
+trigger: glob
+globs: 'src/gesture/**/*'
 ---
 
 # Gesture Room — Linen design

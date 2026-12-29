@@ -1,11 +1,7 @@
 ---
 description: Encore performance log/edit/video UX — gestalt, tokens, shared components
-globs:
-  - src/encore/components/performance/**/*
-  - src/encore/components/PerformanceEditorDialog.tsx
-  - src/encore/components/song/SongPerformances*.tsx
-  - src/encore/theme/encoreUiTokens.ts
-  - src/shared/components/DragDropFileUpload.tsx
+trigger: glob
+globs: 'src/encore/components/performance/**/*, src/encore/components/PerformanceEditorDialog.tsx, src/encore/components/song/SongPerformances*.tsx, src/encore/theme/encoreUiTokens.ts, src/shared/components/DragDropFileUpload.tsx'
 ---
 
 # Encore performance UX

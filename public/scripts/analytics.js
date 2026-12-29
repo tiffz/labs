@@ -79,6 +79,33 @@
     return { name: slug, group: known ? known.group : 'Unknown' };
   }
 
+  /*
+   * Mirrors ENCORE_GOOGLE_IDENTITY_STORAGE_KEY in
+   * src/shared/google/encoreGoogleTokenStorage.ts. This file is served as is
+   * and cannot import it; analyticsSignedIn.test.ts fails if the two differ.
+   */
+  var IDENTITY_KEY = 'encore_google_identity_v1';
+
+  /**
+   * Whether this browser has signed in to a private Labs app.
+   *
+   * Only the household can sign in, so this separates its visits from
+   * everyone else's. It sends a word, NEVER the stored email or name: Google
+   * bans personal data in Analytics, and the privacy page promises it.
+   *
+   * 'unknown' means storage could not be read. It must not read as 'no'.
+   */
+  function signedInState() {
+    try {
+      var raw = window.localStorage.getItem(IDENTITY_KEY);
+      if (!raw) return 'no';
+      var email = (JSON.parse(raw) || {}).email;
+      return typeof email === 'string' && email.trim() ? 'yes' : 'no';
+    } catch (_error) {
+      return 'unknown';
+    }
+  }
+
   function initGA4() {
     if (!GA4_ID) return;
 
@@ -96,6 +123,7 @@
     gtag('js', new Date());
     gtag('config', GA4_ID, {
       send_page_view: true,
+      user_properties: { signed_in: signedInState() },
       transport_type: 'beacon',
       // Default dimensions attached to every hit
       micro_app: app.name,

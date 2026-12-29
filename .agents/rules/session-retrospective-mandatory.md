@@ -1,6 +1,6 @@
 ---
 description: End-of-session retrospective — required deliverable for substantial sessions
-alwaysApply: true
+trigger: always_on
 ---
 
 # Session retrospective (required)
