@@ -17,7 +17,8 @@ the choices. Read it before you add a rule, skill, hook or gate.
 ## What runs, in order
 
 1. **Before a tool call:** [`scripts/agent-hooks/`](../scripts/agent-hooks/pre-tool-use.mjs), wired in
-   `.claude/settings.json`. It denies hand edits to generated files and asks
+   `.claude/settings.json`. It denies hand edits to generated files, denies heavy commands
+   that do not hold the machine-wide lock ([`CI_RELIABILITY.md`](CI_RELIABILITY.md)), and asks
    the owner before the common ways to skip the git hooks (`git commit --no-verify` is denied
    outright). Claude Code only; Cursor and others rely on the git hooks. A session reads its hooks
    when it starts, so test a hook change in a new one.
