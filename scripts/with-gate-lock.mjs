@@ -128,6 +128,8 @@ function lockPath() {
     ['rev-parse', '--path-format=absolute', '--git-common-dir'],
     {
       encoding: 'utf8',
+      // This script's checkout, not the caller's folder: a scratch folder or another repo shares the Mac.
+      cwd: path.dirname(SELF),
     }
   ).trim();
   return path.join(common, 'labs-gate.lock');
