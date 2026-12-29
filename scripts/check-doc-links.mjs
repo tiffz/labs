@@ -36,7 +36,7 @@ function collectMarkdownFiles() {
       pushIfMd(full);
     }
   };
-  for (const root of ['docs', 'src', '.agents/rules', '.agents/skills', 'e2e', 'tools', 'workers', '.github']) {
+  for (const root of ['docs', 'src', '.agents/rules', '.agents/skills', '.claude/agents', 'e2e', 'tools', 'workers', '.github']) {
     walk(path.join(repoRoot, root));
   }
   return out;

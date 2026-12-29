@@ -22,9 +22,9 @@ On PRs and `main`, `CI/CD` runs **parallel jobs** (each with `timeout-minutes` s
 | **`e2e`**    | Smoke (scoped or full per `scope`) + playback UI regressions + visual (see below); Playwright browsers cached by version                               |
 | **`build`**  | Production build (artifact reused by `deploy` — no second compile on `main`) + advisory bundle report                                                  |
 
-**Advisory (not a gate):** **`react-hooks-ratchet`** runs the 14 React Compiler `react-hooks/*` rules across `src` vs a committed baseline. CI-only (too slow for presubmit) and **not** a required check or deploy gate — it shows red on a regression so you catch it on the PR, but it never blocks merge or deploy. See § Required status checks.
+**Advisory in CI (non-deploy-gating), enforced in presubmit:** **`react-hooks-ratchet`** runs the held-off React Compiler `react-hooks/*` rules across `src` vs a committed baseline. It runs in presubmit (with `--cache`) and in CI as its own job — it shows red on a regression, but is not a required branch-protection check or deploy gate. See § Required status checks.
 
-**Visual regression:** **scoped diffs are blocking** — `run-scoped-visual.mts` runs the changed apps' visual routes and fails the job on mismatch (classify per `docs/VISUAL_JUDGE_RUBRIC.md`, skill `labs-visual-judge`). **Cross-cutting/full diffs stay advisory** (warning + artifacts, job green) until ~2 weeks of clean nightly visual runs, then flip to blocking. Full visual matrix, **coverage**, and **Lighthouse** run **nightly** (`Nightly Portfolio Audit`).
+**Visual regression:** **both scoped and full-matrix diffs are blocking in `ci.yml`** (`run-scoped-visual.mts` for scoped diffs, `npm run test:e2e:visual` for cross-cutting/full diffs; classify diffs per `docs/VISUAL_JUDGE_RUBRIC.md`, skill `labs-visual-judge`). Full visual matrix, **coverage**, and **Lighthouse** also run **nightly** (`Nightly Portfolio Audit`).
 
 ## Pages deployment (single path)
 

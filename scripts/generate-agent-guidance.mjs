@@ -287,8 +287,10 @@ function diffAndWrite(rootDir, desired, { check }) {
   return mismatches;
 }
 
-function pointerReadme(kind, agentsPath) {
+function pointerReadme(kind, agentsPath, { claudeRuleScope = false } = {}) {
+  const scope = claudeRuleScope ? `---\npaths:\n  - '${agentsPath}'\n---\n\n` : '';
   return (
+    scope +
     `<!-- AUTO-GENERATED — do not edit directly. Edit ${agentsPath} and run \`npm run generate:agent-guidance\`. -->\n\n` +
     `# Generated ${kind}\n\n` +
     `This directory is generated from [\`${agentsPath}\`](../../${agentsPath}), the tool-agnostic source of truth. ` +
@@ -300,7 +302,10 @@ const rules = generateRules();
 const skills = generateSkills();
 
 rules.cursorFiles.set('README.md', pointerReadme('Cursor rules', '.agents/rules/README.md'));
-rules.claudeFiles.set('README.md', pointerReadme('Claude Code rules', '.agents/rules/README.md'));
+rules.claudeFiles.set(
+  'README.md',
+  pointerReadme('Claude Code rules', '.agents/rules/README.md', { claudeRuleScope: true }),
+);
 skills.cursorFiles.set('README.md', pointerReadme('Cursor skills', '.agents/skills/README.md'));
 skills.claudeFiles.set('README.md', pointerReadme('Claude Code skills', '.agents/skills/README.md'));
 

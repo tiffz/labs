@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (July 2026)
+Accepted (July 2026); **amended December 2026** — under [`major-change-review-gates.md`](../../.agents/rules/major-change-review-gates.md), specialist reviewers are advisory input for large or unfamiliar changes (with `labs-qa-review` required only on multi-surface durability/sync changes), not approval gates for routine verified work.
 
 ## Context
 
