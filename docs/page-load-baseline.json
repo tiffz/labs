@@ -2,7 +2,7 @@
   "/": 101,
   "/cats/": 366,
   "/chords/": 906,
-  "/corp/": 296,
+  "/corp/": 249,
   "/count/": 491,
   "/drums/": 1005,
   "/drums/universal_tom/": 602,
@@ -21,7 +21,7 @@
   "/stanza/": 687,
   "/story/": 1271,
   "/ui/": 1146,
-  "/words/": 1936,
+  "/words/": 1263,
   "/zinebox/": 548,
   "/zines/": 509
 }
