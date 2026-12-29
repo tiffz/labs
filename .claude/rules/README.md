@@ -1,3 +1,8 @@
+---
+paths:
+  - '.agents/rules/README.md'
+---
+
 <!-- AUTO-GENERATED — do not edit directly. Edit .agents/rules/README.md and run `npm run generate:agent-guidance`. -->
 
 # Generated Claude Code rules

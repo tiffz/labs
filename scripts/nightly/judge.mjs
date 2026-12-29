@@ -276,7 +276,12 @@ export const uncheckedMerge = (log) =>
 const isRepair = (branch) => /^nightly\/(?:revert|main)-/.test(branch);
 
 /** One thing at a time, and trouble before new work. */
-export function nextStep({ issue, log, pulls, mainRun }) {
+export function nextStep({ issue, log, pulls, mainRun, loopBlockers = [] }) {
+  if (loopBlockers.length > 0)
+    return {
+      do: 'stop',
+      why: `agent-loops refused start: ${loopBlockers.join('; ')}`,
+    };
   if (issue?.state !== 'OPEN')
     return {
       do: 'stop',

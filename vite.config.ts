@@ -1326,7 +1326,7 @@ export default defineConfig({
      * than a global default nobody questions.
      */
     environment: 'node',
-    setupFiles: ['./shared/test/freshModules.ts', './shared/test/setupTests.ts', './shared/test/blockOutsideNetwork.ts', './words/test/setupProsodyDictionary.ts'],
+    setupFiles: ['./shared/test/freshModules.ts', './shared/test/dropGitHookEnv.ts', './shared/test/setupTests.ts', './shared/test/blockOutsideNetwork.ts', './words/test/setupProsodyDictionary.ts'],
     sequence: { setupFiles: 'list' }, // freshModules.ts must finish before the others start
     // Two groups that together hold every test file once (scripts/sharedSetupTests.mjs). `include` lives
     // here, not above: a project adds to the lists it inherits, so an `include` above would reach both.

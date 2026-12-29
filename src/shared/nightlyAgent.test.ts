@@ -344,6 +344,18 @@ describe('what the agent remembers and does next', () => {
     expect(step({ issue: null })).toBe('stop');
   });
 
+  it('stops when agent-loops refuses start (budget, master switch, or stop state)', () => {
+    const result = nextStep({
+      issue,
+      log: [],
+      pulls: [],
+      mainRun: red,
+      loopBlockers: ["the week's plan usage is 65% (limit 60%)"],
+    });
+    expect(result.do).toBe('stop');
+    expect(result.why).toContain('65%');
+  });
+
   it('deals with trouble before new work', () => {
     const merged = [{ outcome: 'merged', sha: 'abc', problem: '/a/ paint', pr: 5 }];
     expect(step()).toBe('pick');

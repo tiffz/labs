@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error -- plain .mjs script module, no types
 import * as pictures from '../../scripts/pagePictures.mjs';
 
 const {
@@ -125,6 +124,8 @@ describe('the comment', () => {
 
   it('shows every picture and folds away the long tail', () => {
     const body = commentFor(pages(SHOWN_OPEN + 2), url, false);
+    expect(body).not.toBeNull();
+    if (!body) return;
     expect(body.startsWith(COMMENT_MARK)).toBe(true);
     expect(body.match(/!\[/g)).toHaveLength(SHOWN_OPEN + 2);
     expect(body.split('<details>')[1].match(/!\[/g)).toHaveLength(2);

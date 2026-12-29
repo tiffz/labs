@@ -43,7 +43,7 @@ and opens a `loop-health` issue when a loop is:
 - **Money:** a run does not start once the week's plan usage reaches `maxWeeklyUsagePercent`.
 - **Bad deploy:** revert the pull request, or use [`ROLLBACK.md`](ROLLBACK.md).
 
-A loop has to ask (`npm run loops -- start`). The nightly agent does not ask yet: its own issue stops it.
+A loop has to ask: `weekly-scout` runs `npm run loops -- start weekly-scout --usage <percent>`, and `nightly-quality` enforces the same `agent-loops` rules inside `npm run nightly -- next --usage <percent>`.
 
 ## Proposals
 

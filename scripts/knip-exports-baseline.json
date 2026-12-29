@@ -1,6 +1,7 @@
 {
-  "knipVersion": "6.42.1",
+  "knipVersion": "6.58.0",
   "files": {
+    "src/cats/components/debug/overlay.tsx": 1,
     "src/chords/data/chordStylingStrategies.ts": 1,
     "src/chords/types/soundOptions.ts": 1,
     "src/chords/utils/playback/index.ts": 7,
@@ -92,12 +93,11 @@
     "src/sight/storage.ts": 1,
     "src/stanza/components/stanzaWorkspace/stanzaWorkspaceHelpers.ts": 1,
     "src/words/utils/appRhythmHelpers.ts": 1,
-    "src/words/utils/prosodyEngine.ts": 2,
     "src/zinebox/design/zineboxRisoDesignThemes.ts": 1,
     "src/zinebox/routes/zineboxHash.ts": 1,
     "src/zines/utils/bookletImageExports.ts": 1,
     "src/zines/utils/fileParser.ts": 2,
     "src/zines/utils/imageManipulation.ts": 1,
-    "src/zines/utils/index.ts": 13
+    "src/zines/utils/index.ts": 6
   }
 }
