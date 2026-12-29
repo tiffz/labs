@@ -62,7 +62,8 @@ function printed(ex: ExerciseDefinition, hand: Hand): { finger: number; note: st
 }
 
 const fingers = (ex: ExerciseDefinition, hand: Hand) => printed(ex, hand).map((n) => n.finger).join('-');
-const cMajor = TIERS.flatMap((t) => t.exercises).find((ex) => ex.id === 'C-major-scale')!;
+const ALL_EXERCISES = TIERS.flatMap((t) => t.exercises);
+const cMajor = ALL_EXERCISES.find((ex) => ex.id === 'C-major-scale')!;
 
 interface Note {
   id: string;
@@ -106,7 +107,13 @@ function claimsIn({ ex, hands, text }: Note): Claim[] {
     [m[1]!, spell(ex.key, [0, 2, 3, 5, 7, 8, 11])[6]!],
     ['harmonic-minor-scale', ex.kind],
   ]);
-  each('raised 6-7', () => [['melodic-minor-scale', ex.kind]]);
+  each(`raised 6-7(?:[^.;(]*\\((${NOTE}), (${NOTE})( natural)?\\))?`, (m) => {
+    const raised = spell(ex.key, [0, 2, 3, 5, 7, 9, 11]).slice(5);
+    return [
+      ['melodic-minor-scale', ex.kind],
+      ...(m[1] ? [[`${m[1]}, ${m[2]}`, raised.join(', ')] as Claim] : []),
+    ];
+  });
   each(`\\b(${NOTE}(?:-${NOTE}){2,})(?![\\w#-])`, (m) => {
     const notes = m[1]!.split('-');
     const want = notes.length === 3 ? [scale[0], scale[2], scale[4]] : scale.slice(0, 5);
@@ -148,6 +155,12 @@ function claimsIn({ ex, hands, text }: Note): Claim[] {
   each('matches F-major fingering', () => [
     [fingers(TIERS.flatMap((t) => t.exercises).find((e) => e.id === 'F-major-scale')!, 'left'), fingers(ex, 'left')],
   ]);
+  // "Same shape" compares the hand's outline, not its fingers, so only these wordings count.
+  each(`(?:fingered like|same(?: (?:fingering(?: frame)?|frame))? as) (${NOTE}) (major|natural minor)`, (m) => {
+    const id = `${m[1]!}-${m[2]!.toLowerCase().replace(' ', '-')}-scale`;
+    const other = ALL_EXERCISES.find((e) => e.id === id);
+    return hands.map((h): Claim => [`${h} ${other ? fingers(other, h) : `no ${id}`}`, `${h} ${fingers(ex, h)}`]);
+  });
   each('standard C-major fingering|(?<!RH )\\bC-major fingering|same fingering as C major|standard RH fingering', (m) =>
     (m[0].includes('RH') ? (['right'] as Hand[]) : hands).map((h): Claim => [
       `${h} ${fingers(cMajor, h)}`,
@@ -179,5 +192,15 @@ describe('coaching notes state true facts', () => {
 
   it('agrees with the key and the printed score', () => {
     expect(wrong).toEqual([]);
+  });
+
+  it.each([
+    ['Ab-melodic-minor-scale', '(F, G natural)', '(Fb, Gb)'],
+    ['B-natural-minor-scale', 'Fingered like B major', 'Fingered like C major'],
+  ])('rejects %s when it says a false thing', (id, truth, lie) => {
+    const note = NOTES.find((n) => n.ex.id === id && n.text.includes(truth))!;
+    const bad = (n: Note) => claimsIn(n).filter(([claimed, actual]) => claimed !== actual);
+    expect(bad(note)).toEqual([]);
+    expect(bad({ ...note, text: note.text.replace(truth, lie) })).not.toEqual([]);
   });
 });
