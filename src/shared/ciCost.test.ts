@@ -141,6 +141,8 @@ describe('ci.yml skips steps, never jobs', () => {
 
     it.each([
       ['only Markdown', ['docs/a.md', 'src/shared/README.md'], 'mode=skip'],
+      ['agent guidance and git hooks', ['.agents/rules/x.md', '.cursor/rules/x.mdc', '.claude/rules/x.md', '.husky/pre-commit'], 'mode=skip'],
+      ['only unit tests', ['src/shared/agentHooks.test.ts', 'src/drums/foo.test.tsx'], 'mode=skip'],
       ['Markdown and one app', ['docs/a.md', 'src/drums/App.tsx'], 'mode=scoped'],
       ['Markdown and shared code', ['docs/a.md', 'src/shared/x.ts'], 'mode=full'],
       ['a docs file that is data', ['docs/app-quality-tiers.json'], 'mode=full'],
