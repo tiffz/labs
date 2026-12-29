@@ -139,3 +139,109 @@ describe('the hook as Claude Code runs it', () => {
     expect(out).toMatchObject({ status: 0, stdout: '' });
   });
 });
+
+describe('force-push to main/master is denied', () => {
+  it.each([
+    'git push --force origin main',
+    'git push -f origin main',
+    'cd /tmp/repo && git push --force origin main',
+    'git -C /tmp/repo push -uf origin HEAD:main',
+    'git push origin +HEAD:main',
+    'git push --force-with-lease origin master',
+    'git push --repo=origin --force refs/heads/main',
+  ])('denies %s', (command) => {
+    expect(judgeCommand(command)).toMatchObject({ decision: 'deny' });
+  });
+
+  it.each([
+    'git push origin main',
+    'git push --force-with-lease origin feat/my-branch',
+    'git push -f origin feat/my-branch',
+    'git commit -m "never git push --force origin main"',
+  ])('does not deny %s', (command) => {
+    expect(judgeCommand(command)).toBeNull();
+  });
+});
+
+describe('the hook as Antigravity runs it (.agents/hooks.json)', () => {
+  const agyHooks = JSON.parse(
+    readFileSync(path.join(ROOT, '.agents/hooks.json'), 'utf8')
+  ) as Record<
+    string,
+    { PreToolUse: { matcher: string; hooks: { type: string; command: string }[] }[] }
+  >;
+  const [{ matcher, hooks }] = agyHooks['labs-pre-tool-use'].PreToolUse;
+  const run = (call: object) => {
+    const [cmd, ...args] = hooks[0].command.split(/\s+/);
+    return spawnSync(cmd, args, {
+      cwd: path.join(ROOT, '.agents'),
+      input: JSON.stringify(call),
+      encoding: 'utf8',
+    });
+  };
+
+  it('matches Antigravity command and file-editing tools', () => {
+    expect(matcher.split('|').sort()).toEqual([
+      'multi_replace_file_content',
+      'replace_file_content',
+      'run_command',
+      'write_to_file',
+    ]);
+  });
+
+  it('denies generated file edits with strict camelCase output', () => {
+    const out = run({
+      hookEventName: 'PreToolUse',
+      cwd: ROOT,
+      toolCall: {
+        id: 't1',
+        name: 'replace_file_content',
+        args: { TargetFile: path.join(ROOT, '.claude/rules/react-a11y.md') },
+      },
+    });
+    expect(out.status).toBe(0);
+    const parsed = JSON.parse(out.stdout);
+    expect(Object.keys(parsed).sort()).toEqual(['decision', 'reason']);
+    expect(parsed.decision).toBe('deny');
+  });
+
+  it('asks before git hook bypasses and denies force-push to main', () => {
+    const bypass = run({
+      hookEventName: 'PreToolUse',
+      cwd: ROOT,
+      toolCall: {
+        id: 't2',
+        name: 'run_command',
+        args: { CommandLine: 'HUSKY=0 git push' },
+      },
+    });
+    expect(bypass.status).toBe(0);
+    expect(JSON.parse(bypass.stdout)).toMatchObject({ decision: 'ask' });
+
+    const forceMain = run({
+      hookEventName: 'PreToolUse',
+      cwd: ROOT,
+      toolCall: {
+        id: 't3',
+        name: 'run_command',
+        args: { CommandLine: 'cd /tmp && git push --force origin main' },
+      },
+    });
+    expect(forceMain.status).toBe(0);
+    expect(JSON.parse(forceMain.stdout)).toMatchObject({ decision: 'deny' });
+  });
+
+  it('emits an empty JSON object when it has no opinion', () => {
+    const out = run({
+      hookEventName: 'PreToolUse',
+      cwd: ROOT,
+      toolCall: {
+        id: 't4',
+        name: 'run_command',
+        args: { CommandLine: 'ls' },
+      },
+    });
+    expect(out.status).toBe(0);
+    expect(JSON.parse(out.stdout)).toEqual({});
+  });
+});
