@@ -27,7 +27,7 @@ test.describe('Drive sync merge guards', () => {
           title: 'Gone',
           createdAt: '2026-01-01T00:00:00.000Z',
           updatedAt: '2026-01-01T00:00:00.000Z',
-        } as ZineboxSyncPayload['comics'][number],
+        } as unknown as ZineboxSyncPayload['comics'][number],
       ],
       collections: [],
     };
@@ -132,6 +132,7 @@ test.describe('Drive sync merge guards', () => {
       updatedAt: '2026-01-02T00:00:00.000Z',
     };
     const merged = mergeSongPreservingExercises(filled, sparseNewer);
-    expect(merged.practiceExerciseRuns?.[0]?.answers?.[0]).toBe('filled');
+    const first = merged.practiceExerciseRuns?.[0];
+    expect(first?.kind === 'characterNineQuestions' ? first.answers?.[0] : undefined).toBe('filled');
   });
 });

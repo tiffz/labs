@@ -44,7 +44,9 @@ test.describe('Chords layout heuristics', () => {
         });
       }).toPass();
       await expect(button(page, 'Play')).toBeInViewport({ ratio: 1 });
-      expect((await bar.boundingBox())!.y).toBeLessThanOrEqual(0.5);
+      await expect
+        .poll(async () => (await bar.boundingBox())!.y)
+        .toBeLessThanOrEqual(0.5);
     });
   }
 
@@ -247,7 +249,7 @@ test.describe('Chords layout heuristics', () => {
     await expect
       .poll(() =>
         panel.evaluate(
-          (el) => el.parentElement!.clientWidth - el.offsetWidth
+          (el) => el.parentElement!.clientWidth - (el as HTMLElement).offsetWidth
         )
       )
       .toBeGreaterThanOrEqual(0);
