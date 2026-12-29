@@ -56,6 +56,9 @@ export default function LessonScreen({
     if (step === 'Imagine') setImagined(true);
   }, [step, tune]);
   const run = useTuneRun(audio, tune, onRunEnd);
+  const onTap = useCallback((at: number) => {
+    taps.current.push(at);
+  }, []);
 
   const go = (next: Step) => {
     // Pressing the step you are on must not cut the sound from under it.
@@ -135,9 +138,12 @@ export default function LessonScreen({
         <TapStep
           tune={tune}
           run={run}
-          taps={taps}
           score={tapScore}
-          onStart={() => setTapScore(null)}
+          onStart={() => {
+            taps.current = [];
+            setTapScore(null);
+          }}
+          onTap={onTap}
           onNext={() => go('Imagine')}
         />
       )}

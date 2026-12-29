@@ -9,14 +9,14 @@ import StepFrame, { RunStatus } from './StepFrame';
 export interface TapStepProps {
   tune: Tune;
   run: TuneRun;
-  /** Where the running tune's taps are collected, so the caller can score them when it ends. */
-  taps: { current: number[] };
   score: TapScore | null;
   onStart: () => void;
+  /** Seconds from the first beat. */
+  onTap: (at: number) => void;
   onNext: () => void;
 }
 
-export default function TapStep({ tune, run, taps, score, onStart, onNext }: TapStepProps): ReactElement {
+export default function TapStep({ tune, run, score, onStart, onTap, onNext }: TapStepProps): ReactElement {
   const { cancel } = run;
   const live = useRef<Run | null>(null);
   const active = run.state.status === 'running' || run.state.status === 'starting';
@@ -24,11 +24,10 @@ export default function TapStep({ tune, run, taps, score, onStart, onNext }: Tap
   const tap = useCallback(() => {
     const at = live.current?.position();
     // A tap in the count-in is practice. One just before the first beat is an early first note.
-    if (at !== undefined && at > -0.3) taps.current.push(at);
-  }, [taps]);
+    if (at !== undefined && at > -0.3) onTap(at);
+  }, [onTap]);
 
   const begin = async () => {
-    taps.current = [];
     onStart();
     live.current = await run.start();
   };
