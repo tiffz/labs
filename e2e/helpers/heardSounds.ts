@@ -89,3 +89,12 @@ export async function heardSounds(page: Page): Promise<{ clicks: HeardSound[]; n
     notes: all.filter((s) => s.name !== 'click.mp3'),
   };
 }
+
+/**
+ * Run the page about six times slower than a fast laptop, as a slow phone would. CI runners are
+ * already about half that laptop's speed, and the throttle multiplies whatever machine it runs on.
+ */
+export async function slowDevice(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: process.env.CI ? 3 : 6 });
+}

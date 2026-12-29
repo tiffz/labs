@@ -376,7 +376,11 @@ const App: React.FC = () => {
         metronomeSchedulerRef.current.reset();
       }
       setCurrentChordIndex(currentChordIdx);
-      setActiveNoteGroups(noteGroups);
+      // Runs every frame: a new but equal set would redraw the whole app each time, and on a slow
+      // device that holds up the clicks and notes.
+      setActiveNoteGroups((shown) =>
+        shown.size === noteGroups.size && [...noteGroups].every((group) => shown.has(group)) ? shown : noteGroups,
+      );
     };
   }, []);
 
