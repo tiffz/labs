@@ -224,7 +224,7 @@ export function judgeAntigravityToolCall({ toolCall, cwd }) {
   const name = toolCall?.name;
   const args = toolCall?.args;
   if (name === 'run_command' && typeof args?.CommandLine === 'string') {
-    return judgeCommand(args.CommandLine);
+    return judgeCommand(args.CommandLine) ?? judgeHeavyCommand(args.CommandLine, cwd);
   }
   if (ANTIGRAVITY_EDIT_TOOLS.has(name) && typeof args?.TargetFile === 'string') {
     return judgeEdit(args.TargetFile, cwd);

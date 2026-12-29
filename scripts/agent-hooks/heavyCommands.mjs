@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { ASSIGNMENT, SHELLS, simpleCommands } from './shellCommands.mjs';
 
 const LOCK_SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../with-gate-lock.mjs');
-/** Same test the lock script uses: where there is no `lockf` (Linux, CI), it locks nothing. */
+/** macOS only: several sessions share the owner's laptop. A Linux box or CI runner has one job. */
 const HAS_LOCK = fs.existsSync('/usr/bin/lockf');
 
 const MAX_QUICK_TEST_FILES = 3;
@@ -36,6 +36,8 @@ const LAUNCHES = [
   /['"`](?:[^'"`\n]*\/)?@?playwright(?:-core)?(?:\/[^'"`\n]*)?['"`]/,
   /^\s*(?:from|import)\s+playwright\b/m, // Python
   /\w\(\s*['"`]npx (?:eslint|vitest|tsc|playwright test|vite build)\b/,
+  /^(?=[\s\S]*['"`]npx['"`])[\s\S]*\[\s*['"`](?:eslint|vitest|tsc)['"`],/, // execFileSync('npx', ['eslint', …])
+  /node_modules\/(?:\.bin\/)?(?:eslint|vitest|typescript)\b/,
 ];
 
 /** Browser use in a command that writes its script inline. Narrower: the rest may be a search. */
@@ -44,8 +46,11 @@ const INLINE_BROWSER = [
   /^\s*(?:from|import)\s+playwright\b/m,
 ];
 
-/** Opens a browser only when given an option; plain, it just checks the icon font. */
-const LIGHT_WITHOUT_OPTIONS = new Set(['icon-font.mjs']);
+/** Scripts that could load the machine, but not when run this way. */
+const LIGHT_RUNS = [
+  /^icon-font\.mjs$/, // opens a browser only when given an option
+  /^check-react-hooks-ratchet\.mjs --changed$/, // lints only the files this branch touched
+];
 
 /** `< /dev/null` and `2> log` are files the shell opens, not arguments. */
 function withoutRedirects(words) {
@@ -135,9 +140,8 @@ function npmIsHeavy(args, context) {
 /** `node x.mjs`, `tsx x.mts`, `python3 x.py`, or a script fed on stdin or with `-e`. */
 function scriptIsHeavy(args, { cwd, source }) {
   const file = args.find((word) => /\.(?:[cm]?[jt]s|py)$/.test(word) && !word.startsWith('-'));
-  if (file && operands(args).length === args.length && args.length === 1 && LIGHT_WITHOUT_OPTIONS.has(path.basename(file))) {
-    return false;
-  }
+  const run = [path.basename(args[0] ?? ''), ...args.slice(1)].join(' ');
+  if (LIGHT_RUNS.some((re) => re.test(run))) return false;
   const text = file ? readText(path.resolve(cwd, file)) : null;
   if (text !== null) return !text.includes('with-gate-lock') && LAUNCHES.some((re) => re.test(text));
   // Fed inline, or written by this same command and not there yet: read the command instead.
