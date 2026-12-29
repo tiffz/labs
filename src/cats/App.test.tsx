@@ -2,6 +2,8 @@
 import { render, screen, act, fireEvent, cleanup as rtlCleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import App from './App';
+import { newGame } from './game/newGame';
+import { saveGame } from './game/save';
 import React from 'react';
 
 // Mock ReactDOM.createPortal to avoid portal-related issues in tests
@@ -130,6 +132,7 @@ describe('App Component - Wand Toy Mode', () => {
     // Clean up React components first
     rtlCleanup();
     
+    localStorage.clear();
     // Clean up the heart-container element
     if (heartContainer && heartContainer.parentNode) {
       heartContainer.parentNode.removeChild(heartContainer);
@@ -542,55 +545,11 @@ describe('App Component - Wand Toy Mode', () => {
     });
   });
 
-  describe('Job System Integration', () => {
+  describe('Wand mode and Escape', () => {
     beforeEach(() => {
-      // Reset mocks
       vi.clearAllMocks();
-      
-      // Reset cat system state
       mockCatSystemState.isWandMode = false;
       mockCatSystemState.catState.wandMode = false;
-    });
-
-    it('renders job panel with correct initial state', async () => {
-      render(<App />);
-      
-      await act(async () => {
-        // Click on Jobs tab
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should show the job panel content
-      expect(screen.getByText('Your cat needs a better life. It\'s time to get a job.')).toBeInTheDocument();
-      expect(screen.getByText('Box Factory')).toBeInTheDocument();
-    });
-
-    it('shows interview button for unemployed state', async () => {
-      render(<App />);
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should show Interview button (not Train) for unemployed
-      expect(screen.getByText(/Interview/)).toBeInTheDocument();
-    });
-
-    it('shows interview button for unemployed state', async () => {
-      render(<App />);
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should show Interview button for unemployed state (not Accept Offer initially)
-      expect(screen.getByText(/Interview/)).toBeInTheDocument();
-      
-      // Should show job description and looking for work status
-      expect(screen.getByText('Looking for work')).toBeInTheDocument();
     });
 
     it('handles escape key to exit wand mode', () => {
@@ -614,140 +573,35 @@ describe('App Component - Wand Toy Mode', () => {
       
       expect(mockCatSystemActions.toggleWandMode).not.toHaveBeenCalled();
     });
+  });
 
-    it('displays interview UI elements correctly', async () => {
+  describe('Your first job', () => {
+    // By text: this file stubs getComputedStyle, which role queries need.
+    const step = (label: RegExp) => screen.getByText(label).closest('button')!;
+
+    it('shows what you are petting for from the first second', () => {
+      saveGame(newGame());
       render(<App />);
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should show compact job card in interview state
-      const jobCard = screen.getByText('Box Factory').closest('.compact-job-card');
-      expect(jobCard).toBeInTheDocument();
-      expect(jobCard).toHaveClass('interview-state');
-      
-      // Should show current status as "Looking for work" (not "Unemployed")
-      expect(screen.getByText('Looking for work')).toBeInTheDocument();
+      expect(screen.getByText(/0 \/ 5/)).toBeInTheDocument();
+      expect(step(/^Interview/)).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.queryByText('Ceramic Bowl')).not.toBeInTheDocument();
     });
 
-    it('shows no feedback area initially when no rejection exists', async () => {
+    it('turns you down twice, then pays from that second', () => {
+      saveGame({ ...newGame(), love: 65 });
       render(<App />);
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should not show feedback area when no rejection reason exists
-      const feedbackArea = document.querySelector('.interview-feedback');
-      expect(feedbackArea).not.toBeInTheDocument();
-      
-      // Should still show the interview button
-      expect(screen.getByTitle(/Interview for this position/)).toBeInTheDocument();
-    });
-
-    it('displays clean interview UI without clutter', async () => {
-      render(<App />);
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should not show feedback area when no rejection exists (cleaner UI)
-      const feedbackArea = document.querySelector('.interview-feedback');
-      expect(feedbackArea).not.toBeInTheDocument();
-      
-      // Should show essential interview elements
-      expect(screen.getByText('Box Factory')).toBeInTheDocument();
-      expect(screen.getByText('Looking for work')).toBeInTheDocument();
-    });
-
-    it('maintains clean layout without unnecessary elements', async () => {
-      render(<App />);
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should have a compact job card structure
-      const jobCard = document.querySelector('.compact-job-card');
-      expect(jobCard).toBeInTheDocument();
-      expect(jobCard).toHaveClass('interview-state');
-      
-      // Should not have feedback area cluttering the UI initially
-      const feedbackArea = document.querySelector('.interview-feedback');
-      expect(feedbackArea).not.toBeInTheDocument();
-    });
-
-    it('shows proper interview structure in unemployed state', async () => {
-      render(<App />);
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should not show feedback area initially (no rejection yet)
-      const feedbackArea = document.querySelector('.interview-feedback');
-      expect(feedbackArea).not.toBeInTheDocument();
-      
-      // Should show the interview UI elements
-      expect(screen.getByText('Looking for work')).toBeInTheDocument();
-      
-      // Should have interview button available
-      expect(screen.getByTitle(/Interview for this position/)).toBeInTheDocument();
-    });
-
-    it('interview button has proper accessibility and styling', async () => {
-      render(<App />);
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Interview button should be properly labeled and accessible
-      const interviewButton = screen.getByTitle(/Interview for this position/);
-      expect(interviewButton).toBeInTheDocument();
-      expect(interviewButton).toHaveClass('interview-btn');
-      
-      // Button should show love cost
-      expect(screen.getByText(/Interview \(3/)).toBeInTheDocument();
-    });
-
-    it('maintains proper game state structure', () => {
-      const { container } = render(<App />);
-      
-      // Should render without crashing, indicating proper state structure
-      expect(container.firstChild).toBeInTheDocument();
-      
-      // Should not have React errors in console (no error boundaries triggered)
-      expect(() => render(<App />)).not.toThrow();
-    });
-
-    it('prevents infinite re-renders during job interactions', async () => {
-      const renderSpy = vi.fn();
-      const WrappedApp = () => {
-        renderSpy();
-        return <App />;
-      };
-      
-      render(<WrappedApp />);
-      
-      const initialRenderCount = renderSpy.mock.calls.length;
-      
-      await act(async () => {
-        const jobsTab = screen.getByText('Jobs');
-        fireEvent.click(jobsTab);
-      });
-      
-      // Should not cause excessive re-renders
-      const finalRenderCount = renderSpy.mock.calls.length;
-      expect(finalRenderCount - initialRenderCount).toBeLessThan(10);
+      fireEvent.click(step(/^Interview/));
+      expect(screen.getByText(/^“.+”$/)).toBeInTheDocument();
+      fireEvent.click(step(/^Interview/));
+      fireEvent.click(step(/^Interview/));
+      expect(screen.getByText('Box Intern')).toBeInTheDocument();
+      expect(screen.getByText('Ceramic Bowl')).toBeInTheDocument();
+      // One click too many does not spend the love you have left.
+      fireEvent.click(step(/^Get promoted \(2\/s\)/));
+      expect(screen.queryByText('Box Folder')).not.toBeInTheDocument();
+      act(() => void vi.advanceTimersByTime(800));
+      fireEvent.click(step(/^Get promoted \(2\/s\)/));
+      expect(screen.getByText('Box Folder')).toBeInTheDocument();
     });
   });
-}); 
+});

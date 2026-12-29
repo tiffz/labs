@@ -10,10 +10,10 @@ export function CouchArt() {
   return (
     <>
       <defs>
-        <Fade id="cats-couch-back" top="#e2abb7" bottom="#cd92a0" />
-        <Fade id="cats-couch-seat" top="#eecad2" bottom="#dfb4be" />
-        <Fade id="cats-couch-base" top="#d6a3af" bottom="#deabb7" />
-        <Fade id="cats-couch-arm" top="#dcb0bb" bottom="#e5b7c2" />
+        <Fade id="cats-couch-back" top="#f0adbb" bottom="#e69cad" />
+        <Fade id="cats-couch-seat" top="#f5c7d0" bottom="#eeb7c4" />
+        <Fade id="cats-couch-base" top="#e7a2b2" bottom="#eba7b6" />
+        <Fade id="cats-couch-arm" top="#eba9b9" bottom="#eeb0bf" />
       </defs>
       <rect
         x={27}

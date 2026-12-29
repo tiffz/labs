@@ -7,7 +7,8 @@ import { computeShadowLayout } from '../../services/ShadowLayout';
 import { catCoordinateSystem } from '../../services/CatCoordinateSystem';
 
 // Mock the coordinate system
-vi.mock('../../services/CatCoordinateSystem', () => ({
+vi.mock('../../services/CatCoordinateSystem', async (original) => ({
+  ...(await original<object>()),
   catCoordinateSystem: {
     catToScreen: vi.fn(),
     getFloorRatio: vi.fn(() => 0.4), // Mock floor ratio

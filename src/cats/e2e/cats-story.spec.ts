@@ -1,0 +1,186 @@
+import { test, expect } from '../../../e2e/labsTest';
+import type { Page } from '@playwright/test';
+import { newGame } from '../game/newGame';
+import type { GameState } from '../game/types';
+import { REVIEWS_BEFORE_LAST } from '../story/goals';
+import { newStory } from '../story/progress';
+
+const SAVE = 'cats:save:v1';
+
+const told = ['cat', 'allowed', 'purr', 'lean', 'hired'];
+const inProgress: GameState = {
+  ...newGame(),
+  jobLevels: { box_factory: 4 },
+  thingQuantities: { ceramic_bowl: 1, cardboard_box: 1 },
+  catHas: ['waited'],
+  story: { ...newStory(), pets: 100, told },
+};
+
+/** Puts a save in place before the first load only, so reloads keep what the game saved. */
+const seed = (page: Page, changes: Partial<GameState> = {}) =>
+  page.addInitScript(
+    ([key, save]) => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem(key, save);
+    },
+    [SAVE, JSON.stringify({ ...inProgress, ...changes })] as const
+  );
+
+test.describe('Story and saving', () => {
+  test('petting pays for an interview, and a refresh keeps the answer', async ({
+    page,
+  }) => {
+    await page.goto('/cats/?overlay=0');
+    const cat = page.getByTestId('cat');
+    await expect(cat).toBeVisible();
+    await expect(page.getByText('you have a cat.')).toBeVisible();
+    const interview = page.getByRole('button', { name: /^Interview/ });
+    await expect(interview).toHaveAttribute('aria-disabled', 'true');
+
+    // The cat hops when you are quick, so some clicks miss.
+    const box = (await cat.boundingBox())!;
+    await expect(async () => {
+      for (let i = 0; i < 10; i++)
+        await page.mouse.click(
+          box.x + box.width / 2,
+          box.y + box.height * 0.68
+        );
+      await expect(interview).toHaveAttribute('aria-disabled', 'false', {
+        timeout: 100,
+      });
+    }).toPass({ timeout: 20_000 });
+    await interview.click();
+    await expect(page.locator('.job-reason')).toBeVisible();
+
+    await page.reload();
+    await expect(page.locator('.job-reason')).toBeVisible();
+  });
+
+  test('the cat reviews you on a phone, and you pick a goal', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page);
+    await page.goto('/cats/?overlay=0');
+    // Things you bought are in the room.
+    await expect(
+      page.locator('[data-furniture="ceramic_bowl"]')
+    ).toBeAttached();
+    await expect(
+      page.locator('[data-furniture="cardboard_box"]')
+    ).toBeAttached();
+
+    await page
+      .getByRole('button', { name: 'Ask the cat for a review' })
+      .click();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: '(chosen)' })
+    ).toHaveText('Meets expectations (chosen)');
+    await expect(page.getByText('(some hair)')).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: /^Pet the cat 100 times/ }).click();
+    await expect(page.getByText('0 / 100')).toBeVisible();
+    await expect(page.getByText('meets.', { exact: true })).toBeVisible();
+  });
+
+  test('the last form is yours to fill in, and then nothing is left to ask', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page, {
+      story: {
+        ...inProgress.story,
+        reviews: REVIEWS_BEFORE_LAST,
+        goal: { kind: 'treats', from: 0, count: 1e7, reward: 9, done: true },
+      },
+    });
+    await page.goto('/cats/?overlay=0');
+    await page.getByRole('button', { name: 'Ask the cat for a review' }).click();
+    for (const name of ['Fill in line 1', 'And', 'And', 'Sit down']) {
+      await page.getByRole('button', { name, exact: true }).click();
+      if (name === 'Fill in line 1') await expect(page.getByText('comes home.')).toBeInViewport();
+      await page.waitForTimeout(600);
+    }
+    await expect(page.locator('.review-done')).toHaveText('Meets expectations');
+    await expect(page.getByText('all of it, since day one.')).toBeVisible();
+  });
+
+  test('a phone on its side can still work and shop', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await seed(page);
+    await page.goto('/cats/?overlay=0');
+    await expect(
+      page.getByRole('button', { name: /^Get promoted/ })
+    ).toBeInViewport({
+      ratio: 1,
+    });
+    const bowl = page.getByRole('button', { name: /^Ceramic Bowl/ });
+    await bowl.scrollIntoViewIfNeeded();
+    await expect(bowl).toBeInViewport({ ratio: 0.9 });
+  });
+
+  test('a run of quick clicks does not pick a goal for you', async ({
+    page,
+  }) => {
+    await seed(page);
+    await page.goto('/cats/?overlay=0');
+    const ask = page.getByRole('button', { name: 'Ask the cat for a review' });
+    const { x, y, width, height } = (await ask.boundingBox())!;
+    await page.mouse.move(x + width / 2, y + height / 2);
+    // One long burst, as fast fingers send it.
+    for (let count = 1; count <= 12; count++) {
+      await page.mouse.down({ clickCount: count });
+      await page.mouse.up({ clickCount: count });
+      await page.waitForTimeout(150);
+    }
+    await expect(
+      page.getByRole('button', { name: /^Pet the cat 100 times/ })
+    ).toBeVisible();
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+  });
+
+  test('petting with a pointer draws no box around the cat', async ({
+    page,
+  }) => {
+    await page.goto('/cats/?overlay=0');
+    const cat = page.getByTestId('cat');
+    const { x, y, width, height } = (await cat.boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height * 0.68);
+    const body = page.getByTestId('cat-body');
+    await expect(body).toBeFocused();
+    await expect(body).toHaveCSS('outline-style', 'none');
+  });
+
+  test('a phone fits the whole love and treats card', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/cats/?overlay=0');
+    for (const chip of await page.locator('.currency-chip').all()) {
+      await chip.hover();
+      await expect(page.locator('.currency-tooltip-content')).toBeInViewport({
+        ratio: 1,
+      });
+      await page.mouse.move(195, 600);
+      await expect(page.locator('.currency-tooltip-content')).toHaveCount(0);
+    }
+  });
+
+  test('you can pet the cat from the keyboard', async ({ page }) => {
+    await page.goto('/cats/?overlay=0');
+    await page.getByRole('button', { name: 'Pet the cat' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('soft.', { exact: true })).toBeVisible();
+  });
+
+  test('starting over does not bring the old game back', async ({ page }) => {
+    await seed(page, { story: { ...inProgress.story, reviews: 1 } });
+    await page.goto('/cats/?overlay=0');
+    await page.getByRole('button', { name: /^Merits/ }).click();
+    // A slow reload, so income has time to land and save the old game.
+    await page.route('**/cats/?overlay=0', async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.fallback();
+    });
+    page.on('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Start over' }).click();
+    await expect(page.getByText('you have a cat.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Merits/ })).toHaveCount(0);
+  });
+});

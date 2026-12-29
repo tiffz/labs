@@ -58,19 +58,15 @@ export const useAchievementSystem = (
       return isMilestone(achievement) ? {
         ...prev,
         earnedMerits: [...prev.earnedMerits, achievement.id],
-        love: prev.love + (achievement.reward?.love || 0),
-        treats: prev.treats + (achievement.reward?.treats || 0),
       } : {
         ...prev,
         earnedAwards: [...prev.earnedAwards, achievement.id],
-        love: prev.love + (achievement.reward?.love || 0),
-        treats: prev.treats + (achievement.reward?.treats || 0),
       };
     });
 
     // Create notification and track analytics
-    const notificationTitle = achievement.notification?.title || achievement.title;
-    const notificationMessage = achievement.notification?.message || achievement.reward?.message || achievement.description;
+    const notificationTitle = achievement.title;
+    const notificationMessage = achievement.description;
     
     addNotificationToQueue({
       title: notificationTitle,
@@ -83,9 +79,7 @@ export const useAchievementSystem = (
       window.labsAnalytics.trackEvent('achievement_earned', {
         achievementId: achievement.id,
         achievementTitle: achievement.title,
-        achievementType: isMilestone(achievement) ? 'milestone' : 'award',
-        loveReward: achievement.reward?.love || 0,
-        treatsReward: achievement.reward?.treats || 0
+        achievementType: isMilestone(achievement) ? 'milestone' : 'award'
       });
     }
     

@@ -17,6 +17,7 @@ interface MeritsPanelProps {
   availableAwards: Award[];
   // Merit upgrades props
   spentMerits: { [upgradeId: string]: number };
+  meritsFromGoals?: number;
   onPurchaseUpgrade: (upgradeId: string) => void;
   // Game state for progress tracking
   currentLove: number;
@@ -31,12 +32,23 @@ interface MeritsPanelProps {
   };
 }
 
+/** What one level adds. Short enough for one line on a phone. */
+const EFFECT_NAMES: Record<string, string> = {
+  love_per_pet_multiplier: 'petting',
+  love_per_pounce_multiplier: 'pouncing',
+  furniture_love_multiplier: 'room',
+  feeding_effect_multiplier: 'food',
+  job_treats_multiplier: 'pay',
+  love_per_interaction_multiplier: 'all love',
+};
+
 const MeritsPanel: React.FC<MeritsPanelProps> = ({
   earnedMerits,
   availableMerits,
   earnedAwards,
   availableAwards,
   spentMerits,
+  meritsFromGoals = 0,
   onPurchaseUpgrade,
   currentLove,
   currentTreats,
@@ -49,7 +61,7 @@ const MeritsPanel: React.FC<MeritsPanelProps> = ({
   const [meritBreakdownPosition, setMeritBreakdownPosition] = useState({ top: 0, left: 0 });
 
 
-  const availablePoints = getAvailableMeritPoints(earnedMerits.map(m => m.id), spentMerits);
+  const availablePoints = getAvailableMeritPoints(earnedMerits.map(m => m.id), spentMerits, meritsFromGoals);
 
   const handleUpgradeClick = (upgradeId: string) => {
     const currentLevel = spentMerits[upgradeId] || 0;
@@ -63,45 +75,16 @@ const MeritsPanel: React.FC<MeritsPanelProps> = ({
     }
   };
 
-  const formatEffectDescription = (effectType: string, effectAmount: number, level: number) => {
-    const totalEffect = (effectAmount * level * 100).toFixed(0);
-    switch (effectType) {
-      case 'love_per_pet_multiplier':
-        return level === 0 ? `Each level: +${(effectAmount * 100).toFixed(0)}% love from petting` : `+${totalEffect}% love from petting`;
-      case 'love_per_pounce_multiplier':
-        return level === 0 ? `Each level: +${(effectAmount * 100).toFixed(0)}% love from pouncing` : `+${totalEffect}% love from pouncing`;
-      case 'furniture_love_multiplier':
-        return level === 0 ? `Each level: +${(effectAmount * 100).toFixed(0)}% love from furniture` : `+${totalEffect}% love from furniture`;
-      case 'feeding_effect_multiplier':
-        return level === 0 ? `Each level: +${(effectAmount * 100).toFixed(0)}% feeding effectiveness` : `+${totalEffect}% feeding effectiveness`;
-      case 'job_treats_multiplier':
-        return level === 0 ? `Each level: +${(effectAmount * 100).toFixed(0)}% treats from jobs` : `+${totalEffect}% treats from jobs`;
-      case 'love_per_interaction_multiplier':
-        return level === 0 ? `Each level: +${(effectAmount * 100).toFixed(0)}% to all love gains` : `+${totalEffect}% to all love gains`;
-      default:
-        return level === 0 ? `Each level: +${(effectAmount * 100).toFixed(0)}% effect` : `+${totalEffect}% effect`;
-    }
-  };
-
-  // Removed unused merit hover handlers - now handled by individual panels
-
   return (
     <div className="panel merits-panel">
       <div className="merits-header">
-        <p className="merits-flavor-text">Help your cat live their best life.</p>
-        
-
-
         {/* Sub-navigation */}
         <div className="merit-subtabs">
           <button
             className={`merit-subtab ${activeTab === 'upgrades' ? 'active' : ''}`}
             onClick={() => setActiveTab('upgrades')}
           >
-            <span className="subtab-icon-wrap">
-              <MaterialIcon icon="kid_star" className="subtab-icon" />
-              {availablePoints > 0 && <span className="available-badge">{availablePoints}</span>}
-            </span>
+            <MaterialIcon icon="kid_star" className="subtab-icon" />
             <span>Upgrades</span>
           </button>
           <button
@@ -156,7 +139,7 @@ const MeritsPanel: React.FC<MeritsPanelProps> = ({
                     <div className="upgrade-details">
                       <div className="upgrade-name">{upgrade.name}</div>
                       <div className="upgrade-effect">
-                        {formatEffectDescription(upgrade.effectType, upgrade.effectAmount, currentLevel)}
+                        +{Math.round(upgrade.effectAmount * 100)}% {EFFECT_NAMES[upgrade.effectType] ?? 'effect'}
                       </div>
                     </div>
                   </div>
@@ -241,7 +224,7 @@ const MeritsPanel: React.FC<MeritsPanelProps> = ({
                 <h4 className="merit-tooltip-title">Merit Points</h4>
               </div>
               <p className="merit-tooltip-description">
-                Earned from completing achievements and reaching milestones.
+                One for each milestone.
               </p>
               <div className="merit-tooltip-details">
                 <div className="merit-breakdown-line">
@@ -249,9 +232,6 @@ const MeritsPanel: React.FC<MeritsPanelProps> = ({
                 </div>
                 <div className="merit-breakdown-line">
                   <strong>Spent on Upgrades:</strong> {totalSpent}
-                </div>
-                <div className="merit-breakdown-line">
-                  <strong>Available:</strong> {availablePoints}
                 </div>
               </div>
             </div>

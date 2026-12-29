@@ -7,7 +7,6 @@ interface JobLevel {
 export interface JobData {
   id: string;
   name: string;
-  description: string;
   icon: string;
   levels: JobLevel[];
 }
@@ -16,31 +15,29 @@ export const jobData: JobData[] = [
   {
     id: 'box_factory',
     name: 'Box Factory',
-    description: 'A reliable and sturdy career in the art of cardboard.',
     icon: 'conveyor_belt',
     levels: [
-      { title: 'Unpaid Intern', treatsPerSecond: 0, experienceRequired: 3 },
-      { title: 'Box Folder', treatsPerSecond: 1, experienceRequired: 5 },
-      { title: 'Box Tape Specialist', treatsPerSecond: 2, experienceRequired: 12 },
-      { title: 'Cardboard Quality Inspector', treatsPerSecond: 4, experienceRequired: 22 },
-      { title: 'Box Assembly Coordinator', treatsPerSecond: 7, experienceRequired: 35 },
+      { title: 'Box Intern', treatsPerSecond: 1, experienceRequired: 3 },
+      { title: 'Box Folder', treatsPerSecond: 2, experienceRequired: 5 },
+      { title: 'Box Tape Specialist', treatsPerSecond: 3, experienceRequired: 12 },
+      { title: 'Cardboard Quality Inspector', treatsPerSecond: 5, experienceRequired: 22 },
+      { title: 'Flap Coordinator', treatsPerSecond: 7, experienceRequired: 35 },
       { title: 'Senior Box Inspector', treatsPerSecond: 11, experienceRequired: 52 },
-      { title: 'Packaging Process Leader', treatsPerSecond: 16, experienceRequired: 75 },
+      { title: 'Head of Flaps', treatsPerSecond: 16, experienceRequired: 75 },
       { title: 'Chief Box Enthusiast', treatsPerSecond: 23, experienceRequired: 105 },
-      { title: 'Cardboard Engineering Manager', treatsPerSecond: 32, experienceRequired: 145 },
-      { title: 'VP of Cardboard Operations', treatsPerSecond: 45, experienceRequired: 200 },
+      { title: 'Manager of Corners', treatsPerSecond: 32, experienceRequired: 145 },
+      { title: 'VP of Tape', treatsPerSecond: 45, experienceRequired: 200 },
       { title: 'Director of Global Box Strategy', treatsPerSecond: 65, experienceRequired: 275 },
       { title: 'Chief Cardboard Officer', treatsPerSecond: 95, experienceRequired: 375 },
-      { title: 'Supreme Box Overlord', treatsPerSecond: 140, experienceRequired: 500 },
+      { title: 'Box Emeritus', treatsPerSecond: 140, experienceRequired: 500 },
     ],
   },
   {
     id: 'software_developer',
     name: 'Software Developer',
-    description: 'Use your paws to write code and catch bugs.',
     icon: 'work',
     levels: [
-      { title: 'Junior Keyboard Warmer', treatsPerSecond: 3, experienceRequired: 0 },
+      { title: 'Junior Keyboard Presser', treatsPerSecond: 3, experienceRequired: 0 },
       { title: 'Bug Catcher', treatsPerSecond: 12, experienceRequired: 15 },
       { title: 'String Theorist', treatsPerSecond: 30, experienceRequired: 35 },
       { title: 'Lead Architect', treatsPerSecond: 80, experienceRequired: 70 },
@@ -53,10 +50,9 @@ export const jobData: JobData[] = [
   {
     id: 'librarian',
     name: 'Librarian',
-    description: 'Ensure silence and order among the towering shelves.',
     icon: 'school',
     levels: [
-      { title: 'Book Dust Sniffer', treatsPerSecond: 15, experienceRequired: 0 },
+      { title: 'Book Duster', treatsPerSecond: 15, experienceRequired: 0 },
       { title: 'Page Turner', treatsPerSecond: 45, experienceRequired: 20 },
       { title: 'Lead Shusher', treatsPerSecond: 120, experienceRequired: 45 },
       { title: 'Head of the Cardboard Box Section', treatsPerSecond: 350, experienceRequired: 80 },
@@ -72,7 +68,6 @@ export const jobData: JobData[] = [
   {
     id: 'chef',
     name: 'Professional Chef',
-    description: 'Turn ingredients into culinary masterpieces with whiskers precision.',
     icon: 'restaurant',
     levels: [
       { title: 'Dish Washer', treatsPerSecond: 25, experienceRequired: 0 },
@@ -88,22 +83,20 @@ export const jobData: JobData[] = [
   {
     id: 'artist',
     name: 'Digital Artist',
-    description: 'Create beautiful art using your natural sense of aesthetics and claws.',
     icon: 'brush',
     levels: [
-      { title: 'Sketch Pad Scratcher', treatsPerSecond: 40, experienceRequired: 0 },
+      { title: 'Sketch Pad Owner', treatsPerSecond: 40, experienceRequired: 0 },
       { title: 'Junior Illustrator', treatsPerSecond: 140, experienceRequired: 30 },
       { title: 'Graphic Designer', treatsPerSecond: 420, experienceRequired: 60 },
       { title: 'Art Director', treatsPerSecond: 1100, experienceRequired: 110 },
       { title: 'Creative Director', treatsPerSecond: 2600, experienceRequired: 180 },
       { title: 'Master Artist', treatsPerSecond: 5500, experienceRequired: 280 },
-      { title: 'Renaissance Cat', treatsPerSecond: 11000, experienceRequired: 420 },
+      { title: 'Renaissance Human', treatsPerSecond: 11000, experienceRequired: 420 },
     ],
   },
   {
     id: 'detective',
     name: 'Private Detective', 
-    description: 'Use your natural curiosity and stealth to solve mysteries.',
     icon: 'search',
     levels: [
       { title: 'Assistant Snooper', treatsPerSecond: 60, experienceRequired: 0 },
@@ -118,7 +111,6 @@ export const jobData: JobData[] = [
   {
     id: 'scientist',
     name: 'Research Scientist',
-    description: 'Apply your natural experiments with physics to advance science.',
     icon: 'science',
     levels: [
       { title: 'Lab Assistant', treatsPerSecond: 90, experienceRequired: 0 },
@@ -133,7 +125,6 @@ export const jobData: JobData[] = [
   {
     id: 'astronaut',
     name: 'Space Explorer',
-    description: 'Boldly go where no cat has gone before, in zero gravity.',
     icon: 'rocket_launch',
     levels: [
       { title: 'Space Cadet', treatsPerSecond: 130, experienceRequired: 0 },
@@ -148,7 +139,6 @@ export const jobData: JobData[] = [
   {
     id: 'entrepreneur',
     name: 'Business Mogul',
-    description: 'Build cat empires and disrupt industries with innovative thinking.',
     icon: 'business_center',
     levels: [
       { title: 'Intern Entrepreneur', treatsPerSecond: 200, experienceRequired: 0 },

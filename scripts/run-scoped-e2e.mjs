@@ -108,6 +108,8 @@ const APP_SMOKE_SPECS = {
     'src/cats/e2e/cats-interactions.spec.ts',
     'src/cats/e2e/cats-furniture.spec.ts',
     'src/cats/e2e/cats-cheek-pounce.spec.ts',
+    'src/cats/e2e/cats-story.spec.ts',
+    'src/cats/e2e/cats-artlab.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/cats/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/cats/' },
   ],

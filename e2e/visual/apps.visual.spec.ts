@@ -6,7 +6,7 @@ import { VISUAL_ROUTE_SPECS, VISUAL_VIEWPORTS } from '../routeRegistry';
 import {
   configureDeterministicBrowserState,
   waitForVisualReady,
-  warmUpCatsTabbedPanelMaterialFonts,
+  warmUpCatsControls,
   type VisualRouteSpec,
 } from './visualTestUtils';
 
@@ -104,7 +104,7 @@ test.describe('Visual regression baselines for app routes', () => {
         await VISUAL_PREPARE[spec.id]?.(page);
         await waitForVisualReady(page, spec);
         if (spec.id === 'cats') {
-          await warmUpCatsTabbedPanelMaterialFonts(page);
+          await warmUpCatsControls(page);
         }
         assertBaselineWritesAreLinuxOnly(testInfo, snapshotName);
         // Single capture: toHaveScreenshot is the only full-page shot (avoids mismatch vs a prior screenshot()).

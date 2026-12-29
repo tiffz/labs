@@ -1,12 +1,12 @@
 import { Fade } from './Fade';
 
 /** Warm only: rainbow spines fought the pinks. */
-const ROSE = '#c9737f';
-const PINK = '#e39aa6';
-const PEACH = '#f3bfa4';
-const HONEY = '#f6d9b8';
+const ROSE = '#e9949f';
+const PINK = '#f4aeb9';
+const PEACH = '#f9c7ad';
+const HONEY = '#f5d9ba';
 const CREAM = '#fbeedd';
-const COCOA = '#b98a7a';
+const COCOA = '#d6a898';
 
 /** Books from left to right, each [width, height, colour]. They stand on the shelf at `y`. */
 function Books({
@@ -41,9 +41,9 @@ export function BookshelfArt() {
   return (
     <>
       <defs>
-        <Fade id="cats-shelf-frame" top="#f0c8c8" bottom="#dfa9ab" />
-        <Fade id="cats-shelf-back" top="#97502c" bottom="#b06c38" />
-        <Fade id="cats-shelf-pot" top="#fbeedd" bottom="#efd2b4" />
+        <Fade id="cats-shelf-frame" top="#f0bdc0" bottom="#e9aaae" />
+        <Fade id="cats-shelf-back" top="#c38669" bottom="#d0976f" />
+        <Fade id="cats-shelf-pot" top="#fbeedd" bottom="#f1d5b8" />
       </defs>
       <rect
         x={0}
@@ -78,11 +78,11 @@ export function BookshelfArt() {
       <path d="M212 434 H262 L270 484 H204 Z" fill="url(#cats-shelf-pot)" />
       <path
         d="M237 484 C212 494 198 520 200 546 C222 542 236 516 237 484 C238 516 252 542 274 546 C276 520 262 494 237 484 Z"
-        fill="#7da06f"
+        fill="#9cbe8e"
       />
       <path
         d="M237 482 C218 512 222 548 237 572 C252 548 256 512 237 482 Z"
-        fill="#93b483"
+        fill="#aaca9b"
       />
 
       <Books

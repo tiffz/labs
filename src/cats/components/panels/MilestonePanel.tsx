@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import MaterialIcon from '../../icons/MaterialIcon';
-import HeartIcon from '../../icons/HeartIcon';
-import FishIcon from '../../icons/FishIcon';
 import { milestoneGroups, type MilestoneGroup, type Milestone } from '../../data/milestoneData';
 
 interface MilestonePanelProps {
@@ -196,23 +194,6 @@ const MilestonePanel: React.FC<MilestonePanelProps> = ({
                 </div>
               </div>
               <p className="milestone-tooltip-description">{milestone.description}</p>
-              {(milestone.reward?.love || milestone.reward?.treats) && (
-                <div className="milestone-tooltip-details">
-                  <div className="milestone-tooltip-rewards">
-                    <strong>Rewards:</strong>
-                    {milestone.reward.love && (
-                      <span className="reward-detail love-reward">
-                        +{milestone.reward.love} <HeartIcon className="tooltip-breakdown-icon love-icon" />
-                      </span>
-                    )}
-                    {milestone.reward.treats && (
-                      <span className="reward-detail treats-reward">
-                        +{milestone.reward.treats} <FishIcon className="tooltip-breakdown-icon treats-icon" />
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
           );
         })(),

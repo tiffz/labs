@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PIECES } from './pieces';
-import { createRoom, roomProblems, type Room } from './room';
+import { ROOM_PIECES } from './pieces';
+import { BOUGHT_FURNITURE, createRoom, roomProblems, type Room } from './room';
 
 const rooms = Array.from({ length: 5000 }, (_, seed) => createRoom(seed));
 
@@ -30,6 +30,19 @@ describe('generated rooms', () => {
     expect(failures).toEqual([]);
   });
 
+  it('have space for everything you can buy', () => {
+    const bought = Object.values(BOUGHT_FURNITURE);
+    const failures = rooms.flatMap((room) =>
+      [300, 320, 480, 670].flatMap((depth) =>
+        roomProblems(
+          { ...room, furniture: [...room.furniture, ...bought] },
+          depth
+        ).map((problem) => `seed ${room.seed}, depth ${depth}: ${problem}`)
+      )
+    );
+    expect(failures).toEqual([]);
+  });
+
   it('are the same every time for the same seed', () => {
     expect(createRoom(42)).toEqual(createRoom(42));
     expect(createRoom(42)).not.toEqual(createRoom(43));
@@ -37,7 +50,7 @@ describe('generated rooms', () => {
 
   it('hold one of everything', () => {
     for (const { furniture } of rooms) {
-      expect(furniture).toHaveLength(Object.keys(PIECES).length);
+      expect(furniture).toHaveLength(Object.keys(ROOM_PIECES).length);
       expect(new Set(furniture.map(({ kind }) => kind)).size).toBe(
         furniture.length
       );
@@ -72,7 +85,7 @@ describe('roomProblems', () => {
   it('catches a scratching post behind the cat', () => {
     const toMiddle = { x: 700 - xOf('scratching post') };
     expect(roomProblems(nudge(room, 'scratching post', toMiddle))).toContain(
-      'the cat hides the scratching post'
+      'the cat or the bed hides the scratching post'
     );
   });
 

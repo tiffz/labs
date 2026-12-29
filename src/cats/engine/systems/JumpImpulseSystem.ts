@@ -13,7 +13,7 @@ export const JumpImpulseSystem: System = (world) => {
       
       if (t) {
         // Check if cat is on ground (position-based, not velocity-based for ground jumps)
-        const isOnGround = t.y <= 0.5;
+        const isOnGround = t.y - (world.seats.get(id)?.y ?? 0) <= 0.5;
         
         // Update grounded state
         if (isOnGround) {
@@ -75,7 +75,7 @@ export const JumpImpulseSystem: System = (world) => {
     const v = world.velocities.get(id) || { vx: 0, vy: 0, vz: 0 };
     if (t) {
       const jumpState = world.jumpStates.get(id) || {};
-      const isOnGround = t.y <= 0.5 && Math.abs(v.vy) < 1; // Use velocity check for landing detection
+      const isOnGround = t.y - (world.seats.get(id)?.y ?? 0) <= 0.5 && Math.abs(v.vy) < 1; // Use velocity check for landing detection
       
       if (isOnGround && !jumpState.isGrounded) {
         // Just landed - reset double jump

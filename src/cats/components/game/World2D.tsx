@@ -70,6 +70,8 @@ const World2D: React.FC<World2DProps> = ({
   /** After keyboard/button pan, skip smooth follow until idle so follow does not erase pan next tick. */
   const suppressCameraFollowUntilRef = useRef(0);
   const MANUAL_PAN_SUPPRESS_MS = 1200;
+  /** Long enough to look round the room. The middle button, or a pet, goes back to the cat. */
+  const LOOK_ROUND_MS = 20_000;
 
   // Derived value: re-render counter for button disabled state (low-frequency)
   const [, forceButtonUpdate] = useState(0);
@@ -287,7 +289,7 @@ const World2D: React.FC<World2DProps> = ({
           <button 
             className="pan-button pan-left"
             onClick={() => {
-              suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
+              suppressCameraFollowUntilRef.current = performance.now() + LOOK_ROUND_MS;
               applyCameraX(clampCameraX(cameraXRef.current - 100));
               forceButtonUpdate(v => (v + 1) & 0x3fffffff);
             }}
@@ -298,7 +300,7 @@ const World2D: React.FC<World2DProps> = ({
           <button 
             className="pan-button pan-right"
             onClick={() => {
-              suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
+              suppressCameraFollowUntilRef.current = performance.now() + LOOK_ROUND_MS;
               applyCameraX(clampCameraX(cameraXRef.current + 100));
               forceButtonUpdate(v => (v + 1) & 0x3fffffff);
             }}
@@ -311,12 +313,13 @@ const World2D: React.FC<World2DProps> = ({
 
       {/* Bottom Center Control Buttons */}
       <div className="bottom-controls">
+        {playerControlMode && <p className="walk-hint">Arrow keys walk. Space jumps.</p>}
         <button 
           className="control-button recenter-button"
           onClick={recenterCamera}
           title="Center on cat"
         >
-          <BottomControlSvgIcon name="pets" className="bottom-control-svg" />
+          <BottomControlSvgIcon name="center" className="bottom-control-svg" />
         </button>
         {onWandToggle && (
           <button 
@@ -331,7 +334,7 @@ const World2D: React.FC<World2DProps> = ({
           <button
             className="control-button run-button"
             onClick={onToggleRunMode}
-            title={playerControlMode ? "Exit run mode" : "Enter run mode"}
+            title={playerControlMode ? "Stop walking the cat" : "Walk the cat with arrow keys"}
           >
             <BottomControlSvgIcon
               name={playerControlMode ? 'close' : 'directions_run'}

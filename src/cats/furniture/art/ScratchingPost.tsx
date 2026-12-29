@@ -5,8 +5,8 @@ export function ScratchingPostArt() {
   return (
     <>
       <defs>
-        <Fade id="cats-post" top="#bd7a48" bottom="#97552d" />
-        <Fade id="cats-post-pad" top="#eec3c3" bottom="#d7a3a3" />
+        <Fade id="cats-post" top="#df9d6d" bottom="#c2896a" />
+        <Fade id="cats-post-pad" top="#f0b7bb" bottom="#e4a5aa" />
       </defs>
       <rect x={33} y={8} width={14} height={94} fill="url(#cats-post)" />
       {Array.from({ length: 14 }, (_, i) => (
@@ -33,8 +33,8 @@ export function ScratchingPostArt() {
         rx={4}
         fill="url(#cats-post-pad)"
       />
-      <rect x={24} y={72} width={1.6} height={26} fill="#6b4a2e" />
-      <circle cx={24.8} cy={68} r={5.5} fill="#ff69b4" />
+      <rect x={24} y={72} width={1.6} height={26} fill="#a0836c" />
+      <circle cx={24.8} cy={68} r={5.5} fill="#ff85ca" />
     </>
   );
 }

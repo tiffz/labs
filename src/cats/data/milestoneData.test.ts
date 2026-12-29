@@ -1,6 +1,8 @@
 import { describe, test, expect } from 'vitest';
 import { allMilestones } from './milestoneData';
 import type { Milestone } from './milestoneData';
+import { jobData } from './jobData';
+import { thingsData } from './thingsData';
 
 describe('milestoneData', () => {
   test('all milestones have required fields', () => {
@@ -72,19 +74,13 @@ describe('milestoneData', () => {
     });
   });
 
-  test('milestone rewards are appropriate', () => {
-    allMilestones.forEach((milestone) => {
-      if (milestone.reward) {
-        if (milestone.reward.love) {
-          expect(typeof milestone.reward.love).toBe('number');
-          expect(milestone.reward.love).toBeGreaterThan(0);
-        }
-        if (milestone.reward.treats) {
-          expect(typeof milestone.reward.treats).toBe('number');
-          expect(milestone.reward.treats).toBeGreaterThan(0);
-        }
-      }
-    });
+  // Four of them once could not be, and the panel counted them anyway.
+  test('every milestone can be reached', () => {
+    const topLevel = Math.max(...jobData.map(({ levels }) => levels.length));
+    for (const { target } of allMilestones) {
+      if (target.jobLevel) expect(target.jobLevel).toBeLessThanOrEqual(topLevel);
+      if (target.thingId) expect(thingsData.map(({ id }) => id)).toContain(target.thingId);
+    }
   });
 
   test('milestones exist', () => {

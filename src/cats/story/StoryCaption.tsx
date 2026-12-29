@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
+
+/** Time to read a line before the next one. */
+const READ_MS = 2400;
+/** Then it fades, and the room is quiet again. */
+const LINGER_MS = 6000;
+/** Lines that may wait their turn. Older ones are dropped, so words never trail the game. */
+const MAX_WAITING = 1;
+
+interface StoryCaptionProps {
+  lines: string[];
+  /** Lines ever told. A line's place in this count never changes. */
+  said: number;
+  /** A form is open, so lines wait. */
+  isPaused: boolean;
+}
+
+/** One line at a time, under the counters, where you are already looking. */
+export default function StoryCaption({
+  lines,
+  said,
+  isPaused,
+}: StoryCaptionProps) {
+  const [shown, setShown] = useState(said);
+  const [isVisible, setIsVisible] = useState(false);
+  const lastAt = useRef(-Infinity);
+
+  useEffect(() => {
+    if (isPaused || shown >= said) return;
+    const wait = Math.max(0, lastAt.current + READ_MS - performance.now());
+    const timer = setTimeout(() => {
+      lastAt.current = performance.now();
+      setShown((count) => Math.max(count + 1, said - MAX_WAITING));
+      setIsVisible(true);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [isPaused, shown, said]);
+
+  useEffect(() => {
+    if (!isVisible) return;
+    const timer = setTimeout(() => setIsVisible(false), LINGER_MS);
+    return () => clearTimeout(timer);
+  }, [isVisible, shown]);
+
+  const line = isVisible ? lines[lines.length - 1 - (said - shown)] : undefined;
+  return (
+    <div className="story-caption" role="status">
+      {line && <p key={shown}>{line}</p>}
+    </div>
+  );
+}

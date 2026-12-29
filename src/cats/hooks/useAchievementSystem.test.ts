@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { newGame } from '../game/newGame';
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAchievementSystem } from './useAchievementSystem';
@@ -28,6 +29,7 @@ afterEach(() => {
 });
 
 const createMockGameState = (overrides: Partial<GameState> = {}): GameState => ({
+  ...newGame(),
   love: 0,
   treats: 0,
   unlockedJobs: ['box_factory'],

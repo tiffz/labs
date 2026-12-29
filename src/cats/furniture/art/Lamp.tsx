@@ -5,8 +5,8 @@ export function LampArt() {
   return (
     <>
       <defs>
-        <Fade id="cats-lamp-base" top="#8d6e63" bottom="#6d4c41" />
-        <Fade id="cats-lamp-shade" top="#f9dfb0" bottom="#fff6df" />
+        <Fade id="cats-lamp-base" top="#b49a90" bottom="#a1847b" />
+        <Fade id="cats-lamp-shade" top="#f7c781" bottom="#f8dda6" />
         <radialGradient id="cats-lamp-glow">
           <stop offset="0" stopColor="#fff3c9" stopOpacity={0.75} />
           <stop offset="1" stopColor="#fff3c9" stopOpacity={0} />
@@ -19,7 +19,7 @@ export function LampArt() {
         fill="url(#cats-lamp-base)"
       />
       <path d="M0 18 H32 L25 40 H7 Z" fill="url(#cats-lamp-shade)" />
-      <path d="M0 18 H32 L31.4 20 H0.6 Z" fill="#e5b983" />
+      <path d="M0 18 H32 L31.4 20 H0.6 Z" fill="#e5a76b" />
     </>
   );
 }

@@ -341,8 +341,23 @@ const Cat = React.forwardRef<SVGSVGElement, CatProps>(
           id="cat-container"
           data-testid="cat-body"
           onClick={onClick}
+          className="cat-pettable"
+          role="button"
+          tabIndex={0}
+          aria-label="Pet the cat"
+          onKeyDown={(e) => {
+            if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== e.currentTarget) return;
+            e.preventDefault();
+            if (e.repeat) return; // Holding the key down is not petting
+            const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
+            e.currentTarget.dispatchEvent(
+              new MouseEvent('click', { bubbles: true, clientX: left + width / 2, clientY: top + height / 2 })
+            );
+          }}
           style={{ cursor: 'pointer' }}
         >
+          {/* Catches quick pets low on the belly while the cat hops */}
+          <ellipse cx="100" cy="165" rx="72" ry="26" fill="transparent" />
           {/* Tail */}
           <g id="tail">
             <path

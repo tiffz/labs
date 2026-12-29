@@ -187,7 +187,7 @@ async function primeDocumentFontFaces(page: Page): Promise<void> {
 
 /**
  * Always wait for `icons-pending` to clear (see `materialIconsBootstrap`).
- * Do not short-circuit when no material icon nodes are visible yet (e.g. Cat Clicker Events tab):
+ * Do not short-circuit when no material icon nodes are visible yet (e.g. a new Cat Clicker game):
  * returning early used to race ahead before fonts finished loading, leaving ligature text in later paints.
  */
 async function waitForBootstrapIconsPendingCleared(page: Page): Promise<void> {
@@ -504,24 +504,10 @@ async function finalizeVisualStabilizationAfterScroll(page: Page): Promise<void>
   await waitForIdlePaint(page);
 }
 
-async function clickCatsSidePanelTab(page: Page, label: string): Promise<void> {
-  const tab = page.getByRole('button', { name: label, exact: true });
-  await tab.scrollIntoViewIfNeeded();
-  await tab.click();
-}
-
 /**
- * Cat Clicker mounts Material icons only inside inactive tabs. Visit each tab so ligatures shape
- * while `icons-pending` is already false, then return to Events before screenshot.
+ * A new Cat Clicker game has no tabs yet, so there are only the bottom controls to wait for.
  */
-export async function warmUpCatsTabbedPanelMaterialFonts(page: Page): Promise<void> {
-  await page.locator('.tabbed-panel .tab-headers').scrollIntoViewIfNeeded();
-
-  for (const label of ['Jobs', 'Things', 'Merits'] as const) {
-    await clickCatsSidePanelTab(page, label);
-    await stabilizeFontsAndMaterialGlyphs(page, { glyphTimeoutMs: 15_000 });
-  }
-  await clickCatsSidePanelTab(page, 'Events');
+export async function warmUpCatsControls(page: Page): Promise<void> {
   await stabilizeFontsAndMaterialGlyphs(page, { glyphTimeoutMs: 15_000 });
   await finalizeVisualStabilizationAfterScroll(page);
 

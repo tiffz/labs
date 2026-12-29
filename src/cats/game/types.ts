@@ -1,6 +1,13 @@
+import type { StoryProgress } from "../story/types";
 import type { GlobalGameState } from "./GameState";
+import type { OwnedItem } from "./items";
 
 export interface GameState extends GlobalGameState {
+  /** Every box and bowl you own, with its own look and place. */
+  items: OwnedItem[];
+  /** What the cat has done with your things, such as `in cardboard_box`. */
+  catHas: string[];
+  story: StoryProgress;
   unlockedJobs: string[];
   jobLevels: { [key: string]: number };
   jobExperience: { [key: string]: number };
@@ -23,4 +30,5 @@ export interface GameState extends GlobalGameState {
 export interface JobInterviewState {
   hasOffer: boolean; // Whether player has received a job offer
   lastRejectionReason?: string; // Last rejection message to display
+  rejections?: number; // Rejections so far, so bad luck cannot last forever
 } 

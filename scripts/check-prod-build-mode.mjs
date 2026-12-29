@@ -114,6 +114,7 @@ const E2E_HOOK_MARKERS = [
   '__labsSeedOriginalsQueueE2e',
   '__gestureE2eSeedPreviewFixtures',
   '__stanzaE2e',
+  '__CATS__',
 ];
 const E2E_HOOK_CHUNKS = [/^muscleE2eSeed-/, /^stanzaE2eBootstrap-/];
 

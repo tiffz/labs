@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useEffect } from 'react';
-import { catCoordinateSystem } from '../../services/CatCoordinateSystem';
+import { catCoordinateSystem, catLift } from '../../services/CatCoordinateSystem';
 import { computeShadowLayout, SHADOW_OFFSET_X } from '../../services/ShadowLayout';
 import { layerForZ } from '../rendering/zLayer';
 import { isOverlayEnabled } from '../debug/overlayFlags';
@@ -26,6 +26,8 @@ const MASS_LEFT = 48;
 const MASS_RIGHT = 162;
 const MASS_TOP = 62;
 const MASS_BOTTOM = 182;
+/** The rug's own pink, one step deeper. The only shadow in the room: see DESIGN.md, rule 10. */
+const CAT_SHADOW = 'rgba(215, 86, 154, 0.35)';
 
 const CatView: React.FC<CatViewProps> = ({ catWorldCoords, shadowCenterOverride, catRef, catElement, walking, entityId }) => {
   const lastMassBoxVBRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null);
@@ -66,8 +68,7 @@ const CatView: React.FC<CatViewProps> = ({ catWorldCoords, shadowCenterOverride,
     const heightPx = widthPx * (VIEWBOX_H / VIEWBOX_W);
     const footGapPx = ((VIEWBOX_H - FEET_LINE_Y) / VIEWBOX_H) * heightPx;
     // Scale jump height based on z position for perspective depth
-    const rawJumpDelta = Math.max(0, catScreen.y - ground.y);
-    const jumpDeltaPx = rawJumpDelta * catScreen.scale;
+    const jumpDeltaPx = catLift(catWorldCoords.y, catScreen.scale);
     const baselineRounded = Math.round(baselineY);
     const containerBottom = Math.max(0, baselineRounded);
     const clampDelta = containerBottom - baselineRounded;
@@ -144,8 +145,7 @@ const CatView: React.FC<CatViewProps> = ({ catWorldCoords, shadowCenterOverride,
       const leftPx = catScreen.x - widthPx / 2;
       const heightPx = widthPx * (VIEWBOX_H / VIEWBOX_W);
       const footGapPx = ((VIEWBOX_H - FEET_LINE_Y) / VIEWBOX_H) * heightPx;
-      const rawJumpDelta = Math.max(0, catScreen.y - ground.y);
-      const jumpDeltaPx = rawJumpDelta * catScreen.scale;
+      const jumpDeltaPx = catLift(t.y, catScreen.scale);
       const cBottom = Math.max(0, baselineY);
       const scaleY = heightPx / VIEWBOX_H;
       const deltaMassFromFeetPx = (FEET_LINE_Y - (massVB.y + massVB.height)) * scaleY;
@@ -161,6 +161,12 @@ const CatView: React.FC<CatViewProps> = ({ catWorldCoords, shadowCenterOverride,
         containerRef.current.style.width = `${widthPx.toFixed(2)}px`;
         containerRef.current.style.zIndex = String(layerForZ(t.z, 'entity'));
       }
+      if (bobberRef.current) {
+        const seat = world.seats.get(entityId);
+        const pose =
+          seat?.use !== 'in' ? '' : world.catWishes.get(entityId)?.asleep ? 'curled' : 'squeezed';
+        if (bobberRef.current.dataset.pose !== pose) bobberRef.current.dataset.pose = pose;
+      }
       if (innerRef.current) {
         innerRef.current.style.transform = `translate3d(0, ${innerTranslateY.toFixed(2)}px, 0)`;
       }
@@ -169,6 +175,8 @@ const CatView: React.FC<CatViewProps> = ({ catWorldCoords, shadowCenterOverride,
         shadowContainerRef.current.style.bottom = `${sBottom.toFixed(2)}px`;
         shadowContainerRef.current.style.width = `${shadowLayout.width.toFixed(2)}px`;
         shadowContainerRef.current.style.zIndex = String(layerForZ(t.z, 'shadow'));
+        // Up on something, the floor is too far away for a shadow.
+        shadowContainerRef.current.style.opacity = (world.seats.get(entityId)?.y ?? 0) > 1 ? '0' : '1';
       }
     };
     window.addEventListener('world-tick', onTick);
@@ -247,7 +255,7 @@ const CatView: React.FC<CatViewProps> = ({ catWorldCoords, shadowCenterOverride,
             width: '100%',
             height: `${shadowHeight}px`,
             borderRadius: '50%',
-            background: 'rgba(122, 68, 38, 0.35)',
+            background: CAT_SHADOW,
             transform: `translate(${SHADOW_OFFSET_X}px, 0px)`,
             zIndex: 1,
           }}

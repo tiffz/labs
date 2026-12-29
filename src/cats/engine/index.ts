@@ -6,5 +6,6 @@ export * from './systems/CatInputBridgeSystem';
 export * from './systems/CatStateSystem';
 export * from './systems/JumpImpulseSystem';
 export * from './systems/RunControlSystem';
+export * from './systems/CatChoiceSystem';
 
 

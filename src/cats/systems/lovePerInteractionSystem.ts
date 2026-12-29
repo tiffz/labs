@@ -1,17 +1,15 @@
 /**
  * Love Per Interaction System
- * 
- * Calculates base love gained per interaction based on current love on hand.
- * Uses a simple 1% scaling formula that always increases with your love reserves.
+ *
+ * A pet is worth 1, plus a share of the love your home makes each second, so clicking stays useful
+ * all game. It must never scale with the love you are holding: that compounds on every click, and
+ * reached 10^260 love in 20 simulated minutes (see `story/pacing.test.ts`).
  */
 
-export function calculateBaseLovePerInteraction(currentLove: number): number {
-  // Base love per interaction is 1% of current love, rounded down
-  // This ensures it always scales directly with how much love you have
-  const baseLove = Math.floor(currentLove * 0.01);
-  
-  // Ensure minimum of 1, no cap
-  return Math.max(1, baseLove);
+const SHARE_OF_LOVE_PER_SECOND = 0.25;
+
+export function calculateBaseLovePerInteraction(lovePerSecond: number): number {
+  return 1 + Math.floor(lovePerSecond * SHARE_OF_LOVE_PER_SECOND);
 }
 
 export function calculateFinalLoveGain(
@@ -50,4 +48,11 @@ export function calculateFinalLoveGain(
   return Math.round(finalAmount);
 }
 
-// No longer needed - love per interaction is based on current love, not thresholds
+/** The cat is always rested. An energy bar once halved every pet after about 50 of them, for good. */
+const RESTED = 2;
+
+/** What one pet earns. */
+export const lovePerPet = (
+  baseLovePerInteraction: number,
+  meritMultipliers: Parameters<typeof calculateFinalLoveGain>[3]
+) => calculateFinalLoveGain(baseLovePerInteraction, 'petting', RESTED, meritMultipliers);

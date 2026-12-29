@@ -8,9 +8,9 @@ export function WindowArt() {
   return (
     <>
       <defs>
-        <Fade id="cats-window-frame" top="#8d6e63" bottom="#a0522d" />
-        <Fade id="cats-window-sky" top="#b4e0f2" bottom="#fdf1e2" />
-        <Fade id="cats-window-sill" top="#ffeee6" bottom="#e6b87d" />
+        <Fade id="cats-window-frame" top="#b49a90" bottom="#c98769" />
+        <Fade id="cats-window-sky" top="#b8e2f3" bottom="#fdf1e2" />
+        <Fade id="cats-window-sill" top="#edb882" bottom="#dfa771" />
       </defs>
       <rect
         x={0}
@@ -42,14 +42,14 @@ export function WindowArt() {
       />
       <path
         d="M8 24 V150 C120 214 230 206 340 164 C450 124 540 150 622 186 V24 Z"
-        fill="#d5e6c3"
+        fill="#d5e6c4"
       />
       <path
         d="M8 24 V104 C140 84 250 100 370 124 C470 144 560 128 622 96 V24 Z"
-        fill="#b9d6a4"
+        fill="#c2ddae"
       />
-      <rect x={499} y={116} width={10} height={44} fill="#a9795a" />
-      <ellipse cx={504} cy={184} rx={36} ry={42} fill="#94bd86" />
+      <rect x={499} y={116} width={10} height={44} fill="#c8a086" />
+      <ellipse cx={504} cy={184} rx={36} ry={42} fill="#a8d09b" />
       <rect
         x={312.5}
         y={24}

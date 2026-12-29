@@ -1,33 +1,30 @@
 # Cat Clicker
 
-An incremental clicker game featuring an adorable cat in a 2D side-view world environment. Pet your cat, earn love and treats, unlock achievements, and watch your cat grow happier!
+You are a human with a cat. Pet the cat, get a job, get paid in cat treats, and spend them on the cat.
 
-## Features
+The story, _Meets Expectations_, is told in short lines beside the cat as you reach things in the game. It never blocks play. The game saves in this browser as you go.
 
-- **2D World Environment**: Immersive side-view house interior with furniture, windows, and multiple rooms
-- **Cat Interactions**: Pet, click, and play with your cat to earn love
-- **Job System**: Work jobs to earn treats, then convert treats to love for upgrades
-- **Achievement System**: Unlock milestones and awards as you progress
-- **Merit Upgrades**: Spend love on upgrades that boost your earning potential
-- **Skills System**: Train skills to unlock new abilities and bonuses
-- **Wand Toy**: Interactive wand toy mode for special cat interactions
-- **Camera Controls**: Pan around the world to explore different areas
+## How to play
 
-## How to Play
+1. **Pet the cat** for love. The bar under your job fills as you do.
+2. **Interview**, twice for nothing and once for real. You are paid in treats from that second.
+3. **Buy things** with treats. Bowls and feeders turn treats into love, and the room makes love by itself.
+4. **Make them yours.** Every box and bowl looks different. Tap one in the room to swap it for another, or sell it for half.
+5. **Get promoted** with love, for more treats. Level 5 opens the next job. Old jobs keep paying.
+6. **Reach your goal**, earn merits, and ask the cat for a review. Then choose your next goal.
+7. **Spend merits**, one for each milestone, on more boosts. They sit behind the star.
 
-1. **Pet Your Cat**: Click on your cat to earn love
-2. **Work Jobs**: Click the job button to earn treats over time
-3. **Convert Treats**: Use treats to generate love (your primary currency)
-4. **Buy Upgrades**: Spend love on merit upgrades to boost earnings
-5. **Unlock Achievements**: Reach milestones to earn rewards
-6. **Train Skills**: Level up skills to unlock new abilities
+Leave the cat alone and it uses your things: it sits in boxes, climbs the furniture and sleeps in its bed.
 
-## Game Mechanics
+There is also a wand, a second room, and a cat with opinions about its nose.
 
-- **Love-per-Interaction**: Base love earned scales with your current love (1% minimum)
-- **Energy System**: Cat energy affects interaction rewards
-- **Infinite Progression**: All upgrade paths continue indefinitely
-- **Achievement Rewards**: Milestones and awards provide permanent bonuses
+## Rules of the numbers
+
+- **Love per pet:** 1, plus a quarter of the love your home makes each second.
+- **Reviews:** hold enough love, and ask. The cat always says "Meets". You pick what to improve, for a permanent boost.
+- **Appetite:** bowls let the cat eat more treats, up to half your pay.
+- **More of a thing:** each extra one makes all of that kind better, by a quarter for boxes and by 80% for the rest. Prices climb faster, so a full home has about fifty things, not hundreds.
+- **Swapping** costs less than selling and buying again, and changes looks only.
 
 ## Development
 

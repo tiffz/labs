@@ -10,9 +10,9 @@ export function CounterArt() {
   return (
     <>
       <defs>
-        <Fade id="cats-counter-top" top="#fff8ee" bottom="#f3e3d0" />
-        <Fade id="cats-counter-base" top="#ecc4c4" bottom="#dca8aa" />
-        <Fade id="cats-counter-door" top="#f0cdcb" bottom="#e4b5b5" />
+        <Fade id="cats-counter-top" top="#f0ca98" bottom="#e8b983" />
+        <Fade id="cats-counter-base" top="#efbabc" bottom="#e7a8ad" />
+        <Fade id="cats-counter-door" top="#f0c2c2" bottom="#eab2b6" />
       </defs>
       <rect
         x={10}
@@ -33,8 +33,8 @@ export function CounterArt() {
           fill="url(#cats-counter-door)"
         />
       ))}
-      <circle cx={178} cy={112} r={6} fill="#b9786f" />
-      <circle cx={222} cy={112} r={6} fill="#b9786f" />
+      <circle cx={178} cy={112} r={6} fill="#db9b91" />
+      <circle cx={222} cy={112} r={6} fill="#db9b91" />
       <rect
         x={0}
         y={206}

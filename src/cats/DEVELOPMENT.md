@@ -78,6 +78,24 @@ The first engine kept a table of furniture sizes beside the art. The two drifted
 - Columns are packed by their drawn width, so they cannot overlap.
 - `roomProblems()` lists what is wrong with a room. Tests require an empty list for 5,000 seeds.
 
+## What the cat does by itself
+
+### Decision
+
+`CatChoiceSystem` moves the cat between things that offer it a spot. React tells it what is going on through `world.catWishes`, and never moves the cat.
+
+### Rationale
+
+The cat is the thing you click, so its own life must never get in the way of yours.
+
+### Implementation
+
+- **You come first.** The wand, the arrow keys and reduced motion stop it at once. A pet makes it stay.
+- **It goes home.** It spends at least half its time on the rug, and never leaves while you own nothing.
+- **Ground is where it sits.** `world.seats` holds the height, so jumps start and land there.
+- **It says what it used** with a `cat-uses` event. The story listens, so a line about the box only appears when the cat is in one.
+- Browser tests call `window.__CATS__.sit('couch')`. Live builds leave it out.
+
 ## Interaction Consistency
 
 ### Decision

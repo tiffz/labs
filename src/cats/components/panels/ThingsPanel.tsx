@@ -1,60 +1,64 @@
 import React from 'react';
-import { getThingsByCategory } from '../../data/thingsData';
+import { getThingsByCategory, type ThingData } from '../../data/thingsData';
+import type { EconomyCalculations } from '../../services/GameEconomyService';
 import ThingCard from './ThingCard';
 
 interface ThingsPanelProps {
   thingQuantities: { [key: string]: number };
   onPurchaseThing: (thingId: string) => void;
   currentTreats: number;
+  economy: EconomyCalculations;
 }
 
-const ThingsPanel: React.FC<ThingsPanelProps> = ({ 
-  thingQuantities, 
-  onPurchaseThing, 
-  currentTreats 
+const ThingsPanel: React.FC<ThingsPanelProps> = ({
+  thingQuantities,
+  onPurchaseThing,
+  currentTreats,
+  economy: { boosts, isCatFull },
 }) => {
-  const feedingThings = getThingsByCategory('feeding');
-  const environmentThings = getThingsByCategory('environment');
+  const hasBowl = (thingQuantities.ceramic_bowl ?? 0) > 0;
+  const card = (thing: ThingData) => {
+    const isBowl = thing.effectType === 'treat_consumption_rate';
+    return (
+      <ThingCard
+        key={thing.id}
+        thing={thing}
+        quantity={thingQuantities[thing.id] || 0}
+        currentTreats={currentTreats}
+        boost={
+          isBowl ? 1 : thing.category === 'feeding' ? boosts.food : boosts.room
+        }
+        useless={
+          isBowl
+            ? isCatFull
+              ? 'Enough bowls for now'
+              : undefined
+            : thing.category === 'feeding' && !hasBowl
+              ? 'Needs a bowl'
+              : undefined
+        }
+        onPurchase={onPurchaseThing}
+      />
+    );
+  };
 
   return (
     <div className="panel">
-      <p className="panel-intro">
-        Money can&apos;t buy happiness… or can it?
-      </p>
-
       <div className="things-section">
-        <h4 className="section-title">Feeding</h4>
-        <p className="section-description">Feed your cat treats to get love.</p>
+        <h4 className="section-title">Food</h4>
         <div className="things-grid">
-          {feedingThings.map(thing => (
-            <ThingCard
-              key={thing.id}
-              thing={thing}
-              quantity={thingQuantities[thing.id] || 0}
-              currentTreats={currentTreats}
-              onPurchase={onPurchaseThing}
-            />
-          ))}
+          {getThingsByCategory('feeding').map(card)}
         </div>
       </div>
 
       <div className="things-section">
-        <h4 className="section-title">Environment</h4>
-        <p className="section-description">A furnished home is a happy home.</p>
+        <h4 className="section-title">Room</h4>
         <div className="things-grid">
-          {environmentThings.map(thing => (
-            <ThingCard
-              key={thing.id}
-              thing={thing}
-              quantity={thingQuantities[thing.id] || 0}
-              currentTreats={currentTreats}
-              onPurchase={onPurchaseThing}
-            />
-          ))}
+          {getThingsByCategory('environment').map(card)}
         </div>
       </div>
     </div>
   );
 };
 
-export default ThingsPanel; 
+export default ThingsPanel;
