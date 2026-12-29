@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ensureSpotifyAccessToken } from '../spotify/pkce';
 import { searchTracks, type SpotifySearchTrack } from '../spotify/spotifyApi';
 
@@ -20,7 +20,6 @@ export function useDebouncedSpotifyTrackSearch({
 }: UseDebouncedSpotifyTrackSearchOptions): { results: SpotifySearchTrack[]; loading: boolean } {
   const [results, setResults] = useState<SpotifySearchTrack[]>([]);
   const [loading, setLoading] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!enabled || !clientId) {
@@ -28,31 +27,34 @@ export function useDebouncedSpotifyTrackSearch({
       setLoading(false);
       return;
     }
-    if (debounceRef.current) clearTimeout(debounceRef.current);
     const term = query.trim();
     if (term.length < 2) {
       setResults([]);
       setLoading(false);
       return;
     }
-    debounceRef.current = setTimeout(async () => {
+    // Clearing the timer cannot stop a search already sent, so a late answer must also be ignored.
+    let cancelled = false;
+    const timer = setTimeout(async () => {
       setLoading(true);
       try {
         const token = await ensureSpotifyAccessToken(clientId);
+        if (cancelled) return;
         if (!token) {
           setResults([]);
           return;
         }
         const tracks = await searchTracks(token, term, limit);
-        setResults(tracks);
+        if (!cancelled) setResults(tracks);
       } catch {
-        setResults([]);
+        if (!cancelled) setResults([]);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }, debounceMs);
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      cancelled = true;
+      clearTimeout(timer);
     };
   }, [clientId, debounceMs, enabled, limit, query]);
 

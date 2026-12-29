@@ -106,13 +106,16 @@ export default function SingPhase({
     micRef.current = input;
     const rec = new PerformanceRecorder();
     recorderRef.current = rec;
+    let cancelled = false;
     void (async () => {
       try {
         await input.start(selectedDeviceId);
+        if (cancelled) return;
         setMicUi('live');
         setMicLabel(input.getActiveInputLabel());
         try {
           const list = await MicrophonePitchInput.listDevices();
+          if (cancelled) return;
           setDevices(list);
         } catch {
           /* keep previous list */
@@ -120,6 +123,7 @@ export default function SingPhase({
         const stream = input.getMediaStream();
         if (stream) rec.start(stream);
       } catch (e) {
+        if (cancelled) return;
         const denied =
           e instanceof DOMException &&
           (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError');
@@ -127,6 +131,7 @@ export default function SingPhase({
       }
     })();
     return () => {
+      cancelled = true;
       void rec.stop();
       input.stop();
       micRef.current = null;

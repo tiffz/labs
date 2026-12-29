@@ -554,6 +554,7 @@ export default function StanzaWorkspace() {
     const shown = song
       ? (transposeSave.withUnsaved(song).localTransposeSemitones ?? 0)
       : 0;
+    // eslint-disable-next-line labs-effects/no-draft-reset-in-effect -- `shown` already includes the unsaved edit
     setTransposeDraftSemitones(shown);
     setTransposeInputStr(String(shown));
   }, [selectedId, persistedTransposeSemitones, transposeSave]);

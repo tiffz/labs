@@ -53,6 +53,12 @@ Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/work
   page load it already did). **Class:** contrast, names and roles on the rendered page. The axe
   helper before it loaded from a CDN that tests block, and counted that as a pass.
 
+- **Effect lint rules** (2026-12-28, inside `npm run lint`). **Class:** an effect that resets a draft
+  while someone types, and a slow answer that lands after a newer one. The React Compiler ratchet
+  flags some of these lines, but cannot tell the harmful ones apart. **Falsified:** the rules flag the old version of
+  11 of the 12 files fixed that day; the miss is in [`REACT_EFFECTS.md`](REACT_EFFECTS.md) § What checks
+  this. **Cost:** no extra run. **Review** if half of its new hits need a disable comment.
+
 ## Checks on probation
 
 Advisory lanes with a written promotion rule. Each files a GitHub issue when a run nobody watches goes

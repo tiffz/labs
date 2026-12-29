@@ -266,16 +266,22 @@ export function useStanzaPlaybackBootstrap(params: UseStanzaPlaybackBootstrapPar
   }, [selectedId]);
 
   useEffect(() => {
+    // Back pressed twice: a slow lookup for the first page must not replace the second.
+    let latest = 0;
     const onPop = async () => {
+      latest += 1;
+      const mine = latest;
       const vid = readYoutubeVFromLocation();
       if (vid) {
         const id = await ensureYoutubeSongByVideoId(vid);
+        if (mine !== latest) return;
         setSelectedId(id);
         return;
       }
       const { driveFileId, mediaFingerprint } = readStanzaDriveBootstrapFromLocation();
       if (driveFileId) {
         const existing = await stanzaDb.songs.where('driveSourceFileId').equals(driveFileId).first();
+        if (mine !== latest) return;
         if (existing) {
           setSelectedId(existing.id);
           return;
@@ -286,6 +292,7 @@ export function useStanzaPlaybackBootstrap(params: UseStanzaPlaybackBootstrapPar
       if (mediaFingerprint) {
         await ensureBeatLibraryImported();
         const song = await findStanzaSongByMediaFingerprint(mediaFingerprint);
+        if (mine !== latest) return;
         setSelectedId(song?.id ?? null);
         return;
       }
@@ -295,7 +302,10 @@ export function useStanzaPlaybackBootstrap(params: UseStanzaPlaybackBootstrapPar
       void onPop();
     };
     window.addEventListener('popstate', handler);
-    return () => window.removeEventListener('popstate', handler);
+    return () => {
+      latest += 1;
+      window.removeEventListener('popstate', handler);
+    };
   }, [ensureYoutubeSongByVideoId, setSelectedId]);
 
   useEffect(() => {

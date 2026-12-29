@@ -46,7 +46,7 @@ export function ProjectWorkbench({ projectId, initialStage, onBack }: ProjectWor
   const pageNodeIds = useMemo(() => pageNodes.map((n) => n.id), [pageNodes]);
   const { revisions } = useLyreflyPageRevisions(pageNodeIds);
   const { artVersions } = useLyreflyArtVersions(projectId);
-  const { archive, archiveHydrated } = useLyreflyArchive(project?.archiveId);
+  const { archive } = useLyreflyArchive(project?.archiveId);
 
   const [stage, setStage] = useState<LyreflyWorkflowStage>('brainstorm');
   const brainstormTimerRef = useRef<number | null>(null);
@@ -156,7 +156,6 @@ export function ProjectWorkbench({ projectId, initialStage, onBack }: ProjectWor
         revisions={revisions}
         artVersions={artVersions}
         archive={archive}
-        archiveHydrated={archiveHydrated}
       />
     );
   }

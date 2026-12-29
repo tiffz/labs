@@ -19,9 +19,10 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
 
 import AppTooltip from '../../shared/components/AppTooltip';
+import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
 import type { ComicArtVersion, ComicProject, PageNode, PageRevision } from '../types';
 import {
   applyComicArtVersion,
@@ -77,8 +78,6 @@ export function ArtVersionPanel({
   const [resetOpen, setResetOpen] = useState(false);
   const [resetStep, setResetStep] = useState<1 | 2>(1);
   const [resetConfirmTitle, setResetConfirmTitle] = useState('');
-  const [labelDraft, setLabelDraft] = useState('');
-  const [notesDraft, setNotesDraft] = useState('');
 
   const orderedVersions = useMemo(
     () => orderArtVersions(project, artVersions),
@@ -93,15 +92,9 @@ export function ArtVersionPanel({
     [pageNodes],
   );
 
-  useEffect(() => {
-    if (!selectedVersion) {
-      setLabelDraft('');
-      setNotesDraft('');
-      return;
-    }
-    setLabelDraft(selectedVersion.label);
-    setNotesDraft(selectedVersion.notes ?? '');
-  }, [selectedVersion]);
+  const selectedVersionId = selectedVersion?.id ?? null;
+  const [labelDraft, setLabelDraft] = useSyncedDraft(selectedVersion?.label ?? '', selectedVersionId);
+  const [notesDraft, setNotesDraft] = useSyncedDraft(selectedVersion?.notes ?? '', selectedVersionId);
 
   const openPreview = (kind: PreviewTab): void => {
     setPreviewTab(kind);
@@ -233,6 +226,7 @@ export function ArtVersionPanel({
   const onCommitInlineLabel = async (): Promise<void> => {
     if (!selectedVersion) return;
     const trimmed = labelDraft.trim();
+    if (trimmed) setLabelDraft(trimmed);
     if (!trimmed || trimmed === selectedVersion.label) return;
     setBusy(true);
     try {
@@ -245,6 +239,7 @@ export function ArtVersionPanel({
   const onCommitNotes = async (): Promise<void> => {
     if (!selectedVersion) return;
     const trimmed = notesDraft.trim();
+    setNotesDraft(trimmed);
     if (trimmed === (selectedVersion.notes ?? '').trim()) return;
     setBusy(true);
     try {
