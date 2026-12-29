@@ -41,11 +41,12 @@ If you cannot open it, say so and put the threads in your reply. Do not start a 
 
 1. List the open sessions, if your tool can. Set aside this one, pinned ones, any still working, and
    any used in the last 24 hours. Your tool may not see another tool's sessions, so ask Tiff what else is open. Treat a folder as in use until you know whose it is.
-2. Check every folder the work happened in. Start with `git worktree list`. The scripts are in this
-   skill's folder:
+2. Check every folder the work happened in. Start with `git worktree list`. Both scripts are
+   in the `scripts` folder beside this file, so use its full path from wherever you are. For
+   `preview`, add `--no-fetch`:
 
    ```bash
-   python3 .agents/skills/agent-bankruptcy/scripts/survey.py "<folder>" ... --in-use "<folder still in use>" ...
+   python3 "<this skill's folder>/scripts/survey.py" "<folder>" ... --in-use "<folder still in use>" ...
    ```
 
    It finds uncommitted files, commits that no merged pull request carried, open pull requests, and
@@ -55,7 +56,7 @@ If you cannot open it, say so and put the threads in your reply. Do not start a 
 3. For Claude Code sessions, pull likely open threads out of their logs:
 
    ```bash
-   python3 .agents/skills/agent-bankruptcy/scripts/endings.py "<folder>" ...
+   python3 "<this skill's folder>/scripts/endings.py" "<folder>" ...
    ```
 
    It reads only Claude's logs. It picks out likely lines, prints the newest 40 and skips logs over a year old, and says when it left some out (`--all` and `--days` show them). For any other tool, read the conversation itself.

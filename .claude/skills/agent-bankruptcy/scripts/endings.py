@@ -105,7 +105,7 @@ def show(path):
     if s["secrets"]:
         print(f"- SECRET? the log holds something shaped like a token ({', '.join(sorted(s['secrets']))}…)")
     for folder, n in s["folders"].most_common(6):
-        print(f"- edited {n} time(s) in: {folder}")
+        print(f"- edited {n} time(s) in: {clean(folder)}")
     if s["cards"]:
         print("- proposed as cards (check whether anyone started them): " + clean("; ".join(dict.fromkeys(s["cards"]))))
     if s["summary"]:
@@ -114,13 +114,12 @@ def show(path):
     found = {}
     for when, text in s["said"][:-1]:
         for para in re.split(r"\n\s*\n|\n(?=\s*[-*\d])", text):
-            line = short(para, 260)
             if ASKS.search(para):
-                found[line] = when
+                found[re.sub(r"\s+", " ", para).strip()] = when
     if len(found) > MOST:
         print(f"- {len(found) - MOST} earlier line(s) left out; pass --all to see them")
     for line, when in list(found.items())[-MOST:]:
-        print(f"- {when} left open? {line}")
+        print(f"- {when} left open? {short(line, 260)}")
     print("- final message: " + (short(s["said"][-1][1], 2200) if s["said"] else "none found"))
     print()
 
@@ -138,7 +137,7 @@ def main():
         logs = glob.glob(os.path.join(glob.escape(os.path.expanduser("~/.claude/projects")),
                                       re.sub(r"[^A-Za-z0-9]", "-", folder), "*.jsonl"))
         recent = [f for f in logs if time.time() - os.path.getmtime(f) < a.days * 86400]
-        print(f"# {folder}: {len(recent)} log(s), {len(logs) - len(recent)} older skipped\n")
+        print(f"# {clean(folder)}: {len(recent)} log(s), {len(logs) - len(recent)} older skipped\n")
         if not logs:
             print("NO LOG FOUND. Read this session with list_events instead.\n")
         for f in sorted(recent, key=os.path.getmtime, reverse=True):

@@ -17,7 +17,7 @@ Say which command showed you each answer. Don't report a state you didn't check.
 
 | Check           | How                                                                                                                                                                                       |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unsaved work    | `git status --short` and `git log HEAD --not --remotes --oneline` here and in every worktree this conversation made                                                                       |
+| Unsaved work    | `git status --short` and `git log HEAD --not --remotes --oneline` here and in every worktree this conversation made, and `git stash list` for any stash it made                           |
 | Pull requests   | `gh pr view <n> --json state,mergeStateStatus` for each one it opened. Only MERGED is done                                                                                                |
 | Deploys         | For merged work, confirm the deploy for that commit succeeded and the live page has it                                                                                                    |
 | Background work | Any command, watcher or agent it started that is still running                                                                                                                            |
