@@ -1,5 +1,6 @@
 /**
- * Two effect mistakes that ESLint's own rules allow (docs/REACT_EFFECTS.md).
+ * Two effect mistakes that ESLint's own rules allow (docs/REACT_EFFECTS.md), and a wait that a
+ * hidden tab never ends.
  * They run inside `npm run lint`, so they add no CI job.
  */
 
@@ -160,8 +161,34 @@ const noDraftResetInEffect = {
   },
 };
 
+const isNamed = (n, name) => n.name === name || n.property?.name === name;
+
+const noFrameInPromise = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      frame: 'A hidden tab fires no frames, so this promise waits until someone comes back. Use afterPaint (src/shared/utils/afterPaint.ts). If waiting is what you want, disable the rule on this line and say why.',
+    },
+  },
+  create(context) {
+    return {
+      CallExpression(call) {
+        if (!isNamed(call.callee, 'requestAnimationFrame')) return;
+        for (let n = call.parent; n; n = n.parent) {
+          if (n.type === 'NewExpression' && isNamed(n.callee, 'Promise')) {
+            context.report({ node: call, messageId: 'frame' });
+            return;
+          }
+        }
+      },
+    };
+  },
+};
+
 export default {
   rules: {
+    'no-frame-in-promise': noFrameInPromise,
     'guard-async-effect': guardAsyncEffect,
     'no-draft-reset-in-effect': noDraftResetInEffect,
   },

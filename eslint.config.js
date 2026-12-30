@@ -90,6 +90,7 @@ export default [
       // The two effect bugs this repo keeps writing: docs/REACT_EFFECTS.md.
       'labs-effects/guard-async-effect': 'error',
       'labs-effects/no-draft-reset-in-effect': 'error',
+      'labs-effects/no-frame-in-promise': 'error',
       // Function size / complexity are held `off` here and tracked by an ADVISORY
       // ratchet (scripts/check-complexity-ratchet.mjs, baseline complexity-baseline.json)
       // that reports growth but never fails the build. The file-size guard
@@ -144,6 +145,15 @@ export default [
       // Phase 2 plan in docs/ENGINEERING_AUDIT. Once those are routed, flip
       // to `error`.
       'no-console': ['warn', { allow: ['warn', 'error'] }],
+    },
+  },
+
+  // Known fault, not an exception: a hidden tab stalls Encore's sync here. Another change owns the
+  // file. Delete this block when it calls afterPaint.
+  {
+    files: ['src/encore/drive/repertoireSync.ts'],
+    rules: {
+      'labs-effects/no-frame-in-promise': 'off',
     },
   },
 

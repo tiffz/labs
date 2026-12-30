@@ -411,6 +411,8 @@ export class ScorePlaybackEngine {
           return;
         }
         if (this.audioContext.currentTime >= resolveAt) resolve();
+        // Scales stops in a hidden tab, where nobody can practise; its count-in waits for the player too.
+        // eslint-disable-next-line labs-effects/no-frame-in-promise -- ends the count-in only on screen
         else requestAnimationFrame(wait);
       };
       wait();
