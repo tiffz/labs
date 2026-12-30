@@ -38,7 +38,7 @@ const quiet = () => {};
 /** `App` without the picture. */
 function useGame() {
   const world = useWorld();
-  const { gameState: game, ...manager } = useGameStateManager({ initialState: useMemo(newGame, []) });
+  const { gameState: game, ...manager } = useGameStateManager({ initialState: useMemo(() => newGame(), []) });
   const notice = useStory(game, manager.updateState);
   const { trackSpecialAction } = useAchievementSystem(game, manager.updateState, quiet);
   const { isSleeping, isDrowsy } = useSleep(useMouseTracking({ enableSmoothTracking: false }));

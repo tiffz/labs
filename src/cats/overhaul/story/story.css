@@ -436,6 +436,13 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* At the top of every job, there is no goal about work. */
+.goals:not(:has(.story-action:nth-of-type(3))):has(
+    .story-action:nth-of-type(2)
+  ) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* The last box on the form, so it keeps the form's look. */
 .goals p {
   grid-column: 1 / -1;
