@@ -252,6 +252,27 @@ describe('ScorePlaybackEngine subdivision metronome', () => {
     engine.stop();
   });
 
+  it('calls off the clicks still queued when stopped', async () => {
+    const context = hoisted.fakeAudioContext;
+    const sources: { at: number; stop: ReturnType<typeof vi.fn> }[] = [];
+    hoisted.playClickSampleAt.mockImplementation((_ctx, _sample, at: number) => {
+      const source = { context, at, stop: vi.fn() };
+      sources.push(source);
+      return source;
+    });
+    const engine = new ScorePlaybackEngine();
+    engine.setTempo(60);
+    engine.setMetronome(true);
+    await engine.start(pentascaleScore, 'piano', () => {});
+    context.currentTime = 1.5;
+    engine.stop();
+    hoisted.playClickSampleAt.mockReset();
+
+    const calledOff = sources.filter((s) => s.stop.mock.calls.length > 0);
+    expect(calledOff.length).toBeGreaterThan(3);
+    expect(calledOff).toEqual(sources.filter((s) => s.at > 1.5));
+  });
+
   it('aborts an in-flight count-in when stop() is called', async () => {
     const engine = new ScorePlaybackEngine();
     engine.setMetronomeClickMode('subdivision');

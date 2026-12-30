@@ -85,6 +85,8 @@ export type UsePlatformMediaMetronomeOptions = {
   getPlaybackRate?: () => number;
   /** True while the player loads and holds its clock still. Omitted means never. */
   isMediaLoading?: () => boolean;
+  /** True while a media element seeks: its clock reads the target, and nothing plays yet. */
+  isMediaSeeking?: () => boolean;
   /**
    * The loop playback is in, or null when it does not loop. A click at or past its end would sound beside the next pass's beat 1. Omitted means no loop.
    */
@@ -133,6 +135,7 @@ export function usePlatformMediaMetronome(
     getMediaTime,
     getPlaybackRate,
     isMediaLoading,
+    isMediaSeeking,
     getLoopEnd,
     isPlaying,
     audioEnabled,
@@ -200,12 +203,19 @@ export function usePlatformMediaMetronome(
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
 
+  // Not the anchor itself: the scheduler moves its queue to a new grid, and a reset would forget
+  // which clicks have sounded, so dragging Beat 1 repeated them.
+  const hasGrid =
+    bpm !== undefined &&
+    bpm > 0 &&
+    anchorMediaTime !== undefined &&
+    Number.isFinite(anchorMediaTime);
   useEffect(() => {
     // The cue already queued this playback's first clicks: a reset would call them off.
     if (cuedRef.current) return;
     clockRef.current?.resyncBeatTracking();
     schedulerRef.current.reset();
-  }, [enabled, isPlaying, anchorMediaTime, muted]);
+  }, [enabled, isPlaying, hasGrid, muted]);
 
   /*
    * Load the click before playback starts, as the drum layer does. Loading it in the first poll
@@ -244,16 +254,19 @@ export function usePlatformMediaMetronome(
   }, [enabled, preload, audioEnabled, muted, loadSamples]);
 
   /** The running poll loop, or null when none runs. */
-  const pollingRef = useRef<{ stop: () => void; pollNow: () => void } | null>(
-    null
-  );
+  const pollingRef = useRef<{
+    stop: () => void;
+    pollNow: () => void;
+    pollIfHidden: () => void;
+  } | null>(null);
   const stopPolling = useCallback(() => {
     pollingRef.current?.stop();
     pollingRef.current = null;
   }, []);
 
   const startPolling = useCallback(() => {
-    if (pollingRef.current) return;
+    // A frame will come, but not in a hidden tab.
+    if (pollingRef.current) return pollingRef.current.pollIfHidden();
     let raf = 0;
     // `poll()` really awaits (context resume polls for up to 400ms; first-use sample fetches). If
     // cleanup runs while it is suspended, the `finally` below would schedule a frame into a dead
@@ -292,6 +305,7 @@ export function usePlatformMediaMetronome(
           trustFrozen: hidden,
           starting: cuedRef.current,
           loading: isMediaLoading?.(),
+          landed: isMediaSeeking?.(),
         }
       );
     };
@@ -313,21 +327,32 @@ export function usePlatformMediaMetronome(
     // rAF pauses entirely in a hidden tab while the media element keeps playing, so without this
     // the click drops out the moment you switch tabs and the drum layer and metronome come back
     // out of step. Guarded to hidden so it never double-drives the foreground rAF loop.
-    const backgroundTimer = window.setInterval(() => {
+    // It runs as the tab hides too: the timer can be a second away, and only half a second is queued.
+    const pollIfHidden = () => {
       if (typeof document === 'undefined' || !document.hidden) return;
       void labsPlaybackSafeCallAsync('metronome background tick', poll);
-    }, 500);
+    };
+    const backgroundTimer = window.setInterval(pollIfHidden, 500);
+    document.addEventListener('visibilitychange', pollIfHidden);
 
     pollingRef.current = {
       stop: () => {
         disposed = true;
         window.cancelAnimationFrame(raf);
         window.clearInterval(backgroundTimer);
+        document.removeEventListener('visibilitychange', pollIfHidden);
       },
       pollNow: () =>
         void labsPlaybackSafeCallAsync('metronome player tick', poll),
+      pollIfHidden,
     };
-  }, [audioEnabled, isMediaLoading, getMediaTime, getPlaybackRate]);
+  }, [
+    audioEnabled,
+    isMediaLoading,
+    isMediaSeeking,
+    getMediaTime,
+    getPlaybackRate,
+  ]);
 
   const uncue = useCallback(() => {
     if (!cuedRef.current) return;

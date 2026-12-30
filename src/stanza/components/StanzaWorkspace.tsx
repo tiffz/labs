@@ -2133,6 +2133,8 @@ export default function StanzaWorkspace() {
     [selectedId, isReplayingRef, pushUndo]
   );
 
+  /** `tickAccompaniment`, which needs the transport first. */
+  const onLocalSeekRef = useRef<() => void>(() => undefined);
   const {
     syncTransposeMirrorFromMain,
     applyPlaybackRate,
@@ -2181,6 +2183,7 @@ export default function StanzaWorkspace() {
     transposeStemBusPlaybackActive,
     primaryMixKey,
     stemMixKey,
+    onLocalSeekRef,
   });
 
   /*
@@ -2366,6 +2369,10 @@ export default function StanzaWorkspace() {
     () =>
       usesYoutubeTransport && (ytControllerRef.current?.isLoading() ?? false),
     [usesYoutubeTransport]
+  );
+  const isMediaSeeking = useCallback(
+    () => !usesYoutubeTransport && (getLocalMainMedia()?.seeking ?? false),
+    [getLocalMainMedia, usesYoutubeTransport]
   );
 
   const transportLoopRefsRef = useRef<UseStanzaTransportLoopRefs>(null!);
@@ -3110,6 +3117,7 @@ export default function StanzaWorkspace() {
     getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
     isMediaLoading,
+    isMediaSeeking,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: playback.isPlaying,
     audioEnabled: true,
@@ -3208,6 +3216,7 @@ export default function StanzaWorkspace() {
     getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
     isMediaLoading,
+    isMediaSeeking,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: drumsActuallyPlaying,
   });
@@ -3216,6 +3225,7 @@ export default function StanzaWorkspace() {
   drumSchedulerOptsRef.current.getMediaTime = readLiveTransportTime;
   drumSchedulerOptsRef.current.getPlaybackRate = readLivePlaybackRate;
   drumSchedulerOptsRef.current.isMediaLoading = isMediaLoading;
+  drumSchedulerOptsRef.current.isMediaSeeking = isMediaSeeking;
   drumSchedulerOptsRef.current.isPlaying = drumsActuallyPlaying;
 
   const stanzaDrumScheduler = useMemo(
@@ -3274,6 +3284,7 @@ export default function StanzaWorkspace() {
     stanzaMetronomeReadiness.tickNow();
     stanzaDrumScheduler.tickNow();
   }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
+  onLocalSeekRef.current = tickAccompaniment;
 
   /**
    * Play once the click and drum samples are decoded, waiting at most

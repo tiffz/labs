@@ -793,7 +793,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
+    "description": "What the player says about its clock; see `MediaClockObserveOptions`.",
     "tags": [
       "audio",
       "api"
@@ -1991,22 +1991,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-index-ts-media-clock-landing-reach-sec",
-    "name": "MEDIA_CLOCK_LANDING_REACH_SEC",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-index-ts-media-slaved-look-ahead-sec",
     "name": "MEDIA_SLAVED_LOOK_AHEAD_SEC",
     "path": "src/shared/audio/platform/clocks/index.ts",
@@ -2017,21 +2001,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio",
       "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-index-ts-mediaclocklandinglatebudgetsec",
-    "name": "mediaClockLandingLateBudgetSec",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
     ],
     "appsUsing": [],
     "exportType": "named",
@@ -2083,6 +2052,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-mediahitqueue",
+    "name": "MediaHitQueue",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -2379,6 +2364,86 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "playback-core",
     "description": "Where a loop wraps (`end`) and the media time it seeks to (`start`).",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-media-hit-late-sec",
+    "name": "MEDIA_HIT_LATE_SEC",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How far behind the playhead a hit may still be queued, in seconds of audio clock. Playback often starts on a beat, and the media clock is already past it by the first look: measured in Stanza, `currentTime` reads 23-31 ms one millisecond after the `playing` event. A window starting exactly at the playhead skipped beat 1 every time. At most one hit per sound plays late, so it cannot become the backlog burst `lateNoteGate.ts` exists to prevent.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-mediabeatgrid",
+    "name": "MediaBeatGrid",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Where the beats are, in seconds of song.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-mediahitqueue",
+    "name": "MediaHitQueue",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "What a layer that plays along with a media element queues next. The drums and the click each keep one, fed the same readings, so they sound the same beats at the same times. Hits are queued ahead and timed from one reference reading (`MediaClockTiming`). When the clock leaves it, or the grid moves, the queued hits are `stale` and the window starts again from what has already sounded, so no beat sounds twice and none is lost.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-mediahitqueuestep",
+    "name": "MediaHitQueueStep",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How far behind the playhead a hit may still be queued, in seconds of audio clock. Playback often starts on a beat, and the media clock is already past it by the first look: measured in Stanza, `currentTime` reads 23-31 ms one millisecond after the `playing` event. A window starting exactly at the playhead skipped beat 1 every time. At most one hit per sound plays late, so it cannot become the backlog burst `lateNoteGate.ts` exists to prevent.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-mediahitwindow",
+    "name": "MediaHitWindow",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Song seconds, `to` not included.",
     "tags": [
       "audio",
       "api"
@@ -4837,6 +4902,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "playback-core",
     "description": "PreciseScheduler — shared utility for robust Web Audio scheduling. Provides the common infrastructure that any rAF + AudioContext look-ahead engine needs: loop management, async race protection, source/timeout tracking, and clean gain ramp-down on stop. This is a composition utility — engines hold an instance and delegate lifecycle calls rather than extending a base class.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-queuedsounds-ts-queuedsounds",
+    "name": "QueuedSounds",
+    "path": "src/shared/audio/queuedSounds.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Sounds started ahead of time on an audio clock, so the ones still waiting can be called off. A source that nobody keeps hold of sounds however long ago playback stopped.",
     "tags": [
       "audio",
       "api"

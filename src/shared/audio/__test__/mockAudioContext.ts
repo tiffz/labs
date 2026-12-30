@@ -72,7 +72,7 @@ export function createMockAudioContext(): MockAudioContext {
       return g;
     }),
     createBufferSource: vi.fn(() => {
-      const s = createMockSourceNode();
+      const s = Object.assign(createMockSourceNode(), { context: ctx as unknown as BaseAudioContext });
       sources.push(s);
       return s;
     }),
