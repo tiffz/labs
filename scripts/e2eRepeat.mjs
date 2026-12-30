@@ -40,9 +40,15 @@ export function changedSpecs(baseRef) {
 /** Playwright reads a file argument as a regular expression, so `a[b].spec.ts` would match nothing and pass. */
 export const fileFilter = (file) => file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The e2e legs CI starts. `repeat` costs a runner, so it starts only when it has a spec to run. */
-export function e2eLegs(specsToRepeat) {
-  return ['smoke-1', 'smoke-2', 'visual', ...(specsToRepeat.length > 0 ? ['repeat'] : [])];
+/**
+ * The e2e legs CI starts. Idle legs still boot a runner and install Playwright, so skip mode keeps
+ * one no-op leg (for the non-empty matrix), scoped mode drops `smoke-2`, and `repeat` starts only
+ * when there is a changed spec to repeat.
+ */
+export function e2eLegs(specsToRepeat, mode = 'full') {
+  if (mode === 'skip') return ['smoke-1'];
+  const base = mode === 'scoped' ? ['smoke-1', 'visual'] : ['smoke-1', 'smoke-2', 'visual'];
+  return [...base, ...(specsToRepeat.length > 0 ? ['repeat'] : [])];
 }
 
 /** How often to run each of `testCount` tests, or 0 when there are too many to repeat usefully. */

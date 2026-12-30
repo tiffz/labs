@@ -39,6 +39,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read  # ciTestedTree.mjs looks up the pull request's run
     env:
       # NODE_ENV is pinned on the build step only, as in `build`: `npm ci` skips devDependencies
       # when it is `production`.
@@ -55,24 +56,70 @@ jobs:
       id: watch
       run: node scripts/ciUnattendedRun.mjs
 
-    # Fast-pass pull requests that cannot affect the production browser bundle (docs, agent
-    # guidance, hooks, Vitest unit tests) so branch protection gets a green check in ~10s without
-    # spending 10 runner minutes. Pushes to main always run in full.
+    - name: Did a pull request already pass prod-build e2e on this exact code
+      id: tested
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: node scripts/ciTestedTree.mjs --workflow .github/workflows/e2e-prod-build.yml --prefix tested-prod-tree-
+
+    # Uploaded before the tests finish. The lookup on main also requires this run to end green.
+    - name: Record which code this pull request tests
+      if: github.event_name == 'pull_request'
+      run: git rev-parse 'HEAD^{tree}' > tested-prod-tree.txt
+
+    - name: Upload the tested-code record
+      if: github.event_name == 'pull_request'
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.tested.outputs.artifact }}
+        path: tested-prod-tree.txt
+        overwrite: true
+        retention-days: 14
+
+    # Fast-pass pull requests that cannot affect the production browser bundle (docs, CI failure
+    # records, agent guidance, hooks, Vitest unit tests), scope <=3-app PRs to changed apps, and
+    # skip pushes to main whose exact tree already passed this workflow on a PR.
     - name: Check whether prod build e2e is needed
       id: scope
       run: |
         if [ "${{ github.event_name }}" != "pull_request" ]; then
-          echo "run=true" >> "$GITHUB_OUTPUT"
-          echo "Push to main — running full prod-build e2e"
+          if [ "${{ steps.tested.outputs.tested }}" = "true" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+            echo "Push to main — exact tree already passed prod-build e2e on a PR"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "Push to main — running full prod-build e2e"
+          fi
           exit 0
         fi
         CHANGED="$(git diff --name-only "origin/${{ github.base_ref }}" HEAD 2>/dev/null || true)"
-        if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '(\.md$|^(\.agents|\.claude|\.cursor|\.husky)/|^src/.*\.test\.tsx?$)'; then
+        RUNTIME_CHANGED="$(echo "$CHANGED" | grep -vE '(\.md$|^(\.agents|\.claude|\.cursor|\.husky)/|^docs/ci-failures/|^src/.*\.test\.tsx?$)' || true)"
+        if [ -n "$CHANGED" ] && [ -z "$RUNTIME_CHANGED" ]; then
           echo "run=false" >> "$GITHUB_OUTPUT"
-          echo "Docs, agent guidance, hooks, or unit tests only — skipping prod-build e2e"
-        else
+          echo "mode=skip" >> "$GITHUB_OUTPUT"
+          echo "Docs, CI failure records, agent guidance, hooks, or unit tests only — skipping prod-build e2e"
+        elif echo "$RUNTIME_CHANGED" | grep -qE '^(src/shared/|src/types/|e2e/|vite\.config|playwright\.config|package|\.github/workflows/)'; then
           echo "run=true" >> "$GITHUB_OUTPUT"
-          echo "Runtime, config, data, or e2e changes — running prod-build e2e"
+          echo "mode=full" >> "$GITHUB_OUTPUT"
+          echo "Cross-cutting changes — running full prod-build e2e"
+        elif [ -z "$CHANGED" ]; then
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "mode=full" >> "$GITHUB_OUTPUT"
+          echo "No diff — running full prod-build e2e"
+        else
+          NON_APP="$(echo "$RUNTIME_CHANGED" | grep -vE '^src/[^/]+/' || true)"
+          APP_COUNT="$(echo "$RUNTIME_CHANGED" | grep -E '^src/[^/]+/' | cut -d/ -f2 | sort -u | wc -l | tr -d ' ')"
+          if [ -z "$NON_APP" ] && [ "$APP_COUNT" -le 3 ] && [ "$APP_COUNT" -gt 0 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "mode=scoped" >> "$GITHUB_OUTPUT"
+            echo "Narrow app diff — running scoped prod-build e2e"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "Multi-app or non-app diff — running full prod-build e2e"
+          fi
         fi
 
     - name: Setup project (Node + cached deps)
@@ -111,12 +158,19 @@ jobs:
       if: steps.scope.outputs.run == 'true'
       run: node scripts/check-prod-build-mode.mjs --expect-e2e-hooks
 
-    - name: Run e2e smokes against vite preview
+    - name: Run e2e smokes against vite preview (full)
       id: smoke
-      if: steps.scope.outputs.run == 'true'
+      if: steps.scope.outputs.mode == 'full'
       env:
         LABS_E2E_PREVIEW: '1'
       run: npm run test:e2e:smoke
+
+    - name: Run e2e smokes against vite preview (scoped)
+      id: smoke-scoped
+      if: steps.scope.outputs.mode == 'scoped'
+      env:
+        LABS_E2E_PREVIEW: '1'
+      run: node scripts/run-scoped-e2e.mjs "origin/${{ github.base_ref }}"
 
     # Any red step counts, not only the smoke: a failed hook check skips the smoke, and a lane that
     # stops early must still say so.
@@ -149,6 +203,10 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         WHERE: ${{ steps.watch.outputs.where }}
       run: |
+        if [ "${{ steps.scope.outputs.mode }}" != "full" ]; then
+          echo "Skipped main run — leaving open e2e-prod-build issue for a full main run"
+          exit 0
+        fi
         for n in $(gh issue list --label e2e-prod-build --state open --json number --jq '.[].number'); do
           gh issue close "$n" --comment "Green again on $WHERE."
         done

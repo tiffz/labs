@@ -150,14 +150,18 @@ The budget exists to notice waste, not to save money. Budget: **3,500 runner min
 Over the 30 days to 2026-12-18 CI used 5,583 minutes. Two thirds was pull request and nightly work
 that found things. The rest repeated work already done:
 
-| Waste                                                       | Minutes | What stops it now                                                          |
-| ----------------------------------------------------------- | ------- | -------------------------------------------------------------------------- |
-| 29 of 36 `main` runs tested code their PR had just passed   | 903     | [`ciTestedTree.mjs`](../scripts/ciTestedTree.mjs): skips Vitest and e2e    |
-| 17 of 30 nightlies audited a commit that had already passed | 718     | [`nightlyNeeded.mjs`](../scripts/nightlyNeeded.mjs): skips, weekly minimum |
-| Markdown-only changes ran every browser test                | ~120    | `scope` sets `e2e_mode=skip`                                               |
-| 9 GB of artifacts kept for the default 90 days              | none    | `retention-days`, at most 14                                               |
+| Waste                                                                | Minutes     | What stops it now                                                                         |
+| -------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| 29 of 36 `main` runs tested code their PR had just passed            | 903 / 30d   | [`ciTestedTree.mjs`](../scripts/ciTestedTree.mjs): skips Vitest, e2e, and hooks ratchet   |
+| 17 of 30 nightlies audited a commit that had already passed          | 718 / 30d   | [`nightlyNeeded.mjs`](../scripts/nightlyNeeded.mjs): skips, weekly minimum                |
+| Markdown, unit tests, and `docs/ci-failures/` ran browser e2e        | ~120+ / 30d | `scope` strips non-browser files before setting `e2e_mode`                                |
+| `e2e-prod-build` ran full smoke on every 1-app PR and every `main`   | ~1,700 / 7d | [`ciTestedTree.mjs`](../scripts/ciTestedTree.mjs) (`--prefix tested-prod-tree-`) + scope  |
+| Idle `smoke-2` (scoped) and 2 extra legs (skip) booted empty runners | ~350 / 7d   | [`ciE2eLegs.mjs`](../scripts/ciE2eLegs.mjs) omits legs with no work for `e2e_mode`        |
+| CodeQL re-scanned every `push: main` after scanning every PR         | ~250 / 7d   | `codeql.yml` runs on PRs + weekly `main` schedule                                         |
+| `live-site` ran after failed `CI/CD` pushes that skipped deploy      | ~40 / 7d    | `live-site.yml` requires `workflow_run.conclusion == 'success'` and checks out `head_sha` |
+| 9 GB of artifacts kept for the default 90 days                       | none        | `retention-days`, at most 14                                                              |
 
-Replaying the same 30 days under the first two rules gives 4,360 minutes, 22% less.
+Replaying the initial 30-day sample under the first two rules gives 4,360 minutes, 22% less; the 2026-12-30 cuts remove another ~2,400+ minutes/week of duplicate/idle runs during high-velocity weeks.
 
 **Same code on `main`.** The `scope` job uploads an artifact named after the git tree hash, which
 identifies the exact contents of every file. A push to `main` looks for a green pull request run with

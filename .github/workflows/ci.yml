@@ -142,10 +142,6 @@ jobs:
           echo "No shared tempo analysis file changes - will skip benchmarks"
         fi
 
-    - name: Pick the e2e legs
-      id: e2e-legs
-      run: node scripts/ciE2eLegs.mjs "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
-
     - name: Detect e2e smoke scope
       id: e2e-scope
       run: |
@@ -155,21 +151,24 @@ jobs:
           BASE_REF="${{ github.event.before }}"
         fi
         CHANGED="$(git diff --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
-        # No page loads docs, agent guidance, git hooks, or Vitest unit tests, so browser e2e cannot tell.
-        # Vitest and static checks still run (and non-markdown data files like docs/*.json still run e2e).
-        if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '(\.md$|^(\.agents|\.claude|\.cursor|\.husky)/|^src/.*\.test\.tsx?$)'; then
+        # No page loads docs, CI failure records, agent guidance, git hooks, or Vitest unit tests,
+        # so browser e2e cannot tell. Strip them before checking cross-cutting/app scope (while
+        # keeping non-markdown data files like docs/*.json in full mode).
+        RUNTIME_CHANGED="$(echo "$CHANGED" | grep -vE '(\.md$|^(\.agents|\.claude|\.cursor|\.husky)/|^docs/ci-failures/|^src/.*\.test\.tsx?$)' || true)"
+        if [ -n "$CHANGED" ] && [ -z "$RUNTIME_CHANGED" ]; then
           echo "mode=skip" >> $GITHUB_OUTPUT
-          echo "Docs, agent guidance, hooks, or unit tests only — no e2e"
+          echo "Docs, CI failure records, agent guidance, hooks, or unit tests only — no e2e"
         # src/types/ holds shared type defs — treat as cross-cutting, not an app.
-        elif echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|e2e/|vite\.config|playwright\.config|package|\.github/workflows/)'; then
+        elif echo "$RUNTIME_CHANGED" | grep -qE '^(src/shared/|src/types/|e2e/|vite\.config|playwright\.config|package|\.github/workflows/)'; then
           echo "mode=full" >> $GITHUB_OUTPUT
           echo "Cross-cutting changes — full e2e smoke"
         elif [ -z "$CHANGED" ]; then
           echo "mode=full" >> $GITHUB_OUTPUT
           echo "No diff — full e2e smoke"
         else
-          APP_COUNT="$(echo "$CHANGED" | grep -E '^src/[^/]+/' | cut -d/ -f2 | sort -u | wc -l | tr -d ' ')"
-          if [ "$APP_COUNT" -le 3 ] && [ "$APP_COUNT" -gt 0 ]; then
+          NON_APP="$(echo "$RUNTIME_CHANGED" | grep -vE '^src/[^/]+/' || true)"
+          APP_COUNT="$(echo "$RUNTIME_CHANGED" | grep -E '^src/[^/]+/' | cut -d/ -f2 | sort -u | wc -l | tr -d ' ')"
+          if [ -z "$NON_APP" ] && [ "$APP_COUNT" -le 3 ] && [ "$APP_COUNT" -gt 0 ]; then
             echo "mode=scoped" >> $GITHUB_OUTPUT
             echo "Single-app diff — scoped e2e via run-scoped-e2e.mjs"
           else
@@ -177,6 +176,10 @@ jobs:
             echo "Multi-app or non-app diff — full e2e smoke"
           fi
         fi
+
+    - name: Pick the e2e legs
+      id: e2e-legs
+      run: node scripts/ciE2eLegs.mjs "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}" "${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.e2e-scope.outputs.mode }}"
 
     - name: Detect vitest scope
       id: vitest-scope
@@ -334,8 +337,11 @@ jobs:
 
   # CI-only: the 14 React Compiler react-hooks rules take >3 min across `src`,
   # too slow for presubmit. Its own job keeps `checks` fast and parallel.
-  # docs/TECH_DEBT_ROADMAP.md § 2026-07 Wave 1.
+  # Advisory (not in deploy.needs), so skipping on main when the exact tree already passed PR CI
+  # saves a runner without affecting deploy. docs/TECH_DEBT_ROADMAP.md § 2026-07 Wave 1.
   react-hooks-ratchet:
+    needs: scope
+    if: github.event_name != 'push' || needs.scope.outputs.vitest_mode != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
