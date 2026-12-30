@@ -8,8 +8,9 @@ import { FEMALE_FIRST_NAMES, LAST_NAMES, MALE_FIRST_NAMES } from './common-names
 type NameGender = 'male' | 'female' | 'any';
 
 function firstName(gender: NameGender): string {
-  if (gender === 'any') return firstName(pick(['female', 'male']));
-  return pick(gender === 'female' ? FEMALE_FIRST_NAMES : MALE_FIRST_NAMES);
+  if (gender === 'female') return pick(FEMALE_FIRST_NAMES);
+  if (gender === 'male') return pick(MALE_FIRST_NAMES);
+  return pick(pick([FEMALE_FIRST_NAMES, MALE_FIRST_NAMES]));
 }
 
 const lastName = (): string => pick(LAST_NAMES);
