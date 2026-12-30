@@ -1,6 +1,6 @@
 ---
 name: labs-mobile-ux
-description: Find and fix what looks wrong on phones and tablets in a Labs app — screenshot it at seven widths, read the contact sheets, check each against a named smell list, fix, re-shoot. Use when a user says an app "looks weird on mobile", "jumbled", "cramped", has "weird margins on phone", or asks to make an app responsive or check it on a narrow screen.
+description: Find and fix what looks wrong on phones and tablets. Use when an app looks weird, jumbled or cramped on mobile, has odd margins, or must be made responsive or checked on a narrow screen.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-mobile-ux/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->

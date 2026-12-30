@@ -1,6 +1,6 @@
 ---
 name: labs-performance
-description: Profiles and fixes Labs interaction and sustained performance using CUJ budgets, Playwright interaction smokes, React render isolation, and Chrome trace when needed. Use when users report laggy UI, radio/checkbox delay, grid jank, or when adding performance benchmarks for critical user journeys.
+description: Profile and fix slow or janky UI against journey budgets. Use for laggy controls, slow grids, stutter, or when adding performance benchmarks for a critical user journey.
 ---
 
 # Labs performance

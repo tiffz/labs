@@ -1,6 +1,6 @@
 ---
 name: labs-ux-review
-description: Senior-UX-designer review gate for major UX changes — spawn the read-only labs-review-ux-design subagent against the rendered UI, verify its findings, apply the gate, and codify recurring design misses into a lint rule or guardrail. Use before merging a major UX change (new screen, redesign, new flow, shared-UI or theming change), or on demand for a deep design second opinion. Complements the per-PR labs-review-product lens with a deeper, rendered-UI audit.
+description: Senior design review of the rendered UI. Use before merging a major UX change (new screen, redesign, new flow, shared UI or theming), or when asked for a deep design opinion.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-ux-review/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->

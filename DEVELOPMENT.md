@@ -149,7 +149,7 @@ All music apps must ship mobile-first layouts and shared controls that remain us
 
 ### Pre-commit Checks
 
-Canonical agent/human gate: [`.cursor/rules/pre-commit-checks.mdc`](.cursor/rules/pre-commit-checks.mdc) (`npm run presubmit`). Husky runs the same steps on commit.
+Canonical agent/human gate: [`.agents/rules/shipping.md`](.agents/rules/shipping.md) (`npm run presubmit`). Husky runs the same steps on commit.
 
 Import boundaries are always validated via `npm run check:import-boundaries` so presubmit and CI enforce the same boundary guard.
 
@@ -222,9 +222,9 @@ npm run test:story:audit     # story generation + placeholder leak audits
 
 ### Pre-commit Hook Behavior
 
-See [`.cursor/rules/pre-commit-checks.mdc`](.cursor/rules/pre-commit-checks.mdc) for the full presubmit sequence. Husky may select fast vs full Vitest based on staged paths (beat benchmarks, cat regression).
+See [`.agents/rules/shipping.md`](.agents/rules/shipping.md) for the full presubmit sequence. Husky may select fast vs full Vitest based on staged paths (beat benchmarks, cat regression).
 
-For canonical docs precedence when guidance conflicts, see `docs/SOURCE_OF_TRUTH.md`.
+When guidance conflicts, see [`AGENTS.md`](AGENTS.md) § Precedence.
 For rollback procedures, see `docs/ROLLBACK.md`.
 
 ### Pre-push Guardrail
@@ -441,6 +441,6 @@ Cross-app playback hooks, notation render order, portaled picker skins, and load
 
 ## Continuous process improvement
 
-After meaningful work, review the session for durable process fixes—not only product fixes. Agents must **deliver** the retrospective block for substantial sessions (rule `session-retrospective-mandatory.mdc`); humans should do the same when closing a branch or PR.
+After meaningful work, review the session for durable process fixes—not only product fixes. Agents must **deliver** the retrospective block for substantial sessions (rule `shipping.md`); humans should do the same when closing a branch or PR.
 
 Full workflow: [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md). Agent skill: **`labs-session-retrospective`**. Index: [`docs/DEVELOPMENT_AGENT_INDEX.md`](docs/DEVELOPMENT_AGENT_INDEX.md).

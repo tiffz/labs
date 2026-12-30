@@ -1,6 +1,6 @@
 ---
 name: labs-architecture-audit
-description: Proactively find the most critical latent architecture bugs — the fragile subsystems that breed bug clusters — rather than waiting for a static pattern scan to miss them. Prioritizes subsystems by blast-radius × usage, applies a fragility lens (multiple sources of truth, manual sync invariants, duplicated parallel-path logic, god-files), spawns labs-review-architecture on the worst, and escalates on bug clustering. Use periodically, or the moment a subsystem accumulates a cluster of bugs.
+description: Hunt for the fragile subsystems that breed bugs and rank them by blast radius. Use periodically, or as soon as one subsystem collects a cluster of bugs.
 ---
 
 # Labs architecture audit

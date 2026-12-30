@@ -1,6 +1,6 @@
 ---
 name: labs-session-retrospective
-description: Runs a mandatory end-of-session retrospective and proposes durable process improvements. Use when a substantial session completes, the user asks for process feedback, or when codifying learnings into rules, tests, or docs.
+description: End-of-session retrospective with durable fixes. Use when a substantial session ends, the user asks for process feedback, or you turn a lesson into a rule, test or doc.
 ---
 
 # Labs session retrospective
@@ -10,6 +10,7 @@ description: Runs a mandatory end-of-session retrospective and proposes durable 
 Run and **deliver** (not merely offer) when **any** apply:
 
 - Fixed **two or more** bugs or touched **multiple** subsystems
+- More than 30 minutes went on friction
 - Same **root cause class** appeared more than once
 - Investigation slowed because **docs, tests, or rules were missing**
 - User asks for process / UX feedback — or session ends after substantial work
@@ -17,7 +18,7 @@ Run and **deliver** (not merely offer) when **any** apply:
 
 Skip only for a **single obvious fix** with no friction (one sentence: "No retrospective — single-file fix.")
 
-Always-on reminder: [`.agents/rules/session-retrospective-mandatory.md`](../../rules/session-retrospective-mandatory.md).
+At most about 12 bullets in all. Always-on reminder: [`.agents/rules/shipping.md`](../../rules/shipping.md) § Close out.
 
 ## Workflow
 

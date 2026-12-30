@@ -1,6 +1,6 @@
 ---
 name: labs-agentic-review
-description: Agentic best-practices gate for the repo's own agent guidance — spawn the read-only labs-review-agentic subagent to audit new or changed subagent definitions, skills, and rules for single responsibility, trigger precision, output contract, read-only enforcement, tool minimalism, no conflicts, sourced-not-duplicated, right altitude, anti-fabrication, and generated-file sync. Use when adding or editing anything under .agents/ or .claude/agents/, or to audit the whole agent-guidance surface.
+description: Audit the repo's agent guidance with a read-only reviewer. Use when adding or editing subagents, skills or rules in .agents/ or .claude/agents/, or to audit all of it.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-agentic-review/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->

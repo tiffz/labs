@@ -2,7 +2,7 @@
 
 Non-negotiable rules agents must not violate. **Enforcement** links are authoritative; this file is the index.
 
-Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas live in app `AGENTS.md` / `DESIGN.md`.
+Precedence: [`AGENTS.md`](../AGENTS.md) § Precedence. App-specific deltas live in app `AGENTS.md` / `DESIGN.md`.
 
 ## Architecture & boundaries
 
@@ -35,10 +35,10 @@ Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Shared UI before app-local copies                                             | `shared-ui-first.mdc`, `/ui/` catalog                                                                   |
 | Parallel concepts → parallel components                                       | [`STYLE_GUIDE.md`](../STYLE_GUIDE.md) § Parallel surfaces                                               |
-| One primary action per viewport; aggregate background status                  | [`docs/UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md), `ux-journey-mandatory.mdc`                               |
+| One primary action per viewport; aggregate background status                  | [`docs/UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md), skill `labs-ux-journey`                                  |
 | Popover/settings selection uses secondary tier (not solid primary fill)       | [`docs/SELECTION_VISUAL_HIERARCHY.md`](SELECTION_VISUAL_HIERARCHY.md), `selection-visual-hierarchy.mdc` |
 | Focus rings use theme tokens; sticky bars do not clip keyboard rings          | [`docs/FOCUS_THEMING.md`](FOCUS_THEMING.md), `focus-theming.mdc`, `check:menu-a11y`                     |
-| Journey sketch in chat before non-trivial UI code                             | `labs-ux-journey`, `ux-journey-mandatory.mdc`                                                           |
+| Journey sketch in chat before non-trivial UI code                             | `AGENTS.md` § Always, skill `labs-ux-journey`                                                           |
 | App theme via tokens (`--*-`, MUI theme), not ad-hoc hex                      | App `DESIGN.md`, `ux-agent-guide.mdc`                                                                   |
 | User copy voice                                                               | `docs/USER_COPY_STYLE.md`, `check:ui-copy`                                                              |
 | Product name for the timeline app is **Stanza** (never “Segno” in UI)         | `docs/USER_COPY_STYLE.md` § Cross-app product names; `EncoreMediaLinkRow` naming test                   |
@@ -53,7 +53,7 @@ Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas
 
 | Invariant                                                                                                  | Enforcement                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Zero ESLint **warnings** on touched files                                                                  | `pre-commit-checks.mdc`                                                                                               |
+| Zero ESLint **warnings** on touched files                                                                  | `shipping.md`                                                                                                         |
 | Presubmit before done (build + scoped e2e + scoped Vitest)                                                 | `npm run presubmit`, `scripts/presubmit.sh`                                                                           |
 | CI scoped e2e/Vitest use same merge base on push                                                           | `ciScopeGuardrails.test.ts`, `npm run check:workflows`                                                                |
 | Presubmit (scoped e2e) before **push**; full e2e in CI                                                     | `npm run presubmit`, `.husky/pre-push` (opt into full local e2e with `LABS_FULL_E2E_PUSH=1`; only the owner may skip) |
@@ -68,7 +68,7 @@ Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas
 | New user-visible route → smoke spec                                                                        | [`docs/E2E_SMOKE_CONVENTIONS.md`](E2E_SMOKE_CONVENTIONS.md)                                                           |
 | Layout padding/contrast on Encore/Gesture home surfaces                                                    | `layout-heuristics-*.spec.ts`                                                                                         |
 | No unintended horizontal scroll on primary surfaces                                                        | `horizontalScrollHeuristicCore.ts`, `layout-heuristics-*.spec.ts`, `.cursor/rules/layout-no-horizontal-scroll.mdc`    |
-| HMR is not proof — hard-refresh affected routes                                                            | `pre-commit-checks.mdc`                                                                                               |
+| HMR is not proof — hard-refresh affected routes                                                            | `shipping.md`                                                                                                         |
 | React context objects used across Provider + hook modules must stay HMR-stable (`globalThis` pin)          | `encoreSyncContextStore.ts` pattern; symptom: “outside Provider” while Provider is mounted after Fast Refresh         |
 | Drive resumable **chunk** PUTs use XHR, not `fetch` (browser `fetch` treats HTTP 308 as redirect)          | `driveResumableUpload.ts`, `driveResumableUpload.test.ts`                                                             |
 | Control + heavy grid → isolate interaction state                                                           | `react-interaction-perf.mdc`, `docs/PERFORMANCE.md`                                                                   |

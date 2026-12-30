@@ -27,6 +27,7 @@ export default [
       'vite.config.js',
       'postcss.config.js',
       'tailwind.config.cjs',
+      'evals/**/*.mjs',
       'scripts/**/*.mjs',
       'scripts/**/*.js',
     ],
@@ -170,6 +171,7 @@ export default [
     files: [
       'src/shared/beat/regression/**/*.{ts,tsx}',
       'src/shared/beat/bpmAccuracyTest.ts',
+      'evals/**/*.mjs',
       'scripts/**/*.{ts,mjs,js}',
     ],
     rules: {

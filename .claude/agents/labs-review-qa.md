@@ -35,9 +35,8 @@ Drive it, do not just read it:
 
 - `npm run dev` (port 5173; prefer `127.0.0.1`). Seed state with `?e2eSeed=1` and
   the app's `src/<app>/e2e/*Seed.ts`; `?debug` / `?dev` opens `LabsDebugDock`
-  (use its **Copy bundle** for evidence). Drive via Playwright or the
-  `claude-in-chrome` MCP tools (`navigate`, `computer`, `read_console_messages`,
-  `read_network_requests`), reading screenshots and the console/network as you go.
+  (use its **Copy bundle** for evidence). Drive via Playwright or
+  any browser tool you have, reading screenshots and the console/network as you go.
 - Test at **390×844** and desktop; touch and keyboard; light and dark.
 
 ## How to test — charters, tours, heuristics

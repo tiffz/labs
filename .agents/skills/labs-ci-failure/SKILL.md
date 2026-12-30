@@ -1,6 +1,6 @@
 ---
 name: labs-ci-failure
-description: Finds out why a CI run failed, down to what let it happen, and records the cause so the weekly report can tell whether the fix held. Use when `npm run report:ci-failure` says nobody has explained a failure, when a fixed failure came back, or when `npm run ci:causes` lists something to do.
+description: Find why a CI run failed and record the cause. Use when `npm run report:ci-failure` cannot explain a failure, a fixed one came back, or `npm run ci:causes` lists work.
 ---
 
 # Labs CI failure

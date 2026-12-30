@@ -37,7 +37,7 @@ For every touched app:
   `README.md` (its **Intentional diversions** section) and `COPY_STYLE.md`.
 - **Look at the rendered result.** If the orchestrator gave you screenshots, read
   them. Otherwise capture them: `npm run dev` (port 5173), then a Playwright
-  screenshot of each changed route at **390×844** and **1440×900**, and `Read`
+  screenshot of each changed route at **390×844** and **1440×900**, and open
   the PNG so you actually see it. Judge light and dark. Reading the CSS is not a
   substitute for seeing the layout.
 

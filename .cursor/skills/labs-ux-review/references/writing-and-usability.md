@@ -21,7 +21,7 @@ Adopted by the repo from Material Design's writing guidance.
 - **Errors** — say what happened and how to fix it, in plain words. Supportive, specific, no blame, no "Please", no stack-trace jargon.
 - **Global** — avoid directional words (left/right — RTL mirrors); gender-neutral "they".
 
-## Orwell's rules (all agent-authored prose, `writing-style.mdc`)
+## Orwell's rules (all agent-authored prose)
 
 1. Never use a metaphor/simile/figure of speech you are used to seeing in print.
 2. Never use a long word where a short one will do.

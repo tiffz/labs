@@ -98,5 +98,5 @@ exists"). A deferral with a trigger is durable; one without is just forgetting.
 
 - From idea to toy: [`labs-first-draft`](../.agents/skills/labs-first-draft/SKILL.md); design-time journey: [`labs-ux-journey`](../.agents/skills/labs-ux-journey/SKILL.md).
 - Journeys and scope encoding: [`CRITICAL_USER_JOURNEYS.md`](CRITICAL_USER_JOURNEYS.md) + `src/<app>/CUJs.md`.
-- Feasibility of a big ask (manual-labor yield): [`feasibility-first`](../.agents/rules/feasibility-first.md).
+- Feasibility of a big ask (manual-labor yield): [`AGENTS.md`](../AGENTS.md) § Always.
 - The quality loop the portfolio runs on: [`QUALITY_SYSTEM.md`](QUALITY_SYSTEM.md).

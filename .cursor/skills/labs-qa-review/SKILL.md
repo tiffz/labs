@@ -1,6 +1,6 @@
 ---
 name: labs-qa-review
-description: QA stress-test gate for major new features — spawn the read-only labs-review-qa subagent to drive the running app with exploratory tours and test heuristics, find bugs/usability/data-loss issues before merge, verify and gate them, and turn every confirmed bug into a permanent regression test. Use once a major feature is functionally complete and before the labs-local-review merge gate. Each escaped-bug class becomes a guardrail, so QA gets cheaper over time.
+description: Stress-test the running app for bugs and data loss; each confirmed bug becomes a test. Use when a major feature works and before it merges, or when a change spans two of sync, merge, delete, schema.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-qa-review/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
@@ -53,7 +53,7 @@ for the format and a starter set. Typical charters for a Labs feature:
 - **Usability / a11y** — Nielsen heuristics + keyboard-only + contrast + target size on each new surface.
 
 The tester drives the app (`npm run dev`, `?e2eSeed=1` fixtures, `?debug` +
-LabsDebugDock, Playwright or `claude-in-chrome` MCP) and applies the methodology in
+LabsDebugDock, Playwright or any browser tool you have) and applies the methodology in
 `references/qa-methodology.md` (SFDIPOT coverage, Whittaker tours, FEW HICCUPPS
 oracles, RCRCRC regression focus).
 

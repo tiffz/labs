@@ -8,7 +8,7 @@ How agents should design and implement UI so humans spend less time on gestalt, 
 **Performance:** [`docs/PERFORMANCE.md`](PERFORMANCE.md), skill [`labs-performance`](../.cursor/skills/labs-performance/SKILL.md).  
 **Scoped rule:** [`.cursor/rules/ux-agent-guide.mdc`](../.cursor/rules/ux-agent-guide.mdc).
 
-**Hard gate (always-on):** [`.cursor/rules/ux-journey-mandatory.mdc`](../.cursor/rules/ux-journey-mandatory.mdc) — post journey sketch in chat **before UI code**.
+**Hard gate:** [`AGENTS.md`](../AGENTS.md) § Always — post journey sketch in chat **before UI code**.
 
 ## The UX restraint rules (subtraction first)
 
@@ -112,7 +112,7 @@ Check before declaring UI done:
 - [ ] **Copy:** no repeated phrases on the same screen; follow USER_COPY_STYLE.
 - [ ] **Responsive:** ~390px and ~768px (or layout-heuristics mobile smoke) — no page horizontal scroll; stack toolbars; see [`RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md).
 
-**Then look at it,** as [`AGENTS.md`](../AGENTS.md) § Before declaring a task done says. Judge the picture against this checklist and the Tier 1 rows of [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md), and attach it in chat.
+**Then look at it,** as [`AGENTS.md`](../AGENTS.md) § Before you call it done says. Judge the picture against this checklist and the Tier 1 rows of [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md), and attach it in chat.
 
 ## Action hierarchy template
 

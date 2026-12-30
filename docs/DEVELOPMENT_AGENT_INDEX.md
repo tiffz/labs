@@ -28,4 +28,4 @@ Progressive disclosure for coding assistants. Read **only the section** that mat
 | E2e smoke fixtures and scoped map        | [`docs/E2E_SMOKE_CONVENTIONS.md`](E2E_SMOKE_CONVENTIONS.md); skill `labs-e2e-smoke`                                                                                                            |
 | CI path scoping (Vitest + e2e)           | [`docs/CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md); `scripts/run-changed-app-tests.mjs`, `scripts/run-scoped-e2e.mjs`                                                                             |
 
-Human precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). Agent workflow entry: [`AGENTS.md`](../AGENTS.md).
+Workflow and precedence: [`AGENTS.md`](../AGENTS.md).

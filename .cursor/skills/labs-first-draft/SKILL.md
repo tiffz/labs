@@ -30,7 +30,7 @@ Post it before any question, picture or code. Read [`docs/TASTE.md`](../../../do
 
 - A long spec is input, not a to-do list. Most of it goes under Later.
 - Ask only what would change the pictures and is not in the request, the repo or the taste page. At most three questions, in one message, with choices and your default marked. No answer? Go on with your defaults.
-- The card is the journey sketch that [`ux-journey-mandatory.mdc`](../../rules/ux-journey-mandatory.mdc) asks for.
+- The card is the journey sketch that [`AGENTS.md`](../../../AGENTS.md) § Always asks for.
 
 ## 2. Show three pictures
 

@@ -1,6 +1,6 @@
 ---
 name: labs-playback-bugfix
-description: Diagnoses and fixes Labs playback, notation, VexFlow, and portaled picker regressions using root cause classes and regression tests. Use when fixing drum highlights, stuck notes, VexFlow beams, async load empty states, stop during instrument load, portal menu styling, or playback-ui-regressions failures.
+description: Fix playback, notation and VexFlow bugs. Use for wrong drum highlights, stuck notes, beams, async load empty states, stop during instrument load, or portaled picker styling.
 ---
 
 # Labs playback bugfix

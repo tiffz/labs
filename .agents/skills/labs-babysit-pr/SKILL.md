@@ -1,6 +1,6 @@
 ---
 name: labs-babysit-pr
-description: Keeps a Labs pull request merge-ready by triaging review comments, resolving merge conflicts, and fixing CI in a loop. Use when babysitting a PR, addressing Bugbot/CodeRabbit, fixing merge-blocking CI, or when the user asks to get a PR ready to merge or merge it.
+description: 'Get a pull request merged: triage review comments, resolve conflicts, fix CI in a loop. Use when babysitting a PR, addressing bot comments, or asked to merge or make it merge-ready.'
 ---
 
 # Labs babysit PR

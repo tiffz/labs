@@ -6,8 +6,7 @@ entry criteria, and status. Update the status column when an item starts or land
 items here first, then link out.
 
 Review cadence: skim during each `labs-session-retrospective` when touching an affected
-subsystem; full re-prioritization quarterly with the [`GUIDANCE_EVALS.md`](GUIDANCE_EVALS.md) run,
-and via the standing **regression-pattern review + tech-debt tournament** (see
+subsystem; full re-prioritization quarterly, and via the standing **regression-pattern review + tech-debt tournament** (see
 [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md) § Standing regression-pattern review).
 
 ## 2026-07 tournament winners (waved plan)
@@ -56,5 +55,4 @@ Re-open only if the trigger occurs:
 - **Commit lint / conventional commits** — squash-merge PR titles carry the history. Trigger: automated changelog need.
 - **jscpd duplication gate** — Knip + guardrail tests catch the harmful subset; the nightly advisory clone-count ratchet (`npm run check:jscpd-ratchet`, baseline in [`jscpd-baseline.json`](jscpd-baseline.json)) surfaces growth without blocking. Trigger for a blocking gate: duplication-caused bug class appearing twice.
 - **knip-ignore shrink** — low value until the ignore list blocks a real detection.
-- **Automated LLM guidance-eval harness** (Cursor SDK) — manual protocol in [`GUIDANCE_EVALS.md`](GUIDANCE_EVALS.md) is sufficient at current cadence. Trigger: quarterly manual runs get skipped twice, or guidance regressions recur.
 - **Full-suite blocking visual on PRs** — scoped visual is blocking; full stays advisory. Flip trigger: ~2 weeks of clean nightly visual runs ([`VISUAL_REGRESSION_AGENT.md`](VISUAL_REGRESSION_AGENT.md)).

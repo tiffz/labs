@@ -62,4 +62,4 @@ When introducing a new diversion: document the shared alternative + journey reas
 
 Encore-only row primitives: [`src/encore/UI_PRIMITIVES.md`](../../src/encore/UI_PRIMITIVES.md).
 
-New shared primitive → `/ui` demo + `SHARED_UI_CONVENTIONS.md` entry (see root `AGENTS.md` checklist).
+New shared primitive → `/ui` demo + `SHARED_UI_CONVENTIONS.md` entry ([`src/shared/AGENTS.md`](../../src/shared/AGENTS.md) § Rules).

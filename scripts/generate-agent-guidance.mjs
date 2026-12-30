@@ -129,10 +129,11 @@ function ruleGlobs(baseName, frontmatter) {
 
 /**
  * Most characters of guidance a session may load before it reads any code (AGENTS.md plus every
- * always-on rule). It was 82,169 on 2026-12-18. Raise this only with a reason in the commit: the
- * usual fix is to scope a rule or move its examples to docs/.
+ * always-on rule, as `.claude/rules/` holds it, in JavaScript string length). It was 82,169 on
+ * 2026-12-18 and 11,693 on 2026-12-30; the budget is that plus 5%. Raise it only with a reason in the
+ * commit: the usual fix is to scope a rule or move its examples to docs/.
  */
-const ALWAYS_ON_BUDGET_CHARS = 38_000;
+const ALWAYS_ON_BUDGET_CHARS = 12_278;
 
 function alwaysOnGuidance(claudeRuleFiles) {
   const parts = [['AGENTS.md', fs.readFileSync(path.join(repoRoot, 'AGENTS.md'), 'utf8').length]];

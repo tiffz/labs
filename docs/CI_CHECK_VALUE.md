@@ -30,7 +30,7 @@ something else catches it earlier or cheaper, this one is redundant.
   fetched and cached. Cost: unbounded.
 
 This repo's risk posture is deliberately lopsided: high tolerance for behaviour breakage, near-zero
-for durability ([`major-change-review-gates.md`](../.agents/rules/major-change-review-gates.md)).
+for durability ([`shipping.md`](../.agents/rules/shipping.md)).
 Checks should be lopsided the same way.
 
 **Q3 — Accuracy.** Of the last 10 failures, how many were real defects?

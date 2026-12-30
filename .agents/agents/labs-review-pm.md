@@ -79,7 +79,7 @@ that delivers the core job wins.
 **4. True cost vs value-to-one.** Weigh value **to the owner** against total cost:
 build **plus** perpetual maintenance, cognitive load, regression surface, and
 portfolio sprawl. Use value-vs-effort / ICE thinking, never reach-weighted. For
-asset-, 3D-, or media-heavy asks, apply the `feasibility-first` honesty check: name
+asset-, 3D-, or media-heavy asks, apply the feasibility check (`AGENTS.md` § Always): name
 the manual-labor yield and recommend against low-yield paths before any code.
 
 **5. Decision hygiene.** If the verdict is "not now," require the repo's

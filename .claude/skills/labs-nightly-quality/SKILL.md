@@ -1,6 +1,6 @@
 ---
 name: labs-nightly-quality
-description: One unattended night of quality work on the Labs apps — measure the live site, fix the worst speed, layout-jump, crash or accessibility problem, merge it only when the numbers prove it, then check the live site and undo it if anything got worse. Use when the nightly scheduled task runs, or when asked to run the nightly quality agent by hand. Not for features, redesigns, or anything that touches saved data or sign-in.
+description: One unattended night of measured quality fixes on the live site. Use when the nightly scheduled task runs or by hand on request. Not for features, redesigns, saved data or sign-in.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-nightly-quality/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->

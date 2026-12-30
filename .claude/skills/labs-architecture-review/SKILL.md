@@ -1,6 +1,6 @@
 ---
 name: labs-architecture-review
-description: Senior-architect design gate for major technical initiatives — spawn the read-only labs-review-architecture subagent to review the technical design before build, judging requirements fit, decisions and alternatives, reversibility, interfaces, data model, failure modes, the -ilities, and simplicity, then capture accepted decisions as an ADR. Use after the product proposal is agreed and before build, for a new subsystem or synced data model, a shared-layer change, or a significant refactor.
+description: Design review before build, after the proposal is agreed. Use for a new subsystem or synced data model, a shared-layer change, or a big refactor.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-architecture-review/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->

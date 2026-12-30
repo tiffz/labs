@@ -6,7 +6,7 @@ globs: 'src/**/components/**, src/**/App.tsx, src/**/*.css, src/**/phases/**'
 
 # UX agent guide (scoped)
 
-**Hard gate (always-on):** [`.agents/rules/ux-journey-mandatory.md`](ux-journey-mandatory.md) — journey sketch in chat before UI code.
+**Hard gate:** journey sketch in chat before UI code (skill [`labs-ux-journey`](../skills/labs-ux-journey/SKILL.md)).
 
 Canonical: [`docs/UX_AGENT_GUIDE.md`](../../docs/UX_AGENT_GUIDE.md). Skill: **`labs-ux-journey`**.
 

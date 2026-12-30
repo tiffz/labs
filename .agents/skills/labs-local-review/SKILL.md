@@ -1,11 +1,11 @@
 ---
 name: labs-local-review
-description: Run a "second opinion" local review before merging to main — spawn three read-only reviewer subagents (code, product, guidance) in parallel, verify their findings against the diff, apply the merge gate, and record the verdict on the PR. Use before merging any branch to main, or on demand when you want an independent review of a change.
+description: Second opinion before a merge from three read-only reviewers (code, product, guidance). Use for a large, unfamiliar or high-risk change, or when asked for an independent review.
 ---
 
 # Labs local review
 
-An **advisory second opinion** for large, unfamiliar, or high-risk changes ([`major-change-review-gates.md`](../../rules/major-change-review-gates.md)).
+An **advisory second opinion** for large, unfamiliar, or high-risk changes ([`shipping.md`](../../rules/shipping.md)).
 The point is fresh eyes: reviewer subagents start with no memory of writing the
 code, so they catch what the author stopped seeing. They only find; you verify
 and fix. Nothing they claim blocks a merge until you confirm it against the code
@@ -37,7 +37,7 @@ match the changed paths (those rules are part of the standard the reviewers appl
 
 ## 2. Spawn the reviewers in parallel
 
-One message, three `Agent` calls so they run concurrently. Give each the same
+Start all three at once so they run in parallel. Give each the same
 diff scope; the subagent type carries the lens.
 
 - `labs-review-code` — correctness, regressions, architecture, tests, perf.
@@ -68,7 +68,7 @@ not a Blocker.
 ## 4. Adversarial verify (high-risk only)
 
 For each surviving Blocker on a high-risk change, spawn 3 short skeptics (plain
-`Agent` calls, or `labs-review-code` with a refute prompt) that each try to prove
+subagents, or `labs-review-code` with a refute prompt) that each try to prove
 the finding **wrong**. Keep the Blocker only if it survives a majority. This
 stops a plausible-but-wrong Blocker from holding up a merge — or a real one from
 being waved through.

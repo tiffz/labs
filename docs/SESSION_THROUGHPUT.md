@@ -1,7 +1,7 @@
 # Session throughput: background
 
 Recipes and incidents behind the always-on rule
-[`session-throughput.md`](../.agents/rules/session-throughput.md). Numbering differs from the rule. For
+[`shipping.md`](../.agents/rules/shipping.md). For
 "resolve a control", see [`no-failure-as-valid-value.md`](../.agents/rules/no-failure-as-valid-value.md).
 
 For **multi-bug / upgrade / spot-check** sessions, optimize for wall-clock and tokens:

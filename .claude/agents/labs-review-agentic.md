@@ -23,7 +23,7 @@ git diff origin/main...HEAD
 
 Review the added/changed guidance files. For each, read the sibling agents/skills
 it could overlap or conflict with, and the canon it must not contradict:
-`AGENTS.md` (precedence, boundaries, task routing), `docs/SOURCE_OF_TRUTH.md`,
+`AGENTS.md` (precedence, boundaries), `docs/SOURCE_OF_TRUTH.md`,
 `docs/adr/0023-local-review-merge-gate.md` (the three-reviewer cap and the
 find-vs-fix split), and `docs/CONTINUOUS_PROCESS_IMPROVEMENT.md` (the root-cause
 vocabulary and the codification ladder). Grounding on good agent design:

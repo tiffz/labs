@@ -39,8 +39,6 @@ for skill_dir in .agents/skills/labs-*/; do
 
   if [ -z "$yaml_desc" ]; then
     fail "${skill_name}: missing description in frontmatter"
-  elif [ "${#yaml_desc}" -gt 1024 ]; then
-    fail "${skill_name}: description exceeds 1024 characters"
   fi
 
   case "$yaml_name" in
@@ -87,50 +85,32 @@ for rule_file in .agents/rules/*.md; do
   fi
 done
 
-echo "== check:agent-docs: AGENTS.md task routing skills =="
+echo "== check:agent-docs: skill description length =="
 
-for skill_dir in .agents/skills/labs-*/; do
-  skill_name=$(basename "$skill_dir")
-  if ! grep -q "${skill_name}" AGENTS.md 2>/dev/null; then
-    fail "AGENTS.md task routing missing reference to ${skill_name}"
-  fi
-done
-
-echo "== check:agent-docs: nested AGENTS.md in root AGENTS.md =="
-
-for agents_md in src/*/AGENTS.md; do
-  [ -f "$agents_md" ] || continue
-  if ! git ls-files --error-unmatch "$agents_md" >/dev/null 2>&1; then
-    continue
-  fi
-  app_dir=$(dirname "$agents_md")
-  app_name=$(basename "$app_dir")
-  if ! grep -q "${app_dir}/AGENTS.md" AGENTS.md 2>/dev/null; then
-    fail "AGENTS.md § Nested AGENTS.md missing link for ${app_dir}/AGENTS.md"
-  fi
-done
-
-echo "== check:agent-docs: guidance evals artifact names =="
-
-evals_doc="docs/GUIDANCE_EVALS.md"
-if [ -f "$evals_doc" ]; then
-  # Every labs-* skill named in a golden scenario must exist on disk.
-  for skill in $(grep -o 'labs-[a-z0-9-]*' "$evals_doc" | sort -u); do
-    if [ ! -d ".agents/skills/${skill}" ]; then
-      fail "${evals_doc} references missing skill ${skill}"
-    fi
-  done
-  # Every rule named in a golden scenario must exist on disk. Bare
-  # backtick-wrapped names only (`flaky-tests.md`), not path-qualified doc
-  # links (`docs/FLAKY_TESTS.md`) or fragments (CUJs.md).
-  for rule in $(grep -oE '`[a-z0-9-]+\.md`' "$evals_doc" | tr -d '`' | sort -u); do
-    if [ ! -f ".agents/rules/${rule}" ]; then
-      fail "${evals_doc} references missing rule ${rule}"
-    fi
-  done
-else
-  fail "missing ${evals_doc}"
-fi
+# Every session loads every skill description, so each one stays short: what it does, then when to use it.
+# Node counts characters the same way in every shell and locale.
+node - .agents/skills/*/SKILL.md <<'JS' || fail "skill descriptions must be one line of at most 200 characters"
+const fs = require('node:fs');
+const LIMIT = 200;
+let bad = 0;
+const report = (message) => {
+  bad += 1;
+  console.error(`check:agent-docs: ${message}`);
+};
+const files = process.argv.slice(2);
+for (const file of files) {
+  if (!fs.existsSync(file)) {
+    report(`${file}: not found`);
+    continue;
+  }
+  const frontmatter = fs.readFileSync(file, 'utf8').split(/^---\s*$/m)[1] ?? '';
+  const [, value = ''] = frontmatter.match(/^description:[ \t]*(.*(?:\r?\n[ \t]+.*)*)/m) ?? [];
+  const text = value.trim().replace(/^(["'])([\s\S]*)\1$/, '$2');
+  if (!text || text.includes('\n') || /^[|>]/.test(text)) report(`${file}: description must be one line`);
+  else if ([...text].length > LIMIT) report(`${file}: description is ${[...text].length} characters; the limit is ${LIMIT}`);
+}
+process.exit(bad > 0 ? 1 : 0);
+JS
 
 echo "== check:agent-docs: process backlog root-cause labels =="
 
@@ -160,7 +140,7 @@ if [ -f "$strategy_doc" ]; then
     fail "${strategy_doc} missing '## Mandatory feature-test matrix' section"
   fi
   if ! grep -q 'Mandatory feature-test matrix' AGENTS.md; then
-    fail "AGENTS.md editing checklist must link TEST_STRATEGY.md § Mandatory feature-test matrix"
+    fail "AGENTS.md must link TEST_STRATEGY.md § Mandatory feature-test matrix"
   fi
 else
   fail "missing ${strategy_doc}"

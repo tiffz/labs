@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (July 2026); **amended December 2026** — under [`major-change-review-gates.md`](../../.agents/rules/major-change-review-gates.md), specialist reviewers are advisory input for large or unfamiliar changes (with `labs-qa-review` required only on multi-surface durability/sync changes), not approval gates for routine verified work. **Amended 30 December 2026** — the proposal gate is now skill [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md): Tiff judges pictures and a toy before any repo code. The reviewer `labs-review-pm` stays, for proposals from [`labs-weekly-scout`](../../.agents/skills/labs-weekly-scout/SKILL.md).
+Accepted (July 2026); **amended December 2026** — under [`shipping.md`](../../.agents/rules/shipping.md), specialist reviewers are advisory input for large or unfamiliar changes (with `labs-qa-review` required only on multi-surface durability/sync changes), not approval gates for routine verified work. **Amended 30 December 2026** — the proposal gate is now skill [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md): Tiff judges pictures and a toy before any repo code. The reviewer `labs-review-pm` stays, for proposals from [`labs-weekly-scout`](../../.agents/skills/labs-weekly-scout/SKILL.md).
 
 ## Context
 
@@ -44,7 +44,7 @@ right-sized by the touched app's **quality tier**.
 | Pre-merge, major UX change | [`labs-ux-review`](../../.agents/skills/labs-ux-review/SKILL.md)                     | `labs-review-ux-design`    |
 | Pre-merge, major feature   | [`labs-qa-review`](../../.agents/skills/labs-qa-review/SKILL.md)                     | `labs-review-qa`           |
 
-The always-apply rule [`major-change-review-gates.md`](../../.agents/rules/major-change-review-gates.md)
+The always-apply rule [`shipping.md`](../../.agents/rules/shipping.md)
 defines when each fires. The **app quality tier**
 ([`docs/APP_QUALITY_TIERS.md`](../APP_QUALITY_TIERS.md), machine-readable in
 `docs/app-quality-tiers.json`, refreshed from Google Analytics by

@@ -187,4 +187,4 @@ This makes the next similar bug searchable and helps agents pick the right fix c
 
 ## Session retrospectives
 
-After substantial agent or human sessions, review friction and codify durable fixes. Workflow: [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md). Handoff types: [`AGENTS.md`](../AGENTS.md) § Handoff types. Record what landed in the PR **Process improvements** table when applicable.
+After substantial agent or human sessions, review friction and codify durable fixes. Workflow: [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md). Handoff types: skill `labs-session-retrospective` § Handoff types. Record what landed in the PR **Process improvements** table when applicable.

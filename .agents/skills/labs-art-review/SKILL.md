@@ -1,6 +1,6 @@
 ---
 name: labs-art-review
-description: Review randomly generated art (Cat Clicker boxes, bowls and any new furniture kit) before the owner sees it — machine-check every possible result, photograph the extremes, then send three blind art directors over numbered sheets, turn what they find into rules, and repeat with new directors until a round finds nothing serious. Use when adding or changing a furniture kit, option, colour, size range or odds under src/cats/overhaul/furniture/kit, or before showing generated art to the owner. For one hand-drawn piece, follow "How to change the art" in src/cats/overhaul/DESIGN.md instead.
+description: Check randomly generated art (Cat Clicker furniture kits) by machine and blind reviewers. Use when changing a kit, option, colour, size or odds, or before showing generated art to the owner.
 ---
 
 # Art review for generated art

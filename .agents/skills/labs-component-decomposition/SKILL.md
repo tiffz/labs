@@ -1,6 +1,6 @@
 ---
 name: labs-component-decomposition
-description: Decomposes oversized Labs React containers using the validated decomposition pattern without changing observable behavior. Use when refactoring App.tsx or components over ~600 lines, extracting stanzaWorkspace-style leaf components, or when the user mentions component decomposition or shrinking a god component.
+description: Split an oversized React component without changing behavior. Use when refactoring App.tsx or a component over ~600 lines, or when asked to shrink a god component.
 ---
 
 # Labs component decomposition

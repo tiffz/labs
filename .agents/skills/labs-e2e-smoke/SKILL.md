@@ -29,4 +29,4 @@ description: Adds or extends Labs Playwright e2e smokes — fixtures, routeRegis
 
 ## Presubmit / push
 
-- Shell, provider, or `e2e/` changes → `npm run presubmit:push` before push (see [`.agents/rules/pre-commit-checks.md`](../../rules/pre-commit-checks.md)).
+- Shell, provider, or `e2e/` changes → `npm run presubmit`, then hard refresh each affected page; CI runs the full browser suite (see [`.agents/rules/shipping.md`](../../rules/shipping.md)).

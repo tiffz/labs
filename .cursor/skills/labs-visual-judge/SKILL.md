@@ -1,6 +1,6 @@
 ---
 name: labs-visual-judge
-description: Judges Labs screenshot diffs against the visual rubric — obtain diffs, view PNGs, classify must-fix vs acceptable vs escalate, then fix or import baselines. Use when a visual regression check fails in CI or locally, when triaging visual-regression-artifacts, or when deciding whether a screenshot change is an acceptable baseline update.
+description: 'Judge screenshot diffs against the visual rubric: fix, accept or escalate. Use when a visual check fails in CI or locally, or to decide whether a diff is an acceptable baseline update.'
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-visual-judge/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->

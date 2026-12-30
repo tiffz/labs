@@ -93,11 +93,14 @@ Use [`.github/pull_request_template.md`](../.github/pull_request_template.md). S
 
 ### 4. Auto-merge + CI without blocking
 
-**Default agent flow** (do not idle on CI): rule [`.agents/rules/ci-background-watch.md`](../.agents/rules/ci-background-watch.md).
+**Default agent flow** (do not idle on CI): rule [`.agents/rules/shipping.md`](../.agents/rules/shipping.md).
 
 ```bash
 gh pr merge <n> --auto --squash --delete-branch
 npm run ci:watch -- <n>   # background; notify on FAIL only
+# "Armed" is not "shipped": look for "merged": true, then a deploy of that sha
+gh api repos/{owner}/{repo}/pulls/<n> --jq '.merged, .merge_commit_sha'
+gh api repos/{owner}/{repo}/deployments --jq '.[0].sha'
 ```
 
 **Before you arm it, look for a pull request that edits the same files.** CI tests yours against the
@@ -119,10 +122,9 @@ gh api repos/tiffz/labs/branches/main/protection --jq .required_status_checks.co
 
 **One-time repo settings** (admin): `gh api repos/tiffz/labs -X PATCH -f allow_auto_merge=true`; required checks via `PUT repos/tiffz/labs/branches/main/protection`.
 
-| Do locally before push                               | Defer to CI                   |
-| ---------------------------------------------------- | ----------------------------- |
-| `npm run presubmit`                                  | Full Vitest, e2e smoke, build |
-| `npm run test:e2e:smoke` when touching routes/shells | Visual regression (Linux CI)  |
+| Do locally before push | Defer to CI                   |
+| ---------------------- | ----------------------------- |
+| `npm run presubmit`    | Full Vitest, e2e smoke, build |
 
 Honest limits: background watchers are session-scoped; auto-merge still lands green PRs after the session ends. Never claim merged/green without observing it. Reliability notes: [`CI_RELIABILITY.md`](CI_RELIABILITY.md).
 
