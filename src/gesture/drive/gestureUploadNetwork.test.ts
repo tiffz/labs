@@ -25,6 +25,11 @@ describe('gestureUploadNetwork', () => {
   });
 
   describe('driveUploadFileWithNetworkRetry', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
     it('retries after a transient failure when online', async () => {
       const upload = vi
         .fn()
@@ -34,6 +39,63 @@ describe('gestureUploadNetwork', () => {
       const result = await driveUploadFileWithNetworkRetry(upload);
       expect(result.id).toBe('file-1');
       expect(upload).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops on DriveHttpError (429/503) instead of restarting throttled uploads forever', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('navigator', { onLine: true });
+      const err = new DriveHttpError('rate limited', 429);
+      const onWaiting = vi.fn();
+      const upload = vi.fn().mockImplementation(async () => {
+        if (upload.mock.calls.length > 10) {
+          throw new Error('infinite restart loop');
+        }
+        throw err;
+      });
+
+      const promise = driveUploadFileWithNetworkRetry(upload, { onWaiting });
+      const settled = expect(promise).rejects.toBe(err);
+      await vi.runAllTimersAsync();
+      await settled;
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(onWaiting).not.toHaveBeenCalled();
+    });
+
+    it('stops after bounded quick retries when a fetch failure persists while online', async () => {
+      vi.useFakeTimers();
+      vi.stubGlobal('navigator', { onLine: true });
+      const err = new TypeError('Failed to fetch');
+      const onWaiting = vi.fn();
+      const upload = vi.fn().mockImplementation(async () => {
+        if (upload.mock.calls.length > 10) {
+          throw new Error('infinite online retry loop');
+        }
+        throw err;
+      });
+
+      const promise = driveUploadFileWithNetworkRetry(upload, { onWaiting });
+      const settled = expect(promise).rejects.toBe(err);
+      await vi.runAllTimersAsync();
+      await settled;
+      expect(upload).toHaveBeenCalledTimes(4);
+      expect(onWaiting).not.toHaveBeenCalled();
+    });
+
+    it('waits for online recovery and retries when the browser is offline', async () => {
+      vi.stubGlobal('navigator', { onLine: false });
+      const onWaiting = vi.fn(() => {
+        vi.stubGlobal('navigator', { onLine: true });
+        queueMicrotask(() => window.dispatchEvent(new Event('online')));
+      });
+      const upload = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce({ id: 'file-after-offline' });
+
+      const result = await driveUploadFileWithNetworkRetry(upload, { onWaiting });
+      expect(result.id).toBe('file-after-offline');
+      expect(upload).toHaveBeenCalledTimes(2);
+      expect(onWaiting).toHaveBeenCalledTimes(1);
     });
   });
 

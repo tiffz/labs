@@ -84,10 +84,19 @@ export async function driveUploadFileWithNetworkRetry(
     } catch (error) {
       if (!isTransientUploadError(error)) throw error;
 
-      if (!isBrowserOffline() && quickAttempt < ONLINE_QUICK_RETRY_DELAYS_MS.length) {
-        await sleep(ONLINE_QUICK_RETRY_DELAYS_MS[quickAttempt]!);
-        quickAttempt += 1;
-        continue;
+      // DriveHttpError (429, 5xx) means Drive answered and the inner upload already spent its
+      // Retry-After / backoff budget. Restarting a brand-new upload session only hammers Drive.
+      if (error instanceof DriveHttpError) throw error;
+
+      if (!isBrowserOffline()) {
+        if (quickAttempt < ONLINE_QUICK_RETRY_DELAYS_MS.length) {
+          await sleep(ONLINE_QUICK_RETRY_DELAYS_MS[quickAttempt]!);
+          quickAttempt += 1;
+          continue;
+        }
+        // Still online after exhausting quick retries: waitForNetworkOnline would resolve at once
+        // and spin forever, so bubble up to pause the queue instead.
+        throw error;
       }
 
       options?.onWaiting?.();
