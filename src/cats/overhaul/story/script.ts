@@ -19,6 +19,7 @@
  * clicked. `script.test.ts` holds the rules a test can hold.
  */
 import type { GameState } from '../game/types';
+import { isTrying } from '../game/tries';
 import { goalLabel } from './goals';
 
 export const RATINGS = [
@@ -84,7 +85,81 @@ const SWEET: Beat[] = (
   ] as const
 ).map(([id, when, ...say]) => ({ id, when, say: [...say], sweet: true }));
 
+/** A proposal, see `TRY.md`: the promotions that say nothing today, by the level you reach. */
+const QUIET_STEPS: Record<string, Record<number, string>> = {
+  box_factory: {
+    2: 'flat this morning. a box by lunch.',
+    5: 'four flaps. one coordinator.',
+    7: 'the flaps have a mission statement.',
+    8: 'enthusiasm is in the contract now.',
+    10: 'a parking space, marked out in tape.',
+    11: 'the strategy fits in one box.',
+    12: 'the new chair is cardboard.',
+  },
+  software_developer: {
+    2: 'not that kind of bug.',
+    4: 'there is no building.',
+    6: 'the door sign got longer.',
+    8: 'the printer is still broken.',
+  },
+  librarian: {
+    2: 'page two.',
+    4: 'the books came in boxes. the boxes stayed.',
+    5: 'it is all 636.8 now.',
+    7: 'all knowledge is due back tuesday.',
+  },
+  chef: {
+    2: 'today, onions. tomorrow, onions.',
+    3: 'order up. it is tuna.',
+    5: 'the hat is very tall.',
+    7: 'a frozen dinner with your face on it.',
+    8: 'a tire company called.',
+  },
+  artist: {
+    2: 'the second circle took a week.',
+    3: 'the client wants the circle bigger.',
+    5: 'the mood board is all black.',
+    7: 'next, a flying machine.',
+  },
+  detective: {
+    2: 'exhibit a, the other sock.',
+    4: 'the new case is a broken vase.',
+    6: 'the suspect was asleep all day.',
+    7: 'case closed. something is sitting on it.',
+  },
+  scientist: {
+    2: 'the other group is asleep too.',
+    3: 'gravity, tested with a glass.',
+    5: 'more funding. it is mostly string.',
+    6: 'the lab coat is not white anymore.',
+    7: 'the medal hangs at paw height.',
+  },
+  astronaut: {
+    2: 'the pen floats off the table.',
+    4: 'dinner is at six, earth time.',
+    5: 'sixteen sunrises a day. sixteen breakfasts.',
+    6: 'mars is red. no mice there either.',
+    7: 'the galaxy has no couch.',
+  },
+  entrepreneur: {
+    2: "the office is somebody's garage.",
+    4: 'every pitch is an app for cats.',
+    5: 'the big idea is a bowl.',
+    6: 'the handshakes are very long.',
+    7: 'the economy is shaped like a fish.',
+  },
+};
+export const PROMOTIONS: Beat[] = Object.entries(QUIET_STEPS).flatMap(([job, steps]) =>
+  Object.entries(steps).map(([at, line]) => ({
+    id: `${job} ${at}`,
+    // Not `level`: a save that is long past it would hear them all at once.
+    when: ({ jobLevels }) => jobLevels[job] === Number(at),
+    say: [line],
+  }))
+);
+
 export const BEATS: Beat[] = [
+  ...(isTrying('steps') ? PROMOTIONS : []),
   { id: 'cat', when: () => true, say: ['you have a cat.'] },
   ...SWEET,
   { id: 'allowed', when: pets(1), say: ['soft.'] },

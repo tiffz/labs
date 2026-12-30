@@ -3,6 +3,9 @@ import { appendFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYERS, lengthOf, play, type Report } from '../test/players';
 
+// The rules read the address as they load, so it comes before every import.
+vi.hoisted(() => window.history.replaceState(null, '', process.env.TRY ? `?try=${process.env.TRY}` : '/'));
+
 /**
  * Longest waits in seconds: the worst of five lucks in today's game, plus a tenth. **These numbers may
  * only go down. They are not good, and the target is lower**: testers called this pace boring.
@@ -66,7 +69,6 @@ describe('five people play to the end', () => {
     // The longest step the game loop takes, so the cat keeps its pace on fewer frames.
     vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => setTimeout(() => draw(performance.now()), 25));
     vi.stubGlobal('cancelAnimationFrame', clearTimeout);
-    window.history.replaceState(null, '', process.env.TRY ? `?try=${process.env.TRY}` : '/');
     seedLuck(Number(process.env.SEED ?? 1));
   });
   afterEach(() => {
