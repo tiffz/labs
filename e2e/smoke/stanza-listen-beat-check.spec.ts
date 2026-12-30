@@ -16,15 +16,8 @@ const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
 
 /** Open the seeded song with this whole-song tempo, or none. */
-async function openSong(
-  page: Page,
-  tempo: object | undefined,
-  playerReadyMs = 50
-): Promise<void> {
+async function openSong(page: Page, tempo: object | undefined): Promise<void> {
   await routeFakeYouTube(page, 120);
-  await page.addInitScript((ms) => {
-    window.__fakeYouTubeReadyMs = ms;
-  }, playerReadyMs);
   await page.addInitScript(() => localStorage.setItem('STANZA_E2E_HOOKS', '1'));
   await page.goto('/stanza/');
   await page.waitForFunction(() => window.__stanzaE2e != null);
@@ -90,29 +83,38 @@ const checkButtonSpots = (page: Page) =>
   ]);
 
 test.describe('Stanza on a slow connection', () => {
-  const SLOW_MS = 2_000;
+  /** Opens the song and stops where YouTube is still loading its player. */
+  async function openWhileLoading(page: Page): Promise<void> {
+    await openSong(page, LISTENED);
+    await page.addInitScript(() => {
+      window.__fakeYouTubeHoldReady = true;
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.__fakeYouTubeBecomeReady != null);
+  }
+  const becomeReady = (page: Page) =>
+    page.evaluate(() => window.__fakeYouTubeBecomeReady!());
 
   test('Check the click appears once, where it stays', async ({ page }) => {
-    await openSong(page, LISTENED, SLOW_MS);
-    // Opened again from here, so the watch covers the whole wait for the player.
-    await page.reload();
+    await openWhileLoading(page);
+    await expect(page.locator('.stanza-rail-section--tempo')).toBeVisible();
     await watchCheckButton(page);
-    await expect(button(page, 'Check the click')).toBeVisible();
-    await expect(page.locator('.stanza-rail-section--tempo')).toContainText('120');
-    await page.waitForTimeout(500);
-    // It used to show at once, then drop 166px when the player gave the song's length: a press
-    // already on its way hit something else.
+    await becomeReady(page);
+    await button(page, 'Check the click').click();
+    await expect.poll(() => volume(page)).toBe(CHECKING);
+    // It used to show while loading, then drop 166px when the player gave the song's length: a
+    // press already on its way hit something else.
     expect(await checkButtonSpots(page)).toHaveLength(1);
   });
 
-  test('Play pressed before the video is ready plays it once it is', async ({
+  test('Space pressed while the video loads plays it once it can', async ({
     page,
   }) => {
-    await openSong(page, LISTENED, SLOW_MS);
-    await page.reload();
-    await page.waitForFunction(() => window.__fakeYouTubeMedia != null);
-    await button(page, 'Play').first().click();
+    await openWhileLoading(page);
+    await expect(page.locator('.stanza-rail-section--tempo')).toBeVisible();
+    await page.keyboard.press('Space');
     expect(await paused(page)).toBe(true);
+    await becomeReady(page);
     await expect.poll(() => paused(page)).toBe(false);
   });
 });
