@@ -10,6 +10,12 @@ Nested **`AGENTS.md`** for Cat Clicker. Root policy: [`../../AGENTS.md`](../../A
 4. **Art, colours, shadows, scene controls:** [`DESIGN.md` § Art direction](DESIGN.md#art-direction).
 5. **Copy:** [`docs/USER_COPY_STYLE.md`](../../docs/USER_COPY_STYLE.md) (playful OK; still no em-dash essay voice).
 
+## The shelved overhaul
+
+- `/cats/` is this folder. [`overhaul/`](overhaul/) is a separate game with its own copy of every file, at `/cats/overhaul/`. Read [`overhaul/STATUS.md`](overhaul/STATUS.md) before you touch it.
+- Neither folder imports from the other. `overhaulFlag.test.ts` checks this, and fails if `/cats/` ever opens the overhaul.
+- Do no design, art or tester work on the overhaul until the owner asks.
+
 ## Pitfalls
 
 - **ECS boundaries** — game logic in systems/components; do not bypass the world projection layer (see `WorldProjectionConsistency.test.ts`).

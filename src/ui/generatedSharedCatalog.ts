@@ -13535,6 +13535,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -13557,6 +13558,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -13579,6 +13581,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -35407,7 +35410,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "cats"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -37945,6 +37950,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37964,6 +37970,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37983,6 +37990,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -38002,6 +38010,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -38022,6 +38031,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -38041,6 +38051,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -38060,6 +38071,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
