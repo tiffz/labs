@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '../labsTest';
+import { installAudioBufferTap } from '../helpers/audioBufferTap';
 
 /**
  * CUJ-001 (src/words/CUJs.md): type lyrics into a section and hear them as a rhythm. The existing
@@ -20,35 +21,12 @@ declare global {
 
 /** Record every scheduled buffer start, labelled by the file it was decoded from. */
 async function installAudioProbe(page: Page): Promise<void> {
+  await installAudioBufferTap(page);
   await page.addInitScript(() => {
     window.__wordsStarts = [];
-    const bytesSource = new WeakMap<ArrayBuffer, string>();
-    const bufferSource = new WeakMap<AudioBuffer, string>();
-    const originalArrayBuffer = Response.prototype.arrayBuffer;
-    Response.prototype.arrayBuffer = async function (this: Response) {
-      const bytes = await originalArrayBuffer.call(this);
-      // A production build serves /assets/<name>-<8-char hash>.<ext> (vite.config.ts
-      // assetFileNames); name the sample by its source file in either build.
-      const path = this.url.split('?')[0].replace(/^[a-z]+:\/\/[^/]+/, '');
-      const file = path.split('/').pop() ?? '';
-      bytesSource.set(bytes, /^\/assets\/[^/]+$/.test(path) ? file.replace(/-[\w-]{8}(\.\w+)$/, '$1') : file);
-      return bytes;
-    };
-    const originalDecode = BaseAudioContext.prototype.decodeAudioData;
-    BaseAudioContext.prototype.decodeAudioData = function (this: BaseAudioContext, bytes: ArrayBuffer, ...rest) {
-      const name = bytesSource.get(bytes) ?? '';
-      const decoded = originalDecode.call(this, bytes, ...rest);
-      void decoded.then((buffer) => bufferSource.set(buffer, name)).catch(() => undefined);
-      return decoded;
-    } as typeof originalDecode;
-    const originalStart = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: number[]) {
-      window.__wordsStarts!.push({
-        when: Math.max(args[0] ?? 0, this.context.currentTime),
-        sample: (this.buffer && bufferSource.get(this.buffer)) ?? '',
-      });
-      return originalStart.apply(this, args as Parameters<typeof originalStart>);
-    };
+    window.__labsAudioTap!.onStart((event) => {
+      window.__wordsStarts!.push({ when: event.when, sample: event.sample });
+    });
   });
 }
 
