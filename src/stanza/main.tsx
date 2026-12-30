@@ -13,6 +13,7 @@ import App from './App';
 import '../shared/components/music/appSharedThemes.css';
 import '../shared/styles/labsChrome.css';
 import './stanza.css';
+import { stanzaListenReport } from './listen/stanzaListenLog';
 import { LABS_E2E_HOOKS_COMPILED_IN } from '../shared/test/labsE2eHooks';
 
 installServerLogger('STANZA');
@@ -47,7 +48,7 @@ if (typeof window !== 'undefined') {
   // How listening for tempo went, for tuning it. Open to all: it holds dates, tempos and answers,
   // and names no song, so it is safe to paste in a message.
   (window as unknown as Record<string, unknown>).__stanzaListenLog = async () =>
-    (await import('./listen/stanzaListenLog')).stanzaListenReport();
+    stanzaListenReport();
   (window as unknown as Record<string, unknown>).__stanzaTempoEval = async (limit?: number) => {
     const { isLabsDebugFull } = await import('../shared/debug/labsDebugAccess');
     if (!isLabsDebugFull()) {
