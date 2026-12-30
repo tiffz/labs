@@ -1,0 +1,1021 @@
+/* The story log, the review goal and the review form. Colours follow DESIGN.md. */
+.story-panel {
+  --story-ink: #4a3326;
+  --story-soft: #7a5c4b;
+  --story-line: #ecd9c6;
+  --story-purple: #6750a4;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #fffaf2;
+  color: var(--story-ink);
+}
+
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px;
+  flex-shrink: 0;
+  min-height: 76px;
+  padding: 16px 20px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--story-line);
+}
+
+.story-action {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1.5px solid var(--story-purple);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--story-purple);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.story-action.primary {
+  background: var(--story-purple);
+  color: #fff;
+}
+
+.story-action:hover:not(:disabled) {
+  background: #f1eafb;
+}
+
+.story-action.primary:hover:not(:disabled) {
+  background: #553c9a;
+}
+
+.story-action:disabled {
+  border-color: #cfc3dc;
+  color: #6f647d;
+  cursor: default;
+}
+
+.story-action:focus-visible {
+  outline: 3px solid #b79df0;
+  outline-offset: 2px;
+}
+
+@keyframes story-line-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.review-form h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+/* The form looks like the office made it, not the game. */
+.review-form {
+  flex: 1;
+  min-height: 0;
+  padding: 20px 24px;
+  overflow-y: auto;
+  background: #fff;
+  color: #2f2a33;
+  font-family: 'Roboto', 'Roboto Fallback', sans-serif;
+  font-size: 15px;
+}
+
+.review-form h2:focus {
+  outline: none;
+}
+
+.review-form dt {
+  margin-top: 14px;
+  color: #625b6b;
+  font-size: 13px;
+}
+
+.review-form dd {
+  margin: 2px 0 0;
+}
+
+.review-form .blank {
+  height: 22px;
+  border-bottom: 1.5px dotted #a89fb3;
+}
+
+.review-form ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-form li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.review-form .chosen {
+  font-weight: 700;
+}
+
+.review-expectations {
+  counter-reset: none;
+}
+
+.review-expectations li {
+  visibility: hidden;
+}
+
+.review-expectations li.written {
+  visibility: visible;
+}
+
+.review-done {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}
+
+.review-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #8b8196;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+
+.review-stamp {
+  color: var(--story-purple);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.review-paw {
+  position: absolute;
+  top: -7px;
+  left: -8px;
+  width: 32px;
+  height: 32px;
+  color: #221f1f;
+  transform: rotate(-14deg);
+  animation: story-paw 0.35s ease-out 0.5s backwards;
+}
+
+/* Bold only once the paw lands, or the answer shows before it. */
+.review-form .chosen {
+  animation: story-chosen 0.7s step-end;
+}
+
+@keyframes story-chosen {
+  from {
+    font-weight: 400;
+  }
+}
+
+@keyframes story-paw {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.8);
+  }
+}
+
+/* A thin cream line round each thing in the room. It is the same width at any size. */
+.pale-edge * {
+  fill: #fff4e6;
+  stroke: #fff4e6;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pale-edge [data-glow] {
+  display: none;
+}
+
+/* Your own boxes and bowls */
+.owned-item {
+  transform-origin: 50% 100%;
+  animation: item-arrives 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+/* Cats are a liquid. In something small, they take its shape. */
+.world-2d-container .cat-walk-bobber[data-pose] {
+  /* The middle of the cat's body, and the line it sits on */
+  transform-origin: 45.5% 82%;
+}
+
+.cat-walk-bobber[data-pose='squeezed'] {
+  transform: scale(0.88, 1);
+}
+
+.cat-walk-bobber[data-pose='curled'] {
+  transform: scale(0.92, 0.86);
+}
+
+@keyframes item-arrives {
+  from {
+    transform: translateY(-26px) scale(0.86, 1.06);
+    opacity: 0;
+  }
+}
+
+.owned-item-button {
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.owned-item-button:focus-visible {
+  outline: 2px solid #6750a4;
+  outline-offset: 3px;
+}
+
+.yours-card.labs-popover-surface {
+  width: 236px;
+  padding: 14px 14px 8px;
+  border: 1px solid #ecd9ce;
+  border-radius: 14px;
+  background: #fffaf4;
+  color: #4a3540;
+  font-family: inherit;
+}
+
+.yours-card-name {
+  /* Room for the longest name, so rolling never moves the buttons. */
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.yours-card-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.yours-card-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid #d9c6d0;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.yours-card-button span {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.yours-card-button .cost-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+}
+
+.yours-card-button.is-main {
+  border-color: #6750a4;
+  background: #f3edf7;
+  color: #553c9a;
+}
+
+.yours-card-button[aria-disabled='true'] {
+  border-color: #e9dfd6;
+  background: #faf6f1;
+  color: #6b5f63;
+  cursor: not-allowed;
+}
+
+.yours-card-back {
+  display: block;
+  min-height: 34px;
+  margin: 2px auto 0;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  color: #553c9a;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-paw,
+  .owned-item {
+    animation: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .story-actions {
+    min-height: 68px;
+    padding: 12px 16px;
+  }
+
+  .review-form {
+    padding: 8px 16px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .review-form h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  .review-form dt {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+
+  .review-form dd {
+    margin-top: 0;
+  }
+
+  .review-form .blank {
+    height: 14px;
+  }
+
+  .review-form li {
+    padding: 1px 0;
+  }
+}
+
+.story-panel .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.review-goal {
+  flex-shrink: 0;
+  padding: 8px 20px 12px;
+}
+
+.review-goal .story-action {
+  width: 100%;
+}
+
+.review-goal-text {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--story-soft);
+  font-size: 13px;
+}
+
+.review-goal-label {
+  color: var(--story-ink);
+  font-weight: 500;
+}
+
+.review-goal-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #7a4a12;
+  font-weight: 700;
+}
+
+.review-goal-reward .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.review-goal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  color: var(--story-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-goal-row .review-goal-bar {
+  flex: 1;
+}
+
+.review-goal-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--story-line);
+  overflow: hidden;
+}
+
+.review-goal-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--story-purple);
+  transition: width 0.3s ease-out;
+}
+
+.goals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* The last box on the form, so it keeps the form's look. */
+.goals p {
+  grid-column: 1 / -1;
+  margin: -6px 0;
+  color: #625b6b;
+  font:
+    13px 'Roboto',
+    'Roboto Fallback',
+    sans-serif;
+}
+
+.goals .story-action {
+  border-radius: 14px;
+  padding: 8px 6px;
+  font-size: 14px;
+}
+
+.goals small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.start-over {
+  display: block;
+  min-height: 44px;
+  margin: 8px auto 16px;
+  border: none;
+  background: none;
+  color: var(--story-soft);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .review-goal {
+    padding: 4px 16px 8px;
+  }
+}
+
+/* Two short numbers, side by side even on a phone. */
+.currency-overlay {
+  width: max-content;
+}
+
+/* The goal keeps its height when the bar turns into a button, so nothing moves under a thumb. */
+.review-goal {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 64px;
+  box-sizing: border-box;
+}
+
+/* The browser draws its own box around the cat on a click. Only keyboards need one. */
+.cat-pettable:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.cat-pettable:focus-visible {
+  outline: 3px solid #b79df0;
+  outline-offset: 4px;
+}
+
+/* One row each on a phone, so the price is never below the fold. */
+@media (max-width: 768px) {
+  .story-panel .panel {
+    padding: 10px 12px;
+  }
+
+  .story-panel .things-section {
+    margin-bottom: 14px;
+  }
+
+  .story-panel .things-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .story-panel .thing-card {
+    flex-direction: row;
+    min-height: 48px;
+    padding: 6px 12px;
+    text-align: left;
+  }
+
+  .story-panel .thing-card-icon,
+  .story-panel .thing-card-cost {
+    margin: 0;
+  }
+
+  .story-panel .achievement-count {
+    display: none;
+  }
+
+  .review-goal {
+    min-height: 56px;
+  }
+}
+
+/* A phone on its side: the shop matters more than old lines. */
+@media (max-height: 560px) {
+  .review-goal {
+    min-height: 52px;
+    padding-block: 2px 4px;
+  }
+
+  .review-form {
+    padding: 6px 16px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .review-form dt {
+    margin-top: 2px;
+  }
+
+  .story-actions {
+    min-height: 0;
+    padding: 6px 12px;
+  }
+}
+
+/* Everything below keeps its place while the game changes around it. */
+.story-desk {
+  position: relative;
+  overflow: clip;
+  height: 100%;
+}
+
+.review-sheet {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  animation: story-sheet-in 0.3s ease-out;
+}
+
+/* Solid from the first frame, so its words never mix with the ones underneath. */
+@keyframes story-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.review-sheet.leaving {
+  animation: story-sheet-out 0.22s ease-in forwards;
+}
+
+@keyframes story-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* The choices wait for the paw, so a quick tap on the button below them cannot pick one. */
+.review-sheet .story-actions {
+  animation: story-choices-in 0.4s ease-out 0.8s backwards;
+}
+
+@keyframes story-choices-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.story-panel .review-goal {
+  animation: story-line-in 0.6s ease-out;
+}
+
+/* The heart stays on the left and the last digit on the right, however long the number. */
+.currency-overlay .currency-chip {
+  justify-content: space-between;
+  width: 122px;
+  box-sizing: border-box;
+}
+
+.currency-value,
+.story-panel .thing-card-cost,
+.review-goal-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.story-panel .thing-card-name,
+.story-panel .thing-card-quantity,
+.story-panel .upgrade-effect {
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-sheet,
+  .review-sheet .story-actions,
+  .story-panel .review-goal {
+    animation: none;
+  }
+}
+
+/* Both counters open in the middle of a phone, where the whole card fits. */
+@media (max-width: 768px) {
+  .currency-overlay .currency-tooltip-wrapper {
+    position: static;
+  }
+
+  .currency-overlay .currency-tooltip-content::before,
+  .currency-overlay .currency-tooltip-content::after {
+    display: none;
+  }
+}
+
+/* ---- One column: your job, what it buys, the cat's review ---- */
+.story-panel:focus {
+  outline: none;
+}
+
+.story-panel:focus-visible {
+  outline: 3px solid #b79df0;
+  outline-offset: -3px;
+}
+
+.job-section {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0 16px 14px;
+}
+
+/* Kept free from the start, so a second job or the merits never push the card down. */
+.job-icons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  margin-right: 118px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.job-icon-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--story-soft);
+  cursor: pointer;
+  animation: story-fade-in 0.6s ease-out;
+}
+
+.job-icon-button .material-symbols-outlined,
+.merits-button .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.job-icon-button:hover {
+  background: #f1eafb;
+}
+
+.job-icon-button[aria-pressed='true'] {
+  background: #e9dff7;
+  color: var(--story-purple);
+}
+
+.news-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d9488b;
+}
+
+.merits-button {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: center;
+  box-sizing: border-box;
+  /* Room for three digits, so spending does not resize it. */
+  width: 112px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  background: #fdeccb;
+  color: #7a4a12;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  animation: story-fade-in 0.6s ease-out;
+}
+
+.merits-count {
+  display: inline-block;
+  animation: story-count 0.5s ease-out;
+  min-width: 1.2em;
+  text-align: right;
+}
+
+@keyframes story-count {
+  40% {
+    transform: scale(1.5);
+  }
+}
+
+.merits-button:hover {
+  background: #fbe0ae;
+}
+
+.job-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+}
+
+.job-card-icon {
+  flex-shrink: 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f1e8fa;
+  color: var(--story-purple);
+  font-size: 24px;
+}
+
+.job-card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.job-card-text h2,
+.job-card-text p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-card-text h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.job-card-text p {
+  color: var(--story-soft);
+  font-size: 13px;
+}
+
+.job-card-text .job-reason {
+  color: #b3261e;
+  font-style: italic;
+}
+
+.job-pay {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.job-pay.offered {
+  opacity: 0.6;
+}
+
+.step-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* The bar and the button are one thing: it fills with love, and then you press it. */
+.step-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  margin-top: 10px;
+  padding: 0 16px;
+  overflow: hidden;
+  border: none;
+  border-radius: 14px;
+  background: #f0e6da;
+  color: var(--story-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: default;
+  box-sizing: border-box;
+  touch-action: manipulation;
+}
+
+.step-fill {
+  position: absolute;
+  inset: 0;
+  background: #d9c8f2;
+  transform-origin: left;
+  transition: transform 0.25s ease-out;
+}
+
+.step-label,
+.step-cost {
+  position: relative;
+  white-space: nowrap;
+}
+
+.step-cost {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-button.ready {
+  color: #fff;
+  cursor: pointer;
+}
+
+.step-button.ready .step-fill {
+  /* At once, or white text sits on the pale part for a moment. */
+  transition: none;
+  background: var(--story-purple);
+}
+
+.step-button.ready:hover .step-fill {
+  background: #553c9a;
+}
+
+.step-button.ready:active {
+  transform: scale(0.98);
+}
+
+.step-button:focus-visible,
+.job-icon-button:focus-visible,
+.merits-button:focus-visible {
+  outline: 3px solid #b79df0;
+  outline-offset: 2px;
+}
+
+.step-done {
+  justify-content: center;
+  color: var(--story-soft);
+}
+
+.things-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px;
+  overflow: hidden auto;
+}
+
+.things-scroll > .panel {
+  animation: story-fade-in 0.6s ease-out;
+}
+
+.merits-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 10px 16px;
+}
+
+.merits-sheet-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+@keyframes story-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* One line under the counters. It takes no room, so nothing moves when it comes and goes. */
+.story-caption {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.story-caption p {
+  margin: 0;
+  padding: 6px 18px;
+  border-radius: 20px;
+  background: rgb(255 250 242 / 0.92);
+  color: #4a3326;
+  font-family:
+    'Comic Sans MS', 'Chalkduster', 'Bradley Hand', cursive, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  text-align: center;
+  animation: story-fade-in 0.6s ease-out;
+}
+
+@media (max-width: 768px) {
+  .job-section {
+    padding: 0 12px 10px;
+  }
+
+  .job-icons {
+    height: 48px;
+  }
+
+  .merits-button {
+    top: 4px;
+    right: 12px;
+  }
+
+  .story-caption {
+    top: calc(100% + 6px);
+  }
+
+  .story-caption p {
+    font-size: 16px;
+  }
+}
+
+/* A phone on its side scrolls as one page. */
+@media (max-height: 560px) {
+  .story-panel:not(.review-sheet) {
+    overflow-y: auto;
+  }
+
+  .story-panel:not(.review-sheet) .things-scroll {
+    flex: none;
+    overflow: visible;
+  }
+
+  .job-icons {
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-icon-button,
+  .merits-button,
+  .merits-count,
+  .review-form .chosen,
+  .things-scroll > .panel,
+  .story-caption p {
+    animation: none;
+  }
+}
+
+/* Walking needs arrow keys, so a phone has no use for the button. */
+@media (hover: none) and (pointer: coarse) {
+  .bottom-controls .run-button {
+    display: none;
+  }
+}
+
+.walk-hint {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #fffaf2;
+  color: var(--story-soft);
+  font-size: 14px;
+  white-space: nowrap;
+}

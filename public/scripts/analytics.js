@@ -25,7 +25,6 @@
   var GA4_ID = 'G-6DF4GDC8K1';
 
   var APP_MAP = {
-    '/agility/': { name: 'agility', group: 'Music' },
     '/cats/':    { name: 'cats',    group: 'Games' },
     '/chords/':  { name: 'chords',  group: 'Music' },
     '/corp/':    { name: 'corp',    group: 'Games' },

@@ -38,7 +38,7 @@ categories, on a lifecycle ladder.
 
 Beneath the three catalog categories, apps share **domain clusters** in code:
 music/audio/notation (drums, chords, scales, stanza, encore, words, count, pitch,
-melodia, midi, agility) and comics/zines (zines, zinebox, lyrefly, scrapboard). The
+melodia, midi) and comics/zines (zines, zinebox, lyrefly, scrapboard). The
 shared code (`src/shared/**`), the shared UI catalog (`/ui/`), the shared token
 families, and per-app `DESIGN.md` overrides are what make the portfolio read as one
 product family while each app keeps its own identity. See

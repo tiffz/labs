@@ -4,6 +4,7 @@ const config: KnipConfig = {
   entry: [
     'src/index.html',
     'src/cats/index.html',
+    'src/cats/overhaul/index.html',
     'src/zines/index.html',
     'src/drums/index.html',
     'src/story/index.html',
@@ -11,7 +12,6 @@ const config: KnipConfig = {
     'src/forms/index.html',
     'src/scales/index.html',
     'src/melodia/index.html',
-    'src/agility/index.html',
     'src/encore/index.html',
     'src/stanza/index.html',
     'src/sight/index.html',
@@ -31,6 +31,7 @@ const config: KnipConfig = {
     'src/404.html',
     // Include TS entry points explicitly so transitive deps are tracked
     'src/cats/main.tsx',
+    'src/cats/overhaul/main.tsx',
     'src/zines/main.tsx',
     'src/corp/main.tsx',
     'src/drums/main.tsx',
@@ -43,7 +44,6 @@ const config: KnipConfig = {
     'src/pitch/main.tsx',
     'src/count/main.tsx',
     'src/words/main.tsx',
-    'src/agility/main.tsx',
     'src/encore/main.tsx',
     'src/stanza/main.tsx',
     'src/sight/main.tsx',

@@ -27,9 +27,16 @@ test.describe('Encore Originals chord paint', () => {
     await slowDevice(page);
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     const CLICKS = 8;
+    // Clicks are queued before the next bar's chord, so wait for the chord of the last bar too.
     await expect
-      .poll(async () => (await heardSounds(page)).clicks.length, { timeout: 20_000 })
-      .toBeGreaterThanOrEqual(CLICKS);
+      .poll(
+        async () => {
+          const { clicks, notes } = await heardSounds(page);
+          return clicks.length >= CLICKS && notes.some((note) => note.heard > clicks[CLICKS - 5].heard + 0.1);
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true);
 
     const { clicks, notes } = await heardSounds(page);
     const beatOne = notes[0];
@@ -39,6 +46,18 @@ test.describe('Encore Originals chord paint', () => {
       expect(click.heard - beatOne.heard, `click ${i + 1}`).toBeCloseTo(i * beatSec, 2);
     });
     expectChordOnEachBar(clicks.slice(0, CLICKS), notes, 4);
+  });
+
+  test('stops the metronome with the song, with no click after the last bar', async ({ page }) => {
+    await page.getByRole('button', { name: 'Metronome', exact: true }).click();
+    const loop = page.getByRole('button', { name: 'Loop song' });
+    if ((await loop.getAttribute('aria-pressed')) === 'true') await loop.click();
+    await slowDevice(page);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    // Two bars of four at 80 bpm take 6 s, and then Play shows again.
+    await expect.poll(async () => (await heardSounds(page)).clicks.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(8);
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 20_000 });
+    expect((await heardSounds(page)).clicks).toHaveLength(8);
   });
 
   test('moves a selected chord when clicking another word', async ({ page }) => {

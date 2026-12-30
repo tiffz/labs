@@ -138,7 +138,7 @@ describe('React app a11y guardrails', () => {
   ]);
 
   /** Dense single-task apps may omit <SkipToMain />; still require `<main id="main">`. */
-  const SKIP_TO_MAIN_OPT_OUT = new Set<string>(['agility']);
+  const SKIP_TO_MAIN_OPT_OUT = new Set<string>([]);
 
   describe.each(apps.map(({ app, file }) => [app, file]))('%s/App.tsx', (app, file) => {
     const source = fs.readFileSync(file, 'utf8');

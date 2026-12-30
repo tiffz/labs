@@ -1,0 +1,152 @@
+import React, { useEffect, useState } from 'react';
+import { jobData, type JobData } from '../../data/jobData';
+import { getPromotionCost } from '../../systems/jobTrainingSystem';
+import { calculateInterviewCost } from '../../systems/interviewSystem';
+import type { GameState } from '../../game/types';
+import MaterialIcon from '../../icons/MaterialIcon';
+import HeartIcon from '../../icons/HeartIcon';
+import FishIcon from '../../icons/FishIcon';
+import { formatAmount, formatPrice } from '../../utils/formatAmount';
+
+interface JobPanelProps {
+  game: GameState;
+  /** Your boosts, so the card shows what you really earn. */
+  payBoost: number;
+  onPromote: (jobId: string) => void;
+  onInterview: (jobId: string) => void;
+}
+
+const formatRate = (rate: number) =>
+  rate < 1e6
+    ? rate.toLocaleString('en-US', { maximumFractionDigits: rate < 10 ? 1 : 0 })
+    : formatAmount(rate);
+
+/** Long enough for a run of quick clicks to stop. */
+const SETTLE_MS = 700;
+
+/** The next step in a job. Love fills it up, and then you press it. */
+function StepButton({
+  label,
+  love,
+  cost,
+  onClick,
+}: {
+  label: string;
+  love: number;
+  cost: number;
+  onClick: () => void;
+}) {
+  const isReady = love >= cost;
+  // The interview becomes the promotion under your finger, so the next click may not mean it.
+  const kind = label.split(' ')[0];
+  const [settled, setSettled] = useState(kind);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(kind), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [kind]);
+  const canPress = isReady && settled === kind;
+  return (
+    <button
+      type="button"
+      className={`step-button ${isReady ? 'ready' : ''}`}
+      // Not `disabled`: that would drop keyboard focus each time love runs out.
+      onClick={() => canPress && onClick()}
+      aria-disabled={!canPress}
+    >
+      <span
+        className="step-fill"
+        style={{ transform: `scaleX(${Math.min(love / cost, 1)})` }}
+      />
+      <span className="step-label">{label}</span>
+      <span className="step-cost">
+        <HeartIcon className="step-icon" />
+        {isReady ? '' : `${formatAmount(love)} / `}
+        {formatPrice(cost)}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * One job at a time, on one card that never changes size. Your other jobs keep paying, and their
+ * icons sit on top.
+ */
+const JobPanel: React.FC<JobPanelProps> = ({
+  game,
+  payBoost,
+  onPromote,
+  onInterview,
+}) => {
+  const jobs = jobData.filter(({ id }) => game.unlockedJobs.includes(id));
+  const [chosen, setChosen] = useState<string | null>(null);
+  /** The newest job you hold, until you pick another. */
+  const current =
+    jobs.find(({ id }) => id === chosen) ??
+    [...jobs].reverse().find(({ id }) => game.jobLevels[id]) ??
+    jobs[0];
+
+  const pay = (job: JobData, level: number) =>
+    formatRate(job.levels[level - 1].treatsPerSecond * payBoost);
+  const level = game.jobLevels[current.id] ?? 0;
+  const isTop = level >= current.levels.length;
+  const reason = game.jobInterviews[current.id]?.lastRejectionReason;
+
+  return (
+    <section className="job-section" aria-label="Job">
+      <div className="job-icons">
+        {jobs.length > 1 &&
+          jobs.map((job) => (
+            <button
+              key={job.id}
+              type="button"
+              className="job-icon-button"
+              aria-label={job.name}
+              aria-pressed={job === current}
+              title={job.name}
+              onClick={() => setChosen(job.id)}
+            >
+              <MaterialIcon icon={job.icon} />
+              {!game.jobLevels[job.id] && job !== current && (
+                <span className="news-dot" role="img" aria-label="New" />
+              )}
+            </button>
+          ))}
+      </div>
+      <div className="job-card">
+        <MaterialIcon icon={current.icon} className="job-card-icon" />
+        <div className="job-card-text">
+          <h2>{level ? current.levels[level - 1].title : current.name}</h2>
+          {level === 0 && reason ? (
+            <p className="job-reason">&ldquo;{reason}&rdquo;</p>
+          ) : (
+            <p>{level ? current.name : 'Now hiring'}</p>
+          )}
+        </div>
+        <span className={`job-pay ${level ? '' : 'offered'}`}>
+          {pay(current, Math.max(level, 1))}
+          <FishIcon className="step-icon" />
+          /s
+        </span>
+      </div>
+      {level === 0 ? (
+        <StepButton
+          label="Interview"
+          love={game.love}
+          cost={calculateInterviewCost(current.id)}
+          onClick={() => onInterview(current.id)}
+        />
+      ) : isTop ? (
+        <div className="step-button step-done">Top of the ladder</div>
+      ) : (
+        <StepButton
+          label={`Get promoted (${pay(current, level + 1)}/s)`}
+          love={game.love}
+          cost={getPromotionCost(current.id, level)!}
+          onClick={() => onPromote(current.id)}
+        />
+      )}
+    </section>
+  );
+};
+
+export default JobPanel;

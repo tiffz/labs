@@ -99,15 +99,6 @@
     --labs-control-focus-ring-inset-color: var(--pulse-accent, #00ff41);
   }
 
-  .agility-root {
-    --labs-popover-shadow: 4px 4px 0 rgba(41, 37, 36, 0.22);
-    --labs-popover-border: var(--ag-panel-border-width, 3px) solid
-      var(--ag-panel-border, #292524);
-    --labs-popover-bg: var(--ag-panel-bg, #fffefb);
-    --labs-popover-radius: var(--ag-panel-radius, 4px);
-    --labs-control-focus-ring-inset-color: var(--ag-accent, #dc2626);
-  }
-
   .forms-app {
     --labs-popover-shadow: 0 12px 28px rgba(15, 23, 42, 0.35);
     --labs-popover-border: 1px solid var(--border-color, #334155);

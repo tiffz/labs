@@ -89,12 +89,6 @@
     "best-practices": 100,
     "seo": 100
   },
-  "/agility/": {
-    "performance": 55,
-    "accessibility": 96,
-    "best-practices": 100,
-    "seo": 100
-  },
   "/gesture/": {
     "performance": 55,
     "accessibility": 100,

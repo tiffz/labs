@@ -17,7 +17,6 @@ export type AppThemeId =
   | 'pulse'
   | 'story'
   | 'zines'
-  | 'agility'
   | 'midi'
   | 'encore'
   | 'stanza'
@@ -390,20 +389,6 @@ const THEMES: Record<AppThemeId, Theme> = {
   }),
   story: buildTheme({ mode: 'light', ...MUSIC_LIGHT_DEFAULT }),
   zines: buildTheme({ mode: 'light', ...MUSIC_LIGHT_DEFAULT }),
-  agility: buildTheme({
-    mode: 'light',
-    fontFamily: "'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace",
-    primary: '#059669',
-    secondary: '#292524',
-    backgroundDefault: '#f7fee7',
-    backgroundPaper: '#fffefb',
-    textPrimary: '#1c1917',
-    textSecondary: '#57534e',
-    divider: 'rgba(41, 37, 36, 0.14)',
-    radius: 4,
-    spacingBase: 5,
-    readable: true,
-  }),
   // Warm sand and indigo: the palette of tilework and manuscript ink, chosen so
   // the amber "retuned key" state reads as a highlight rather than a warning.
   // M3 shape and type rhythm via `materialPolish`, matching Encore.

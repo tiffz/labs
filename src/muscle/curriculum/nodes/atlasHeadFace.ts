@@ -24,7 +24,8 @@ export const atlasHeadFaceNodes = [
   muscle('muscle_risorius', 'Risorius', 'shoulder_neck', 0, 'egg', atlasExtras),
   muscle('muscle_bucinator', 'Bucinator', 'shoulder_neck', 1, 'egg', atlasExtras),
   muscle('muscle_corrugator_supercilii', 'Corrugator supercilii', 'shoulder_neck', 0, 'egg', atlasExtras),
-  muscle('muscle_depressor_labii_superioris', 'Depressor labii superioris', 'shoulder_neck', 0, 'egg', atlasExtras),
+  // The model mislabels this mesh, and the id keeps its name: it sits below the mouth.
+  muscle('muscle_depressor_labii_superioris', 'Depressor labii inferioris', 'shoulder_neck', 0, 'egg', atlasExtras),
   muscle('muscle_depressor_septi_nasi', 'Depressor septi nasi', 'shoulder_neck', 0, 'egg', atlasExtras),
   muscle('muscle_levator_anguli_oris', 'Levator anguli oris', 'shoulder_neck', 0, 'egg', atlasExtras),
   muscle('muscle_levator_nasolabialis', 'Levator nasolabialis', 'shoulder_neck', 0, 'egg', atlasExtras),

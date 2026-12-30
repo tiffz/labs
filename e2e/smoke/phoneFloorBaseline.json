@@ -62,9 +62,6 @@
     },
     "smallText": 3
   },
-  "/agility/": {
-    "smallText": 2
-  },
   "/gesture/": {
     "smallText": 2
   },
@@ -130,5 +127,8 @@
   "/zines/": {
     "smallText": 1
   },
-  "/drums/universal_tom/": {}
+  "/drums/universal_tom/": {},
+  "/cats/overhaul/": {
+    "smallText": 4
+  }
 }

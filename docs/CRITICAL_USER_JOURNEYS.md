@@ -97,7 +97,6 @@ All micro-apps maintain `src/<app>/CUJs.md` (22/22). Primary journeys with inter
 | Words      | [`src/words/CUJs.md`](../src/words/CUJs.md)     | Prosody drills                                               |
 | Pitch      | [`src/pitch/CUJs.md`](../src/pitch/CUJs.md)     | Interval training                                            |
 | Cats       | [`src/cats/CUJs.md`](../src/cats/CUJs.md)       | Game loop                                                    |
-| Agility    | [`src/agility/CUJs.md`](../src/agility/CUJs.md) | Latency / MIDI drills                                        |
 | Count      | [`src/count/CUJs.md`](../src/count/CUJs.md)     | Rhythm counting                                              |
 | Forms      | [`src/forms/CUJs.md`](../src/forms/CUJs.md)     | Form builder                                                 |
 | Story      | [`src/story/CUJs.md`](../src/story/CUJs.md)     | Narrative reader                                             |

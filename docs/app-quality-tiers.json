@@ -75,12 +75,6 @@
       "usage": null,
       "why": "Listed publicly as experimental, and demoed to a teacher. No durable user data — state lives in the URL, so a regression costs nothing but a reload."
     },
-    "agility": {
-      "tier": "standard",
-      "criticality": "medium",
-      "usage": null,
-      "why": "Default standard pending GA."
-    },
     "zines": {
       "tier": "standard",
       "criticality": "medium",

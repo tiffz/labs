@@ -1,342 +1,111 @@
-import { useCallback, useEffect, useReducer, useState, type ReactElement } from 'react';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
+import { useEffect, useState, type ReactElement } from 'react';
+import LabsSelect from '../shared/components/LabsSelect';
 import SkipToMain from '../shared/components/SkipToMain';
-import LabsDebugDock from '../shared/components/LabsDebugDock';
-import LabsDebugStateDump from '../shared/components/LabsDebugStateDump';
-import { isLabsDebugFull } from '../shared/debug/labsDebugAccess';
 import { createAppAnalytics } from '../shared/utils/analytics';
+import { LESSONS } from './curriculum/lessons';
+import { LessonAudio } from './lessonAudio';
+import LessonScreen from './LessonScreen';
+import type { TakeScore } from './scoring/scoreTake';
 import {
-  calibrationTransposeSemitones,
-  computeTransposeToFitRange,
-  scoreMidiRange,
-  transposeScore,
-} from './music';
-import { inferTierFromTrail } from './analysis';
-import { recordAttemptForHelp, getHelpLevel } from './helpLevel';
-import { pickMelodyPart } from '../shared/music/melodiaPipeline/partUtils';
-import { buildPitchedOnsets } from './music';
-import {
-  recordAttempt,
-  readCalibrationDone,
-  readCalibrationMidi,
-  readComfortRange,
-  readPathIndex,
-  writePathIndex,
-  writeLastExerciseId,
-  type ComfortRange,
+  readDone,
+  readRange,
+  readTuneId,
+  writeDone,
+  writeRange,
+  writeTuneId,
 } from './storage';
-import { initialMelodiaState, melodiaReducer, type MelodiaPhase } from './store';
-import { getMelodiaCatalog, getMelodiaExerciseById } from './curriculum/catalog';
-import {
-  getLinearCurriculumExerciseId,
-  linearCurriculumLength,
-} from './curriculum/linearPath';
-import { curriculumEntryToExercise } from './curriculum/mapExercise';
-import CalibrationPhase from './phases/CalibrationPhase';
-import AudiationPhase from './phases/AudiationPhase';
-import SingPhase from './phases/SingPhase';
-import ReviewPhase from './phases/ReviewPhase';
-import type { MelodiaExercise } from './types';
-import type { PianoScore } from '../shared/music/scoreTypes';
+import type { VoiceRange } from './types';
+import VoiceSetup from './VoiceSetup';
 
 const analytics = createAppAnalytics('melodia');
 
-interface ChosenTranspose {
-  semitones: number;
-  warning: string | null;
-}
-
-function chooseTranspose(
-  score: PianoScore,
-  calibrationMidi: number | null,
-  comfort: ComfortRange,
-): ChosenTranspose {
-  if (calibrationMidi !== null) {
-    const r = calibrationTransposeSemitones(score, calibrationMidi);
-    return { semitones: r.semitones, warning: r.warning };
-  }
-  const range = scoreMidiRange(score);
-  if (!range) return { semitones: 0, warning: null };
-  const r = computeTransposeToFitRange(range.min, range.max, comfort.low, comfort.high);
-  return { semitones: r.semitones, warning: r.warning ?? null };
-}
-
-function loadCatalogExercise(
-  id: string,
-  calibrationMidi: number | null,
-  comfort: ComfortRange,
-): { exercise: MelodiaExercise; transposeSemitones: number; transposeWarning: string | null } | null {
-  const entry = getMelodiaExerciseById(id);
-  if (!entry) return null;
-  const { semitones, warning } = chooseTranspose(entry.score, calibrationMidi, comfort);
-  const score = semitones === 0 ? entry.score : transposeScore(entry.score, semitones);
-  const base = curriculumEntryToExercise(entry);
-  const exercise: MelodiaExercise = { ...base, score };
-  return { exercise, transposeSemitones: semitones, transposeWarning: warning };
-}
+const ALL_TUNES = LESSONS.flatMap((lesson) => lesson.tunes.map((tune, i) => ({ lesson, tune, number: i + 1 })));
 
 export default function App(): ReactElement {
-  const debugMode = isLabsDebugFull();
-  const [state, dispatch] = useReducer(melodiaReducer, initialMelodiaState);
-  const [hydrated, setHydrated] = useState(false);
+  const [audio] = useState(() => new LessonAudio());
+  const [range, setRange] = useState(readRange);
+  const [choosingVoice, setChoosingVoice] = useState(false);
+  const [done, setDone] = useState(readDone);
+  const [index, setIndex] = useState(() => Math.max(0, ALL_TUNES.findIndex((t) => t.tune.id === readTuneId())));
 
-  useEffect(() => {
-    const calibrationDone = readCalibrationDone();
-    const phase: MelodiaPhase = debugMode
-      ? 'debug'
-      : calibrationDone
-        ? 'audiation'
-        : 'calibration';
-    dispatch({
-      type: 'INIT',
-      phase,
-      pathIndex: readPathIndex(),
-      pathLength: linearCurriculumLength(),
-      comfort: readComfortRange(),
-      calibrationMidi: readCalibrationMidi(),
-      debugMode,
-    });
-    setHydrated(true);
-  }, [debugMode]);
+  useEffect(() => () => audio.close(), [audio]);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    if (state.debugMode) return;
-    if (state.phase !== 'audiation') return;
-    if (state.exercise) return;
-    const id = getLinearCurriculumExerciseId(state.pathIndex);
-    if (!id) return;
-    const loaded = loadCatalogExercise(id, state.calibrationMidi, state.comfort);
-    if (!loaded) return;
-    writeLastExerciseId(id);
-    const helpLevel = getHelpLevel(loaded.exercise.id);
-    dispatch({
-      type: 'LOAD_EXERCISE',
-      exercise: loaded.exercise,
-      transposeSemitones: loaded.transposeSemitones,
-      transposeWarning: loaded.transposeWarning,
-      pathIndex: state.pathIndex,
-      helpLevel,
-    });
-    analytics.trackEvent('lesson_load', {
-      id,
-      transpose: loaded.transposeSemitones,
-    });
-  }, [
-    hydrated,
-    state.debugMode,
-    state.phase,
-    state.exercise,
-    state.pathIndex,
-    state.calibrationMidi,
-    state.comfort,
-  ]);
+  const { lesson, tune, number } = ALL_TUNES[index]!;
+  const next = ALL_TUNES[index + 1];
 
-  const onCalibrationComplete = useCallback(
-    (result: { calibrationMidi: number | null; comfort: ComfortRange }) => {
-      dispatch({
-        type: 'CALIBRATION_DONE',
-        calibrationMidi: result.calibrationMidi,
-        comfort: result.comfort,
-      });
-      analytics.trackEvent('calibration_done', {
-        captured: result.calibrationMidi !== null,
-      });
-    },
-    [],
-  );
+  const open = (to: number) => {
+    setIndex(to);
+    writeTuneId(ALL_TUNES[to]!.tune.id);
+  };
 
-  const onAudiationDone = useCallback(() => {
-    dispatch({ type: 'AUDIATION_DONE' });
-  }, []);
+  /** Opens the lesson at the first tune not yet sung right, or at its first if they all are. */
+  const openLesson = (lessonId: string) => {
+    const inLesson = ALL_TUNES.map((t, i) => ({ ...t, i })).filter((t) => t.lesson.id === lessonId);
+    open((inLesson.find((t) => !done.includes(t.tune.id)) ?? inLesson[0]!).i);
+  };
 
-  const onAudiationContinue = useCallback(() => {
-    dispatch({ type: 'GO_SING' });
-  }, []);
+  const onScored = (score: TakeScore) => {
+    analytics.trackEvent('take_scored', { tune: tune.id, right: score.right, total: score.total });
+    if (score.right < score.total || done.includes(tune.id)) return;
+    const updated = [...done, tune.id];
+    setDone(updated);
+    writeDone(updated);
+  };
 
-  const onPitchSample = useCallback((sample: { t: number; midi: number | null }) => {
-    dispatch({ type: 'RECORD_PITCH_SAMPLE', t: sample.t, midi: sample.midi });
-  }, []);
-
-  const onSingStop = useCallback(
-    (blob: Blob | null) => {
-      dispatch({ type: 'SING_STOP', performanceBlob: blob });
-      dispatch({ type: 'GO_REVIEW' });
-      const ex = state.exercise;
-      if (!ex) return;
-      const part = pickMelodyPart(ex.score);
-      const pitched = buildPitchedOnsets(ex.score, part, 0);
-      const tier = inferTierFromTrail(state.pitchTrail.concat([]), pitched);
-      recordAttempt(ex.id, tier);
-      const outcome = recordAttemptForHelp(ex.id, tier);
-      if (outcome.bumped) {
-        dispatch({ type: 'SET_HELP_LEVEL', level: outcome.helpLevel });
-        analytics.trackEvent('help_level_bump', {
-          id: ex.id,
-          level: outcome.helpLevel,
-        });
-      }
-    },
-    [state.exercise, state.pitchTrail],
-  );
-
-  const onPracticeAgain = useCallback(() => {
-    dispatch({ type: 'PRACTICE_AGAIN' });
-    if (state.exercise) {
-      const fresh = getHelpLevel(state.exercise.id);
-      dispatch({ type: 'SET_HELP_LEVEL', level: fresh });
-    }
-  }, [state.exercise]);
-
-  const onNextLesson = useCallback(() => {
-    const next = state.pathIndex + 1;
-    writePathIndex(next);
-    dispatch({ type: 'NEXT_LESSON_PENDING' });
-    dispatch({ type: 'INIT', phase: 'audiation', pathIndex: next, pathLength: state.pathLength, comfort: state.comfort, calibrationMidi: state.calibrationMidi, debugMode: state.debugMode });
-  }, [state.calibrationMidi, state.comfort, state.debugMode, state.pathIndex, state.pathLength]);
-
-  const isPathLastLesson = state.pathIndex + 1 >= state.pathLength;
-  const showSessionShell = state.phase !== 'calibration' && state.phase !== 'debug';
+  const onVoice = (chosen: VoiceRange) => {
+    writeRange(chosen);
+    setRange(chosen);
+    setChoosingVoice(false);
+  };
 
   return (
     <div className="melodia-app">
       <SkipToMain />
       <main id="main" className="melodia-main">
-        {state.phase === 'calibration' && (
-          <CalibrationPhase onComplete={onCalibrationComplete} />
-        )}
-
-        {state.phase === 'debug' && <DebugCatalog />}
-
-        {showSessionShell && state.exercise && (
-          <Box className="melodia-journal-card" sx={{ mb: 2.5 }}>
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={0.5}
-              sx={{
-                justifyContent: "space-between",
-                alignItems: { sm: 'flex-start' }
-              }}>
-              <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700, lineHeight: 1.2, m: 0 }}>
-                {state.exercise.score.title || 'Exercise'}
-              </Typography>
-              <Stack direction="row" spacing={1.25} className="melodia-ink-pink">
-                <Typography variant="caption">
-                  Lesson {state.pathIndex + 1}
-                  {state.pathLength > 0 ? ` / ${state.pathLength}` : ''}
-                </Typography>
-                {state.helpLevel > 0 && (
-                  <Typography variant="caption">Help L{state.helpLevel}</Typography>
-                )}
-              </Stack>
-            </Stack>
-            {state.transposeWarning && (
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                  display: "block",
-                  mt: 0.25
-                }}>
-                {state.transposeWarning}
-              </Typography>
-            )}
-          </Box>
-        )}
-
-        {state.phase === 'audiation' && state.exercise && (
-          <AudiationPhase
-            exercise={state.exercise}
-            pathIndex={state.pathIndex}
-            transposeSemitones={state.transposeSemitones}
-            helpLevel={state.helpLevel}
-            audiationDone={state.audiationDone}
-            onDone={onAudiationDone}
-            onContinue={onAudiationContinue}
-          />
-        )}
-
-        {state.phase === 'audiation' && !state.exercise && !state.debugMode && (
-          <Typography variant="body2" sx={{
-            color: "text.secondary"
-          }}>
-            Loading your lesson…
-          </Typography>
-        )}
-
-        {state.phase === 'sing' && state.exercise && (
-          <SingPhase
-            exercise={state.exercise}
-            helpLevel={state.helpLevel}
-            pitchTrail={state.pitchTrail}
-            onPitchSample={onPitchSample}
-            onStop={onSingStop}
-          />
-        )}
-
-        {state.phase === 'review' && state.exercise && (
-          <ReviewPhase
-            exercise={state.exercise}
-            pitchTrail={state.pitchTrail}
-            performanceBlob={state.performanceBlob}
-            isPathLastLesson={isPathLastLesson}
-            onPracticeAgain={onPracticeAgain}
-            onNextLesson={onNextLesson}
-          />
+        {!range || choosingVoice ? (
+          <VoiceSetup onDone={onVoice} onKeep={range ? () => setChoosingVoice(false) : undefined} />
+        ) : (
+          <>
+            <header className="melodia-header">
+              <h1>Melodia</h1>
+              <LabsSelect
+                wrapperClassName="melodia-lesson-select"
+                aria-label="Lesson"
+                value={lesson.id}
+                onChange={(event) => openLesson(event.target.value)}
+              >
+                {LESSONS.map((l, i) => (
+                  <option key={l.id} value={l.id}>
+                    {i + 1}. {l.title}
+                  </option>
+                ))}
+              </LabsSelect>
+            </header>
+            <p className="melodia-goal">
+              {lesson.goal}{' '}
+              <span className="melodia-tune-count">
+                Tune {number} of {lesson.tunes.length}
+              </span>
+            </p>
+            <LessonScreen
+              key={tune.id}
+              audio={audio}
+              tune={tune}
+              range={range}
+              number={number}
+              nextLabel={!next ? 'Back to start' : next.lesson === lesson ? 'Next tune' : 'Next lesson'}
+              onScored={onScored}
+              onNextTune={() => open(next ? index + 1 : 0)}
+            />
+            <footer className="melodia-footer">
+              <Button size="small" onClick={() => setChoosingVoice(true)}>
+                Change voice
+              </Button>
+            </footer>
+          </>
         )}
       </main>
-      {debugMode && (
-        <LabsDebugDock appId="melodia" accentColor="#e91e8c" title="Melodia" defaultCollapsed>
-          <LabsDebugStateDump
-            data={{
-              phase: state.phase,
-              pathIndex: state.pathIndex,
-              helpLevel: state.helpLevel,
-              calibrationMidi: state.calibrationMidi,
-              comfort: state.comfort,
-              exerciseId: state.exercise?.id,
-              trailLen: state.pitchTrail.length,
-            }}
-          />
-        </LabsDebugDock>
-      )}
     </div>
-  );
-}
-
-function catalogExerciseHref(entryId: string): string {
-  const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
-  params.set('exercise', entryId);
-  const q = params.toString();
-  return `${typeof window !== 'undefined' ? window.location.pathname : '/'}${q ? `?${q}` : ''}`;
-}
-
-function DebugCatalog(): ReactElement {
-  return (
-    <Stack spacing={2}>
-      <Typography variant="h2">Catalog (debug)</Typography>
-      <Typography variant="body2" sx={{
-        color: "text.secondary"
-      }}>
-        Calibration is bypassed in debug mode. Pick any exercise to inspect the pipeline.
-      </Typography>
-      <Stack component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }} spacing={1}>
-        {getMelodiaCatalog().map((entry) => (
-          <Box component="li" key={entry.id}>
-            <Button
-              variant="outlined"
-              fullWidth
-              sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
-              href={catalogExerciseHref(entry.id)}
-            >
-              Book {entry.book} · No. {entry.number}: {entry.title ?? entry.id}
-            </Button>
-          </Box>
-        ))}
-      </Stack>
-    </Stack>
   );
 }

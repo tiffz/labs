@@ -43,13 +43,9 @@ This document describes **what exists in the repo**, **what is intentionally man
 | **UI catalog — Melodia tab**   | [`src/ui/melodia/MelodiaCorpusReview.tsx`](../../src/ui/melodia/MelodiaCorpusReview.tsx) | Load a single MusicXML file in the browser: **`normalizePianoScore`**, list **`validation_report`**, show **HRMF**, edit JSON, **VexFlow** first-measure preview (`drawMelodiaFirstMeasurePreview`). Download JSON for **manual** placement under `src/melodia/curriculum/data/`. |
 | **LLM-assisted review prompt** | [`docs/llm-review-prompt.md`](./docs/llm-review-prompt.md)                               | Copy/paste HRMF + `validation_report` into an external chat to triage flags (no API in-repo).                                                                                                                                                                                     |
 
-### 1.4 What the learner app actually loads
+### 1.4 What the learner app loads
 
-- **Shipped shape** is **`MelodiaCurriculumExercise`** ([`types.ts`](../../src/shared/music/melodiaPipeline/types.ts)): `id`, `book`, `number`, optional `title`, `melodiaLevel`, `key`, `timeSignature`, `tempoSuggestion`, **`score`**, optional `sourceOmHash`.
-- JSON files live in [`src/melodia/curriculum/data/*.json`](../../src/melodia/curriculum/data/); the catalog is glob-loaded in [`src/melodia/curriculum/catalog.ts`](../../src/melodia/curriculum/catalog.ts).
-- Linear order is [`src/melodia/curriculum/path.json`](../../src/melodia/curriculum/path.json) (list of `exerciseIds`), resolved by [`linearPath.ts`](../../src/melodia/curriculum/linearPath.ts). Seeded development content uses a small static set (e.g. `melodia-b1-001` …).
-
-**Important:** The **ingest output** (`NormalizedMelodiaExercise`) is **not** the same JSON shape as **`MelodiaCurriculumExercise`**. There is **no checked-in script** that maps ingest JSON → curriculum files (book/number/title/tempo, stable ids like `melodia-b1-042`, etc.).
+Since the December 2026 rebuild, the app reads only [`src/melodia/curriculum/lessons.ts`](../../src/melodia/curriculum/lessons.ts): short tunes in a syllable notation, each lesson adding one thing. **It does not read this pipeline's JSON.** An imported melody would have to be rewritten in that notation by hand, or by a converter nobody has written. The steps below that mention `curriculum/data/` or `path.json` describe the old app.
 
 ---
 

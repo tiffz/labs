@@ -2,13 +2,11 @@
 
 Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
-## CUJ-001: Sight-sing with mic input
+## CUJ-001: Sing a new tune and learn what was off
 
-**Primary goal:** Load Melodia and see pitch feedback UI.
-
-| Step | Action             | Performance budget (p95)                                              | Verification                   |
-| ---- | ------------------ | --------------------------------------------------------------------- | ------------------------------ |
-| 1    | Open `/melodia/`   | Primary controls ≤ 3 s (dev hard refresh)                             | `e2e/smoke/app-shells.spec.ts` |
-| 2    | Grant mic and sing | Pitch feedback latency ≤ 100 ms perceived (audio path, not UI budget) | manual                         |
-
-**Visual states** (`e2e/routeRegistry.ts`): `melodia` — landing shell, desktop + mobile.
+| Step | Action                                  | Verification                                 |
+| ---- | --------------------------------------- | -------------------------------------------- |
+| 1    | Pick a voice                            | `e2e/smoke/melodia-lesson.spec.ts`           |
+| 2    | Tap the rhythm                          | same                                         |
+| 3    | Sing with a mic                         | same, with a stand-in singer                 |
+| 4    | See each note marked right, low or high | same: one take in tune, one with a flat note |

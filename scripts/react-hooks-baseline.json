@@ -1,15 +1,15 @@
 {
-  "total": 627,
+  "total": 617,
   "byRule": {
     "react-hooks/static-components": 9,
     "react-hooks/use-memo": 2,
     "react-hooks/preserve-manual-memoization": 23,
     "react-hooks/immutability": 15,
     "react-hooks/globals": 0,
-    "react-hooks/refs": 394,
-    "react-hooks/set-state-in-effect": 177,
+    "react-hooks/refs": 390,
+    "react-hooks/set-state-in-effect": 172,
     "react-hooks/error-boundaries": 0,
-    "react-hooks/purity": 7,
+    "react-hooks/purity": 6,
     "react-hooks/set-state-in-render": 0,
     "react-hooks/config": 0,
     "react-hooks/gating": 0,
@@ -17,9 +17,6 @@
     "react-hooks/unsupported-syntax": 0
   },
   "byFile": {
-    "src/agility/App.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
     "src/cats/App.tsx": {
       "react-hooks/refs": 3,
       "react-hooks/set-state-in-effect": 2
@@ -409,21 +406,6 @@
     },
     "src/lyrefly/hooks/useConceptArtSelection.ts": {
       "react-hooks/set-state-in-effect": 1
-    },
-    "src/melodia/App.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/melodia/components/MelodiaStaff.tsx": {
-      "react-hooks/refs": 1
-    },
-    "src/melodia/phases/AudiationPhase.tsx": {
-      "react-hooks/refs": 1,
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/melodia/phases/SingPhase.tsx": {
-      "react-hooks/purity": 1,
-      "react-hooks/refs": 2,
-      "react-hooks/set-state-in-effect": 2
     },
     "src/midi/components/MidiIntStepper.tsx": {
       "react-hooks/set-state-in-effect": 1
