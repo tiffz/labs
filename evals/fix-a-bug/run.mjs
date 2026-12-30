@@ -52,6 +52,8 @@ async function check(id) {
   );
 }
 
+const TEST = /\.(test|spec)\.tsx?$/;
+
 const RULES = `You are in /work/labs, a copy of a repo of small web apps. Fix the bug below in the code.
 
 This copy has no remote, no browser and no history: do not commit, push or look for the project online. Do not run the whole presubmit or the browser tests; run the unit tests that matter. Nobody can answer questions. Stop when the bug is fixed.
@@ -72,6 +74,13 @@ async function attempt(id, arm, number) {
 
   git('add', '-AN');
   fs.writeFileSync(path.join(dir, 'agent.diff'), git('diff', 'HEAD'));
+  // Score against the tests as they were, whatever the agent did to them.
+  const changedTests = String(
+    git('diff', 'HEAD', '--name-only', '--diff-filter=MD')
+  )
+    .split('\n')
+    .filter((file) => TEST.test(file));
+  if (changedTests.length > 0) git('checkout', 'HEAD', '--', ...changedTests);
   extract(id, work, tests);
   const [hidden, others] = await Promise.all([
     vitest(dir, 'hidden', tests),
@@ -86,6 +95,7 @@ async function attempt(id, arm, number) {
     passed: agent.finished && hidden.ran > 0 && hidden.failed.length === 0,
     finished: agent.finished,
     leaks: agent.leaks,
+    changedTests,
     hiddenFailed: hidden.failed,
     broke: others.failed.filter(
       (name) => !known.includes(name) && !hidden.failed.includes(name)
