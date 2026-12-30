@@ -343,7 +343,9 @@ export function useStanzaDriveBackup() {
   const [syncPaused, setSyncPaused] = useState(false);
   /** A push would only raise the same question again, so edits wait while the dialog is open. */
   const conflictOpenRef = useRef(false);
-  conflictOpenRef.current = conflict !== null;
+  useEffect(() => {
+    conflictOpenRef.current = conflict !== null;
+  }, [conflict]);
 
   const allowAutoPush = useCallback(
     () => labsDriveAutoPushAllowed(sessionPullSucceededRef.current, manualBackupSucceededRef.current),

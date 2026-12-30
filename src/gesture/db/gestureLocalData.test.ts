@@ -155,7 +155,13 @@ describe('applyGestureMergedPayload', () => {
   it('is not a local change, so a pull does not start a push', async () => {
     await applyGestureMergedPayload({
       packs: [
-        { id: 'pack-1', driveFolderId: 'folder-1', name: 'Cats', linkedAt: '2026-01-01T00:00:00.000Z' },
+        {
+          id: 'pack-1',
+          driveFolderId: 'folder-1',
+          name: 'Cats',
+          linkedAt: '2026-01-01T00:00:00.000Z',
+          lastIndexedAt: '2026-01-01T00:00:00.000Z',
+        },
       ],
       packFiles: [],
       drawHistory: [],

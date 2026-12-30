@@ -26,7 +26,6 @@
     "src/encore/repertoire/songMiscResources.ts": 5,
     "src/encore/theme/encoreM3Layout.ts": 5,
     "src/encore/ui/encoreMediaLinkFormat.ts": 1,
-    "src/gesture/db/gestureChangeBus.ts": 1,
     "src/gesture/drive/gestureFolderPicker.ts": 1,
     "src/gesture/drive/gestureUploadActivity.ts": 1,
     "src/gesture/drive/gestureUploadDirectoryHandle.ts": 1,

@@ -125,7 +125,9 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
   // Callers pass a new function on every render. Subscribing again each time would cancel the
   // waiting push, so subscribe once per enabled session.
   const subscribeRef = useRef(subscribeLocalChanges);
-  subscribeRef.current = subscribeLocalChanges;
+  useEffect(() => {
+    subscribeRef.current = subscribeLocalChanges;
+  });
 
   const cancelPushTimer = useCallback(() => {
     if (autoPushTimerRef.current != null) window.clearInterval(autoPushTimerRef.current);
