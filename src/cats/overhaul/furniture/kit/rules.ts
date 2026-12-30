@@ -205,9 +205,9 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
     const isHeld = shapes.some(({ part }, j) => j !== i && part !== 'post' && holds(j, (left + right) / 2, bottom + 0.5));
     add('nothing floats', isHeld ? 0 : 1, 'post');
   }
-  for (const i of of('bump')) {
-    add('nothing floats', toPoints(shapes[i].outline).filter(([x, y]) => !of('contents').some((j) => holds(j, x, y))).length, 'bump');
-  }
+  const food = of('contents').map((i) => toPoints(shapes[i].outline));
+  for (const i of of('bump'))
+    add('nothing floats', toPoints(shapes[i].outline).filter(([x, y]) => !food.some((points) => contains(points, x, y))).length, 'bump');
   // Posts and no slab: a cloth between pegs. The cat is 209 wide, and all on the wall is measured at half size.
   if (of('post').length > 0 && of('pad').length === 0) {
     const low = facePoints.filter(([, y]) => y < front.bottom + height(front) * 0.35).map(([x]) => x);

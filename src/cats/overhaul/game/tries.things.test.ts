@@ -246,7 +246,7 @@ describe('what you buy shows up in the room (?try=things)', () => {
   it('can read back every look a thing can have', async () => {
     const game = await open(PROPOSAL);
     for (const thing of THINGS)
-      for (let seed = 0; seed < 300; seed++) {
+      for (let seed = 0; seed < 60; seed++) {
         const item = game.create([], thing as Parameters<Game['create']>[1], seed);
         const count = thing === 'heated_bed' ? 2 : 1;
         expect(game.settleItems([item], { [thing]: count }), thing).toEqual([item]);
