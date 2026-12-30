@@ -131,7 +131,8 @@
     "check:node-modules-sync": "node scripts/check-node-modules-sync.mjs --fix",
     "check:registry-drift": "node scripts/check-registry-drift.mjs",
     "check:e2e-reach": "node scripts/check-e2e-reach.mjs",
-    "verify:quick": "npm run check:ui-copy && npm run check:icon-font && npm run check:knip-exports-ratchet && node scripts/check-react-hooks-ratchet.mjs --changed && npm run check:agent-guidance && npm run typecheck:full",
+    "check:component-size": "node scripts/check-component-size.mjs",
+    "verify:quick": "npm run check:ui-copy && npm run check:icon-font && npm run check:component-size && npm run check:knip-exports-ratchet && node scripts/check-react-hooks-ratchet.mjs --changed && npm run check:agent-guidance && npm run typecheck:full",
     "loops": "node scripts/agent-loops.mjs"
   },
   "lint-staged": {

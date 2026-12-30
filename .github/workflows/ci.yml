@@ -144,38 +144,11 @@ jobs:
 
     - name: Detect e2e smoke scope
       id: e2e-scope
-      run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          BASE_REF="origin/${{ github.base_ref }}"
-        else
-          BASE_REF="${{ github.event.before }}"
-        fi
-        CHANGED="$(git diff --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
-        # No page loads docs, CI failure records, agent guidance, git hooks, or Vitest unit tests,
-        # so browser e2e cannot tell. Strip them before checking cross-cutting/app scope (while
-        # keeping non-markdown data files like docs/*.json in full mode).
-        RUNTIME_CHANGED="$(echo "$CHANGED" | grep -vE '(\.md$|^(\.agents|\.claude|\.cursor|\.husky)/|^docs/ci-failures/|^src/.*\.test\.tsx?$)' || true)"
-        if [ -n "$CHANGED" ] && [ -z "$RUNTIME_CHANGED" ]; then
-          echo "mode=skip" >> $GITHUB_OUTPUT
-          echo "Docs, CI failure records, agent guidance, hooks, or unit tests only — no e2e"
-        # src/types/ holds shared type defs — treat as cross-cutting, not an app.
-        elif echo "$RUNTIME_CHANGED" | grep -qE '^(src/shared/|src/types/|e2e/|vite\.config|playwright\.config|package|\.github/workflows/)'; then
-          echo "mode=full" >> $GITHUB_OUTPUT
-          echo "Cross-cutting changes — full e2e smoke"
-        elif [ -z "$CHANGED" ]; then
-          echo "mode=full" >> $GITHUB_OUTPUT
-          echo "No diff — full e2e smoke"
-        else
-          NON_APP="$(echo "$RUNTIME_CHANGED" | grep -vE '^src/[^/]+/' || true)"
-          APP_COUNT="$(echo "$RUNTIME_CHANGED" | grep -E '^src/[^/]+/' | cut -d/ -f2 | sort -u | wc -l | tr -d ' ')"
-          if [ -z "$NON_APP" ] && [ "$APP_COUNT" -le 3 ] && [ "$APP_COUNT" -gt 0 ]; then
-            echo "mode=scoped" >> $GITHUB_OUTPUT
-            echo "Single-app diff — scoped e2e via run-scoped-e2e.mjs"
-          else
-            echo "mode=full" >> $GITHUB_OUTPUT
-            echo "Multi-app or non-app diff — full e2e smoke"
-          fi
-        fi
+      run: >-
+        node scripts/ciE2eScope.mjs
+        --event "${{ github.event_name }}"
+        --base-ref "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
+        --tested "${{ steps.tested.outputs.tested }}"
 
     - name: Pick the e2e legs
       id: e2e-legs

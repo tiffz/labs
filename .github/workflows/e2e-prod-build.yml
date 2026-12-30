@@ -81,46 +81,12 @@ jobs:
     # skip pushes to main whose exact tree already passed this workflow on a PR.
     - name: Check whether prod build e2e is needed
       id: scope
-      run: |
-        if [ "${{ github.event_name }}" != "pull_request" ]; then
-          if [ "${{ steps.tested.outputs.tested }}" = "true" ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "mode=skip" >> "$GITHUB_OUTPUT"
-            echo "Push to main — exact tree already passed prod-build e2e on a PR"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "Push to main — running full prod-build e2e"
-          fi
-          exit 0
-        fi
-        CHANGED="$(git diff --name-only "origin/${{ github.base_ref }}" HEAD 2>/dev/null || true)"
-        RUNTIME_CHANGED="$(echo "$CHANGED" | grep -vE '(\.md$|^(\.agents|\.claude|\.cursor|\.husky)/|^docs/ci-failures/|^src/.*\.test\.tsx?$)' || true)"
-        if [ -n "$CHANGED" ] && [ -z "$RUNTIME_CHANGED" ]; then
-          echo "run=false" >> "$GITHUB_OUTPUT"
-          echo "mode=skip" >> "$GITHUB_OUTPUT"
-          echo "Docs, CI failure records, agent guidance, hooks, or unit tests only — skipping prod-build e2e"
-        elif echo "$RUNTIME_CHANGED" | grep -qE '^(src/shared/|src/types/|e2e/|vite\.config|playwright\.config|package|\.github/workflows/)'; then
-          echo "run=true" >> "$GITHUB_OUTPUT"
-          echo "mode=full" >> "$GITHUB_OUTPUT"
-          echo "Cross-cutting changes — running full prod-build e2e"
-        elif [ -z "$CHANGED" ]; then
-          echo "run=true" >> "$GITHUB_OUTPUT"
-          echo "mode=full" >> "$GITHUB_OUTPUT"
-          echo "No diff — running full prod-build e2e"
-        else
-          NON_APP="$(echo "$RUNTIME_CHANGED" | grep -vE '^src/[^/]+/' || true)"
-          APP_COUNT="$(echo "$RUNTIME_CHANGED" | grep -E '^src/[^/]+/' | cut -d/ -f2 | sort -u | wc -l | tr -d ' ')"
-          if [ -z "$NON_APP" ] && [ "$APP_COUNT" -le 3 ] && [ "$APP_COUNT" -gt 0 ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "mode=scoped" >> "$GITHUB_OUTPUT"
-            echo "Narrow app diff — running scoped prod-build e2e"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "Multi-app or non-app diff — running full prod-build e2e"
-          fi
-        fi
+      run: >-
+        node scripts/ciE2eScope.mjs
+        --event "${{ github.event_name }}"
+        --base-ref "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
+        --tested "${{ steps.tested.outputs.tested }}"
+        --push-full
 
     - name: Setup project (Node + cached deps)
       if: steps.scope.outputs.run == 'true'

@@ -43,19 +43,55 @@ export function listChangedFiles(baseRef, { cwd = process.cwd(), ci = Boolean(pr
   return [...files].sort();
 }
 
+/** Files no browser page ever loads (docs, CI failure records, agent guidance, git hooks, Vitest unit tests). */
+export const NON_BROWSER_FILE_RE = /(\.md$|^(\.agents|\.claude|\.cursor|\.husky)\/|^docs\/ci-failures\/|^src\/.*\.test\.tsx?$)/;
+
+export function isNonBrowserFile(file) {
+  return NON_BROWSER_FILE_RE.test(file);
+}
+
+const CROSS_CUTTING_E2E_PATTERNS = [
+  /^src\/shared\//,
+  /^src\/types\//,
+  /^e2e\//,
+  /^vite\.config/,
+  /^playwright\.config/,
+  /^package/,
+  /^\.github\/workflows\//,
+];
+
 /** True when a diff touches cross-cutting runtime/e2e code that warrants full browser smoke. */
 export function needsFullE2eSmoke(files) {
-  const fullPatterns = [
-    /^src\/shared\//,
-    /^e2e\//,
-    /^vite\.config/,
-    /^playwright\.config/,
-    /^package/,
-    /^\.github\/workflows\//,
-  ];
   return files.some((f) => {
-    // Vitest unit/guardrail tests under src/shared/ are never bundled into browser apps.
-    if (/^src\/shared\/.*\.test\.tsx?$/.test(f)) return false;
-    return fullPatterns.some((re) => re.test(f));
+    if (isNonBrowserFile(f)) return false;
+    return CROSS_CUTTING_E2E_PATTERNS.some((re) => re.test(f));
   });
+}
+
+/**
+ * Classify a changed-file list into CI e2e mode (`skip` | `scoped` | `full`).
+ * Single source of truth for both `ci.yml` and `e2e-prod-build.yml` (`scripts/ciE2eScope.mjs`).
+ */
+export function classifyCiE2eScope(changedFiles) {
+  const files = changedFiles.filter(Boolean);
+  if (files.length === 0) {
+    return { mode: 'full', reason: 'No diff — full e2e smoke' };
+  }
+  const runtimeFiles = files.filter((f) => !isNonBrowserFile(f));
+  if (runtimeFiles.length === 0) {
+    return { mode: 'skip', reason: 'Docs, CI failure records, agent guidance, hooks, or unit tests only — no e2e' };
+  }
+  if (needsFullE2eSmoke(runtimeFiles)) {
+    return { mode: 'full', reason: 'Cross-cutting changes — full e2e smoke' };
+  }
+  const hasNonApp = runtimeFiles.some((f) => !/^src\/[^/]+\//.test(f));
+  const apps = new Set(
+    runtimeFiles
+      .map((f) => f.match(/^src\/([^/]+)\//)?.[1])
+      .filter(Boolean),
+  );
+  if (!hasNonApp && apps.size > 0 && apps.size <= 3) {
+    return { mode: 'scoped', reason: `Narrow app diff (${[...apps].sort().join(', ')}) — scoped e2e` };
+  }
+  return { mode: 'full', reason: 'Multi-app or non-app diff — full e2e smoke' };
 }
