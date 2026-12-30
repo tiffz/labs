@@ -1,5 +1,4 @@
 import { PDFDocument, rgb } from 'pdf-lib';
-import { saveAs } from 'file-saver';
 import type { BookletPageInfo, SpreadInfo, PDFGenerationOptions, PDFResult } from '../types';
 import { convertToCMYK } from './imageProcessor';
 import { organizeIntoSpreads } from './spreadOrganizer';
@@ -748,13 +747,6 @@ export async function createPDF(
       ? estimateUncompressedSize(pages, spreads) 
       : undefined,
   };
-}
-
-/**
- * Downloads an existing PDF blob
- */
-export function downloadBlob(blob: Blob, fileName: string): void {
-  saveAs(blob, fileName);
 }
 
 /**

@@ -7,8 +7,6 @@ import react from '@vitejs/plugin-react';
 import { resolve, basename, dirname } from 'path';
 import { copyFileSync, rmSync, realpathSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { visualizer } from 'rollup-plugin-visualizer';
-import { compression } from 'vite-plugin-compression2';
 import {
   buildAppBasePathsFromEntryPaths,
   getCanonicalTrailingSlashRedirect,
@@ -328,10 +326,10 @@ export default defineConfig({
             // chunk previously co-located React core, so corp/drums/words/etc.
             // eagerly modulepreloaded Three.js despite never importing it.
             // Muscle/forms pull three via their own (preferably lazy) imports.
-            // Keep pdf-lib + file-saver out of the zines main chunk so that
-            // the initial load does not ship ~200 KB gzip of PDF code. These
-            // are only pulled in when the user exports a zine.
-            if (id.includes('/pdf-lib/') || id.includes('/file-saver/')) {
+            // Keep pdf-lib out of the zines main chunk so that
+            // the initial load does not ship ~200 KB gzip of PDF code. It
+            // is only pulled in when the user exports a zine.
+            if (id.includes('/pdf-lib/')) {
               return 'pdf-lib';
             }
           }
@@ -1297,19 +1295,6 @@ export default defineConfig({
         rmSync(resolve(outDir, '.hidden'), { recursive: true, force: true });
       },
     } satisfies Plugin] : []),
-    ...(!SKIP_DEPLOY_PLUGINS ? [compression({
-      algorithms: ['gzip'],
-    })] : []),
-    ...(!SKIP_DEPLOY_PLUGINS ? [compression({
-      algorithms: ['brotliCompress'],
-    })] : []),
-    // Bundle analyzer - only in analyze mode
-    ...(!SKIP_DEPLOY_PLUGINS && process.env.ANALYZE ? [visualizer({
-      filename: 'dist/stats.html',
-      open: true,
-      gzipSize: true,
-      brotliSize: true,
-    })] : []),
   ],
   test: {
     globals: true,

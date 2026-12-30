@@ -95,7 +95,7 @@ Why bundled: these packages have tight compatibility coupling.
 ### Phase 5: Runtime/Test Ecosystem Majors
 
 - `jsdom` major
-- `knip` major, `lint-staged` major, `eslint-plugin-react-hooks` major, `eslint-plugin-react-refresh` major, `rollup-plugin-visualizer` major, `vite-plugin-static-copy` major, `@mui/material` major.
+- `knip` major, `lint-staged` major, `eslint-plugin-react-hooks` major, `eslint-plugin-react-refresh` major, `vite-plugin-static-copy` major, `@mui/material` major.
 - Order by blast radius; do `knip` first (dev-only) and `@mui/material` last.
 
 ### Execution Rules

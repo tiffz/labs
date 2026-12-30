@@ -52,10 +52,10 @@ import { parseAndSortFiles, validateImageDimensions, loadImage } from './utils';
 const loadPdfGenerator = () =>
   import('./utils/pdfGenerator').then((m) => ({
     createPDF: m.createPDF,
-    downloadBlob: m.downloadBlob,
     createSinglePagePDFBlob: m.createSinglePagePDFBlob,
   }));
 import { createAppAnalytics } from '../shared/utils/analytics';
+import { triggerBlobDownload } from '../shared/utils/triggerBlobDownload';
 import SkipToMain from '../shared/components/SkipToMain';
 
 const analytics = createAppAnalytics('zines');
@@ -1095,7 +1095,7 @@ const App: React.FC = () => {
       
       try {
         const canvas = await generateCanvasFromImages(images, imageFitModes, minizinePaperConfig, PAGE_SLOTS_CONFIG);
-        const { createSinglePagePDFBlob, downloadBlob } = await loadPdfGenerator();
+        const { createSinglePagePDFBlob } = await loadPdfGenerator();
         const isLandscape = minizinePaperConfig.width >= minizinePaperConfig.height;
         const sheetW = isLandscape ? minizinePaperConfig.width : minizinePaperConfig.height;
         const sheetH = isLandscape ? minizinePaperConfig.height : minizinePaperConfig.width;
@@ -1103,7 +1103,7 @@ const App: React.FC = () => {
           widthInPoints: paperDimensionToPoints(sheetW, minizinePaperConfig.unit),
           heightInPoints: paperDimensionToPoints(sheetH, minizinePaperConfig.unit),
         });
-        downloadBlob(blob, fileName.includes('.') ? fileName : `${fileName}.pdf`);
+        triggerBlobDownload(blob, fileName.includes('.') ? fileName : `${fileName}.pdf`);
       } catch (error) {
         console.error('Error generating PDF:', error);
         setGenerationError('PDF generation failed. Try again.');
@@ -1125,7 +1125,7 @@ const App: React.FC = () => {
     setPdfResult(null);
     
     try {
-      const { createPDF, downloadBlob } = await loadPdfGenerator();
+      const { createPDF } = await loadPdfGenerator();
       const result = await createPDF(
         bookletPages, 
         bookletSpreads, 
@@ -1135,7 +1135,7 @@ const App: React.FC = () => {
       );
       
       setPdfResult(result);
-      downloadBlob(result.blob, result.fileName);
+      triggerBlobDownload(result.blob, result.fileName);
     } catch (error) {
       console.error('Error generating PDF:', error);
       setGenerationError(`Error generating PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -1201,10 +1201,9 @@ const App: React.FC = () => {
     setMinizinePaperConfig((prev) => ({ ...prev, dpi }));
   }, []);
 
-  const handleRedownloadPDF = useCallback(async () => {
+  const handleRedownloadPDF = useCallback(() => {
     if (pdfResult) {
-      const { downloadBlob } = await loadPdfGenerator();
-      downloadBlob(pdfResult.blob, fileName.includes('.') ? fileName : `${fileName}.pdf`);
+      triggerBlobDownload(pdfResult.blob, fileName.includes('.') ? fileName : `${fileName}.pdf`);
     }
   }, [pdfResult, fileName]);
 
