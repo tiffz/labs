@@ -54,7 +54,6 @@ export const ZINEBOX: Table[] = [
         comesBack: () =>
           mergeZineboxSyncPayload(zines([], [stack]), zines([], [stack]), { tombstoneComicIds: new Set(['c']) }).payload
             .collections[0]?.itemIds.includes('c') ?? false,
-        except: 'BUG: the stack keeps the deleted comic, so its count is too high.',
       },
     ],
   }),

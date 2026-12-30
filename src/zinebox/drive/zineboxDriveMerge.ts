@@ -199,20 +199,12 @@ export function mergeZineboxSyncPayload(
     if (deletedStackIds.has(id)) continue;
     const l = localCollections.get(id);
     const r = remoteCollections.get(id);
-    if (l && r) {
-      collections.push(mergeCollection(l, r, removedStackMemberships));
-      collectionsMerged += 1;
-    } else if (l) {
-      const keptItems = l.itemIds.filter((itemId) => !tombstoneComicIds.has(itemId));
-      if (keptItems.length > 0) {
-        collections.push({ ...l, itemIds: keptItems });
-      }
-    } else if (r) {
-      const keptItems = r.itemIds.filter((itemId) => !tombstoneComicIds.has(itemId));
-      if (keptItems.length > 0) {
-        collections.push({ ...r, itemIds: keptItems });
-      }
-    }
+    const stack = l && r ? mergeCollection(l, r, removedStackMemberships) : (l ?? r);
+    if (!stack) continue;
+    if (l && r) collectionsMerged += 1;
+    const itemIds = stack.itemIds.filter((itemId) => !tombstoneComicIds.has(itemId));
+    // A stack that lost its last comic to a delete goes with it.
+    if (itemIds.length > 0) collections.push({ ...stack, itemIds });
   }
 
   return {
