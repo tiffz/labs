@@ -86,28 +86,21 @@ function mergeExerciseProgress(local: ExerciseProgress, remote: ExerciseProgress
     furtherStageId(exerciseId, local.currentStageId, remote.currentStageId) ??
     local.currentStageId ??
     remote.currentStageId;
-  const needsReview = local.needsReview || remote.needsReview;
-  let reviewStageId: string | null = null;
-  if (needsReview) {
-    if (local.needsReview && remote.needsReview) {
-      reviewStageId = furtherStageId(exerciseId, local.reviewStageId, remote.reviewStageId);
-    } else if (local.needsReview) {
-      reviewStageId = local.reviewStageId;
-    } else {
-      reviewStageId = remote.reviewStageId;
-    }
-  }
-  const lastLocal = local.lastPracticedAt ?? '';
-  const lastRemote = remote.lastPracticedAt ?? '';
-  const lastPracticedAt = lastLocal >= lastRemote ? local.lastPracticedAt : remote.lastPracticedAt;
+  // The review flag and the try counters describe the last practice, so they come from the device
+  // that practised last, with its clock.
+  const latest = (local.lastPracticedAt ?? '') >= (remote.lastPracticedAt ?? '') ? local : remote;
+  const notice = latest.pendingRegressNotice;
   return {
     exerciseId,
     completedStageId,
     currentStageId,
     history,
-    needsReview,
-    reviewStageId,
-    lastPracticedAt,
+    needsReview: latest.needsReview,
+    reviewStageId: latest.reviewStageId,
+    lastPracticedAt: latest.lastPracticedAt,
+    stageMastery: latest.stageMastery,
+    // "Moved back to stage X" is only true if the furthest stage of the two is still X.
+    ...(notice?.toStageId === currentStageId ? { pendingRegressNotice: notice } : {}),
   };
 }
 

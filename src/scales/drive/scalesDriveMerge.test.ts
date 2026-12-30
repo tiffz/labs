@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { recordPractice } from '../progress/store';
 import type { ExerciseProgress, ScalesProgressData } from '../progress/types';
 import {
   applyScalesConflictChoices,
@@ -139,6 +140,42 @@ describe('scalesExerciseMergeWouldLoseContent (ADR 0020 dry run)', () => {
         exercise(exerciseId, { completedStageId: stageLate }),
       ),
     ).toBe(true);
+  });
+});
+
+describe('practice state across syncs', () => {
+  const exerciseId = 'C-pentascale-major';
+  const stageId = `${exerciseId}-p1`;
+  const practice = (from: ScalesProgressData, day: number, accuracy: number) =>
+    recordPractice(from, {
+      exerciseId,
+      stageId,
+      timestamp: Date.UTC(2026, 0, day),
+      accuracy,
+      noteCount: 5,
+      correctCount: Math.round(5 * accuracy),
+    });
+
+  it('a pull keeps the count of tries on the stage you are working on', () => {
+    const here = practice(practice(baseProgress(), 1, 0.8), 2, 0.8);
+    const tries = here.exercises[exerciseId].stageMastery?.[stageId]?.attemptCount;
+    expect(tries).toBe(2);
+
+    const { progress } = mergeScalesProgress(here, structuredClone(here));
+
+    expect(progress.exercises[exerciseId].stageMastery?.[stageId]?.attemptCount).toBe(tries);
+  });
+
+  it('a review passed on one device is not asked for again', () => {
+    const flagged = practice(baseProgress(), 1, 0.2);
+    expect(flagged.exercises[exerciseId].needsReview).toBe(true);
+    const passed = practice(flagged, 2, 1);
+    expect(passed.exercises[exerciseId].needsReview).toBe(false);
+
+    for (const { progress } of [mergeScalesProgress(passed, flagged), mergeScalesProgress(flagged, passed)]) {
+      expect(progress.exercises[exerciseId].needsReview).toBe(false);
+      expect(progress.exercises[exerciseId].reviewStageId).toBeNull();
+    }
   });
 });
 

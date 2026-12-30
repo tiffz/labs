@@ -1,6 +1,6 @@
 import { mergeScalesProgress } from '../scales/drive/scalesDriveMerge';
 import type { ExerciseProgress, ScalesProgressData } from '../scales/progress/types';
-import { FIXED, type Reasons, f, req, type Table, table, iso, T0 } from './mergeLawKit';
+import { FIXED, type Reasons, f, req, type Table, table, iso, T0, TIE } from './mergeLawKit';
 
 const scaleId = 'C-pentascale-major';
 const exercise: ExerciseProgress = {
@@ -28,8 +28,6 @@ const run = (accuracy: number) => [
   { exerciseId: scaleId, stageId: `${scaleId}-p1`, timestamp: 1, accuracy, noteCount: 5, correctCount: 5 },
 ];
 
-const LOST_COUNTERS = 'BUG: the merge leaves these counters out, so every pull resets them.';
-
 const SEEN: Reasons = { newer: 'Shown once on any device counts as shown.' };
 const SEEN_ONCE: Reasons = { ...SEEN, delete: SEEN.newer };
 
@@ -40,16 +38,17 @@ export const SCALES: Table[] = [
     base: exercise,
     at: (row, clock) => ({ ...row, lastPracticedAt: iso(clock) }),
     merge: (a, b) => mergeScalesProgress(scales({ [scaleId]: a }), scales({ [scaleId]: b })).progress.exercises[scaleId],
+    tie: TIE,
     fields: {
       exerciseId: 'row key',
       lastPracticedAt: 'the clock',
       completedStageId: 'moves with currentStageId, checked by the Scales tests',
       currentStageId: req(`${scaleId}-p1`, `${scaleId}-p5`, { newer: 'The furthest stage wins: progress earned on either device counts.' }),
       history: f(run(0.5), run(0.9), { newer: 'Runs union; two readings of one run keep the better.', delete: 'Runs only grow.' }, { empty: { value: [] } }),
-      needsReview: req(true, false, { newer: 'BUG: a review passed on one device is asked for again, because the other still has the flag.' }),
+      needsReview: req(true, false),
       reviewStageId: 'moves with needsReview',
-      stageMastery: f(mastery(1), mastery(2), { same: LOST_COUNTERS, newer: LOST_COUNTERS }),
-      pendingRegressNotice: 'shown once, then cleared',
+      stageMastery: f(mastery(1), mastery(2)),
+      pendingRegressNotice: 'moves with currentStageId',
     },
   }),
   table<ScalesProgressData>({
