@@ -13,9 +13,10 @@ import { TREES } from './trees';
 const TODAY = { cardboard_box: BOXES, ceramic_bowl: BOWLS };
 export const ALL_KITS = {
   ...TODAY,
+  // An older save finds places in this order. Catnip comes in one colour, so it is the hardest to place.
+  catnip_garden: CATNIP,
   slow_feeder: FEEDERS,
   automatic_dispenser: DISPENSERS,
-  catnip_garden: CATNIP,
   cat_tree: TREES,
   heated_bed: BEDS,
   window_perch: PERCHES,

@@ -23,9 +23,9 @@ const SHAPERS: Record<string, string[]> = {
   'catnip pot': ['size', 'leaves'],
   'slow feeder': ['size', 'maze'],
   'treat dispenser': ['size', 'lid', 'window'],
-  'cat tree': ['size', 'shape', 'high', 'top'],
+  'cat tree': ['shape', 'high', 'top'],
   bed: ['size', 'back'],
-  'window perch': ['size', 'seat'],
+  'window perch': ['size'],
 };
 const CLOSEST_PER_RULE = 6;
 

@@ -3,6 +3,7 @@ import { distance, middle } from './kit/color';
 import type { Traits } from './kit/kit';
 import { isTrying } from '../game/tries';
 import { ALL_KITS, type KitThing } from './kit/kits';
+import { pegsAt } from './kit/perches';
 import { boxOf } from './kit/shapes';
 import { PIECES } from './pieces';
 import { createRng } from './rng';
@@ -36,6 +37,10 @@ const CAT_ROOM = 205;
 export const MAX_COVERED = 0.2;
 /** Things that overlap must look a little different. The pale edge does the rest. */
 export const MIN_DIFFERENCE = SHOWS_ALL ? 18 : 12;
+/** Two things of one colour this close look like one, even if neither covers the other. */
+const TOUCHING = SHOWS_ALL ? 5 : 0;
+/** A full room is full: the shop stops selling what would have to hide more than this. */
+const MOST_CROWDED = 0.5;
 /** Two things this tall would tangle, so one never stands before the other. */
 const TALL = 85;
 const TRIES = 500;
@@ -50,6 +55,8 @@ interface Footprint {
   isTall?: boolean;
   /** Nothing of yours may overlap it at all. */
   isFixed?: boolean;
+  /** How much of it other things cover already. */
+  hidden?: number;
 }
 
 interface Placed {
@@ -83,10 +90,9 @@ export function standAt({ width, height, colour }: Size, { x, z }: Place): Footp
 const { furniture: ROOM, treeX } = createRoom(DEFAULT_ROOM_SEED);
 /** Kept free from the start, so that the big cat tree is never squeezed in. */
 const TREE_PLACE: Place | null = treeX === undefined ? null : { x: treeX, z: TREE.z };
-const isBigTree = (thing: KitThing, { picks }: Traits) => thing === 'cat_tree' && picks.size === 'big';
 
 /** The bed keeps its place even before you own it, and nothing hides the scratching post. */
-const RESERVED: Footprint[] = [
+export const RESERVED: Footprint[] = [
   ...Object.values(BOUGHT_FURNITURE),
   ...ROOM.filter(({ mount, z }) => mount === 'floor' && (SHOWS_ALL || z > BACK)),
   // Where the post stands today, so that nothing moves when you switch the proposal off.
@@ -104,16 +110,20 @@ const isBehindPost = ({ x, z }: Place) =>
 
 const area = (f: Footprint) => (f.right - f.left) * (f.top - f.bottom);
 
+const APART = { covered: 0, merges: false, tangles: false };
+
 /** How much of the one behind is hidden, from 0 to 1, and whether the two would merge. */
 export function overlap(a: Footprint, b: Footprint): { covered: number; merges: boolean; tangles: boolean } {
   const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
   const up = Math.min(a.top, b.top) - Math.max(a.bottom, b.bottom);
-  if (across <= 0 || up <= 0) return { covered: 0, merges: false, tangles: false };
+  if (across <= -TOUCHING || up <= -TOUCHING) return APART;
+  const isAlike = distance(a.colour, b.colour) < MIN_DIFFERENCE;
+  if (across <= 0 || up <= 0) return { ...APART, merges: isAlike };
   // Side by side, either may be drawn on top, so the smaller one decides.
   const back = a.z === b.z ? (area(a) < area(b) ? a : b) : a.z < b.z ? a : b;
   return {
     covered: (across * up) / area(back),
-    merges: distance(a.colour, b.colour) < MIN_DIFFERENCE,
+    merges: isAlike,
     tangles: Boolean(a.isTall && b.isTall),
   };
 }
@@ -121,18 +131,24 @@ export function overlap(a: Footprint, b: Footprint): { covered: number; merges: 
 /** Whether two things can stand where they are without hiding or blending into each other. */
 export function getsAlong(a: Footprint, b: Footprint): boolean {
   const { covered, merges, tangles } = overlap(a, b);
+  if (SHOWS_ALL && merges) return false;
   return covered === 0 || (!a.isFixed && !b.isFixed && covered <= MAX_COVERED && !merges && !tangles);
 }
 
 /** How bad a spot is once none is good. Null where it may never stand. */
 function crowding(mine: Footprint, others: readonly Footprint[]): number | null {
   let worst = 0;
+  /** Several things in front add up. */
+  let onMe = 0;
   for (const other of others) {
     const { covered, merges, tangles } = overlap(mine, other);
-    if (covered > 0 && other.isFixed) return null;
-    worst = Math.max(worst, covered + (merges && covered > 0 ? 0.2 : 0) + (tangles ? 0.4 : 0) + (SHOWS_ALL && covered > 0.5 ? 1 : 0));
+    if ((covered > 0 && other.isFixed) || (SHOWS_ALL && merges)) return null;
+    const isMine = SHOWS_ALL && other.z > mine.z;
+    if (isMine) onMe += covered;
+    const before = SHOWS_ALL && !isMine && covered > 0 ? (other.hidden ?? 0) : 0;
+    worst = Math.max(worst, covered + before + (merges && covered > 0 ? 0.2 : 0) + (tangles ? 0.4 : 0));
   }
-  return worst;
+  return Math.max(worst, onMe);
 }
 
 /** Empty floor on every side, up to a comfortable amount. */
@@ -153,28 +169,32 @@ const isClear = (mine: Footprint, others: readonly Footprint[]) =>
 
 /** On the bed or the scratching post, or in the cat's way. Things move, so an older save can hold this. */
 export function isInTheWay(thing: KitThing, traits: Traits, at: Place): boolean {
-  if (ALL_KITS[thing].hangs) return false;
-  if (isBigTree(thing, traits)) return at.x !== TREE_PLACE?.x || at.z !== TREE_PLACE.z;
+  if (ALL_KITS[thing].hangs) return !hooksFor(traits).some(({ x, y }) => at.x === x && at.y === y);
+  if (thing === 'cat_tree') return at.x !== TREE_PLACE?.x || at.z !== TREE_PLACE.z;
   const mine = standAt(sizeOf(thing, traits), at);
-  return !isOnTheFloor(mine) || crowding(mine, RESERVED) === null;
+  return !isOnTheFloor(mine) || RESERVED.some((other) => overlap(mine, other).covered > 0);
 }
 
 /** Half hidden, because something came to stand there while the proposal was switched off. */
 export function isBuried({ thing, traits, at }: Placed, others: readonly Placed[]): boolean {
-  if (!SHOWS_ALL || !at || ALL_KITS[thing].hangs || isBigTree(thing, traits)) return false;
+  if (!SHOWS_ALL || !at || ALL_KITS[thing].hangs || thing === 'cat_tree') return false;
   const mine = standAt(sizeOf(thing, traits), at);
   return others.some(
     (other) => other.at && !ALL_KITS[other.thing].hangs && overlap(mine, standAt(sizeOf(other.thing, other.traits), other.at)).covered > 0.5
   );
 }
 
-/** Under the window: three along the sill, two below, three above the couch, each row between the one before. */
-const HOOKS: Place[] = ROOM.filter(({ kind }) => kind === 'window').flatMap(({ x }) =>
-  [[-88, 150], [0, 150], [88, 150], [-44, 112], [44, 112], [-88, 74], [0, 74], [88, 74]].map(([across, y]) => ({ x: x + across, z: 0, y }))
-);
+/** Halfway up the window's sill, and how far apart two hammocks hang. The pegs must be on the sill, so two is all. */
+const SILL = 183;
+const hooksFor = (traits: Traits): Place[] =>
+  ROOM.filter(({ kind }) => kind === 'window').flatMap(({ x }) =>
+    [-65, 65].map((across) => ({ x: x + across, z: 0, y: Math.round(SILL - pegsAt(traits) * perspectiveScale(0)) }))
+  );
 
-const findHook = (others: readonly Placed[]): Place | null =>
-  HOOKS.find(({ x, y }) => !others.some(({ at }) => at && at.x === x && at.y === y)) ?? null;
+const findHook = (traits: Traits, others: readonly Placed[], first: Place | null): Place | null => {
+  const free = hooksFor(traits).filter(({ x }) => !others.some(({ thing, at }) => ALL_KITS[thing].hangs && at?.x === x));
+  return free.find(({ x }) => x === first?.x) ?? free[0] ?? null;
+};
 
 /** How far the cat reaches on each side. */
 const CAT_REACH = 118;
@@ -195,7 +215,8 @@ const catFits = (thing: KitThing, traits: Traits, { x, z }: Place, standing: rea
 /**
  * Somewhere for a thing to stand: clear of the resting cat, the rug and everything else you own, and
  * near the cat, so that you see it arrive. With `first`, there or as close as it fits. In a full room
- * it takes the least crowded spot, because a thing you paid for must show. Only a small tree waits.
+ * it takes the least crowded spot, because a thing you paid for must show. Null means that the room
+ * is full, or already has its one cat tree, and the shop does not sell another.
  */
 export function findPlace(
   thing: KitThing,
@@ -204,26 +225,28 @@ export function findPlace(
   seed: number,
   first: Place | null = null
 ): Place | null {
-  if (ALL_KITS[thing].hangs) return first ?? findHook(others);
-  if (isBigTree(thing, traits)) return TREE_PLACE;
+  if (ALL_KITS[thing].hangs) return findHook(traits, others, first);
+  if (thing === 'cat_tree') return others.some((other) => other.thing === thing && other.at) ? null : TREE_PLACE;
   const size = sizeOf(thing, traits);
   const standing = [
     ...RESERVED,
-    ...others.flatMap((other) => (other.at && !ALL_KITS[other.thing].hangs && !isBigTree(other.thing, other.traits) ? [standAt(sizeOf(other.thing, other.traits), other.at)] : [])),
+    ...others.flatMap((other) => (other.at && !ALL_KITS[other.thing].hangs && other.thing !== 'cat_tree' ? [standAt(sizeOf(other.thing, other.traits), other.at)] : [])),
   ];
+  if (SHOWS_ALL)
+    for (const one of standing)
+      one.hidden = standing.reduce((sum, other) => sum + (other.z > one.z ? overlap(one, other).covered : 0), 0);
   if (first && isClear(standAt(size, first), standing)) return first;
   // The first thing must arrive where you are looking. Later ones may spread out.
   const isFirstThing = others.every(({ thing: other }) => ALL_KITS[other].hangs);
   const pull = isFirstThing ? 20 : 0.4;
-  // Any nearer, a small tree looks bigger than the big one.
-  const [back, front] = thing === 'cat_tree' ? [BACK, 700] : isFirstThing ? [NEAR, FIRST_FRONT] : [BACK, FRONT];
+  const [back, front] = isFirstThing ? [NEAR, FIRST_FRONT] : [BACK, FRONT];
   const rng = createRng(seed);
   let best: Place | null = null;
   let bestScore = Infinity;
   let spare: Place | null = null;
   let spareCrowding = Infinity;
   // Looks harder while all it has found is crowded, or off the screen.
-  const isPoor = () => (best ? isFirstThing && !first && bestScore > 0 : spareCrowding > 0.4);
+  const isPoor = () => (best ? isFirstThing && !first && bestScore > 0 : SHOWS_ALL || spareCrowding > 0.4);
   for (let i = 0; i < TRIES || (isPoor() && i < TRIES * 6); i++) {
     const at = { x: Math.round(rng.float(40, ROOM_WIDTH - 40)), z: Math.round(rng.float(back, front)) };
     const mine = standAt(size, at);
@@ -244,6 +267,5 @@ export function findPlace(
         (SHOWS_ALL ? (catFits(thing, traits, at, standing) ? 0 : 150) + Math.max(0, NEAR - at.z) * 0.3 : 0);
     if (score < bestScore) [best, bestScore] = [at, score];
   }
-  // A small tree is wide and mostly air: in a full room it hid three other things. It waits for space.
-  return best ?? (thing === 'cat_tree' ? null : spare);
+  return best ?? (SHOWS_ALL && spareCrowding > MOST_CROWDED ? null : spare);
 }

@@ -3,6 +3,7 @@ import { roll, type Kit, type Traits } from '../furniture/kit/kit';
 import { ALL_KITS, KITS, isKitThing, type KitThing } from '../furniture/kit/kits';
 import { findPlace, isBuried, isInTheWay, type Place, sizeOf } from '../furniture/placing';
 import { TREE } from '../furniture/room';
+import { isTrying } from './tries';
 import type { GameState } from './types';
 
 /** One thing you own. The count of each kind is `thingQuantities`; this is how each of them looks. */
@@ -31,6 +32,9 @@ function rollUntil(kit: Kit, seed: number, isGood: (traits: Traits) => boolean):
 /** The widest thing, flaps and all, that fits between the cat and the edge of a phone. */
 const WIDEST_FIRST = 108;
 
+/** How many looks to try before the room counts as full. */
+const LOOKS = 8;
+
 const isGoodFirst = (thing: KitThing) => (traits: Traits) =>
   ALL_KITS[thing].spots(traits).some(({ use }) => use === 'in') && sizeOf(thing, traits).width <= WIDEST_FIRST;
 
@@ -39,13 +43,36 @@ export function create(items: OwnedItem[], thing: KitThing, seed: number): Owned
   const kit = ALL_KITS[thing];
   // The cat has to fit in the first box, and you have to see it, or it is a disappointment.
   const isFirstBox = thing === 'cardboard_box' && !items.some((item) => item.thing === thing);
-  // One big tree, in the space kept for it. Later ones are small.
-  const treeSize = items.some((item) => item.thing === 'cat_tree' && item.traits.picks.size === 'big') ? 'small' : 'big';
-  const isRightTree = ({ picks }: Traits) => picks.size === treeSize;
-  const isGood = isFirstBox ? isGoodFirst(thing) : thing === 'cat_tree' ? isRightTree : () => true;
-  const traits = rollUntil(kit, seed, isGood);
-  return { id: `${thing}-${seed}`, thing, traits, at: findPlace(thing, traits, items, seed) };
+  const isGood = isFirstBox ? isGoodFirst(thing) : () => true;
+  const rollOnce = (next: number): OwnedItem => {
+    const traits = rollUntil(kit, next, isGood);
+    return { id: `${thing}-${seed}`, thing, traits, at: findPlace(thing, traits, items, seed) };
+  };
+  let item = rollOnce(seed);
+  // Another colour or size may fit where this one does not.
+  for (let i = 1; i < LOOKS && !item.at && isTrying('things') && mayFit(items, thing); i++) item = rollOnce(seed + i * 1009);
+  return item;
 }
+
+/** How many of a kind the room has a place for. Things on the floor fit until it is crowded. */
+const MOST: Partial<Record<KitThing, number>> = { cat_tree: 1, window_perch: 2 };
+const mayFit = (items: OwnedItem[], thing: KitThing) =>
+  items.filter((item) => item.thing === thing).length < (MOST[thing] ?? Infinity);
+
+/** Any seed will do. `buy` falls back on the one the shop looked at, so the two always agree. */
+const SHOP_SEED = 1;
+const full = new WeakMap<OwnedItem[], Partial<Record<KitThing, boolean>>>();
+
+/** Whether the room could not show one more, so the shop does not sell it. Only in the proposal. */
+export function isRoomFull({ items, thingQuantities }: GameState, thing: string): boolean {
+  if (!isTrying('things') || !isKitThing(thing) || countOfItems(thing, (thingQuantities[thing] ?? 0) + 1) === 0) return false;
+  const known = full.get(items) ?? {};
+  full.set(items, known);
+  return (known[thing] ??= !mayFit(items, thing) || create(items, thing, SHOP_SEED).at === null);
+}
+
+/** How many of a thing you could ever own. */
+export const mostOf = (thing: string): number => (isTrying('things') && MOST[thing as KitThing]) || Infinity;
 
 const thingFor = (id: string): ThingData | undefined => thingsData.find((thing) => thing.id === id);
 
@@ -73,11 +100,19 @@ export function buy(game: GameState, thingId: string, seed: number): GameState {
   const owned = game.thingQuantities[thingId] ?? 0;
   const price = getThingPrice(thing, owned);
   if (game.treats < price) return game;
+  let { items } = game;
+  if (isKitThing(thingId) && countOfItems(thingId, owned + 1) > 0) {
+    // Never sell what the room cannot show.
+    if (isRoomFull(game, thingId)) return game;
+    let item = create(items, thingId, seed);
+    if (!item.at && isTrying('things')) item = { ...create(items, thingId, SHOP_SEED), id: item.id };
+    items = [...items, item];
+  }
   return {
     ...game,
     treats: game.treats - price,
     thingQuantities: { ...game.thingQuantities, [thingId]: owned + 1 },
-    items: isKitThing(thingId) && countOfItems(thingId, owned + 1) > 0 ? [...game.items, create(game.items, thingId, seed)] : game.items,
+    items,
   };
 }
 
@@ -109,11 +144,13 @@ export function reroll(game: GameState, id: string, seed: number): GameState {
   if (!item) return game;
   const price = rerollPrice(game, item.thing);
   if (game.treats < price) return game;
-  // The big cat tree stays big: it has a space of its own.
-  const isNew = (next: Traits) =>
-    !samePicks(next, item.traits) && (item.thing !== 'cat_tree' || next.picks.size === item.traits.picks.size);
-  const traits = rollUntil(ALL_KITS[item.thing], seed, isNew);
-  return change({ ...game, treats: game.treats - price }, item, traits, seed);
+  for (let i = 0; i < LOOKS; i++) {
+    const traits = rollUntil(ALL_KITS[item.thing], seed + i * 1009, (next) => !samePicks(next, item.traits));
+    const next = change({ ...game, treats: game.treats - price }, item, traits, seed);
+    // A swap never takes a thing out of sight.
+    if (!isTrying('things') || !item.at || next.items.find((other) => other.id === id)?.at) return next;
+  }
+  return game;
 }
 
 /** Takes back the one you had before a roll. The roll stays paid. */

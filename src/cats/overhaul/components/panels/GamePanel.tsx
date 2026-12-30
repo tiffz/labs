@@ -4,6 +4,7 @@ import MeritsPanel from './MeritsPanel';
 import ThingsPanel from './ThingsPanel';
 import type { Milestone, Award } from '../../data/achievementData';
 import { getAvailableMeritPoints } from '../../data/meritUpgradeData';
+import { isRoomFull } from '../../game/items';
 import type { GameState } from '../../game/types';
 import MaterialIcon from '../../icons/MaterialIcon';
 import type { EconomyCalculations } from '../../services/GameEconomyService';
@@ -131,6 +132,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
               onPurchaseThing={onPurchaseThing}
               currentTreats={game.treats}
               economy={economy}
+              isRoomFull={(id) => isRoomFull(game, id)}
             />
           )}
         </div>

@@ -4,7 +4,7 @@ import type { Kit } from './kit';
 import { FOOD, GLAZE } from './palette';
 import { oval, type Outline, type Shape } from './shapes';
 
-const { rose, terracotta, honey, sky, dusk } = GLAZE;
+const { rose, terracotta, honey, sky } = GLAZE;
 
 /** The quarter-circle number for curves. */
 const ROUND = 0.5523;
@@ -15,14 +15,14 @@ export const FEEDERS: Kit = {
   scale: 0.71,
   options: {
     size: { dish: 60, wide: 40 },
-    colour: { honey: 28, terracotta: 26, rose: 24, sky: 14, dusk: 8 },
-    maze: { bumps: 60, island: 40 },
+    colour: { honey: 28, terracotta: 26, rose: 24, sky: 14 },
+    maze: { three: 60, one: 40 },
   },
   sizes: {
     dish: { w: [98, 118], h: [32, 37] },
     wide: { w: [128, 150], h: [35, 42] },
   },
-  tones: { rose, terracotta, honey, sky, dusk },
+  tones: { rose, terracotta, honey, sky },
   clashes: [],
 
   draw({ picks, w, h }, tone = GLAZE[picks.colour as keyof typeof GLAZE]) {
@@ -36,7 +36,7 @@ export const FEEDERS: Kit = {
     add('opening', oval(w / 2, rim, w / 2, tilt), mix(tone.face[0], '#fff4e4', 0.45));
     add('contents', oval(w / 2, rim - tilt * 0.05, w * 0.43, tilt * 0.76), FOOD);
 
-    // Round domes with a round foot, standing in the food. The first ones sat on the back rim like teeth.
+    // Round domes, all inside the food: on the rim they looked like teeth. One or three, because two are eyes.
     const dome = (x: number, y: number, half: number, tall: number) =>
       add('bump', [
         [x - half, y],
@@ -44,12 +44,9 @@ export const FEEDERS: Kit = {
         [x + half * ROUND, y + tall, x + half, y + tall * ROUND, x + half, y],
         [x + half, y - half * 0.27, x - half, y - half * 0.27, x - half, y],
       ], tone.face[0]);
-    const y = rim - tilt * 0.3;
-    if (picks.maze === 'island') dome(w / 2, y - tilt * 0.08, w * 0.17, tilt * 1.15);
-    else {
-      const count = picks.size === 'wide' ? 3 : 2;
-      for (let i = 0; i < count; i++) dome(w * (i + 1) / (count + 1), y, w * 0.078, tilt * 0.95);
-    }
+    const y = rim - tilt * 0.22;
+    if (picks.maze === 'one') dome(w / 2, y, w * 0.16, tilt * 0.84);
+    else for (const side of [-1, 0, 1]) dome(w * (0.5 + side * 0.22), y, w * 0.078, tilt * 0.74);
     return shapes;
   },
 
@@ -60,7 +57,7 @@ export const FEEDERS: Kit = {
   ],
 
   describe({ picks }) {
-    const maze = { bumps: 'bumps', island: 'one big bump' }[picks.maze];
+    const maze = { three: 'bumps', one: 'one big bump' }[picks.maze];
     return `${picks.size === 'wide' ? 'wide ' : ''}${picks.colour} slow feeder with ${maze} in it`;
   },
 };

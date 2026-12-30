@@ -8,6 +8,8 @@ interface ThingsPanelProps {
   onPurchaseThing: (thingId: string) => void;
   currentTreats: number;
   economy: EconomyCalculations;
+  /** The room cannot show another, so the shop does not sell it. */
+  isRoomFull: (thingId: string) => boolean;
 }
 
 const ThingsPanel: React.FC<ThingsPanelProps> = ({
@@ -15,6 +17,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
   onPurchaseThing,
   currentTreats,
   economy: { boosts, isCatFull },
+  isRoomFull,
 }) => {
   const hasBowl = (thingQuantities.ceramic_bowl ?? 0) > 0;
   const card = (thing: ThingData) => {
@@ -35,7 +38,9 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
               : undefined
             : thing.category === 'feeding' && !hasBowl
               ? 'Needs a bowl'
-              : undefined
+              : isRoomFull(thing.id)
+                ? 'No room for another'
+                : undefined
         }
         onPurchase={onPurchaseThing}
       />

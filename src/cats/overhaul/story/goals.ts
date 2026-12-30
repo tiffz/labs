@@ -1,3 +1,4 @@
+import { isRoomFull, mostOf } from '../game/items';
 import type { GameState } from '../game/types';
 import { GameEconomyService } from '../services/GameEconomyService';
 import { getThingPrice, thingsData, type ThingData } from '../data/thingsData';
@@ -45,9 +46,9 @@ export const goalLabel = ({ kind, count }: Goal) => GOALS[kind].label(count);
 /** Said beside the count, where the name alone does not say what to do. */
 export const goalUnit = ({ kind }: Goal) => (kind === 'first' ? 'pets' : '');
 
-/** How far along, never past the end. Selling a box can put it back a little. */
+/** How far along, never past the end. Selling a box can put it back a little. A full room is as far as you can go. */
 export const goalProgress = (game: GameState, { kind, from, count, done }: Goal = game.story.goal) =>
-  done ? count : Math.max(0, Math.min(count, GOALS[kind].now(game) - from));
+  done || (kind === 'boxes' && !fits(game, BOXES)) || (kind === 'things' && !fits(game, thingsData)) ? count : Math.max(0, Math.min(count, GOALS[kind].now(game) - from));
 
 /** How long a goal should take, at what you make when you choose it. Each asks a little more. */
 const secondsFor = ({ story }: GameState) => 60 + 40 * story.reviews;
@@ -99,12 +100,14 @@ const thingsInReach = (game: GameState, things: ThingData[], max: number): numbe
       savings(game),
       max,
       Object.fromEntries(things.map(({ id }) => [id, game.thingQuantities[id] ?? 0])),
-      (id, count) => getThingPrice(things.find((thing) => thing.id === id)!, count)
+      (id, count) => (isRoomFull(game, id) || count >= mostOf(id) ? null : getThingPrice(things.find((thing) => thing.id === id)!, count))
     )
   );
 /** A full cat cannot use another bowl. */
 const NOT_BOWLS = thingsData.filter(({ effectType }) => effectType !== 'treat_consumption_rate');
 const BOXES = thingsData.filter(({ id }) => id === 'cardboard_box');
+/** Whether the room can show another of any of these. */
+const fits = (game: GameState, things: ThingData[]) => things.some(({ id }) => !isRoomFull(game, id));
 
 const WITH_THE_CAT: [GoalKind, number][] = [
   ['pets', 100],
@@ -141,8 +144,10 @@ export function goalChoices(game: GameState): Goal[] {
       ? [start('promotions', promotions, 1.5)]
       : [];
   const home =
-    reviews % 3 === 2
-      ? start('boxes', thingsInReach(game, BOXES, 4), 0.75)
-      : start('things', thingsInReach(game, NOT_BOWLS, 8), 1);
-  return [...work, start(withCat, count, 1), home];
+    reviews % 3 === 2 && fits(game, BOXES)
+      ? [start('boxes', thingsInReach(game, BOXES, 4), 0.75)]
+      : fits(game, NOT_BOWLS)
+        ? [start('things', thingsInReach(game, NOT_BOWLS, 8), 1)]
+        : [];
+  return [...work, start(withCat, count, 1), ...home];
 }

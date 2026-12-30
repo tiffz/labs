@@ -14,7 +14,7 @@ export const BEDS: Kit = {
   options: {
     size: { round: 60, small: 40 },
     colour: { terracotta: 34, honey: 30, rose: 22, sky: 14 },
-    back: { plain: 58, ears: 42 },
+    back: { plain: 88, ears: 12 },
   },
   sizes: {
     round: { w: [140, 160], h: [53, 59] },
@@ -34,8 +34,8 @@ export const BEDS: Kit = {
       for (const side of [-1, 1]) add('flap', [[x + side * w * 0.03, h - 4], [x + side * w * 0.115, h + w * 0.1], [x + side * w * 0.22, h - 6]], back);
     add('pad', oval(x, y, x, h - y), back);
     add('opening', oval(x, y, across, deep), mix(tone.face[1], tone.band, 0.42));
-    // A plump cushion, tinted. A thin cream one under a dark line looked like teeth.
-    add('inside', oval(x, y - deep * 0.12, across * 0.96, deep * 0.9), mix(tone.face[0], CUSHION, 0.85));
+    // A plump cushion, tinted. A thin cream one looked like teeth, and a pale one like the floor.
+    add('inside', oval(x, y - deep * 0.12, across * 0.96, deep * 0.9), mix(tone.face[0], CUSHION, 0.45));
     // The front lip follows the hole all the way round. A straighter one looked like a mouth.
     const [l, r] = [x - across, x + across];
     add('face', [

@@ -36,8 +36,8 @@ describe.each(KITS)('every possible $name', (kit) => {
           seen++;
         }
     }
-    // The newer kits have fewer options, so fewer drawings. The bed has the fewest.
-    expect(seen).toBeGreaterThanOrEqual(kit === ALL_KITS.cardboard_box || kit === ALL_KITS.ceramic_bowl ? 501 : 50);
+    // The newer kits have fewer options, so fewer drawings. The perch has one shape, at 25 sizes.
+    expect(seen).toBeGreaterThanOrEqual(kit === ALL_KITS.cardboard_box || kit === ALL_KITS.ceramic_bowl ? 501 : 25);
     expect([...faults.values()]).toEqual([]);
   });
 
@@ -140,6 +140,8 @@ describe('every rule can fail', () => {
     'nothing floats': [face, { part: 'post', outline: rect(-20, 10, 10, 40), fill: '#a86f3c' }],
     'a hole, not a mouth': [{ part: 'opening', outline: oval(30, 50, 20, 4), fill: '#a86f3c' }, { ...face, outline: rect(0, 0, 60, 50) }, { part: 'rim', outline: rect(0, 50, 60, 12), fill: '#dcab76' }],
     'light trim': [face, { part: 'rim', outline: rect(0, 50, 60, 10), fill: '#7d4a2b' }],
+    'wide enough to lie in': [{ ...face, outline: rect(0, 0, 60, 30) }, { part: 'post', outline: oval(5, 28, 5, 5), fill: '#a86f3c' }],
+    'not the floor': [{ part: 'opening', outline: oval(30, 30, 25, 5), fill: '#a86f3c' }, { part: 'inside', outline: oval(30, 30, 24, 4), fill: FLOOR[1] }, { ...face, outline: rect(0, 0, 60, 30) }],
     'little brown': [face, { part: 'food', outline: rect(10, 10, 40, 30), fill: FOOD }],
     'stands out from the floor': painted('#ecd3b4', '#e2c29b'),
     'clear edges': [face, tape(rect(0, 40, 60, 9), '#cf9d66')],

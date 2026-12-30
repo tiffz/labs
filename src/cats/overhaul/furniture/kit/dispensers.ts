@@ -4,7 +4,7 @@ import { HEART } from './marks';
 import { FOOD, GLAZE, LABEL } from './palette';
 import { oval, place, rect, toPoints, type Outline, type Shape } from './shapes';
 
-const { rose, terracotta, honey, sky, dusk } = GLAZE;
+const { rose, terracotta, honey, sky } = GLAZE;
 
 /** The part of an outline below a height, for food in a window. */
 function below(outline: Outline, level: number): Outline {
@@ -23,9 +23,9 @@ export const DISPENSERS: Kit = {
   scale: 0.71,
   options: {
     size: { tall: 45, squat: 30, small: 25 },
-    colour: { rose: 28, terracotta: 28, honey: 22, sky: 14, dusk: 8 },
+    colour: { rose: 28, terracotta: 28, honey: 22, sky: 14 },
     lid: { flat: 44, dome: 40, 'cat ears': 16 },
-    window: { tall: 42, round: 42, heart: 16 },
+    window: { tall: 80, heart: 20 },
     level: { full: 34, half: 44, low: 22 },
   },
   sizes: {
@@ -33,10 +33,9 @@ export const DISPENSERS: Kit = {
     squat: { w: [80, 94], h: [74, 86] },
     small: { w: [52, 60], h: [62, 72] },
   },
-  tones: { rose, terracotta, honey, sky, dusk },
+  tones: { rose, terracotta, honey, sky },
   clashes: [
     { why: 'A heart this small is a speck.', when: (p) => p.size === 'small' && p.window === 'heart' },
-    { why: 'A rare colour deserves more than a plain window.', when: (p) => ['sky', 'dusk'].includes(p.colour ?? '') && p.lid === 'flat' && p.window === 'tall' },
     { why: 'Ears far apart look like a torn box.', when: (p) => p.size === 'squat' && p.lid === 'cat ears' },
   ],
 
@@ -61,11 +60,10 @@ export const DISPENSERS: Kit = {
     const [middle, room] = [(low + high) / 2, high - low];
     const across = Math.min(w * 0.6, room);
     const glass =
-      picks.window === 'round'
-        ? oval(w / 2, middle, across / 2, across / 2)
-        : picks.window === 'heart'
-          ? place(HEART[0], w / 2, middle - across * 0.01, across / 25)
-          : rect(w * 0.31, low, w * 0.38, room, 7);
+      // Never round: two of those side by side looked back at you like the cat.
+      picks.window === 'heart'
+        ? place(HEART[0], w / 2, middle - across * 0.01, across / 25)
+        : rect(w * 0.31, low, w * 0.38, room, 7);
     add('mark', glass, LABEL);
     const box = toPoints(glass).map(([, y]) => y);
     const [bottom, top] = [Math.min(...box), Math.max(...box)];
@@ -83,7 +81,7 @@ export const DISPENSERS: Kit = {
 
   describe({ picks }) {
     const lid = { flat: '', dome: ' with a round lid', 'cat ears': ' with cat ears' }[picks.lid];
-    const pane = { tall: '', round: ', round window', heart: ', heart window' }[picks.window];
+    const pane = { tall: '', heart: ', heart window' }[picks.window];
     const level = { full: ', full', half: ', half full', low: ', nearly empty' }[picks.level];
     return `${picks.size} ${picks.colour} treat dispenser${lid}${pane}${level}`;
   },

@@ -29,9 +29,11 @@ export const RULES = {
   'big enough to see': { min: 5, why: 'Smaller details turn to dirt on a phone.' },
   'inside the front': { min: 0, max: 0, why: 'Printed marks and holes stay clear of the edge.' },
   'nothing collides': { min: 2, why: 'Marks, holes and tape keep a gap.' },
-  'nothing floats': { min: 0, max: 0, why: 'Every post ends on something, and a bump stands in the food.' },
+  'nothing floats': { min: 0, max: 0, why: 'Every post ends on something, and a bump is all inside the food.' },
   'a hole, not a mouth': { max: 0.04, why: 'A front that cuts straight across a round hole looks like a lip.' },
   'light trim': { max: 15, why: 'A lid or tray much darker than the front looks muddy.' },
+  'wide enough to lie in': { min: 0.6, why: 'A hammock narrower than this hides under the cat.' },
+  'not the floor': { min: 6, why: 'A cushion in the floor\'s colour turns a bed into a hoop.' },
   'little brown': { max: 0.17, why: 'A window full of food is a brown slab.' },
   'stands out from the floor': { min: 22, why: 'It was 27, which made everything dark. The pale edge does the rest.' },
   'clear edges': { min: 12, why: 'Two parts that touch must look different.' },
@@ -204,9 +206,12 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
     add('nothing floats', isHeld ? 0 : 1, 'post');
   }
   for (const i of of('bump')) {
-    const { left, right, bottom } = boxes[i];
-    const foot = [[left + 1, bottom + 2], [right - 1, bottom + 2], [(left + right) / 2, bottom]];
-    add('nothing floats', foot.filter(([x, y]) => !of('contents').some((j) => holds(j, x, y))).length, 'bump');
+    add('nothing floats', toPoints(shapes[i].outline).filter(([x, y]) => !of('contents').some((j) => holds(j, x, y))).length, 'bump');
+  }
+  // Posts and no slab: a cloth between pegs. The cat is 209 wide, and all on the wall is measured at half size.
+  if (of('post').length > 0 && of('pad').length === 0) {
+    const low = facePoints.filter(([, y]) => y < front.bottom + height(front) * 0.35).map(([x]) => x);
+    add('wide enough to lie in', ((Math.max(...low) - Math.min(...low)) * scale) / (209 / 2), 'cloth under the cat');
   }
   if (inRim)
     for (const i of of('opening').filter((hole) => hole < face)) {
@@ -294,6 +299,8 @@ export function measureColour(shapes: readonly Shape[]): Reading[] {
       add('food is not bowl', distance(colour(i), colour(face)), `${shapes[i].fill === FOOD ? 'food' : 'tail'} and bowl`);
     }
     for (const i of of('inside')) add('food is not bowl', distance(colour(i), FOOD), 'empty and full');
+    // Only a bed is drawn with its hole behind the front.
+    if (of('opening')[0] < face) for (const i of of('inside')) for (const floor of FLOOR) add('not the floor', distance(colour(i), floor), 'cushion');
   }
   for (const o of of('opening'))
     for (const i of of('contents', ...(inRim ? (['inside'] as const) : [])).slice(0, 1))

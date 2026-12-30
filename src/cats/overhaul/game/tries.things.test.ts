@@ -9,7 +9,7 @@ const THINGS = ['cardboard_box', 'ceramic_bowl', 'slow_feeder', 'automatic_dispe
 async function open(address: string) {
   window.history.replaceState(null, '', address);
   vi.resetModules();
-  const [items, save, start, placing, kits, spawn, choice, ecs, room, pieces] = await Promise.all([
+  const [items, save, start, placing, kits, spawn, choice, ecs, room, pieces, goals] = await Promise.all([
     import('./items'),
     import('./save'),
     import('./newGame'),
@@ -20,8 +20,9 @@ async function open(address: string) {
     import('../engine/ECS'),
     import('../furniture/room'),
     import('../furniture/pieces'),
+    import('../story/goals'),
   ]);
-  return { ...items, ...save, ...start, ...placing, ...kits, ...spawn, ...choice, ...ecs, ...room, ...pieces };
+  return { ...items, ...save, ...start, ...placing, ...kits, ...spawn, ...choice, ...ecs, ...room, ...pieces, ...goals };
 }
 type Game = Awaited<ReturnType<typeof open>>;
 
@@ -51,14 +52,61 @@ describe('what you buy shows up in the room (?try=things)', () => {
     const game = await open(PROPOSAL);
     for (let seed = 0; seed < 5; seed++) {
       const { items } = buyAll(game, 4, seed);
-      // The first bed is the round one that has always had its place.
-      expect(items).toHaveLength(4 * THINGS.length - 1);
-      // Later cat trees are small, and wait for space in a full room.
-      const seen = items.filter(({ at }) => at !== null);
-      expect(items.filter(({ at, traits }) => at === null && traits.picks.size !== 'small')).toEqual([]);
-      expect(items.filter(({ at, thing }) => at === null && thing !== 'cat_tree')).toEqual([]);
-      expect(new Set(seen.map(({ at }) => JSON.stringify(at))).size).toBe(seen.length);
+      // One tree, two perches, and the first bed is the round one that has always had its place.
+      expect(items).toHaveLength(4 * THINGS.length - 3 - 2 - 1);
+      expect(items.filter(({ at }) => at === null)).toEqual([]);
+      expect(new Set(items.map(({ at }) => JSON.stringify(at))).size).toBe(items.length);
     }
+  });
+
+  it('never sells what the room cannot show', async () => {
+    const game = await open(PROPOSAL);
+    for (let seed = 0; seed < 2; seed++) {
+      let state: GameState = { ...game.newGame(), treats: 1e90 };
+      for (let bought = 0; bought < 100; bought++) {
+        const thing = THINGS[(bought * 3 + seed) % THINGS.length];
+        const next = game.buy(state, thing, seed * 1000 + bought);
+        // The shop says so before you pay.
+        expect(next === state).toBe(game.isRoomFull(state, thing));
+        state = next;
+      }
+      expect(state.items.filter(({ at }) => at === null)).toEqual([]);
+      expect(game.isRoomFull(state, 'cat_tree') && game.isRoomFull(state, 'window_perch')).toBe(true);
+      expect(state.thingQuantities).toMatchObject({ cat_tree: 1, window_perch: 2 });
+      for (const { kind } of game.goalChoices({ ...state, story: { ...state.story, reviews: 2 } }))
+        if (kind === 'boxes') expect(game.isRoomFull(state, 'cardboard_box')).toBe(false);
+      // A swap never takes a thing out of sight.
+      for (const { id } of state.items.slice(0, 8)) state = game.reroll(state, id, seed + 5);
+      expect(state.items.filter(({ at }) => at === null)).toEqual([]);
+    }
+  });
+
+  it('keeps things of one colour apart, from each other and from the furniture', async () => {
+    const game = await open(PROPOSAL);
+    for (let seed = 0; seed < 10; seed++) {
+      const floor = buyAll(game, 4, seed)
+        .items.filter(({ thing }) => !game.ALL_KITS[thing].hangs && thing !== 'cat_tree')
+        .map(({ thing, traits, at }) => game.standAt(game.sizeOf(thing, traits), at!));
+      expect(floor.flatMap((a, i) => floor.slice(i + 1).filter((b) => game.overlap(a, b).merges))).toEqual([]);
+      for (const a of floor) expect(game.RESERVED.filter((b) => game.overlap(a, b).merges)).toEqual([]);
+    }
+  });
+
+  it('hangs every perch by its pegs on the window sill', async () => {
+    const game = await open(PROPOSAL);
+    const { x, y } = game.createRoom(game.DEFAULT_ROOM_SEED).furniture.find(({ kind }) => kind === 'window')!;
+    const { bounds, scale } = game.PIECES.window;
+    const half = ((bounds.right - bounds.left) * scale * 0.4) / 2;
+    for (let seed = 0; seed < 40; seed++)
+      for (const { thing, traits, at } of buyAll(game, 2, seed).items) {
+        if (thing !== 'window_perch') continue;
+        const size = 1.42 * 0.4;
+        const peg = at!.y! + (traits.h - 6) * size;
+        // The sill is 16 tall in the drawing.
+        expect(peg).toBeGreaterThan(y);
+        expect(peg).toBeLessThan(y + 16 * 0.4);
+        expect(Math.abs(at!.x - x) + (traits.w / 2) * size).toBeLessThan(half);
+      }
   });
 
   it('puts nothing on top of another, on the couch, on the bed or under the buttons', async () => {
@@ -100,13 +148,11 @@ describe('what you buy shows up in the room (?try=things)', () => {
     }
   });
 
-  it('gives you one big cat tree, in its own space, and small ones after', async () => {
+  it('gives you one cat tree, in its own space', async () => {
     const game = await open(PROPOSAL);
-    for (let seed = 0; seed < 20; seed++) {
-      const trees = buyAll(game, 3, seed).items.filter(({ thing }) => thing === 'cat_tree');
-      expect(trees.map(({ traits }) => traits.picks.size)).toEqual(['big', 'small', 'small']);
-      expect(trees[0].at).toEqual({ x: game.createRoom(game.DEFAULT_ROOM_SEED).treeX, z: game.TREE.z });
-    }
+    const { items } = buyAll(game, 3, 1);
+    const trees = items.filter(({ thing }) => thing === 'cat_tree');
+    expect(trees.map(({ at }) => at)).toEqual([{ x: game.createRoom(game.DEFAULT_ROOM_SEED).treeX, z: game.TREE.z }]);
   });
 
   it('keeps tall things from tangling', async () => {
@@ -214,7 +260,9 @@ describe('what you buy shows up in the room (?try=things)', () => {
     const on = await open(PROPOSAL);
     const state = on.loadGame()!;
     expect(state.items).toHaveLength(2 * THINGS.length - 1);
-    for (const { thing, at } of state.items) if (thing !== 'cat_tree') expect(at).not.toBeNull();
+    // Today you can own two trees. Both still count, and the room shows one.
+    const unseen = state.items.filter(({ at }) => at === null).map(({ thing }) => thing);
+    expect(unseen).toEqual(['cat_tree']);
     // What was there keeps its look and stays put.
     for (const item of before.items) expect(state.items).toContainEqual(item);
   });
