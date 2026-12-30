@@ -1,6 +1,9 @@
 # Cat Clicker overhaul: status
 
-Shelved on 2026-12-29. The owner asked for it to go behind a flag until they have time to judge it. **Do no design, art or tester work here until the owner asks.**
+The owner put it behind its own address on 2026-12-29, and asked for work to start again on 2026-12-30. The rules:
+
+- **Finish bugs** without asking.
+- **Propose a change of feel; do not make it.** Put it behind `?try=<name>`, off by default, and list it in `TRY.md`, which comes with the first proposal. Keep at most three open.
 
 ## How to open it
 
@@ -27,7 +30,7 @@ It plays from the first pet to the ending, and saves. Read [`README.md`](README.
 - **Built:** the review and goal loop, saving, generated boxes and bowls you can swap or sell, a cat that climbs, sits and sleeps by itself, softer colours, and the round bed.
 - **Built since the owner last played:** you choose your own goals, goals pay in merits, and job reviews are gone. They asked for this and have not seen it.
 - **Not good enough yet:** two of three fresh players would have closed it within nine minutes. The list is below.
-- **Known failing test:** `e2e/cats-contrast.spec.ts` is switched off with `test.fixme`. It wants the weakest tenth of each outline at least 12 colour steps from the background; the lamp measured 0.7, the scratching post 6.4, and random boxes and bowls sometimes fall short. Either the colours or the test must change.
+- **Known failing test:** `e2e/cats-contrast.spec.ts` is switched off with `test.fixme`. It wants a typical 23 colour steps between each outline and the background, and 12 for the weakest tenth; the lamp measured 0.7, the scratching post 6.4, and random boxes and bowls sometimes fall short. Either the colours or the test must change.
 - **Never done:** comparison pictures (the route has `visual: false`), or a try on a real phone.
 
 ## How to remove the flag
@@ -59,7 +62,6 @@ Round 1 (three players) and round 2 (two finished; the genre expert was stopped 
 - Window perch, cat tree and catnip never appear when bought. Nor do a second bed or tree. One also missed the slow feeder and dispenser. These need drawings, shown to the owner as pictures before anything is built.
 - Later promotions say nothing. Early ones all have a joke.
 - "Get 3 boxes 0/3" while you own two. It means three more.
-- "got it." appears before the cat has the feather. The feather also counts as petting.
 - "+15% room" and "+25% pouncing" mean nothing.
 - The round buttons cover bowls and boxes, and the target button seems to do nothing.
 - Nothing says you keep your first job when you take a second.
@@ -67,14 +69,10 @@ Round 1 (three players) and round 2 (two finished; the genre expert was stopped 
 
 **One player**
 
-- The walking button still shows on a phone and talks about arrow keys. The rule that should hide it needs a check on a real phone.
 - "Save up 80,000 treats" cannot be changed and punishes buying.
 - Fast taps make the cat hop, and nose taps stop counting.
 - The cat walks off while you pet it. Cheek goals are hard when it sits on the counter.
-- Long job titles are cut off on a phone.
-- A double click on "Ask the cat for a review" could pick the middle goal.
-- "Decorative: Buy a bowl" is wrong, and "You know this box." repeats on every box.
-- The "Up top." award did not come from petting the top of the head.
+- "You know this box." repeats on every box.
 - "Buy 3 merit upgrades" is free when you already hold the merits.
 
 Stop testing after two rounds in a row with no "would quit" and nothing two players share.
