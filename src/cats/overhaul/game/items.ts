@@ -55,7 +55,7 @@ export function create(items: OwnedItem[], thing: KitThing, seed: number): Owned
 }
 
 /** How many of a kind the room has a place for. Things on the floor fit until it is crowded. */
-const MOST: Partial<Record<KitThing, number>> = { cat_tree: 1, window_perch: 2 };
+const MOST: Partial<Record<KitThing, number>> = { cat_tree: 1, window_perch: 1 };
 const mayFit = (items: OwnedItem[], thing: KitThing) =>
   items.filter((item) => item.thing === thing).length < (MOST[thing] ?? Infinity);
 

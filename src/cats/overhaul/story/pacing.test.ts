@@ -3,6 +3,11 @@ import { appendFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYERS, lengthOf, play, type Report } from '../test/players';
 
+/** Before the game loads, because it reads `?try=` once. */
+vi.hoisted(() => {
+  if (process.env.TRY) window.history.replaceState(null, '', `?try=${process.env.TRY}`);
+});
+
 /**
  * Longest waits in seconds: the worst of five lucks in today's game, plus a tenth. **These numbers may
  * only go down. They are not good, and the target is lower**: testers called this pace boring.

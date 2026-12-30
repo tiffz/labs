@@ -1,6 +1,6 @@
 import type { Kit } from './kit';
 import { GLAZE, LEAF } from './palette';
-import { rect, type Outline, type Shape } from './shapes';
+import { boxOf, rect, type Outline, type Shape } from './shapes';
 
 /** One plump leaf. `lean` is in quarter turns, 0 is straight up. */
 function leaf(x: number, y: number, long: number, wide: number, lean: number): Outline {
@@ -38,8 +38,13 @@ export const CATNIP: Kit = {
     const add = (part: Shape['part'], outline: Outline, fill: Shape['fill']) => shapes.push({ part, outline, fill });
     const long = Math.min(64, w * 0.72);
     const side = picks.tilt === 'left' ? -1 : 1;
-    const grow = (size: number, lean: number, fill: string) =>
-      add('leaf', leaf(w / 2 + side * lean * w * 0.34, h - 6, long * size, long * 0.5, side * lean), fill);
+    const grow = (size: number, lean: number, fill: string) => {
+      const at = (x: number) => leaf(x, h - 6, long * size, long * 0.5, side * lean);
+      const x = w / 2 + side * lean * w * 0.34;
+      // No leaf reaches past the rim.
+      const { left, right } = boxOf([at(x)]);
+      add('leaf', at(x + Math.max(0, -3 - left) - Math.max(0, right - w - 3)), fill);
+    };
     const leaves: Record<string, [size: number, lean: number][]> = {
       three: [[0.84, -0.42], [0.76, 0.44], [1, 0]],
       four: [[0.7, -0.54], [0.74, 0.54], [1, -0.16], [0.88, 0.18]],

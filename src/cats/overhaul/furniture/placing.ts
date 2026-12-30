@@ -184,17 +184,14 @@ export function isBuried({ thing, traits, at }: Placed, others: readonly Placed[
   );
 }
 
-/** Halfway up the window's sill, and how far apart two hammocks hang. The pegs must be on the sill, so two is all. */
+/** Halfway up the window's sill. */
 const SILL = 183;
+/** One hammock to a window, off-centre. Two side by side looked like washing. */
 const hooksFor = (traits: Traits): Place[] =>
-  ROOM.filter(({ kind }) => kind === 'window').flatMap(({ x }) =>
-    [-65, 65].map((across) => ({ x: x + across, z: 0, y: Math.round(SILL - pegsAt(traits) * perspectiveScale(0)) }))
-  );
+  ROOM.filter(({ kind }) => kind === 'window').map(({ x }) => ({ x: x - 65, z: 0, y: Math.round(SILL - pegsAt(traits) * perspectiveScale(0)) }));
 
-const findHook = (traits: Traits, others: readonly Placed[], first: Place | null): Place | null => {
-  const free = hooksFor(traits).filter(({ x }) => !others.some(({ thing, at }) => ALL_KITS[thing].hangs && at?.x === x));
-  return free.find(({ x }) => x === first?.x) ?? free[0] ?? null;
-};
+const findHook = (traits: Traits, others: readonly Placed[]): Place | null =>
+  others.some(({ thing, at }) => ALL_KITS[thing].hangs && at) ? null : (hooksFor(traits)[0] ?? null);
 
 /** How far the cat reaches on each side. */
 const CAT_REACH = 118;
@@ -225,7 +222,7 @@ export function findPlace(
   seed: number,
   first: Place | null = null
 ): Place | null {
-  if (ALL_KITS[thing].hangs) return findHook(traits, others, first);
+  if (ALL_KITS[thing].hangs) return findHook(traits, others);
   if (thing === 'cat_tree') return others.some((other) => other.thing === thing && other.at) ? null : TREE_PLACE;
   const size = sizeOf(thing, traits);
   const standing = [

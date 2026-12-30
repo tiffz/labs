@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { World as WorldType } from '../engine/ECS';
+import { boxOf, type Shape } from '../furniture/kit/shapes';
 import type { GameState } from './types';
 
 const THINGS = ['cardboard_box', 'ceramic_bowl', 'slow_feeder', 'automatic_dispenser', 'catnip_garden', 'cat_tree', 'heated_bed', 'window_perch'];
@@ -52,8 +53,8 @@ describe('what you buy shows up in the room (?try=things)', () => {
     const game = await open(PROPOSAL);
     for (let seed = 0; seed < 5; seed++) {
       const { items } = buyAll(game, 4, seed);
-      // One tree, two perches, and the first bed is the round one that has always had its place.
-      expect(items).toHaveLength(4 * THINGS.length - 3 - 2 - 1);
+      // One tree, one hammock, and the first bed is the round one that has always had its place.
+      expect(items).toHaveLength(4 * THINGS.length - 3 - 3 - 1);
       expect(items.filter(({ at }) => at === null)).toEqual([]);
       expect(new Set(items.map(({ at }) => JSON.stringify(at))).size).toBe(items.length);
     }
@@ -72,7 +73,7 @@ describe('what you buy shows up in the room (?try=things)', () => {
       }
       expect(state.items.filter(({ at }) => at === null)).toEqual([]);
       expect(game.isRoomFull(state, 'cat_tree') && game.isRoomFull(state, 'window_perch')).toBe(true);
-      expect(state.thingQuantities).toMatchObject({ cat_tree: 1, window_perch: 2 });
+      expect(state.thingQuantities).toMatchObject({ cat_tree: 1, window_perch: 1 });
       for (const { kind } of game.goalChoices({ ...state, story: { ...state.story, reviews: 2 } }))
         if (kind === 'boxes') expect(game.isRoomFull(state, 'cardboard_box')).toBe(false);
       // A swap never takes a thing out of sight.
@@ -92,7 +93,7 @@ describe('what you buy shows up in the room (?try=things)', () => {
     }
   });
 
-  it('hangs every perch by its pegs on the window sill', async () => {
+  it('hangs the one hammock by its pegs on the window sill, off-centre', async () => {
     const game = await open(PROPOSAL);
     const { x, y } = game.createRoom(game.DEFAULT_ROOM_SEED).furniture.find(({ kind }) => kind === 'window')!;
     const { bounds, scale } = game.PIECES.window;
@@ -106,6 +107,7 @@ describe('what you buy shows up in the room (?try=things)', () => {
         expect(peg).toBeGreaterThan(y);
         expect(peg).toBeLessThan(y + 16 * 0.4);
         expect(Math.abs(at!.x - x) + (traits.w / 2) * size).toBeLessThan(half);
+        expect(Math.abs(at!.x - x)).toBeGreaterThan(40);
       }
   });
 
@@ -222,13 +224,26 @@ describe('what you buy shows up in the room (?try=things)', () => {
     expect(again.setAside).toBeUndefined();
   });
 
-  it('keeps the ears of a bed behind the cat in it', async () => {
+  it('shows the rim and ears of a bed around the cat in it, and never before its face', async () => {
     const { lookOf } = await import('../furniture/look');
     const game = await open(PROPOSAL);
     for (let seed = 0; seed < 40; seed++) {
       const owned = game.create([], 'heated_bed', seed);
-      const front = lookOf({ kind: 'heated_bed', owned } as Parameters<typeof lookOf>[0])!.front as readonly { part: string }[];
-      expect(front.map(({ part }) => part)).toEqual(['face']);
+      const { front, spots, scale, bounds } = lookOf({ kind: 'heated_bed', owned } as Parameters<typeof lookOf>[0])!;
+      const parts = front as readonly Shape[];
+      expect(parts.map(({ part }) => part)).toEqual(owned.traits.picks.back === 'ears' ? ['flap', 'flap', 'face'] : ['face']);
+      // The body is 11 left of the middle of the drawing, because of the tail. The chin is 92 up.
+      const [{ x, y }] = spots;
+      expect(Math.abs((x - (bounds.left + bounds.right) / 2) * scale - 11)).toBeLessThan(2);
+      expect(Math.max(...parts.map(({ outline }) => boxOf([outline]).top)) * scale).toBeLessThan(y * scale + 92);
+    }
+  });
+
+  it('has no heart window in a dispenser', async () => {
+    const game = await open(PROPOSAL);
+    for (let seed = 0; seed < 60; seed++) {
+      const { thing, traits } = game.create([], 'automatic_dispenser', seed);
+      expect(game.ALL_KITS[thing].describe(traits)).not.toContain('heart');
     }
   });
 
@@ -260,9 +275,9 @@ describe('what you buy shows up in the room (?try=things)', () => {
     const on = await open(PROPOSAL);
     const state = on.loadGame()!;
     expect(state.items).toHaveLength(2 * THINGS.length - 1);
-    // Today you can own two trees. Both still count, and the room shows one.
+    // Today you can own two trees and two perches. They all count, and the room shows one of each.
     const unseen = state.items.filter(({ at }) => at === null).map(({ thing }) => thing);
-    expect(unseen).toEqual(['cat_tree']);
+    expect(unseen).toEqual(['cat_tree', 'window_perch']);
     // What was there keeps its look and stays put.
     for (const item of before.items) expect(state.items).toContainEqual(item);
   });

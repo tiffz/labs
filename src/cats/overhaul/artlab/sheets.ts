@@ -22,7 +22,7 @@ const SHAPERS: Record<string, string[]> = {
   bowl: ['size', 'food'],
   'catnip pot': ['size', 'leaves'],
   'slow feeder': ['size', 'maze'],
-  'treat dispenser': ['size', 'lid', 'window'],
+  'treat dispenser': ['size', 'lid'],
   'cat tree': ['shape', 'high', 'top'],
   bed: ['size', 'back'],
   'window perch': ['size'],

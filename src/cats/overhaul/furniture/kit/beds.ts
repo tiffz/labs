@@ -7,18 +7,17 @@ const { rose, terracotta, honey, sky } = GLAZE;
 /** The quarter-circle number for curves. */
 const ROUND = 0.5523;
 
-/** A smaller sister of the round bed in `art/CatBed.tsx`, for everyone who buys a second. */
+/** A sister of the round bed in `art/CatBed.tsx`, as wide, for everyone who buys a second. */
 export const BEDS: Kit = {
   name: 'bed',
   scale: 0.71,
   options: {
-    size: { round: 60, small: 40 },
+    size: { wide: 100 },
     colour: { terracotta: 34, honey: 30, rose: 22, sky: 14 },
     back: { plain: 88, ears: 12 },
   },
   sizes: {
-    round: { w: [140, 160], h: [53, 59] },
-    small: { w: [112, 128], h: [43, 47] },
+    wide: { w: [230, 246], h: [84, 92] },
   },
   tones: { rose, terracotta, honey, sky },
   clashes: [],
@@ -30,27 +29,29 @@ export const BEDS: Kit = {
     const [across, deep] = [w * 0.41, w * 0.081];
     // The back has the front's top colour, so the ring has no seam where they meet.
     const back = tone.face[0];
-    if (picks.back === 'ears')
-      for (const side of [-1, 1]) add('flap', [[x + side * w * 0.03, h - 4], [x + side * w * 0.115, h + w * 0.1], [x + side * w * 0.22, h - 6]], back);
     add('pad', oval(x, y, x, h - y), back);
     add('opening', oval(x, y, across, deep), mix(tone.face[1], tone.band, 0.42));
     // A plump cushion, tinted. A thin cream one looked like teeth, and a pale one like the floor.
-    add('inside', oval(x, y - deep * 0.12, across * 0.96, deep * 0.9), mix(tone.face[0], CUSHION, 0.45));
+    add('inside', oval(x, y - deep * 0.12, across * 0.96, deep * 0.9), mix(tone.face[0], CUSHION, 0.35));
+    // At the two ends and before the cat, which hides the rest of the back.
+    if (picks.back === 'ears')
+      for (const side of [-1, 1]) add('flap', [[x + side * w * 0.5, y - 4], [x + side * w * 0.45, y + w * 0.15], [x + side * w * 0.37, y - w * 0.05]], back);
     // The front lip follows the hole all the way round. A straighter one looked like a mouth.
     const [l, r] = [x - across, x + across];
     add('face', [
       [0, y],
-      [l, y],
+      [0, y + 11, l, y + 11, l, y],
       [l, y - deep * ROUND, x - across * ROUND, y - deep, x, y - deep],
       [x + across * ROUND, y - deep, r, y - deep * ROUND, r, y],
-      [w, y],
+      [r, y + 11, w, y + 11, w, y],
       [w, h * 0.13, w * 0.86, 0, x, 0],
       [w * 0.14, 0, 0, h * 0.13, 0, y],
     ], tone.face);
     return shapes;
   },
 
-  spots: ({ w }) => [{ use: 'in', x: w / 2, y: 14, sleep: true }],
+  // The cat's body is left of the middle of its drawing, because of the tail.
+  spots: ({ w }) => [{ use: 'in', x: w / 2 + 15, y: 16, sleep: true }],
 
-  describe: ({ picks }) => `${picks.size === 'small' ? 'small ' : ''}${picks.colour} bed${picks.back === 'ears' ? ' with ears' : ''}`,
+  describe: ({ picks }) => `${picks.colour} bed${picks.back === 'ears' ? ' with ears' : ''}`,
 };

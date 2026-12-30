@@ -93,6 +93,7 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
 - **Change:** Start with the two feeders, generated like the bowl, so that the game finds each a place. Next the perch, on the sill every room has. Then catnip. Last the tree and beds: Tiff wants many shapes of both, so show six. `cats-art-voice.md` part 5 has briefs for catnip and the tree, with the one spot that fits a tree in every room.
 - **Test:** `room.test.ts` stays as strict as it is. Buy one of everything: each thing shows, and the cat uses it by itself. Then skill `labs-art-review`.
 - **Tiff sees first:** one sheet for each thing: three to six numbered shapes, the cat using them, and your pick. Add the small questions: green leaves, green or lilac boxes, cat-face boxes, and does the rug read as a rug?
+- **For the owner:** Catnip, the hammock and the slow feeder have no rare one.
 
 ### 10. The last beat of the ending (M)
 

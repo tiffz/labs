@@ -8,6 +8,7 @@ import { getThingPrice, thingsData } from '../data/thingsData';
 import { spawnFurniture } from '../engine/spawn';
 import { HOME } from '../engine/systems/CatChoiceSystem';
 import { BOUGHT_FURNITURE } from '../furniture/room';
+import { isRoomFull } from '../game/items';
 import { newGame } from '../game/newGame';
 import type { GameState } from '../game/types';
 import { useAchievementSystem } from '../hooks/useAchievementSystem';
@@ -90,6 +91,7 @@ function buttons(game: GameState): Button[] {
     ...(isRevealed.things(game) ? thingsData : [])
       // `ThingsPanel` greys these out.
       .filter(({ effectType }) => effectType === 'auto_love_rate' || (effectType === 'love_per_treat' ? hasBowl : !isCatFull))
+      .filter(({ id }) => !isRoomFull(game, id))
       .map((thing) => button('thing', thing.id, getThingPrice(thing, game.thingQuantities[thing.id] ?? 0), game.treats)),
     ...(isRevealed.merits(game) ? meritUpgradeData : [])
       .filter(({ id, maxLevel }) => (game.spentMerits[id] ?? 0) < maxLevel)

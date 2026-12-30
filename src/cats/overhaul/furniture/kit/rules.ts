@@ -11,6 +11,7 @@ export const RULES = {
   'on the floor': { min: -0.01, max: 0.01, why: 'It must stand on the floor, and nothing may hang below.' },
   'one fifth tilt': { min: 0.18, max: 0.22, why: 'Every visible top is one fifth as tall as it is wide.' },
   'smaller than the cat': { max: 115, why: 'Nothing you buy may be over 55% of the cat\'s width.' },
+  'as wide as the first bed': { min: 160, max: 178, why: 'In a narrow one the cat hides the bed. The first is 169 wide.' },
   'a cat tree\'s place': { max: 320, why: 'The space kept for it in every room is this wide.' },
   'a cat tree\'s top': { max: 240, why: 'Any higher, and the cat on it hides the window.' },
   'wide enough for a cat': { min: 110, max: 170, why: 'The cat should look a little too big for a slab, and no more.' },
@@ -32,8 +33,9 @@ export const RULES = {
   'nothing floats': { min: 0, max: 0, why: 'Every post ends on something, and a bump is all inside the food.' },
   'a hole, not a mouth': { max: 0.04, why: 'A front that cuts straight across a round hole looks like a lip.' },
   'light trim': { max: 15, why: 'A lid or tray much darker than the front looks muddy.' },
+  'clean trim': { min: 1, why: 'A darker lid or tray in a greyer colour looks dirty.' },
   'wide enough to lie in': { min: 0.6, why: 'A hammock narrower than this hides under the cat.' },
-  'not the floor': { min: 6, why: 'A cushion in the floor\'s colour turns a bed into a hoop.' },
+  'not the floor': { min: 12, why: 'A cushion in the floor\'s colour turns a bed into a hoop.' },
   'little brown': { max: 0.17, why: 'A window full of food is a brown slab.' },
   'stands out from the floor': { min: 22, why: 'It was 27, which made everything dark. The pale edge does the rest.' },
   'clear edges': { min: 12, why: 'Two parts that touch must look different.' },
@@ -128,6 +130,8 @@ function sortParts(shapes: readonly Shape[]) {
   const front = boxes[face];
   /** A bowl's rim is on its front; a box's opening is above it. */
   const inRim = of('opening').some((i) => boxes[i].bottom < front.top - 1);
+  /** Only a bed is drawn with its hole behind the front. */
+  const isBed = inRim && of('opening')[0] < face;
   const fillsFront = (i: number) => width(boxes[i]) > width(front) * 0.6 && height(boxes[i]) > height(front) * 0.5;
   const holes = inRim ? [] : of('inside').filter((i) => !fillsFront(i));
   // A mark can be several shapes, such as a paw. Judge it whole.
@@ -136,18 +140,18 @@ function sortParts(shapes: readonly Shape[]) {
     ...(printed.length > 0 ? [{ what: 'mark', own: printed }] : []),
     ...holes.map((i) => ({ what: 'hole', own: [i] })),
   ];
-  return { boxes, of, face, front, inRim, whole };
+  return { boxes, of, face, front, inRim, isBed, whole };
 }
 
 export function measureShape(shapes: readonly Shape[], scale: number): Reading[] {
   const found: Reading[] = [];
   const add = (rule: RuleName, value: number, what: string) => found.push({ rule, value, what });
-  const { boxes, of, face, front, inRim, whole: marks } = sortParts(shapes);
+  const { boxes, of, face, front, inRim, isBed, whole: marks } = sortParts(shapes);
   const facePoints = toPoints(shapes[face].outline);
   const tapes = of('tape');
 
   add('on the floor', Math.min(...boxes.map((b) => b.bottom)), 'lowest point');
-  add('smaller than the cat', width(front) * scale, 'front width');
+  add(isBed ? 'as wide as the first bed' : 'smaller than the cat', width(front) * scale, 'front width');
   const tall = Math.max(...boxes.map((b) => b.top)) * scale;
   const whole = width(boxOf(shapes.map(({ outline }) => outline))) * scale;
   const levels = of('pad').filter((i) => boxes[i].bottom > 1);
@@ -161,7 +165,7 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
           add('headroom', (boxes[j].bottom - boxes[i].top) * scale, 'level');
   } else {
     add('smaller than the cat', tall, 'height');
-    if (of('pad').length > 0) add('smaller than the cat', whole, 'whole width');
+    if (of('pad').length > 0 && !isBed) add('smaller than the cat', whole, 'whole width');
   }
   add('not a sliver', Math.min(width(front), height(front)) * scale, 'front');
   const together = (part: Shape['part']) => Math.max(0, of(part).length - 1);
@@ -178,7 +182,8 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
   add('something on it', shapes.length - 1, 'extra parts');
   add('one or two ideas', [tapes.length, of('pattern').length, marks.length, inRim ? 0 : held.length].filter(Boolean).length, 'ideas');
   const ears = of('flap').filter((i) => shapes[i].outline.length === 3);
-  if (ears.length === 2) {
+  // A bed has them at its two ends, where the cat does not hide them.
+  if (ears.length === 2 && !isBed) {
     const tips = ears.map((i) => toPoints(shapes[i].outline).reduce((a, b) => (b[1] > a[1] ? b : a))[0]);
     add('ears close together', Math.abs(tips[0] - tips[1]) / height(front), 'ear tips');
   }
@@ -249,7 +254,7 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
 export function measureColour(shapes: readonly Shape[]): Reading[] {
   const found: Reading[] = [];
   const add = (rule: RuleName, value: number, what: string) => found.push({ rule, value, what });
-  const { boxes, of, face, front, inRim, whole } = sortParts(shapes);
+  const { boxes, of, face, front, inRim, isBed, whole } = sortParts(shapes);
   const fill = shapes[face].fill;
   const colour = (i: number) => middle(shapes[i].fill);
 
@@ -261,6 +266,8 @@ export function measureColour(shapes: readonly Shape[]): Reading[] {
   // Things that touch: shelves and what holds them, a rim and its pot, and a maze and its dinner.
   // A pad in the front's own top colour is one piece with it, as the back of a bed is.
   for (const i of of('rim', 'flap')) add('light trim', lab(colour(face))[0] - lab(colour(i))[0], shapes[i].part);
+  for (const i of of('rim', 'flap'))
+    if (lab(colour(i))[0] < lab(colour(face))[0] - 3) add('clean trim', strength(colour(i)) / strength(colour(face)), shapes[i].part);
   for (const i of of('pad', 'post')) if (shapes[i].fill !== fill && shapes[i].fill !== ends(fill)[0]) add('clear edges', distance(colour(i), colour(face)), `${shapes[i].part} and front`);
   for (const i of of('pad')) for (const j of of('post')) add('clear edges', distance(colour(i), colour(j)), 'pad and post');
   for (const i of of('bump')) for (const j of of('contents', 'inside')) add('food is not bowl', distance(colour(i), colour(j)), 'maze and dinner');
@@ -299,8 +306,7 @@ export function measureColour(shapes: readonly Shape[]): Reading[] {
       add('food is not bowl', distance(colour(i), colour(face)), `${shapes[i].fill === FOOD ? 'food' : 'tail'} and bowl`);
     }
     for (const i of of('inside')) add('food is not bowl', distance(colour(i), FOOD), 'empty and full');
-    // Only a bed is drawn with its hole behind the front.
-    if (of('opening')[0] < face) for (const i of of('inside')) for (const floor of FLOOR) add('not the floor', distance(colour(i), floor), 'cushion');
+    if (isBed) for (const i of of('inside')) for (const floor of FLOOR) add('not the floor', distance(colour(i), floor), 'cushion');
   }
   for (const o of of('opening'))
     for (const i of of('contents', ...(inRim ? (['inside'] as const) : [])).slice(0, 1))

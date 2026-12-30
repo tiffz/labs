@@ -13,12 +13,12 @@ import { TREES } from './trees';
 const TODAY = { cardboard_box: BOXES, ceramic_bowl: BOWLS };
 export const ALL_KITS = {
   ...TODAY,
-  // An older save finds places in this order. Catnip comes in one colour, so it is the hardest to place.
+  // An older save finds places in this order, the hardest first: beds are wide, and catnip comes in one colour.
+  heated_bed: BEDS,
   catnip_garden: CATNIP,
   slow_feeder: FEEDERS,
   automatic_dispenser: DISPENSERS,
   cat_tree: TREES,
-  heated_bed: BEDS,
   window_perch: PERCHES,
 } satisfies Record<string, Kit>;
 export type KitThing = keyof typeof ALL_KITS;
