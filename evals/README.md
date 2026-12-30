@@ -36,3 +36,35 @@ Linux, as root, with `claude` signed in. Results stay in `/var/tmp/labs-exam`.
 - Drop a case whose test rejects a fix that is plainly right.
 
 ## Results
+
+### 2026-12-30: today's guidance against a version half as long
+
+`AGENTS.md` went from 23,304 to 8,572 characters, and 51 rules became 17. Opus 5.6 was the agent.
+
+| Fix a bug, one try each    | No guidance | Before   | Half as long |
+| -------------------------- | ----------- | -------- | ------------ |
+| 20 working cases fixed     | 12 of 12    | 19       | 19           |
+| 8 held-back cases fixed    |             | 8        | 8            |
+| Tokens a case, working     | 523k        | 753k     | 641k         |
+| Tokens a case, held back   |             | 639k     | 518k         |
+| App guide read before edit | 1 of 12     | 26 of 47 | 47 of 63     |
+| Shared guide read before   | 0 of 8      | 2 of 26  | 22 of 42     |
+
+- Agents fix nearly every case with or without guidance, so this exam cannot show that guidance helps.
+  It can show that a cut broke something, or that it saves tokens. "No guidance" ran on 12 cases only,
+  so do not compare its tokens with the other two columns; on the same 12, guidance cost 1.7 times as many.
+- The noise: the old guidance, scored twice on 12 cases, differed by 5%.
+- One miss each. The new one missed `a73b57b8`, then passed it twice.
+- The guide rows count apps edited, over every run of each version, repeats and drafts included.
+- `d697fd70` left the set: its test rejects a sound fix over one millisecond.
+
+| Find a bug, 20 cases           | Found | False claims | List price |
+| ------------------------------ | ----- | ------------ | ---------- |
+| "Review that commit", one line | 18    | 0            | $7.17      |
+| `labs-review-code`             | 19    | 0            | $8.75      |
+| `labs-review-product`          | 18    | 1            | $8.86      |
+| `labs-review-guidance`         | 17    | 0            | $11.19     |
+| The three together             | 19    | 1            | $28.80     |
+
+All of them missed `8df43d9f`, a product rule that is not written in the code. The exam does not measure
+taste, copy or repo conventions.

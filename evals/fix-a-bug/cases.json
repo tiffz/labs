@@ -152,11 +152,5 @@
     "symptom": "Our unit tests are meant to fail when the code under test tries to reach the internet. A request made in a file's `beforeAll` is blocked, but nobody hears about it and the file passes. It should be reported with the file's first test, and `takeReachedHosts()` called in that test should list the host.",
     "tests": ["src/shared/test/blockOutsideNetwork.test.ts"],
     "area": ["src/shared/test", "src/shared/drive"]
-  },
-  "d697fd70": {
-    "heldBack": true,
-    "symptom": "In Stanza, the drums and click sometimes skip beat 1 when a YouTube song starts or a loop begins again. On the live site I saw YouTube's time jump to the loop start at 2.0, hold there while loading, then read 2.19 one frame before the player said it was playing; the beat at 2.0 never sounded. A beat can also go missing after the page draws no frame for most of a second just as the video starts loading: it was never queued, yet it is treated as already played. Every beat from where loading began that has not been queued should still sound.",
-    "tests": ["src/shared/audio/platform/clocks/mediaClockStep.test.ts"],
-    "area": ["src/shared/audio/platform", "src/stanza/hooks"]
   }
 }

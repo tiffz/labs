@@ -14,6 +14,7 @@ The source for `.cursor/rules/` and `.claude/rules/`, which are generated. A rul
 | [`content-integrity.md`](content-integrity.md)                 | Lessons, quizzes, generated content                     |
 | [`platform.md`](platform.md)                                   | ADRs, `index.html`, workers, debug data                 |
 | [`agent-guidance.md`](agent-guidance.md)                       | Rules, skills, reviewers, hooks                         |
+| [`cat-clicker.md`](cat-clicker.md)                             | How Cat Clicker plays, looks and reads                  |
 | [`encore.md`](encore.md)                                       | Encore tabs, performances, practice chips, Originals    |
 | [`gesture.md`](gesture.md)                                     | The Gesture Room's look and photos                      |
 | [`lyrefly.md`](lyrefly.md)                                     | Lyrefly's look                                          |

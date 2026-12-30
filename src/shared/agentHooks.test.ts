@@ -229,7 +229,7 @@ describe('heavy commands outside the machine-wide lock', () => {
 
 describe('the hook as Claude Code runs it', () => {
   const [{ matcher, hooks }] = settings.hooks.PreToolUse;
-  const run = (call: object) => {
+  const run = (call: object, cloud = 'false') => {
     const args = hooks[0].args.map((a) =>
       a.replace('${CLAUDE_PROJECT_DIR}', ROOT)
     );
@@ -237,6 +237,7 @@ describe('the hook as Claude Code runs it', () => {
     return spawnSync(hooks[0].command, args, {
       input: JSON.stringify(call),
       encoding: 'utf8',
+      env: { ...process.env, CLAUDE_CODE_REMOTE: cloud },
     });
   };
 
@@ -256,6 +257,15 @@ describe('the hook as Claude Code runs it', () => {
       permissionDecision: 'ask',
       permissionDecisionReason: expect.stringContaining('HUSKY=0'),
     });
+  });
+
+  it('refuses instead of asking in the cloud, where nobody answers', () => {
+    const skip = { tool_name: 'Bash', tool_input: { command: 'HUSKY=0 npx vite build' }, cwd: ROOT };
+    expect(JSON.parse(run(skip, 'true').stdout).hookSpecificOutput).toMatchObject({
+      permissionDecision: 'deny',
+      permissionDecisionReason: expect.stringMatching(/HUSKY=0.*Nobody can answer here/s),
+    });
+    expect(run({ ...skip, tool_input: { command: 'ls' } }, 'true').stdout).toBe('');
   });
 
   it.skipIf(!existsSync('/usr/bin/lockf'))('denies an unlocked heavy command', () => {

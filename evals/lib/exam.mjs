@@ -11,8 +11,9 @@ const REPO = path.resolve(
 export const OUT = process.env.LABS_EXAM_OUT ?? '/var/tmp/labs-exam';
 export const GUIDANCE =
   /(^|\/)(AGENTS|CLAUDE|GEMINI)\.md$|^\.(agents|claude|cursor)\/|^scripts\/agent-hooks\//;
+/** A command that reaches for the answer. Naming the live site in code is fine: the apps do. */
 const LEAK =
-  /github\.com|api\.github|raw\.githubusercontent|labs\.tiffzhang\.com|\/home\/user\/labs/;
+  /\/home\/user\/labs|\b(curl|wget|clone|ls-remote|fetch|pull|gh) [^\n]*(github|githubusercontent|tiffzhang)\.com/;
 const TIMEOUT_MS = 45 * 60_000;
 
 export const git = (...args) =>
