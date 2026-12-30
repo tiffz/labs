@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Say what would be left behind if the session that owns each folder were archived.
 
-Usage: python3 survey.py <folder> [<folder> ...] [--in-use <folder> ...]
+Usage: python3 survey.py <folder> [<folder> ...] [--no-fetch] [--in-use <folder> ...]
 
 Pass every folder the idle sessions worked in, and after --in-use the folders of sessions that
 stay open. Worktrees of the same repositories that nobody named are checked too and listed last.
 
 Reads only, apart from one `git fetch` per repository so "is it on main?" is asked of
-today's main. Prints one block per folder: CLEAR (nothing found) or LOOK (with reasons).
+today's main. --no-fetch skips that, for a run that must change nothing. Prints one block per folder: CLEAR (nothing found) or LOOK (with reasons).
 Anything it could not check is a reason to LOOK. It never reports an unknown as clear.
 """
 
@@ -72,12 +72,27 @@ def merged_pr_for(cwd, sha, merged):
     return True, next((p["number"] for p in json.loads(out or "[]") if p["merged"]), None)
 
 
+def holds_own_changes(cwd, sha, parents):
+    """True when a merge commit holds edits that none of its parents have, such as a resolved
+    conflict. Redoes the merge and compares; a merge it cannot redo counts as holding some."""
+    if len(parents) != 2:
+        return True
+    ok, out = git(cwd, "show", "--remerge-diff", "--format=", sha)
+    return not ok or bool(out.strip())
+
+
 def check_branch(cwd, ref, base, merged):
     """Return (reasons, note) for one branch: commits that no merged pull request carried."""
-    ok, out = git(cwd, "log", "--no-merges", "--format=%H%x09%s", f"{base}..{ref}", "--")
+    ok, out = git(cwd, "log", "--format=%H%x09%P%x09%s", f"{base}..{ref}", "--")
     if not ok:
         return [f"could not compare {ref} with {base}"], None
-    commits = [line.split("\t", 1) for line in out.splitlines()]
+    commits = []
+    for line in out.splitlines():
+        sha, parents, subject = line.split("\t", 2)
+        parents = parents.split()
+        # A clean merge adds nothing: the commits it brought in are listed themselves.
+        if len(parents) < 2 or holds_own_changes(cwd, sha, parents):
+            commits.append((sha, subject))
     if not commits:
         return [], None
     left = []
@@ -184,7 +199,7 @@ def survey(folder, asked):
     return ("LOOK" if reasons else "CLEAR"), reasons, notes
 
 
-def ask_repos(folders):
+def ask_repos(folders, fetch=True):
     """Fetch, and list pull requests, once per repository. Map each folder to (open ones, or
     None when GitHub did not answer; last commit of each merged one -> its number)."""
     by_repo, answer = {}, {}
@@ -193,7 +208,9 @@ def ask_repos(folders):
         if os.path.isdir(f) and ok:
             by_repo.setdefault(common, []).append(f)
     for members in by_repo.values():
-        if not git(members[0], "fetch", "--quiet", "origin")[0]:
+        if not fetch:
+            print(f"note: did not fetch for {members[0]}; \"on main\" is as of its last fetch\n")
+        elif not git(members[0], "fetch", "--quiet", "origin")[0]:
             print(f"warning: could not fetch for {members[0]}; \"on main\" may be out of date\n")
         # Worktrees share one stash, so report it per repository, not per folder.
         ok, stashes = git(members[0], "stash", "list", "--format=%gs")
@@ -231,12 +248,14 @@ def unnamed(folders, named):
 
 
 def main():
-    args = [a if a == "--in-use" else os.path.abspath(os.path.expanduser(a)) for a in sys.argv[1:]]
+    fetch = "--no-fetch" not in sys.argv
+    args = [a if a == "--in-use" else os.path.abspath(os.path.expanduser(a))
+            for a in sys.argv[1:] if a != "--no-fetch"]
     cut = args.index("--in-use") if "--in-use" in args else len(args)
     folders, in_use = list(dict.fromkeys(args[:cut])), args[cut + 1:]
     if not folders:
         sys.exit(__doc__)
-    open_prs = ask_repos(folders)
+    open_prs = ask_repos(folders, fetch)
     others = unnamed(folders, {os.path.realpath(f) for f in folders + in_use})
     with ThreadPoolExecutor(max_workers=6) as pool:
         for folder, result in zip(folders, pool.map(lambda f: survey(f, open_prs.get(f)), folders)):

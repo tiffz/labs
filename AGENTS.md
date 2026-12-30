@@ -106,6 +106,7 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Quality system / positive feedback loop** → [`docs/QUALITY_SYSTEM.md`](docs/QUALITY_SYSTEM.md) **(B)** — attribute × ratchet matrix; how learnings compound
 - **Agents that run unattended (add, change, judge, stop)** → [`docs/AGENT_LOOPS.md`](docs/AGENT_LOOPS.md), `npm run loops` **(B)** · skill `labs-weekly-scout`
 - **Session retrospective / codify learnings** → [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md), [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(B)** · skill `labs-session-retrospective`
+- **Only when Tiff types it:** `/closeout` finishes this conversation, `/agent-bankruptcy` clears the pile of them → skills [`closeout`](.agents/skills/closeout/SKILL.md), [`agent-bankruptcy`](.agents/skills/agent-bankruptcy/SKILL.md) **(C)**
 - **Content-heavy / curriculum / generator apps** → [`docs/CONTENT_ACCURACY.md`](docs/CONTENT_ACCURACY.md) **(B)**; `.agents/rules/content-integrity.md`
 - **Adding a sound, font, 3D model, image, dataset, or data package someone else made** → [`src/shared/legal/borrowedAssets.ts`](src/shared/legal/borrowedAssets.ts), [`public/legal/credits.html`](public/legal/credits.html) **(B)**: read the license at its source first, then list and credit it in the same change. Data packages also need their notice in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - **Agent invariants index** → [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(C)**
