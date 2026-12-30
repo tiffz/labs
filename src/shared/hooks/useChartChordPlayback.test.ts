@@ -434,6 +434,50 @@ describe('useChartChordPlayback stop', () => {
     expect(scheduleStyledChordMeasure).not.toHaveBeenCalled();
   });
 
+  it('queues clicks as far ahead as chords, but none past the end of the song', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() =>
+      useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-click-horizon' }),
+    );
+    act(() => result.current.updateSettings({ metronomeEnabled: true, loopWholeSong: false }));
+    const barSec = chartPlaybackMeasureDurationMs(120) / 1000;
+
+    // Looped: a chord bar is queued whole, up to a second before it starts. So are its clicks.
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(gridPollTimeline.mock.calls.at(-1)?.[5]).toBeGreaterThanOrEqual(1 + barSec);
+    act(() => result.current.stop());
+
+    // One pass: this chart plays two bars and starts 0.18 s after Play.
+    const songSec = 2 * barSec;
+    const startedAt = performance.now();
+    const pastTheEnd: number[] = [];
+    let polls = 0;
+    gridPollTimeline.mockImplementation(async (...args: unknown[]) => {
+      polls += 1;
+      const lookAheadSec = args[5] as number;
+      const endsInSec = 0.18 + songSec - (performance.now() - startedAt) / 1000;
+      if (lookAheadSec <= 0 || lookAheadSec >= endsInSec) pastTheEnd.push(lookAheadSec - endsInSec);
+    });
+    await act(async () => {
+      result.current.start();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(songSec * 1000 + 400);
+    });
+    expect(polls).toBeGreaterThan(10);
+    expect(pastTheEnd).toEqual([]);
+    gridPollTimeline.mockReset().mockResolvedValue(undefined);
+    act(() => result.current.stop());
+    vi.useRealTimers();
+  });
+
   it('stays silent while the instrument loads, on a second play too', async () => {
     vi.useFakeTimers();
     const { result } = renderHook(() =>

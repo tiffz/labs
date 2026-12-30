@@ -41,7 +41,6 @@ import {
   GridMetronomeScheduler,
   type GridMetronomePlaybackPrefs,
 } from '../audio/metronome/gridMetronomePlayback';
-import { MEDIA_SLAVED_LOOK_AHEAD_SEC } from '../audio/platform/clocks/mediaClockStep';
 import type { AudioPlayer } from '../audio/audioPlayer';
 import type { Instrument } from '../playback/instruments';
 
@@ -464,10 +463,21 @@ export function useChartChordPlayback({
           scheduler.configure(tempo, CHART_CHORD_PLAYBACK_TIME_SIGNATURE, prefs, 0);
           const audioTime = ctx.currentTime;
           const masterVolume = prefs.masterMuted ? 0 : prefs.masterVolume;
-          void scheduler.pollTimeline(
-            ctx, audioTime - anchor, prefs, masterVolume, 0, MEDIA_SLAVED_LOOK_AHEAD_SEC,
-            { trustFrozen: true, audioTime },
-          );
+          // At least as far ahead as the chords, whose bars are queued whole, or a page that stalls
+          // keeps the chords and drops clicks. Not past the end of the song, where a queued click beats the stop.
+          let lookAheadSec = CHART_LOOK_AHEAD_SEC + measureDurationSec;
+          if (!loopPlaybackRef.current && playingSectionIdRef.current === null) {
+            const endPerfMs =
+              playbackEpochPerfRef.current + activeStepsRef.current.length * measureDurationSec * 1000;
+            lookAheadSec = Math.min(lookAheadSec, (endPerfMs - now) / 1000 - 0.02);
+          }
+          // At the end there is nothing left to queue; polling on would play the beat just reached.
+          if (lookAheadSec > 0) {
+            void scheduler.pollTimeline(
+              ctx, audioTime - anchor, prefs, masterVolume, 0, lookAheadSec,
+              { trustFrozen: true, audioTime },
+            );
+          }
         }
       } else {
         // Turned off mid-play: call off the clicks already queued.

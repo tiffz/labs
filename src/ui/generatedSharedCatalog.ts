@@ -2253,9 +2253,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "function",
     "demoId": null
   },
@@ -2271,9 +2269,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -2289,9 +2285,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -2307,9 +2301,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -2325,9 +2317,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -2343,9 +2333,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -2356,14 +2344,12 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "How far ahead a media-slaved layer schedules in the foreground, in seconds of AUDIO clock. Both layers use this one value so they always queue the same window. It has to outlast a main-thread stall, which stops animation frames and timers alike. A Stanza re-render blocks the main thread for 260-350 ms at 4x CPU throttle (measured); at the old 250 ms a stall just before a beat dropped it on CI. Pause, seek, loop wrap, Beat 1 and speed changes cancel what is queued, so a longer horizon leaves nothing stale sounding. The clicks beside Chords and Encore charts use it too: building the next chord blocks as long.",
+    "description": "How far ahead a media-slaved layer schedules in the foreground, in seconds of AUDIO clock. Both layers use this one value so they always queue the same window. It has to outlast a main-thread stall, which stops animation frames and timers alike. A Stanza re-render blocks the main thread for 260-350 ms at 4x CPU throttle (measured); at the old 250 ms a stall just before a beat dropped it on CI. Pause, seek, loop wrap, Beat 1 and speed changes cancel what is queued, so a longer horizon leaves nothing stale sounding.",
     "tags": [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "const",
     "demoId": null
   },
@@ -2378,9 +2364,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "function",
     "demoId": null
   },
@@ -2396,9 +2380,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "type",
     "demoId": null
   },
@@ -2414,9 +2396,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "type",
     "demoId": null
   },
@@ -2432,9 +2412,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "class",
     "demoId": null
   },
@@ -2450,9 +2428,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "type",
     "demoId": null
   },
@@ -2468,9 +2444,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [
-      "chords"
-    ],
+    "appsUsing": [],
     "exportType": "type",
     "demoId": null
   },
@@ -4443,7 +4417,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4459,7 +4435,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4475,7 +4453,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4490,7 +4470,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4505,7 +4487,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4521,7 +4505,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4537,7 +4523,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -4553,7 +4541,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -4569,7 +4559,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4585,7 +4577,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4600,7 +4594,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4616,7 +4612,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -4631,7 +4629,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4647,7 +4647,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4662,7 +4664,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
