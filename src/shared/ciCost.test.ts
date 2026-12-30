@@ -313,6 +313,53 @@ describe('workflowProblems', () => {
     expect(workflowProblems(good.replace(from, to)).join('\n')).toMatch(message);
   });
 
+  describe('a script that pipes into tee', () => {
+    const audit = 'npm audit --omit=dev --audit-level=high 2>&1 | tee audit-output.txt';
+    /** The weekly audit step with this script, and any extra keys. */
+    const step = (script: string[], keys: string[] = []) => [
+      '- name: Audit production dependencies',
+      '  id: audit',
+      '  continue-on-error: true',
+      ...keys.map((key) => `  ${key}`),
+      '  run: |',
+      ...script.map((line) => `    ${line}`),
+    ];
+    const problems = (lines: string[]) =>
+      workflowProblems(good.replace('      - run: echo done', () => lines.map((line) => `      ${line}`).join('\n')));
+
+    it.each([
+      ['with pipefail never set', step([audit])],
+      ['on one line', [`- run: ${audit}`]],
+      ['with the pipe on the next line', step(['npm audit \\', '  | tee audit-output.txt'])],
+      ['with tee on the next line', step(['npm audit |', '  tee audit-output.txt'])],
+      ['through sudo', step(['curl -f https://example.com/key | sudo tee /etc/key'])],
+      ['after a # inside quotes', step(['node report.mjs --title "PR #5" | tee report.md'])],
+      ['with pipefail set too late', step([audit, 'set -o pipefail'])],
+      ['with pipefail switched off again', step(['set -o pipefail', 'set +o pipefail', audit])],
+      ['with pipefail only in a comment', step(['# set -o pipefail', audit])],
+      ['under a shell that has no pipefail', step([audit], ['shell: sh'])],
+    ])('is rejected %s', (_how, lines) => {
+      expect(problems(lines)).toEqual([expect.stringMatching(/pipes into tee.*set -o pipefail/)]);
+    });
+
+    it.each([
+      ['with pipefail set first', step(['set -o pipefail', audit])],
+      ['with pipefail among other options', step(['set -euo pipefail', audit])],
+      ['with pipefail on and errexit off', step(['set +e -o pipefail', audit])],
+      ['under shell: bash, which GitHub starts with pipefail', step([audit], ['shell: bash'])],
+    ])('is accepted %s', (_how, lines) => {
+      expect(problems(lines)).toEqual([]);
+    });
+
+    it.each([
+      ['tee reading a file', step(['tee -a "$GITHUB_STEP_SUMMARY" < report.md'])],
+      ['tee after ||', step(['npm audit || tee failed.txt < /dev/null'])],
+      ['a pipe in a comment', step([`# ${audit}`, 'npm audit'])],
+    ])('is not confused with %s', (_what, lines) => {
+      expect(problems(lines)).toEqual([]);
+    });
+  });
+
   it('finds every job in the real workflows', () => {
     const files = readdirSync(WORKFLOWS).filter((f) => f.endsWith('.yml'));
     expect(files.length).toBeGreaterThan(8);

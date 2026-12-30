@@ -48,12 +48,12 @@ and list **each PNG + why** in the commit body.
 
 Do not fix or baseline. Post actual + expected + diff and a one-line hypothesis.
 
-| #   | Signal                                                                                                                                         |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3.1 | Diffs on routes **outside the PR's scope** with no shared-layer explanation                                                                    |
-| 3.2 | Unexplained multi-app drift (many shells changed; you cannot name the shared cause)                                                            |
-| 3.3 | Aesthetic judgment calls (spacing/color looks _different_ but no rubric row or `DESIGN.md` clause decides it), or a new look Tiff has not seen |
-| 3.4 | Anything you cannot confidently classify after viewing all three images                                                                        |
+| #   | Signal                                                                                                                                                          |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.1 | Diffs on routes **outside the PR's scope** with no shared-layer explanation                                                                                     |
+| 3.2 | Unexplained multi-app drift (many shells changed; you cannot name the shared cause)                                                                             |
+| 3.3 | Aesthetic judgment calls (spacing/color looks _different_ but no rubric row, `DESIGN.md` or [`TASTE.md`](TASTE.md) decides it), or a new look Tiff has not seen |
+| 3.4 | Anything you cannot confidently classify after viewing all three images                                                                                         |
 
 ## Judging procedure
 

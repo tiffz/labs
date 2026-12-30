@@ -11,19 +11,19 @@ tier; the machine-readable tiers live in
 An app has two independent properties. Do not conflate them.
 
 - **Visibility (`stage` in `src/labsHome/labsCatalog.manifest.json`)** — `stable`
-  (public), `development` (public, experimental), `unlisted` (private / off the
-  grid). This is about who can _see_ it.
+  and `experimental` (public), `private` (shown when signed in to a private app),
+  `in-development` (shown on localhost only). This is about who can _see_ it.
 - **Quality tier (this doc)** — `protected`, `standard`, `experimental`. This is
   about _regression-criticality_: how bad it is to break the app.
 
-They are orthogonal. The canonical proof is **Encore**: it is `unlisted` because it
-is private — a Google Drive app with an experimental integration that only the owner
+They are orthogonal. The canonical proof is **Encore**: its stage is
+`private` — a Google Drive app with an experimental integration that only the owner
 and their husband can log into, deliberately not listed publicly — **and** it is
 `protected`, because nearly all of the owner's singing practice runs through it.
-`unlisted` says nothing about quality; a private app can be the most critical one.
-Likewise Melodia, Muscle Memory, and Color Sight Trainer are also off the public
-grid, but they are early and low-use, so they are `experimental`. Same stage,
-opposite tiers.
+`private` says nothing about quality; a private app can be the most critical one.
+Melodia, Muscle Memory, and Color Sight Trainer are off the public grid too
+(`in-development`), but they are early and low-use, so they are `experimental`. All
+hidden, opposite tiers.
 
 ## The tiers
 
@@ -72,6 +72,6 @@ architecture review (`labs-architecture-review`).
 
 ## Who consults this
 
-- **Reviewer gates** (`labs-pm-review`, `labs-architecture-review`, `labs-ux-review`, `labs-qa-review`) right-size their depth by the touched app's tier.
+- **Reviewer gates** (`labs-architecture-review`, `labs-ux-review`, `labs-qa-review`) right-size their depth by the touched app's tier.
 - **Agents making changes** — read the tier before deciding how much to test. Protected apps get the full care; experimental apps get speed.
 - **The PM reviewer** treats usage as product signal, not just a test dial (a `protected` private app like Encore is a portfolio anchor; a long-idle `experimental` app is a sunset candidate).

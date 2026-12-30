@@ -39,7 +39,7 @@ Run skill **`labs-ux-journey`** and **post the journey sketch in chat** (not onl
 2. **Primary goal** (one verb) — the single action that completes the visit.
 3. **Secondary** actions (≤2) — everything else is tertiary or hidden.
 4. **Background work** (uploads, sync) — one aggregate status surface, not N copies.
-5. **Uncertainty** — if primary vs secondary priority is unclear, **ask the user** (`AskQuestion`) before implementing.
+5. **Uncertainty** — if primary vs secondary priority is unclear, decide it ([`AGENTS.md`](../AGENTS.md) § Decide it yourself).
 
 Do not “throw all controls on the page.” Hierarchy beats completeness.
 
@@ -112,7 +112,7 @@ Check before declaring UI done:
 - [ ] **Copy:** no repeated phrases on the same screen; follow USER_COPY_STYLE.
 - [ ] **Responsive:** ~390px and ~768px (or layout-heuristics mobile smoke) — no page horizontal scroll; stack toolbars; see [`RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md).
 
-**Required for non-trivial UI** (same trigger list as the journey sketch, rule `ux-journey-mandatory.md`): capture a **Playwright or browser screenshot** of each changed route, judge it against this checklist and [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) Tier 1 rows, and **attach it in chat before declaring done**. Copy-only tweaks and bug fixes restoring documented behavior are exempt.
+**Then look at it,** as [`AGENTS.md`](../AGENTS.md) § Before declaring a task done says. Judge the picture against this checklist and the Tier 1 rows of [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md), and attach it in chat.
 
 ## Action hierarchy template
 

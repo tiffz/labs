@@ -4,43 +4,48 @@ Open work only, checked against the code on 2026-12-30. Delete an item when it s
 `- P2` plus a root cause label from [this list](CONTINUOUS_PROCESS_IMPROVEMENT.md), in a sentence or two. `#n` is
 a pull request; "audit n" is a finding of the July 2026 Drive audit.
 
+## Can lose saved data
+
+Every known way to lose something a person saved, with the month it was found.
+
+- P1 `silent-durability-failure`: Safari can refuse a Stanza save, and the app says nothing. Store audio in its own table (`stanzaDb.ts`) and say when a save fails. (December 2026)
+- P1 `missing invariant`: when two devices edit one Encore song, the newer copy wins whole. Journal text, links and files on the older one go, and the dialog names only exercise answers (`encoreRepertoireMerge.ts`). (July 2026, audit 1)
+- P2 `missing invariant`: seven Drive merge files have no rule per field, so a new field can vanish in a merge (list in `mergePolicyEnumeratorGuardrails.test.ts`). (July 2026, audit 3)
+- P2: Lyrefly keeps this device's cover, print spec, palette and final art even when Drive's are newer, and does not ask (`lyreflyPackageFieldMerge.ts`). (July 2026, audit 4)
+- P2: Zine Box's "Clear library" debug button also deletes backed-up comics on every other device. Its confirm text says local files only (`clearZineboxLocalData.ts`). (July 2026, audit 5)
+- P2: dissolving a Zine Box stack drops issues another device just added to it (`zineboxDriveMerge.ts`). (July 2026, audit 6)
+- P2: a Gesture folder linked again after an app-only delete loses its photos and draw history at the next sync, as their delete marks stay (`linkPackFolder.ts`). (July 2026, audit 8)
+- P2: deleting a Gesture collection with its photos trashes the whole Drive folder, so files the owner check held back go too (`gestureDeleteCollection.ts`). (July 2026, audit 19)
+- P2: Encore's duplicate cleanup still points every link at one file when files match on name, size and type but have no md5. It no longer trashes the others (`buildDuplicateReplacementMap`). (July 2026, audit 20)
+- P2: Stanza never notices that a song's audio is gone from Drive, so it never uploads it again (`stanzaDriveMainMediaSync.ts`). (July 2026, audit 15)
+- P2: Stanza trashes the old recording or stem on Drive once a new one uploads. It checks the new one's size, not that it plays. (July 2026, audit 27)
+- P2: restoring from Drive history runs outside the sync lock, so a sync at the same time can undo either one (`createLabsPortfolioDriveBackup.ts`, `useLabsPortfolioHistoryRecovery.ts`). (July 2026, audit 17)
+- P2: Stanza reads a damaged practice overlay as "none", then overwrites it with no version check (`stanzaPracticeOverlaySync.ts`). (July 2026, audit 22)
+- P2: a Lyrefly push does not stop when this device has fewer pages than Drive, and history recovery covers the gallery only. (July 2026, audit 26)
+- P2: Encore has no multi-tab lock (`withLabsDriveSyncLock`), so two tabs can mix up a sync. (July 2026)
+- P2: do not turn on `VITE_ENCORE_SHARDED_SYNC`. Its pull replaces whole rows and deletes any the manifest lacks. Fix or remove `repertoireSharded.ts`. (July 2026)
+- P2: a "keep mine" choice in a sync conflict is lost if another device saves while the dialog is open. (December 2026, #336)
+- P3: Encore recovery skips a performance that still exists but lost notes (`encoreDataRecovery.ts`). (July 2026, audit 2)
+- P3: Encore matches deleted exercise runs by run id across all songs, safe only while ids are UUIDs. (July 2026, audit 7)
+
 ## Drive sync and saved data
 
-- P1 `silent-durability-failure`: Safari can refuse a Stanza save, silently. Store audio in its own table (`stanzaDb.ts`) and say when a save fails.
-- P1 `missing invariant`: Encore merges a both-edited song by newest row, and the dialog names only exercise answers. Journal, links and files on the older side go unmentioned (audit 1; `encoreRepertoireMerge.ts`).
+What can lose data is in the list above.
+
 - P1 `local-first-breach`: Gesture cannot make a pack without Google.
 - P1: Stanza and Encore keep two stores of practice data. [Steps 3 to 5](design-explorations/stanza-encore-overlay-migration.md) remain.
-- P2 `missing invariant`: seven merge files have no per-field policy, so a new field can vanish (audit 3; ledger in `mergePolicyEnumeratorGuardrails.test.ts`).
-- P2: Lyrefly keeps the local cover, print spec, palette and final art even when Drive's is newer, and does not ask (audit 4; `lyreflyPackageFieldMerge.ts`).
-- P2: Zine Box "Clear library" also deletes the comics on every other device; its confirm text says local files only (audit 5; `clearZineboxLocalData.ts`).
-- P2: dissolving a Zine Box stack drops issues another device just added to it (audit 6; `zineboxDriveMerge.ts`).
-- P2: re-linking a Gesture folder after an app-only delete brings back no photos, as their tombstones stay (audit 8; `linkPackFolder.ts`).
-- P2 `test gap`: only Lyrefly checks an upload's size on Drive (audit 14).
-- P2: Stanza never notices that its audio is gone from Drive, so it never uploads it again (audit 15; `stanzaDriveMainMediaSync.ts`).
-- P2: Stanza trashes the old recording or stem once a new one uploads, without checking that the new one plays (audit 27).
-- P2: restoring from history runs outside the sync lock (audit 17; `createLabsPortfolioDriveBackup.ts`, `useLabsPortfolioHistoryRecovery.ts`).
+- P2: a Lyrefly comic with no `project.json` on Drive blocks every push. The error now names it, but points to a "Replace Drive with this device" button that no screen has.
+- P2: a deleted Lyrefly page comes back if Drive or another device still lists it, as page lists only add up. Its files also stay on Drive.
 - P2: a push can start while a pull is in flight in the same tab; the write baseline limits the harm (audit 16).
-- P2: Stanza reads a damaged practice overlay as "none", then overwrites it with no version check (audit 22; `stanzaPracticeOverlaySync.ts`).
-- P2: a Lyrefly push does not stop when local has fewer pages than Drive, and history recovery covers the gallery only (audit 26).
-- P2: deleting a Lyrefly page leaves its files on Drive, and the next download brings the page back.
-- P2: Gesture's trash walk trusts the `drive.file` scope for nested folders it did not make, and its dedup allows the whole app folder (audits 19, 21). Share one `trashableRootIds` helper.
-- P2: Encore dedup may match on name and size alone. Trash only md5 matches, and pin the folder argument in a test (audit 20; `driveDuplicateDetection.ts`).
-- P2: Encore has no multi-tab lock (`withLabsDriveSyncLock`), and a 412 on push shows an error where other apps pull and retry.
-- P2: do not turn on `VITE_ENCORE_SHARDED_SYNC`. Its pull replaces whole rows and deletes any the manifest lacks. Fix or remove `repertoireSharded.ts`.
-- P2: a conflict choice is lost if another device saves while the dialog is open (#336).
-- P2: Encore repertoire keeps its own `lastRemoteEtag`, not the shared write baseline (#336).
+- P2: when Drive changed first (a 412), an Encore push shows an error where other apps pull and retry.
 - P2 `test gap`: check in a signed-in tab that Google lets the browser read `Retry-After`. If not, every wait falls back to plain backoff.
 - P3: after each silent pull the shared factory pushes, changed or not (audit 31). That push also saves edits made during a flush, whose change notice is dropped, so fix both together.
 - P3: Drive requests have a concurrency cap but no rate limit (audit 32), and Encore thumbnail lookups do not share one in flight (audit 30).
-- P3: exercise-run tombstones match by run id across all songs, safe only while ids are UUIDs (audit 7).
-- P3: Encore recovery skips a performance that still exists but lost notes (audit 2; `encoreDataRecovery.ts`).
-- P3: Gesture trashes photos before it records the tombstones (audit 13), and a change notice armed during a merge can fire after it (audit 33).
+- P3: Gesture trashes photos before it records the delete marks (audit 13), and a change notice armed during a merge can fire after it (audit 33).
 - P3: a conflicted silent pull costs one extra pull; history restore applies locally, then asks (#336).
-- P3: an upload that Drive throttles looks stuck. Add a waiting state (#346).
-- P3: a Lyrefly comic with no `project.json` on Drive blocks every push. Name it in the error.
-- P3 `test gap`: the Originals fake Drive returns 404 for trashed files; real Drive serves them.
+- P3: only Gesture and Encore's performance editor say when Drive makes an upload wait. Elsewhere it looks stuck.
 - P3: Lyrefly's file-version map lives in one localStorage entry. Move it to Dexie before 3,000 files.
-- P3: Scales has no delete, and Lyrefly has no button for `deleteLyreflyProject()`. Scales needs tombstones first.
+- P3: Scales has no delete, and Lyrefly has no button for `deleteLyreflyProject()`. Scales needs delete marks first.
 
 ## Apps
 
@@ -60,17 +65,13 @@ a pull request; "audit n" is a finding of the July 2026 Drive audit.
 
 ## Checks and process
 
-- P1 `guardrail-coverage-gap`: make `e2e-prod-build` a required check in branch protection. #425 merged with it red.
 - P2 `silent-wrong-answer`: `e2e-prod-build` closes its issue after one green run. Wait for two, like `liveSiteIssue.mjs`.
-- P2: the nightly agent should group contrast faults by colour pair and ask once.
 - P2 `guidance-bloat`: run all 12 [guidance scenarios](GUIDANCE_EVALS.md) before and after a big guidance change; only 7 have run.
-- P3 `guardrail-coverage-gap`: derive the audio registry lists (`audioPatternRegistry.ts`) from code.
 - P3 `guardrail-coverage-gap`: `check:page-load` cannot see downloads from other sites.
 - P3 `heavy-page-ci-flake`: a Chords page hung for 25 s once (`chords-progression-playback.spec.ts`). If it returns, pause it and read the stack.
 - P3 `test gap`: no visual test for Muscle (`e2e/routeRegistry.ts`), and `App.test.tsx` in cats and drums is mostly mocks.
 - P3: `encore-library-interaction` broke its time limit once (2026-10-26). If again, measure it on `vite preview`.
 - P3: nobody knows why the `lighthouse-nightly-reports` artifact went missing.
-- P3: four audio smokes patch `AudioBufferSourceNode` their own way. Use `e2e/helpers/heardSounds.ts`.
 - P3: guards never built: a render count for Encore's PerformancesScreen during playback, a lint against the combined `useEncoreMediaPlayback()` in lists, a coverage floor for Drive merge code, a hex colour ratchet, one shared `APP_DIRS` list, one shared playback stop token, no blocking frame-time budgets, a tag for prose-only rows in `AGENT_INVARIANTS.md`. CI's Vitest `--retry=1` hides flakes.
 
 ## Tech debt
@@ -85,7 +86,7 @@ a pull request; "audit n" is a finding of the July 2026 Drive audit.
 
 ## Decided not to do
 
-Reopen only if the trigger happens.
+Dropped ideas go here, each with the trigger that would reopen it: `- Idea: trigger.`
 
 - PR preview deploys: a second regular contributor.
 - License checks in CI: commercial use.

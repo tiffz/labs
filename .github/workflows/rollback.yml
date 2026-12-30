@@ -39,6 +39,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          # All of main's history: the next steps find an older commit and check that main contains it.
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -58,7 +59,6 @@ jobs:
             exit 1
           fi
 
-          git fetch origin main --depth=1
           git rev-parse --verify "$TARGET^{commit}" >/dev/null 2>&1 || {
             echo "Invalid commit SHA: $TARGET"
             exit 1
@@ -78,11 +78,9 @@ jobs:
       - name: Checkout rollback commit
         run: git checkout "${{ steps.validate.outputs.resolved_sha }}"
 
+      # From the rolled-back commit's own lockfile, so it builds with the packages it shipped with.
       - name: Install dependencies
-        run: |
-          rm -rf node_modules package-lock.json
-          npm install
-          npm ci
+        run: npm ci
 
       - name: Build rollback artifact
         env:

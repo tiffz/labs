@@ -2,10 +2,10 @@
 
 The portfolio-level product contract for Labs. Per-app intent lives in each
 `src/<app>/README.md`; this doc owns the whole: who Labs is for, what holds it
-together, and the test for adding to it. The senior-PM review gate
-([`labs-pm-review`](../.agents/skills/labs-pm-review/SKILL.md),
-[`.claude/agents/labs-review-pm.md`](../.claude/agents/labs-review-pm.md)) reviews
-proposals against this doc.
+together, and the test for adding to it. Skill
+[`labs-first-draft`](../.agents/skills/labs-first-draft/SKILL.md) holds each new idea to
+the test below, and the reviewer
+[`labs-review-pm`](../.claude/agents/labs-review-pm.md) holds proposals to the whole page.
 
 ## Who Labs is for
 
@@ -32,9 +32,10 @@ categories, on a lifecycle ladder.
 
 - **Categories:** **Music** (practice, notation, rhythm, ear training), **Art &
   Writing** (drawing practice, comics/zines, generators), **Games**.
-- **Stage:** `stable` (public), `development` (public, "Experimental"),
-  `unlisted` (URL-reachable, off the grid). Stage is the honest lifecycle signal —
-  an app graduates to `stable` when it is good, or gets sunset when it is not.
+- **Stage:** `stable` and `experimental` (public), `private` (shown when signed in to a
+  private app), `in-development` (shown on localhost only). Every app opens at its
+  address, listed or not. Stage is the honest lifecycle signal — an app graduates to
+  `stable` when it is good, or gets sunset when it is not.
 
 Beneath the three catalog categories, apps share **domain clusters** in code:
 music/audio/notation (drums, chords, scales, stanza, encore, words, count, pitch,
@@ -73,8 +74,11 @@ three are genuinely distinct from every existing app:
 
 If the job overlaps an existing app, extend or subsume it instead. If in doubt, it
 is not a new app. Adding an app is the highest-stakes portfolio decision because the
-cost is paid forever by one person — run the [`labs-pm-review`](../.agents/skills/labs-pm-review/SKILL.md)
-gate and, for the build, [`labs-new-micro-app`](../.agents/skills/labs-new-micro-app/SKILL.md).
+cost is paid forever by one person. So start with
+[`labs-first-draft`](../.agents/skills/labs-first-draft/SKILL.md), which shows pictures and
+a toy before any repo code, and wire the app in with
+[`labs-new-micro-app`](../.agents/skills/labs-new-micro-app/SKILL.md) only after Tiff says
+"keep going".
 
 ## Deciding not to build
 
@@ -91,7 +95,7 @@ the to-do list first. The options wait for the owner in [`PROCESS_BACKLOG.md`](P
 
 ## Related
 
-- Proposal gate: [`labs-pm-review`](../.agents/skills/labs-pm-review/SKILL.md); design-time journey: [`labs-ux-journey`](../.agents/skills/labs-ux-journey/SKILL.md).
+- From idea to toy: [`labs-first-draft`](../.agents/skills/labs-first-draft/SKILL.md); design-time journey: [`labs-ux-journey`](../.agents/skills/labs-ux-journey/SKILL.md).
 - Journeys and scope encoding: [`CRITICAL_USER_JOURNEYS.md`](CRITICAL_USER_JOURNEYS.md) + `src/<app>/CUJs.md`.
 - Feasibility of a big ask (manual-labor yield): [`feasibility-first`](../.agents/rules/feasibility-first.md).
 - The quality loop the portfolio runs on: [`QUALITY_SYSTEM.md`](QUALITY_SYSTEM.md).

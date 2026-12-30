@@ -48,4 +48,42 @@ describe('groupFingerprintsIntoDuplicates', () => {
     ]);
     expect(groupFingerprintsIntoDuplicates(refs, rawToFingerprint)).toHaveLength(0);
   });
+
+  it('never populates fileIdsToTrash from a name-stem fallback key when md5 is absent', () => {
+    const refs: EncoreDriveFileRef[] = [
+      { fileId: 'doc-1', label: 'Song A · Chart', songId: 's1' },
+      { fileId: 'doc-2', label: 'Song B · Chart', songId: 's2' },
+    ];
+    const rawToFingerprint = new Map<string, DriveFileContentFingerprint>([
+      [
+        'doc-1',
+        {
+          id: 'doc-1',
+          mediaFileId: 'doc-1',
+          name: 'Chart.pdf',
+          size: '1000',
+          mimeType: 'application/pdf',
+          createdTime: '2024-01-01T00:00:00Z',
+          isShortcutRow: false,
+        },
+      ],
+      [
+        'doc-2',
+        {
+          id: 'doc-2',
+          mediaFileId: 'doc-2',
+          name: 'Chart (1).pdf',
+          size: '1000',
+          mimeType: 'application/pdf',
+          createdTime: '2024-02-01T00:00:00Z',
+          isShortcutRow: false,
+        },
+      ],
+    ]);
+
+    const groups = groupFingerprintsIntoDuplicates(refs, rawToFingerprint);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.key).toMatch(/^name:/);
+    expect(groups[0]?.fileIdsToTrash).toEqual([]);
+  });
 });

@@ -56,7 +56,7 @@ function makeTable<T extends { id: string }>(initial: T[] = []): InMemoryTable<T
   return tbl;
 }
 
-type FakeFile = { id: string; content: string; modifiedTime: string; version: number; trashed: boolean };
+import { createInMemoryDriveFake, type InMemoryDriveFile } from '../../../shared/drive/test/inMemoryDriveFake';
 
 const state = vi.hoisted(() => ({
   originals: null as any,
@@ -64,38 +64,25 @@ const state = vi.hoisted(() => ({
   extras: null as any,
   dirty: null as any,
   syncMeta: {} as any,
-  files: new Map<string, unknown>(),
-  nextId: 0,
-  clock: 0,
+  drive: null as any,
   /** Every file whose content was read, in order. */
   mediaReads: [] as string[],
-  /** Runs once before the next PATCH of the named file: "another device saved just now". */
-  beforePatch: null as null | { fileId: string; run: () => void },
 }));
 
 const MANIFEST = 'manifest-file';
 
-function files(): Map<string, FakeFile> {
-  return state.files as Map<string, FakeFile>;
+function drive(): ReturnType<typeof createInMemoryDriveFake> {
+  if (!state.drive) state.drive = createInMemoryDriveFake({ idPrefix: 'shard-' });
+  return state.drive as ReturnType<typeof createInMemoryDriveFake>;
+}
+function files(): Map<string, InMemoryDriveFile> {
+  return drive().files;
 }
 function tick(): string {
-  state.clock += 1;
-  return new Date(Date.UTC(2026, 11, 1, 0, 0, state.clock)).toISOString();
+  return drive().tick();
 }
-function etagOf(f: FakeFile): string {
-  return `"${f.id}-v${f.version}"`;
-}
-function putFile(id: string, content: string): FakeFile {
-  const existing = files().get(id);
-  if (existing) {
-    existing.content = content;
-    existing.version += 1;
-    existing.modifiedTime = tick();
-    return existing;
-  }
-  const f: FakeFile = { id, content, modifiedTime: tick(), version: 1, trashed: false };
-  files().set(id, f);
-  return f;
+function putFile(id: string, content: string): InMemoryDriveFile {
+  return drive().putFile(id, content);
 }
 
 vi.mock('../../db/encoreDb', () => ({
@@ -130,45 +117,24 @@ vi.mock('../../db/encoreDb', () => ({
   },
 }));
 
-vi.mock('../../drive/driveFetch', async () => {
-  const { DriveHttpError } = await import('../../../shared/drive/driveFetchErrors');
-  const get = (id: string) => {
-    const f = files().get(id);
-    if (!f || f.trashed) throw new DriveHttpError(`404 ${id}`, 404, '');
-    return f;
-  };
-  return {
-    driveListFiles: async () => ({ files: [{ id: 'subfolder' }] }),
-    driveCreateFolder: async () => ({ id: 'subfolder' }),
-    driveCreateJsonFile: async (_t: string, body: string, name: string) => {
-      state.nextId += 1;
-      const f = putFile(`shard-${state.nextId}-${name}`, body);
-      return { id: f.id, modifiedTime: f.modifiedTime, etag: etagOf(f) };
-    },
-    driveGetFileMetadata: async (_t: string, id: string) => {
-      const f = get(id);
-      return { id, modifiedTime: f.modifiedTime, etag: etagOf(f) };
-    },
-    driveGetMedia: async (_t: string, id: string) => {
-      state.mediaReads.push(id);
-      return get(id).content;
-    },
-    drivePatchJsonMedia: async (_t: string, id: string, body: string, ifMatch: string | undefined) => {
-      const hook = state.beforePatch;
-      if (hook && hook.fileId === id) {
-        state.beforePatch = null;
-        hook.run();
-      }
-      const f = get(id);
-      if (ifMatch && ifMatch !== etagOf(f)) throw new DriveHttpError('412 Precondition Failed', 412, '');
-      putFile(id, body);
-      return { id, modifiedTime: f.modifiedTime, etag: etagOf(f) };
-    },
-    driveTrashFile: async (_t: string, id: string) => {
-      get(id).trashed = true;
-    },
-  };
-});
+vi.mock('../../drive/driveFetch', () => ({
+  driveListFiles: async () => ({ files: [{ id: 'subfolder' }] }),
+  driveCreateFolder: async () => ({ id: 'subfolder' }),
+  driveCreateJsonFile: async (_t: string, body: string, name: string) => {
+    const f = drive().addFile(name, 'subfolder', 'application/json', body);
+    return { id: f.id, modifiedTime: f.modifiedTime, etag: drive().etagOf(f) };
+  },
+  driveGetFileMetadata: async (_t: string, id: string) => drive().getMetadata(id),
+  driveGetMedia: async (_t: string, id: string) => {
+    state.mediaReads.push(id);
+    return drive().getById(id).content;
+  },
+  drivePatchJsonMedia: async (_t: string, id: string, body: string, ifMatch: string | undefined) =>
+    drive().patchContent(id, body, ifMatch),
+  driveTrashFile: async (_t: string, id: string) => {
+    drive().trash(id);
+  },
+}));
 
 vi.mock('../../drive/bootstrapFolders', () => ({
   ensureEncoreDriveLayout: async () => ({ rootFolderId: 'root-folder' }),
@@ -237,10 +203,7 @@ beforeEach(() => {
     originalsFolderId: 'originals-folder',
     originalsManifestFileId: MANIFEST,
   } as SyncMetaRow;
-  files().clear();
-  state.nextId = 0;
-  state.clock = 0;
-  state.beforePatch = null;
+  drive().reset();
   state.mediaReads = [];
   putFile(MANIFEST, JSON.stringify({ version: 1, exportedAt: T0, originals: {} }));
 });
@@ -345,7 +308,7 @@ describe('Originals push: only over the version this device merged', () => {
   it('a manifest save that lands mid-push is pulled and kept, not overwritten', async () => {
     await syncedHere(song('x', T0, []));
     await editLocally(song('x', T1, [take('mine')]));
-    state.beforePatch = {
+    drive().beforePatch = {
       fileId: MANIFEST,
       run: () => savedOnAnotherDevice(song('y', T1, [take('theirs')])),
     };
@@ -518,7 +481,7 @@ describe('Originals push: a shard write only over the shard version checked', ()
     const shardId = manifest().originals.x!.fileId;
     // Another device's push lands its shard between this push's check and its shard write;
     // its manifest write has not landed yet.
-    state.beforePatch = {
+    drive().beforePatch = {
       fileId: shardId,
       run: () => putFile(shardId, JSON.stringify(song('x', T2, [take('first'), take('theirs')]))),
     };
@@ -547,7 +510,7 @@ describe('Originals push: a shard write only over the shard version checked', ()
     await syncedHere(song('x', T0, [take('first')]));
     await editLocally(song('x', T1, [take('first'), take('removed-later')]));
     // This push writes its shard, then its manifest write fails.
-    state.beforePatch = {
+    drive().beforePatch = {
       fileId: MANIFEST,
       run: () => {
         throw new Error('network dropped');
@@ -584,7 +547,7 @@ describe('Originals push: a shard write only over the shard version checked', ()
     await syncedHere(song('x', T0, [take('first')]));
     await editLocally(song('x', T1, [take('first'), take('v1')]));
     // Simulate a second local edit landing after the shard body was uploaded and right before the manifest PATCH completes.
-    state.beforePatch = {
+    drive().beforePatch = {
       fileId: MANIFEST,
       run: () => {
         void editLocally(song('x', T2, [take('first'), take('v1'), take('v2')]));
@@ -598,5 +561,22 @@ describe('Originals push: a shard write only over the shard version checked', ()
     await pushOriginalsDirtyShards('token');
     expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['first', 'v1', 'v2']);
     expect(state.dirty.rows).toEqual([]);
+  });
+
+  it('creates a fresh un-trashed shard instead of patching a trashed shard on Drive (Row 59)', async () => {
+    await syncedHere(song('x', T0, [take('first')]));
+    const trashedId = manifest().originals.x!.fileId;
+    const trashedVersionBefore = files().get(trashedId)!.version;
+    // Real Drive serves a trashed file by id with trashed=true (not 404).
+    files().get(trashedId)!.trashed = true;
+
+    await editLocally(song('x', T1, [take('first'), take('after-trash')]));
+    await pushOriginalsDirtyShards('token');
+
+    const nextId = manifest().originals.x!.fileId;
+    expect(nextId).not.toBe(trashedId);
+    expect(files().get(nextId)!.trashed).toBe(false);
+    expect(files().get(trashedId)!.version).toBe(trashedVersionBefore);
+    expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['after-trash', 'first']);
   });
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Every workflow stays free and bounded. Runs inside `check:workflows` (presubmit and CI).
+ * Every workflow stays free and bounded, and none hides a failed command behind `tee`. Runs inside
+ * `check:workflows` (presubmit and CI).
  *
  * This repo is public, so GitHub's standard runners cost nothing. Larger runners are billed even on
  * public repos, and a hung job runs for 6 hours by default. The rules:
@@ -10,6 +11,7 @@
  * - every upload-artifact step sets `retention-days`, at most MAX_RETENTION_DAYS (default: 90).
  * - a workflow that runs on pull requests cancels the run a newer push replaced.
  * - a schedule fires at most once an hour.
+ * - a script that pipes into `tee` sets pipefail first, so the step fails when the command does.
  *
  * Line-based, like scripts/e2eReach.mjs: the repo has no YAML parser dependency. So it fails on any
  * job it cannot read, instead of passing over it. Unit tests: src/shared/ciCost.test.ts.
@@ -60,18 +62,27 @@ function readJobs(lines) {
 const jobField = (body, key) =>
   body.map((l) => l.match(new RegExp(`^ {4}${key}:\\s*(.*)$`))?.[1]).find((v) => v !== undefined);
 
+/** Where the block that starts at line `i` ends: the next line indented no deeper than `indent`. */
+function blockEnd(lines, i, indent) {
+  let end = i + 1;
+  while (end < lines.length && (lines[end] === '' || indentOf(lines[end]) > indent)) end += 1;
+  return end;
+}
+
+/** The lines of the step that line `i` is in. */
+function stepAround(lines, i) {
+  let start = i;
+  while (start > 0 && !/^\s*- /.test(lines[start])) start -= 1;
+  return lines.slice(start, blockEnd(lines, i, indentOf(lines[start])));
+}
+
 /** Upload steps that keep their files too long. Also used on composite actions. */
 export function artifactProblems(text) {
   const lines = withoutComments(text);
   const problems = [];
   lines.forEach((line, i) => {
     if (!/uses:\s*['"]?actions\/upload-artifact@/.test(line)) return;
-    let start = i;
-    while (start > 0 && !/^\s*- /.test(lines[start])) start -= 1;
-    const dash = indentOf(lines[start]);
-    let end = i + 1;
-    while (end < lines.length && (lines[end] === '' || indentOf(lines[end]) > dash)) end += 1;
-    const days = lines.slice(start, end).join('\n').match(/^\s*retention-days:\s*(\S+)$/m)?.[1];
+    const days = stepAround(lines, i).join('\n').match(/^\s*retention-days:\s*(\S+)$/m)?.[1];
     if (days === undefined) {
       problems.push(`line ${i + 1}: upload-artifact needs retention-days (max ${MAX_RETENTION_DAYS}; the default is 90)`);
     } else if (!/^\d+$/.test(days) || Number(days) < 1 || Number(days) > MAX_RETENTION_DAYS) {
@@ -81,9 +92,41 @@ export function artifactProblems(text) {
   return problems;
 }
 
+const PIPE_INTO_TEE = /(?<!\|)\|&?[\s\\]*(?:sudo\s+)?tee\b/g;
+const SET_PIPEFAIL = /^[^#\n]*\bset\s[^\n;&|]*?([-+])\w*o\s+pipefail\b/gm;
+
+/**
+ * Scripts that pipe into `tee` while pipefail is off: the step then reports how tee ended, not how the
+ * command did. GitHub turns pipefail on by itself only for a step with `shell: bash`. Also used on
+ * composite actions.
+ */
+function pipeProblems(text) {
+  const lines = withoutComments(text);
+  // Only whole-line comments go: a `#` further in is often inside quotes, as in `--title "PR #5" | tee x`.
+  const scriptLines = text.split('\n').map((line) => line.replace(/^\s*#.*$/, ''));
+  const problems = [];
+  lines.forEach((line, i) => {
+    const column = line.match(/^(\s*(?:- +)?)run:/)?.[1].length;
+    if (column === undefined) return;
+    // The bar in `run: |` opens a YAML block; it is not a pipe.
+    const first = scriptLines[i].replace(/run:\s*[|>][-+\d]*\s*$/, '');
+    const script = [first, ...scriptLines.slice(i + 1, blockEnd(lines, i, column))].join('\n');
+    const bash = stepAround(lines, i).some((l) => /^shell:\s*(['"]?)bash\1$/.test(l.slice(column)));
+    const off = [...script.matchAll(PIPE_INTO_TEE)].some(({ index }) => {
+      const last = [...script.slice(0, index).matchAll(SET_PIPEFAIL)].at(-1);
+      return last ? last[1] === '+' : !bash;
+    });
+    if (off) problems.push(`line ${i + 1}: pipes into tee, so put "set -o pipefail" before it (or a failed command passes)`);
+  });
+  return problems;
+}
+
+/** The rules a composite action shares with a workflow. */
+const stepProblems = (text) => [...artifactProblems(text), ...pipeProblems(text)];
+
 export function workflowProblems(text) {
   const lines = withoutComments(text);
-  const problems = artifactProblems(text);
+  const problems = stepProblems(text);
 
   const { jobs, unreadable } = readJobs(lines);
   for (const line of unreadable) problems.push(`cannot read "${line}"; write each job as "  name:" on its own line`);
@@ -131,11 +174,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   );
   const actions = existsSync(actionDir) ? readdirSync(actionDir, { recursive: true }).filter(isYaml) : [];
   for (const f of actions) {
-    failures.push(...artifactProblems(readFileSync(path.join(actionDir, f), 'utf8')).map((p) => `${f}: ${p}`));
+    failures.push(...stepProblems(readFileSync(path.join(actionDir, f), 'utf8')).map((p) => `${f}: ${p}`));
   }
   if (workflows.length === 0) failures.push('found no workflow files');
   if (failures.length > 0) {
-    console.error('workflow cost: these could waste runner time or cost money.\n');
+    console.error('workflow cost: these could waste runner time, cost money, or hide a failure.\n');
     for (const f of failures) console.error(`  - ${f}`);
     console.error('\nRules: scripts/workflowCost.mjs and docs/CI_PATH_SCOPING.md § Runner budget.');
     process.exit(1);

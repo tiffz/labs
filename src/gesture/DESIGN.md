@@ -118,6 +118,6 @@ Checklist for agents:
 - [ ] Account or Drive chrome: reuse `GestureAccountMenu` / `LabsDriveAccountMenu` with Linen appearance — do not fork
 - [ ] Responsive: follow Labs breakpoints in `gesture.css` / [`RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md)
 
-## Exploring alternatives (dev only)
+## Trying another look
 
-Use skill [`labs-ui-design-variations`](../../.agents/skills/labs-ui-design-variations/SKILL.md) to prototype themes in-app. **When a direction is chosen**, fold tokens into `linenTheme.ts` + this doc, remove the preview picker, and delete unused theme files.
+Use skill [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md): pictures of today's look beside copies that each change one thing, with no switcher in the app. **When a direction is chosen**, put its tokens in `linenTheme.ts` and this doc.

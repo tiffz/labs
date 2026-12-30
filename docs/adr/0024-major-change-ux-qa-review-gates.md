@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (July 2026); **amended December 2026** — under [`major-change-review-gates.md`](../../.agents/rules/major-change-review-gates.md), specialist reviewers are advisory input for large or unfamiliar changes (with `labs-qa-review` required only on multi-surface durability/sync changes), not approval gates for routine verified work.
+Accepted (July 2026); **amended December 2026** — under [`major-change-review-gates.md`](../../.agents/rules/major-change-review-gates.md), specialist reviewers are advisory input for large or unfamiliar changes (with `labs-qa-review` required only on multi-surface durability/sync changes), not approval gates for routine verified work. **Amended 30 December 2026** — the proposal gate is now skill [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md): Tiff judges pictures and a toy before any repo code. The reviewer `labs-review-pm` stays, for proposals from [`labs-weekly-scout`](../../.agents/skills/labs-weekly-scout/SKILL.md).
 
 ## Context
 
@@ -39,7 +39,7 @@ right-sized by the touched app's **quality tier**.
 
 | Stage                      | Gate                                                                                 | Reviewer                   |
 | -------------------------- | ------------------------------------------------------------------------------------ | -------------------------- |
-| Proposal                   | [`labs-pm-review`](../../.agents/skills/labs-pm-review/SKILL.md)                     | `labs-review-pm`           |
+| Proposal                   | [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md)                 | Tiff                       |
 | Technical design           | [`labs-architecture-review`](../../.agents/skills/labs-architecture-review/SKILL.md) | `labs-review-architecture` |
 | Pre-merge, major UX change | [`labs-ux-review`](../../.agents/skills/labs-ux-review/SKILL.md)                     | `labs-review-ux-design`    |
 | Pre-merge, major feature   | [`labs-qa-review`](../../.agents/skills/labs-qa-review/SKILL.md)                     | `labs-review-qa`           |

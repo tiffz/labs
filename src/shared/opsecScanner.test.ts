@@ -266,4 +266,25 @@ describe('check-opsec.mjs git and repo scanner', () => {
     expect(cliFail.status).toBe(1);
     expect(cliFail.stderr).toContain('opsec-fail-closed');
   });
+
+  it('says OFF when there is no word list and ok when there is one, and exits 0 for both', () => {
+    const dir = initRepo('public@example.com');
+    const check = (terms: string) => {
+      const run = spawnSync('node', [CHECK_SCRIPT, '--repo'], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          OPSEC_DISABLE_DEFAULT_FILE: '1',
+          OPSEC_REQUIRE_DENYLIST: '',
+          OPSEC_DENY_FILE: '',
+          OPSEC_ALLOWED_EMAILS: '',
+          OPSEC_DENY_TERMS: terms,
+        },
+        encoding: 'utf8',
+      });
+      return { status: run.status, says: run.stdout.trim() };
+    };
+    expect(check('')).toEqual({ status: 0, says: 'check:opsec (repo): OFF (no word list configured)' });
+    expect(check('UnusedCanary88')).toEqual({ status: 0, says: 'check:opsec (repo): ok (1 active rule(s))' });
+  });
 });

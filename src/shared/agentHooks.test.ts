@@ -1,6 +1,9 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
+  copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -9,7 +12,15 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 import {
   judgeHeavyCommand,
   // @ts-expect-error -- plain .mjs script module, no types
@@ -140,6 +151,7 @@ describe('heavy commands outside the machine-wide lock', () => {
     'npx eslint src/drums src/zines/index.ts',
     'npm run lint',
     'node scripts/check-react-hooks-ratchet.mjs',
+    'node scripts/fresh-player.mjs serve /tmp/tester-1 http://localhost:5173/ --phone',
     'npx tsc -p tsconfig.app.json --noEmit',
     'npm run build > "$S/build.log" 2>&1',
     'cd /tmp && NODE_ENV=production npx vite build',
@@ -148,6 +160,7 @@ describe('heavy commands outside the machine-wide lock', () => {
     'for i in 1 2; do npx playwright test x; done',
     "sh -c 'npx vitest run src/words'",
     `${LOCK} npx eslint . && npx vitest run`,
+    'cd /tmp/new && time cp -c -R "/a b/node_modules" ./node_modules',
     "node - <<'E'\nimport { chromium } from 'playwright';\nE",
     "cat > /tmp/new-x.mjs <<'E'\ncreateRequire(here)('playwright');\nE\nnode /tmp/new-x.mjs",
   ])('denies: %s', (command) => {
@@ -178,6 +191,8 @@ describe('heavy commands outside the machine-wide lock', () => {
     'npx eslint src/a.tsx src/b.ts --max-warnings 0',
     'npx eslint $FILES',
     'npx playwright test --list',
+    'node scripts/fresh-player.mjs /tmp/tester-1 click 40 60',
+    'cp -R node_modules/vexflow /tmp/look',
     'npx tsc --version',
     'npx vite --port 5545 --strictPort',
     'npm run dev',
@@ -284,6 +299,107 @@ describe('force-push to main/master is denied', () => {
     'git commit -m "never git push --force origin main"',
   ])('does not deny %s', (command) => {
     expect(judgeCommand(command)).toBeNull();
+  });
+});
+
+describe('the start-of-conversation hook (.agents/hooks.json)', () => {
+  const SCRIPT = 'scripts/agent-hooks/session-start.mjs';
+  let dir: string;
+  let folder: string;
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: '1' },
+    }).trim();
+  const commit = (cwd: string, file: string) => {
+    writeFileSync(path.join(cwd, file), `${Math.random()}`);
+    git(cwd, 'add', '.');
+    git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', file);
+  };
+  const start = () => {
+    const out = spawnSync('node', [`../${SCRIPT}`], {
+      cwd: path.join(folder, '.agents'),
+      input: JSON.stringify({ hookEventName: 'SessionStart' }),
+      encoding: 'utf8',
+      // A git hook that runs this test sets GIT_DIR, which would point at the real repo.
+      env: { PATH: process.env.PATH, HOME: dir },
+    });
+    expect(out.status).toBe(0);
+    const parsed = JSON.parse(out.stdout);
+    return parsed.injectSteps?.[0].systemMessage.systemMessage as string | undefined;
+  };
+  const isLatest = () =>
+    git(folder, 'rev-parse', 'HEAD') === git(path.join(dir, 'origin'), 'rev-parse', 'main');
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'session-start-'));
+    const origin = path.join(dir, 'origin');
+    folder = path.join(dir, 'folder');
+    mkdirSync(path.join(origin, path.dirname(SCRIPT)), { recursive: true });
+    mkdirSync(path.join(origin, '.agents'));
+    copyFileSync(path.join(ROOT, SCRIPT), path.join(origin, SCRIPT));
+    git(origin, 'init', '-qb', 'main');
+    commit(origin, '.agents/hooks.json');
+    git(dir, 'clone', '-q', origin, folder);
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('is wired to the script', () => {
+    const wired = JSON.parse(readFileSync(path.join(ROOT, '.agents/hooks.json'), 'utf8'));
+    expect(wired['labs-session-start'].SessionStart[0].command).toBe(`node ../${SCRIPT}`);
+  });
+
+  it('says nothing when the folder is current', () => {
+    expect(start()).toBeUndefined();
+  });
+
+  it('moves a clean main forward, and says when packages changed', () => {
+    commit(path.join(dir, 'origin'), 'a.txt');
+    expect(start()).toMatch(/moved forward 1 commit,/);
+    expect(isLatest()).toBe(true);
+    commit(path.join(dir, 'origin'), 'package-lock.json');
+    expect(start()).toContain('npm ci');
+  });
+
+  it.each([
+    ['edited files', () => writeFileSync(path.join(folder, '.agents/hooks.json'), 'mine')],
+    ['another branch', () => git(folder, 'checkout', '-qb', 'work')],
+    ['commits of its own', () => commit(folder, 'mine.txt')],
+    ['a new file in the way', () => writeFileSync(path.join(folder, 'a.txt'), 'mine')],
+    [
+      'an ignored file in the way',
+      () => {
+        writeFileSync(path.join(folder, '.git/info/exclude'), 'a.txt\n');
+        writeFileSync(path.join(folder, 'a.txt'), 'mine');
+      },
+    ],
+  ])('leaves a folder with %s alone', (_, change) => {
+    change();
+    const before = [git(folder, 'rev-parse', 'HEAD'), git(folder, 'status', '--porcelain')];
+    commit(path.join(dir, 'origin'), 'a.txt');
+    expect(start()).toMatch(/is 1 commit behind/);
+    expect([git(folder, 'rev-parse', 'HEAD'), git(folder, 'status', '--porcelain')]).toEqual(before);
+  });
+
+  it.skipIf(!existsSync('/usr/bin/lockf'))('leaves the folder alone while a check runs', async () => {
+    const lock = path.join(folder, '.git/labs-gate.lock');
+    const isBusy = () =>
+      spawnSync('/usr/bin/lockf', ['-k', '-s', '-t', '0', lock, 'true']).status === 75;
+    commit(path.join(dir, 'origin'), 'a.txt');
+    // `cat` holds the lock until its input closes.
+    const check = spawn('/usr/bin/lockf', ['-k', lock, 'cat'], { stdio: ['pipe', 'ignore', 'ignore'] });
+    for (let i = 0; i < 500 && !isBusy(); i++);
+    const during = start();
+    check.stdin.end();
+    await once(check, 'close');
+    expect(during).toMatch(/is 1 commit behind/);
+    expect(start()).toMatch(/moved forward 1 commit,/);
+  });
+
+  it('says nothing when main cannot be reached', () => {
+    rmSync(path.join(dir, 'origin'), { recursive: true });
+    expect(start()).toBeUndefined();
   });
 });
 
