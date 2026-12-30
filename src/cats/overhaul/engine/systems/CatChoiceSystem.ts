@@ -38,6 +38,11 @@ interface Choice {
   from: { x: number; z: number };
 }
 
+/** The cat never comes nearer the wall than this. */
+const AT_WALL = 30;
+/** Up on the wall, this many units above the skirting. */
+const onWall = (up: number) => ({ z: AT_WALL, y: catHeight((up + (AT_WALL / WORLD_DEPTH) * FLOOR_DEPTH) / perspectiveScale(AT_WALL)) });
+
 /** Where the cat would be, in its own units, if it used this spot. */
 function seatAt(world: World, id: EntityId, spot: Spot): Seat | null {
   const renderable = world.renderables.get(id);
@@ -46,6 +51,7 @@ function seatAt(world: World, id: EntityId, spot: Spot): Seat | null {
   if (!renderable || !at || !look) return null;
   const { bounds, scale } = look;
   const size = scale * perspectiveScale(at.z);
+  const x = at.x + (spot.x - (bounds.left + bounds.right) / 2) * size;
   const name = renderable.owned ? `${spot.use} ${renderable.owned.thing}` : renderable.kind;
   return {
     entity: id,
@@ -53,10 +59,11 @@ function seatAt(world: World, id: EntityId, spot: Spot): Seat | null {
     use: spot.use,
     name,
     sleep: spot.sleep ?? false,
-    x: at.x + (spot.x - (bounds.left + bounds.right) / 2) * size,
+    x,
     y: catHeight(spot.y * scale),
     // Just in front of the thing, or just behind it to look over the top.
     z: spot.use === 'by' ? at.z - 14 : at.z + 1,
+    ...(look.hangs && onWall(at.y + spot.y * size)),
   };
 }
 
@@ -108,7 +115,7 @@ function choicesFrom(world: World, cat: Transform3): Choice[] {
       if (!seat || isCutOff(seat) || isTaken(world, seat) || isFaceHidden(world, seat)) return [];
       if (seat.use === 'by') return [{ seat, from: { x: seat.x, z: seat.z } }];
       // Up onto furniture from the front, and into small things from whichever side is nearer.
-      const from = renderable.owned || seat.z > 300
+      const from = seat.z > 300
         ? { x: seat.x - Math.sign(seat.x - cat.x || 1) * 105 * perspectiveScale(seat.z), z: seat.z + 6 }
         : { x: seat.x, z: 330 };
       return [{ seat, from }];

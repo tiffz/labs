@@ -1,5 +1,5 @@
 import { everyPair, everyPick, everySize, roll, type Kit, type Traits } from '../furniture/kit/kit';
-import { broken, measure, slack, type Reading } from '../furniture/kit/rules';
+import { broken, measure, sizeShown, slack, type Reading } from '../furniture/kit/rules';
 
 export interface Item {
   traits: Traits;
@@ -17,7 +17,16 @@ export const VIEWS = {
 export type View = keyof typeof VIEWS;
 
 /** The options that change the outline most, for each kit. */
-const SHAPERS: Record<string, string[]> = { box: ['size', 'lid'], bowl: ['size', 'food'] };
+const SHAPERS: Record<string, string[]> = {
+  box: ['size', 'lid'],
+  bowl: ['size', 'food'],
+  'catnip pot': ['size', 'plant'],
+  'slow feeder': ['size', 'maze'],
+  'treat dispenser': ['size', 'lid', 'window'],
+  'cat tree': ['size', 'top', 'door'],
+  bed: ['size'],
+  'window perch': ['size', 'seat'],
+};
 const CLOSEST_PER_RULE = 6;
 
 /** Smallest and largest of every size, in every outline. Colours take turns. */
@@ -44,7 +53,7 @@ function closest(kit: Kit): Item[] {
   for (const picks of everyPick(kit))
     for (const size of everySize(kit, picks.size)) {
       const traits = { picks, ...size };
-      for (const reading of measure(kit.draw(traits), kit.scale)) {
+      for (const reading of measure(kit.draw(traits), sizeShown(kit))) {
         const room = slack(reading);
         if (room === null) continue;
         const list = byRule.get(reading.rule) ?? [];
@@ -87,4 +96,4 @@ export function sheet(kit: Kit, view: View, seed: number, count: number): Item[]
 }
 
 export const faults = (kit: Kit, traits: Traits): Reading[] =>
-  measure(kit.draw(traits), kit.scale).filter(broken);
+  measure(kit.draw(traits), sizeShown(kit)).filter(broken);

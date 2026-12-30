@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import SkipToMain from '../../../shared/components/SkipToMain';
 import { throttledReplaceState } from '../../../shared/utils/urlHistory';
-import { BOWLS } from '../furniture/kit/bowls';
-import { BOXES } from '../furniture/kit/boxes';
 import { roll, type Kit, type Traits } from '../furniture/kit/kit';
+import { ALL_KITS } from '../furniture/kit/kits';
 import type { Tone } from '../furniture/kit/palette';
 import { Builder } from './Builder';
 import { RoomView } from './RoomView';
@@ -11,7 +10,7 @@ import { faults, sheet, VIEWS, type View } from './sheets';
 import { Thing } from './Thing';
 import './artlab.css';
 
-const KITS: Record<string, Kit> = { box: BOXES, bowl: BOWLS };
+const KITS: Record<string, Kit> = Object.fromEntries(Object.values(ALL_KITS).map((kit) => [kit.name, kit]));
 const BACKDROPS = {
   floor: 'linear-gradient(#f9e9d6, #f2dac2)',
   wall: 'linear-gradient(#ffd9d0, #feeed2)',

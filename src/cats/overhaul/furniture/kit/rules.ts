@@ -1,6 +1,6 @@
 import { distance, ends, hue, lab, middle, strength } from './color';
 import type { Kit, Traits } from './kit';
-import { FLOOR, FOOD } from './palette';
+import { CUSHION, FLOOR, FOOD, LEAF } from './palette';
 import { boxOf, contains, toPoints, type Box, type Shape } from './shapes';
 
 /**
@@ -34,6 +34,7 @@ export const RULES = {
   'quiet pattern': { min: 6, max: 22, why: 'A pattern is the front\'s own colour, a little deeper.' },
   'faint fade': { min: 3, max: 16, why: 'One faint fade. Strong ones look striped.' },
   'the cat is darkest': { min: 40, why: 'Nothing else comes near the cat\'s black.' },
+  'the plant\'s own green': { max: 1, why: 'Leaves match the plant on the bookcase.' },
   'no purple or green': { min: 0, max: 0, why: 'Warm pinks, oranges and browns, or a clean blue.' },
 } as const satisfies Record<string, { min?: number; max?: number; why: string }>;
 
@@ -138,9 +139,10 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
   add('on the floor', Math.min(...boxes.map((b) => b.bottom)), 'lowest point');
   add('smaller than the cat', width(front) * scale, 'front width');
   add('smaller than the cat', Math.max(...boxes.map((b) => b.top)) * scale, 'height');
+  if (of('pad').length > 0) add('smaller than the cat', width(boxOf(shapes.map(({ outline }) => outline))) * scale, 'whole width');
   add('not a sliver', Math.min(width(front), height(front)) * scale, 'front');
   const together = (part: Shape['part']) => Math.max(0, of(part).length - 1);
-  add('few parts', shapes.length - together('mark') - together('pattern'), 'parts');
+  add('few parts', shapes.length - together('mark') - together('pattern') - together('leaf') - together('bump'), 'parts');
   for (const i of of('pattern')) {
     add('big enough to see', Math.min(width(boxes[i]), height(boxes[i])) * scale, 'pattern');
     add('inside the front', toPoints(shapes[i].outline).filter(([x, y]) => x < front.left - 0.01 || x > front.right + 0.01 || y < front.bottom - 0.01 || y > front.top + 0.01).length, 'pattern');
@@ -162,7 +164,8 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
     add('opening near the floor', height(front) / width(front), 'front');
   }
   if (!inRim)
-    add('little darkness', of('opening', 'inside').reduce((sum, i) => sum + area(shapes[i]), 0) * scale * scale, 'inside');
+    // A cream cushion is not dark.
+    add('little darkness', of('opening', 'inside').filter((i) => shapes[i].fill !== CUSHION).reduce((sum, i) => sum + area(shapes[i]), 0) * scale * scale, 'inside');
   else {
     const all = boxes[of('opening')[0]].top;
     add('low and round', width(front) / all, 'bowl');
@@ -172,6 +175,7 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
   for (const i of [...tapes, ...of('mark')])
     if (width(boxes[i]) > width(front) * 0.8 && !inRim)
       add('no slivers', Math.min(front.top - boxes[i].top, boxes[i].bottom - front.bottom) / height(boxes[i]), 'band');
+  for (const i of of('leaf', 'bump', 'post', 'pad', 'toy')) add('big enough to see', Math.min(width(boxes[i]), height(boxes[i])) * scale, shapes[i].part);
   for (const i of tapes) add('big enough to see', Math.min(width(boxes[i]), height(boxes[i])) * scale, 'tape');
 
   for (const { what, own } of whole) {
@@ -206,11 +210,18 @@ export function measureColour(shapes: readonly Shape[]): Reading[] {
 
   add('faint fade', distance(ends(fill)[0], ends(fill)[ends(fill).length - 1]), 'front');
   add('the cat is darkest', Math.min(...ends(fill).map((hex) => lab(hex)[0])), 'front');
-  add('no purple or green', shapes.flatMap((s) => ends(s.fill)).filter((hex) => !allowedHue(hex)).length, 'colours');
+  add('no purple or green', shapes.filter(({ part }) => part !== 'leaf').flatMap((s) => ends(s.fill)).filter((hex) => !allowedHue(hex)).length, 'colours');
+
+  for (const i of of('leaf')) add('the plant\'s own green', Math.min(...LEAF.map((green) => distance(colour(i), green))), 'leaf');
+  // Things that touch: shelves and what holds them, a rim and its pot, and a maze and its dinner.
+  // A pad that is painted just like the front is one piece with it, as the ring of a bed is.
+  for (const i of of('pad', 'post')) if (shapes[i].fill !== fill) add('clear edges', distance(colour(i), colour(face)), `${shapes[i].part} and front`);
+  for (const i of of('pad')) for (const j of of('post')) add('clear edges', distance(colour(i), colour(j)), 'pad and post');
+  for (const i of of('bump')) for (const j of of('contents', 'inside')) add('food is not bowl', distance(colour(i), colour(j)), 'maze and dinner');
 
   // Tape on a box inside a box is not on the outline.
   // A bowl's rim is pale, and the pale edge keeps it off the floor.
-  const outer = of('flap', ...(inRim ? [] : (['opening'] as const)), 'contents').filter(
+  const outer = of('flap', ...(inRim ? [] : (['opening'] as const)), 'contents', 'leaf', 'rim', 'bump', 'post', 'pad', 'toy').filter(
     (i) => shapes[i].part !== 'contents' || shapes[i - 1]?.part !== 'contents'
   );
   for (const floor of FLOOR) {
@@ -249,10 +260,13 @@ export function measureColour(shapes: readonly Shape[]): Reading[] {
   return found;
 }
 
+/** A thing on the wall is far away: it is drawn at half the size of the same thing on the floor. */
+export const sizeShown = ({ scale, hangs }: Kit) => (hangs ? scale / 2 : scale);
+
 export const measure = (shapes: readonly Shape[], scale: number): Reading[] => [
   ...measureShape(shapes, scale),
   ...measureColour(shapes),
 ];
 
 export const problems = (kit: Kit, traits: Traits): Reading[] =>
-  measure(kit.draw(traits), kit.scale).filter(broken);
+  measure(kit.draw(traits), sizeShown(kit)).filter(broken);

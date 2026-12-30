@@ -57,7 +57,7 @@ export function syncItems(world: World, items: readonly OwnedItem[]): EntityId[]
     if (known && world.renderables.get(known)?.owned === item) continue;
     const id = known ?? world.entities.create();
     world.renderables.set(id, { kind: item.thing, owned: item });
-    world.transforms.set(id, { x: item.at.x, y: 0, z: item.at.z });
+    world.transforms.set(id, { x: item.at.x, y: item.at.y ?? 0, z: item.at.z });
     changed.push(id);
   }
   for (const id of here.values()) {

@@ -1,7 +1,7 @@
 import { getThingPrice, thingsData, type ThingData } from '../data/thingsData';
 import { roll, type Kit, type Traits } from '../furniture/kit/kit';
-import { KITS, isKitThing, type KitThing } from '../furniture/kit/kits';
-import { findPlace, isInTheWay, type Place, sizeOf } from '../furniture/placing';
+import { ALL_KITS, KITS, isKitThing, type KitThing } from '../furniture/kit/kits';
+import { findPlace, isBuried, isInTheWay, type Place, sizeOf } from '../furniture/placing';
 import type { GameState } from './types';
 
 /** One thing you own. The count of each kind is `thingQuantities`; this is how each of them looks. */
@@ -17,6 +17,9 @@ export const newSeed = () => Math.floor(Math.random() * 2 ** 32);
 
 const samePicks = (a: Traits, b: Traits) => JSON.stringify(a.picks) === JSON.stringify(b.picks);
 
+/** The first heated bed is the round pink one, which has a place of its own in every room. */
+const countOfItems = (thing: string, owned: number) => Math.max(0, Math.floor(owned) - (thing === 'heated_bed' ? 1 : 0));
+
 /** The first thing the seed leads to that is good enough. */
 function rollUntil(kit: Kit, seed: number, isGood: (traits: Traits) => boolean): Traits {
   let traits = roll(kit, seed);
@@ -28,10 +31,10 @@ function rollUntil(kit: Kit, seed: number, isGood: (traits: Traits) => boolean):
 const WIDEST_FIRST = 108;
 
 const isGoodFirst = (thing: KitThing) => (traits: Traits) =>
-  KITS[thing].spots(traits).some(({ use }) => use === 'in') && sizeOf(thing, traits).width <= WIDEST_FIRST;
+  ALL_KITS[thing].spots(traits).some(({ use }) => use === 'in') && sizeOf(thing, traits).width <= WIDEST_FIRST;
 
 function create(items: OwnedItem[], thing: KitThing, seed: number): OwnedItem {
-  const kit = KITS[thing];
+  const kit = ALL_KITS[thing];
   // The cat has to fit in the first box, and you have to see it, or it is a disappointment.
   const isFirstBox = thing === 'cardboard_box' && !items.some((item) => item.thing === thing);
   const traits = isFirstBox ? rollUntil(kit, seed, isGoodFirst(thing)) : roll(kit, seed);
@@ -68,7 +71,7 @@ export function buy(game: GameState, thingId: string, seed: number): GameState {
     ...game,
     treats: game.treats - price,
     thingQuantities: { ...game.thingQuantities, [thingId]: owned + 1 },
-    items: isKitThing(thingId) ? [...game.items, create(game.items, thingId, seed)] : game.items,
+    items: isKitThing(thingId) && countOfItems(thingId, owned + 1) > 0 ? [...game.items, create(game.items, thingId, seed)] : game.items,
   };
 }
 
@@ -100,7 +103,7 @@ export function reroll(game: GameState, id: string, seed: number): GameState {
   if (!item) return game;
   const price = rerollPrice(game, item.thing);
   if (game.treats < price) return game;
-  const traits = rollUntil(KITS[item.thing], seed, (next) => !samePicks(next, item.traits));
+  const traits = rollUntil(ALL_KITS[item.thing], seed, (next) => !samePicks(next, item.traits));
   return change({ ...game, treats: game.treats - price }, item, traits, seed);
 }
 
@@ -132,16 +135,20 @@ const isNumber = (value: unknown): value is number => typeof value === 'number' 
 
 function isItem(value: unknown): value is OwnedItem {
   if (!isRecord(value) || typeof value.id !== 'string') return false;
-  if (typeof value.thing !== 'string' || !isKitThing(value.thing)) return false;
+  if (typeof value.thing !== 'string' || !Object.hasOwn(ALL_KITS, value.thing)) return false;
+  const kit = ALL_KITS[value.thing as KitThing];
   const { traits, at } = value;
-  if (at !== null && !(isRecord(at) && isNumber(at.x) && isNumber(at.z))) return false;
+  if (at !== null && !(isRecord(at) && isNumber(at.x) && isNumber(at.z) && (at.y === undefined || isNumber(at.y)))) return false;
   if (!isRecord(traits) || !isNumber(traits.w) || !isNumber(traits.h) || !isRecord(traits.picks)) return false;
   if (traits.w <= 0 || traits.w > 300 || traits.h <= 0 || traits.h > 300) return false;
   const { picks } = traits;
-  return Object.entries(KITS[value.thing].options).every(
+  return Object.entries(kit.options).every(
     ([name, options]) => typeof picks[name] === 'string' && (picks[name] as string) in options
   );
 }
+
+/** Saved things that this version of the game does not show. */
+export const notInPlay = (saved: unknown[]): OwnedItem[] => saved.filter(isItem).filter(({ thing }) => !isKitThing(thing));
 
 /**
  * Makes a list of items agree with how many you own. Saves from before items existed get a look for
@@ -156,15 +163,16 @@ export function settleItems(saved: unknown, quantities: GameState['thingQuantiti
   });
   let items: OwnedItem[] = [];
   for (const thing of Object.keys(KITS) as KitThing[]) {
-    const count = Math.floor(quantities[thing] ?? 0);
+    const count = countOfItems(thing, quantities[thing] ?? 0);
     items = [...items, ...readable.filter((item) => item.thing === thing).slice(0, count)];
     while (items.filter((item) => item.thing === thing).length < count)
       items = [...items, create(items, thing, newSeed())];
   }
   // The room has changed since: the bed grew, and stood under somebody's box.
   for (const item of items) {
-    if (item.at && !isInTheWay(item.thing, item.traits, item.at)) continue;
-    const at = findPlace(item.thing, item.traits, items.filter((other) => other !== item), newSeed());
+    const others = items.filter((other) => other.id !== item.id);
+    if (item.at && !isInTheWay(item.thing, item.traits, item.at) && !isBuried(item, others)) continue;
+    const at = findPlace(item.thing, item.traits, others, newSeed());
     items = items.map((other) => (other.id === item.id ? { ...item, at } : other));
   }
   return items;

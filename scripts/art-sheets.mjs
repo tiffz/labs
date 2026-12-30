@@ -3,7 +3,7 @@
 /**
  * Photographs Cat Clicker's generated furniture for an art review (skill `labs-art-review`).
  *
- *   node scripts/art-sheets.mjs <folder> <box|bowl> [firstSeed] [--plant]
+ *   node scripts/art-sheets.mjs <folder> <kind> [firstSeed] [--plant]
  *
  * Needs the dev server. Writes numbered sheets plus `index.txt`, which says what each number is and
  * links to it in the lab. `--plant` spoils four things, to prove a reviewer can see; the answers go
@@ -16,9 +16,10 @@ import { resolveDevServerPort } from './labs-dev-port.mjs';
 
 const args = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const plant = process.argv.includes('--plant');
+const KINDS = ['box', 'bowl', 'catnip pot', 'slow feeder', 'treat dispenser', 'cat tree', 'bed', 'window perch'];
 const [folder, kind = 'box', first = '1'] = args;
-if (!folder || !['box', 'bowl'].includes(kind)) {
-  console.error('usage: art-sheets.mjs <folder> <box|bowl> [firstSeed] [--plant]');
+if (!folder || !KINDS.includes(kind)) {
+  console.error(`usage: art-sheets.mjs <folder> <kind> [firstSeed] [--plant], where <kind> is one of ${KINDS.join(', ')}`);
   process.exit(1);
 }
 const seed = Number(first);

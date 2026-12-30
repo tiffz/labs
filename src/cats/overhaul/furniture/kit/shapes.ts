@@ -15,7 +15,20 @@ export type Part =
   /** Quiet shapes all over the face, in nearly its own colour. */
   | 'pattern'
   /** Something held: food, or a smaller box. */
-  | 'contents';
+  | 'contents'
+  /** Of a plant. The only thing that may be green. */
+  | 'leaf'
+  /** An edge or a lid across the front, or a tray before it. */
+  | 'rim'
+  /** Stands up out of a dish. */
+  | 'bump'
+  /** Behind a window. */
+  | 'food'
+  | 'post'
+  /** A shelf, seen edge-on. */
+  | 'pad'
+  | 'string'
+  | 'toy';
 
 /** One colour, or a fade from top to bottom. */
 export type Fill = string | readonly [top: string, bottom: string];

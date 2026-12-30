@@ -53,7 +53,7 @@ const FurnitureView: React.FC<FurnitureViewProps> = ({ item, x, y, z, isOccupied
   const look = lookOf(item);
   if (!look) return null;
   const { label, bounds, scale: pieceScale, whole, front } = look;
-  const mount = item.furniture?.mount ?? 'floor';
+  const mount = item.furniture?.mount ?? (look.hangs ? 'wall' : 'floor');
   const { left, right, bottom, top } = bounds;
   const screen =
     mount === 'wall'
@@ -77,7 +77,7 @@ const FurnitureView: React.FC<FurnitureViewProps> = ({ item, x, y, z, isOccupied
   const viewBox = `${left} ${-top} ${right - left} ${top - bottom}`;
   const { owned } = item;
   // The door, window and pictures have frames of their own, and the rug has its border.
-  const hasEdge = mount === 'floor' && item.kind !== 'door';
+  const hasEdge = (mount === 'floor' || owned !== undefined) && item.kind !== 'door';
 
   return (
     <>

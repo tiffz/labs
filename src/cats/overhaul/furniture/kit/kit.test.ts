@@ -1,15 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOWLS } from './bowls';
-import { BOXES } from './boxes';
-import { clashes, everyPair, everyPick, everySize, roll, type Kit } from './kit';
+import { clashes, everyPair, everyPick, everySize, roll } from './kit';
+import { ALL_KITS } from './kits';
 import { distance, middle } from './color';
 import { FLOOR, FOOD } from './palette';
-import { broken, measure, measureColour, measureShape, RULES, type Reading, type RuleName } from './rules';
+import { broken, measure, measureColour, measureShape, RULES, sizeShown, type Reading, type RuleName } from './rules';
 import { oval, rect, type Shape } from './shapes';
 
-const KITS: Kit[] = [BOXES, BOWLS];
+const KITS = Object.values(ALL_KITS);
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
 
 /** One line per kind of fault, with an example, so a failure is readable. */
@@ -33,11 +32,12 @@ describe.each(KITS)('every possible $name', (kit) => {
       for (const a of STEPS)
         for (const b of STEPS) {
           const traits = { picks, w: w[0] + (w[1] - w[0]) * a, h: h[0] + (h[1] - h[0]) * b };
-          summary(faults, measureShape(kit.draw(traits), kit.scale), () => `${kit.describe(traits)}, ${traits.w}x${traits.h}`);
+          summary(faults, measureShape(kit.draw(traits), sizeShown(kit)), () => `${kit.describe(traits)}, ${traits.w}x${traits.h}`);
           seen++;
         }
     }
-    expect(seen).toBeGreaterThan(500);
+    // The newer kits have fewer options, so fewer drawings. The bed has the fewest.
+    expect(seen).toBeGreaterThanOrEqual(kit === ALL_KITS.cardboard_box || kit === ALL_KITS.ceramic_bowl ? 501 : 50);
     expect([...faults.values()]).toEqual([]);
   });
 
@@ -138,6 +138,7 @@ describe('every rule can fail', () => {
     'faint fade': painted('#f0c090', '#a06030'),
     'the cat is darkest': painted('#4a3020', '#3c2618'),
     'no purple or green': painted('#a98fd0', '#9379bd'),
+    'the plant\'s own green': [face, { part: 'leaf', outline: rect(10, 55, 20, 20), fill: '#4f9b3a' }],
   };
 
   it('starts from a drawing that keeps them all', () => {

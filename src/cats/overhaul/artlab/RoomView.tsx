@@ -79,7 +79,7 @@ export function RoomView({ kit, seed, count, onPick }: { kit: Kit; seed: number;
         <circle cx="126" cy="86" r="6" />
       </g>
       {crowd.map(({ own, traits, x, z }, i) => {
-        const size = own.scale * sizeAt(z);
+        const size = own.scale * sizeAt(own.hangs ? 0 : z);
         return (
           <g
             key={i}
@@ -89,7 +89,7 @@ export function RoomView({ kit, seed, count, onPick }: { kit: Kit; seed: number;
             className="artlab-in-room"
             onClick={() => onPick(own, traits)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(own, traits)}
-            transform={`translate(${x - (traits.w / 2) * size} ${footAt(z)}) scale(${size} ${-size})`}
+            transform={`translate(${x - (traits.w / 2) * size} ${own.hangs ? WALL - z / 5 : footAt(z)}) scale(${size} ${-size})`}
           >
             <KitArt shapes={own.draw(traits)} />
           </g>

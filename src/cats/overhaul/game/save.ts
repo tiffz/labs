@@ -1,7 +1,7 @@
 import { jobData } from '../data/jobData';
 import { getThingTotalEffect, thingsData } from '../data/thingsData';
 import { FIRST_GOAL, isGoalKind } from '../story/goals';
-import { settleItems } from './items';
+import { notInPlay, settleItems } from './items';
 import { newGame } from './newGame';
 import type { GameState } from './types';
 
@@ -96,6 +96,8 @@ function read(text: string): GameState | null {
       Object.values(game.jobInterviews).every(isRecord) &&
       (open === null || typeof open === 'string');
     if (!ok) return null;
+    const kept = [saved.items, saved.setAside].flatMap((list) => (Array.isArray(list) ? list : []));
+    const aside = notInPlay(kept);
     const isOlder = saved.items === undefined;
     const thingQuantities = isOlder ? fewerThings(game.thingQuantities) : game.thingQuantities;
     // Work used to review you too, on forms that no longer exist.
@@ -112,7 +114,8 @@ function read(text: string): GameState | null {
       story,
       jobLevels: realLevels(game.jobLevels),
       thingQuantities,
-      items: settleItems(saved.items, thingQuantities),
+      items: settleItems(kept, thingQuantities),
+      setAside: aside.length > 0 ? aside : undefined,
     };
   } catch {
     return null;

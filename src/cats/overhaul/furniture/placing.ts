@@ -1,7 +1,8 @@
 import { perspectiveScale } from '../services/CatCoordinateSystem';
 import { distance, middle } from './kit/color';
 import type { Traits } from './kit/kit';
-import { KITS, type KitThing } from './kit/kits';
+import { isTrying } from '../game/tries';
+import { ALL_KITS, type KitThing } from './kit/kits';
 import { boxOf } from './kit/shapes';
 import { PIECES } from './pieces';
 import { createRng } from './rng';
@@ -11,13 +12,22 @@ import { BOUGHT_FURNITURE, CAT_X, DEFAULT_ROOM_SEED, ROOM_WIDTH, createRoom } fr
 export interface Place {
   x: number;
   z: number;
+  /** How far up the wall, for a thing that hangs there. */
+  y?: number;
 }
 
+/** With everything you buy on show, there is more to fit in, so it uses the whole floor. */
+const SHOWS_ALL = isTrying('things');
+
 /** The flattest floor any window shows. Things that keep clear of each other here do so everywhere. */
-export const FLOOR_DEPTH = 300;
+export const FLOOR_DEPTH = SHOWS_ALL ? 259 : 300;
 /** Behind this the couch and the counter would be in the way. */
-const BACK = 480;
-const FRONT = 1060;
+const NEAR = 480;
+/** With more to show, things also stand between and beside them, but only once the front fills up. */
+const BACK = SHOWS_ALL ? 140 : NEAR;
+const FIRST_FRONT = 1060;
+/** Any nearer, the round buttons cover it when the camera moves. The first thing may, to be seen big. */
+const FRONT = SHOWS_ALL ? 960 : FIRST_FRONT;
 /** This close to the cat, it is on screen, even on a phone. */
 const IN_VIEW = 385;
 /** Half the width of the cat, its tail and the middle of the rug. */
@@ -53,7 +63,7 @@ interface Size {
 }
 
 export function sizeOf(thing: KitThing, traits: Traits): Size {
-  const kit = KITS[thing];
+  const kit = ALL_KITS[thing];
   const shapes = kit.draw(traits);
   const { left, right, top } = boxOf(shapes.map(({ outline }) => outline));
   const face = shapes.find(({ part }) => part === 'face')!;
@@ -72,7 +82,7 @@ const ROOM = createRoom(DEFAULT_ROOM_SEED).furniture;
 /** The bed keeps its place even before you own it, and nothing hides the scratching post. */
 const RESERVED: Footprint[] = [
   ...Object.values(BOUGHT_FURNITURE),
-  ...ROOM.filter(({ mount, z }) => mount === 'floor' && z > BACK),
+  ...ROOM.filter(({ mount, z }) => mount === 'floor' && (SHOWS_ALL || z > BACK)),
 ].map(({ kind, x, z }) => {
   const { bounds, scale } = PIECES[kind];
   const size = { width: (bounds.right - bounds.left) * scale, height: bounds.top * scale, colour: '#edabba' };
@@ -133,9 +143,43 @@ const isClear = (mine: Footprint, others: readonly Footprint[]) =>
 
 /** On the bed or the scratching post, or in the cat's way. Things move, so an older save can hold this. */
 export function isInTheWay(thing: KitThing, traits: Traits, at: Place): boolean {
+  if (ALL_KITS[thing].hangs) return false;
   const mine = standAt(sizeOf(thing, traits), at);
   return !isOnTheFloor(mine) || crowding(mine, RESERVED) === null;
 }
+
+/** Half hidden, because something came to stand there while the proposal was switched off. */
+export function isBuried({ thing, traits, at }: Placed, others: readonly Placed[]): boolean {
+  if (!SHOWS_ALL || !at || ALL_KITS[thing].hangs) return false;
+  const mine = standAt(sizeOf(thing, traits), at);
+  return others.some(
+    (other) => other.at && !ALL_KITS[other.thing].hangs && overlap(mine, standAt(sizeOf(other.thing, other.traits), other.at)).covered > 0.5
+  );
+}
+
+/** Under the window: three along the sill, two below, three above the couch, each row between the one before. */
+const HOOKS: Place[] = ROOM.filter(({ kind }) => kind === 'window').flatMap(({ x }) =>
+  [[-88, 150], [0, 150], [88, 150], [-44, 112], [44, 112], [-88, 74], [0, 74], [88, 74]].map(([across, y]) => ({ x: x + across, z: 0, y }))
+);
+
+const findHook = (others: readonly Placed[]): Place | null =>
+  HOOKS.find(({ x, y }) => !others.some(({ at }) => at && at.x === x && at.y === y)) ?? null;
+
+/** How far the cat reaches on each side. */
+const CAT_REACH = 118;
+
+/** Whether the cat could use it there, with all of itself in the picture and nothing before its face. */
+const catFits = (thing: KitThing, traits: Traits, { x, z }: Place, standing: readonly Footprint[]) => {
+  const kit = ALL_KITS[thing];
+  const scale = perspectiveScale(z);
+  const reach = CAT_REACH * scale;
+  return kit.spots(traits).some((spot) => {
+    const at = x + (spot.x - traits.w / 2) * kit.scale * scale;
+    const chin = (-z / 1200) * FLOOR_DEPTH + (spot.y * kit.scale + 92) * scale;
+    const isHidden = standing.some((f) => f.z > z && f.right > at - 62 * scale && f.left < at + 45 * scale && f.top > chin);
+    return at > reach && at < ROOM_WIDTH - reach && !isHidden;
+  });
+};
 
 /**
  * Somewhere for a thing to stand: clear of the resting cat, the rug and everything else you own, and
@@ -149,15 +193,17 @@ export function findPlace(
   seed: number,
   first: Place | null = null
 ): Place | null {
+  if (ALL_KITS[thing].hangs) return first ?? findHook(others);
   const size = sizeOf(thing, traits);
   const standing = [
     ...RESERVED,
-    ...others.flatMap((other) => (other.at ? [standAt(sizeOf(other.thing, other.traits), other.at)] : [])),
+    ...others.flatMap((other) => (other.at && !ALL_KITS[other.thing].hangs ? [standAt(sizeOf(other.thing, other.traits), other.at)] : [])),
   ];
   if (first && isClear(standAt(size, first), standing)) return first;
   // The first thing must arrive where you are looking. Later ones may spread out.
   const isFirstThing = standing.length === RESERVED.length;
   const pull = isFirstThing ? 20 : 0.4;
+  const [back, front] = isFirstThing ? [NEAR, FIRST_FRONT] : [BACK, FRONT];
   const rng = createRng(seed);
   let best: Place | null = null;
   let bestScore = Infinity;
@@ -166,17 +212,21 @@ export function findPlace(
   // Looks harder while all it has found is crowded, or off the screen.
   const isPoor = () => (best ? isFirstThing && !first && bestScore > 0 : spareCrowding > 0.4);
   for (let i = 0; i < TRIES || (isPoor() && i < TRIES * 6); i++) {
-    const at = { x: Math.round(rng.float(40, ROOM_WIDTH - 40)), z: Math.round(rng.float(BACK, FRONT)) };
+    const at = { x: Math.round(rng.float(40, ROOM_WIDTH - 40)), z: Math.round(rng.float(back, front)) };
     const mine = standAt(size, at);
     if (!isOnTheFloor(mine)) continue;
     if (!isClear(mine, standing)) {
       const crowded = crowding(mine, standing);
+      if (SHOWS_ALL && crowded !== null && crowded < spareCrowding && !catFits(thing, traits, at, standing)) continue;
       if (crowded !== null && crowded < spareCrowding) [spare, spareCrowding] = [at, crowded];
       continue;
     }
     const score = first
       ? Math.hypot(at.x - first.x, at.z - first.z)
-      : pull * Math.max(0, Math.max(mine.right - CAT_X, CAT_X - mine.left) - IN_VIEW) - roomAround(mine, standing) + (isBehindPost(at) ? 150 : 0);
+      : pull * Math.max(0, Math.max(mine.right - CAT_X, CAT_X - mine.left) - IN_VIEW) -
+        roomAround(mine, standing) +
+        (isBehindPost(at) ? 150 : 0) +
+        (SHOWS_ALL ? (catFits(thing, traits, at, standing) ? 0 : 150) + Math.max(0, NEAR - at.z) * 0.3 : 0);
     if (score < bestScore) [best, bestScore] = [at, score];
   }
   return best ?? spare;
