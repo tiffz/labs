@@ -20,7 +20,7 @@ Reference photos are shown via OAuth **thumbnail URLs** in `<img>` elements (wit
 
 Full principles for agents: [`DESIGN.md`](DESIGN.md) · upload UX: [`UPLOAD_UX.md`](UPLOAD_UX.md) · tokens: [`design/linenTheme.ts`](design/linenTheme.ts)
 
-To explore alternatives before locking in, use skill [`labs-ui-design-variations`](../../.cursor/skills/labs-ui-design-variations/SKILL.md) — then codify the winner in `DESIGN.md` and remove preview tooling.
+To explore alternatives before locking in, use skill [`labs-ui-design-variations`](../../.agents/skills/labs-ui-design-variations/SKILL.md) — then codify the winner in `DESIGN.md` and remove preview tooling.
 
 ## Google OAuth
 

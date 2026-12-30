@@ -634,44 +634,8 @@ body {
   background: #f1e8ff;
 }
 
-.ui-kind-utility {
-  background: #ecf0ff;
-}
-
-.ui-kind-model {
-  background: #f2f7ff;
-}
-
 .ui-kind-hook {
   background: #fceeff;
-}
-
-.ui-kind-service {
-  background: #efeefe;
-}
-
-.ui-kind-doc {
-  background: #eef6ff;
-}
-
-.ui-chip-stability {
-  background: #e9f8f0;
-  color: #245d3b;
-}
-
-.ui-stability-beta {
-  background: #fff4db;
-  color: #7a4b00;
-}
-
-.ui-stability-experimental {
-  background: #ffe7ea;
-  color: #922436;
-}
-
-.ui-chip-owner {
-  background: #f3f3fb;
-  color: #4a4f72;
 }
 
 .ui-live-preview {
@@ -1097,24 +1061,6 @@ body {
   background: #f4edff;
   border-radius: 6px;
   padding: 1px 5px;
-}
-
-.ui-app-links a {
-  color: #4a2d93;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.ui-tag-row {
-  margin-top: 10px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ui-chip-tag {
-  background: #edf2ff;
-  color: #415f9d;
 }
 
 .ui-theme-tab {

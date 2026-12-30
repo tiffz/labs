@@ -55,34 +55,20 @@ costs little, and speed of iteration is worth more than protection.
 `tier = f(usage, owner-declared criticality, lifecycle)` — usage first, listing
 never:
 
-1. **Usage (Google Analytics)** — the primary signal. `scripts/fetch-app-usage.mjs`
-   pulls per-app metrics (active users, sessions, engaged time) from GA4 into
-   `app-quality-tiers.json`. High sustained use → `protected`; near-zero → a
-   candidate for `experimental`.
+1. **Usage** — the primary signal, as Tiff states it. High sustained use → `protected`;
+   near-zero → a candidate for `experimental`.
 2. **Owner-declared criticality** — the override. Some apps are critical regardless
    of raw counts (a tool used intensely by one person still matters). The owner sets
    `criticality` in the JSON; it wins over the usage heuristic.
 3. **Lifecycle** — an app still in early development defaults toward `experimental`
    until it stabilizes, unless usage or criticality says otherwise.
 
-The seed tiers in the JSON come from the owner's stated usage; refresh with GA data
-and adjust `criticality` by hand. This is intentionally advisory calibration, not a
+The seed tiers in the JSON come from the owner's stated usage; adjust
+`criticality` by hand. This is intentionally advisory calibration, not a
 hard CI switch — it tells an agent how much care to take, and it feeds the
 "right-size the review" step in every gate. Wiring tiers directly into which apps
 get blocking visual/e2e is a possible future step and would itself warrant an
 architecture review (`labs-architecture-review`).
-
-## Refreshing usage
-
-```bash
-# Requires a GA4 property id and credentials (see the script header).
-GA4_PROPERTY_ID=... GOOGLE_APPLICATION_CREDENTIALS=... node scripts/fetch-app-usage.mjs
-```
-
-Run it periodically (a scheduled routine is a good fit) and commit the updated
-`app-quality-tiers.json`. Usage numbers guide tiers; they do not set them
-automatically — a human confirms a tier change, so a quiet week does not demote a
-critical app.
 
 ## Who consults this
 

@@ -1,56 +1,27 @@
 {
-  "includeRoots": ["src/shared"],
-  "excludePatterns": [
-    ".test.ts",
-    ".test.tsx",
-    ".spec.ts",
-    ".spec.tsx",
-    ".d.ts"
-  ],
   "demoBySymbol": {
-    "BpmInput": "bpm-input",
-    "KeyInput": "key-input",
-    "ChordProgressionInput": "chord-progression-input",
-    "ChordStyleInput": "chord-style-input",
-    "ChordPlaybackSettingsPanel": "chord-playback-settings-panel",
-    "SharedExportPopover": "shared-export-popover",
-    "DrumNotationMini": "drum-notation-mini",
-    "AppTooltip": "app-tooltip",
-    "MetronomeToggleButton": "metronome-toggle",
-    "MetronomeSplitControl": "metronome-split-control",
-    "DiceIcon": "dice-icon",
+    "AnchoredPopover": "anchored-popover",
     "AppLinearVolumeSlider": "app-linear-volume-slider",
     "AppSlider": "app-slider",
+    "AppTooltip": "app-tooltip",
+    "BpmInput": "bpm-input",
+    "ChordPlaybackSettingsPanel": "chord-playback-settings-panel",
+    "ChordProgressionInput": "chord-progression-input",
+    "ChordStyleInput": "chord-style-input",
+    "DiceIcon": "dice-icon",
+    "DrumNotationMini": "drum-notation-mini",
+    "KeyInput": "key-input",
+    "LabsDisclosureChevron": "disclosure-chevron",
+    "LabsMoreMenu": "labs-more-menu",
+    "LabsSelect": "labs-select",
+    "MetronomeSplitControl": "metronome-split-control",
+    "MetronomeToggleButton": "metronome-toggle",
+    "MusicValueStrip": "music-value-strip",
+    "NumericStepperField": "numeric-stepper-field",
     "PlaybackSoundSelect": "playback-sound-select",
     "PlaybackSpeedControl": "playback-speed-control",
     "PlaybackVolumeRow": "playback-volume-row",
-    "AnchoredPopover": "anchored-popover",
-    "NumericStepperField": "numeric-stepper-field",
-    "LabsDisclosureChevron": "disclosure-chevron",
-    "LabsSelect": "labs-select",
-    "LabsMoreMenu": "labs-more-menu",
-    "MusicValueStrip": "music-value-strip",
+    "SharedExportPopover": "shared-export-popover",
     "LabsStagedUploadPanel": "staged-upload-panel"
-  },
-  "stabilityOverrides": {
-    "src/shared/music/ARCHITECTURE.md": "stable"
-  },
-  "kindOverrides": {
-    "src/shared/music/ARCHITECTURE.md": "doc"
-  },
-  "extraEntries": [
-    {
-      "id": "shared-music-architecture",
-      "name": "Music Architecture",
-      "path": "src/shared/music/ARCHITECTURE.md",
-      "kind": "doc",
-      "stability": "stable",
-      "owner": "music-core",
-      "description": "Shared music ownership and dependency boundary guidance.",
-      "tags": ["docs", "architecture"],
-      "appsUsing": ["beat", "chords", "drums", "piano", "words"],
-      "exportType": "doc",
-      "demoId": null
-    }
-  ]
+  }
 }

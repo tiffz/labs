@@ -12,7 +12,7 @@ When guidance conflicts, resolve in this order:
    - `.husky/*`
    - `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`
    - `eslint.config.js` (includes enforced `jsx-a11y` rules)
-   - Cursor rules — see [`.cursor/rules/README.md`](../.cursor/rules/README.md) (not a partial list here)
+   - Agent rules — see [`.agents/rules/README.md`](../.agents/rules/README.md) (not a partial list here)
    - Test-based guardrails: `src/shared/importBoundaries.test.ts`, `src/shared/spaGuardrails.test.ts`
 2. `DEVELOPMENT.md` (repo-level architectural decisions)
    2a. `docs/adr/*.md` — accepted Architecture Decision Records ([`docs/adr/README.md`](adr/README.md)); durable context and alternatives. If an ADR and `DEVELOPMENT.md` diverge on intent, reconcile in one PR; default to the **newer accepted ADR** for architectural intent until `DEVELOPMENT.md` is updated.
@@ -51,7 +51,7 @@ When **AI agents** receive conflicting instructions, use [`AGENTS.md`](../AGENTS
 - `docs/design-explorations/`
   - Non-binding spikes (see [`design-explorations/README.md`](design-explorations/README.md)). Below ADRs and `DEVELOPMENT.md`. Prefer **superseded stubs** over long obsolete option essays.
 - AI helper docs
-  - Root [`AGENTS.md`](../AGENTS.md), nested `src/<app>/AGENTS.md`, [`.cursor/rules/README.md`](../.cursor/rules/README.md), [`.cursor/skills/README.md`](../.cursor/skills/README.md).
+  - Root [`AGENTS.md`](../AGENTS.md), nested `src/<app>/AGENTS.md`, [`.agents/rules/README.md`](../.agents/rules/README.md), [`.agents/skills/README.md`](../.agents/skills/README.md).
   - Link canonical policy; do not duplicate (see [`DOCUMENTATION_STRATEGY.md`](DOCUMENTATION_STRATEGY.md) § Agent context map).
   - App `GEMINI.md` files are **redirects only**.
 
@@ -77,8 +77,8 @@ Short form: `AGENTS.md` routes → skill/rule → one canonical doc. Add what th
 
 During code review and **quarterly maintenance** (or after major agent-workflow changes), verify:
 
-- [`AGENTS.md`](../AGENTS.md), [`.cursor/rules/README.md`](../.cursor/rules/README.md), [`.cursor/skills/README.md`](../.cursor/skills/README.md), and commands in `package.json` stay aligned.
-- Each repo skill under [`.cursor/skills/`](../.cursor/skills/README.md): `name` matches directory; `description` includes trigger keywords for its workflow; task routing table in `AGENTS.md` still points at the skill. Run `npm run check:agent-docs` (and optional `npx skills-ref validate .cursor/skills/<name>` per [Agent Skills spec](https://agentskills.io/specification)).
+- [`AGENTS.md`](../AGENTS.md), [`.agents/rules/README.md`](../.agents/rules/README.md), [`.agents/skills/README.md`](../.agents/skills/README.md), and commands in `package.json` stay aligned.
+- Each repo skill under [`.agents/skills/`](../.agents/skills/README.md): `name` matches directory; `description` includes trigger keywords for its workflow; task routing table in `AGENTS.md` still points at the skill. Run `npm run check:agent-docs` (and optional `npx skills-ref validate .agents/skills/<name>` per [Agent Skills spec](https://agentskills.io/specification)).
 - CI behavior described in docs matches `.github/workflows/*`.
 - Hook behavior described in docs matches `.husky/*`.
 - Shared boundary documentation matches `src/shared/importBoundaries.test.ts`.
@@ -87,6 +87,6 @@ During code review and **quarterly maintenance** (or after major agent-workflow 
 - SPA shell policy in `DEVELOPMENT.md` ("SPA Shell Hardening", "Accessibility Baseline", "Cross-Platform Viewport", "Bundle Splitting") matches:
   - `src/shared/spaGuardrails.test.ts` (asserts every `src/*/index.html` and `App.tsx` follows the policy)
   - `src/shared/templates/app-index.starter.html` (canonical HTML starter)
-  - `.cursor/rules/app-entry-html.mdc`, `.cursor/rules/spa-css-conventions.mdc`, `.cursor/rules/react-a11y.mdc`
+  - `.agents/rules/app-entry-html.md`, `.agents/rules/spa-css-conventions.md`, `.agents/rules/react-a11y.md`
   - `eslint.config.js` enforced `jsx-a11y` rule set
   - `vite.config.ts` `manualChunks` map and `transformIndexHtml` install-block script

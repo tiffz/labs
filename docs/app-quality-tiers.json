@@ -1,5 +1,5 @@
 {
-  "_note": "Quality tier = regression-criticality, INDEPENDENT of public listing (stage in labsCatalog.manifest.json). tier = f(usage, owner criticality, lifecycle) — see docs/APP_QUALITY_TIERS.md. Seed values below come from the owner's stated usage; refresh `usage` via scripts/fetch-app-usage.mjs (GA4) and adjust `criticality`/`tier` by hand. A human confirms tier changes; a quiet week does not auto-demote a critical app.",
+  "_note": "Quality tier = regression-criticality, INDEPENDENT of public listing (stage in labsCatalog.manifest.json). tier = f(usage, owner criticality, lifecycle) — see docs/APP_QUALITY_TIERS.md. Seed values below come from the owner's stated usage; adjust `criticality`/`tier` by hand. A human confirms tier changes; a quiet week does not auto-demote a critical app.",
   "usageWindowDays": 90,
   "usageUpdated": null,
   "tiers": {

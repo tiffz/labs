@@ -7,7 +7,7 @@ Nested **`AGENTS.md`** for Project Encore. Root policy: [`../../AGENTS.md`](../.
 1. [`README.md`](README.md) — entry, env/ops, product constraints (link out for depth).
 2. [`ARCHITECTURE.md`](ARCHITECTURE.md) — Dexie/Drive/sync contracts only (read when changing sync/data).
 3. [`CUJs.md`](CUJs.md) — journeys + budgets only (no architecture walkthroughs).
-4. **Originals chord paint:** [`originals/DEVELOPMENT.md`](originals/DEVELOPMENT.md) + `.cursor/rules/encore-originals-chord-paint.mdc`.
+4. **Originals chord paint:** [`originals/DEVELOPMENT.md`](originals/DEVELOPMENT.md) + `.agents/rules/encore-originals-chord-paint.md`.
 5. **Performance UX:** [`PERFORMANCE_UX.md`](PERFORMANCE_UX.md).
 6. **Copy / UI primitives:** [`COPY_STYLE.md`](COPY_STYLE.md), [`UI_PRIMITIVES.md`](UI_PRIMITIVES.md).
 7. **Undo:** [`../shared/undo/README.md`](../shared/undo/README.md).

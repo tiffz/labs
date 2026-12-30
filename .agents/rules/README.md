@@ -2,7 +2,7 @@
 
 Scoped rules load when matching files are open or edited. **Always-apply** rules inject every session. Full agent workflow: [`AGENTS.md`](../../AGENTS.md). Repo skills: [`.agents/skills/README.md`](../skills/README.md).
 
-This is the source of truth (tool-agnostic). `.cursor/rules/*.mdc` and `.claude/rules/*.md` are both generated from these files — see the note at the bottom.
+This is the source of truth (tool-agnostic). `.claude/rules/*.md` is generated from these files — see the note at the bottom.
 
 | Rule                                                                       | Scope                                        | Canonical doc                                      | Skill                                                                               |
 | -------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -61,4 +61,4 @@ This is the source of truth (tool-agnostic). `.cursor/rules/*.mdc` and `.claude/
 
 **Maintenance:** When adding a rule or skill, update this table and [`.agents/skills/README.md`](../skills/README.md) in the same PR. Keep each rule **~50 lines**; link to canonical docs for prose. Prefer **enforcement** (tests, ESLint) over duplicated policy.
 
-**Generated copies — do not hand-edit:** `.cursor/rules/*.mdc` and `.claude/rules/*.md` are both generated from these files by `npm run generate:agent-guidance` (frontmatter translated per tool: these files use Antigravity's own `trigger:`, Cursor gets `globs:`/`alwaysApply:`, Claude Code gets `paths:` or no frontmatter). Edit here, then regenerate. Pre-commit and CI keep all three in sync automatically.
+**Generated copies — do not hand-edit:** `.claude/rules/*.md` is generated from these files by `npm run generate:agent-guidance` (frontmatter translated per tool: these files use Antigravity's own `trigger:`, Claude Code gets `paths:` or no frontmatter). Edit here, then regenerate. Pre-commit and CI keep both in sync automatically.

@@ -1,7 +1,7 @@
 # Critical user journeys — Stanza
 
 Durable workflows for manual checks, agent verification, and performance benchmarks.  
-UX sketch skill: [`labs-ux-journey`](../../.cursor/skills/labs-ux-journey/SKILL.md). Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
+UX sketch skill: [`labs-ux-journey`](../../.agents/skills/labs-ux-journey/SKILL.md). Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
 ---
 
@@ -181,8 +181,8 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
   short of the loop end (`resolveStanzaAccompanimentLoopEnd`), and `MediaClockTiming` holds
   beat 1 until the clock has crept, waited and moved again, then plays it late rather than early or
   not at all. See `docs/STANZA_PLAYBACK.md`.
-- Play re-renders the whole workspace before either layer ticks, so beat 1 at the start position
-  can still be lost on a slow page. See `docs/PROCESS_BACKLOG.md`.
+- Play re-renders the whole workspace, which used to lose beat 1 at the start position. The media
+  `play` event now cues both layers first. See `docs/STANZA_PLAYBACK.md`.
 
 ---
 

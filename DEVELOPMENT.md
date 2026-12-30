@@ -148,7 +148,7 @@ All music apps must ship mobile-first layouts and shared controls that remain us
 
 ### Pre-commit Checks
 
-Canonical agent/human gate: [`.cursor/rules/pre-commit-checks.mdc`](.cursor/rules/pre-commit-checks.mdc) (`npm run presubmit`). Husky runs the same steps on commit.
+Canonical agent/human gate: [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) (`npm run presubmit`). Husky runs the same steps on commit.
 
 Import boundaries are always validated via `npm run check:import-boundaries` so presubmit and CI enforce the same boundary guard.
 
@@ -221,7 +221,7 @@ npm run test:story:audit     # story generation + placeholder leak audits
 
 ### Pre-commit Hook Behavior
 
-See [`.cursor/rules/pre-commit-checks.mdc`](.cursor/rules/pre-commit-checks.mdc) for the full presubmit sequence. Husky may select fast vs full Vitest based on staged paths (beat benchmarks, cat regression).
+See [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) for the full presubmit sequence. Husky may select fast vs full Vitest based on staged paths (beat benchmarks, cat regression).
 
 For canonical docs precedence when guidance conflicts, see `docs/SOURCE_OF_TRUTH.md`.
 For rollback procedures, see `docs/ROLLBACK.md`.
@@ -435,11 +435,11 @@ Cross-app playback hooks, notation render order, portaled picker skins, and load
 - [`src/shared/hooks/PLAYBACK_HOOK_PATTERN.md`](src/shared/hooks/PLAYBACK_HOOK_PATTERN.md) — generation token, synchronous derived display state, real `stopAll`, required tests.
 - [`src/shared/music/PLAYBACK_RENDERING_AUDIT.md`](src/shared/music/PLAYBACK_RENDERING_AUDIT.md) — VexFlow step order, highlight persistence, shared boundaries.
 - [`src/shared/SHARED_UI_CONVENTIONS.md`](src/shared/SHARED_UI_CONVENTIONS.md) § Playback field selects — portaled appearance checklist.
-- [`.cursor/rules/playback-ui-regressions.mdc`](.cursor/rules/playback-ui-regressions.mdc) — agent rule for hot-path files.
+- [`.agents/rules/playback-ui-regressions.md`](.agents/rules/playback-ui-regressions.md) — agent rule for hot-path files.
 - Playwright smokes: [`e2e/playback-ui-regressions.spec.ts`](e2e/playback-ui-regressions.spec.ts) (see [`docs/REGRESSION_WORKFLOW.md`](docs/REGRESSION_WORKFLOW.md)).
 
 ## Continuous process improvement
 
-After meaningful work, review the session for durable process fixes—not only product fixes. Agents must **deliver** the retrospective block for substantial sessions (rule `session-retrospective-mandatory.mdc`); humans should do the same when closing a branch or PR.
+After meaningful work, review the session for durable process fixes—not only product fixes. Agents must **deliver** the retrospective block for substantial sessions (rule `session-retrospective-mandatory.md`); humans should do the same when closing a branch or PR.
 
 Full workflow: [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md). Agent skill: **`labs-session-retrospective`**. Index: [`docs/DEVELOPMENT_AGENT_INDEX.md`](docs/DEVELOPMENT_AGENT_INDEX.md).

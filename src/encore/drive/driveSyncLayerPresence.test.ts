@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Layer-presence fitness test (Encore) — arch-10 from `docs/ENCORE_LAUNCH_REVIEW_2026-07.md`.
+ * Layer-presence fitness test (Encore).
  *
  * `docs/DRIVE_SYNC_DATA_LOSS_PREVENTION.md` asserts a set of data-loss defense layers for Encore
  * (auto-push gate, delete tombstones + merge filter, content-aware merge, undo snapshot, …). The

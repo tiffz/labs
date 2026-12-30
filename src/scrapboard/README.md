@@ -12,7 +12,7 @@ Rough comic page mockups: generated panel layouts, page cast + arrangements, and
 - **Page finish bar** — Cast · Palette · Page photo · print settings as chips (not mixed into the inspector)
 - **Character arrangements** — count-filtered layouts (close-up, facing, trio-row, …); Scrapboard skips procedural blob scenery
 - **Text overlays** — caption, dialogue balloon, and SFX; dialogue chips use cast emojis
-- **Force bubble placement** — dialogue balloons placed with a headless fixed-tick `d3-force` collide solver (see [`SPEECH_BUBBLE_VALIDATION.md`](../shared/comic/SPEECH_BUBBLE_VALIDATION.md))
+- **Force bubble placement** — dialogue balloons placed by the discrete `slots` placer; other callers get the `d3-force` one (rules: [`AGENTS.md`](AGENTS.md) § Speech bubbles)
 - **Print / export** — Export PNG opens a confirm sheet with trim/bleed/DPI summary
 - **Randomize** — dice + lock per section (cast, palette, panel copy, staging, layout, trim, photos); header **Randomize all** skips locked scopes. Generation uses weighted panel counts, story-shaped mad-libs (cast names + scene beats sized to each panel), scene-continuous Wikimedia keywords, and uncommon page/full-bleed backgrounds
 - **Palette** — Page chip → mood presets, surprise, seed, image, paste; palette dice applies a random set with luminosity tweaks for WCAG AA ink-on-balloon contrast

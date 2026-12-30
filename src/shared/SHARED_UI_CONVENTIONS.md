@@ -269,7 +269,7 @@ When `DrumAccompaniment` Edit opens from inside a host floating panel (Words sec
 | Words section / sound settings | `settings-panel` + `{ hidePatternInput: true, hideDarbukaLink: true }` | **host `<input>`**; presets in menu | on host field (`DarbukaTrainerIconLink`) | no            |
 
 - **Contract tests:** `inlineDrumUxContract.test.tsx`, `inlineDrumUxDefaults.test.ts`
-- **Cursor rule:** `.cursor/rules/inline-drum-ux.mdc`
+- **Agent rule:** `.agents/rules/inline-drum-ux.md`
 - **Deprecated:** `below-notation` Darbuka placement; `patternEditing: 'inline'` / `'popover'` (alias of `menu`)
 
 ### AppSlider value labels (thumb tooltips)

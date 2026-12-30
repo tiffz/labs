@@ -69,11 +69,8 @@ jobs:
       - name: Check labs homepage catalog
         run: npm run check:labs-catalog
 
-      - name: Run fast test suite (no retries)
-        run: npm run test:fast -- --retry=0
-
-      - name: Collect test coverage
-        run: npm run test:coverage
+      - name: Run the tests with coverage (no retries)
+        run: npm run test:coverage -- --retry=0
 
       - name: Upload coverage report
         if: always()
@@ -223,58 +220,6 @@ jobs:
           path: |
             .cache/lighthouse-*.json
 
-  duplication-ratchet:
-    name: jscpd clone-count ratchet (advisory)
-    needs: needed
-    if: needs.needed.outputs.run != 'false'
-    timeout-minutes: 10
-    runs-on: ubuntu-latest
-    env:
-      CI: true
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-
-      - name: Setup Node.js (no npm cache)
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Compare jscpd clone count against baseline (never fails)
-        run: npm run check:jscpd-ratchet
-
-  complexity-ratchet:
-    name: complexity / function-length ratchet (advisory)
-    needs: needed
-    if: needs.needed.outputs.run != 'false'
-    timeout-minutes: 10
-    runs-on: ubuntu-latest
-    env:
-      CI: true
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-
-      - name: Setup Node.js (no npm cache)
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Compare complexity / long-function count against baseline (never fails)
-        run: npm run check:complexity-ratchet
-
   # ---------------------------------------------------------------------------
   # Notification path. Without this, a scheduled workflow's only output is a log
   # nobody opens: this audit ran red for ten consecutive nights across three
@@ -289,7 +234,7 @@ jobs:
     name: Report nightly result
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [needed, vitest-cold, playwright-cold, lighthouse-portfolio, duplication-ratchet, complexity-ratchet]
+    needs: [needed, vitest-cold, playwright-cold, lighthouse-portfolio]
     # A skipped night has no result, so it must not report one ("green again").
     if: always() && github.event_name == 'schedule' && needs.needed.outputs.run != 'false'
     permissions:
@@ -303,8 +248,6 @@ jobs:
             Vitest (cold cache + coverage): ${{ needs.vitest-cold.result }}
             Playwright (smoke + soak + visual): ${{ needs.playwright-cold.result }}
             Lighthouse (production floors): ${{ needs.lighthouse-portfolio.result }}
-            jscpd duplication ratchet: ${{ needs.duplication-ratchet.result }}
-            Complexity ratchet: ${{ needs.complexity-ratchet.result }}
         with:
           script: |
             const TITLE = 'Nightly Portfolio Audit is failing';

@@ -8,7 +8,7 @@ Nested **`AGENTS.md`** for Gesture. Root policy: [`../../AGENTS.md`](../../AGENT
 2. [`COPY_STYLE.md`](COPY_STYLE.md) — user-facing copy.
 3. **Drive sync:** [`docs/LOCAL_FIRST_SYNC.md`](../../docs/LOCAL_FIRST_SYNC.md) — portfolio `progress.json` pattern via `useGestureDriveBackup`.
 4. **Upload UX:** [`UPLOAD_UX.md`](UPLOAD_UX.md) — phased feedback, manifest resume, duplicate skip.
-5. **Design:** [`DESIGN.md`](DESIGN.md) — Linen tokens; rule `.cursor/rules/gesture-linen-design.mdc`.
+5. **Design:** [`DESIGN.md`](DESIGN.md) — Linen tokens; rule `.agents/rules/gesture-linen-design.md`.
 6. **CUJs:** [`CUJs.md`](CUJs.md) — critical journeys, perf budgets, verification map.
 
 ## Architecture
@@ -18,13 +18,13 @@ Nested **`AGENTS.md`** for Gesture. Root policy: [`../../AGENTS.md`](../../AGENT
 - **Upload layout:** `Tiff Zhang Labs/Gesture/Reference Packs/{collection name}/` — app-created folders via `drive.file`.
 - **Phases:** home (Practice / Collections tabs) → zen session → debrief (`App.tsx`). Tab deep links: `#/practice`, `#/collections` via [`routes/gestureAppHash.ts`](routes/gestureAppHash.ts).
 - **Pack stats:** `GesturePackStatsProvider` / `useGesturePackStats` — counts, cover ids (max 4), drawn sets; cursor aggregate + debounce; cards prefer synced `pack.coverFileIds`.
-- **Live queries:** `useGesturePacks()` exposes `packsHydrated`; never show empty collections while Dexie is still loading (`resolveDexieLiveQuery`, rule `dexie-live-query-empty-states.mdc`).
+- **Live queries:** `useGesturePacks()` exposes `packsHydrated`; never show empty collections while Dexie is still loading (`resolveDexieLiveQuery`, rule `dexie-live-query-empty-states.md`).
 - **Folder drop:** entire Collections tab accepts drops (`useGestureCollectionDrop`); traverse folders via `readDataTransferEntryFiles` (not `dataTransfer.files` alone).
 - **Undo:** `LabsUndoProvider` in `App.tsx` (Tier A). App-only delete and local metadata edits go through `undo/gestureUndoableMutations.ts`; Drive side-effects (photo trash, folder rename) are never undoable.
 
 ## Media tiers
 
-Canonical module: [`media/gestureMediaPolicy.ts`](media/gestureMediaPolicy.ts). Rule: `.cursor/rules/gesture-media-tiers.mdc`.
+Canonical module: [`media/gestureMediaPolicy.ts`](media/gestureMediaPolicy.ts). Rule: `.agents/rules/gesture-media-tiers.md`.
 
 | Tier        | Use                                                               | Resolution order                                                                              | Never                                                              |
 | ----------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |

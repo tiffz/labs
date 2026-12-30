@@ -20,14 +20,14 @@ sync.
 4. Regenerate and verify:
 
 ```bash
-npm run generate:agent-guidance   # .agents/ -> .cursor/ and .claude/rules|skills
+npm run generate:agent-guidance   # .agents/ -> .claude/rules|skills
 npm run check:agent-docs
 npm run check:agent-guidance
 ```
 
 ## Don't
 
-- Hand-edit `.cursor/rules`, `.cursor/skills`, `.claude/rules`, or `.claude/skills` — they are generated from `.agents/`. (`.claude/agents/` is the exception: hand-authored, not generated.)
+- Hand-edit `.claude/rules` or `.claude/skills` — they are generated from `.agents/`. (`.claude/agents/` is the exception: hand-authored, not generated.)
 - Add a new subagent when a test, ratchet, or rule would enforce the same thing — a machine check beats a paragraph an agent must remember (`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md` ladder).
 
 Root cause class: `guidance-bloat` — agent guidance that overlaps, drifts, or crowds context instead of staying small and sourced.

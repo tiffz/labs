@@ -17,14 +17,13 @@ Full merge bar unchanged for cross-cutting changes: presubmit + full CI on `src/
 | `node scripts/run-scoped-e2e.mjs`           | Faster e2e when only one app changed                                            |
 | `npm run report:ci-health`                  | Weekly CI success rate baseline                                                 |
 | `npm run report:ci-minutes`                 | Runner minutes by workflow (last 7 days)                                        |
-| `npm run report:test-duration`              | Quarterly test ROI audit                                                        |
 | `node scripts/diff-change-class.mjs --json` | Inspect presubmit scope (docs-only / e2e-only / default)                        |
 
 ### Presubmit diff classes
 
 | Class       | Paths (only)                            | Skips                        |
 | ----------- | --------------------------------------- | ---------------------------- |
-| `docs-only` | `docs/**`, `*.md`, `.cursor/**`         | build, Vitest, e2e           |
+| `docs-only` | `docs/**`, `*.md`, `.claude/**`         | build, Vitest, e2e           |
 | `e2e-only`  | `e2e/**`, `playwright.config.ts` + docs | Vitest (`test:changed-apps`) |
 | `default`   | everything else                         | —                            |
 

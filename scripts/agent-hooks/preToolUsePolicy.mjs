@@ -15,7 +15,7 @@ import { ASSIGNMENT, SHELLS, simpleCommands } from './shellCommands.mjs';
 
 /** Files a generator overwrites. A hand edit is lost at the next commit. */
 const GENERATED = [
-  { re: /^\.(?:claude|cursor)\/(?:rules|skills)\//, source: '.agents/', command: 'npm run generate:agent-guidance' },
+  { re: /^\.claude\/(?:rules|skills)\//, source: '.agents/', command: 'npm run generate:agent-guidance' },
   { re: /^\.agents\/agents\//, source: '.claude/agents/', command: 'npm run generate:agent-guidance' },
   { re: /^\.agents\/mcp_config\.json$/, source: '.mcp.json', command: 'npm run generate:agent-guidance' },
   {

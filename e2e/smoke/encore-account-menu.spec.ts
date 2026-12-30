@@ -4,7 +4,7 @@ import { enterEncoreApp } from '../helpers/enterEncoreApp';
 /**
  * Guardrail for the account-menu unification (shared LabsAccountMenu slots):
  * Encore's menu must keep its Spotify integration card and display-name editing
- * after being rebuilt on the shared menu. See docs/TECH_DEBT_ROADMAP.md item 9.
+ * after being rebuilt on the shared menu. See SHARED_UI_CONVENTIONS.md.
  */
 test.describe('Encore account menu', () => {
   test.beforeEach(async ({ page }) => {

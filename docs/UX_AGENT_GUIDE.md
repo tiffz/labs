@@ -3,12 +3,12 @@
 How agents should design and implement UI so humans spend less time on gestalt, redundancy, and “obviously bad” fixes.
 
 **Canonical human docs:** [`STYLE_GUIDE.md`](../STYLE_GUIDE.md) (parallel surfaces, density), app `DESIGN.md`, [`docs/USER_COPY_STYLE.md`](USER_COPY_STYLE.md).  
-**Workflow skill:** [`labs-ux-journey`](../.cursor/skills/labs-ux-journey/SKILL.md).  
+**Workflow skill:** [`labs-ux-journey`](../.agents/skills/labs-ux-journey/SKILL.md).  
 **Durable journeys:** [`docs/CRITICAL_USER_JOURNEYS.md`](CRITICAL_USER_JOURNEYS.md) → `src/<app>/CUJs.md` after the flow stabilizes.  
-**Performance:** [`docs/PERFORMANCE.md`](PERFORMANCE.md), skill [`labs-performance`](../.cursor/skills/labs-performance/SKILL.md).  
-**Scoped rule:** [`.cursor/rules/ux-agent-guide.mdc`](../.cursor/rules/ux-agent-guide.mdc).
+**Performance:** [`docs/PERFORMANCE.md`](PERFORMANCE.md), skill [`labs-performance`](../.agents/skills/labs-performance/SKILL.md).  
+**Scoped rule:** [`.agents/rules/ux-agent-guide.md`](../.agents/rules/ux-agent-guide.md).
 
-**Hard gate (always-on):** [`.cursor/rules/ux-journey-mandatory.mdc`](../.cursor/rules/ux-journey-mandatory.mdc) — post journey sketch in chat **before UI code**.
+**Hard gate (always-on):** [`.agents/rules/ux-journey-mandatory.md`](../.agents/rules/ux-journey-mandatory.md) — post journey sketch in chat **before UI code**.
 
 ## The UX restraint rules (subtraction first)
 

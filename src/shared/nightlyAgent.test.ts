@@ -122,7 +122,7 @@ describe('what the nightly agent may change', () => {
     'e2e/visual/visual-regression.spec.ts-snapshots/drums-desktop.png',
     'e2e/helpers/axeAudit.ts',
     'e2e/smoke/responsive-all-apps.spec.ts',
-    'scripts/complexity-baseline.json',
+    'scripts/css-important-baseline.json',
     '.husky/pre-push',
   ])('leaves %s to a person', (path) => {
     expect(limitProblems([edit(path)])).toEqual(contains('outside the app code'));

@@ -29,15 +29,15 @@ if ! git diff --quiet -- src/index.html src/404.html; then
   echo "Staged updated Labs homepage catalog (src/index.html, src/404.html)."
 fi
 
-# .cursor/rules, .cursor/skills, .claude/rules, and .claude/skills are all
+# .claude/rules and .claude/skills are all
 # generated from .agents/rules and .agents/skills (the tool-agnostic source
 # of truth); .agents/agents and .agents/mcp_config.json come from .claude/agents
 # and .mcp.json. Keep them in sync so no tool silently drifts from another.
 npm run generate:agent-guidance
-GENERATED_GUIDANCE=".cursor/rules .cursor/skills .claude/rules .claude/skills .agents/agents .agents/mcp_config.json"
+GENERATED_GUIDANCE=".claude/rules .claude/skills .agents/agents .agents/mcp_config.json"
 if [ -n "$(git status --porcelain -- $GENERATED_GUIDANCE)" ]; then
   git add $GENERATED_GUIDANCE
-  echo "Staged updated agent guidance (generated copies for Claude, Cursor and Antigravity)."
+  echo "Staged updated agent guidance (generated copies for Claude and Antigravity)."
 fi
 
 STAGED_FILES="$(git diff --cached --name-only)"
@@ -62,7 +62,7 @@ if printf '%s\n' "$STAGED_FILES" | grep -Eq '\.tsx$'; then
 fi
 
 # Doc/agent hygiene when guidance files change (matches presubmit subset).
-if printf '%s\n' "$STAGED_FILES" | grep -Eq '(^[^/]+\.md$|^docs/|^\.agents/|^\.claude/|^\.cursor/|/AGENTS\.md$)'; then
+if printf '%s\n' "$STAGED_FILES" | grep -Eq '(^[^/]+\.md$|^docs/|^\.agents/|^\.claude/|/AGENTS\.md$)'; then
   npm run check:doc-links
   npm run check:agent-docs
 fi

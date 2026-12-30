@@ -11,7 +11,7 @@ How we keep test coverage high without runtimes growing exponentially.
 | **Pre-commit** | Husky              | `test:staged` — single staged app              |
 | **Presubmit**  | Before done / push | Build + scoped Vitest + scoped e2e             |
 | **CI**         | Every PR           | Presubmit parity + full smoke on cross-cutting |
-| **Nightly**    | Cold cache         | `test:fast --retry=0`, coverage, full e2e      |
+| **Nightly**    | Cold cache         | unit tests with coverage, no retries; full e2e |
 
 ## ROI rules
 
@@ -55,14 +55,13 @@ the cheaper coverage that replaced them, so the audit intent isn't silently lost
 | CI (cross-cutting)         | ≤ 20 min |
 | Nightly                    | ≤ 45 min |
 
-Measure: `npm run presubmit` logs duration; `npm run report:test-duration`.
+Measure: `npm run presubmit` logs duration.
 
 ## Quarterly audit
 
-1. Run `npm run report:test-duration` — flag apps > 2× median duration.
-2. Run `npm run report:ci-health` — target >90% success (excl. cancelled).
-3. Review [`FLAKY_TEST_REGISTRY.md`](FLAKY_TEST_REGISTRY.md) and the GitHub issue labelled `e2e-quarantine` — zero open quarantines.
-4. Prune or split tests with low bug-catch rate (document in [`ENGINEERING_HEALTH.md`](ENGINEERING_HEALTH.md)).
+1. Run `npm run report:ci-health` — target >90% success (excl. cancelled).
+2. Review [`FLAKY_TEST_REGISTRY.md`](FLAKY_TEST_REGISTRY.md) and the GitHub issue labelled `e2e-quarantine` — zero open quarantines.
+3. Prune or split tests with low bug-catch rate (document in [`ENGINEERING_HEALTH.md`](ENGINEERING_HEALTH.md)).
 
 ## Mandatory feature-test matrix
 

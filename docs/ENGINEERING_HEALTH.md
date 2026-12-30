@@ -2,7 +2,7 @@
 
 Quarterly snapshot of development-system quality. Update after each audit.
 
-**Commands:** `npm run report:ci-health` · `npm run ci:causes` · `npm run report:test-duration` · `npm run report:bundle-size` · `npm run audit:lighthouse -- --smoke-all --production` · **Nightly Portfolio Audit** workflow (Vitest + Playwright + Lighthouse)
+**Commands:** `npm run report:ci-health` · `npm run ci:causes` · `npm run report:bundle-size` · `npm run audit:lighthouse -- --smoke-all --production` · **Nightly Portfolio Audit** workflow (Vitest + Playwright + Lighthouse)
 
 Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml) (Mondays 09:00 UTC). Fails, and files or updates the `ci-health` issue, when `npm run ci:causes` has something to do; closes the issue when it has nothing. The success rate is in the issue, but no longer gates it.
 
@@ -147,8 +147,7 @@ _(Record pruned tests, removed duplicate patterns, retired flaky quarantines eac
 - Encore app-local Snackbar toasts for blocking-adjacent flows → `LabsFeedbackToast`
 - StrictMode opt-out list (all apps migrated)
 - **`check:tsc-ratchet` + `scripts/tsc-error-baseline.json`** (2026-08-21). Burned down from 172
-  full-typecheck errors to 0, which is the endgame [`QUALITY_TOURNAMENT_2026-07.md`](QUALITY_TOURNAMENT_2026-07.md)
-  prescribed for it. **Class now covered by:** `typecheck:full` as a plain gate, in both presubmit
+  full-typecheck errors to 0, the planned end for it. **Class now covered by:** `typecheck:full` as a plain gate, in both presubmit
   and CI. Nothing is uncovered — the ratchet at zero was a gate in costume, and presubmit was
   running `typecheck` (app config) beside it for a second full compile that could not fail
   independently.
@@ -158,7 +157,7 @@ with the defect class it leaves uncovered.
 
 ## Session metrics (agents)
 
-Track in retrospectives ([`labs-session-retrospective`](../.cursor/skills/labs-session-retrospective/SKILL.md)):
+Track in retrospectives ([`labs-session-retrospective`](../.agents/skills/labs-session-retrospective/SKILL.md)):
 
 - Human UX correction rounds (count)
 - Presubmit failures before green (count)

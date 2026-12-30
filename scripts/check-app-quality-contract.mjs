@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Enforces new-app quality checklist: registry ↔ filesystem sync, CUJs, shell hardening.
- * See docs/LIGHTHOUSE_AUDIT.md and .cursor/skills/labs-new-micro-app/SKILL.md
+ * See docs/LIGHTHOUSE_AUDIT.md and .agents/skills/labs-new-micro-app/SKILL.md
  */
 import fs from 'node:fs';
 import path from 'node:path';

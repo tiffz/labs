@@ -3,7 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 // Fans out .agents/rules and .agents/skills (the source of truth, in
-// Antigravity's native format) into .cursor/ and .claude/. Edit .agents/,
+// Antigravity's native format) into .claude/. Edit .agents/,
 // never the generated copies. Two things go the other way, into .agents/:
 // the reviewer subagents (.claude/agents) and the MCP servers (.mcp.json).
 
@@ -13,8 +13,6 @@ const checkMode = process.argv.includes('--check');
 
 const AGENTS_RULES_DIR = path.join(repoRoot, '.agents/rules');
 const AGENTS_SKILLS_DIR = path.join(repoRoot, '.agents/skills');
-const CURSOR_RULES_DIR = path.join(repoRoot, '.cursor/rules');
-const CURSOR_SKILLS_DIR = path.join(repoRoot, '.cursor/skills');
 const CLAUDE_RULES_DIR = path.join(repoRoot, '.claude/rules');
 const CLAUDE_SKILLS_DIR = path.join(repoRoot, '.claude/skills');
 const CLAUDE_AGENTS_DIR = path.join(repoRoot, '.claude/agents');
@@ -80,21 +78,12 @@ function insertNoteAfterFrontmatter(content, sourceRel) {
   return [...before, '', GENERATED_NOTE.replace('{source}', sourceRel), ...after].join('\n');
 }
 
-function ruleNameSet() {
-  return new Set(
-    fs
-      .readdirSync(AGENTS_RULES_DIR)
-      .filter((name) => name.endsWith('.md') && name !== 'README.md')
-      .map((name) => name.replace(/\.md$/, ''))
-  );
-}
-
-/** Rewrites links to known rule files from .md to .mdc, for the Cursor target only. */
-function rewriteRuleLinksForCursor(body, knownRuleNames) {
-  return body.replace(
-    /((?:\.\.\/)*(?:rules\/)?)([A-Za-z0-9_-]+)\.md\b/g,
-    (match, prefix, name) => (knownRuleNames.has(name) ? `${prefix}${name}.mdc` : match)
-  );
+function ruleNames() {
+  return fs
+    .readdirSync(AGENTS_RULES_DIR)
+    .filter((name) => name.endsWith('.md') && name !== 'README.md')
+    .map((name) => name.replace(/\.md$/, ''))
+    .sort();
 }
 
 // ---- Rules ----
@@ -137,23 +126,6 @@ function alwaysOnGuidance(claudeRuleFiles) {
   return parts.sort((a, b) => b[1] - a[1]);
 }
 
-function generateRuleForCursor(baseName, frontmatter, body, knownRuleNames) {
-  const description = frontmatter.get('description');
-  const globs = ruleGlobs(baseName, frontmatter);
-
-  const parts = ['---'];
-  if (description) parts.push(`description: ${description}`);
-  if (!globs) parts.push('alwaysApply: true');
-  if (globs && globs.length > 0) {
-    parts.push('globs:');
-    for (const glob of globs) parts.push(`  - ${glob}`);
-  }
-  parts.push('---', '');
-  parts.push(GENERATED_NOTE.replace('{source}', `rules/${baseName}.md`));
-  parts.push('', rewriteRuleLinksForCursor(body, knownRuleNames).trimEnd(), '');
-  return parts.join('\n');
-}
-
 function generateRuleForClaude(baseName, frontmatter, body) {
   const description = frontmatter.get('description');
   const globs = ruleGlobs(baseName, frontmatter);
@@ -175,22 +147,17 @@ function generateRuleForClaude(baseName, frontmatter, body) {
 }
 
 function generateRules() {
-  const knownRuleNames = ruleNameSet();
-  const baseNames = [...knownRuleNames].sort();
-
-  const cursorFiles = new Map();
   const claudeFiles = new Map();
 
-  for (const baseName of baseNames) {
+  for (const baseName of ruleNames()) {
     const sourceAbs = path.join(AGENTS_RULES_DIR, `${baseName}.md`);
     const content = fs.readFileSync(sourceAbs, 'utf8');
     const { frontmatter, body } = parseFrontmatter(content);
 
-    cursorFiles.set(`${baseName}.mdc`, generateRuleForCursor(baseName, frontmatter, body, knownRuleNames));
     claudeFiles.set(`${baseName}.md`, generateRuleForClaude(baseName, frontmatter, body));
   }
 
-  return { cursorFiles, claudeFiles };
+  return claudeFiles;
 }
 
 // ---- Skills ----
@@ -214,14 +181,12 @@ function walkSkillTree(sourceDir) {
 }
 
 function generateSkills() {
-  const knownRuleNames = ruleNameSet();
   const skillNames = fs
     .readdirSync(AGENTS_SKILLS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
 
-  const cursorFiles = new Map();
   const claudeFiles = new Map();
 
   for (const skillName of skillNames) {
@@ -232,20 +197,16 @@ function generateSkills() {
       const outKey = `${skillName}/${relPath}`;
 
       if (!isMd) {
-        cursorFiles.set(outKey, buf);
         claudeFiles.set(outKey, buf);
         continue;
       }
 
       const raw = buf.toString('utf8');
-      const noted = isSkillMd ? insertNoteAfterFrontmatter(raw, `skills/${skillName}/SKILL.md`) : raw;
-
-      claudeFiles.set(outKey, noted);
-      cursorFiles.set(outKey, rewriteRuleLinksForCursor(noted, knownRuleNames));
+      claudeFiles.set(outKey, isSkillMd ? insertNoteAfterFrontmatter(raw, `skills/${skillName}/SKILL.md`) : raw);
     }
   }
 
-  return { cursorFiles, claudeFiles };
+  return claudeFiles;
 }
 
 // ---- Antigravity: reviewer subagents and MCP servers ----
@@ -305,7 +266,7 @@ function syncFile(absPath, desired, { check }) {
 }
 
 function oversizedRuleFiles() {
-  return ['AGENTS.md', ...[...ruleNameSet()].map((name) => `.agents/rules/${name}.md`)].filter(
+  return ['AGENTS.md', ...ruleNames().map((name) => `.agents/rules/${name}.md`)].filter(
     (file) => fs.statSync(path.join(repoRoot, file)).size > RULE_FILE_LIMIT_BYTES
   );
 }
@@ -372,19 +333,15 @@ function pointerReadme(kind, agentsPath, { claudeRuleScope = false } = {}) {
 const rules = generateRules();
 const skills = generateSkills();
 
-rules.cursorFiles.set('README.md', pointerReadme('Cursor rules', '.agents/rules/README.md'));
-rules.claudeFiles.set(
+rules.set(
   'README.md',
   pointerReadme('Claude Code rules', '.agents/rules/README.md', { claudeRuleScope: true }),
 );
-skills.cursorFiles.set('README.md', pointerReadme('Cursor skills', '.agents/skills/README.md'));
-skills.claudeFiles.set('README.md', pointerReadme('Claude Code skills', '.agents/skills/README.md'));
+skills.set('README.md', pointerReadme('Claude Code skills', '.agents/skills/README.md'));
 
 const mismatches = [
-  ...diffAndWrite(CURSOR_RULES_DIR, rules.cursorFiles, { check: checkMode }),
-  ...diffAndWrite(CLAUDE_RULES_DIR, rules.claudeFiles, { check: checkMode }),
-  ...diffAndWrite(CURSOR_SKILLS_DIR, skills.cursorFiles, { check: checkMode }),
-  ...diffAndWrite(CLAUDE_SKILLS_DIR, skills.claudeFiles, { check: checkMode }),
+  ...diffAndWrite(CLAUDE_RULES_DIR, rules, { check: checkMode }),
+  ...diffAndWrite(CLAUDE_SKILLS_DIR, skills, { check: checkMode }),
   ...diffAndWrite(ANTIGRAVITY_AGENTS_DIR, generateAntigravityAgents(), { check: checkMode }),
   ...syncFile(ANTIGRAVITY_MCP, generateAntigravityMcp(), { check: checkMode }),
 ];
@@ -401,7 +358,7 @@ if (checkMode) {
     console.error(`Antigravity cuts a rule file off at ${RULE_FILE_LIMIT_BYTES} bytes. Too long: ${oversized.join(', ')}`);
     process.exit(1);
   }
-  const alwaysOn = alwaysOnGuidance(rules.claudeFiles);
+  const alwaysOn = alwaysOnGuidance(rules);
   const total = alwaysOn.reduce((sum, [, chars]) => sum + chars, 0);
   if (total > ALWAYS_ON_BUDGET_CHARS) {
     console.error(`Always-on agent guidance is ${total} characters; the budget is ${ALWAYS_ON_BUDGET_CHARS}. Largest first:`);
@@ -409,12 +366,12 @@ if (checkMode) {
     console.error('Scope a rule with `trigger: glob`, or move examples to docs/ and link them.');
     process.exit(1);
   }
-  console.log(`.cursor/ and .claude/ are up to date with .agents/. Always-on guidance: ${total} of ${ALWAYS_ON_BUDGET_CHARS} characters.`);
+  console.log(`.claude/ is up to date with .agents/. Always-on guidance: ${total} of ${ALWAYS_ON_BUDGET_CHARS} characters.`);
   process.exit(0);
 }
 
 if (mismatches.length > 0) {
-  console.log(`Generated .cursor/ and .claude/ from .agents/ (${mismatches.length} file(s) changed).`);
+  console.log(`Generated .claude/ from .agents/ (${mismatches.length} file(s) changed).`);
 } else {
-  console.log('.cursor/ and .claude/ already up to date with .agents/.');
+  console.log('.claude/ already up to date with .agents/.');
 }

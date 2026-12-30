@@ -60,7 +60,7 @@ For each accepted critical finding:
 
 - Write an **ADR** with the incremental fix direction (single owner, one source of truth) — like ADR 0025 (`docs/adr/0025-chart-playback-single-transport.md`) for the playback engine.
 - Add the **invariant guardrail tests** that make the class un-reintroducible (single-context assertion, source-of-truth parity, bounded-resource-over-loop, etc.).
-- File a ranked row in `docs/TECH_DEBT_ROADMAP.md`.
+- File an item in `docs/PROCESS_BACKLOG.md` § Tech debt.
 
 A fragility named and guarded stops breeding bugs; one left unnamed keeps producing
 new faces.
@@ -68,5 +68,5 @@ new faces.
 ## Notes
 
 - Reviewer: [`.claude/agents/labs-review-architecture.md`](../../../.claude/agents/labs-review-architecture.md). Fragility lens: `references/fragility-signals.md`.
-- Case study (why the tournament missed the playback bug): `docs/PLAYBACK_ARCHITECTURE_REVIEW_2026-07.md` (lands with the playback fix).
+- Case study: `docs/adr/0025-chart-playback-single-transport.md`. Four playback bugs were one fault, two audio clocks, which a scan for static patterns had missed.
 - Cadence: run alongside the standing regression-pattern review (`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`); the tournament finds static patterns, this finds structural fragility, `labs-qa-review` finds the runtime bugs.

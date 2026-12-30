@@ -52,7 +52,7 @@ value-to-owner; decision hygiene — plus a portfolio-health note.
 
 - **GO** — carry the recommended scope (primary journey, MVP, explicit non-goals, new-app-or-extend call) into the `labs-ux-journey` sketch and, for a net-new app, `labs-new-micro-app`. The scope statement becomes the shared understanding of what is and is not in this product.
 - **REFINE** — sharpen the audience, scope, or new-app-vs-extend call as directed, then re-run or proceed once resolved. If a call is genuinely the owner's to make, `AskQuestion` — do not guess.
-- **NO-GO (for now)** — record the decision and its **named re-open trigger** in `docs/TECH_DEBT_ROADMAP.md` § "Consciously skipped (decided, not forgotten)", so the deferral is durable.
+- **NO-GO (for now)** — record the decision and its **named re-open trigger** in `docs/PROCESS_BACKLOG.md` § "Decided not to do", so the deferral is durable.
 
 ## 4. Keep the vision current — how PM review compounds
 

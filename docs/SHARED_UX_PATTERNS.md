@@ -36,14 +36,14 @@ Document in app `DESIGN.md` when:
 
 ## Enforcement
 
-- `shared-ui-first.mdc` — search catalog before new controls
+- `shared-ui-first.md` — search catalog before new controls
 - `labsBlockingJobGuardrails.test.ts` — no duplicate progress UI with blocking jobs
 - `sharedUxPatternGuardrails.test.ts` — no app-local MUI `Slider` for volume/gain outside allowlist
 - `spaGuardrails.test.ts` — shell landmarks, error boundary, scroll lock
 
 ## New app checklist
 
-See skill [`labs-new-micro-app`](../.cursor/skills/labs-new-micro-app/SKILL.md):
+See skill [`labs-new-micro-app`](../.agents/skills/labs-new-micro-app/SKILL.md):
 
 1. `AppShellLayout` or documented shell equivalent
 2. `LabsErrorBoundary` + `installLabsCrashHandlers` in `main.tsx`

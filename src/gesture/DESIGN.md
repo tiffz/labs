@@ -120,4 +120,4 @@ Checklist for agents:
 
 ## Exploring alternatives (dev only)
 
-Use skill [`labs-ui-design-variations`](../../.cursor/skills/labs-ui-design-variations/SKILL.md) to prototype themes in-app. **When a direction is chosen**, fold tokens into `linenTheme.ts` + this doc, remove the preview picker, and delete unused theme files.
+Use skill [`labs-ui-design-variations`](../../.agents/skills/labs-ui-design-variations/SKILL.md) to prototype themes in-app. **When a direction is chosen**, fold tokens into `linenTheme.ts` + this doc, remove the preview picker, and delete unused theme files.

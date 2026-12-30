@@ -26,8 +26,8 @@ produces **consistent agent behavior**, not just consistent files. Two halves:
 4. Log in § Run log. Two fails of the same scenario across runs = guidance bug; fix the
    canonical artifact (not by adding a duplicate restatement elsewhere).
 
-Automating this via the Cursor SDK is a recorded roadmap option
-([`TECH_DEBT_ROADMAP.md`](TECH_DEBT_ROADMAP.md)) — not built yet; manual runs are cheap
+Automating this via the Cursor SDK is decided against for now
+([`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) § Decided not to do); manual runs are cheap
 enough at this cadence.
 
 ## Golden scenarios

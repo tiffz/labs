@@ -37,9 +37,9 @@ For each changed path, find the rules that govern it:
 - **Guidance drift** (`guidance-drift`) — docs, rules, or `AGENTS.md` now
   contradicting the code or each other: a renamed file still linked by its old
   path, a dead script name, a checklist that no longer matches reality, a
-  `.agents/` source edited without regenerating `.cursor/` and `.claude/`.
+  `.agents/` source edited without regenerating `.claude/`.
 - **Generated-file sync** — if `.agents/rules` or `.agents/skills` changed, were
-  `.cursor/` and `.claude/` regenerated in the same change
+  `.claude/` regenerated in the same change
   (`npm run generate:agent-guidance`)? If a new skill was added, is it in the
   skills `README.md` table?
 - **Missing codification** — a new shared primitive without a

@@ -37,7 +37,6 @@ describe('edits to generated files', () => {
   it.each([
     '.claude/rules/react-a11y.md',
     '.claude/skills/labs-e2e-smoke/SKILL.md',
-    '.cursor/rules/x.mdc',
     '.agents/agents/labs-review-code.md',
     '.agents/mcp_config.json',
     'src/ui/generatedSharedCatalog.ts',

@@ -28,7 +28,7 @@ Agent UX workflow: [`docs/UX_AGENT_GUIDE.md`](docs/UX_AGENT_GUIDE.md) + skill `l
 - Use MUI primitives for complex interaction surfaces (`Dialog`, `Menu`, `Popover`, `Autocomplete`, `Select`).
 - Preserve app-specific identity through theme tokens, not custom focus/interaction mechanics.
 - Touched UI code must have keyboard access, visible focus states, and semantic labeling.
-- **Contrast guardrails:** token pair tests + optional Playwright DOM audit — see [`docs/A11Y_CONTRAST_GUARD.md`](docs/A11Y_CONTRAST_GUARD.md).
+- **Contrast guardrails:** token pair tests + optional Playwright DOM audit — see [`docs/E2E_SMOKE_CONVENTIONS.md`](docs/E2E_SMOKE_CONVENTIONS.md) § Layout heuristics. Give each theme its own text tokens, and scope dark-on-light overrides under the panel class that needs them.
 
 ### HTML entry points
 

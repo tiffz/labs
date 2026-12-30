@@ -365,8 +365,6 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       'jszip',
-      'midi-json-parser',
-      'webmscore',
       'react',
       'react-dom',
       'react/jsx-runtime',
@@ -1400,7 +1398,6 @@ export default defineConfig({
         '**/*.test.{ts,tsx}',
         '**/*.spec.{ts,tsx}',
         '**/test/**',
-        'ui/generatedSharedCatalog.ts',
       ],
       // Soft floors ~5pts below the measured 2026-07 baseline under Vitest 4's
       // AST-aware v8 remapping (lines 41.3%, stmts 39.9%, functions 35.1%,

@@ -57,9 +57,6 @@ const config: KnipConfig = {
     'src/muscle/curriculum/{muscleLayerClassification,artistStudyManifest}.ts',
   ],
   ignoreDependencies: [
-    // Spawned from scripts/audit-pipeline.js (not part of the import graph)
-    'jscpd',
-    'code-auditor-mcp',
     // Read off disk by e2e/smoke/drums-audio-export.spec.ts, which serves its wasm in place of the
     // unpkg URL audioCodecs.ts loads (no e2e request may leave the machine). Never imported.
     '@ffmpeg/core',

@@ -65,9 +65,8 @@ A team repo can rely on someone noticing a yellow warning. This one cannot. An a
 open or update a GitHub issue on failure and close it on success. **An advisory check whose only
 output is a workflow log is deleted — it just hasn't been removed yet.**
 
-Two live examples of the failure mode: the nightly's `jscpd` and complexity ratchets are both
-labelled "advisory (never fails)" and neither has ever prompted an action; and
-`weekly-engineering-health.yml` ran `--fail-below 90` under `continue-on-error: true`, so the CI
+Two examples of the failure mode: the nightly's `jscpd` and complexity ratchets said "advisory
+(never fails)", never prompted an action, and were deleted on 2026-12-30; and `weekly-engineering-health.yml` ran `--fail-below 90` under `continue-on-error: true`, so the CI
 health monitor was warning into a log during the same ten days the nightly sat red.
 
 ## Four hard cases

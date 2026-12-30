@@ -2,7 +2,7 @@
 
 Portable [Agent Skills](https://agentskills.io/home) for Labs workflows. Discovery: name + description load at startup; full `SKILL.md` loads when a task matches.
 
-This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/skills/*` are both generated verbatim from these files — see the note at the bottom.
+This is the source of truth (tool-agnostic). `.claude/skills/*` is generated verbatim from these files — see the note at the bottom.
 
 **Always-on policy:** root [`AGENTS.md`](../../AGENTS.md) + [`.agents/rules/`](../rules/README.md) (path-scoped).
 
@@ -46,4 +46,4 @@ This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/ski
 
 **Maintenance:** Add a row here when creating a skill. Run `npm run check:agent-docs` in presubmit/CI.
 
-**Generated copies — do not hand-edit:** `.cursor/skills/*` and `.claude/skills/*` are both generated verbatim from these files by `npm run generate:agent-guidance`. Edit here, then regenerate. Pre-commit and CI keep all three in sync automatically.
+**Generated copies — do not hand-edit:** `.claude/skills/*` is generated verbatim from these files by `npm run generate:agent-guidance`. Edit here, then regenerate. Pre-commit and CI keep both in sync automatically.

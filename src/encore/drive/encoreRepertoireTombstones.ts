@@ -17,7 +17,7 @@ import { defaultRepertoireExtrasRow } from './repertoireWire';
  * wins this comparison (see `EncoreActionsContext`). Union keeps the **latest** `deletedAt` per id.
  *
  * This is not a full CRDT (concurrent delete-vs-edit still resolves by wall clock; the op-log engine
- * remains deferred — TECH_DEBT_ROADMAP item 11), but it closes the delete/undo resurrection class.
+ * is decided against for now — PROCESS_BACKLOG), but it closes the delete/undo resurrection class.
  */
 
 export type RepertoireTombstones = Record<string, string>;

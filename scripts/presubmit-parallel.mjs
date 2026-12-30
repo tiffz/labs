@@ -73,7 +73,7 @@ const staticChecks = [
   npmRun('ui copy', 'check:ui-copy'),
   npmRun('doc links', 'check:doc-links'),
   npmRun('agent docs', 'check:agent-docs'),
-  // Also a required CI job that presubmit was missing: fails when `.cursor/` and `.claude/` drift
+  // Also a required CI job that presubmit was missing: fails when `.claude/` drifts
   // from `.agents/`, which happens any time a rule is edited without regenerating.
   npmRun('agent guidance current', 'check:agent-guidance'),
   npmRun('shared theme contract', 'check:shared-theme-contract'),
@@ -97,8 +97,8 @@ const staticChecks = [
   // One compile, not two. `typecheck` (tsconfig.app.json) is a strict subset of `typecheck:full`
   // (tsconfig.json): every override in the app config — noUnusedLocals/Parameters false, wider
   // lib, extra types — relaxes it. Running both cost a second full tsc pass and caught nothing
-  // the first did not. The former `check:tsc-ratchet` wrapper reached its baseline of 0, which is
-  // the endgame docs/QUALITY_TOURNAMENT_2026-07.md prescribed for it; a ratchet at zero is a plain
+  // the first did not. The former `check:tsc-ratchet` wrapper reached its baseline of 0, which was
+  // the plan for it; a ratchet at zero is a plain
   // gate, so it is now one. CI runs this same script.
   npmRun('typecheck (full: src + tests + e2e)', 'typecheck:full'),
   // CI runs this as a required job. It was NOT in presubmit, so a local run could be fully green

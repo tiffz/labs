@@ -81,8 +81,9 @@ by any collection that holds a comic.
 
 ## Pen names, series and accounts
 
-Four kinds of thing, flat and linked rather than nested (rationale:
-[`docs/design-explorations/lyrefly-songs-and-publishing.md`](../../docs/design-explorations/lyrefly-songs-and-publishing.md)):
+Four kinds of thing, flat and linked rather than nested, so moving a series to another pen name
+edits one link instead of a tree (ideas not built yet:
+[`lyrefly-songs-and-publishing.md`](../../docs/design-explorations/lyrefly-songs-and-publishing.md)):
 
 - **Pen name** (`LyreflyPersona`) and **series** (`LyreflySeries`) each own **accounts** (`LyreflyAccount`).
   A series is not an author: _Between Walks_ has its own accounts but is credited to a pen name.

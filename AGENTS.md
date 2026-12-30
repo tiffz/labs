@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding assistants (Cursor, Claude, Codex, Gemini, etc.). [`GEMINI.md`](GEMINI.md) redirects here for backwards compatibility.
+Instructions for AI coding assistants (Claude, Codex, Gemini, Cursor, etc.). [`GEMINI.md`](GEMINI.md) redirects here for backwards compatibility.
 
 ## Start Here
 
@@ -218,5 +218,5 @@ docs/            — policy, ADRs, regression workflow
 e2e/             — cross-app Playwright specs
 .agents/rules/   — scoped agent rules (path-triggered); source of truth
 .agents/skills/  — repo workflow skills (task-triggered); source of truth
-.cursor/, .claude/ — generated per-tool copies (npm run generate:agent-guidance); do not hand-edit
+.claude/        — generated copies for Claude Code (npm run generate:agent-guidance); do not hand-edit
 ```

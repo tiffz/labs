@@ -2,7 +2,7 @@
 
 Canonical responsive practices for Labs micro-apps. Agents and humans use this when adding or changing layout/CSS.
 
-**Enforcement:** the registry-driven floor `e2e/smoke/responsive-all-apps.spec.ts` (every app at 390px, on its first screen and on each sample-data screen in the route registry), layout smokes (`npm run verify:layout`), [`.cursor/rules/layout-no-horizontal-scroll.mdc`](../.cursor/rules/layout-no-horizontal-scroll.mdc), [`.cursor/rules/responsive-design.mdc`](../.cursor/rules/responsive-design.mdc).
+**Enforcement:** the registry-driven floor `e2e/smoke/responsive-all-apps.spec.ts` (every app at 390px, on its first screen and on each sample-data screen in the route registry), layout smokes (`npm run verify:layout`), [`.agents/rules/layout-no-horizontal-scroll.md`](../.agents/rules/layout-no-horizontal-scroll.md), [`.agents/rules/responsive-design.md`](../.agents/rules/responsive-design.md).
 
 ## Breakpoints (shared scale)
 

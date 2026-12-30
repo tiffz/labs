@@ -34,8 +34,8 @@ import { getRhythmTemplatePresets } from '../shared/rhythm/presetDatabase';
 import {
   SHARED_CATALOG,
   type SharedCatalogEntry,
-  type SharedCatalogKind,
 } from './generatedSharedCatalog';
+import { demoBySymbol } from './sharedCatalog.config.json';
 import type { ExportAudioRenderRequest, ExportSourceAdapter } from '../shared/music/exportTypes';
 import { LabsStagedUploadPanel } from '../shared/upload/LabsStagedUploadPanel';
 import type { LabsStagedUploadSource } from '../shared/upload/stagedUploads';
@@ -43,14 +43,9 @@ import { useLabsStagedUploads } from '../shared/upload/useLabsStagedUploads';
 import RegressionPanel from './RegressionPanel';
 import MelodiaCorpusReview from './melodia/MelodiaCorpusReview';
 
-const KIND_ORDER: SharedCatalogKind[] = [
-  'component',
-  'hook',
-  'utility',
-  'model',
-  'service',
-  'doc',
-];
+const DEMOS: Readonly<Record<string, string>> = demoBySymbol;
+const KINDS = ['component', 'hook'] as const;
+type Kind = (typeof KINDS)[number];
 
 const APPEARANCES = ['default', 'piano', 'words', 'chords'] as const;
 type Appearance = (typeof APPEARANCES)[number];
@@ -74,12 +69,6 @@ type FunctionalSection =
   | 'State & Runtime'
   | 'Core Utilities';
 
-const APP_LINKS: Record<string, { label: string; href: string }> = {
-  chords: { label: 'Chords', href: '/chords/' },
-  drums: { label: 'Drums', href: '/drums/' },
-  words: { label: 'Words', href: '/words/' },
-  ui: { label: 'UI Gallery', href: '/ui/' },
-};
 
 const UI_TABS: CatalogTab[] = ['gallery', 'docs', 'theme', 'regression', 'melodia'];
 const REGRESSION_SECTIONS: RegressionRouteSection[] = ['screenshots', 'report'];
@@ -259,16 +248,7 @@ function getStyleTriggerClass(appearance: Appearance): string | undefined {
   return undefined;
 }
 
-function sortCatalog(entries: ReadonlyArray<SharedCatalogEntry>) {
-  const rank = new Map(KIND_ORDER.map((kind, index) => [kind, index]));
-  return [...entries].sort((a, b) => {
-    const kindOrder = (rank.get(a.kind) ?? 999) - (rank.get(b.kind) ?? 999);
-    if (kindOrder !== 0) return kindOrder;
-    const nameOrder = a.name.localeCompare(b.name);
-    if (nameOrder !== 0) return nameOrder;
-    return a.path.localeCompare(b.path);
-  });
-}
+const SORTED_ENTRIES = [...SHARED_CATALOG].sort((a, b) => a.name.localeCompare(b.name));
 
 const FUNCTIONAL_SECTION_ORDER: FunctionalSection[] = [
   'Shared UI Components',
@@ -284,8 +264,6 @@ const FUNCTIONAL_SECTION_ORDER: FunctionalSection[] = [
 function getFunctionalSection(entry: SharedCatalogEntry): FunctionalSection {
   const path = entry.path.toLowerCase();
   const name = entry.name.toLowerCase();
-  const tags = entry.tags.map((tag) => tag.toLowerCase());
-  const hasTag = (value: string) => tags.includes(value);
 
   if (path.includes('/shared/components/') || entry.kind === 'component') {
     return 'Shared UI Components';
@@ -294,16 +272,14 @@ function getFunctionalSection(entry: SharedCatalogEntry): FunctionalSection {
     path.includes('/shared/music/') ||
     name.includes('chord') ||
     name.includes('key') ||
-    name.includes('bpm') ||
-    hasTag('music')
+    name.includes('bpm')
   ) {
     return 'Music Input & Theory';
   }
   if (
     path.includes('/shared/rhythm/') ||
     name.includes('tempo') ||
-    name.includes('timing') ||
-    hasTag('rhythm')
+    name.includes('timing')
   ) {
     return 'Rhythm & Timing';
   }
@@ -317,50 +293,21 @@ function getFunctionalSection(entry: SharedCatalogEntry): FunctionalSection {
   if (
     path.includes('/shared/audio/') ||
     path.includes('/shared/playback/') ||
-    name.includes('metronome') ||
-    hasTag('audio') ||
-    hasTag('playback')
+    name.includes('metronome')
   ) {
     return 'Audio & Playback';
   }
   if (
     path.includes('/theme/') ||
     name.includes('theme') ||
-    name.includes('token') ||
-    hasTag('theme') ||
-    hasTag('css')
+    name.includes('token')
   ) {
     return 'Theme & Styling';
   }
-  if (entry.kind === 'hook' || entry.kind === 'service') {
+  if (entry.kind === 'hook') {
     return 'State & Runtime';
   }
   return 'Core Utilities';
-}
-
-function renderAppsUsingLinks(appsUsing: ReadonlyArray<string>) {
-  if (appsUsing.length === 0) return <span>Unused</span>;
-  return (
-    <span className="ui-app-links">
-      {appsUsing.map((app, index) => {
-        const meta = APP_LINKS[app];
-        const label = meta?.label ?? app.toUpperCase();
-        const href = meta?.href;
-        return (
-          <span key={`app-${app}`}>
-            {index > 0 ? ', ' : null}
-            {href ? (
-              <a href={href} target="_blank" rel="noreferrer">
-                {label}
-              </a>
-            ) : (
-              label
-            )}
-          </span>
-        );
-      })}
-    </span>
-  );
 }
 
 function StanzaRailDemoShell({ children }: { children: React.ReactNode }) {
@@ -1277,7 +1224,7 @@ function DemoPanel({
   metronomeEnabled: boolean;
   setMetronomeEnabled: (next: boolean) => void;
 }) {
-  switch (entry.demoId) {
+  switch (DEMOS[entry.name]) {
     case 'bpm-input':
       return (
         <BpmMultiDemo
@@ -1414,7 +1361,7 @@ function App() {
     parseHashState(window.location.hash).expandRunnerLog ? 1 : 0
   );
   const [regressionAttentionCount, setRegressionAttentionCount] = useState<number | null>(null);
-  const [kindFilter, setKindFilter] = useState<'all' | SharedCatalogKind>('all');
+  const [kindFilter, setKindFilter] = useState<'all' | Kind>('all');
   const [query, setQuery] = useState('');
   const [bpmBySurface, setBpmBySurface] = useState<Record<BpmSurface, number>>({
     default: 96,
@@ -1453,21 +1400,18 @@ function App() {
     () => new Set()
   );
 
-  const sortedEntries = useMemo(() => sortCatalog(SHARED_CATALOG), []);
   const filteredEntries = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return sortedEntries.filter((entry) => {
+    return SORTED_ENTRIES.filter((entry) => {
       if (kindFilter !== 'all' && entry.kind !== kindFilter) return false;
       if (!normalizedQuery) return true;
       return (
         entry.name.toLowerCase().includes(normalizedQuery) ||
         entry.path.toLowerCase().includes(normalizedQuery) ||
-        entry.description.toLowerCase().includes(normalizedQuery) ||
-        entry.tags.some((tag) => tag.toLowerCase().includes(normalizedQuery)) ||
-        entry.appsUsing.some((app) => app.toLowerCase().includes(normalizedQuery))
+        entry.summary.toLowerCase().includes(normalizedQuery)
       );
     });
-  }, [kindFilter, query, sortedEntries]);
+  }, [kindFilter, query]);
   const groupedFilteredEntries = useMemo(() => {
     const groups = new Map<FunctionalSection, SharedCatalogEntry[]>();
     for (const entry of filteredEntries) {
@@ -1490,7 +1434,9 @@ function App() {
     });
   };
 
-  const demoEntries = filteredEntries.filter((entry) => Boolean(entry.demoId));
+  const demoEntries = Object.keys(DEMOS).flatMap((name) =>
+    filteredEntries.filter((entry) => entry.name === name)
+  );
 
   const setTab = useCallback((tab: CatalogTab, sectionOverride?: RegressionRouteSection) => {
     setActiveTab(tab);
@@ -1653,11 +1599,11 @@ function App() {
               <LabsSelect
                 value={kindFilter}
                 onChange={(event) =>
-                  setKindFilter(event.target.value as 'all' | SharedCatalogKind)
+                  setKindFilter(event.target.value as 'all' | Kind)
                 }
               >
                 <option value="all">All</option>
-                {KIND_ORDER.map((kind) => (
+                {KINDS.map((kind) => (
                   <option key={kind} value={kind}>
                     {kind}
                   </option>
@@ -1669,7 +1615,7 @@ function App() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="name, path, description, app, tag"
+                placeholder="name, path, description"
               />
             </label>
           </div>
@@ -1696,9 +1642,9 @@ function App() {
                         {group.entries.map((entry) => (
                           <button
                             type="button"
-                            key={`toc-${entry.id}`}
+                            key={`toc-${entry.name}`}
                             className="ui-toc-link"
-                            onClick={() => jumpToDocsEntry(entry.id)}
+                            onClick={() => jumpToDocsEntry(entry.name)}
                           >
                             {entry.name}
                           </button>
@@ -1723,21 +1669,17 @@ function App() {
                   {!isSectionCollapsed(group.section) ? (
                     <div className="ui-catalog-section-grid">
                       {group.entries.map((entry) => (
-                        <article id={`doc-${entry.id}`} key={entry.id} className="ui-catalog-card">
+                        <article id={`doc-${entry.name}`} key={entry.name} className="ui-catalog-card">
                           <header className="ui-catalog-card-header">
                             <h2>{entry.name}</h2>
                             <div className="ui-chip-row">
                               <span className={`ui-chip ui-chip-kind ui-kind-${entry.kind}`}>
                                 {entry.kind}
                               </span>
-                              <span className={`ui-chip ui-chip-stability ui-stability-${entry.stability}`}>
-                                {entry.stability}
-                              </span>
-                              <span className="ui-chip ui-chip-owner">{entry.owner}</span>
                             </div>
                           </header>
 
-                          {entry.demoId ? (
+                          {DEMOS[entry.name] ? (
                             <div className="ui-live-preview">
                               <DemoPanel
                                 entry={entry}
@@ -1755,27 +1697,12 @@ function App() {
                             </div>
                           ) : null}
 
-                          <p className="ui-card-description">{entry.description}</p>
+                          {entry.summary ? <p className="ui-card-description">{entry.summary}</p> : null}
                           <div className="ui-meta-grid">
                             <p>
                               <strong>Path:</strong> <code>{entry.path}</code>
                             </p>
-                            <p>
-                              <strong>Export:</strong> <code>{entry.exportType}</code>
-                            </p>
-                            <p>
-                              <strong>Used by:</strong> {renderAppsUsingLinks(entry.appsUsing)}
-                            </p>
                           </div>
-                          {entry.tags.length > 0 ? (
-                            <div className="ui-tag-row">
-                              {entry.tags.map((tag) => (
-                                <span key={`${entry.id}-${tag}`} className="ui-chip ui-chip-tag">
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
-                          ) : null}
                         </article>
                       ))}
                     </div>
@@ -1787,13 +1714,13 @@ function App() {
         ) : activeTab === 'gallery' ? (
           <div className="ui-gallery-grid">
             {demoEntries.map((entry) => (
-              <article key={`gallery-${entry.id}`} className="ui-gallery-item">
+              <article key={`gallery-${entry.name}`} className="ui-gallery-item">
                 <header className="ui-gallery-item-header">
                   <h2>{entry.name}</h2>
                   <button
                     type="button"
                     className="ui-doc-link-btn"
-                    onClick={() => jumpToDocsEntry(entry.id)}
+                    onClick={() => jumpToDocsEntry(entry.name)}
                   >
                     Open docs
                   </button>

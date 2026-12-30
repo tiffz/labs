@@ -36,7 +36,7 @@ as a read-only guest. Use the framework that fits; do not cargo-cult big-company
 
 ## The "decide not to do" pattern
 
-From `docs/TECH_DEBT_ROADMAP.md` § "Consciously skipped (decided, not forgotten)":
+From `docs/PROCESS_BACKLOG.md` § "Decided not to do":
 state the decision **and the named re-open trigger** that would change it ("when the
 friend needs write access," "when a second concurrent editor exists"). A deferral
 with a trigger is durable; a deferral without one is just forgetting.
