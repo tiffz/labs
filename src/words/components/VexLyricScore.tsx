@@ -285,6 +285,8 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
     const svg = containerRef.current.querySelector('svg');
     if (!svg) return;
     svg.style.cssText = `transform-origin: top left; transform: scale(${zoom}); width: ${totalWidth}px; height: ${totalHeight}px;`;
+    // A shrunk drawing still takes up its full width, so the box would scroll into blank space.
+    if (zoom < 1) svg.style.marginRight = `${totalWidth * (zoom - 1)}px`;
     containerRef.current.style.height = `${pixelHeight}px`;
 
     lines.forEach((line, lineIndex) => {

@@ -118,11 +118,7 @@
     "smallText": 35
   },
   "/words/": {
-    "a11y": {
-      "scrollable-region-focusable": 2,
-      "target-size": 4
-    },
-    "smallText": 14
+    "smallText": 2
   },
   "/zines/": {
     "smallText": 1
