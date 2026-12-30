@@ -13,6 +13,7 @@ import { COMMON_CHORD_PROGRESSIONS } from '../data/chordProgressions';
 import { CHORD_STYLING_STRATEGIES } from '../data/chordStylingStrategies';
 import { ALL_KEYS } from '../utils/randomization';
 import {
+  cancelPendingHistoryUpdates,
   flushPendingHistoryUpdates,
   getHistoryUpdateStrategy,
   throttledReplaceState,
@@ -211,7 +212,11 @@ export function useUrlState() {
       replaceDebounceParams: REPLACE_DEBOUNCE_PARAMS,
     });
 
-    if (strategy === 'skip') return;
+    if (strategy === 'skip') {
+      // The address is already right. A write still waiting would make it wrong.
+      cancelPendingHistoryUpdates();
+      return;
+    }
     if (strategy === 'replace') {
       throttledReplaceState(newUrl);
     } else {

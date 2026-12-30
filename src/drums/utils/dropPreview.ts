@@ -55,7 +55,10 @@ export interface DropPreviewResult {
  */
 export const BOUNDARY_ZONE_HALF_WIDTH = 8;
 
-/** Stave layout constants */
+/**
+ * Stave layout constants. The first stave starts anywhere from 0 to 40, so the start only serves to
+ * tell lines apart, and to guess a stave for a note that does not say its own.
+ */
 const STAVE_HEIGHT = 100;
 const LINE_START_Y = 40;
 
@@ -92,7 +95,7 @@ function makeInsertionGap(x: number, notePos: NotePosition, insertionCharPos: nu
     xStart: x - 2,
     xEnd: x + 2,
     y: notePos.y,
-    lineIndex: getLineIndex(notePos),
+    staveY: notePos.staveY ?? LINE_START_Y + getLineIndex(notePos) * STAVE_HEIGHT,
   };
 }
 

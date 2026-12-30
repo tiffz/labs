@@ -260,8 +260,14 @@ test.describe('Chords layout heuristics', () => {
     const colours = await panel
       .locator('input')
       .evaluateAll((inputs) => inputs.map((input) => getComputedStyle(input).accentColor));
-    expect(new Set(colours).size).toBe(1);
-    expect(colours[0]).not.toBe('auto');
+    const appColour = await panel.evaluate((el) => {
+      const probe = el.appendChild(document.createElement('i'));
+      probe.style.color = 'var(--theme-primary)';
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    });
+    expect([...new Set(colours)]).toEqual([appColour]);
     await expect
       .poll(() =>
         panel.evaluate(

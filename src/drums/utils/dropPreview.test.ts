@@ -296,7 +296,7 @@ describe('calculateInsertionLineFromGap', () => {
       xStart: 148,
       xEnd: 152,
       y: 60,
-      lineIndex: 0,
+      staveY: 40,
     };
 
     const result = calculateInsertionLineFromGap(gap);
@@ -304,7 +304,7 @@ describe('calculateInsertionLineFromGap', () => {
     // X should be midpoint of gap
     expect(result.x).toBe(150);
 
-    // staveTop = 40 + 0*100 = 40
+    // staveTop = 40
     // staveMiddleLineY = 40 + (100/5)*2 = 80
     // top = 80 - 25 = 55
     // bottom = 80 + 35 = 115
@@ -319,7 +319,7 @@ describe('calculateInsertionLineFromGap', () => {
       xStart: 98,
       xEnd: 102,
       y: 60,
-      lineIndex: 0,
+      staveY: 40,
     };
 
     const result1 = calculateInsertionLineFromGap(gap);
@@ -337,12 +337,12 @@ describe('calculateInsertionLineFromGap', () => {
       xStart: 98,
       xEnd: 102,
       y: 160,
-      lineIndex: 1,
+      staveY: 140,
     };
 
     const result = calculateInsertionLineFromGap(gap);
 
-    // staveTop = 40 + 1*100 = 140
+    // staveTop = 140
     // staveMiddleLineY = 140 + 40 = 180
     // top = 180 - 25 = 155
     // bottom = 180 + 35 = 215
@@ -350,10 +350,15 @@ describe('calculateInsertionLineFromGap', () => {
     expect(result.bottom).toBe(215);
   });
 
+  it('follows a stave that starts at the very top', () => {
+    const result = calculateInsertionLineFromGap({ charStart: 0, charEnd: 0, xStart: 98, xEnd: 102, y: 20, staveY: 0 });
+    expect([result.top, result.bottom]).toEqual([15, 75]);
+  });
+
   it('produces a line of consistent height regardless of stave line', () => {
-    const gap0: Gap = { charStart: 0, charEnd: 0, xStart: 98, xEnd: 102, y: 60, lineIndex: 0 };
-    const gap1: Gap = { charStart: 0, charEnd: 0, xStart: 98, xEnd: 102, y: 160, lineIndex: 1 };
-    const gap2: Gap = { charStart: 0, charEnd: 0, xStart: 98, xEnd: 102, y: 260, lineIndex: 2 };
+    const gap0: Gap = { charStart: 0, charEnd: 0, xStart: 98, xEnd: 102, y: 60, staveY: 40 };
+    const gap1: Gap = { charStart: 0, charEnd: 0, xStart: 98, xEnd: 102, y: 160, staveY: 140 };
+    const gap2: Gap = { charStart: 0, charEnd: 0, xStart: 98, xEnd: 102, y: 260, staveY: 240 };
 
     const r0 = calculateInsertionLineFromGap(gap0);
     const r1 = calculateInsertionLineFromGap(gap1);

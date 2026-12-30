@@ -1639,8 +1639,9 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
     if (!container || !svg) return;
 
     // Focus the container for keyboard navigation
-    // This ensures keyboard controls work immediately after clicking a note
-    container.focus();
+    // This ensures keyboard controls work immediately after clicking a note.
+    // Without the scroll: a staff taller than the page jumped, and the tap hit another line.
+    container.focus({ preventScroll: true });
 
     e.preventDefault();
 
@@ -1751,7 +1752,7 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
           // Only show preview if target is outside the current selection
           if (exactPos < selection.startCharPosition || exactPos >= selection.endCharPosition) {
             const notePos = dropTarget.notePos;
-            const staveY = notePos.staveY || notePos.y;
+            const staveY = notePos.staveY ?? notePos.y;
 
             // Calculate insertion line X based on exact position within the note
             const offsetWithinNote = exactPos - notePos.charPosition;
@@ -1801,7 +1802,7 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
         notePositionsRef.current.forEach((notePos) => {
           const noteLeft = notePos.x;
           const noteRight = notePos.x + notePos.width;
-          const noteTop = notePos.staveY || notePos.y;
+          const noteTop = notePos.staveY ?? notePos.y;
           const noteBottom = noteTop + 80;
 
           if (noteRight >= minX && noteLeft <= maxX && noteBottom >= minY && noteTop <= maxY) {

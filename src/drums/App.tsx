@@ -220,8 +220,14 @@ const App: React.FC = () => {
             ? noteDisplayRef.current!.querySelector('.selection-highlight')
               ?? [...noteDisplayRef.current!.querySelectorAll('.vf-stave')].at(-1)
             : undefined;
-          const top = edited ? edited.getBoundingClientRect().bottom + 12 - sheet.top : Math.min(overlap, roomAbove);
-          window.scrollBy({ top: Math.max(0, top), behavior: 'smooth' });
+          let top = Math.min(overlap, roomAbove);
+          if (edited) {
+            const line = edited.getBoundingClientRect();
+            const under = line.bottom + 12 - sheet.top;
+            // Negative when it is behind the bar, so the page scrolls back up to it.
+            top = under > 0 ? under : Math.min(0, line.top - barHeight - 8);
+          }
+          window.scrollBy({ top, behavior: 'smooth' });
         });
       }
       return !open;

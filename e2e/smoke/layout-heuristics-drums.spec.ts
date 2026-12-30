@@ -274,6 +274,104 @@ test.describe('Drums layout heuristics', () => {
     });
   }
 
+  test('phone: a tap selects the note under it, and opening the palette brings it back in view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/drums/?rhythm=${encodeURIComponent('D-T-__T-D---T---'.repeat(9))}`);
+    const notes = page.locator('.vexflow-container .vf-stavenote');
+    await expect(notes).toHaveCount(54, { timeout: 30_000 });
+    // A note's box runs well below its head, which sits about 92px down.
+    const first = (await notes.first().boundingBox())!;
+    const before = await page.evaluate(() => window.scrollY);
+    await page.mouse.click(first.x + first.width / 2, first.y + 92);
+    const selected = page.locator('.vexflow-container .selection-highlight');
+    await expect(selected).toHaveCount(1);
+    // The staff is taller than the page. The page used to jump, and a note lines below was selected.
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    const line = (await page.locator('.vexflow-container .vf-stave').first().boundingBox())!;
+    const picked = (await selected.boundingBox())!;
+    expect(Math.abs(picked.y - line.y)).toBeLessThan(line.height);
+
+    const room = () =>
+      selected.evaluate((el) => {
+        const edge = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return {
+          clearOfBar: box.top >= edge('.playback-controls-bar').bottom,
+          clearOfPalette: box.bottom <= edge('.palette-sidebar').top,
+        };
+      });
+    // Hide the note behind the bar, which sticks to the top of the page.
+    await selected.evaluate((el) => {
+      const bar = document.querySelector('.playback-controls-bar')!.getBoundingClientRect();
+      window.scrollBy(0, el.getBoundingClientRect().top - bar.height + 40);
+    });
+    await expect.poll(room).toEqual({ clearOfBar: false, clearOfPalette: true });
+    await page.getByRole('button', { name: 'Note palette' }).click();
+    await expect.poll(room).toEqual({ clearOfBar: true, clearOfPalette: true });
+  });
+
+  // The staff's top moved from 40 to 0, and marks that assumed 40 landed below the line.
+  for (const [name, rhythm] of [
+    ['plain', 'D-T-__T-D---T---'.repeat(9)],
+    ['with section repeats', `|: ${'D-T-__T-D---T---'.repeat(4)} :|x2 |: ${'D-K-__K-D---K---'.repeat(5)} :|x2`],
+  ])
+    test(`marks drawn while dragging sit on the line they point at (${name})`, async ({ page }) => {
+      await page.goto(`/drums/?rhythm=${encodeURIComponent(rhythm)}`);
+      const notes = page.locator('.vexflow-container .vf-stavenote');
+      await expect(notes).toHaveCount(54, { timeout: 30_000 });
+
+      // Synthetic drag events: Playwright's mouse drag carries no DataTransfer.
+      const insertMarks = await page.evaluate(() => {
+        const box = document.querySelector('.vexflow-container')!;
+        const all = (selector: string) => [...box.querySelectorAll(selector)];
+        const source = document.querySelector('[aria-label="Slap sixteenth"]')!;
+        const dataTransfer = new DataTransfer();
+        source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+        const found = [0, -1].map((at) => {
+          const note = all('.vf-stavenote').at(at)!.getBoundingClientRect();
+          const stave = all('.vf-stave').at(at)!.getBoundingClientRect();
+          box.dispatchEvent(
+            new DragEvent('dragover', {
+              bubbles: true,
+              cancelable: true,
+              dataTransfer,
+              clientX: note.left + 2,
+              clientY: stave.top + stave.height / 2,
+            })
+          );
+          const mark = box.querySelector('line.preview-note')?.getBoundingClientRect();
+          return mark ? Math.round(mark.bottom - stave.bottom) : 'no mark';
+        });
+        source.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer }));
+        return found;
+      });
+      // It ends just above the bottom line of the staff.
+      expect(insertMarks).toEqual([-5, -5]);
+
+      // Drag a selected note along its own line: the mark hangs the same way on every line.
+      const staves = page.locator('.vexflow-container .vf-stave');
+      const moveMarks: number[] = [];
+      for (const [from, to, stave] of [
+        [notes.nth(0), notes.nth(3), staves.first()],
+        [notes.nth(-1), notes.nth(-4), staves.last()],
+      ]) {
+        await stave.scrollIntoViewIfNeeded();
+        const [a, b, line] = [(await from.boundingBox())!, (await to.boundingBox())!, (await stave.boundingBox())!];
+        const y = line.y + line.height / 2;
+        await page.mouse.click(a.x + 6, y);
+        await page.mouse.down();
+        await page.mouse.move(b.x + 20, y, { steps: 6 });
+        const mark = (await page.locator('line.drag-preview').boundingBox())!;
+        moveMarks.push(Math.round(mark.y - line.y));
+        await page.mouse.move(a.x + 6, y, { steps: 6 });
+        await page.mouse.up();
+      }
+      expect(moveMarks[0]).toBe(moveMarks[1]);
+    });
+
   test('phone: each line of the staff fills its box, with no gap above the notes', async ({
     page,
   }) => {

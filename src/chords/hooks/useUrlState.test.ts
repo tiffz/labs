@@ -161,6 +161,17 @@ describe('useUrlState (chords)', () => {
       expect(params.get('utm_source')).toBe('mail');
     });
 
+    it('a change taken back at once leaves the address as it was', () => {
+      const { result } = renderHook(() => useUrlState());
+      act(() => {
+        result.current.recordOpenedState(makeState({ key: 'C' }));
+        result.current.syncToUrl(makeState({ key: 'G' }));
+        result.current.syncToUrl(makeState({ key: 'C' }));
+        flushPendingHistoryUpdates();
+      });
+      expect(new URLSearchParams(window.location.search).get('key')).toBe('C');
+    });
+
     it('Back drops a change still waiting to reach the address', () => {
       window.history.replaceState({}, '', '/chords/?key=D');
       const { result } = renderHook(() => useUrlState());
