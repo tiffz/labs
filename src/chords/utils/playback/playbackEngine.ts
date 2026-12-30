@@ -15,7 +15,7 @@ import type { SoundType } from '../../types/soundOptions';
 import type { StyledChordNotes } from '../chordStyling';
 import { durationToBeats } from '../durationValidation';
 import { Transport } from '../../../shared/playback/transport';
-import { Track } from '../../../shared/playback/track';
+import { LATE_NOTE_SEC, Track } from '../../../shared/playback/track';
 import { 
   SampledPiano,
   type Instrument,
@@ -377,14 +377,14 @@ export class PlaybackEngine {
     const currentBeat = beatsElapsed - currentLoop * totalBeats;
     // A hidden tab ticks about once a second, so it queues further ahead.
     const lookaheadSec = document.hidden ? CHART_BACKGROUND_LOOK_AHEAD_SEC : this.LOOKAHEAD_MS / 1000;
-    const lookaheadBeats = lookaheadSec * (this.transport.tempo / 60);
-    
-    const toBeat = currentBeat + lookaheadBeats;
+    const beatsPerSec = this.transport.tempo / 60;
+    const fromBeat = currentBeat - LATE_NOTE_SEC * beatsPerSec;
+    const toBeat = currentBeat + lookaheadSec * beatsPerSec;
     
     // A short progression can come round more than once inside the look-ahead
     for (let pass = 0; pass * totalBeats < toBeat; pass += 1) {
       const passStart = pass * totalBeats;
-      const from = Math.max(0, currentBeat - passStart);
+      const from = Math.max(0, fromBeat - passStart);
       const to = Math.min(toBeat - passStart, totalBeats);
       this.trebleTrack?.scheduleNotesInRange(from, to, this.transport, currentLoop + pass);
       this.bassTrack?.scheduleNotesInRange(from, to, this.transport, currentLoop + pass);
@@ -470,12 +470,9 @@ export class PlaybackEngine {
     if (!this.transport?.isPlaying()) return;
     
     // The notes queued ahead are the old music. Call them off, or both versions sound
-    this.trebleTrack?.cancelPending();
-    this.bassTrack?.cancelPending();
-    
-    // Reset track scheduling state
-    this.trebleTrack?.resetScheduling();
-    this.bassTrack?.resetScheduling();
+    const now = this.getAudioContext().currentTime;
+    this.trebleTrack?.cancelPending(now);
+    this.bassTrack?.cancelPending(now);
     
     // Immediately trigger a scheduler tick to schedule notes
     this.schedulerTick();

@@ -44,10 +44,10 @@ describe('BaseInstrument.cancelPending', () => {
     const output = instrument.getOutput();
     const ringing = vi.fn();
     const queued = vi.fn();
-    instrument.registerVoice(ringing, 0);
-    instrument.registerVoice(queued, 1);
+    instrument.registerVoice(ringing, 1);
+    instrument.registerVoice(queued, 1.001);
 
-    instrument.cancelPending();
+    instrument.cancelPending(1);
 
     expect(queued).toHaveBeenCalledOnce();
     expect(ringing).not.toHaveBeenCalled();

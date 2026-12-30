@@ -51,12 +51,10 @@ function StepperArrow({ label, disabled, hold, onStep, children }: StepperArrowP
       event.preventDefault();
       pressSteppedRef.current = true;
       onStep();
-      start();
+      start({});
     },
     onMouseUp: stop,
     onMouseLeave: stop,
-    // The menu can swallow the release.
-    onContextMenu: stop,
   };
 
   return (

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef } from 'react';
 export function useHoldToRepeat(
   action: () => void,
   { delayMs, intervalMs, disabled = false }: { delayMs: number; intervalMs: number; disabled?: boolean },
-): { start: () => void; stop: () => void } {
+): { start: (press: { pointerType?: string }) => void; stop: () => void } {
   const actionRef = useRef(action);
   useEffect(() => {
     actionRef.current = action;
@@ -25,12 +25,14 @@ export function useHoldToRepeat(
     endRef.current = null;
   }, []);
 
-  const start = useCallback(() => {
+  const start = useCallback((press: { pointerType?: string }) => {
     stop();
     const listeners = new AbortController();
     const until = { signal: listeners.signal };
     for (const type of ['pointerup', 'pointercancel', 'mouseup', 'blur']) window.addEventListener(type, stop, until);
     document.addEventListener('visibilitychange', stop, until);
+    // A menu swallows a mouse's release. A long touch sends the same event while still held.
+    if (press.pointerType !== 'touch') window.addEventListener('contextmenu', stop, until);
     let interval: number | undefined;
     const delay = window.setTimeout(() => {
       interval = window.setInterval(() => actionRef.current(), intervalMs);

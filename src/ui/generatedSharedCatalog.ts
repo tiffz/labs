@@ -32754,6 +32754,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-playback-track-ts-late-note-sec",
+    "name": "LATE_NOTE_SEC",
+    "path": "src/shared/playback/track.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "A note this late still plays; an edit on the beat leaves its note a hair in the past.",
+    "tags": [
+      "playback",
+      "api"
+    ],
+    "appsUsing": [
+      "chords"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
     "id": "src-shared-playback-track-ts-track",
     "name": "Track",
     "path": "src/shared/playback/track.ts",

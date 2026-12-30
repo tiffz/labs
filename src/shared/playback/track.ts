@@ -12,14 +12,19 @@ import type { Instrument } from './instruments';
 import type { NoteEvent } from './types';
 import type { Transport } from './transport';
 
+/** A note this late still plays; an edit on the beat leaves its note a hair in the past. */
+export const LATE_NOTE_SEC = 0.01;
+
 export class Track {
   readonly id: string;
   private instrument: Instrument;
   private gainNode: GainNode;
   private events: NoteEvent[] = [];
-  /** The last note queued: its pass through the loop, and its beat in that pass. */
-  private scheduledLoop: number = -1;
-  private scheduledUpTo: number = -1;
+  /**
+   * Notes queued and still to come, after the last one due. Beats count from the start across every
+   * loop, so they hold through a change of tempo or length.
+   */
+  private queued: { beat: number; at: number }[] = [];
   private muted: boolean = false;
   
   constructor(
@@ -46,7 +51,6 @@ export class Track {
    */
   setEvents(events: NoteEvent[]): void {
     this.events = events.slice().sort((a, b) => a.beatPosition - b.beatPosition);
-    this.resetScheduling();
   }
   
   /**
@@ -73,10 +77,8 @@ export class Track {
     if (this.muted) return;
     
     const tempo = transport.tempo;
-    const currentTransportLoop = transport.getLoopCount();
-    
-    // Calculate loop offset relative to transport's current loop
-    const loopOffset = loopNumber - currentTransportLoop;
+    const now = transport.getCurrentTime();
+    while (this.queued.length > 1 && this.queued[1].at <= now) this.queued.shift();
     
     for (const event of this.events) {
       const beatPosition = event.beatPosition;
@@ -85,19 +87,12 @@ export class Track {
       if (beatPosition < fromBeat || beatPosition >= toBeat) continue;
       
       // Skip if already queued. The look-ahead can run passes past the one playing.
-      if (
-        loopNumber < this.scheduledLoop ||
-        (loopNumber === this.scheduledLoop && beatPosition <= this.scheduledUpTo)
-      ) {
-        continue;
-      }
+      const beat = loopNumber * transport.loopDurationBeats + beatPosition;
+      const last = this.queued.at(-1);
+      if (last && beat <= last.beat + 1e-6) continue;
       
-      // Calculate absolute audio time for this beat with correct loop offset
-      const audioTime = transport.beatToAudioTime(beatPosition, loopOffset);
-      
-      // Only schedule if the audio time is in the future (or very near future)
-      const now = transport.getCurrentTime();
-      if (audioTime < now - 0.01) continue; // Skip notes that are too far in the past
+      const audioTime = transport.beatToAudioTime(beat);
+      if (audioTime < now - LATE_NOTE_SEC) continue; // Too late to play
       
       // Schedule each note in the event
       event.notes.forEach(note => {
@@ -112,17 +107,8 @@ export class Track {
         });
       });
       
-      this.scheduledLoop = loopNumber;
-      this.scheduledUpTo = beatPosition;
+      this.queued.push({ beat, at: audioTime });
     }
-  }
-  
-  /**
-   * Reset scheduling state (call when tempo/content changes)
-   */
-  resetScheduling(): void {
-    this.scheduledLoop = -1;
-    this.scheduledUpTo = -1;
   }
   
   /**
@@ -155,9 +141,13 @@ export class Track {
     return this.gainNode.gain.value;
   }
   
-  /** Call off the queued notes that have not started */
-  cancelPending(): void {
-    this.instrument.cancelPending?.();
+  /**
+   * Before an edit: call off the notes due after `now`, to be queued again as edited. The one clock
+   * reading decides both, so no beat is played twice or lost.
+   */
+  cancelPending(now: number): void {
+    this.instrument.cancelPending(now);
+    this.queued = this.queued.filter((note) => note.at <= now);
   }
   
   /**
@@ -165,6 +155,7 @@ export class Track {
    */
   stopAll(fadeTimeMs: number = 50): void {
     this.instrument.stopAll(fadeTimeMs);
+    this.queued = [];
   }
   
   /**
@@ -180,7 +171,7 @@ export class Track {
     newInstrument.connect(this.gainNode);
     
     // Reset scheduling to reschedule with new instrument
-    this.resetScheduling();
+    this.queued = [];
   }
   
   /**

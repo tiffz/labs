@@ -50,8 +50,8 @@ vi.mock('../../../shared/playback/instrumentFactory', () => ({
     playNote: ({ startTime, frequency }: PlayNoteParams) =>
       audio.notes.push({ startTime, frequency, at: audio.ctx.currentTime }),
     stopAll: () => audio.stops.push(audio.ctx.currentTime),
-    cancelPending: () => {
-      audio.notes = audio.notes.filter((n) => n.startTime <= audio.ctx.currentTime);
+    cancelPending: (now: number) => {
+      audio.notes = audio.notes.filter((n) => n.startTime <= now);
     },
     connect: () => undefined,
     disconnect: () => undefined,

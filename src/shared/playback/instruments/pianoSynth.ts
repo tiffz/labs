@@ -199,7 +199,7 @@ export class PianoSynthesizer extends BaseInstrument {
         } catch {
           /* already stopped */
         }
-      }, clampedStartTime);
+      }, startTime);
 
       osc.start(clampedStartTime);
       osc.stop(clampedStartTime + duration + 0.02);

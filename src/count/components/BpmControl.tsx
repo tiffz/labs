@@ -17,7 +17,7 @@ const REPEAT_INTERVAL = 80;
 function useRepeatPress(callback: () => void) {
   const { start, stop } = useHoldToRepeat(callback, { delayMs: REPEAT_DELAY, intervalMs: REPEAT_INTERVAL });
   const onPointerDown = (event: React.PointerEvent) => {
-    if (event.button === 0) start();
+    if (event.button === 0) start(event);
   };
   return { onPointerDown, onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop };
 }

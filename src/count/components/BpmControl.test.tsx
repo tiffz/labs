@@ -66,6 +66,25 @@ describe('holding a BPM button', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('stops when a mouse press opens a menu, which swallows the release', () => {
+    // Ctrl+click on a Mac: the primary button, then a menu, then no pointerup.
+    const { onChange, plus } = renderControl();
+    fireEvent.pointerDown(plus, { pointerType: 'mouse' });
+    fireEvent.contextMenu(plus);
+    holdFor(REPEAT_DELAY + REPEAT_INTERVAL * 5);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps repeating when a long touch sends a menu event', () => {
+    const { onChange, plus } = renderControl();
+    fireEvent.pointerDown(plus, { pointerType: 'touch' });
+    holdFor(500);
+    fireEvent.contextMenu(plus);
+    onChange.mockClear();
+    holdFor(REPEAT_INTERVAL * 5);
+    expect(onChange.mock.calls.length).toBeGreaterThanOrEqual(4);
+  });
+
   it('stops when the browser CANCELS the pointer', () => {
     /*
      * The reported bug. `pointercancel` is what a touch device sends when a

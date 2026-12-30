@@ -172,20 +172,9 @@ export class Transport {
     this._timeSignature = timeSignature;
   }
   
-  /**
-   * Convert a beat position to an absolute AudioContext time
-   * @param beat - Beat position within the loop (0 to loopDurationBeats)
-   * @param loopOffset - Which loop relative to current (0 = current, 1 = next, etc.)
-   */
-  beatToAudioTime(beat: number, loopOffset: number = 0): number {
-    const loopDurationSeconds = this._loopDurationBeats * (60 / this._tempo);
-    const beatSeconds = beat * (60 / this._tempo);
-    
-    // Get the current loop count directly from elapsed time (no state)
-    const currentLoop = this.getLoopCount();
-    const absoluteLoop = currentLoop + loopOffset;
-    
-    return this.startTime + beatSeconds + (absoluteLoop * loopDurationSeconds);
+  /** AudioContext time of a beat, counted from the start across every loop */
+  beatToAudioTime(beat: number): number {
+    return this.startTime + this.beatsToSeconds(beat);
   }
   
   /**

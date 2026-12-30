@@ -27,8 +27,8 @@ export interface Instrument {
    */
   stopAll(fadeTimeMs?: number): void;
 
-  /** Call off the notes that have not started; the ones sounding ring on. */
-  cancelPending?(): void;
+  /** Call off the notes asked for after `now`; the rest ring on. */
+  cancelPending(now: number): void;
 
   /**
    * Schedule every currently-tracked voice to stop AT `atTime` on the audio clock.
@@ -65,7 +65,7 @@ type TrackedVoice = {
    *  hard stop until the bus fade has reached silence, so sources are never cut
    *  mid-waveform (that abrupt cut is the audible click on pause/restart). */
   stop: (when?: number) => void;
-  /** Audio time the voice starts sounding. */
+  /** Audio time the note was asked for. A synth may start it a few ms later. */
   startAt: number;
 };
 
@@ -151,8 +151,7 @@ export abstract class BaseInstrument implements Instrument {
     return this.activeVoices.size;
   }
 
-  cancelPending(): void {
-    const now = this.audioContext.currentTime;
+  cancelPending(now: number): void {
     for (const voice of this.activeVoices) {
       if (voice.startAt <= now) continue;
       this.activeVoices.delete(voice);
