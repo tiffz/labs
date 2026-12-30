@@ -44,7 +44,7 @@ import { useAchievementSystem } from './hooks/useAchievementSystem';
 import { useGameStateManager } from './hooks/useGameStateManager';
 import { GameEconomyService } from './services/GameEconomyService';
 import { newGame } from './game/newGame';
-import { loadGame } from './game/save';
+import { loadStart } from './game/lastForm';
 import { useSavedGame } from './game/useSavedGame';
 import { ErrorReporter } from './components/ui/ErrorReporter';
 import { catCoordinateSystem } from './services/CatCoordinateSystem';
@@ -55,6 +55,8 @@ import { isLabsDebugFull } from '../../shared/debug/labsDebugAccess';
 import { spawnFurniture } from './engine/spawn';
 import { BOUGHT_FURNITURE } from './furniture/room';
 import { countPet } from './story/progress';
+import SittingDown from './story/SittingDown';
+import { useEnding } from './story/useEnding';
 import { useStory } from './story/useStory';
 
 import './styles/cats.css';
@@ -72,7 +74,7 @@ function App() {
   // Unified mouse tracking system
   const mouseState = useMouseTracking();
   
-  const [initialState] = useState(() => loadGame() ?? newGame());
+  const [initialState] = useState(() => loadStart() ?? newGame());
   const gameStateManager = useGameStateManager({ initialState });
   const { gameState } = gameStateManager;
   const { isWaiting, startOver } = useSavedGame(gameState, gameStateManager.updateState);
@@ -87,8 +89,24 @@ function App() {
   const catScreenPosition = renderData.screenPosition;
   const catPosition = renderData.worldCoordinates; // For backwards compatibility
   
+  const { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet, riseSlowly } = useHearts();
+
+  const onEndingHeart = useCallback(() => {
+    const head = document.querySelector('[data-testid="cat"] #head')?.getBoundingClientRect();
+    if (head) riseSlowly(head.left + head.width / 2, head.top);
+  }, [riseSlowly]);
+  const { step: endingStep, getUp } = useEnding({
+    game: gameState,
+    update: gameStateManager.updateState,
+    world,
+    onHeart: onEndingHeart,
+  });
+  const isSitting = endingStep !== null;
+  const [hasSat, setHasSat] = useState(false);
+  if (isSitting && !hasSat) setHasSat(true);
+
   // The story and small observations share one log
-  const notice = useStory(gameState, gameStateManager.updateState);
+  const notice = useStory(gameState, gameStateManager.updateState, isSitting);
   const eventLoggers = useMemo(() => ({
     logPetting: () => notice('petting'),
     logPouncing: () => notice('pouncing'),
@@ -114,7 +132,15 @@ function App() {
   // Removed: wandInitialPosition was unused
   
   const { isSleeping, isDrowsy, setIsSleeping, setIsDrowsy, zzzs, removeZzz, resetInactivityTimer } =
-    useSleep(mouseState);
+    useSleep(mouseState, isSitting);
+
+  useEffect(() => {
+    if (endingStep === 'drowsy') setIsDrowsy(true);
+    if (endingStep === 'sleep') {
+      setIsDrowsy(false);
+      setIsSleeping(true);
+    }
+  }, [endingStep, setIsDrowsy, setIsSleeping]);
 
   // Systems
   const { 
@@ -124,8 +150,6 @@ function App() {
     availableAwards,
     trackSpecialAction 
   } = useAchievementSystem(gameState, gameStateManager.updateState, noNotification);
-  
-  const { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet } = useHearts();
 
 
   // === Stable callbacks to prevent infinite loops ===
@@ -340,10 +364,25 @@ function App() {
     free: !wandMode && !playerControlMode,
     isDrowsy,
     isSleeping,
+    isCalled: isSitting && endingStep !== 'sit',
   });
 
   const { picked, pickItem, putDown, rollPicked, sellPicked, takeBackPicked } =
     usePickedItem(gameState, gameStateManager);
+
+  // Together, or for a frame it is a sleepy cat with nowhere to be, and it leaves for the bed
+  const onGetUp = useCallback(() => {
+    setIsSleeping(false);
+    getUp();
+  }, [getUp, setIsSleeping]);
+
+  // You put down whatever you had in your hand
+  useEffect(() => {
+    if (!isSitting) return;
+    if (wandMode) catActionsRef.current.toggleWandMode();
+    setPlayerControlMode(false);
+    putDown();
+  }, [isSitting, wandMode, putDown]);
 
   const viewportProviderProps = useMemo(() => ({
     floorRatio,
@@ -354,7 +393,7 @@ function App() {
     <ViewportProvider {...viewportProviderProps}>
     <>
       <SkipToMain />
-      <main id="main" className="game-layout">
+      <main id="main" className={`game-layout${isSitting ? ' is-sitting' : hasSat ? ' got-up' : ''}`}>
       {/* Currency Display - Fixed outside world */}
       <div className="currency-overlay">
         <CurrencyDisplay 
@@ -366,15 +405,17 @@ function App() {
           lines={gameState.story.log}
           said={gameState.story.said}
           isPaused={gameState.story.open !== null}
+          isHeld={isSitting}
         />
       </div>
 
       {/* World Viewport */}
-      <div className="world-viewport-container">
+      <div className="world-viewport-container" inert={isSitting}>
         <World2D 
           catWorldPosition={ecsCatWorldPosition} 
           enableCameraFollow={true}
           wandMode={wandMode}
+          isSitting={isSitting}
           onWandToggle={catActions.toggleWandMode}
           playerControlMode={playerControlMode}
           onToggleRunMode={() => setPlayerControlMode(v => !v)}
@@ -428,6 +469,7 @@ function App() {
               hearts,
               isSleeping,
               isDrowsy,
+              isLooking: endingStep === 'look' || endingStep === 'heart' || endingStep === 'line',
               onLoveGained,
               trackSpecialAction,
               heartSpawningService,
@@ -452,6 +494,7 @@ function App() {
           availableMerits={availableMerits}
           earnedAwards={earnedAwards}
           availableAwards={availableAwards}
+          isSitting={isSitting}
         />
       </div>
 
@@ -468,6 +511,8 @@ function App() {
           onClose={putDown}
         />
       )}
+
+      {isSitting && <SittingDown canGetUp={endingStep === 'sleep'} onGetUp={onGetUp} />}
 
       {/* Dev Panel - Fixed to viewport, outside world */}
       {isDevMode && (

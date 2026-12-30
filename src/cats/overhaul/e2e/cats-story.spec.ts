@@ -103,6 +103,30 @@ test.describe('Story and saving', () => {
     await expect(page.getByText('all of it, since day one.')).toBeVisible();
   });
 
+  test('?try=ending: the counters fade, the cat stays, and your next touch presses nothing', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/cats/overhaul/?try=ending&from=last-form&overlay=0');
+    for (const name of ['Fill in line 1', 'And', 'And', 'Sit down']) {
+      await page.getByRole('button', { name, exact: true }).click();
+      await page.waitForTimeout(300);
+    }
+    const steady = page.locator('.currency-chip, .control-button:visible, .side-panel-fixed, .review-done');
+    const places = () => steady.evaluateAll((all) => all.map((el) => JSON.stringify(el.getBoundingClientRect())));
+    const before = await places();
+    const wand = (await page.locator('.wand-button').boundingBox())!;
+    const counters = page.locator('.currency-display');
+    await expect(counters).toBeHidden({ timeout: 5000 });
+    await expect(page.locator('.review-done')).toHaveText('Meets expectations');
+    await expect(page.getByText('the cat is still here.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.sitting-down')).toHaveAttribute('aria-disabled', 'false', { timeout: 15_000 });
+    await page.mouse.click(wand.x + wand.width / 2, wand.y + wand.height / 2);
+    await expect(counters).toBeVisible();
+    await expect(page.locator('.sitting-down')).toHaveCount(0);
+    await expect(page.locator('.wand-click-area')).toHaveCount(0);
+    expect(await places()).toEqual(before);
+    expect(await page.evaluate(() => localStorage.getItem('cats:save:v1'))).toBeNull();
+  });
+
   test('a phone on its side can still work and shop', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await seed(page);

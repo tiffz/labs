@@ -59,6 +59,10 @@ export interface CatWish {
   noticed?: boolean;
   /** It has set off once. From then on a pet makes it stay, as ever, and it goes later. */
   setOff?: boolean;
+  /** It is time to come and sit by you, at the front of the rug, and stay. */
+  called?: boolean;
+  /** You asked for less motion, so it is there at once. */
+  still?: boolean;
 }
 
 export interface ShadowProps {

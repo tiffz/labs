@@ -12,7 +12,11 @@ interface ZzzType {
 }
 
 /** Leave the cat alone and it gets drowsy, then sleeps, and Zs float up until you move. */
-export function useSleep(mouseState: ReturnType<typeof useMouseTracking>) {
+export function useSleep(
+  mouseState: ReturnType<typeof useMouseTracking>,
+  /** The ending says when it sleeps, and a moving mouse does not wake it. */
+  isHeld = false
+) {
   const [isSleeping, setIsSleeping] = useState(false);
   const [isDrowsy, setIsDrowsy] = useState(false);
   const [zzzs, setZzzs] = useState<ZzzType[]>([]);
@@ -40,6 +44,7 @@ export function useSleep(mouseState: ReturnType<typeof useMouseTracking>) {
   });
 
   const resetInactivityTimer = useStableCallback(() => {
+    if (isHeld) return;
     const now = Date.now();
     // Throttle to once every 100ms to prevent excessive calls
     if (now - timersRef.current.lastResetTime < 100) return;
@@ -63,6 +68,18 @@ export function useSleep(mouseState: ReturnType<typeof useMouseTracking>) {
       clearTimeout(timers.sleepTimer);
     };
   }, [startInactivityTimers]);
+
+  useEffect(() => {
+    if (!isHeld) return;
+    const timers = timersRef.current;
+    clearTimeout(timers.drowsinessTimer);
+    clearTimeout(timers.sleepTimer);
+    setIsDrowsy(false);
+    setIsSleeping(false);
+    setZzzs([]);
+    timers.lastResetTime = 0;
+    return () => resetInactivityTimer();
+  }, [isHeld, resetInactivityTimer]);
 
   // Register mouse event listeners
   useEffect(() => {

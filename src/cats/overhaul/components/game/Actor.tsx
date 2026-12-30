@@ -31,6 +31,7 @@ interface ActorProps {
     hearts: Array<{ id: number; x: number; y: number; translateX: number; rotation: number; scale: number; animationDuration: number }>;
     isSleeping: boolean;
     isDrowsy: boolean;
+    isLooking?: boolean;
     onLoveGained: (amt: number) => void;
     onCatPositionUpdate?: (p: { x: number; y: number; z?: number }) => void;
     trackSpecialAction: (a: 'noseClicks' | 'earClicks' | 'cheekPets' | 'happyJumps') => void;
@@ -145,6 +146,7 @@ const Actor: React.FC<ActorProps> = ({ entityId, economy, mouseState, ui }) => {
       hearts={ui.hearts}
       isSleeping={ui.isSleeping}
       isDrowsy={ui.isDrowsy}
+      isLooking={ui.isLooking}
       onLoveGained={ui.onLoveGained}
       onCatPositionUpdate={ui.onCatPositionUpdate}
       trackSpecialAction={ui.trackSpecialAction}

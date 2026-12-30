@@ -3,9 +3,14 @@ import { getThingTotalEffect, thingsData } from '../data/thingsData';
 import { FIRST_GOAL, isGoalKind } from '../story/goals';
 import { settleItems } from './items';
 import { newGame } from './newGame';
+import { isTrying } from './tries';
 import type { GameState } from './types';
 
-export const SAVE_KEY = 'cats:save:v1';
+/** `?try=ending&from=last-form` starts at the last form, and leaves your own game alone. */
+export const isFromLastForm =
+  isTrying('ending') && new URLSearchParams(window.location.search).get('from') === 'last-form';
+
+export const SAVE_KEY = isFromLastForm ? 'cats:save:last-form' : 'cats:save:v1';
 /** The last save that would not load, kept so it can be rescued. */
 const BACKUP_KEY = 'cats:save:unreadable';
 

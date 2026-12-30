@@ -2,6 +2,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { HeartSpawningService, type HeartVisuals } from '../services/HeartSpawningService';
 import { useStableCallback } from './useStableCallback';
 
+const SLOW_HEART_S = 4.5;
+const HEART_PX = 24;
+
 /** The hearts that float up when you pet the cat. */
 export function useHearts() {
   const [hearts, setHearts] = useState<HeartVisuals[]>([]);
@@ -44,5 +47,13 @@ export function useHearts() {
     setTrackableHeartId(heartId);
   });
 
-  return { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet };
+  /** The one you did not ask for. It takes its time, and the cat watches it go. */
+  const riseSlowly = useCallback((x: number, y: number) => {
+    const id = Date.now();
+    show({ id, x: x - HEART_PX / 2, y: y - HEART_PX / 2, translateX: 0, rotation: 0, scale: 1.7, animationDuration: SLOW_HEART_S });
+    setTrackableHeartId(id);
+    setTimeout(() => setTrackableHeartId(null), SLOW_HEART_S * 1000);
+  }, [show]);
+
+  return { riseSlowly, hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet };
 }

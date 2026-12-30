@@ -34,6 +34,8 @@ interface GamePanelProps {
   availableMerits: Milestone[];
   earnedAwards: Award[];
   availableAwards: Award[];
+  /** You sat down, so there is nothing to press. */
+  isSitting?: boolean;
 }
 
 interface Form {
@@ -63,6 +65,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
   availableMerits,
   earnedAwards,
   availableAwards,
+  isSitting = false,
 }) => {
   const review = openReview(game);
   const form: Form | null = review && {
@@ -82,7 +85,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
   const sheet = form ?? leaving;
 
   const [showMerits, setShowMerits] = useState(false);
-  const isCovered = form !== null || showMerits;
+  const isCovered = form !== null || showMerits || isSitting;
   const panel = useRef<HTMLDivElement>(null);
   const wasCovered = useRef(false);
   useEffect(() => {

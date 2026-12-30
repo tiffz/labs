@@ -8,6 +8,8 @@ import { redraw } from '../spawn';
 
 /** The middle of the rug, where you pet it. */
 export const HOME = { x: CAT_X + 18, z: 720 };
+/** The front of the rug, as near to you as it can sit. Only the ending calls it here. */
+export const FRONT = { x: HOME.x, z: 930 };
 
 const REST_MS = [22_000, 40_000] as const;
 const STAY_MS = [12_000, 22_000] as const;
@@ -26,6 +28,8 @@ const WALK_Z = 0.62;
 /** Something is in the way that should not be. Go home. */
 const LOST_MS = 9_000;
 const ARRIVED = 9;
+/** Coming to sit by you, it trots from afar, and the last steps are slow ones. */
+const NEAR_YOU = 320;
 
 /** How much the cat likes each kind of place. */
 const LIKES: Record<string, number> = { in: 5, on: 3, by: 1 };
@@ -135,7 +139,7 @@ function getOff(world: World, id: EntityId): void {
 const stop = (world: World, id: EntityId) => world.runControls.set(id, { moveX: 0, moveZ: 0 });
 
 /** Steers towards a place. True once there. */
-function walkTo(world: World, id: EntityId, at: Transform3, to: { x: number; z: number }): boolean {
+function walkTo(world: World, id: EntityId, at: Transform3, to: { x: number; z: number }, hurry = 1): boolean {
   const [dx, dz] = [to.x - at.x, to.z - at.z];
   const far = Math.hypot(dx, dz);
   if (far < ARRIVED) {
@@ -143,7 +147,7 @@ function walkTo(world: World, id: EntityId, at: Transform3, to: { x: number; z: 
     return true;
   }
   // Slow down for the last steps, or it overshoots and shuffles.
-  const pace = Math.min(1, Math.max(0.2, far / 60));
+  const pace = hurry * Math.min(1, Math.max(0.2, far / 60));
   world.runControls.set(id, { moveX: (dx / far) * WALK_X * pace, moveZ: (dz / far) * WALK_Z * pace });
   return false;
 }
@@ -177,6 +181,7 @@ export const CatChoiceSystem = (world: World, dtMs: number): void => {
     if (!wish.free) {
       getOff(world, id);
       world.catPlans.delete(id);
+      if (wish.called && wish.still) world.transforms.set(id, { ...at, x: FRONT.x, y: 0, z: FRONT.z });
       continue;
     }
 
@@ -194,7 +199,8 @@ export const CatChoiceSystem = (world: World, dtMs: number): void => {
     if (wish.curious && !wish.noticed) wait(CURIOUS_MS);
     world.catWishes.set(id, { ...wish, petted: false, noticed: Boolean(wish.curious), setOff: wish.noticed && wish.setOff });
 
-    if (plan.phase === 'hop') {
+    if (wish.called && plan.phase !== 'hop') plan = comeToFront(world, id, at);
+    else if (plan.phase === 'hop') {
       const done = Math.min(1, plan.done + dtMs / HOP_MS);
       const { from, to } = plan;
       // Get beside the thing early in the hop, so it lands inside instead of popping through the front.
@@ -238,18 +244,36 @@ function settle(world: World, id: EntityId, seat: Seat): CatPlan {
   return { phase: 'stay', left: between(seat.use === 'by' ? LOOK_MS : STAY_MS) };
 }
 
+/** Down first, on the side that faces the rug. The next step follows as soon as it lands. */
+function stepDown(world: World, id: EntityId, at: Transform3, seat: Seat): CatPlan {
+  const isDeep = seat.z < 300;
+  const to = isDeep
+    ? { x: seat.x, y: 0, z: 330 }
+    : { x: seat.x + Math.sign(HOME.x - seat.x) * 110 * perspectiveScale(seat.z), y: 0, z: seat.z + 30 };
+  getOff(world, id);
+  return hopTo(at, to, null);
+}
+
+function comeToFront(world: World, id: EntityId, at: Transform3): CatPlan {
+  const seat = world.seats.get(id);
+  if (seat && seat.y > 1) return stepDown(world, id, at, seat);
+  getOff(world, id);
+  const isNear = Math.hypot(at.x - FRONT.x, at.z - FRONT.z) < NEAR_YOU;
+  if (!isAtFront(world)) walkTo(world, id, at, FRONT, isNear ? 0.65 : 1.35);
+  return rest();
+}
+
+/** True once it sits at the front of the rug. */
+export function isAtFront(world: World): boolean {
+  const [cat] = [...world.cats.entries()];
+  const at = cat && world.transforms.get(cat[0]);
+  return at !== undefined && at.y < 1 && Math.hypot(at.x - FRONT.x, at.z - FRONT.z) < ARRIVED * 1.5;
+}
+
 function decide(world: World, id: EntityId, at: Transform3, isHome: boolean, forBed: boolean): CatPlan | null {
   const wish = world.catWishes.get(id) ?? {};
   const seat = world.seats.get(id);
-  // Down first, on the side that faces the rug. The next step follows as soon as it lands.
-  if (seat && seat.y > 1) {
-    const isDeep = seat.z < 300;
-    const to = isDeep
-      ? { x: seat.x, y: 0, z: 330 }
-      : { x: seat.x + Math.sign(HOME.x - seat.x) * 110 * perspectiveScale(seat.z), y: 0, z: seat.z + 30 };
-    getOff(world, id);
-    return hopTo(at, to, null);
-  }
+  if (seat && seat.y > 1) return stepDown(world, id, at, seat);
   const all = choicesFrom(world, at);
   const isOwned = ({ seat: { entity } }: Choice) => Boolean(world.renderables.get(entity)?.owned);
   let next: Choice | null = null;

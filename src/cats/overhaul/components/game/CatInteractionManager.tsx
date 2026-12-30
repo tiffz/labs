@@ -10,7 +10,7 @@ import Cat from './Cat';
 import CatView from './CatView';
 import { calculateFinalLoveGain } from '../../systems/lovePerInteractionSystem';
 import type { CatInteractionManagerProps } from './catInteractionTypes';
-import { headTilt, pulseStartle, reportHeadPosition } from './catInteractionHelpers';
+import { MAX_TILT, headTilt, pulseStartle, reportHeadPosition } from './catInteractionHelpers';
 import { recordOverlayFrame, type MassBox } from './catOverlayFrame';
 import { useWorld } from '../../context/useWorld';
 // serverLogger temporarily disabled for noise reduction
@@ -34,6 +34,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   hearts,
   isSleeping,
   isDrowsy,
+  isLooking = false,
   onLoveGained,
   onCatPositionUpdate,
   trackSpecialAction,
@@ -523,7 +524,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
                       isHappyPlaying={isHappyPlaying}
                       isEarWiggling={isEarWiggling}
                        isTailFlicking={effectiveTailFlicking}
-                      headTiltAngle={headTiltAngle}
+                      headTiltAngle={isLooking ? MAX_TILT : headTiltAngle}
                       pounceTarget={pounceTarget || { x: 0, y: 0 }}
                       wigglingEar={effectiveWigglingEar}
                       lastHeart={

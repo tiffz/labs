@@ -31,10 +31,12 @@ interface CatLife {
   free: boolean;
   isDrowsy: boolean;
   isSleeping: boolean;
+  /** The ending: it comes to the front of the rug, and stays there. */
+  isCalled?: boolean;
 }
 
 /** Puts your things in the room, and tells the cat what is going on. */
-export function useCatLife({ world, items, free, isDrowsy, isSleeping }: CatLife) {
+export function useCatLife({ world, items, free, isDrowsy, isSleeping, isCalled = false }: CatLife) {
   const isFirst = useRef(true);
   useEffect(() => {
     const changed = syncItems(world, items);
@@ -45,10 +47,17 @@ export function useCatLife({ world, items, free, isDrowsy, isSleeping }: CatLife
 
   useEffect(() => {
     const prefersStill = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    wish(world, { free: free && !prefersStill, sleepy: isDrowsy || isSleeping, asleep: isSleeping });
-  }, [world, free, isDrowsy, isSleeping]);
+    wish(world, {
+      free: free && !prefersStill,
+      sleepy: isDrowsy || isSleeping,
+      asleep: isSleeping,
+      called: isCalled,
+      still: prefersStill,
+    });
+  }, [world, free, isDrowsy, isSleeping, isCalled]);
 
   useEffect(() => {
-    if (isSleeping) document.dispatchEvent(new CustomEvent('cat-uses', { detail: 'sleep' }));
-  }, [isSleeping]);
+    // The ending has its own line for this.
+    if (isSleeping && !isCalled) document.dispatchEvent(new CustomEvent('cat-uses', { detail: 'sleep' }));
+  }, [isSleeping, isCalled]);
 }

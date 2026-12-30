@@ -1,0 +1,8 @@
+# Proposals to try
+
+Each is off unless you open its address. The save is shared, so you can switch back and forth and lose nothing.
+Join two with a comma: `?try=ending,other`. The switch is `game/tries.ts`.
+
+| Address                                     | What to look for                                                                                                                                                                                                                                                                                                                                        | Why                                                                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `/cats/overhaul/?try=ending&from=last-form` | Starts at the last form, on a save of its own, so your game is safe. Fill in line 1, sit down, and wait. The counters and buttons fade. The cat comes, tilts its head and gives one heart. "the cat is still here." It nods, then sleeps. Any touch brings the buttons back. Reload to see it again. `?try=ending` alone is the same, in your own game. | Today the story stops at "Sit down" and two lines, and nothing on screen says the cat came without a tap. |

@@ -40,6 +40,8 @@ export interface CatInteractionManagerProps {
   // Sleep state from parent
   isSleeping: boolean;
   isDrowsy: boolean;
+  /** The ending: it tilts its head at you. */
+  isLooking?: boolean;
   
   // Callbacks to parent
   onLoveGained: (amount: number) => void;
