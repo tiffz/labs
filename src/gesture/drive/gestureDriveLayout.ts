@@ -88,6 +88,18 @@ export async function ensureGestureReferencePacksLayout(
   return { appFolderId: refs.appFolderId, referencePacksFolderId };
 }
 
+/**
+ * Drive folders under which Gesture may trash files or pack folders.
+ * Stewardship: strictly `Reference Packs` roots — never the parent Gesture app folder
+ * (which holds `progress.json` backups) and never linked personal folders elsewhere.
+ */
+export async function listGestureTrashableRootIds(accessToken: string): Promise<Set<string>> {
+  const layout = await ensureGestureReferencePacksLayout(accessToken);
+  const rootIds = new Set(await listAllGestureReferencePacksRootIds(accessToken, layout.appFolderId));
+  if (rootIds.size === 0) rootIds.add(layout.referencePacksFolderId);
+  return rootIds;
+}
+
 export async function ensureUniquePackFolderName(
   accessToken: string,
   parentId: string,

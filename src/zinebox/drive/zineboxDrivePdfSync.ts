@@ -9,6 +9,7 @@ import type { ZineboxComic } from '../types';
 import { ZINEBOX_DRIVE_COMICS_FOLDER } from './zineboxDriveEnvelope';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
 import { formatMissingSidecarsMessage, runSidecarBatch } from '../../shared/drive/sidecarBatchTolerance';
+import { verifyUploadedSidecarSize } from '../../shared/drive/verifyUploadedSidecarSize';
 
 async function ensureComicsFolder(accessToken: string, appFolderId: string): Promise<string> {
   const q = `name='${escapeDriveQueryLiteral(ZINEBOX_DRIVE_COMICS_FOLDER)}' and mimeType='application/vnd.google-apps.folder' and '${appFolderId}' in parents and trashed=false`;
@@ -38,6 +39,7 @@ export async function uploadZineboxPdfsForBackup(
     const fileName = comic.filename?.trim() || `${comic.id}.pdf`;
     const file = new File([row.blob], fileName, { type: 'application/pdf' });
     const { id } = await driveUploadFileResumable(accessToken, file, [comicsFolderId], `${comic.id}.pdf`);
+    await verifyUploadedSidecarSize(accessToken, id, file.size, `PDF “${comic.title || comic.id}”`);
     await zineboxDb.comics.update(comic.id, { driveBackupFileId: id, storageKind: 'local' });
   }
 }
