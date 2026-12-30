@@ -8,6 +8,8 @@ import {
 import {
   LABS_DRIVE_AUTO_SYNC_BACKOFF_BASE_MS,
   LABS_DRIVE_AUTO_SYNC_BACKOFF_MAX_MS,
+  LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS,
+  LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS,
   labsDriveAutoSyncBackoffMs,
 } from './labsDrivePortfolioBackupConstants';
 import { DriveHttpError } from './driveFetchErrors';
@@ -41,6 +43,12 @@ vi.mock('./labsDrivePortfolioLayout', () => layoutMocks);
 vi.mock('./labsDriveSyncLock', () => ({
   withLabsDriveSyncLock: (_name: string, fn: () => unknown) => fn(),
 }));
+/** Signed out unless a test sets an email, so auto-sync stays off and only the test's own calls touch Drive. */
+const account = vi.hoisted(() => ({ identity: null as { email: string } | null }));
+vi.mock('../google/useLabsEncoreGoogleSession', () => ({
+  useLabsEncoreGoogleIdentity: () => account.identity,
+}));
+vi.mock('../google/labsDriveTesterGate', () => ({ isEmailAllowedLabsDriveBackup: async () => true }));
 vi.mock('../jobs/LabsBlockingJobContext', () => ({
   useLabsBlockingJobs: () => ({
     withBlockingJob: async (_label: string, fn: (setProgress?: unknown) => unknown) => fn(),
@@ -506,5 +514,106 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
 
     expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
     expect(cloud.headItems()).toEqual(['needs-choice', 'from-phone']);
+  });
+
+  describe('auto-push while signed in', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.clear();
+      account.identity = { email: 'e2e@test.example' };
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      account.identity = null;
+    });
+
+    const nextPushIsDue = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(
+          LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS + LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS,
+        );
+      });
+
+    /** Mounts the app and lets the pull and push that opening it makes finish. */
+    async function openApp(config: ReturnType<typeof makeFlushConfig>, onMerge: () => void = () => {}) {
+      let edit = () => {};
+      config.subscribeLocalChanges = (onChange) => {
+        edit = () => onChange({});
+        return () => {
+          edit = () => {};
+        };
+      };
+      const useBackup = createLabsPortfolioDriveBackup(config);
+      const view = renderHook(() => useBackup({ onMergePayload: async () => onMerge() }));
+      await nextPushIsDue();
+      layoutMocks.writeLabsDriveProgressJson.mockClear();
+      return { result: view.result, edit: () => act(() => edit()) };
+    }
+
+    it('sends an edit made while a push uploads in the next push', async () => {
+      fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const config = makeFlushConfig();
+      const app = await openApp(config);
+      let finishUpload = () => {};
+      config.uploadSidecars = vi.fn(async () => {});
+      vi.mocked(config.uploadSidecars).mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishUpload = resolve;
+          }),
+      );
+
+      app.edit();
+      await nextPushIsDue();
+      expect(config.uploadSidecars).toHaveBeenCalledOnce();
+      app.edit();
+      await nextPushIsDue();
+      expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+
+      finishUpload();
+      await nextPushIsDue();
+      await nextPushIsDue();
+      expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not push because a pull wrote to this device', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const merges: number[] = [];
+      let announceMerge = () => {};
+      const app = await openApp(makeFlushConfig(), () => {
+        merges.push(1);
+        announceMerge();
+      });
+      announceMerge = app.edit;
+      cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['cloud', 'from-phone'] });
+      merges.length = 0;
+      await act(async () => {
+        await app.result.current.retryPullFromDrive();
+      });
+      expect(merges).toHaveLength(1);
+      await nextPushIsDue();
+      expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+    });
+
+    it('asks once: an edit does not go to Drive while a question is open', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const app = await openApp(makeConflictingFlushConfig());
+      cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['needs-choice'] });
+      await act(async () => {
+        await app.result.current.retryPullFromDrive();
+      });
+      const question = app.result.current.conflict;
+      expect(question).not.toBeNull();
+
+      app.edit();
+      await nextPushIsDue();
+      expect(app.result.current.conflict).toBe(question);
+      expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await app.result.current.resolveConflictWithChoices(new Map());
+      });
+      expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledOnce();
+    });
   });
 });

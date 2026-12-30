@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { isGestureLocalChangePending } from './gestureChangeBus';
 import { gestureDb } from './gestureDb';
 import { applyGestureMergedPayload, supplementPackFilesFromLocalIndex } from './gestureLocalData';
 
@@ -149,5 +150,17 @@ describe('applyGestureMergedPayload', () => {
     });
 
     expect(await gestureDb.uploadManifestFiles.count()).toBe(0);
+  });
+
+  it('is not a local change, so a pull does not start a push', async () => {
+    await applyGestureMergedPayload({
+      packs: [
+        { id: 'pack-1', driveFolderId: 'folder-1', name: 'Cats', linkedAt: '2026-01-01T00:00:00.000Z' },
+      ],
+      packFiles: [],
+      drawHistory: [],
+    });
+    expect(await gestureDb.packs.count()).toBe(1);
+    expect(isGestureLocalChangePending()).toBe(false);
   });
 });

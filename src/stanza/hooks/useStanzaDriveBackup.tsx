@@ -341,6 +341,9 @@ export function useStanzaDriveBackup() {
   /** The Drive version local state includes; a write over any other version pulls first. */
   const writeBaselineRef = useRef<LabsDriveWriteBaseline>(null);
   const [syncPaused, setSyncPaused] = useState(false);
+  /** A push would only raise the same question again, so edits wait while the dialog is open. */
+  const conflictOpenRef = useRef(false);
+  conflictOpenRef.current = conflict !== null;
 
   const allowAutoPush = useCallback(
     () => labsDriveAutoPushAllowed(sessionPullSucceededRef.current, manualBackupSucceededRef.current),
@@ -768,7 +771,7 @@ export function useStanzaDriveBackup() {
   const { notifyAutoPushCompleted } = useLabsDrivePortfolioAutoSync({
     enabled: testerResolved && testerOk,
     persistKey: LABS_DRIVE_APP_FOLDER_STANZA,
-    allowAutoPush,
+    allowAutoPush: () => allowAutoPush() && !conflictOpenRef.current,
     pullFromDriveAndMerge,
     flushDriveWrite,
     isMergeInProgress: stanzaDriveSyncOperationInProgress,
@@ -787,7 +790,9 @@ export function useStanzaDriveBackup() {
       }
     },
     subscribeLocalChanges: (onChange) => {
-      const dexieListener = () => onChange();
+      const dexieListener = () => {
+        if (!stanzaDriveMergeInProgress) onChange();
+      };
       stanzaDb.songs.hook('creating', dexieListener);
       stanzaDb.songs.hook('updating', dexieListener);
       stanzaDb.songs.hook('deleting', dexieListener);

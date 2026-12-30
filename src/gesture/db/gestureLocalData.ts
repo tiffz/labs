@@ -61,6 +61,7 @@ export function supplementPackFilesFromLocalIndex(params: {
   return packFiles;
 }
 
+/** Reports no local change: these rows came from Drive, and a report would push them straight back. */
 export async function applyGestureMergedPayload(payload: GestureSyncPayload): Promise<void> {
   const validPackIds = new Set(payload.packs.map((p) => p.id));
   const tombstonedFileIds = getTombstonedFileIds();
@@ -143,7 +144,6 @@ export async function applyGestureMergedPayload(payload: GestureSyncPayload): Pr
       if (payload.drawHistory.length > 0) await gestureDb.drawHistory.bulkPut(payload.drawHistory);
     },
   );
-  notifyGestureLocalChange();
 }
 
 export async function recordGestureDraw(params: {

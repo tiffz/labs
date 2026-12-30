@@ -709,11 +709,16 @@ export function markGuidanceIntroduced(
   };
 }
 
-export function saveProgress(data: ScalesProgressData): void {
+/** Store progress without reporting an edit: a pull that announced its own write would start a push. */
+export function storeProgressFromDrive(data: ScalesProgressData): void {
   localStorage.setItem(
     STORAGE_KEY,
     JSON.stringify({ ...data, progressUpdatedAt: new Date().toISOString() }),
   );
+}
+
+export function saveProgress(data: ScalesProgressData): void {
+  storeProgressFromDrive(data);
   for (const listener of progressSaveListeners) {
     listener();
   }

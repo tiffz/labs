@@ -106,7 +106,9 @@ export function createLabsPortfolioDriveBackup<
     const manualBackupSucceededRef = useRef(false);
     const mergeInProgressRef = useRef(false);
     const driveSyncInProgressRef = useRef(false);
-    const lastLocalChangeAtRef = useRef(0);
+    /** A push would only raise the same question again, so edits wait while the dialog is open. */
+    const conflictOpenRef = useRef(false);
+    conflictOpenRef.current = conflict !== null;
     const pullFromDriveAndMergeRef = useRef<
       (opts?: { silent?: boolean }) => Promise<void>
     >(async () => {});
@@ -498,6 +500,42 @@ export function createLabsPortfolioDriveBackup<
       await resolveConflictWithChoices(new Map());
     }, [resolveConflictWithChoices]);
 
+    const deferPullRef = useRef(shouldDeferAutoPull);
+    deferPullRef.current = shouldDeferAutoPull;
+
+    const handleAutoPullError = useCallback((msg: string) => {
+      setMessage(msg);
+      setSyncPaused(true);
+    }, []);
+
+    const { scheduleAutoPush } = useLabsDrivePortfolioAutoSync({
+      enabled: testerResolved && testerOk,
+      persistKey: config.appFolderName,
+      allowAutoPush: () => allowAutoPush() && !conflictOpenRef.current,
+      pullFromDriveAndMerge,
+      flushDriveWrite,
+      isMergeInProgress: () =>
+        mergeInProgressRef.current || driveSyncInProgressRef.current || labsBlockingJobsActive(),
+      onAutoPullError: handleAutoPullError,
+      onAutoPushError: (msg) => setMessage(msg),
+      // After first pull unlocks auto-push, flush so local-only work (other origin / pre-sign-in
+      // edits) lands on Drive. Sidecar upload no-ops when nothing is dirty and every project
+      // already has a Drive folder.
+      afterSilentAutoPull: async () => {
+        if (!allowAutoPush()) return;
+        try {
+          await flushDriveWrite({ silent: true });
+        } catch (e) {
+          setMessage(formatLabsDriveSyncError(e, 'auto-push'));
+        }
+      },
+      shouldDeferAutoPull: () => deferPullRef.current?.() ?? false,
+      subscribeLocalChanges: (onChange) =>
+        config.subscribeLocalChanges((event) => {
+          if (!mergeInProgressRef.current) onChange(event);
+        }),
+    });
+
     const applyUndoSnapshot = useCallback(
       async (snap: TUndoSnapshot) => {
         if (!config.undo) return;
@@ -520,13 +558,14 @@ export function createLabsPortfolioDriveBackup<
               `Restored snapshot from ${snapLabel} (${config.formatMergeReport(report)}).`,
               token,
             );
+            scheduleAutoPush();
             setRestoreOpen(false);
           });
         } catch (e) {
           setMessage(e instanceof Error ? e.message : 'Restore failed.');
         }
       },
-      [applyMerged, snapshotBeforeMerge, withBlockingJob],
+      [applyMerged, scheduleAutoPush, snapshotBeforeMerge, withBlockingJob],
     );
 
     const restoreLatestPrePullSnapshot = useCallback(async () => {
@@ -561,46 +600,6 @@ export function createLabsPortfolioDriveBackup<
         setSyncPaused(true);
       }
     }, [pullFromDriveAndMerge, withBlockingJob]);
-
-    const deferPullRef = useRef(shouldDeferAutoPull);
-    deferPullRef.current = shouldDeferAutoPull;
-
-    const handleAutoPullError = useCallback((msg: string) => {
-      setMessage(msg);
-      setSyncPaused(true);
-    }, []);
-
-    useLabsDrivePortfolioAutoSync({
-      enabled: testerResolved && testerOk,
-      persistKey: config.appFolderName,
-      allowAutoPush,
-      pullFromDriveAndMerge,
-      flushDriveWrite,
-      isMergeInProgress: () =>
-        mergeInProgressRef.current || driveSyncInProgressRef.current || labsBlockingJobsActive(),
-      onAutoPullError: handleAutoPullError,
-      onAutoPushError: (msg) => setMessage(msg),
-      // After first pull unlocks auto-push, flush so local-only work (other origin / pre-sign-in
-      // edits) lands on Drive. Sidecar upload no-ops when nothing is dirty and every project
-      // already has a Drive folder.
-      afterSilentAutoPull: async () => {
-        if (!allowAutoPush()) return;
-        try {
-          await flushDriveWrite({ silent: true });
-        } catch (e) {
-          setMessage(formatLabsDriveSyncError(e, 'auto-push'));
-        }
-      },
-      shouldDeferAutoPull: () => deferPullRef.current?.() ?? false,
-      subscribeLocalChanges: (onChange) =>
-        config.subscribeLocalChanges((event) => {
-          if (mergeInProgressRef.current || driveSyncInProgressRef.current || labsBlockingJobsActive()) {
-            return;
-          }
-          lastLocalChangeAtRef.current = Date.now();
-          onChange(event);
-        }),
-    });
 
     const lastMeta = useMemo(() => {
       void syncMetaTick;

@@ -89,7 +89,7 @@ describe('useLabsDrivePortfolioAutoSync', () => {
     expect(afterSilentAutoPull).toHaveBeenCalledWith({ conflictPrompt: true });
   });
 
-  it('debounces auto-push after the first local change notification', async () => {
+  it('pushes the first local change once the quiet period ends', async () => {
     let onChange: ((event?: { immediate?: boolean }) => void) | undefined;
     const flush = vi.fn().mockResolvedValue(undefined);
     renderHook(() =>
@@ -108,17 +108,12 @@ describe('useLabsDrivePortfolioAutoSync', () => {
     expect(onChange).toBeTypeOf('function');
 
     act(() => onChange?.());
-    await act(async () => {
-      vi.advanceTimersByTime(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
-      await Promise.resolve();
-    });
     expect(flush).not.toHaveBeenCalled();
-
-    act(() => onChange?.());
     await act(async () => {
       vi.advanceTimersByTime(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
       await Promise.resolve();
     });
+    expect(flush).toHaveBeenCalledOnce();
     expect(flush).toHaveBeenCalledWith({ silent: true });
   });
 
@@ -402,5 +397,186 @@ describe('useLabsDrivePortfolioAutoSync', () => {
     await flushPromises();
 
     expect(pull).toHaveBeenCalledOnce();
+  });
+
+  describe('an edit is never dropped', () => {
+    const persistKey = 'NeverDropped';
+    const flag = () => localStorage.getItem(`labs_drive_needs_push_${persistKey}`);
+    type Options = Parameters<typeof useLabsDrivePortfolioAutoSync>[0];
+
+    beforeEach(() => {
+      localStorage.clear();
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    });
+
+    /** Mounts the hook the way the apps call it: a new subscribe function on every render. */
+    async function mountApp(overrides: Partial<Options> = {}) {
+      const listeners = new Set<() => void>();
+      const flush = vi.fn<Options['flushDriveWrite']>().mockResolvedValue(undefined);
+      const pull = vi.fn<Options['pullFromDriveAndMerge']>().mockResolvedValue({});
+      const view = renderHook(
+        (props: Partial<Options>) =>
+          useLabsDrivePortfolioAutoSync(
+            baseOptions({
+              persistKey,
+              flushDriveWrite: flush,
+              pullFromDriveAndMerge: pull,
+              onAutoPushError: () => {},
+              subscribeLocalChanges: (cb) => {
+                const listener = () => cb();
+                listeners.add(listener);
+                return () => listeners.delete(listener);
+              },
+              ...overrides,
+              ...props,
+            }),
+          ),
+        { initialProps: {} },
+      );
+      await flushPromises();
+      flush.mockClear();
+      return {
+        ...view,
+        flush,
+        pull,
+        edit: () => act(() => [...listeners].forEach((listener) => listener())),
+      };
+    }
+
+    async function wait(ms: number) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    }
+
+    it('pushes one lone edit once, though the app renders again before the push', async () => {
+      const app = await mountApp();
+      app.edit();
+      app.rerender({});
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.flush).toHaveBeenCalledOnce();
+      expect(flag()).toBeNull();
+      await wait(60_000);
+      expect(app.flush).toHaveBeenCalledOnce();
+    });
+
+    it('pushes every lone edit, not every second one', async () => {
+      const app = await mountApp();
+      for (let n = 1; n <= 4; n += 1) {
+        app.edit();
+        app.rerender({});
+        await wait(20_000);
+        expect(app.flush).toHaveBeenCalledTimes(n);
+      }
+    });
+
+    it('does not push when nothing changed', async () => {
+      const app = await mountApp();
+      app.rerender({});
+      await wait(60_000);
+      expect(app.flush).not.toHaveBeenCalled();
+      expect(flag()).toBeNull();
+    });
+
+    it('sends an edit made during a push in the next one', async () => {
+      const app = await mountApp();
+      let finish = () => {};
+      let pushing = false;
+      app.rerender({ isMergeInProgress: () => pushing });
+      app.flush.mockImplementationOnce(() => {
+        pushing = true;
+        return new Promise<void>((resolve) => {
+          finish = () => {
+            pushing = false;
+            resolve();
+          };
+        });
+      });
+      app.edit();
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.flush).toHaveBeenCalledOnce();
+
+      app.edit();
+      // The push outlasts the quiet period of the second edit.
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS * 2);
+      expect(app.flush).toHaveBeenCalledOnce();
+      finish();
+      await flushPromises();
+      expect(flag()).toBe('1');
+
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS + LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS);
+      expect(app.flush).toHaveBeenCalledTimes(2);
+      expect(flag()).toBeNull();
+    });
+
+    it('keeps the edit when the tab hides during a push', async () => {
+      const app = await mountApp();
+      let finish = () => {};
+      app.flush.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      app.edit();
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      app.edit();
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      finish();
+      await flushPromises();
+      expect(flag()).toBe('1');
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS + LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS);
+      expect(app.flush).toHaveBeenCalledTimes(2);
+    });
+
+    it('holds an edit until a blocking job ends', async () => {
+      let busy = true;
+      const app = await mountApp({ isMergeInProgress: () => busy });
+      app.edit();
+      await wait(20_000);
+      expect(app.flush).not.toHaveBeenCalled();
+      expect(flag()).toBe('1');
+      busy = false;
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.flush).toHaveBeenCalledOnce();
+    });
+
+    it('holds an edit while a question is open, and pushes it after the next pull', async () => {
+      const app = await mountApp({ allowAutoPush: () => false });
+      app.edit();
+      await wait(20_000);
+      expect(app.flush).not.toHaveBeenCalled();
+      expect(flag()).toBe('1');
+      app.rerender({ allowAutoPush: () => true });
+      await wait(LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
+      expect(app.flush).toHaveBeenCalledOnce();
+    });
+
+    it('cancels a waiting push on unmount and leaves the flag for the next session', async () => {
+      const app = await mountApp();
+      app.edit();
+      app.unmount();
+      await wait(60_000);
+      expect(app.flush).not.toHaveBeenCalled();
+      expect(flag()).toBe('1');
+    });
+
+    it('cancels a waiting push on sign-out and sends it after the pull that follows sign-in', async () => {
+      const app = await mountApp();
+      app.edit();
+      app.rerender({ enabled: false });
+      await wait(60_000);
+      expect(app.flush).not.toHaveBeenCalled();
+      expect(flag()).toBe('1');
+
+      app.rerender({ enabled: true });
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.flush).not.toHaveBeenCalled();
+      await wait(LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
+      expect(app.pull).toHaveBeenCalledTimes(2);
+      expect(app.flush).toHaveBeenCalledOnce();
+    });
   });
 });
