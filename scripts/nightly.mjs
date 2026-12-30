@@ -285,6 +285,7 @@ const { values, positionals } = parseArgs({
   options: {
     all: { type: 'boolean' },
     build: { type: 'boolean' },
+    also: { type: 'string', multiple: true },
     ...Object.fromEntries(
       [
         ...['out', 'live', 'problem', 'before'],
@@ -517,7 +518,12 @@ const commands = {
     const { issue } = readState();
     if (!issue) throw new Error('there is no log issue');
     const pr = values.pr && { pr: Number(values.pr) };
-    writeLog(issue, { problem, outcome, ...pr }, say);
+    const also = [...new Set((values.also ?? []).filter((id) => id && id !== problem))];
+    writeLog(
+      issue,
+      { problem, ...(also.length > 0 ? { also } : {}), outcome, ...pr },
+      say
+    );
   },
 };
 
