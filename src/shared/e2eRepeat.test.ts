@@ -64,9 +64,12 @@ describe('repeating new and changed browser tests', () => {
     expect(new RegExp(fileFilter('e2e/a.spec.ts')).test('/repo/e2e/a-spec.ts')).toBe(false);
   });
 
-  it('starts a runner only when there is a spec to repeat', () => {
+  it('starts only the legs that have work to do', () => {
     expect(e2eLegs([])).toEqual(['smoke-1', 'smoke-2', 'visual']);
     expect(e2eLegs(['e2e/smoke/a.spec.ts'])).toEqual(['smoke-1', 'smoke-2', 'visual', 'repeat']);
+    expect(e2eLegs([], 'scoped')).toEqual(['smoke-1', 'visual']);
+    expect(e2eLegs(['e2e/smoke/a.spec.ts'], 'scoped')).toEqual(['smoke-1', 'visual', 'repeat']);
+    expect(e2eLegs(['e2e/smoke/a.spec.ts'], 'skip')).toEqual(['smoke-1']);
   });
 
   it('does not read a failed diff as "no specs changed"', () => {
@@ -84,6 +87,8 @@ describe('repeating new and changed browser tests', () => {
     expect(ci).toContain('leg: ${{ fromJSON(needs.scope.outputs.e2e_legs) }}');
     expect(ci).toContain('e2e_legs: ${{ steps.e2e-legs.outputs.legs }}');
     expect(ci).toMatch(/id: e2e-legs\n +run: node scripts\/ciE2eLegs\.mjs/);
-    expect(step('scope', 'ciE2eLegs.mjs').run).toContain("github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)");
+    const legsRun = step('scope', 'ciE2eLegs.mjs').run;
+    expect(legsRun).toContain("github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)");
+    expect(legsRun).toContain("steps.tested.outputs.tested == 'true' && 'skip' || steps.e2e-scope.outputs.mode");
   });
 });

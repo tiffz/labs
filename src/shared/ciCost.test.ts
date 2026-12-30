@@ -82,21 +82,47 @@ describe('skipping tests on main: has a pull request passed on this exact code?'
     expect(await lookup(artifacts, run)).toBeNull();
   });
 
+  it('supports a separate workflow and artifact prefix without cross-matching ci.yml', async () => {
+    const prodWorkflow = '.github/workflows/e2e-prod-build.yml';
+    const prodPrefix = 'tested-prod-tree-';
+    const prodGreen = { ...green, path: prodWorkflow };
+    const hit = await findGreenRun({
+      repo: 'o/r',
+      tree: 'abc',
+      workflow: prodWorkflow,
+      prefix: prodPrefix,
+      get: api({ [`name=${testedTreeArtifact('abc', prodPrefix)}&`]: { artifacts: [artifact] }, 'runs/7': prodGreen }),
+    });
+    expect(hit).toEqual(prodGreen);
+    const wrongWorkflow = await findGreenRun({
+      repo: 'o/r',
+      tree: 'abc',
+      workflow: prodWorkflow,
+      prefix: prodPrefix,
+      get: api({ [`name=${testedTreeArtifact('abc', prodPrefix)}&`]: { artifacts: [artifact] }, 'runs/7': green }),
+    });
+    expect(wrongWorkflow).toBeNull();
+  });
+
   it('answers tested=false when GitHub cannot be reached', () => {
     const out = path.join(mkdtempSync(path.join(tmpdir(), 'ci-cost-')), 'output');
-    execFileSync('node', [path.join(ROOT, 'scripts/ciTestedTree.mjs')], {
-      cwd: ROOT,
-      env: {
-        ...process.env,
-        GITHUB_EVENT_NAME: 'push',
-        GITHUB_REPOSITORY: 'o/r',
-        GITHUB_OUTPUT: out,
-        // Replaces fetch before the script loads, so the test needs no network and no waiting.
-        NODE_OPTIONS:
-          '--import=data:text/javascript,globalThis.fetch=async()=>({ok:false,status:403})',
+    execFileSync(
+      'node',
+      [path.join(ROOT, 'scripts/ciTestedTree.mjs'), '--workflow', '.github/workflows/e2e-prod-build.yml', '--prefix', 'tested-prod-tree-'],
+      {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          GITHUB_EVENT_NAME: 'push',
+          GITHUB_REPOSITORY: 'o/r',
+          GITHUB_OUTPUT: out,
+          // Replaces fetch before the script loads, so the test needs no network and no waiting.
+          NODE_OPTIONS:
+            '--import=data:text/javascript,globalThis.fetch=async()=>({ok:false,status:403})',
+        },
       },
-    });
-    expect(readFileSync(out, 'utf8')).toMatch(/^artifact=tested-tree-[0-9a-f]{40}\ntested=false\n$/);
+    );
+    expect(readFileSync(out, 'utf8')).toMatch(/^artifact=tested-prod-tree-[0-9a-f]{40}\ntested=false\n$/);
   });
 });
 
@@ -125,6 +151,12 @@ describe('ci.yml skips steps, never jobs', () => {
     for (const job of ['checks', 'build']) expect(jobText(CI, job)).not.toContain('needs.scope');
   });
 
+  it('skips duplicate react-hooks-ratchet runs on main when the exact tree already passed PR CI', () => {
+    const ratchet = jobText(CI, 'react-hooks-ratchet');
+    expect(ratchet).toMatch(/^ {4}needs: scope$/m);
+    expect(ratchet).toContain("github.event_name != 'push' || needs.scope.outputs.vitest_mode != 'skip'");
+  });
+
   describe('the e2e scope step', () => {
     const steps: Step[] = workflowJobSteps(CI, 'scope');
     const script = steps.find((s) => s.name === 'Detect e2e smoke scope')?.run ?? '';
@@ -141,15 +173,60 @@ describe('ci.yml skips steps, never jobs', () => {
 
     it.each([
       ['only Markdown', ['docs/a.md', 'src/shared/README.md'], 'mode=skip'],
+      ['only CI failure records', ['docs/ci-failures/foo.json'], 'mode=skip'],
       ['agent guidance and git hooks', ['.agents/rules/x.md', '.cursor/rules/x.mdc', '.claude/rules/x.md', '.husky/pre-commit'], 'mode=skip'],
       ['only unit tests', ['src/shared/agentHooks.test.ts', 'src/drums/foo.test.tsx'], 'mode=skip'],
       ['Markdown and one app', ['docs/a.md', 'src/drums/App.tsx'], 'mode=scoped'],
+      ['one app plus shared unit test and CI failure record', ['src/stanza/App.tsx', 'src/shared/foo.test.ts', 'docs/ci-failures/foo.json'], 'mode=scoped'],
       ['Markdown and shared code', ['docs/a.md', 'src/shared/x.ts'], 'mode=full'],
       ['a docs file that is data', ['docs/app-quality-tiers.json'], 'mode=full'],
+      ['one app plus non-test data file', ['src/drums/App.tsx', 'docs/app-quality-tiers.json'], 'mode=full'],
       ['a workflow', ['.github/workflows/ci.yml'], 'mode=full'],
       ['an unreadable diff', [], 'mode=full'],
     ])('%s', (_what, changed, mode) => {
       expect(modeFor(changed)).toBe(mode);
+    });
+  });
+
+  describe('runner-waste guards on companion workflows', () => {
+    const PROD_E2E = readFileSync(path.join(WORKFLOWS, 'e2e-prod-build.yml'), 'utf8');
+    const CODEQL = readFileSync(path.join(WORKFLOWS, 'codeql.yml'), 'utf8');
+    const LIVE_SITE = readFileSync(path.join(WORKFLOWS, 'live-site.yml'), 'utf8');
+
+    it('e2e-prod-build skips exact-tree main pushes and scopes <=3-app PRs', () => {
+      expect(PROD_E2E).toContain('ciTestedTree.mjs --workflow .github/workflows/e2e-prod-build.yml --prefix tested-prod-tree-');
+      const steps: Step[] = workflowJobSteps(PROD_E2E, 'e2e-prod-build');
+      const scope = steps.find((s) => s.name === 'Check whether prod build e2e is needed')?.run ?? '';
+      const runScope = (eventName: string, tested: string, changed: string[]) => {
+        const out = path.join(mkdtempSync(path.join(tmpdir(), 'prod-scope-')), 'output');
+        const stub = `git() { printf '%s\\n' "$FAKE_DIFF"; }\n`;
+        const resolved = scope
+          .replace(/\$\{\{\s*github\.event_name\s*\}\}/g, eventName)
+          .replace(/\$\{\{\s*steps\.tested\.outputs\.tested\s*\}\}/g, tested)
+          .replace(/\$\{\{.*?\}\}/g, 'main');
+        execFileSync('bash', ['-e', '-c', stub + resolved], {
+          env: { ...process.env, GITHUB_OUTPUT: out, FAKE_DIFF: changed.join('\n') },
+        });
+        return readFileSync(out, 'utf8').trim();
+      };
+      expect(runScope('push', 'true', [])).toBe('run=false\nmode=skip');
+      expect(runScope('push', 'false', [])).toBe('run=true\nmode=full');
+      expect(runScope('pull_request', 'false', ['docs/ci-failures/foo.json'])).toBe('run=false\nmode=skip');
+      expect(runScope('pull_request', 'false', ['src/stanza/App.tsx', 'src/shared/foo.test.ts'])).toBe('run=true\nmode=scoped');
+      expect(runScope('pull_request', 'false', ['src/shared/x.ts'])).toBe('run=true\nmode=full');
+      expect(runScope('pull_request', 'false', ['docs/app-quality-tiers.json'])).toBe('run=true\nmode=full');
+    });
+
+    it('CodeQL scans PRs and weekly schedule without re-scanning every push to main', () => {
+      expect(CODEQL).not.toMatch(/^ {2}push:/m);
+      expect(CODEQL).toMatch(/^ {2}pull_request:/m);
+      expect(CODEQL).toMatch(/^ {2}schedule:/m);
+    });
+
+    it('live-site runs only after a successful CI/CD deploy and checks out the deployed sha', () => {
+      expect(LIVE_SITE).toContain("github.event.workflow_run.conclusion == 'success'");
+      expect(LIVE_SITE).not.toContain("conclusion != 'cancelled'");
+      expect(LIVE_SITE).toContain('github.event.workflow_run.head_sha');
     });
   });
 });

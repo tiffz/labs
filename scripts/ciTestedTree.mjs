@@ -23,8 +23,9 @@ import { fileURLToPath } from 'node:url';
 import { githubGet } from './lib/githubGet.mjs';
 
 const CI_WORKFLOW = '.github/workflows/ci.yml';
+const DEFAULT_PREFIX = 'tested-tree-';
 
-export const testedTreeArtifact = (tree) => `tested-tree-${tree}`;
+export const testedTreeArtifact = (tree, prefix = DEFAULT_PREFIX) => `${prefix}${tree}`;
 
 /** Runs worth asking about: the artifact is live and came from this repo, not from a fork. */
 export function candidateRunIds(artifacts) {
@@ -35,9 +36,9 @@ export function candidateRunIds(artifacts) {
 }
 
 /** The artifact is uploaded before the tests finish, so only the run's own verdict counts. */
-export function isGreenPullRequestRun(run) {
+export function isGreenPullRequestRun(run, workflow = CI_WORKFLOW) {
   return (
-    run.path === CI_WORKFLOW &&
+    run.path === workflow &&
     run.event === 'pull_request' &&
     run.status === 'completed' &&
     run.conclusion === 'success'
@@ -45,17 +46,28 @@ export function isGreenPullRequestRun(run) {
 }
 
 /** The green PR run that tested `tree`, or null. `get` is injected so tests need no network. */
-export async function findGreenRun({ repo, tree, get }) {
-  const name = testedTreeArtifact(tree);
+export async function findGreenRun({ repo, tree, get, workflow = CI_WORKFLOW, prefix = DEFAULT_PREFIX }) {
+  const name = testedTreeArtifact(tree, prefix);
   const { artifacts } = await get(`repos/${repo}/actions/artifacts?name=${name}&per_page=20`);
   for (const id of candidateRunIds(artifacts)) {
     const run = await get(`repos/${repo}/actions/runs/${id}`);
-    if (isGreenPullRequestRun(run)) return run;
+    if (isGreenPullRequestRun(run, workflow)) return run;
   }
   return null;
 }
 
+function parseCliArgs(argv) {
+  let workflow = CI_WORKFLOW;
+  let prefix = DEFAULT_PREFIX;
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--workflow' && argv[i + 1]) workflow = argv[++i];
+    else if (argv[i] === '--prefix' && argv[i + 1]) prefix = argv[++i];
+  }
+  return { workflow, prefix };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { workflow, prefix } = parseCliArgs(process.argv.slice(2));
   const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
   let tested = false;
   if (process.env.GITHUB_EVENT_NAME === 'push') {
@@ -64,6 +76,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const run = await findGreenRun({
         repo: process.env.GITHUB_REPOSITORY,
         tree,
+        workflow,
+        prefix,
         get: (path) => githubGet(path, { token }),
       });
       tested = run !== null;
@@ -74,6 +88,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   console.log(`tested=${tested}`);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `artifact=${testedTreeArtifact(tree)}\ntested=${tested}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `artifact=${testedTreeArtifact(tree, prefix)}\ntested=${tested}\n`);
   }
 }

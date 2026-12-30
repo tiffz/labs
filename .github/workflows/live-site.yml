@@ -37,11 +37,12 @@ concurrency:
 
 jobs:
   live-site:
-    # After CI/CD, only for a push to main (or a deploy-stale-main.yml dispatch) that ran: a pull request run deploys nothing, and a
-    # cancelled one was superseded by a newer push that will trigger its own check.
+    # After CI/CD, only for a push to main (or a deploy-stale-main.yml dispatch) that succeeded:
+    # a pull request deploys nothing, and a failed or cancelled CI/CD run skipped `deploy`, so
+    # testing routes from that undeployed commit against the older live site produces false 404s.
     if: >-
       github.event_name != 'workflow_run' ||
-      (contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion != 'cancelled')
+      (contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -56,6 +57,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
 
       - name: Setup project (Node + cached deps)
         uses: ./.github/actions/setup-project

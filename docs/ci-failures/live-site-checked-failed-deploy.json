@@ -1,0 +1,47 @@
+{
+  "title": "Live site check ran after a failed CI/CD deploy and hit 404 on a new route",
+  "kind": "ci",
+  "class": "guardrail-coverage-gap",
+  "workflows": ["Live site check"],
+  "runs": [52646794814],
+  "rate": {
+    "red": 1,
+    "of": 98
+  },
+  "match": [
+    {
+      "test": "e2e/live/liveSite\\.live\\.ts",
+      "error": "the page returned HTTP 404"
+    }
+  ],
+  "whys": {
+    "Why did the live site return HTTP 404 for /cats/overhaul/?": [
+      {
+        "because": "Commit 52b243b added /cats/overhaul/ to routeRegistry, but its CI/CD run (52645160547) failed in e2e and skipped deploy, so GitHub Pages never served the route.",
+        "level": "event",
+        "basis": "measured",
+        "source": "gh run view 52645160547 showed conclusion=failure and deploy=skipped"
+      },
+      {
+        "because": "live-site.yml checked `workflow_run.conclusion != 'cancelled'` instead of `== 'success'` and checked out default main without `ref: workflow_run.head_sha`.",
+        "level": "code",
+        "basis": "read",
+        "source": ".github/workflows/live-site.yml lines 44 and 58"
+      },
+      {
+        "because": "No guardrail asserted that live-site.yml waits for a successful CI/CD run and checks out the deployed sha.",
+        "level": "system",
+        "basis": "read",
+        "source": "src/shared/staleMainDeploy.test.ts checked event filtering but not conclusion or ref"
+      }
+    ]
+  },
+  "siblings": "Any workflow_run consumer that triggers on CI/CD completion without checking conclusion == 'success'. Only live-site.yml uses workflow_run on CI/CD.",
+  "wrongIf": "Live site check runs after a failed CI/CD push to main and flags a 404 for a route that was never deployed.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "Require workflow_run.conclusion == 'success' and check out workflow_run.head_sha in .github/workflows/live-site.yml.",
+    "guard": "src/shared/ciCost.test.ts"
+  }
+}

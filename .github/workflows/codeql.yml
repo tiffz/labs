@@ -1,14 +1,6 @@
 name: CodeQL
 
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - '**.ts'
-      - '**.tsx'
-      - '**.js'
-      - '**.jsx'
-      - '.github/workflows/codeql.yml'
   pull_request:
     branches: [ main ]
     paths:
@@ -18,7 +10,7 @@ on:
       - '**.jsx'
       - '.github/workflows/codeql.yml'
   schedule:
-    # Weekly full scan (Tuesday 08:00 UTC) catches new query-pack findings.
+    # Weekly full scan (Tuesday 08:00 UTC) catches new query-pack findings on main.
     - cron: '0 8 * * 2'
   workflow_dispatch:
 
