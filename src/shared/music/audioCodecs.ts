@@ -1,10 +1,31 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { fetchFile, toBlobURL } from '@ffmpeg/util';
+import { fetchFile } from '@ffmpeg/util';
 import type { ExportFormat } from './exportTypes';
 import { encodeMp3FromPcm } from './mp3Encoder';
 
 /** The installed version, from package.json (vite.config.ts), so an update cannot move one without the other. */
 declare const __FFMPEG_CORE_VERSION__: string;
+
+/**
+ * SHA-256 of each file we load from that version. A new version needs new ones:
+ * `shasum -a 256 node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.{js,wasm}`
+ */
+const FFMPEG_CORE_SHA256 = {
+  'ffmpeg-core.js': '3768cf6956aed622263e073851e8fbda70fc18edf6b4daa66d04ae55ed262b5f',
+  'ffmpeg-core.wasm': '835a6df221f059011db44c2d3a77bdfc3028518e505e9deb05c380ccc6fd5996',
+};
+
+/** Downloads one core file and gives it a blob URL, if it is the file we chose. */
+async function coreFileUrl(file: keyof typeof FFMPEG_CORE_SHA256, type: string): Promise<string> {
+  const response = await fetch(`https://unpkg.com/@ffmpeg/core@${__FFMPEG_CORE_VERSION__}/dist/esm/${file}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const hex = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+  if (hex !== FFMPEG_CORE_SHA256[file]) {
+    throw new Error("The audio encoder we downloaded isn't the one we expected. Try again, or export WAV or MP3.");
+  }
+  return URL.createObjectURL(new Blob([bytes], { type }));
+}
 
 let ffmpegInstance: FFmpeg | null = null;
 let ffmpegLoadPromise: Promise<FFmpeg> | null = null;
@@ -18,13 +39,16 @@ function ensureFfmpegLoaded(): Promise<FFmpeg> {
   }
   ffmpegLoadPromise = (async () => {
     const ffmpeg = new FFmpeg();
-    const base = `https://unpkg.com/@ffmpeg/core@${__FFMPEG_CORE_VERSION__}/dist/esm`;
-    const coreURL = await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript');
-    const wasmURL = await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm');
+    const coreURL = await coreFileUrl('ffmpeg-core.js', 'text/javascript');
+    const wasmURL = await coreFileUrl('ffmpeg-core.wasm', 'application/wasm');
     await ffmpeg.load({ coreURL, wasmURL });
     ffmpegInstance = ffmpeg;
     return ffmpeg;
   })();
+  // Forget a failed load, so trying again downloads again.
+  ffmpegLoadPromise.catch(() => {
+    ffmpegLoadPromise = null;
+  });
   return ffmpegLoadPromise;
 }
 

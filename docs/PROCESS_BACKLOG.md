@@ -80,7 +80,6 @@ What can lose data is in the list above.
 - P3: split files when you next touch them: `StanzaWorkspace` (4,646 lines), Scales `SessionScreen`, Encore `LibraryScreen`, `PlaylistImportDialog`, `useSongPageMediaHub`, `PracticeExerciseFocusDialog`, `VexFlowRenderer` (one 1,000-line effect), `ScoreDisplay`, `DrumAccompaniment`, `speechBubbleLayout`, `vite.config.ts`, `appSharedThemes.css`.
 - P3: ratchets to lower: React Compiler rules (617), [`!important`](CSS_IMPORTANT_AUDIT.md) (258), import cycles (`sharedModuleCycles.test.ts`).
 - P3: remove the dead `piano` theme.
-- P3: try `pdfjs-dist` 6, now that Node is 22.13 or newer.
 - P3: `labs-session-bff` needs `@cloudflare/workers-types` 5.
 - P3: the debug dock lacks a shortcut key, and `?debug` is lost on navigation (ADR 0026).
 
