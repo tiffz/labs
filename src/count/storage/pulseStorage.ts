@@ -19,6 +19,9 @@ export interface SongProfile {
 }
 
 function openDb(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(new Error('IndexedDB is unavailable'));
+  }
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
@@ -28,7 +31,7 @@ function openDb(): Promise<IDBDatabase> {
       }
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onerror = () => reject(request.error ?? new Error('Failed to open IndexedDB'));
   });
 }
 
@@ -43,8 +46,16 @@ function runTransaction<T>(
         const store = tx.objectStore(STORE_NAME);
         const req = fn(store);
         req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
+        req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
         tx.oncomplete = () => db.close();
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error ?? new Error('IndexedDB transaction failed'));
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+        };
       }),
   );
 }
@@ -64,15 +75,7 @@ export async function saveProfile(
 }
 
 export async function listProfiles(): Promise<SongProfile[]> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.getAll();
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-    tx.oncomplete = () => db.close();
-  });
+  return runTransaction('readonly', (store) => store.getAll());
 }
 
 export async function deleteProfile(id: number): Promise<void> {
