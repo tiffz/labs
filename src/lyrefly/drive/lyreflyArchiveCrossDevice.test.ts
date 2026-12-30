@@ -18,7 +18,7 @@ import {
   ensureLyreflyArchive,
   updatePublishLogEntry,
 } from '../db/lyreflyProjectMutations';
-import { createBlankComicProject } from '../types';
+import { createBlankComicProject, projectToSummary } from '../types';
 import type { ComicArchiveBinder, ComicProject, PublishLogEntry } from '../types';
 
 vi.mock('../../shared/drive/driveFetch', () => ({
@@ -147,6 +147,43 @@ describe('publish log across devices — full pull sequence', () => {
     // The remote clock is newer, so this device must at least look at the package.
     expect(driveListFilesMock).toHaveBeenCalled();
     expect(await localRows(project)).toEqual(['a', 'b']);
+  });
+});
+
+describe('comic settings across devices — full pull sequence', () => {
+  /** This device holds the comic; Drive holds `remote`, saved by another device. Pull. */
+  async function pull(remote: ComicProject): Promise<void> {
+    driveListFilesMock.mockImplementation(async (_token: string, q: string) =>
+      q.includes("'project-folder' in parents")
+        ? { files: [{ id: 'project-json', name: 'project.json' }, { id: 'layout-json', name: 'layout.json' }] }
+        : { files: [] },
+    );
+    driveGetMediaMock.mockImplementation(async (_token: string, fileId: string) =>
+      JSON.stringify(fileId === 'project-json' ? remote : { schemaVersion: 1, order: remote.layoutOrder }),
+    );
+    const { payload } = mergeLyreflySyncPayload(await readLyreflyLocalPayload(), { projects: [projectToSummary(remote)] });
+    await writeLyreflyLocalPayload(payload);
+    await downloadMissingLyreflyProjectSidecars('token', payload, vi.fn());
+  }
+  const before = { title: 'Working title', subtitle: 'old', status: 'archived', finalArtVersionId: 'draft' } as const;
+  const after = { title: 'Final title', subtitle: 'new', status: 'wip', finalArtVersionId: 'final' } as const;
+
+  it('the later rename, subtitle, status and final art reach a device that already has the comic', async () => {
+    const project = await seedHydratedProject([]);
+    await lyreflyDb.projects.update(project.id, before);
+
+    await pull({ ...project, ...after, updatedAt: T1 });
+
+    expect(await lyreflyDb.projects.get(project.id)).toMatchObject({ ...after, updatedAt: T1 });
+  });
+
+  it('an older copy on Drive does not undo them', async () => {
+    const project = await seedHydratedProject([]);
+    await lyreflyDb.projects.update(project.id, { ...after, updatedAt: T1 });
+
+    await pull({ ...project, ...before });
+
+    expect(await lyreflyDb.projects.get(project.id)).toMatchObject({ ...after, updatedAt: T1 });
   });
 });
 

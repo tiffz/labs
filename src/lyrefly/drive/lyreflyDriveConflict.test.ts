@@ -35,7 +35,7 @@ const syncMeta = {
 };
 
 describe('lyreflyProjectMergeWouldLoseContent (ADR 0020 dry run)', () => {
-  it('flags differing non-empty titles (local wins, remote rename lost)', () => {
+  it('flags differing non-empty titles (one rename would be lost)', () => {
     expect(
       lyreflyProjectMergeWouldLoseContent(
         project({ id: 'p1', title: 'Local Title' }),
@@ -53,7 +53,7 @@ describe('lyreflyProjectMergeWouldLoseContent (ADR 0020 dry run)', () => {
     ).toBe(true);
   });
 
-  it('is safe when only one side has a subtitle and status diverges (rank union)', () => {
+  it('is safe when only one side has a subtitle and status diverges (the newer wins)', () => {
     expect(
       lyreflyProjectMergeWouldLoseContent(
         project({ id: 'p1', title: 'Same', status: 'wip' }),

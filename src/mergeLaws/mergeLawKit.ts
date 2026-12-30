@@ -74,7 +74,6 @@ export const UNION: Reasons = {
 };
 /** A field where this device's copy wins whatever the clocks say. */
 export const thisDevice = (why: string): Reasons => ({ order: why, newer: why, ...KEPT });
-export const STUCK = thisDevice('BUG: each device keeps its own value, so a later edit from the other never arrives.');
 export const STAGE_DONE: Reasons = { newer: 'Done beats not done: a stage finished on either device stays finished.', ...KEPT };
 export const DRIVE_ID = thisDevice('Names a file on Drive. Either copy\'s file holds the same bytes, so this device keeps its own.');
 export const TIE = 'Equal clocks mean the same save, so each device keeps its own copy.';
