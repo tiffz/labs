@@ -1,12 +1,11 @@
 import { useGLTF } from '@react-three/drei';
 
-/** Google CDN Draco decoder — fallback when legacy GLBs still use KHR_draco_mesh_compression. */
-const DRACO_DECODER_PATH = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
+// `false`: none of our models use Draco, and by default drei points at a decoder on Google's servers.
 
 export function useMuscleGltf(url: string) {
-  return useGLTF(url, DRACO_DECODER_PATH);
+  return useGLTF(url, false);
 }
 
 export function preloadMuscleGltf(url: string) {
-  useGLTF.preload(url, DRACO_DECODER_PATH);
+  useGLTF.preload(url, false);
 }
