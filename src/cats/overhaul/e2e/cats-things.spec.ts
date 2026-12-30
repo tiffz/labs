@@ -42,24 +42,35 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await start(page, 1000);
     // A phone shows part of the room, so ask the box and not the mouse.
-    const box = page.locator('.owned-item-button').first();
-    await box.dispatchEvent('click');
+    await page.locator('.owned-item-button').first().dispatchEvent('click');
     const card = page.getByRole('dialog');
     await expect(card).toBeInViewport({ ratio: 1 });
 
+    // Watch the drawing: the button goes away when the cat gets in, and two boxes can share a label.
+    // React numbers the colour fades afresh on every redraw, so leave their ids out.
+    const box = page.locator('.owned-item').first();
+    const drawing = () =>
+      box.evaluate(
+        (el) =>
+          el.getAttribute('aria-label') +
+          el.innerHTML.replace(/ id="[^"]*"|url\([^)]*\)/g, '')
+      );
+    const first = await drawing();
     const swap = card.getByRole('button', { name: /^Surprise swap/ });
     const before = await swap.boundingBox();
+    // The card changes a moment before the room does, so wait for the room after each swap.
     await swap.click();
-    const look = (await box.getAttribute('aria-label'))!;
+    await expect.poll(drawing).not.toBe(first);
+    const second = await drawing();
     await swap.click();
-    await expect(box).not.toHaveAttribute('aria-label', look);
+    await expect.poll(drawing).not.toBe(second);
     expect(await swap.boundingBox()).toEqual(before);
 
     await card.getByRole('button', { name: 'Take the last one back' }).click();
-    await expect(box).toHaveAttribute('aria-label', look);
+    await expect.poll(drawing).toBe(second);
     await card.getByRole('button', { name: /^Sell it/ }).click();
     await expect(card).toHaveCount(0);
-    await expect(page.locator('.owned-item-button')).toHaveCount(2);
+    await expect(page.locator('.owned-item')).toHaveCount(2);
     await expect(
       page.getByRole('button', { name: /^Cardboard Box ×2/ })
     ).toBeVisible();

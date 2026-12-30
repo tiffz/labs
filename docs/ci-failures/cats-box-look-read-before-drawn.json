@@ -1,0 +1,46 @@
+{
+  "title": "The cat box test remembered the box's look before the swap was drawn",
+  "kind": "test",
+  "class": "test-races-app",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [52646209853, 52648901140, 52657157227],
+  "rate": {
+    "red": 3,
+    "of": 8
+  },
+  "match": [
+    {
+      "test": "cats-things.spec.ts",
+      "error": "toHaveAttribute"
+    }
+  ],
+  "whys": {
+    "Why did taking the last swap back not bring the look the test expected?": [
+      {
+        "because": "Swaps are random, yet all three runs expected \"wide brick box with a label, open\". That is the look the box starts with, so the test remembered it from before the first swap.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the logs of the three runs, and the starting look read in the browser"
+      },
+      {
+        "because": "The test read the look straight after the click. React draws the swap in a later task, and nothing waited for it.",
+        "level": "code",
+        "basis": "measured",
+        "source": "holding React's tasks back 250 ms gave the same failure at both widths; the fixed test passed 6 of 6 under the same hold"
+      },
+      {
+        "because": "The test only failed on slow machines: here it passed 16 of 16, so running it before the merge showed nothing.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "Ruled out: the cat climbing into the box, which hides its button. Waiting 6 s for the cat did not fail the old test. The new test does not depend on that button. Two boxes can share a label (10 of 20,000 swaps kept theirs), so the test compares the drawing.",
+  "wrongIf": "The test fails while expecting a look other than the starting one.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "The test waits for the first swap to be drawn before it remembers the look, and compares the drawing of the box instead of the label on its button.",
+    "guard": "src/cats/overhaul/e2e/cats-things.spec.ts"
+  }
+}
