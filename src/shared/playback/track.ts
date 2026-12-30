@@ -17,9 +17,10 @@ export class Track {
   private instrument: Instrument;
   private gainNode: GainNode;
   private events: NoteEvent[] = [];
-  private scheduledUpTo: number = -1;  // Beat position we've scheduled up to
+  /** The last note queued: its pass through the loop, and its beat in that pass. */
+  private scheduledLoop: number = -1;
+  private scheduledUpTo: number = -1;
   private muted: boolean = false;
-  private lastLoopScheduled: number = -1;  // Track which loop we last scheduled for
   
   constructor(
     id: string,
@@ -45,8 +46,7 @@ export class Track {
    */
   setEvents(events: NoteEvent[]): void {
     this.events = events.slice().sort((a, b) => a.beatPosition - b.beatPosition);
-    this.scheduledUpTo = -1;
-    this.lastLoopScheduled = -1;
+    this.resetScheduling();
   }
   
   /**
@@ -78,23 +78,19 @@ export class Track {
     // Calculate loop offset relative to transport's current loop
     const loopOffset = loopNumber - currentTransportLoop;
     
-    // Handle new loop - reset scheduling when we enter a new loop
-    const isNewLoop = loopNumber > this.lastLoopScheduled;
-    
-    // If we're in a new loop, reset scheduledUpTo to allow scheduling all events again
-    if (isNewLoop) {
-      this.scheduledUpTo = -1;
-      this.lastLoopScheduled = loopNumber;
-    }
-    
     for (const event of this.events) {
       const beatPosition = event.beatPosition;
       
       // Skip if not in range
       if (beatPosition < fromBeat || beatPosition >= toBeat) continue;
       
-      // Skip if already scheduled for this loop
-      if (beatPosition <= this.scheduledUpTo && !isNewLoop) continue;
+      // Skip if already queued. The look-ahead can run passes past the one playing.
+      if (
+        loopNumber < this.scheduledLoop ||
+        (loopNumber === this.scheduledLoop && beatPosition <= this.scheduledUpTo)
+      ) {
+        continue;
+      }
       
       // Calculate absolute audio time for this beat with correct loop offset
       const audioTime = transport.beatToAudioTime(beatPosition, loopOffset);
@@ -116,10 +112,8 @@ export class Track {
         });
       });
       
-      // Update scheduled position
-      if (beatPosition > this.scheduledUpTo) {
-        this.scheduledUpTo = beatPosition;
-      }
+      this.scheduledLoop = loopNumber;
+      this.scheduledUpTo = beatPosition;
     }
   }
   
@@ -127,8 +121,8 @@ export class Track {
    * Reset scheduling state (call when tempo/content changes)
    */
   resetScheduling(): void {
+    this.scheduledLoop = -1;
     this.scheduledUpTo = -1;
-    this.lastLoopScheduled = -1;
   }
   
   /**

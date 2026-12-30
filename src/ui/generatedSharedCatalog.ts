@@ -4841,7 +4841,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "class",
     "demoId": null
   },

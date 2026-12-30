@@ -14,10 +14,6 @@ export class Transport {
   private _tempo: number = 120;
   private _loopDurationBeats: number = 16;
   private _timeSignature: TimeSignature = { numerator: 4, denominator: 4 };
-  private lastReportedLoop: number = -1;
-  
-  // Callbacks
-  private onLoopCallback?: () => void;
   
   constructor(audioContext: AudioContext) {
     this.audioContext = audioContext;
@@ -39,7 +35,6 @@ export class Transport {
     this._timeSignature = timeSignature;
     this.startTime = this.audioContext.currentTime + leadInSec;
     this.playing = true;
-    this.lastReportedLoop = -1;
   }
   
   /**
@@ -64,18 +59,7 @@ export class Transport {
     if (!this.playing) return 0;
     
     const beatsElapsed = this.elapsedSeconds() * (this._tempo / 60);
-    const position = beatsElapsed % this._loopDurationBeats;
-    
-    // Detect loop boundary crossing and fire callback
-    const currentLoop = this.getLoopCount();
-    if (currentLoop > this.lastReportedLoop) {
-      this.lastReportedLoop = currentLoop;
-      if (this.onLoopCallback) {
-        this.onLoopCallback();
-      }
-    }
-    
-    return position;
+    return beatsElapsed % this._loopDurationBeats;
   }
   
   /**
@@ -218,13 +202,6 @@ export class Transport {
     const currentBeat = this.getPositionInBeats();
     const beatsPerMeasure = this.beatsPerMeasure;
     return Math.ceil(currentBeat / beatsPerMeasure) * beatsPerMeasure;
-  }
-  
-  /**
-   * Set callback for loop events
-   */
-  onLoop(callback: () => void): void {
-    this.onLoopCallback = callback;
   }
   
   /**

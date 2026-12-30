@@ -22,6 +22,7 @@ import {
   CHART_BACKGROUND_LOOK_AHEAD_SEC,
   LookAheadAudioScheduler,
 } from '../audio/platform/scheduling/LookAheadAudioScheduler';
+import { PreciseScheduler } from '../audio/preciseScheduler';
 import { attachTransportVisibilityGuard } from '../audio/platform/scheduling/transportVisibility';
 import { usePlaybackWakeLock } from '../audio/usePlaybackWakeLock';
 import { ensureAudioContextRunning } from '../playback/audioContextLifecycle';
@@ -101,7 +102,6 @@ export function useChartChordPlayback({
   const transportRef = useRef<LookAheadAudioScheduler | null>(null);
   const stepIndexRef = useRef(0);
   const measureStartPerfRef = useRef(0);
-  const animFrameRef = useRef<number | null>(null);
   const playbackGenerationRef = useRef(0);
   const loopPlaybackRef = useRef(false);
   const activeStepsRef = useRef<ChartPlaybackStep[]>([]);
@@ -479,8 +479,6 @@ export function useChartChordPlayback({
 
   useEffect(() => {
     if (!playing) {
-      if (animFrameRef.current !== null) cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = null;
       lastBeatUiPerfRef.current = 0;
       return;
     }
@@ -502,14 +500,12 @@ export function useChartChordPlayback({
         lastBeatUiPerfRef.current = now;
         setPlaybackBeatTime(nextBeatTime);
       }
-      animFrameRef.current = requestAnimationFrame(tick);
     };
 
-    animFrameRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (animFrameRef.current !== null) cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = null;
-    };
+    // Frames stop in a hidden tab; this loop swaps to a timer there, so the clicks go on with the chords.
+    const loop = new PreciseScheduler();
+    loop.startLoop(tick);
+    return () => loop.stopLoop();
     // instrumentSessionRef/metronome refs are stable; only playing/tempo/pollMetronome gate this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- instrumentSessionRef
   }, [playing, tempo, pollMetronome]);
