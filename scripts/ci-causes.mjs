@@ -8,6 +8,7 @@
  *   npm run ci:causes -- --new <run-id>    start a record for that run
  *   npm run ci:causes -- --check           exit 1 when something needs work (the weekly job)
  *
+ * It refuses, with exit 1, while a record in this checkout is incomplete.
  * Exit 2 means there is no result: GitHub could not be read, or this script broke. The process:
  * docs/CI_FAILURE_LOOP.md.
  */
@@ -18,8 +19,11 @@ import {
   CAUSES_DIR,
   classesOwed,
   explainRun,
+  loadCauses,
   loadKnownCauses,
   MIN_DAYS_TO_HOLD,
+  problemsWith,
+  readKnownClasses,
   stateOf,
   weeklyTrend,
 } from './lib/ciCauses.mjs';
@@ -135,6 +139,16 @@ async function fixedAt(cause) {
   return times.some(Number.isNaN) ? null : Math.max(...times);
 }
 
+// A thin record would count as an explanation. Only this checkout's: its author can fix it.
+const knownClasses = readKnownClasses();
+const thin = loadCauses().flatMap((c) =>
+  problemsWith(c, { knownClasses }).map((p) => `- ${CAUSES_DIR}/${c.id}.json ${p}`)
+);
+if (!newRun && thin.length > 0) {
+  console.log(`No report until these records are complete:\n\n${thin.join('\n')}`);
+  process.exit(1);
+}
+
 const causes = loadKnownCauses();
 const { runs, skipped } = await finishedRuns();
 for (const run of runs) Object.assign(run, { causes: [], unexplained: [] });
@@ -206,7 +220,10 @@ function startRecord(run) {
         { because: 'TODO', level: 'system', basis: 'inferred', source: '' },
       ],
     },
-    siblings: 'TODO',
+    siblings: {
+      search: 'TODO what you looked for, and where',
+      found: [{ where: 'TODO', issue: 'TODO or "fixed": true instead' }],
+    },
     wrongIf: 'TODO',
     fix: {
       prs: ['this'],

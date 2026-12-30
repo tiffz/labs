@@ -68,7 +68,6 @@ npm run test:audio:regression:update
 
 ## CI signals
 
-- **`Visual regression (advisory)` warning** on `main` → download artifacts and run this skill.
 - **Nightly `Run visual regression baselines`** red → blocking; fix or update baselines before ignoring.
 
 ## Local dashboard

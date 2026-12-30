@@ -29,15 +29,15 @@ Full merge bar unchanged for cross-cutting changes: presubmit + full CI on `src/
 
 See [`scripts/presubmit.sh`](../scripts/presubmit.sh) and [`scripts/diff-change-class.mjs`](../scripts/diff-change-class.mjs).
 
-## Time budgets (targets)
+## Time budgets
 
-| Gate                       | Target   |
-| -------------------------- | -------- |
-| Pre-commit (`test:staged`) | ≤ 90s    |
-| Presubmit                  | ≤ 5 min  |
-| CI (scoped PR)             | ≤ 8 min  |
-| CI (cross-cutting)         | ≤ 10 min |
-| Nightly                    | ≤ 45 min |
+| Gate                       | Target   | Measured, December 2026                             |
+| -------------------------- | -------- | --------------------------------------------------- |
+| Pre-commit (`test:staged`) | ≤ 90s    | 87s for Cats and the guards on a busy machine       |
+| Presubmit                  | none set | About 20 min for a cross-cutting change             |
+| CI (scoped PR)             | ≤ 8 min  | 2.7 to 7.5 min in 6 of 8 runs; the others 10 and 13 |
+| CI (cross-cutting)         | ≤ 12 min | 7.8 to 12.3 min in 48 of 50 runs; median 10.2       |
+| Nightly                    | ≤ 25 min | 15 to 23 min                                        |
 
 Presubmit runs checks in dependency stages with intra-stage parallelism
 (`scripts/presubmit-parallel.mjs`); scoped e2e runs alone so interaction-latency
@@ -109,13 +109,13 @@ downloader with CI green, and the guard then failed in unrelated pre-commit hook
 diff through the new runner fails on that guard. `ciScopeGuardrails.test.ts` fails if the runner goes
 back to a list or the derivation misses a shared test that reads files.
 
-The pre-commit hook (`test:staged`) is not covered; it is a backstop, and presubmit + CI are the gate.
+The pre-commit hook (`test:staged`) runs them too for an app-only commit.
 
 **Intentional asymmetry (documented, not drift):** on cross-cutting diffs CI runs **full Vitest** while local presubmit stays **scoped** (`test:changed-apps`). Local optimizes wall time before push; CI is the merge gate and pays the full cost once. Every other check runs identically in both places (`check:*` contract scripts, lint, typecheck, knip, build, playback regressions).
 
 **Push parity:** On `push` to `main`, scoped e2e **must** receive `${{ github.event.before }}` as the merge base (same as scoped Vitest). Calling `node scripts/run-scoped-e2e.mjs` with no argument defaults to `origin/main` (= `HEAD` on push) and silently runs **full smoke** — see `ciScopeGuardrails.test.ts`.
 
-**Workflow / e2e-only commits:** Touching `.github/workflows/` or `e2e/**` forces **full** smoke in CI even for single-app muscle/encore diffs. Expect unrelated perf/layout flakes; fix root cause or use scoped paths in a follow-up commit.
+**Workflow / e2e-only commits:** Touching `.github/workflows/` or `e2e/**` forces **full** smoke in CI even for single-app muscle/encore diffs. Expect unrelated perf/layout flakes; fix root cause or use scoped paths in a follow-up commit. Locally, the few workflows that open no page, such as `deploy-session-bff.yml`, start no browser test (`NO_PAGE_WORKFLOWS` in [`changedFiles.mjs`](../scripts/lib/changedFiles.mjs)).
 
 ### Full smoke runs every spec
 

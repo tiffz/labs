@@ -32,5 +32,4 @@ Read skill [`labs-visual-judge`](../skills/labs-visual-judge/SKILL.md) (diff tri
 
 ## CI signals = agent todo
 
-- Scoped PR visual step is **blocking** — a failure means judge now (skill `labs-visual-judge`).
-- `Visual regression (advisory)` warning on cross-cutting diffs — download `visual-regression-artifacts` and judge before merge.
+- The visual step is **blocking**, scoped or full — a failure means judge now (skill `labs-visual-judge`).

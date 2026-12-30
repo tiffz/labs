@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
-import { formatReport, isTrusted, judgeLoop, revertedIn, whyNotPropose, whyNotStart } from './lib/agentLoops.mjs';
+import { formatReport, isTrusted, judgeLoop, readUsage, revertedIn, whyNotPropose, whyNotStart } from './lib/agentLoops.mjs';
 
 const LABEL = 'agent-loops';
 const REPO = process.env.GITHUB_REPOSITORY || 'tiffz/labs';
@@ -72,7 +72,7 @@ const commands = {
         loop,
         switchState: facts.switchIssue?.state,
         health: loop && judgeLoop(loop, facts, now),
-        usagePercent: values.usage === undefined ? NaN : Number(values.usage),
+        usagePercent: readUsage(values.usage),
         maxUsage: config.maxWeeklyUsagePercent,
       }),
       'go',

@@ -15,31 +15,11 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VISUAL_ROUTE_SPECS, appForRoute } from '../e2e/routeRegistry';
+// @ts-expect-error -- plain .mjs script module, no types
+import { listChangedFiles, resolveBaseRef } from './lib/changedFiles.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_DIR = path.join(REPO_ROOT, 'e2e/visual/apps.visual.spec.ts-snapshots');
-
-function gitRef(base?: string): string {
-  if (base) return base;
-  try {
-    execSync('git rev-parse --verify origin/main', { stdio: 'ignore' });
-    return 'origin/main';
-  } catch {
-    return 'HEAD~1';
-  }
-}
-
-function changedFiles(baseRef: string): string[] {
-  try {
-    return execSync(`git diff --name-only ${baseRef}...HEAD`, { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-  } catch {
-    return execSync(`git diff --name-only ${baseRef} HEAD`, { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-  }
-}
 
 const CROSS_CUTTING = [
   /^src\/shared\//,
@@ -52,8 +32,7 @@ const CROSS_CUTTING = [
   /^public\//,
 ];
 
-const baseRef = gitRef(process.argv[2]);
-const files = changedFiles(baseRef);
+const files: string[] = listChangedFiles(resolveBaseRef(process.argv[2]));
 
 if (files.length === 0) {
   console.log('run-scoped-visual: no changed files; running full visual suite');

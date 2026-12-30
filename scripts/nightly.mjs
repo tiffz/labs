@@ -40,7 +40,7 @@ import {
 } from './nightly/judge.mjs';
 import { BRANCH_PREFIX, judgeBranch, undoneBy } from './nightly/limits.mjs';
 import { freshUrl, measure } from './nightly/measure.mjs';
-import { isTrusted, judgeLoop, revertedIn, whyNotStart } from './lib/agentLoops.mjs';
+import { isTrusted, judgeLoop, readUsage, revertedIn, whyNotStart } from './lib/agentLoops.mjs';
 
 const LIVE = 'https://labs.tiffzhang.com';
 const LABEL = 'nightly-agent';
@@ -249,10 +249,12 @@ const planFor = (pages, all) => ({
 async function measureTo({ out, build, plan }) {
   const changes = () => git('status', '--porcelain') !== '';
   const dirty = changes();
-  if (build)
+  if (build) {
+    execFileSync('node', ['scripts/require-browser.mjs'], { stdio: 'inherit' });
     execFileSync('npm', ['run', 'build'], {
       stdio: ['ignore', 'ignore', 'inherit'],
     });
+  }
   const server = build ? await serveDist() : null;
   const origin = server ? `http://127.0.0.1:${server.address().port}` : LIVE;
   try {
@@ -338,13 +340,11 @@ function readLoopBlockers(usageRaw) {
   // If no `agent-loops` master switch issue has been created yet, defer to `nightly-agent` (#404);
   // once created, closing `agent-loops` stops nightly-quality too.
   const switchState = switchIssue ? switchIssue.state : 'open';
-  const usagePercent =
-    usageRaw === undefined ? 0 : Number(usageRaw);
   return whyNotStart({
     loop,
     switchState,
     health,
-    usagePercent,
+    usagePercent: readUsage(usageRaw),
     maxUsage: config.maxWeeklyUsagePercent,
   });
 }

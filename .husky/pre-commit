@@ -85,30 +85,6 @@ if git diff --cached --name-only --quiet -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.jso
 else
   npm run typecheck
 
-  first_match() {
-    pattern="$1"
-    if command -v rg >/dev/null 2>&1; then
-      match="$(printf '%s\n' "$STAGED_FILES" | rg -m 1 "$pattern" || true)"
-      if [ -n "$match" ]; then
-        printf '%s\n' "$match"
-      fi
-    else
-      printf '%s\n' "$STAGED_FILES" | grep -E "$pattern" | head -n 1
-    fi
-  }
-
-  # Check if regression test files or cat app files are staged
-  REGRESSION_FILES_CHANGED=$(first_match '\.regression\.test\.(ts|tsx)$|^src/cats/')
-  BPM_BENCHMARK_FILES_CHANGED=$(first_match '^src/shared/beat/(bpmDetectionBenchmark\.test\.ts|regression/tempoDetectorInterface\.ts|regression/tempoDetectors\.ts|regression/tempoDetectorCore\.ts|tempoEnsemble\.ts|regression/syntheticAudioGenerator\.ts)$')
-
-  if [ -n "$BPM_BENCHMARK_FILES_CHANGED" ]; then
-    echo "BPM detector files changed, running full tests including benchmarks..."
-    INCLUDE_BEAT_BENCHMARK=true npm test
-  elif [ -n "$REGRESSION_FILES_CHANGED" ]; then
-    echo "Cat/regression files changed, running full tests..."
-    npm test
-  else
-    echo "Running staged tests (scoped to changed apps when possible)..."
-    npm run test:staged
-  fi
+  # Which tests: scripts/run-staged-tests.mjs.
+  npm run test:staged
 fi

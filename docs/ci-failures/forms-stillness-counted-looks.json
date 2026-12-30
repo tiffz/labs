@@ -39,7 +39,10 @@
     "The canvas was still moving: its box is the same in every look after 1.6 s.",
     "Slowness alone, made on a Mac: 4 of 4 passed with software drawing, and 4 of 4 with the CPU slowed six times as well."
   ],
-  "siblings": "No other browser test counts looks. Running a test a second behind the page (LABS_E2E_LATE_MS=1000) can miss this kind: the old test passed that way on a Mac.",
+  "siblings": {
+    "search": "Every browser test, for one that counts looks. None does. Running a test a second behind the page (LABS_E2E_LATE_MS=1000) can miss this kind: the old test passed that way on a Mac.",
+    "found": []
+  },
   "wrongIf": "It fails again at the same step while the trace shows the canvas in one place for more than a second.",
   "fix": {
     "prs": ["this"],

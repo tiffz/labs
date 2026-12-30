@@ -6,6 +6,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { skipQuarantined } from './e2eQuarantine.mjs';
+import { listChangedFiles, resolveBaseRef } from './lib/changedFiles.mjs';
 
 const LAYOUT_SPECS = {
   encore: [
@@ -27,30 +28,7 @@ const LAYOUT_SPECS = {
   words: ['e2e/smoke/layout-heuristics-words.spec.ts'],
 };
 
-function gitRef(base) {
-  if (base) return base;
-  try {
-    execSync('git rev-parse --verify origin/main', { stdio: 'ignore' });
-    return 'origin/main';
-  } catch {
-    return 'HEAD~1';
-  }
-}
-
-function changedFiles(baseRef) {
-  try {
-    return execSync(`git diff --name-only ${baseRef}...HEAD`, { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-  } catch {
-    return execSync(`git diff --name-only ${baseRef} HEAD`, { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-  }
-}
-
-const baseRef = gitRef(process.argv[2]);
-const files = changedFiles(baseRef);
+const files = listChangedFiles(resolveBaseRef(process.argv[2]));
 
 if (files.length === 0) {
   console.log('verify:layout: no changed files; skipping');

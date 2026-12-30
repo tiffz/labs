@@ -35,7 +35,19 @@
       }
     ]
   },
-  "siblings": "maqam-playground.spec.ts had the same race with a hovered staff; the registry lists it as fixed. Run late on 2026-12-26, eight more tests on main raced the app in other ways, one of them only on CI's slower machine; pull request 393 fixes them.",
+  "siblings": {
+    "search": "The browser tests that measure a drawing the page can replace, then every test run late on 2026-12-26.",
+    "found": [
+      {
+        "where": "e2e/smoke/maqam-playground.spec.ts: the same race with a hovered staff",
+        "fixed": true
+      },
+      {
+        "where": "Eight more tests on main that raced the app in other ways, one of them only on CI's slower machine: pull request 393",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "It fails again with one page call per check.",
   "fix": {
     "prs": [371, 393],

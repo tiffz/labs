@@ -62,7 +62,19 @@
   "ruledOut": [
     "Making every branch match main before it merges (strict): each merge would then make all other open pull requests run CI again, to prevent one clash in 135 runs."
   ],
-  "siblings": "Any two open pull requests can do this when one removes or renames what the other starts to use. Same file is the likely case, not the only one: a renamed shared function breaks callers anywhere.",
+  "siblings": {
+    "search": "The files of the four pull requests open on 2026-12-30, in pairs. Any two can do this when one removes or renames what the other starts to use; sharing a file is only the likely case.",
+    "found": [
+      {
+        "where": "Pull requests 518 and 528",
+        "issue": "Both change .github/workflows/ci.yml, docs/CI_RELIABILITY.md and src/shared/gateLock.test.ts. Whichever lands second must take main in first."
+      },
+      {
+        "where": "Pull request 529 with 528, and with 518",
+        "issue": "Each pair shares one file: scripts/run-scoped-e2e.mjs, and src/cats/README.md. The same rule holds."
+      }
+    ]
+  },
   "wrongIf": "It happens again within a month, or between pull requests that share no file. Then turn strict on.",
   "fix": {
     "prs": [399],

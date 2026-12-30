@@ -106,6 +106,42 @@ export function loadKnownCauses(root = '.') {
   }
 }
 
+/** Root cause classes, defined as bullets. A file name in the same doc must not pass as one. */
+export function readKnownClasses(root = '.') {
+  const doc = 'docs/CONTINUOUS_PROCESS_IMPROVEMENT.md';
+  const bullets = readFileSync(join(root, doc), 'utf8').matchAll(/^- `([^`]+)`/gm);
+  return new Set([...bullets].map(([, name]) => name));
+}
+
+/** Says that nobody looked. "The test does not check beat 2" is a finding, so only these forms count. */
+const NOT_SEARCHED = new RegExp(
+  [
+    "(?:\\b(?:not|never|nobody)|n't)\\b(?: \\w+){0,2} (?:checked|looked|searched)\\b(?! by)",
+    "(?:\\b(?:we|i)|^|[.;:,]) ?(?:did not|didn't) (?:\\w+ )?(?:check|look|search)\\b",
+    '\\b(?:yet|still|left|remains?) to (?:be )?(?:check|look|search)(?:ed)?\\b|\\bto be (?:checked|searched)\\b|\\bunchecked\\b|\\btbd\\b',
+  ].join('|'),
+  'i'
+);
+/** With nothing found, the search is the whole answer. */
+const saysNothing = (search) =>
+  /^\W*(?:none|n\/?a|nothing)\b/i.test(search) || search.trim().split(/\s+/).length < 3;
+
+/** Someone has to have looked: what for, and each place it turned up, fixed or with what is still wrong. */
+function siblingProblems(siblings) {
+  const { search, found } = siblings ?? {};
+  if (!isText(search) || !Array.isArray(found))
+    return ['`siblings`: needs `search`, what you looked for and where, and `found`, a list that may be empty'];
+  const texts = [search, ...found.flatMap((f) => [f?.where, f?.issue])].filter(isText);
+  const skipped =
+    found.length === 0 && saysNothing(search) ? [search] : texts.map((t) => NOT_SEARCHED.exec(t)).find(Boolean);
+  return [
+    ...found
+      .filter((f) => !isText(f?.where) || (f.fixed === true) === isText(f.issue))
+      .map((f) => `\`siblings.found\`: ${JSON.stringify(f)} needs \`where\`, and \`"fixed": true\` or an \`issue\``),
+    ...(skipped ? [`\`siblings\`: "${skipped[0]}" is not an answer. Look now, then write what you found`] : []),
+  ];
+}
+
 /** Everything wrong with a record, in words its author can act on. Empty means it is complete. */
 export function problemsWith(cause, { knownClasses, root = '.' }) {
   const problems = [];
@@ -193,10 +229,7 @@ export function problemsWith(cause, { knownClasses, root = '.' }) {
       (Array.isArray(cause.ruledOut) && cause.ruledOut.every(isText)),
     '`ruledOut`: a list of the ideas you tested and disproved'
   );
-  need(
-    isText(cause.siblings),
-    '`siblings`: where else the same cause could bite, and what you found when you looked'
-  );
+  problems.push(...siblingProblems(cause.siblings));
   need(
     isText(cause.wrongIf),
     '`wrongIf`: what you would see if this analysis were wrong'

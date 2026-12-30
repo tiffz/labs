@@ -221,7 +221,7 @@ npm run test:story:audit     # story generation + placeholder leak audits
 
 ### Pre-commit Hook Behavior
 
-See [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) for the full presubmit sequence. Husky may select fast vs full Vitest based on staged paths (beat benchmarks, cat regression).
+See [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) for the full presubmit sequence. The commit hook picks its tests from the staged paths (`scripts/run-staged-tests.mjs`).
 
 For canonical docs precedence when guidance conflicts, see `docs/SOURCE_OF_TRUTH.md`.
 For rollback procedures, see `docs/ROLLBACK.md`.

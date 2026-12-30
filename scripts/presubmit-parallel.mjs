@@ -2,11 +2,11 @@
 /**
  * Parallel presubmit — same gate as scripts/presubmit.sh ran sequentially,
  * restructured into dependency stages so independent checks share the wall
- * clock. Target: ≤300s (was ~420s sequential; see docs/CI_PATH_SCOPING.md).
+ * clock. How long it takes: docs/CI_PATH_SCOPING.md § Time budgets.
  *
  * Stages:
- *   1. Static checks (scripts + lint + typecheck + knip) — all parallel.
- *   2. Diff classification — docs-only diffs stop here.
+ *   1. Diff classification, and is Playwright's browser here (scripts/require-browser.mjs).
+ *   2. Static checks (scripts + lint + typecheck + knip) — all parallel. Docs-only diffs stop here.
  *   3. Build ∥ scoped Vitest (independent of each other).
  *   4. Scoped e2e smoke — alone, so interaction-latency budgets aren't
  *      skewed by concurrent CPU load.
@@ -68,6 +68,18 @@ if (spawnSync('npm', ['run', '--silent', 'check:node-modules-sync'], { stdio: 'i
   process.exit(1);
 }
 
+const classResult = spawnSync('node', ['scripts/diff-change-class.mjs', '--json'], {
+  encoding: 'utf8',
+});
+// An answer it cannot read means the full gate.
+const changeClass = /"classification": "([\w-]+)"/.exec(classResult.stdout)?.[1] ?? 'default';
+console.log(`\n== presubmit: diff class = ${changeClass} ==`);
+
+// The page load gate and the browser tests come last, so a missing browser would show after every slow step.
+if (changeClass !== 'docs-only' && spawnSync('node', [`${import.meta.dirname}/require-browser.mjs`], { stdio: 'inherit' }).status !== 0) {
+  process.exit(1);
+}
+
 const staticChecks = [
   npmRun('import boundaries', 'check:import-boundaries'),
   npmRun('ui copy', 'check:ui-copy'),
@@ -111,17 +123,6 @@ if (existsSync('src/muscle/main.tsx')) {
 }
 
 await runStage('static checks (parallel)', staticChecks);
-
-const classResult = spawnSync('node', ['scripts/diff-change-class.mjs', '--json'], {
-  encoding: 'utf8',
-});
-let changeClass = 'default';
-try {
-  changeClass = JSON.parse(classResult.stdout).classification || 'default';
-} catch {
-  /* default */
-}
-console.log(`\n== presubmit: diff class = ${changeClass} ==`);
 
 if (changeClass === 'docs-only') {
   console.log('presubmit: docs-only diff — skipping build, Vitest, and e2e (see docs/CI_PATH_SCOPING.md)');

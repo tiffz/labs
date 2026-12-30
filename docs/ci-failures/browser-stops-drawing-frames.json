@@ -62,7 +62,15 @@
       }
     ]
   },
-  "siblings": "About 40 other waitForFunction calls in e2e/ also look only on frames, and every click needs one. They time out with a true message, so they are left alone; the stall report names the cause for all of them.",
+  "siblings": {
+    "search": "Every waitForFunction in e2e/ and src/*/e2e, on 2026-12-30: 59 calls, of which 4 set their own polling. Every click needs a frame too.",
+    "found": [
+      {
+        "where": "The other waitForFunction calls, and every click",
+        "issue": "They look only on frames, so a stall fails them. They time out with a true message, and the stall report names the cause, so they stay as they are."
+      }
+    ]
+  },
   "wrongIf": "The stall keeps coming after PR 380 in runs where no 3D page ran first. Then the cause is the runner or the browser, not Muscle Memory.",
   "fix": {
     "prs": [380, "this"],

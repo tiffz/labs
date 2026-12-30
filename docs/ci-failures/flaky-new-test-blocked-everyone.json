@@ -62,7 +62,15 @@
       }
     ]
   },
-  "siblings": "The repeat leg runs against the dev server only. A new test that is flaky only on the production build can still merge, because that lane is advisory.",
+  "siblings": {
+    "search": "Which CI jobs a new flaky test can pass through before it merges.",
+    "found": [
+      {
+        "where": "The advisory e2e-prod-build workflow",
+        "issue": "The repeat leg runs against the dev server only, so a new test that is flaky only on the production build can still merge."
+      }
+    ]
+  },
   "wrongIf": "A spec that passed its ten repeats turns other branches red within days of merging.",
   "fix": {
     "prs": [368, 371, 378, 381],

@@ -35,7 +35,15 @@
       }
     ]
   },
-  "siblings": "YouTube in StanzaWorkspace already called tickAccompaniment(). Local <audio> and <video> in StanzaLocalMainMedia both missed it and are both wired now. Encore and Chords chart click look-ahead are also covered by reactiveAudioContract.test.ts.",
+  "siblings": {
+    "search": "Every media host in Stanza. YouTube in StanzaWorkspace already called tickAccompaniment(). reactiveAudioContract.test.ts also covers how far ahead Encore and Chords charts queue clicks.",
+    "found": [
+      {
+        "where": "Local <audio> and <video> in StanzaLocalMainMedia: both missed the call",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "Local audio beat 1 still lands > 50 ms late after onPlaying fires immediately on start.",
   "fix": {
     "prs": ["this"],

@@ -41,7 +41,15 @@
       }
     ]
   },
-  "siblings": "The click and drums take their reference in mediaClockStep.ts from one pair of readings too. They load no worklet on Play, and re-queue past their drift tolerance. Not measured under load.",
+  "siblings": {
+    "search": "What else takes its place from one pair of clock readings.",
+    "found": [
+      {
+        "where": "src/shared/audio/platform/clocks/mediaClockStep.ts (Stanza's click and drums)",
+        "issue": "It takes its reference from one pair of readings too. It loads no worklet on Play, and re-queues past a 15 ms drift. Read, not measured under load."
+      }
+    ]
+  },
   "wrongIf": "A first beat is more than 10 ms off again while later beats are on, with the follower's readings steady.",
   "ruledOut": [
     "The test misreads the first beat: the sound it heard matched the follower's own error to within a few ms.",

@@ -36,7 +36,15 @@
       }
     ]
   },
-  "siblings": "All other noindex routes (/ui/ and /drums/universal_tom/) already carried seo: 63 in docs/lighthouse-baseline.json. spaGuardrails.test.ts now checks every src/**/index.html automatically.",
+  "siblings": {
+    "search": "On 2026-12-30, every src/**/index.html with a noindex tag, and every page public/robots.txt blocks. Two have the tag: /corp/, fixed here, and /cats/overhaul/, which has no row in docs/lighthouse-baseline.json, so no score to miss. Encore adds the tag by script, for guest links only.",
+    "found": [
+      {
+        "where": "/ui/ and /drums/universal_tom/",
+        "issue": "Their rows already say seo: 63, so nothing fails today. They score low because robots.txt blocks them, not for a tag, and spaGuardrails.test.ts reads only the tag: blocking another page there could repeat this."
+      }
+    ]
+  },
   "wrongIf": "A route with robots=noindex passes Lighthouse SEO above 70 or a nightly fails on a noindex SEO floor despite spaGuardrails.test.ts passing.",
   "fix": {
     "prs": [485, "this"],

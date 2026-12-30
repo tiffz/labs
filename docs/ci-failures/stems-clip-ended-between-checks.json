@@ -35,7 +35,15 @@
       }
     ]
   },
-  "siblings": "Other Stanza fixtures last 2.5 to 4 s. The soak song ends at 2.5 s, which is why stanza-practice-journey now loops it.",
+  "siblings": {
+    "search": "The length of every other Stanza fixture: 2.5 to 4 s.",
+    "found": [
+      {
+        "where": "e2e/smoke/stanza-practice-journey.spec.ts: its song ends at 2.5 s, so the test now loops it",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "It fails again with the 3 s clip and a recorded playing event.",
   "fix": {
     "prs": [350],

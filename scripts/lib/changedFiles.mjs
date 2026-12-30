@@ -57,13 +57,24 @@ const CROSS_CUTTING_E2E_PATTERNS = [
   /^vite\.config/,
   /^playwright\.config/,
   /^package/,
-  /^\.github\/workflows\//,
+  /^\.github\/actions\//,
 ];
+
+/**
+ * The workflows that build and open no page; an edit to any other gets every browser test.
+ * localCheckScope.test.ts fails when one of these gains a line it does not know.
+ */
+export const NO_PAGE_WORKFLOWS = ['codeql', 'crash-issues', 'dependabot-auto-merge', 'deploy-session-bff'].map(
+  (name) => `.github/workflows/${name}.yml`,
+);
 
 /** True when a diff touches cross-cutting runtime/e2e code that warrants full browser smoke. */
 export function needsFullE2eSmoke(files) {
+  // A change that edits the list above cannot vouch for a workflow it also edits.
+  const trusted = files.includes('scripts/lib/changedFiles.mjs') ? [] : NO_PAGE_WORKFLOWS;
   return files.some((f) => {
     if (isNonBrowserFile(f)) return false;
+    if (f.startsWith('.github/workflows/')) return !trusted.includes(f);
     return CROSS_CUTTING_E2E_PATTERNS.some((re) => re.test(f));
   });
 }

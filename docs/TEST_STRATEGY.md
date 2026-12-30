@@ -47,15 +47,7 @@ the cheaper coverage that replaced them, so the audit intent isn't silently lost
 
 ## Time budgets
 
-| Gate                       | Target   |
-| -------------------------- | -------- |
-| Pre-commit (`test:staged`) | ≤ 90s    |
-| Presubmit                  | ≤ 8 min  |
-| CI (scoped PR)             | ≤ 12 min |
-| CI (cross-cutting)         | ≤ 20 min |
-| Nightly                    | ≤ 45 min |
-
-Measure: `npm run presubmit` logs duration.
+[`CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md#time-budgets) has the one list, with measured times.
 
 ## Quarterly audit
 

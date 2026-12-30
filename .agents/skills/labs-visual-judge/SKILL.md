@@ -12,7 +12,7 @@ Classify every screenshot diff with [`docs/VISUAL_JUDGE_RUBRIC.md`](../../../doc
 The pull request's **pages look different** comment has the before and after already. For a person's verdict,
 send those, or `npm run pictures`, in chat.
 
-**From CI** (blocking scoped visual step or advisory warning):
+**From CI** (the visual step failed):
 
 ```bash
 gh run download <run-id> -n visual-regression-artifacts -D /tmp/labs-visual

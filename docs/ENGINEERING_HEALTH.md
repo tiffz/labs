@@ -20,7 +20,6 @@ Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/work
 | ----------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------ |
 | CI success rate (excl. cancelled), reported, not gated            | > 90%              | **68.8%** (32 actionable runs, 7d window 2026-06-29)               |
 | Runs red for a reason other than the change (`npm run ci:causes`) | Falling each month | **24%** of 140 runs, week to 2026-12-20; 9% without one flaky test |
-| Presubmit duration                                                | ≤ 8 min            | ~5 min (strict gates)                                              |
 | Open quarantines                                                  | 0                  | 0 (registry rows + the `e2e-quarantine` issue)                     |
 | Apps with CUJ doc                                                 | ≥ 12 / 21          | **22 / 22** (`src/*/CUJs.md`)                                      |
 | Apps with layout smoke                                            | ≥ 8                | 8 + `layout-advisory.spec.ts` (Tier 3)                             |

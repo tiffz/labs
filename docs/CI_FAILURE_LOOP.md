@@ -56,7 +56,7 @@ cause was recorded still knows it.
 | ----------- | ------------------------------------------------------------------------------------------------------ |
 | `whys`      | Stopping at the broken line. At least three answers, and the last names what let it happen             |
 | `basis`     | A guess read as a fact: each answer is `measured`, `read` or `inferred`                                |
-| `siblings`  | Fixing one case. Say where else the same cause could bite                                              |
+| `siblings`  | Fixing one case. `search`: what you looked for. `found`: each place, fixed or with its `issue`         |
 | `wrongIf`   | An analysis nothing could disprove                                                                     |
 | `match`     | A new analysis of an old failure. Test and error must both match, as one test can fail for two reasons |
 | `rate`      | Calling it fixed after two quiet days                                                                  |
