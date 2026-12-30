@@ -238,6 +238,38 @@ describe('Count App engine wiring', () => {
     expect(startConfigs[0].subdivisionLevel).toBe(2);
   });
 
+  it('coerces an unsupported URL subdivision so a valid button is active', async () => {
+    window.history.replaceState(null, '', '/count/?bpm=100&ts=6-8&sub=3');
+    render(<App />);
+    expect(screen.getByRole('radio', { name: 'Subdivide: ♪' })).toHaveAttribute('aria-checked', 'true');
+    await startPlayback();
+    expect(startConfigs[0].subdivisionLevel).toBe(2);
+  });
+
+  it('preserves subdivision meaning when switching between /4 and /8 meters', async () => {
+    window.history.replaceState(null, '', '/count/?bpm=100&ts=4-4&sub=2');
+    render(<App />);
+    await startPlayback();
+
+    // 4/4 "÷2" (level 2) → 6/8 must stay "÷2" (level 4), not flip to "♪" (no subdivision).
+    fireEvent.click(screen.getByRole('button', { name: '6/8' }));
+    expect(screen.getByRole('radio', { name: 'Subdivide: ÷2' })).toHaveAttribute('aria-checked', 'true');
+    expect(callsFor('setSubdivisionLevel').at(-1)?.args).toEqual([4]);
+    // And the sixteenth channel that drives 6/8 "÷2" must not stay muted at 0.
+    expect(callsFor('setSubdivisionVolumes').at(-1)?.args[0]).toMatchObject({ sixteenth: 0.3 });
+
+    // Switching to "♪" (no subdivision, level 2) in 6/8 and back to 4/4 must keep no subdivision ("♩", level 1).
+    fireEvent.click(screen.getByRole('radio', { name: 'Subdivide: ♪' }));
+    fireEvent.click(screen.getByRole('button', { name: '4/4' }));
+    expect(screen.getByRole('radio', { name: 'Subdivide: ♩' })).toHaveAttribute('aria-checked', 'true');
+    expect(callsFor('setSubdivisionLevel').at(-1)?.args).toEqual([1]);
+
+    // And "♩" (no subdivision) in 4/4 → 6/8 stays "♪" (no subdivision, level 2).
+    fireEvent.click(screen.getByRole('button', { name: '6/8' }));
+    expect(screen.getByRole('radio', { name: 'Subdivide: ♪' })).toHaveAttribute('aria-checked', 'true');
+    expect(callsFor('setSubdivisionLevel').at(-1)?.args).toEqual([2]);
+  });
+
   // Text lookups, not roles: a role query over the open popover is slow enough to time out in a
   // loaded full run.
   function openProfiles() {
