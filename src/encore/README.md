@@ -32,17 +32,16 @@ Personal musical repertoire companion: **local-first** (Dexie) with optional **G
 
 Vite **`root` is `src/`** — env files live under `src/` (`src/.env.development`, `src/.env.production`, optional `src/.env.local`).
 
-| Variable                                                  | Purpose                                                                |
-| --------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `VITE_GOOGLE_CLIENT_ID`                                   | GIS OAuth Web client                                                   |
-| `VITE_GOOGLE_OAUTH_REDIRECT_URI`                          | Optional; default `{origin}/encore` (no trailing slash)                |
-| `VITE_ALLOWED_EMAIL_HASHES`                               | SHA-256 hex of normalized emails (allowlist)                           |
-| `VITE_LABS_DRIVE_TESTER_HASHES`                           | Optional Stanza/Scales Drive gate (falls back to allowlist)            |
-| `VITE_SPOTIFY_CLIENT_ID`                                  | Spotify PKCE                                                           |
-| `VITE_LABS_SESSION_BFF_URL`                               | Optional session BFF base (ADR 0014)                                   |
-| `VITE_GOOGLE_API_KEY`                                     | Browser API key — Picker + guest `alt=media` (not the OAuth client id) |
-| `VITE_GOOGLE_PICKER_APP_ID` / `VITE_GOOGLE_PICKER_ORIGIN` | Optional Picker project number / iframe origin                         |
-| `VITE_ENCORE_SHARDED_SYNC`                                | `1`/`true` for per-row sharded Drive layout                            |
+| Variable                         | Purpose                                                       |
+| -------------------------------- | ------------------------------------------------------------- |
+| `VITE_GOOGLE_CLIENT_ID`          | GIS OAuth Web client                                          |
+| `VITE_GOOGLE_OAUTH_REDIRECT_URI` | Optional; default `{origin}/encore` (no trailing slash)       |
+| `VITE_ALLOWED_EMAIL_HASHES`      | SHA-256 hex of normalized emails (allowlist)                  |
+| `VITE_LABS_DRIVE_TESTER_HASHES`  | Optional Stanza/Scales Drive gate (falls back to allowlist)   |
+| `VITE_SPOTIFY_CLIENT_ID`         | Spotify PKCE                                                  |
+| `VITE_LABS_SESSION_BFF_URL`      | Optional session BFF base (ADR 0014)                          |
+| `VITE_GOOGLE_API_KEY`            | Browser API key — guest `alt=media` (not the OAuth client id) |
+| `VITE_ENCORE_SHARDED_SYNC`       | `1`/`true` for per-row sharded Drive layout                   |
 
 **CI:** production builds inject `VITE_GOOGLE_API_KEY` from GitHub secrets. Local: `.env.local` or `gh variable get VITE_GOOGLE_API_KEY`. Allowlist: `node -e "…sha256…"` of lowercase trimmed email.
 

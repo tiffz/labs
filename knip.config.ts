@@ -2,8 +2,8 @@ import type { KnipConfig } from 'knip';
 
 const config: KnipConfig = {
   // `!` marks what the site itself uses. `npm run knip` runs twice: once with tests, which checks
-  // dependencies, and once with `--production`, which leaves tests out and so finds code that only
-  // tests reach.
+  // dependencies, and once with `--production`, which leaves tests out and so finds whole
+  // files that only tests reach. An export only a test uses still passes.
   entry: [
     // Each app is an index.html plus the main.tsx it loads.
     'src/**/index.html!',
@@ -39,12 +39,12 @@ const config: KnipConfig = {
     'src/shared/legal/borrowedAssets.ts',
     // Checks the rhythm presets from presetIntegrity.test.ts
     'src/shared/rhythm/presetIntegrity.ts',
-    // A browser test uses it
+    // drums-interaction.spec.ts keeps a copy, because a page cannot import it; its test checks the rule
     'src/shared/ui/icons/materialIconGlyphReadiness.ts',
     // Bot that plays the game for wontfix.spec.ts
     'src/corp/wontfix/testPlayer.ts',
     // Tempo benchmark: synthetic songs and the detectors it compares
-    'src/shared/beat/regression/**',
+    'src/shared/beat/regression/{audioBuffer,syntheticAudioGenerator,tempoDetectorCore,tempoDetectorInterface,tempoDetectors}.ts',
     // vite.config.ts runs these, which knip does not follow in production mode
     'src/shared/{debug/debugLogPostBody,drive/resolveViteGoogleApiKeyForDev,utils/trailingSlashRouting}.ts',
     // Quality checks for comic bubbles
@@ -53,7 +53,7 @@ const config: KnipConfig = {
     'src/scrapboard/audits/scrapboardLayoutAudit.ts',
     // Coverage and size checks for the muscle models
     'src/muscle/{anatomy/{anatomyCoverageLedger,fullBodyRuntimeInventory,glbFileAudit},utils/muscleRegionCoverage,muscleAssetPerfBudget}.ts',
-    // sync-atlas-mesh-registry.mjs reads the first; ARTIST_CURRICULUM.md is written from the second
+    // Tests check the model names against the first and the curriculum ids against the second
     'src/muscle/curriculum/{muscleLayerClassification,artistStudyManifest}.ts',
   ],
   ignoreDependencies: [

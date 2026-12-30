@@ -31,8 +31,6 @@ import { pick, pickGenerator, capitalize, article, a } from './core';
 // Export realistic name generators (primary system)
 export * from './realistic-names';
 
-// Export specific name generators from old system (excluding conflicts)
-
 // Export all adjective generators
 export * from './adjectives';
 
@@ -188,5 +186,3 @@ export const k = {
   createRival,
   createSupportingCharacter,
 };
-
-// Default export

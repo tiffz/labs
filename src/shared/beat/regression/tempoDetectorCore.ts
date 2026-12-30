@@ -14,7 +14,6 @@
 
 import type { UniversalAudioBuffer } from './audioBuffer';
 import { detectOnsets as detectOnsetsShared } from '../analysis/onsets';
-import { analyzeSectionTempoWindows } from '../analysis/sectionalTempo';
 
 /**
  * Result of tempo analysis
@@ -30,23 +29,6 @@ export interface TempoAnalysisResult {
   musicStartTime: number;
   /** Warnings/notes about the analysis */
   warnings: string[];
-}
-
-/**
- * Result of sectional tempo analysis
- */
-export interface SectionalAnalysis {
-  globalBpm: number;
-  sections: Array<{
-    startTime: number;
-    endTime: number;
-    estimatedBpm: number;
-    ioiStdDev: number;
-  }>;
-  tempoRange: { min: number; max: number };
-  variationPercent: number;
-  trend: 'stable' | 'speeds_up' | 'slows_down';
-  trendAmount: number;
 }
 
 /**
@@ -215,78 +197,6 @@ function selectCorrectOctave(
 }
 
 /**
- * Analyze tempo variations across different sections of the song
- */
-export function analyzeSections(
-  onsets: number[],
-  duration: number,
-  globalBpm: number,
-  sectionDuration: number = 15
-): SectionalAnalysis {
-  const windows = analyzeSectionTempoWindows(onsets, duration, globalBpm, sectionDuration);
-  const sections: SectionalAnalysis['sections'] = windows.map(window => ({
-    startTime: window.startTime,
-    endTime: window.endTime,
-    estimatedBpm: window.estimatedBpm,
-    ioiStdDev: window.ioiStdDev,
-  }));
-  
-  if (sections.length === 0) {
-    return {
-      globalBpm,
-      sections: [],
-      tempoRange: { min: globalBpm, max: globalBpm },
-      variationPercent: 0,
-      trend: 'stable',
-      trendAmount: 0,
-    };
-  }
-  
-  // Calculate statistics
-  const bpms = sections.map(s => s.estimatedBpm);
-  
-  // Use interquartile range to filter outliers
-  const sortedBpms = [...bpms].sort((a, b) => a - b);
-  const q1 = sortedBpms[Math.floor(sortedBpms.length * 0.25)];
-  const q3 = sortedBpms[Math.floor(sortedBpms.length * 0.75)];
-  const iqr = q3 - q1;
-  const filteredBpms = bpms.filter(b => b >= q1 - iqr * 1.5 && b <= q3 + iqr * 1.5);
-  
-  const minBpm = Math.min(...filteredBpms);
-  const maxBpm = Math.max(...filteredBpms);
-  const avgBpm = filteredBpms.reduce((a, b) => a + b, 0) / filteredBpms.length;
-  const variationPercent = ((maxBpm - minBpm) / avgBpm) * 100;
-  
-  // Analyze trend
-  let trend: 'stable' | 'speeds_up' | 'slows_down' = 'stable';
-  let trendAmount = 0;
-  
-  if (sections.length >= 4) {
-    const firstHalf = sections.slice(0, Math.floor(sections.length / 2));
-    const secondHalf = sections.slice(Math.floor(sections.length / 2));
-    
-    const firstAvg = firstHalf.reduce((a, b) => a + b.estimatedBpm, 0) / firstHalf.length;
-    const secondAvg = secondHalf.reduce((a, b) => a + b.estimatedBpm, 0) / secondHalf.length;
-    
-    trendAmount = secondAvg - firstAvg;
-    if (trendAmount > 0.5) {
-      trend = 'speeds_up';
-    } else if (trendAmount < -0.5) {
-      trend = 'slows_down';
-    }
-  }
-  
-  return {
-    globalBpm,
-    sections,
-    tempoRange: { min: Math.round(minBpm * 100) / 100, max: Math.round(maxBpm * 100) / 100 },
-    variationPercent: Math.round(variationPercent * 100) / 100,
-    trend,
-    trendAmount: Math.round(Math.abs(trendAmount) * 100) / 100,
-  };
-}
-
-/**
  * Detect the music start time (when audio becomes significant)
  */
 export function detectMusicStart(audioBuffer: UniversalAudioBuffer): number {
@@ -319,48 +229,4 @@ export function detectMusicStart(audioBuffer: UniversalAudioBuffer): number {
   }
   
   return 0;
-}
-
-/**
- * Complete tempo analysis
- */
-export function analyzeTempoComplete(
-  audioBuffer: UniversalAudioBuffer
-): TempoAnalysisResult & { sectionalAnalysis: SectionalAnalysis } {
-  const warnings: string[] = [];
-  
-  // Detect onsets
-  const onsets = detectOnsets(audioBuffer);
-  
-  if (onsets.length < 20) {
-    warnings.push('Few onsets detected - tempo may be unreliable');
-  }
-  
-  // Estimate global tempo
-  const { bpm, confidence } = estimateTempo(onsets, audioBuffer.duration);
-  
-  // Analyze sections
-  const sectionalAnalysis = analyzeSections(onsets, audioBuffer.duration, bpm);
-  
-  // Add warnings based on sectional analysis
-  if (sectionalAnalysis.variationPercent > 5) {
-    warnings.push(`High tempo variation (±${sectionalAnalysis.variationPercent.toFixed(1)}%) - song may have tempo changes`);
-  }
-  
-  if (sectionalAnalysis.trend !== 'stable') {
-    const direction = sectionalAnalysis.trend === 'speeds_up' ? 'speeds up' : 'slows down';
-    warnings.push(`Song ${direction} by ~${sectionalAnalysis.trendAmount} BPM`);
-  }
-  
-  // Detect music start
-  const musicStartTime = detectMusicStart(audioBuffer);
-  
-  return {
-    bpm,
-    confidence,
-    onsets,
-    musicStartTime,
-    warnings,
-    sectionalAnalysis,
-  };
 }

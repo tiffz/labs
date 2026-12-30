@@ -12,18 +12,6 @@ export interface ArtistStudyEntry {
   colloquialNames?: string[];
 }
 
-/** Ordered guided path (excludes full_body reference). */
-export const GUIDED_MODULE_SEQUENCE: MuscleRegion[] = [
-  'anatomy_terms',
-  'fundamentals',
-  'torso',
-  'shoulder_neck',
-  'arm',
-  'hand',
-  'leg',
-  'foot',
-];
-
 export const ARTIST_STUDY_MANIFEST: ArtistStudyEntry[] = [
   // Fundamentals — grouped by region (study group path)
   { id: 'bone_skull', displayName: 'Skull', moduleId: 'fundamentals', studyGroupPath: ['Head & neck', 'Bones'], defaultVisible: true, quizEligible: true, prokoLessonRef: 'Shoulder Bones / Portrait structure', afsChapterTag: 'Form of the Head & Neck' },
@@ -106,16 +94,3 @@ export const ARTIST_STUDY_MANIFEST: ArtistStudyEntry[] = [
   { id: 'muscle_extensor_digitorum_brevis', displayName: 'Extensor digitorum brevis', moduleId: 'foot', studyGroupPath: [], defaultVisible: true, quizEligible: true, prokoLessonRef: 'Feet' },
   { id: 'muscle_peroneus_longus', displayName: 'Peroneus longus', moduleId: 'foot', studyGroupPath: [], defaultVisible: true, quizEligible: true, prokoLessonRef: 'Feet' },
 ];
-
-export const ARTIST_STUDY_BY_ID = new Map(ARTIST_STUDY_MANIFEST.map((e) => [e.id, e]));
-
-export function getArtistStudyEntry(nodeId: string): ArtistStudyEntry | undefined {
-  return ARTIST_STUDY_BY_ID.get(nodeId);
-}
-
-export function recommendedNextModule(completedModules: Set<MuscleRegion>): MuscleRegion | null {
-  for (const mod of GUIDED_MODULE_SEQUENCE) {
-    if (!completedModules.has(mod)) return mod;
-  }
-  return null;
-}

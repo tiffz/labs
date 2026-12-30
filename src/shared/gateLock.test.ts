@@ -114,10 +114,11 @@ describe.skipIf(!hasLockTool)('with-gate-lock', () => {
     const first = start(`sh -c 'echo $$ >> "$LOG"; exec sleep 60'; true`);
     await expect.poll(lines, { timeout: 10_000 }).toHaveLength(1);
     const grandchild = Number(lines()[0]);
-    expect(() => process.kill(grandchild, 0)).not.toThrow();
+    expect(isRunning(grandchild)).toBe(true);
     first.child.kill('SIGTERM');
     await first.done;
-    expect(() => process.kill(grandchild, 0)).toThrow();
+    // The system lists a killed process until its parent collects it, which can lag under load.
+    await expect.poll(() => isRunning(grandchild), { timeout: 5_000 }).toBe(false);
     expect((await start('echo b-start >> "$LOG"').done).code).toBe(0);
   }, 20_000);
 });
@@ -163,6 +164,14 @@ it.skipIf(!existsSync('/usr/bin/lockf'))(
     }
   }
 );
+
+function isRunning(pid: number): boolean {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+}
 
 describe('heavy gates go through the lock', () => {
   const { scripts } = JSON.parse(

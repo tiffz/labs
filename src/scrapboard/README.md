@@ -51,3 +51,7 @@ Bubble quality gate (shared matrix + **100 Scrapboard story pages**):
 ```bash
 npm run test:bubble-quality
 ```
+
+## Parked
+
+Deleted on 2026-12-30, restore from `39fac31a`: the mad-libs copy generator (`copy/scrapboardMadLibs.ts`).

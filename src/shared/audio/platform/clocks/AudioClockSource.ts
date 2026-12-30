@@ -16,6 +16,6 @@ export interface AudioClockSource {
   beatAtReferenceTime(referenceTimeSec: number): BeatPosition;
   /** Map a beat position to absolute AudioContext time. */
   beatToAudioTime(beat: BeatPosition, audioCtx: AudioContext): number;
-  /** Called when seek backward — coordinator resyncs without catch-up burst. */
+  /** Called on a backward seek, so the schedule restarts without a burst of late hits. */
   onSeekBackward?(fromBeat: BeatPosition, toBeat: BeatPosition): void;
 }

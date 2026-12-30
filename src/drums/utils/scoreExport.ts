@@ -21,7 +21,6 @@ import {
   readDrumsScoreExportSvgMetadata,
 } from './scoreExportLayout';
 
-
 export const DRUMS_SCORE_EXPORT_HEADER_HEIGHT = DRUMS_SCORE_EXPORT_HEADER.height;
 export const DRUMS_SCORE_EXPORT_SCALE = 2;
 

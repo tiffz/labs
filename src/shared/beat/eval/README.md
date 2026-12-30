@@ -24,7 +24,7 @@ human-labelled, already on the device, never committed.
 
 **Only `'tap'` counts.** `source: 'analysis'` was written by the detector, so scoring against it
 compares the detector to itself and reports ~100% forever — the exact defect that made the old
-the old `bpmAccuracyTest.ts` unable to fail. `tappedGroundTruthBpm()` enforces this and a test pins it.
+`bpmAccuracyTest.ts` unable to fail. `tappedGroundTruthBpm()` enforces this and a test pins it.
 
 More tapped songs is the cheapest possible improvement to this pipeline. n=5 is thin.
 

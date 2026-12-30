@@ -114,3 +114,7 @@ Brand mark: Android feather emoji (`public/icons/lyrefly-feather.png`).
 
 - **Zine Box** — finished PDF reader
 - **Zine Studio** (`/zines/`) — print PDF imposition
+
+## Parked
+
+Deleted on 2026-12-30, restore from `39fac31a`: the beat sheet expander, the script serializer and the script mockup.

@@ -76,7 +76,7 @@ See [`audioPatternRegistry.ts`](../src/shared/audio/platform/audioPatternRegistr
 | Words  | loop      | look-ahead | look-ahead + backing | mix bus     |
 | Scales | score     | look-ahead | —                    | local mixer |
 | Chords | transport | look-ahead | —                    | mix bus     |
-| Stanza | media     | look-ahead | look-ahead           | mix bus     |
+| Stanza | media     | media poll | media poll           | per layer   |
 | Encore | transport | —          | measure              | mix bus     |
 
 Midi loop capture playback and the Chords/Encore chart transport both run on

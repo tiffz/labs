@@ -46,7 +46,7 @@ Maintaining two apps duplicates persistence, UX patterns, and regression surface
 ## Consequences
 
 - Find the Beat app code removed; `/beat/` is a static redirect to `/stanza/` (`public/beat/index.html`).
-- Tempo regression harness lives under `src/shared/beat/regression/` (synthetic audio hashes, BPM benchmark, CLI runners).
+- Tempo regression harness lives under `src/shared/beat/regression/` (synthetic audio hashes, BPM benchmark).
 - Stanza gains `analysisCache`, suggest-sections UI, and import utility; Drive merge must omit local-only analysis blobs (same pattern as `localAudioBlob`).
 - Users with Beat libraries see a non-blocking import toast on first Stanza load after upgrade.
 - Import boundaries unchanged: `src/stanza/**` must not import app-local code from removed apps; use `src/shared/beat/**`.

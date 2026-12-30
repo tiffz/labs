@@ -107,7 +107,6 @@ export function getGesturePreviewCacheSnapshot(
   return fileIds.map((id) => `${cacheVersions.get(id) ?? 0}:${peekGesturePreviewUrl(id, width) ? 1 : 0}`).join(',');
 }
 
-
 function previewCacheKey(fileId: string, width = GESTURE_PREVIEW_THUMB_WIDTH): string {
   return `${fileId}@${width}`;
 }

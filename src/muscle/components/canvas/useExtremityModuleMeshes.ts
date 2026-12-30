@@ -7,6 +7,7 @@ import { muscleRegionGlbUrl } from './muscleGlbUrl';
 import { useMuscleGltf } from './muscleGltfLoader';
 
 export { mergeFullBodyMeshes } from './meshMergeUtils';
+
 export function useExtremityModuleMeshes() {
   const handEntry = manifest.regions.hand;
   const footEntry = manifest.regions.foot;

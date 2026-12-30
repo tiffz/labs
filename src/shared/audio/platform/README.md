@@ -25,5 +25,4 @@ Unified clocks, look-ahead scheduling, mix bus, drum players, and metronome UI f
 
 ## Imports
 
-Import from the folder or file you need, such as `platform/metronome` or `platform/scheduling`. There is
-no top-level barrel.
+Import from the file you need, or from `platform/metronome`. There is no top-level barrel.
