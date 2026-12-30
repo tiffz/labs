@@ -81,6 +81,8 @@ for about 270 ms with its clock held still. The first reading after that is 0.1-
 
 - Each report from the player makes both layers read its clock at once (`tickAccompaniment`). Waiting for
   the next frame made beat 1 as late as the page was slow to draw: 160 ms on a CI runner.
+- Play asked for before the player exists (Space or K; the button is not shown yet) is kept, and sent when it is ready (`onYoutubePlayerReady`).
+  Pause, or leaving the song, drops it.
 - BUFFERING counts as playing (`isBuffering` in `LabsYouTubePlayer`). It cues both layers, which see
   the held clock and know which beat they owe. Taken for a stop, it lost beat 1 of every play and
   every loop pass.

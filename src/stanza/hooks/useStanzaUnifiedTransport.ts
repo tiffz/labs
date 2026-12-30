@@ -85,6 +85,8 @@ export type UseStanzaUnifiedTransportResult = {
   lastUserEnteredSectionIdRef: MutableRefObject<string | null>;
   /** See `UseStanzaTransportLoopRefs.pauseAskedRef`. */
   pauseAskedRef: MutableRefObject<boolean>;
+  /** Tell it when the YouTube player can be told to play, or (false) is gone. */
+  onYoutubePlayerReady: (ready: boolean) => void;
 };
 
 /**
@@ -430,6 +432,8 @@ export function useStanzaUnifiedTransport(
   }, [alignStemAudiosToMain]);
 
   const pauseAskedRef = useRef(false);
+  /** Play was pressed while YouTube was still loading its player. */
+  const playWhenReadyRef = useRef(false);
 
   const playUnified = useCallback(() => {
     pauseAskedRef.current = false;
@@ -451,7 +455,11 @@ export function useStanzaUnifiedTransport(
     });
     if (reanchorTarget != null) seekUnified(reanchorTarget, { flushPlaybackState: true });
     if (usesYoutubeTransport) {
-      ytControllerRef.current?.play();
+      if (!ytControllerRef.current) {
+        playWhenReadyRef.current = true;
+        return;
+      }
+      ytControllerRef.current.play();
       if (stemCount > 0) {
         snapStemsToMainAndPlay();
         scheduleAlignStemAudiosToMain();
@@ -527,11 +535,18 @@ export function useStanzaUnifiedTransport(
   const playUnifiedRef = useRef(playUnified);
   playUnifiedRef.current = playUnified;
 
+  const onYoutubePlayerReady = useCallback((ready: boolean) => {
+    const play = playWhenReadyRef.current;
+    playWhenReadyRef.current = false;
+    if (ready && play) playUnifiedRef.current();
+  }, []);
+
   const seekUnifiedRef = useRef(seekUnified);
   seekUnifiedRef.current = seekUnified;
 
   const pauseUnified = useCallback(() => {
     pauseAskedRef.current = true;
+    playWhenReadyRef.current = false;
     if (usesYoutubeTransport) {
       ytControllerRef.current?.pause();
       pauseStemAudios();
@@ -565,6 +580,7 @@ export function useStanzaUnifiedTransport(
     playUnified,
     pauseUnified,
     pauseAskedRef,
+    onYoutubePlayerReady,
     playUnifiedRef,
     seekUnifiedRef,
     lastUserEnteredSectionIdRef,

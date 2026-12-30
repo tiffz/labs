@@ -58,6 +58,67 @@ const LISTENED = {
   beatOneUnset: true,
 };
 
+const paused = (page: Page) =>
+  page.evaluate(() => window.__fakeYouTubeMedia!.paused);
+
+/** Where the button is on the page, on every frame from now on. */
+const watchCheckButton = (page: Page) =>
+  page.evaluate(() => {
+    const spots = new Set<number>();
+    Object.assign(window, { checkButtonSpots: spots });
+    const look = () => {
+      const found = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Check the click'
+      );
+      if (found)
+        spots.add(Math.round(found.getBoundingClientRect().y + scrollY));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+const checkButtonSpots = (page: Page) =>
+  page.evaluate(() => [
+    ...(window as unknown as { checkButtonSpots: Set<number> })
+      .checkButtonSpots,
+  ]);
+
+test.describe('Stanza on a slow connection', () => {
+  /** Opens the song and stops where YouTube is still loading its player. */
+  async function openWhileLoading(page: Page): Promise<void> {
+    await openSong(page, LISTENED);
+    await page.addInitScript(() => {
+      window.__fakeYouTubeHoldReady = true;
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.__fakeYouTubeBecomeReady != null);
+  }
+  const becomeReady = (page: Page) =>
+    page.evaluate(() => window.__fakeYouTubeBecomeReady!());
+
+  test('Check the click appears once, where it stays', async ({ page }) => {
+    await openWhileLoading(page);
+    await expect(page.locator('.stanza-rail-section--tempo')).toBeVisible();
+    await watchCheckButton(page);
+    await becomeReady(page);
+    await button(page, 'Check the click').click();
+    await expect.poll(() => volume(page)).toBe(CHECKING);
+    // It used to show while loading, then drop 166px when the player gave the song's length: a
+    // press already on its way hit something else.
+    expect(await checkButtonSpots(page)).toHaveLength(1);
+  });
+
+  test('Space pressed while the video loads plays it once it can', async ({
+    page,
+  }) => {
+    await openWhileLoading(page);
+    await expect(page.locator('.stanza-rail-section--tempo')).toBeVisible();
+    await page.keyboard.press('Space');
+    expect(await paused(page)).toBe(true);
+    await becomeReady(page);
+    await expect.poll(() => paused(page)).toBe(false);
+  });
+});
+
 test.describe('Stanza listen beta', () => {
   test('checking the click lowers the video, fixes it, and gives the video back', async ({
     page,

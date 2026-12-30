@@ -32,6 +32,9 @@ declare global {
     __fakeYouTubeStalled?: boolean;
     /** While true, a video that starts to load keeps loading, however slow the machine is. */
     __fakeYouTubeHoldLoading?: boolean;
+    /** Set true before the page opens, and the player is not ready until the test calls the next one. */
+    __fakeYouTubeHoldReady?: boolean;
+    __fakeYouTubeBecomeReady?: () => void;
     /** Draw no frame for this long after each time the player says it plays, as a slow page does. */
     __fakeYouTubeNoFramesMs?: number;
   }
@@ -68,6 +71,7 @@ function installFakeYouTube(options: {
     private starts = 0;
     private rate = 1;
     private volume = 100;
+    private knowsLength = true;
     private timers: number[] = [];
     private readonly events: Events;
 
@@ -113,7 +117,13 @@ function installFakeYouTube(options: {
         window.__fakeYouTubeStalled = true;
         this.playAfter(270, 0.02);
       };
-      this.later(50, () => this.events.onReady?.());
+      if (window.__fakeYouTubeHoldReady) {
+        this.knowsLength = false;
+        window.__fakeYouTubeBecomeReady = () => {
+          this.knowsLength = true;
+          this.events.onReady?.();
+        };
+      } else this.later(50, () => this.events.onReady?.());
     }
 
     private later(ms: number, run: () => void): void {
@@ -194,7 +204,7 @@ function installFakeYouTube(options: {
       this.rate = rate;
     }
 
-    getDuration = () => durationSec;
+    getDuration = () => (this.knowsLength ? durationSec : 0);
     getPlayerState = () => this.state;
     getPlaybackRate = () => this.rate;
     getVolume = () => this.volume;
