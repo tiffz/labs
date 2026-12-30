@@ -8,7 +8,7 @@ Cats diverges from the standard app shell: it is a **fullscreen 2D game viewport
 - **Game world vs chrome:** the side-view world (room, furniture, cat) is SVG art, placed by hand; HUD panels (love, treats, jobs, achievements) are DOM and must stay keyboard/screen-reader reachable.
 - **Viewport:** the game owns the viewport (`data-labs-scroll-lock-ok`); panels scroll internally — never reintroduce page scroll.
 - **Cursor:** wand-toy mode overrides the cursor globally; keep the override scoped to `body.wand-mode-active`.
-- **Copy:** playful but per [`docs/USER_COPY_STYLE.md`](../../../docs/USER_COPY_STYLE.md) caps; game terms (love, treats, merits) are canon — see [`README.md`](README.md).
+- **Copy:** the story has a voice of its own, in [`COPY_STYLE.md`](COPY_STYLE.md). Buttons, errors and settings follow [`docs/USER_COPY_STYLE.md`](../../../docs/USER_COPY_STYLE.md). Game terms (love, treats, merits) are canon: see [`README.md`](README.md).
 
 ## Art direction
 
@@ -70,6 +70,56 @@ Before the owner sees a new kit, run skill [`labs-art-review`](../../../.agents/
 
 13. **Background motion is slow, small and rare**, and stops for people who ask for less motion. The cat does the moving.
 
+### The numbers
+
+For a new piece, so that it looks as if the same hand made it on the same day. Measured from today's drawings.
+
+**Colours by role.** Top to bottom, as each shape fades. Take one from here before you mix one.
+
+| Role           | Colour                                                                | Used for                                   | Never                                                 |
+| -------------- | --------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
+| Cat black      | `#212121`; eyes and nose white                                        | The cat                                    | On anything else that is big                          |
+| Cozy pink      | `#f2b3c1` to `#e79eaf`; paler `#f5c7d0` to `#eeb7c4`                  | Soft things: bed, bowl, couch              | Against another cozy pink thing                       |
+| Cabinet pink   | `#f0bdc0` to `#e9aaae`; doors `#f0c2c2` to `#eab2b6`                  | Shelf, counter, the scratching post's pads | Beside its own twin                                   |
+| Honey          | `#f0ca98` to `#e8b983`; lampshade `#f7c781` to `#f8dda6`              | Counter top, window sill, lampshade        |                                                       |
+| Warm wood      | `#df9d6d` to `#c2896a`                                                | Posts, frames, the inside of a shelf       | Darker than the door frame, `#ae7f66`                 |
+| Grey-brown     | `#b49a90` to `#a1847b`                                                | Lamp base, window frame                    |                                                       |
+| Cream          | `#fff6e8` to `#f8e4cf`; labels `#fff3e2`                              | Cushions, labels, prints                   | On its own: it is 2 steps from the floor and vanishes |
+| Crisp accents  | rug border `#ee749c`, ball `#ff85ca`, knob `#f7d552`, tail `#70adcd`  | One small part of a thing                  | A large face                                          |
+| Print ink      | brown `#91664e` on pale cards, cream on deep ones                     | Marks on boxes and bowls                   | Thinner than 5 units                                  |
+| Leaf           | `#9cbe8e`, `#aaca9b`                                                  | Leaves                                     | Furniture. Green boxes are still Tiff's to decide     |
+| Wall and floor | `#ffd9d3`, `#ffe6d2`, `#ffefcf`; floor `#f9e9d6` to `#f2dac2`         | The background                             | Orange, sunbeams, patches of light                    |
+| Panel          | paper `#fffaf2`, ink `#4a3326`, soft ink `#7a5c4b`, purple `#6750a4`  | Buttons, cards, sheets                     | Purple on anything in the room but its buttons        |
+| Effects, today | heart plain red, treat fish `#00a5e0`, feather `#4a90e2` to `#d0021b` | Things that float for a second             | No rule yet: ask Tiff before you add one              |
+
+**Any large face.** "Steps" are `distance()` in [`furniture/kit/color.ts`](furniture/kit/color.ts).
+
+- At least 22 steps from the floor for anything that stands on it, and 12 between two parts that touch. A print needs 25.
+- The fade is 3 to 16 steps. The door (17) and the window frame (23) break this: do not copy them.
+- Furniture runs from pink to honey. Boxes and bowls may also be a clean blue.
+
+**Shape and size.**
+
+- Corners, in world units: stiff things 3 to 8, soft things 11 to 18. No highlights: the door knob's dot and the rope on the post are the only two.
+- The cat is 210 wide and 162 tall. It has ears, eyes, a small white nose and a tail, and no legs, paws, mouth or whiskers. Do not add them.
+- Beside the cat at the same depth, width by height: couch 2.3 by 1.1 cats, counter 1.9 by 1.5, bed 0.8 by 0.5, lamp 0.7 by 1.2, scratching post 0.3 by 0.7, shelf 1.5 by 4, door 1.1 by 3.5, a box 0.55 at most. The cat should look a little too big for its things.
+
+**Timing.** The cat answers every touch at once. Hearts and the number go with it. Words come after.
+
+| For                                        | How long          | How it moves                                                               |
+| ------------------------------------------ | ----------------- | -------------------------------------------------------------------------- |
+| An answer to a touch                       | 140 to 200 ms     | ease in and out                                                            |
+| Something arrives: a box, a sheet, the paw | 300 to 350 ms     | ease out. Only a thing you bought overshoots: `cubic-bezier(.2,.9,.3,1.2)` |
+| A hop to a new spot                        | 460 ms            | an arc 46 high                                                             |
+| The cat's face holds                       | 450 to 750 ms     | it changes at once, with no fade                                           |
+| Words                                      | 600 ms in, 6 s on | fade                                                                       |
+| Hearts                                     | 1.2 s             | up 100 px, fading                                                          |
+| Idle head and tail                         | 2.5 s and 3 s     | small and endless                                                          |
+
+Nothing but the cat moves by itself, and nothing on the panel changes place.
+
+**Sound.** There is none yet. The first ones are real, soft and short: cardboard, kibble, a purr. No coins and no fanfares. Credit each in [`borrowedAssets.ts`](../../shared/legal/borrowedAssets.ts).
+
 ### Decisions so far
 
 Read this before you propose anything. Do not offer a turned-down idea again unless the owner asks. Quotes are the owner's.
@@ -109,3 +159,14 @@ Read this before you propose anything. Do not offer a turned-down idea again unl
 2. Change one thing at a time. A set of new looks that each change everything has never worked here.
 3. Show the owner the change beside today's room, on a phone and a computer, before you ship it.
 4. When the owner says no, add the reason here as a rule.
+
+### How to check a drawing
+
+1. Draw three to six numbered options. To change something, vary **one** thing and make number 1 today's. For something new, vary the shape and keep the colours above.
+2. Measure each against the numbers above. Drop the ones that fail.
+3. Run `npm test -- src/cats/overhaul`, then `npx playwright test src/cats/overhaul/e2e/cats-furniture.spec.ts --project=e2e`. The second checks that the drawing fills the box you gave it.
+4. Open `/cats/overhaul/?debug`, press Randomize Furniture ten times, and look at 390 and 1440 wide, with the cat on it, in it and beside it.
+5. Shrink the picture to a quarter. The cat is still the first thing you see, and you can name the new thing.
+6. Run `npm run pictures -- /cats/overhaul/`. Send Tiff the numbered picture and say which you would pick. A no goes in the table above, with the reason.
+
+Gameplay systems and engine notes: [`DEVELOPMENT.md`](DEVELOPMENT.md) · [`AGENTS.md`](AGENTS.md).
