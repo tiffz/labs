@@ -1,6 +1,6 @@
 ---
-description: Generative / curriculum content needs an exhaustive validity test and expert review — the accuracy attribute has no compiler
-trigger: glob
+description: Read before you change lessons, exercises, quizzes, grading, scales or rhythms an app teaches or generates. Test every item, not a sample, then get an expert review
+trigger: model_decision
 globs: 'src/scales/curriculum/**, src/scales/progress/**, src/sight/curriculum/**, src/sight/generators/**, src/sight/modules/**, src/muscle/curriculum/**, src/shared/music/scales.ts, src/shared/music/**rhythm**, src/**/curriculum/**, src/**/generators/**'
 ---
 

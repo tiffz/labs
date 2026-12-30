@@ -1,6 +1,6 @@
 ---
-description: Dexie useLiveQuery loading vs empty — never flash false empty states
-trigger: glob
+description: Read before you use useLiveQuery or show anything stored in Dexie. Undefined means still loading, so do not show empty or not found, or start a sync, until it arrives
+trigger: model_decision
 globs: 'src/gesture/**/*.tsx, src/gesture/**/*.ts, src/encore/context/**/*Library*.tsx, src/stanza/**/*.tsx, src/shared/dexie/**'
 ---
 

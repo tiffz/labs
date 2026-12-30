@@ -1,6 +1,6 @@
 # Agent rules index
 
-Scoped rules load when matching files are open or edited. **Always-apply** rules inject every session. Full agent workflow: [`AGENTS.md`](../../AGENTS.md). Repo skills: [`.agents/skills/README.md`](../skills/README.md).
+Claude Code and Cursor load a scoped rule when you touch a matching file. Antigravity lists only its path and description: open the rule when one fits your task. **Always-apply** rules inject every session. Full agent workflow: [`AGENTS.md`](../../AGENTS.md). Repo skills: [`.agents/skills/README.md`](../skills/README.md).
 
 This is the source of truth (tool-agnostic). `.cursor/rules/*.mdc` and `.claude/rules/*.md` are both generated from these files — see the note at the bottom.
 
@@ -57,7 +57,7 @@ This is the source of truth (tool-agnostic). `.cursor/rules/*.mdc` and `.claude/
 | [`focus-theming.md`](focus-theming.md)                                     | `**/*.css`, shared components, main.tsx      | `docs/FOCUS_THEMING.md`                            | —                                                                                   |
 | [`writing-style.md`](writing-style.md)                                     | **Always**                                   | —                                                  | —                                                                                   |
 
-**Scope every rule.** Give it `trigger: glob` and `globs: 'a/**, b/**'` on one line, or `trigger: always_on` if every session needs it whatever it edits. Antigravity drops a rule with a missing or misspelled `trigger` without saying so, so the generator rejects one, and `check:agent-guidance` caps the total always-on size: to add an always-on line, remove or scope another.
+**Scope every rule.** Give it `trigger: model_decision`, `globs: 'a/**, b/**'` on one line, and a description that starts with "Read before" or "Read when". Claude Code and Cursor load the rule by its `globs`. Antigravity shows only its path and description, so the description must say when to open it. Do not use `trigger: glob`: our globs start at the repo root, and Antigravity matches absolute paths ([what we know](../../docs/AGENT_HARNESS.md#one-source-three-tools)). Use `trigger: always_on` if every session needs the rule whatever it edits. The generator rejects anything else, and `check:agent-guidance` caps the total always-on size: to add an always-on line, remove or scope another.
 
 **Maintenance:** When adding a rule or skill, update this table and [`.agents/skills/README.md`](../skills/README.md) in the same PR. Keep each rule **~50 lines**; link to canonical docs for prose. Prefer **enforcement** (tests, ESLint) over duplicated policy.
 

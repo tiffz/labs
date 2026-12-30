@@ -11,7 +11,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/playback-ui-regressions.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Playback UI — empty states, stable props, async stop, portal skins
+> Read before you edit playback, notation or music pickers. Loading states, stable props, stopping, menus in portals
 
 # Playback UI regressions
 

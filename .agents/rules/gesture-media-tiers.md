@@ -1,6 +1,6 @@
 ---
-description: Gesture preview vs session media — resolution order and blob ownership
-trigger: glob
+description: Read before you touch Gesture photos, previews or session media. Which source wins and who owns each blob
+trigger: model_decision
 globs: 'src/gesture/media/**, src/gesture/hooks/usePackPreviewUrls.ts, src/gesture/hooks/useGestureMediaWarmup.ts, src/gesture/hooks/useGestureSession*.ts, src/gesture/components/PackPreview*.tsx'
 ---
 

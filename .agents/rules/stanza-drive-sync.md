@@ -1,6 +1,6 @@
 ---
-description: Stanza Google Drive backup — blob tiers, merge/hydrate paths, push ordering
-trigger: glob
+description: Read before you edit Stanza backup or sync. Blob tiers, merge paths and push order
+trigger: model_decision
 globs: 'src/stanza/drive/**, src/stanza/hooks/useStanzaDriveBackup.tsx, src/stanza/drive/stanzaDriveEnvelope.ts'
 ---
 

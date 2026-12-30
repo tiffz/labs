@@ -10,7 +10,13 @@ we know they are worth it. Roster and limits: [`agent-loops.json`](agent-loops.j
 | **[nightly-quality](NIGHTLY_QUALITY.md)**                        | Measuring the live site; a failed nightly or weekly audit | Merge, when code proves the gain. An audit fix waits for Tiff |
 | [**weekly-scout**](../.agents/skills/labs-weekly-scout/SKILL.md) | Using one app like a skeptic                              | Open one pull request; file one proposal                      |
 
-Add a loop only when neither of these can see the problem.
+Four more, `program-*`, are one finite job that Tiff asked for on 2026-12-30: make agents better at
+Labs. They run in the cloud and, like any new loop, open pull requests for Tiff and merge nothing. Tiff
+asked for the rest of the Claude budget to be used, so they do not run `npm run loops -- start`, and the
+usage limit does not hold them. To stop them, close the issue labelled `agent-loops`: it has their plan,
+limits, lists and results. When a list is empty, turn that loop off in the roster.
+
+Add a loop only when none of these can see the problem.
 
 **A loop earns the right to merge.** It starts by opening pull requests for Tiff. After five in a row
 merged without rework, Tiff may let it merge. Two undone merges in 28 days take that away. Nothing

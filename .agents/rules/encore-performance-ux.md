@@ -1,6 +1,6 @@
 ---
-description: Encore performance log/edit/video UX — gestalt, tokens, shared components
-trigger: glob
+description: Read before you edit how Encore logs, edits or plays performances. Layout, tokens and shared parts
+trigger: model_decision
 globs: 'src/encore/components/performance/**/*, src/encore/components/PerformanceEditorDialog.tsx, src/encore/components/song/SongPerformances*.tsx, src/encore/theme/encoreUiTokens.ts, src/shared/components/DragDropFileUpload.tsx'
 ---
 

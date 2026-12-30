@@ -1,6 +1,6 @@
 ---
-description: Playback UI — empty states, stable props, async stop, portal skins
-trigger: glob
+description: Read before you edit playback, notation or music pickers. Loading states, stable props, stopping, menus in portals
+trigger: model_decision
 globs: 'src/shared/components/music/**/*, src/shared/hooks/useChartChordPlayback.ts, src/shared/notation/**/*, src/**/hooks/*Playback*, src/**/components/*Playback*, src/**/components/*Renderer*, src/encore/originals/**/*'
 ---
 

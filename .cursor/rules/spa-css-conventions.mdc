@@ -1,5 +1,5 @@
 ---
-description: Cross-app SPA CSS — viewport, focus, motion, touch
+description: Read before you write CSS, and always before you override MUI or icon styles. Vendor CSS beats @layer, so measure in a browser. Also viewport height, focus, motion and touch
 globs:
   - src/**/*.css
   - public/styles/**/*.css

@@ -1,6 +1,6 @@
 ---
-description: Before adding, keeping, or deleting a CI check — decide its placement deliberately, and give every non-blocking check a way to write itself down
-trigger: glob
+description: Read before you add, keep or delete a CI check, hook or script gate. Where it belongs and how it proves its worth
+trigger: model_decision
 globs: '.github/**, scripts/check-*, scripts/presubmit*, .husky/**'
 ---
 

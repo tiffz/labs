@@ -6,7 +6,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/shared-ui-first.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Search shared UI before building new controls
+> Read before you build, copy or replace a control, menu, slider, dialog or form field. Reuse the shared one, and check the app's intentional diversions before you swap one out
 
 # Shared UI first
 

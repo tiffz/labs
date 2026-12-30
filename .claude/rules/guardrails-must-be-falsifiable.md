@@ -13,7 +13,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/guardrails-must-be-falsifiable.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Before adding a guardrail (test, rule, invariant, hook), show that the cause behind it is true and that the guard can fail
+> Read before you add a regression test, rule, invariant, root cause class, check or hook. Break the code and watch it fail, and show that the cause is real
 
 # Guardrails must be falsifiable
 
