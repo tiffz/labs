@@ -18,9 +18,6 @@
     "smallText": 32
   },
   "/drums/": {
-    "a11y": {
-      "target-size": 1
-    },
     "smallText": 4
   },
   "/encore/": {
