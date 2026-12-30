@@ -10,7 +10,7 @@ import {
   computeDriveRetryWaitMs,
   runWithDriveConcurrencyLimit,
 } from './driveRequestGovernor';
-import { uploadDriveFileResumableChunked } from './driveResumableUpload';
+import { uploadDriveFileResumableChunked, type DriveUploadProgress } from './driveResumableUpload';
 import { tryRefreshGoogleAccessTokenViaBff } from '../session/labsGoogleSessionPort';
 
 export {
@@ -387,7 +387,7 @@ export async function driveUploadFileResumable(
   file: File,
   parents: string[],
   name?: string,
-  options?: { onProgress?: (progress: { bytesSent: number; bytesTotal: number }) => void },
+  options?: { onProgress?: (progress: DriveUploadProgress) => void },
 ): Promise<{ id: string }> {
   const fileName = name?.trim() || file.name || 'upload';
   return uploadDriveFileResumableChunked({
@@ -561,6 +561,8 @@ export async function driveGetFileMetadata(
    * offers to take a copy instead.
    */
   ownedByMe?: boolean;
+  /** Drive capabilities when requested (e.g. `capabilities(canTrash)`). */
+  capabilities?: { canTrash?: boolean };
   /** When true, the file or folder is in the user's Drive trash. */
   trashed?: boolean;
 }> {
@@ -586,6 +588,8 @@ export async function driveGetFileMetadata(
     size?: string;
     md5Checksum?: string;
     shortcutDetails?: { targetId?: string; targetMimeType?: string };
+    ownedByMe?: boolean;
+    capabilities?: { canTrash?: boolean };
     trashed?: boolean;
   };
   return { ...data, etag: etagFromDriveResponse(res) };

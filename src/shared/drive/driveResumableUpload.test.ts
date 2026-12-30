@@ -129,6 +129,76 @@ describe('uploadDriveFileResumableChunked', () => {
     expect(put).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects when Drive final response reports a byte size shorter than the uploaded file', async () => {
+    const file = new Blob(['hello-video'], { type: 'video/mp4' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response('', {
+          status: 200,
+          headers: { Location: 'https://www.googleapis.com/upload/session/short' },
+        }),
+      ),
+    );
+    const put = vi.fn(async () =>
+      mockPutResult(200, JSON.stringify({ id: 'file-short', size: '3' })),
+    );
+
+    await expect(
+      uploadDriveFileResumableChunked({
+        accessToken: 'tok',
+        file,
+        parents: ['folder'],
+        fileName: 'clip.mp4',
+        mimeType: 'video/mp4',
+        chunkBytes: DRIVE_RESUMABLE_CHUNK_MULTIPLE_BYTES,
+        put,
+      }),
+    ).rejects.toThrow(/Upload verification failed|size|bytes/i);
+  });
+
+  it('reports a waiting phase with retryWaitMs while paused for a Drive 429 Retry-After (Row 54)', async () => {
+    vi.useFakeTimers();
+    const file = new Blob(['hello-video'], { type: 'video/mp4' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response('', {
+          status: 200,
+          headers: { Location: 'https://www.googleapis.com/upload/session/throttled' },
+        }),
+      ),
+    );
+    let calls = 0;
+    const put = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return mockPutResult(429, 'rateLimitExceeded', { 'Retry-After': '5' });
+      }
+      return mockPutResult(200, JSON.stringify({ id: 'file-ok', size: String(file.size) }));
+    });
+    const events: Array<{ bytesSent: number; bytesTotal: number; phase?: string; retryWaitMs?: number }> = [];
+
+    const pending = uploadDriveFileResumableChunked({
+      accessToken: 'tok',
+      file,
+      parents: ['folder'],
+      fileName: 'clip.mp4',
+      mimeType: 'video/mp4',
+      chunkBytes: DRIVE_RESUMABLE_CHUNK_MULTIPLE_BYTES,
+      put,
+      onProgress: (p) => events.push({ ...p }),
+    });
+
+    await vi.runAllTimersAsync();
+    await expect(pending).resolves.toEqual({ id: 'file-ok' });
+
+    const waiting = events.find((e) => e.phase === 'waiting');
+    expect(waiting).toBeDefined();
+    expect(waiting!.retryWaitMs).toBeGreaterThanOrEqual(5_000);
+    expect(events.at(-1)).toMatchObject({ bytesSent: file.size, bytesTotal: file.size, phase: 'uploading' });
+  });
+
   it('advances through intermediate 308 responses even when Range is missing', async () => {
     const chunk = DRIVE_RESUMABLE_CHUNK_MULTIPLE_BYTES;
     const total = chunk + 10;

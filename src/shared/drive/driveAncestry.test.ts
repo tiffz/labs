@@ -59,4 +59,28 @@ describe('driveAncestry', () => {
     expect(result.allowed).toEqual(['in-labs']);
     expect(result.blocked).toEqual(['outside']);
   });
+
+  it('rejects a file under a Labs ancestor when ownedByMe is false or canTrash is false', async () => {
+    (driveGetFileMetadata as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      id: 'shared-photo',
+      parents: ['ref-packs'],
+      ownedByMe: false,
+      capabilities: { canTrash: true },
+    });
+
+    await expect(
+      driveFileIsUnderAnyAncestor('token', 'shared-photo', new Set(['ref-packs'])),
+    ).resolves.toBe(false);
+
+    (driveGetFileMetadata as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      id: 'readonly-photo',
+      parents: ['ref-packs'],
+      ownedByMe: true,
+      capabilities: { canTrash: false },
+    });
+
+    await expect(
+      driveFileIsUnderAnyAncestor('token', 'readonly-photo', new Set(['ref-packs'])),
+    ).resolves.toBe(false);
+  });
 });

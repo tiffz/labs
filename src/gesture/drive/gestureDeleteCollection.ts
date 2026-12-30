@@ -1,4 +1,7 @@
-import { driveFileIsUnderAnyAncestor } from '../../shared/drive/driveAncestry';
+import {
+  driveFileIsUnderAnyAncestor,
+  filterDriveFileIdsUnderAncestors,
+} from '../../shared/drive/driveAncestry';
 import { driveTrashFile } from '../../shared/drive/driveFetch';
 import { gestureDb } from '../db/gestureDb';
 import { notifyGestureLocalChange } from '../db/gestureChangeBus';
@@ -6,10 +9,7 @@ import {
   addGestureDriveFileTombstones,
   addGestureDriveFolderTombstone,
 } from './gestureDriveTombstones';
-import {
-  ensureGestureReferencePacksLayout,
-  listAllGestureReferencePacksRootIds,
-} from './gestureDriveLayout';
+import { listGestureTrashableRootIds } from './gestureDriveLayout';
 import { listImageFileIdsInPackFolderRecursive } from './gesturePackFolderListing';
 
 export class GestureDriveTrashStewardshipError extends Error {
@@ -116,13 +116,18 @@ export async function deleteCollectionAndDrivePhotos(
   const pack = await gestureDb.packs.get(packId);
   if (!pack) throw new Error('Collection not found.');
 
+  let rootIds: Set<string> | null = null;
   if (pack.driveFolderId?.trim()) {
-    const layout = await ensureGestureReferencePacksLayout(accessToken);
-    const rootIds = new Set(await listAllGestureReferencePacksRootIds(accessToken, layout.appFolderId));
-    if (rootIds.size === 0) rootIds.add(layout.referencePacksFolderId);
+    const trimmedFolderId = pack.driveFolderId.trim();
+    rootIds = await listGestureTrashableRootIds(accessToken);
+    if (rootIds.has(trimmedFolderId)) {
+      throw new GestureDriveTrashStewardshipError(
+        'Cannot trash the Gesture Reference Packs root folder itself. Use App only instead.',
+      );
+    }
     const underReferencePacks = await driveFileIsUnderAnyAncestor(
       accessToken,
-      pack.driveFolderId,
+      trimmedFolderId,
       rootIds,
     );
     if (!underReferencePacks) {
@@ -133,9 +138,13 @@ export async function deleteCollectionAndDrivePhotos(
   }
 
   onProgress?.({ phase: 'listing' });
-  const fileIds = pack.driveFolderId
+  const rawFileIds = pack.driveFolderId
     ? await listImageFileIdsInPackFolderRecursive(accessToken, pack.driveFolderId)
     : [];
+  const fileIds =
+    rawFileIds.length > 0 && rootIds
+      ? (await filterDriveFileIdsUnderAncestors(accessToken, rawFileIds, rootIds)).allowed
+      : rawFileIds;
 
   await trashDriveFiles(accessToken, fileIds, onProgress);
 

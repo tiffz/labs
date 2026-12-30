@@ -26,6 +26,10 @@ const RULES = [
     allowed: new Map([
       [PRIMITIVE, 'the one place that decides reference vs copy'],
       ['shared/drive/driveFetch.ts', 'declares the metadata field'],
+      [
+        'shared/drive/driveAncestry.ts',
+        'shared trash-stewardship guard — refuses to trash foreign-owned files even under Labs folders (red-team #19)',
+      ],
     ]),
   },
   {

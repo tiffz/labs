@@ -221,6 +221,8 @@ interface ShardCheck {
   checked: Set<string>;
   /** The etag each shard write must match (undefined if Drive sent none). */
   etags: Map<string, string | undefined>;
+  /** Songs whose shard is in Drive's trash (must create a fresh un-trashed file instead of patching). */
+  trashed: Set<string>;
   /** Songs whose shard another device wrote after the manifest, with that shard's version. */
   unmerged: Map<string, string | undefined>;
 }
@@ -237,14 +239,24 @@ async function checkDirtyShards(
   manifestModifiedTime: string | undefined,
 ): Promise<ShardCheck> {
   const ownWrites = (await getSyncMeta()).originalsOwnShardWrites ?? {};
-  const check: ShardCheck = { checked: new Set(), etags: new Map(), unmerged: new Map() };
+  const check: ShardCheck = {
+    checked: new Set(),
+    etags: new Map(),
+    trashed: new Set(),
+    unmerged: new Map(),
+  };
   for (const entry of (await takeDirtyRows()).filter(isOriginalDirty)) {
     const fileId = manifest.originals[entry.rowId]?.fileId;
     // A delete may turn out superseded and be written as an edit, so it is checked too.
     if (!fileId) continue;
     check.checked.add(entry.rowId);
     try {
-      const meta = await driveGetFileMetadata(accessToken, fileId, 'id,modifiedTime');
+      const meta = await driveGetFileMetadata(accessToken, fileId, 'id,modifiedTime,trashed');
+      if (meta.trashed) {
+        // Real Drive serves trashed files by id; treat them as gone so we never patch into trash.
+        check.trashed.add(entry.rowId);
+        continue;
+      }
       check.etags.set(entry.rowId, meta.etag);
       const shardAt = instant(meta.modifiedTime);
       if (shardAt > instant(manifestModifiedTime) && shardAt !== instant(ownWrites[entry.rowId])) {
@@ -335,7 +347,7 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
     }
     const body = JSON.stringify(row);
     const existing = manifest.originals[row.id];
-    if (existing?.fileId) {
+    if (existing?.fileId && !check.trashed.has(row.id)) {
       // Marked dirty while the check ran, so no version was read for it: pull, then retry.
       if (!check.checked.has(row.id)) throw new LabsDriveRemoteChangedError(ORIGINALS_DRIVE_WRITE_LABEL);
       try {
