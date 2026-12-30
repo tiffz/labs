@@ -88,8 +88,12 @@ vi.mock('../../db/encoreDb', () => ({
   }),
   markDirtyRow: markDirtyRowMock,
   takeDirtyRows: vi.fn(async () => [...dirtyTable.rows]),
-  clearDirtyRows: vi.fn(async (ids: string[]) => {
-    dirtyTable.rows = dirtyTable.rows.filter((r) => !ids.includes(r.id));
+  clearDirtyRows: vi.fn(async (entries: Array<string | { id: string; markedAt: string }>) => {
+    dirtyTable.rows = dirtyTable.rows.filter((r) => {
+      const match = entries.find((e) => (typeof e === 'string' ? e === r.id : e.id === r.id));
+      if (!match) return true;
+      return typeof match === 'string' ? false : match.markedAt !== r.markedAt;
+    });
   }),
 }));
 

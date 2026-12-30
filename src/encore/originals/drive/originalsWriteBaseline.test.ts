@@ -121,8 +121,12 @@ vi.mock('../../db/encoreDb', () => ({
     await state.dirty.put({ id: `${kind}:${rowId}`, kind, rowId, op, markedAt: tick() });
   },
   takeDirtyRows: async () => [...state.dirty.rows],
-  clearDirtyRows: async (ids: string[]) => {
-    state.dirty.rows = state.dirty.rows.filter((r: DirtySyncRow) => !ids.includes(r.id));
+  clearDirtyRows: async (entries: Array<string | { id: string; markedAt: string }>) => {
+    state.dirty.rows = state.dirty.rows.filter((r: DirtySyncRow) => {
+      const match = entries.find((e) => (typeof e === 'string' ? e === r.id : e.id === r.id));
+      if (!match) return true;
+      return typeof match === 'string' ? false : match.markedAt !== r.markedAt;
+    });
   },
 }));
 
@@ -573,6 +577,26 @@ describe('Originals push: a shard write only over the shard version checked', ()
     await pushOriginalsDirtyShards('token');
 
     expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['first', 'mine', 'more']);
+    expect(state.dirty.rows).toEqual([]);
+  });
+
+  it('preserves a local edit made while a push is in flight so the next push uploads it', async () => {
+    await syncedHere(song('x', T0, [take('first')]));
+    await editLocally(song('x', T1, [take('first'), take('v1')]));
+    // Simulate a second local edit landing after the shard body was uploaded and right before the manifest PATCH completes.
+    state.beforePatch = {
+      fileId: MANIFEST,
+      run: () => {
+        void editLocally(song('x', T2, [take('first'), take('v1'), take('v2')]));
+      },
+    };
+
+    await pushOriginalsDirtyShards('token');
+
+    // The mid-flight edit has a newer markedAt, so clearDirtyRows must leave it dirty and the next push must deliver v2.
+    expect(state.dirty.rows.map((r: DirtySyncRow) => r.id)).toEqual(['original:x']);
+    await pushOriginalsDirtyShards('token');
+    expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['first', 'v1', 'v2']);
     expect(state.dirty.rows).toEqual([]);
   });
 });

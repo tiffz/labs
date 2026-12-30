@@ -296,7 +296,7 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
       throw new LabsDriveRemoteChangedError(ORIGINALS_DRIVE_WRITE_LABEL);
     }
   }
-  const drainedIds: string[] = [];
+  const drainedEntries: Array<{ id: string; markedAt: string }> = [];
 
   for (const entry of dirty) {
     // A delete whose row is back locally was superseded: the pull found an edit made on another
@@ -315,7 +315,7 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
       }
       delete manifest.originals[entry.rowId];
       delete syncedClocks[entry.rowId];
-      drainedIds.push(entry.id);
+      drainedEntries.push({ id: entry.id, markedAt: entry.markedAt });
       continue;
     }
     const row = await encoreDb.originals.get(entry.rowId);
@@ -330,7 +330,7 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
       }
       delete manifest.originals[entry.rowId];
       delete syncedClocks[entry.rowId];
-      drainedIds.push(entry.id);
+      drainedEntries.push({ id: entry.id, markedAt: entry.markedAt });
       continue;
     }
     const body = JSON.stringify(row);
@@ -367,11 +367,11 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
       manifest.originals[row.id] = { fileId: created.id, updatedAt: row.updatedAt };
     }
     syncedClocks[row.id] = row.updatedAt;
-    drainedIds.push(entry.id);
+    drainedEntries.push({ id: entry.id, markedAt: entry.markedAt });
   }
 
   const written = await writeManifest(accessToken, layout.manifestFileId, manifest, manifestMeta.etag);
-  await clearDirtyRows(drainedIds);
+  await clearDirtyRows(drainedEntries);
 
   const localMax = maxOriginalsClock(await encoreDb.originals.toArray());
   await patchSyncMeta({
@@ -382,7 +382,7 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
     lastSuccessfulPushAt: new Date().toISOString(),
   });
 
-  return drainedIds.length;
+  return drainedEntries.length;
 }
 
 /** Drive no longer has the shard, or it is not JSON. Retrying cannot help; other errors can. */

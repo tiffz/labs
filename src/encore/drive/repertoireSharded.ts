@@ -329,7 +329,7 @@ export async function pushDirtyShards(
   onProgress?.(0.18);
 
   const ctx: ShardWriteContext = { accessToken, layout, manifest };
-  const drainedIds: string[] = [];
+  const drainedEntries: Array<{ id: string; markedAt: string }> = [];
 
   // Push in deterministic order (extras last, so a manifest re-read mid-flight still sees the
   // newest row payloads before the venue catalog).
@@ -343,25 +343,25 @@ export async function pushDirtyShards(
     const kind = entry.kind as ShardKind;
     if (entry.op === 'delete') {
       await deleteShardFile(ctx, kind, entry.rowId);
-      drainedIds.push(entry.id);
+      drainedEntries.push({ id: entry.id, markedAt: entry.markedAt });
     } else {
       const body = await loadRowBody(kind, entry.rowId);
       if (!body) {
         // Row was deleted between dirty-mark and now; convert to a delete and drain.
         await deleteShardFile(ctx, kind, entry.rowId);
-        drainedIds.push(entry.id);
+        drainedEntries.push({ id: entry.id, markedAt: entry.markedAt });
         continue;
       }
       const updatedAt = body.updatedAt;
       await upsertShardFile(ctx, kind, entry.rowId, serializeRow(body.value), updatedAt);
-      drainedIds.push(entry.id);
+      drainedEntries.push({ id: entry.id, markedAt: entry.markedAt });
     }
     onProgress?.(0.2 + ((i + 1) / ordered.length) * 0.65);
   }
 
   await writeShardedManifest(accessToken, layout.manifestFileId, manifest);
   onProgress?.(0.92);
-  await clearDirtyRows(drainedIds);
+  await clearDirtyRows(drainedEntries);
 
   const meta = await driveGetFileMetadata(accessToken, layout.manifestFileId);
   await patchSyncMeta({
@@ -369,7 +369,7 @@ export async function pushDirtyShards(
     lastSuccessfulPushAt: new Date().toISOString(),
   });
   onProgress?.(1);
-  return drainedIds.length;
+  return drainedEntries.length;
 }
 
 interface RowBody {
