@@ -68,8 +68,12 @@ vi.mock('../db/encoreDb', () => {
       syncMetaState = { ...syncMetaState, ...patch, id: 'default' };
     }),
     takeDirtyRows: vi.fn(async () => [...dirtyTable.rows]),
-    clearDirtyRows: vi.fn(async (ids: string[]) => {
-      dirtyTable.rows = dirtyTable.rows.filter((r) => !ids.includes(r.id));
+    clearDirtyRows: vi.fn(async (entries: Array<string | { id: string; markedAt: string }>) => {
+      dirtyTable.rows = dirtyTable.rows.filter((r) => {
+        const match = entries.find((e) => (typeof e === 'string' ? e === r.id : e.id === r.id));
+        if (!match) return true;
+        return typeof match === 'string' ? false : match.markedAt !== r.markedAt;
+      });
     }),
   };
 });
@@ -243,6 +247,36 @@ describe('pushDirtyShards', () => {
     expect(count).toBe(0);
     expect(driveGetMedia).not.toHaveBeenCalled();
     expect(drivePatchJsonMedia).not.toHaveBeenCalled();
+  });
+
+  it('preserves a dirty entry updated while the shard upload is in flight', async () => {
+    songsTable.rows.push(song('s1', '2026-04-02T00:00:00.000Z'));
+    dirtyTable.rows.push({
+      id: 'song:s1',
+      kind: 'song',
+      rowId: 's1',
+      op: 'upsert',
+      markedAt: '2026-04-02T00:00:00.000Z',
+    });
+    (driveGetMedia as any).mockResolvedValueOnce(JSON.stringify(emptyManifest()));
+    // Simulate a second edit landing on s1 after the first shard body was read and while Drive is writing.
+    (driveCreateJsonFile as any).mockImplementationOnce(async () => {
+      dirtyTable.rows = [
+        {
+          id: 'song:s1',
+          kind: 'song',
+          rowId: 's1',
+          op: 'upsert',
+          markedAt: '2026-04-02T00:00:01.000Z',
+        },
+      ];
+      return { id: 'drive-file-1', modifiedTime: '2026-04-02T00:00:00.500Z' };
+    });
+
+    await pushDirtyShards('token');
+
+    // The mid-flight edit has a newer markedAt, so clearDirtyRows must leave it queued for the next push.
+    expect(dirtyTable.rows.map((r) => r.markedAt)).toEqual(['2026-04-02T00:00:01.000Z']);
   });
 });
 

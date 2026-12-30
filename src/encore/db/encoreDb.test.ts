@@ -178,6 +178,20 @@ describe('dirtySync helpers', () => {
     expect((await takeDirtyRows()).length).toBe(1);
   });
 
+  it('clearDirtyRows preserves a row edited while its push was in flight', async () => {
+    await markDirtyRow('song', 's1', 'upsert');
+    await markDirtyRow('song', 's2', 'upsert');
+    const snapshot = await takeDirtyRows();
+
+    // User edits s1 again while the push of `snapshot` is in flight (even within the same ms).
+    await markDirtyRow('song', 's1', 'upsert');
+
+    await clearDirtyRows(snapshot.map(({ id, markedAt }) => ({ id, markedAt })));
+
+    const remaining = await takeDirtyRows();
+    expect(remaining.map((r) => r.id)).toEqual([dirtySyncRowKey('song', 's1')]);
+  });
+
   it('clearRepertoireDirtyRows keeps `original` intent and drops the kinds that pull owns', async () => {
     // P0 regression: the repertoire pull used to `dirtySync.clear()` everything, stranding an
     // unpushed original for the originals pull to delete. Exercised against real Dexie because the

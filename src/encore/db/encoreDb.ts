@@ -223,6 +223,14 @@ export function dirtySyncRowKey(kind: DirtySyncRow['kind'], rowId: string): stri
 }
 
 /** Mark a row dirty for the next sharded sync push. Safe to call repeatedly — it upserts. */
+let lastDirtyMarkedMs = 0;
+
+function nextDirtyMarkedAt(): string {
+  const now = Date.now();
+  lastDirtyMarkedMs = now > lastDirtyMarkedMs ? now : lastDirtyMarkedMs + 1;
+  return new Date(lastDirtyMarkedMs).toISOString();
+}
+
 export async function markDirtyRow(
   kind: DirtySyncRow['kind'],
   rowId: string,
@@ -233,7 +241,7 @@ export async function markDirtyRow(
     kind,
     rowId,
     op,
-    markedAt: new Date().toISOString(),
+    markedAt: nextDirtyMarkedAt(),
   });
 }
 
@@ -242,7 +250,7 @@ export async function markDirtyRows(
   rows: Array<{ kind: DirtySyncRow['kind']; rowId: string; op?: DirtySyncRow['op'] }>,
 ): Promise<void> {
   if (rows.length === 0) return;
-  const now = new Date().toISOString();
+  const now = nextDirtyMarkedAt();
   await encoreDb.dirtySync.bulkPut(
     rows.map((r) => ({
       id: dirtySyncRowKey(r.kind, r.rowId),
@@ -259,10 +267,33 @@ export async function takeDirtyRows(): Promise<DirtySyncRow[]> {
   return encoreDb.dirtySync.toArray();
 }
 
-/** Clear specific dirty entries after a successful push. */
-export async function clearDirtyRows(ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  await encoreDb.dirtySync.bulkDelete(ids);
+export type DirtyRowClearTarget = string | Pick<DirtySyncRow, 'id' | 'markedAt'>;
+
+/**
+ * Clear specific dirty entries after a successful push.
+ *
+ * When a caller passes `{ id, markedAt }` from the snapshot it read before pushing, the row is
+ * deleted only if its stored `markedAt` still matches — an edit made while the push was in flight
+ * wrote a newer `markedAt` and stays dirty for the next push.
+ */
+export async function clearDirtyRows(entries: DirtyRowClearTarget[]): Promise<void> {
+  if (entries.length === 0) return;
+  await encoreDb.transaction('rw', encoreDb.dirtySync, async () => {
+    const toDelete: string[] = [];
+    for (const entry of entries) {
+      if (typeof entry === 'string') {
+        toDelete.push(entry);
+        continue;
+      }
+      const current = await encoreDb.dirtySync.get(entry.id);
+      if (current && current.markedAt === entry.markedAt) {
+        toDelete.push(entry.id);
+      }
+    }
+    if (toDelete.length > 0) {
+      await encoreDb.dirtySync.bulkDelete(toDelete);
+    }
+  });
 }
 
 /**
