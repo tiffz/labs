@@ -14,6 +14,7 @@ let reduced: boolean;
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   reduced = false;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   now = 1e6;
@@ -59,22 +60,30 @@ function step(seconds: number) {
     });
 }
 
+const pets = () => JSON.parse(sessionStorage.getItem('cats:save:last-form')!).story.pets as number;
+/** As a hand does it: down, then the click. */
+const pet = () => {
+  fireEvent.pointerDown(screen.getByTestId('cat-body'));
+  fireEvent.click(screen.getByTestId('cat-body'));
+};
 const press = (name: string) => fireEvent.click(screen.getByText(name, { selector: 'button' }));
 // Looking for roles in the whole room takes a tenth of a second each time.
 const seat = () => document.querySelector<HTMLElement>('.sitting-down');
+const getUp = () => seat()!.querySelector('button');
 const isAsleep = () => !document.querySelector('.eye-sleeping')!.classList.contains('hidden');
 const sitDown = () => ['Fill in line 1', 'And', 'And', 'Sit down'].forEach(press);
 
 /** The most it may take, and it may not be over before you have looked. */
 const LONGEST = 20;
 
-describe('the last beat of the ending (?try=ending)', () => {
+// Each plays up to 20 seconds of the game, frame by frame.
+describe('the last beat of the ending (?try=ending)', { timeout: 20_000 }, () => {
   it('has the cat come, give one heart, say one line and sleep, with nothing for you to do', () => {
     open();
     const before = cat().z;
     sitDown();
     expect(seat()).toHaveFocus();
-    expect(seat()).toHaveAccessibleName('Get up');
+    expect(getUp()).toBeNull();
     step(1);
     expect(screen.queryByText(LINE)).toBeNull();
     let hearts = 0;
@@ -82,8 +91,6 @@ describe('the last beat of the ending (?try=ending)', () => {
     for (; time < LONGEST && !isAsleep(); time += 0.1) {
       step(0.1);
       hearts = Math.max(hearts, document.querySelectorAll('.heart').length);
-      // A blink is not sleep.
-      if (seat()?.getAttribute('aria-disabled') === 'false') break;
     }
     expect(time).toBeLessThan(LONGEST);
     expect(hearts).toBe(1);
@@ -93,43 +100,85 @@ describe('the last beat of the ending (?try=ending)', () => {
     expect(document.querySelector('.review-done')).toHaveTextContent('Meets expectations');
   });
 
-  it('takes no press, key or stray mouse until the cat sleeps, and then any touch ends it', () => {
+  it('takes no other touch, and "Get up" ends it', () => {
     open();
     sitDown();
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 18; i++) {
       step(1);
       fireEvent.click(seat()!);
-      fireEvent.keyDown(document.body, { key: 'w' });
-      fireEvent.keyDown(document.body, { key: 'Enter' });
+      fireEvent.click(document.querySelector('.world-viewport')!);
+      for (const key of ['w', 'Escape', 'ArrowLeft', 'Enter', ' ']) fireEvent.keyDown(document.body, { key });
       expect(seat(), `${i} seconds`).not.toBeNull();
     }
-    step(6);
     // Moving the mouse is not a touch.
     fireEvent.mouseMove(document, { clientX: 5, clientY: 5 });
     step(1);
     expect(isAsleep()).toBe(true);
     expect(document.querySelector('.wand-click-area')).toBeNull();
-    fireEvent.click(seat()!);
+    // It came to the keyboard, which was waiting for it.
+    expect(getUp()).toHaveFocus();
+    expect(getUp()).toHaveAccessibleName('Get up');
+    fireEvent.click(getUp()!);
     expect(seat()).toBeNull();
     expect(isAsleep()).toBe(false);
+    expect(screen.queryByText(LINE)).toBeNull();
     expect(document.querySelector('.game-layout')).not.toHaveClass('is-sitting');
     // The keyboard lands where it does after any other form.
     expect(document.querySelector('.story-panel')).toHaveFocus();
-    fireEvent.click(screen.getByTestId('cat-body'));
-    step(0.2);
-    expect(document.querySelectorAll('.heart').length).toBeGreaterThan(0);
-    // "the cat is still here.", so it had better be.
+    // The cat stays, though you got up.
     const { x, z } = cat();
     step(15);
     expect(cat()).toMatchObject({ x, z });
   });
 
-  it.each(['Enter', ' ', 'Escape'])('ends on the key "%s"', (key) => {
+  it('offers "Get up" a few seconds after the line, petted or not', () => {
     open();
     sitDown();
-    step(18);
-    fireEvent.keyDown(document.activeElement!, { key });
-    expect(seat()).toBeNull();
+    let line = 0;
+    let button = 0;
+    for (let time = 0; time < LONGEST && !button; time += 0.1) {
+      step(0.1);
+      if (!line && screen.queryByText(LINE)) line = time;
+      if (line) pet();
+      if (getUp()) button = time;
+    }
+    expect(line).toBeGreaterThan(0);
+    expect(button - line).toBeGreaterThan(2);
+    expect(button - line).toBeLessThan(4);
+  });
+
+  it('lets you pet the cat once it has come, and it stays up while you do', () => {
+    open();
+    sitDown();
+    const before = pets();
+    // It is on its way, so the room is not listening yet.
+    step(1);
+    expect(document.querySelector('.world-viewport-container')).toHaveAttribute('inert');
+    step(6);
+    expect(document.querySelector('.world-viewport-container')).not.toHaveAttribute('inert');
+    for (let i = 0; i < 6; i++) {
+      pet();
+      step(0.2);
+      expect(document.querySelectorAll('.heart:not(.is-slow)').length).toBeGreaterThan(0);
+      step(1.6);
+      expect(isAsleep(), `pet ${i}`).toBe(false);
+    }
+    expect(pets()).toBe(before + 6);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+  });
+
+  it('wakes for a pet, counts it, and nods off again', () => {
+    open();
+    sitDown();
+    step(17);
+    expect(isAsleep()).toBe(true);
+    const before = pets();
+    pet();
+    expect(isAsleep()).toBe(false);
+    expect(pets()).toBe(before + 1);
+    expect(seat()).not.toBeNull();
+    step(8);
+    expect(isAsleep()).toBe(true);
   });
 
   it('starts again after a reload halfway, and not once the cat has stayed', () => {
@@ -167,7 +216,7 @@ describe('the last beat of the ending (?try=ending)', () => {
     sitDown();
     expect(document.querySelector('.wand-click-area')).toBeNull();
     step(18);
-    fireEvent.click(seat()!);
+    fireEvent.click(getUp()!);
     expect(document.querySelector('.wand-click-area')).toBeNull();
   });
 

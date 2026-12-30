@@ -3,6 +3,7 @@ import BottomControlSvgIcon from '../icons/BottomControlSvgIcon';
 import { EXPECTATIONS, RATINGS, type Review } from './script';
 import { goalLabel } from './goals';
 import type { Goal } from './types';
+import { isTrying } from '../game/tries';
 
 interface ReviewFormProps {
   review: Review;
@@ -43,7 +44,7 @@ export default function ReviewForm({
           <dt>1. Expectations</dt>
           {isLast ? (
             <dd aria-live="polite">
-              <ol className="review-expectations">
+              <ol className={`review-expectations${isTrying('ending') ? ' is-level' : ''}`}>
                 {EXPECTATIONS.map((line, i) => (
                   <li key={line} className={i < written ? 'written' : ''} aria-hidden={i >= written}>
                     {line}

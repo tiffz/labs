@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, useInsertionEffect } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, useInsertionEffect, useLayoutEffect } from 'react';
 import ReactDOM from 'react-dom';
 import SkipToMain from '../../shared/components/SkipToMain';
 import { useStableCallback } from './hooks/useStableCallback';
@@ -102,6 +102,8 @@ function App() {
     onHeart: onEndingHeart,
   });
   const isSitting = endingStep !== null;
+  const hasCatCome = isSitting && endingStep !== 'sit' && endingStep !== 'come';
+  const isSaid = hasCatCome && endingStep !== 'look' && endingStep !== 'heart';
   const [hasSat, setHasSat] = useState(false);
   if (isSitting && !hasSat) setHasSat(true);
 
@@ -134,7 +136,12 @@ function App() {
   const { isSleeping, isDrowsy, setIsSleeping, setIsDrowsy, zzzs, removeZzz, resetInactivityTimer } =
     useSleep(mouseState, isSitting);
 
-  useEffect(() => {
+  // Before the click that follows the touch, or the pet that wakes the cat is lost.
+  useLayoutEffect(() => {
+    if (endingStep === 'petted') {
+      setIsDrowsy(false);
+      setIsSleeping(false);
+    }
     if (endingStep === 'drowsy') setIsDrowsy(true);
     if (endingStep === 'sleep') {
       setIsDrowsy(false);
@@ -373,8 +380,9 @@ function App() {
   // Together, or for a frame it is a sleepy cat with nowhere to be, and it leaves for the bed
   const onGetUp = useCallback(() => {
     setIsSleeping(false);
+    setIsDrowsy(false);
     getUp();
-  }, [getUp, setIsSleeping]);
+  }, [getUp, setIsSleeping, setIsDrowsy]);
 
   // You put down whatever you had in your hand
   useEffect(() => {
@@ -410,7 +418,7 @@ function App() {
       </div>
 
       {/* World Viewport */}
-      <div className="world-viewport-container" inert={isSitting}>
+      <div className="world-viewport-container" inert={isSitting && !hasCatCome}>
         <World2D 
           catWorldPosition={ecsCatWorldPosition} 
           enableCameraFollow={true}
@@ -453,7 +461,7 @@ function App() {
           <WorldRenderer
             economy={economy}
             mouseState={mouseState}
-            onPickItem={wandMode ? undefined : pickItem}
+            onPickItem={wandMode || isSitting ? undefined : pickItem}
             ui={{
               catEnergy,
               wandMode,
@@ -496,6 +504,7 @@ function App() {
           availableAwards={availableAwards}
           isSitting={isSitting}
         />
+        {isSitting && <SittingDown isSaid={isSaid} onGetUp={onGetUp} />}
       </div>
 
       {picked && gameState.story.open === null && (
@@ -511,8 +520,6 @@ function App() {
           onClose={putDown}
         />
       )}
-
-      {isSitting && <SittingDown canGetUp={endingStep === 'sleep'} onGetUp={onGetUp} />}
 
       {/* Dev Panel - Fixed to viewport, outside world */}
       {isDevMode && (

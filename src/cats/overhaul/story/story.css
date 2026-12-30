@@ -1,9 +1,13 @@
 /* The story log, the review goal and the review form. Colours follow DESIGN.md. */
-.story-panel {
+.story-panel,
+.sitting-down {
   --story-ink: #4a3326;
   --story-soft: #7a5c4b;
   --story-line: #ecd9c6;
   --story-purple: #6750a4;
+}
+
+.story-panel {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -122,6 +126,11 @@
 
 .review-expectations {
   counter-reset: none;
+}
+
+/* In line with the other answers. */
+.review-expectations.is-level {
+  padding: 0;
 }
 
 .review-expectations li {
@@ -1030,12 +1039,20 @@
   white-space: nowrap;
 }
 
-/* You sat down (`?try=ending`). What you can press fades where it stands, and nothing moves. */
+/* You sat down (`?try=ending`). What you can press fades where it stands, and nothing moves. The panel is
+   empty at once, or the shop shows for a moment as the form slides off. */
+.game-layout.is-sitting .story-panel:not(.review-sheet) > :not(.review-done) {
+  visibility: hidden;
+  /* Cards inside fade at their own pace, so hiding them is not enough. */
+  opacity: 0;
+  transition-property: none;
+}
+
 .game-layout.is-sitting .currency-display,
 .game-layout.is-sitting .pan-button,
-.game-layout.is-sitting .bottom-controls,
-.game-layout.is-sitting .story-panel:not(.review-sheet) > :not(.review-done) {
+.game-layout.is-sitting .bottom-controls {
   animation: sitting-fade 1.6s ease-in-out both;
+  pointer-events: none;
 }
 
 .game-layout.got-up .currency-display,
@@ -1058,24 +1075,34 @@
   }
 }
 
+.game-layout.is-sitting .side-panel-fixed {
+  position: relative;
+}
+
 .sitting-down {
-  position: fixed;
-  z-index: 3000;
+  position: absolute;
   inset: 0;
-  border: 0;
-  background: none;
-  cursor: default;
+  display: grid;
+  place-items: center;
+}
+
+/* No blue flash over the cat on a phone. */
+.game-layout.is-sitting .cat-pettable {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* It is the whole screen, so a ring round it says nothing. */
-.sitting-down:focus-visible {
+/* It holds the keyboard until there is a button. */
+.sitting-down:focus {
   outline: none;
+}
+
+.sitting-down .story-action {
+  animation: story-fade-in 1.2s ease-out;
 }
 
 /* It grows out of nothing and is gone before it stops. The ones you pet for pop. */
 @media (prefers-reduced-motion: no-preference) {
-  body:has(.game-layout.is-sitting) .heart {
+  .heart.is-slow {
     animation-name: rise-slowly;
     animation-timing-function: ease-out;
   }

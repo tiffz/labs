@@ -1,40 +1,50 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { onFrames } from './useEnding';
+
+/** Time to read the last line before there is a button to look at. */
+const READ_MS = 3000;
 
 interface SittingDownProps {
-  /** The cat is asleep, so a touch may end it. */
-  canGetUp: boolean;
+  /** The last line is up. */
+  isSaid: boolean;
   onGetUp: () => void;
 }
 
-/**
- * You are sitting down. This lies over the whole screen, unseen, so nothing under it can be pressed and
- * the touch that ends it presses nothing either. The keyboard waits here too.
- */
-export default function SittingDown({ canGetUp, onGetUp }: SittingDownProps) {
-  const seat = useRef<HTMLButtonElement>(null);
+/** You are sitting down. The panel is empty, and after the last line it holds the one way back. */
+export default function SittingDown({ isSaid, onGetUp }: SittingDownProps) {
+  const seat = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const [canGetUp, setCanGetUp] = useState(false);
   useEffect(() => seat.current?.focus({ preventScroll: true }), []);
+
+  useEffect(() => {
+    if (!isSaid) return;
+    let spent = 0;
+    return onFrames((ms) => (spent += ms) >= READ_MS && setCanGetUp(true));
+  }, [isSaid]);
+
+  // The keyboard moves on to it, unless it is busy with the cat.
+  useEffect(() => {
+    if (canGetUp && document.activeElement === seat.current) button.current?.focus({ preventScroll: true });
+  }, [canGetUp]);
 
   // The room listens for keys everywhere: W for the feather, the arrows to look round.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Tab' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (['Tab', 'Enter', ' '].includes(event.key) || event.metaKey || event.ctrlKey || event.altKey) return;
       event.stopPropagation();
-      if (!['Enter', ' ', 'Escape'].includes(event.key)) return;
-      event.preventDefault();
-      if (canGetUp && !event.repeat) onGetUp();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [canGetUp, onGetUp]);
+  }, []);
 
   return (
-    <button
-      ref={seat}
-      type="button"
-      className="sitting-down"
-      aria-label="Get up"
-      aria-disabled={!canGetUp}
-      onClick={() => canGetUp && onGetUp()}
-    />
+    <div ref={seat} className="sitting-down" role="group" aria-label="Game" tabIndex={-1}>
+      {canGetUp && (
+        <button ref={button} type="button" className="story-action" onClick={onGetUp}>
+          Get up
+        </button>
+      )}
+    </div>
   );
 }

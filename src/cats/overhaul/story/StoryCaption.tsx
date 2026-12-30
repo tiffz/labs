@@ -13,7 +13,7 @@ interface StoryCaptionProps {
   said: number;
   /** A form is open, so lines wait. */
   isPaused: boolean;
-  /** The last line of the story stays until you get up. */
+  /** The last line of the story stays until you get up, and goes when you do. */
   isHeld?: boolean;
 }
 
@@ -44,6 +44,10 @@ export default function StoryCaption({
     const timer = setTimeout(() => setIsVisible(false), LINGER_MS);
     return () => clearTimeout(timer);
   }, [isVisible, isHeld, shown]);
+
+  useEffect(() => {
+    if (isHeld) return () => setIsVisible(false);
+  }, [isHeld]);
 
   const line = isVisible ? lines[lines.length - 1 - (said - shown)] : undefined;
   return (

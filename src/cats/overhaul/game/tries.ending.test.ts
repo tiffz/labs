@@ -17,7 +17,10 @@ const TODAY = '/cats/overhaul/';
 const PROPOSAL = '/cats/overhaul/?try=ending';
 const LAST_FORM = '/cats/overhaul/?try=ending&from=last-form';
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 describe('the last beat of the ending (?try=ending)', () => {
   it('is the same ending as ever without the address', async () => {
@@ -71,9 +74,12 @@ describe('the last beat of the ending (?try=ending)', () => {
     expect(game.loadStart()!.story).toMatchObject({ open: 'ending', finished: false });
     const sat = game.finish(game.loadStart()!);
     game.saveGame(sat);
-    // Halfway: carry on. Over: the form again, to see it twice.
+    // A reload keeps your place, and what you did afterwards.
     expect(game.isSittingDown((await open(LAST_FORM)).loadStart()!)).toBe(true);
     game.saveGame(game.catStayed(sat));
+    expect((await open(LAST_FORM)).loadStart()!.story).toMatchObject({ open: null, finished: true });
+    // A new tab starts at the form.
+    sessionStorage.clear();
     expect((await open(LAST_FORM)).loadStart()!.story.open).toBe('ending');
     expect(localStorage.getItem('cats:save:v1')).toBe('yours');
   });

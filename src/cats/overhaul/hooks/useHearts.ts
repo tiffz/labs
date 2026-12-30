@@ -50,7 +50,7 @@ export function useHearts() {
   /** The one you did not ask for. It takes its time, and the cat watches it go. */
   const riseSlowly = useCallback((x: number, y: number) => {
     const id = Date.now();
-    show({ id, x: x - HEART_PX / 2, y: y - HEART_PX / 2, translateX: 0, rotation: 0, scale: 1.7, animationDuration: SLOW_HEART_S });
+    show({ id, x: x - HEART_PX / 2, y: y - HEART_PX / 2, translateX: 0, rotation: 0, scale: 1.7, animationDuration: SLOW_HEART_S, isSlow: true });
     setTrackableHeartId(id);
     setTimeout(() => setTrackableHeartId(null), SLOW_HEART_S * 1000);
   }, [show]);

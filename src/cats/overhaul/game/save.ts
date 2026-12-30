@@ -10,6 +10,9 @@ import type { GameState } from './types';
 export const isFromLastForm =
   isTrying('ending') && new URLSearchParams(window.location.search).get('from') === 'last-form';
 
+/** That game lasts as long as its tab, so a new tab starts at the form again. */
+const storage = () => (isFromLastForm ? sessionStorage : localStorage);
+
 export const SAVE_KEY = isFromLastForm ? 'cats:save:last-form' : 'cats:save:v1';
 /** The last save that would not load, kept so it can be rescued. */
 const BACKUP_KEY = 'cats:save:unreadable';
@@ -131,11 +134,11 @@ function read(text: string): GameState | null {
 /** The saved game, or null when there is none to carry on from. */
 export function loadGame(): GameState | null {
   try {
-    const text = localStorage.getItem(SAVE_KEY);
+    const text = storage().getItem(SAVE_KEY);
     if (text === null) return null;
     const game = read(text);
     // The new game is about to be saved over it.
-    if (!game) localStorage.setItem(BACKUP_KEY, text);
+    if (!game) storage().setItem(BACKUP_KEY, text);
     return game;
   } catch {
     return null;
@@ -144,7 +147,7 @@ export function loadGame(): GameState | null {
 
 export function saveGame(game: GameState): void {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(game));
+    storage().setItem(SAVE_KEY, JSON.stringify(game));
   } catch {
     // Private windows can refuse storage. The game still plays; it just cannot be resumed.
   }

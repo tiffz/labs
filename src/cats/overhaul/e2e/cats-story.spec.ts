@@ -103,10 +103,21 @@ test.describe('Story and saving', () => {
     await expect(page.getByText('all of it, since day one.')).toBeVisible();
   });
 
-  test('?try=ending: the counters fade, the cat stays, and your next touch presses nothing', async ({ page }) => {
+  test('?try=ending: the counters fade, petting works, and only "Get up" ends it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/cats/overhaul/?try=ending&from=last-form&overlay=0');
     for (const name of ['Fill in line 1', 'And', 'And', 'Sit down']) {
+      if (name === 'Sit down')
+        // The shop must not show for even a frame as the form slides off.
+        await page.evaluate(() => {
+          const look = () => {
+            const shop = [...document.querySelectorAll('.is-sitting .story-panel:not(.review-sheet) *:not(.review-done)')];
+            if (shop.some((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })))
+              document.body.dataset.flashed = 'true';
+            requestAnimationFrame(look);
+          };
+          look();
+        });
       await page.getByRole('button', { name, exact: true }).click();
       await page.waitForTimeout(300);
     }
@@ -118,13 +129,54 @@ test.describe('Story and saving', () => {
     await expect(counters).toBeHidden({ timeout: 5000 });
     await expect(page.locator('.review-done')).toHaveText('Meets expectations');
     await expect(page.getByText('the cat is still here.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.sitting-down')).toHaveAttribute('aria-disabled', 'false', { timeout: 15_000 });
+    /** By place: the tail never holds still, and Playwright would wait for it. */
+    const pet = async () => {
+      const cat = (await page.getByTestId('cat-body').boundingBox())!;
+      await page.mouse.click(cat.x + cat.width * 0.45, cat.y + cat.height * 0.8);
+    };
+    const shop = page.locator('.job-section');
+    await expect(shop).toBeHidden();
     await page.mouse.click(wand.x + wand.width / 2, wand.y + wand.height / 2);
+    await page.mouse.click(200, 600);
+    await pet();
+    await expect(page.locator('.heart:not(.is-slow)').first()).toBeVisible();
+    await expect(page.locator('.eye-sleeping')).not.toHaveClass(/hidden/, { timeout: 15_000 });
+    await expect(counters).toBeHidden();
+    await expect(page.locator('.heart')).toHaveCount(0);
+    await pet();
+    await expect(page.locator('.heart').first()).toBeVisible();
+    await expect(page.locator('.eye-sleeping')).toHaveClass(/hidden/);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator('body')).not.toHaveAttribute('data-flashed');
+    const getUp = page.getByRole('button', { name: 'Get up' });
+    await expect(getUp).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await getUp.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('the cat is still here.')).toHaveCount(0);
+    await expect(shop).toBeVisible();
     await expect(counters).toBeVisible();
     await expect(page.locator('.sitting-down')).toHaveCount(0);
     await expect(page.locator('.wand-click-area')).toHaveCount(0);
-    expect(await places()).toEqual(before);
+    // Off the buttons, which grow under the mouse.
+    await page.mouse.move(5, 200);
+    await expect.poll(places).toEqual(before);
     expect(await page.evaluate(() => localStorage.getItem('cats:save:v1'))).toBeNull();
+    await page.reload();
+    await expect(page.locator('.review-done')).toHaveText('Meets expectations');
+    await expect(page.locator('.review-sheet')).toHaveCount(0);
+  });
+
+  test('?try=ending: your answers on the last form line up with the others', async ({ page }) => {
+    await page.goto('/cats/overhaul/?try=ending&from=last-form&overlay=0');
+    await page.getByRole('button', { name: 'Fill in line 1' }).click();
+    const left = (text: string) =>
+      page.getByText(text).evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Math.round(range.getBoundingClientRect().left);
+      });
+    expect(await left('comes home.')).toBe(await left('Own every treat on Earth. Done.'));
   });
 
   test('a phone on its side can still work and shop', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { thingsData } from '../data/thingsData';
 import { REVIEWS_BEFORE_LAST } from '../story/goals';
-import { isSittingDown, newStory } from '../story/progress';
+import { newStory } from '../story/progress';
 import { BEATS } from '../story/script';
 import { buy } from './items';
 import { newGame } from './newGame';
@@ -52,8 +52,5 @@ export function lastForm(): GameState {
   };
 }
 
-/** The game to open, if there is one. From the last form you see the ending again each time, unless you are in it. */
-export function loadStart(): GameState | null {
-  const saved = loadGame();
-  return isFromLastForm && !(saved && isSittingDown(saved)) ? lastForm() : saved;
-}
+/** The game to open, if there is one. */
+export const loadStart = (): GameState | null => loadGame() ?? (isFromLastForm ? lastForm() : null);
