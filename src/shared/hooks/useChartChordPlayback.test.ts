@@ -504,6 +504,30 @@ describe('useChartChordPlayback stop', () => {
     vi.useRealTimers();
   });
 
+  it('queues beat 1 metronome click alongside measure 0 without waiting for requestAnimationFrame', async () => {
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
+    try {
+      const { result } = renderHook(() =>
+        useChartChordPlayback({ layout, tempo: 80, storageKey: 'test-chart-playback-beat1-no-raf' }),
+      );
+      act(() => result.current.updateSettings({ metronomeEnabled: true }));
+
+      await act(async () => {
+        result.current.start();
+        for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      });
+
+      // Beat 1's chord is already queued at the anchor; if the metronome waits for the next
+      // animation frame, a slow frame past the 180 ms lead clamps click 1 behind beat 1's chord.
+      expect(scheduleStyledChordMeasure).toHaveBeenCalled();
+      expect(gridPollTimeline).toHaveBeenCalled();
+
+      act(() => result.current.stop());
+    } finally {
+      rafSpy.mockRestore();
+    }
+  });
+
   it('does not drive the metronome scheduler when metronome is off', async () => {
     vi.useFakeTimers();
     const { result } = renderHook(() =>

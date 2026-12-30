@@ -1,0 +1,47 @@
+{
+  "title": "An Encore chart scheduled beat 1's metronome click after beat 1's chord when rAF lagged",
+  "kind": "product",
+  "class": "reactive-audio",
+  "workflows": ["CI/CD"],
+  "runs": [52701386859],
+  "rate": {
+    "red": 1,
+    "of": 1
+  },
+  "match": [
+    {
+      "test": "encore-originals-chord-paint.spec.ts",
+      "error": "Error: click 1[\\s\\S]*Expected: 0"
+    }
+  ],
+  "whys": {
+    "Why was beat 1's click 69.7 ms after beat 1's chord?": [
+      {
+        "because": "Click 1 sounded 0.0697 s after beatOne.heard on the same AudioContext in run 52701386859 under 4x CPU slowdown.",
+        "level": "event",
+        "basis": "measured",
+        "source": "the assertion in run 52701386859 (e2e smoke-1)"
+      },
+      {
+        "because": "beginPlayback queued measure 0's chord immediately at anchor = now + 180 ms via transport.start, but never polled GridMetronomeScheduler — clicks waited for the next requestAnimationFrame tick, so any frame past the 180 ms lead clamped click 1 to ctx.currentTime.",
+        "level": "code",
+        "basis": "read",
+        "source": "src/shared/hooks/useChartChordPlayback.ts"
+      },
+      {
+        "because": "Chords ran on LookAheadAudioScheduler (which ticks immediately on start) while clicks were driven solely from the beat-UI requestAnimationFrame loop.",
+        "level": "system",
+        "basis": "read",
+        "source": "src/shared/hooks/useChartChordPlayback.ts"
+      }
+    ]
+  },
+  "siblings": "Chords drives its metronome on the same tick path as chords; Stanza cues both layers together on the media play event.",
+  "wrongIf": "Click 1 lands late even when pollMetronome runs synchronously at anchor time before any animation frame.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "Call pollMetronome synchronously right after anchoring the metronome in beginPlayback so beat 1's click queues alongside measure 0's chord.",
+    "guard": "src/shared/hooks/useChartChordPlayback.test.ts"
+  }
+}

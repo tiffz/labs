@@ -142,6 +142,43 @@ export function useChartChordPlayback({
     return time;
   }, []);
 
+  /**
+   * Queue metronome clicks on the shared chart AudioContext. Called both synchronously at start
+   * (so beat 1's click never waits on a slow animation frame past the 180 ms lead) and per frame.
+   */
+  const pollMetronome = useCallback(
+    (ctx: AudioContext | null | undefined, now: number) => {
+      if (!settingsRef.current.metronomeEnabled) {
+        metronomeSchedulerRef.current?.reset();
+        return;
+      }
+      const scheduler = metronomeSchedulerRef.current;
+      const anchor = metronomeAnchorAudioTimeRef.current;
+      if (!ctx || ctx.state !== 'running' || !scheduler || anchor === null) return;
+      const measureDurationSec = chartPlaybackMeasureDurationMs(tempo) / 1000;
+      const prefs = metronomePrefsRef.current as GridMetronomePlaybackPrefs;
+      scheduler.configure(tempo, CHART_CHORD_PLAYBACK_TIME_SIGNATURE, prefs, 0);
+      const audioTime = ctx.currentTime;
+      const masterVolume = prefs.masterMuted ? 0 : prefs.masterVolume;
+      // At least as far ahead as the chords, whose bars are queued whole, or a page that stalls
+      // keeps the chords and drops clicks. Not past the end of the song, where a queued click beats the stop.
+      let lookAheadSec = CHART_LOOK_AHEAD_SEC + measureDurationSec;
+      if (!loopPlaybackRef.current && playingSectionIdRef.current === null) {
+        const endPerfMs =
+          playbackEpochPerfRef.current + activeStepsRef.current.length * measureDurationSec * 1000;
+        lookAheadSec = Math.min(lookAheadSec, (endPerfMs - now) / 1000 - 0.02);
+      }
+      // At the end there is nothing left to queue; polling on would play the beat just reached.
+      if (lookAheadSec > 0) {
+        void scheduler.pollTimeline(
+          ctx, audioTime - anchor, prefs, masterVolume, 0, lookAheadSec,
+          { trustFrozen: true, audioTime },
+        );
+      }
+    },
+    [tempo],
+  );
+
   const steps = useMemo(() => chartLayoutToPlayablePlaybackSteps(layout), [layout]);
 
   const updateSettings = useCallback(
@@ -325,6 +362,7 @@ export function useChartChordPlayback({
         steadyClockRef.current.sync(ready.ctx);
         metronomeAnchorAudioTimeRef.current = audioTimeAt(ready.ctx, playbackEpochPerfRef.current);
         metronomeSchedulerRef.current.reset();
+        pollMetronome(ready.ctx, performance.now());
         if (!transportRef.current) transportRef.current = new LookAheadAudioScheduler();
         const transport = transportRef.current;
 
@@ -411,6 +449,7 @@ export function useChartChordPlayback({
       instrumentSessionRef,
       onActiveStepChange,
       audioTimeAt,
+      pollMetronome,
       resetTransport,
       scheduleMeasureSync,
       stop,
@@ -454,35 +493,7 @@ export function useChartChordPlayback({
       // Metronome look-ahead poll on the SAME AudioContext as chords/drums (ADR 0025),
       // so clicks stay locked to the chord grid and honor every live preference. The
       // grid scheduler dedupes slots, so polling every frame is safe.
-      if (settingsRef.current.metronomeEnabled) {
-        const ctx = instrumentSessionRef.current?.getAudioContext();
-        const scheduler = metronomeSchedulerRef.current;
-        const anchor = metronomeAnchorAudioTimeRef.current;
-        if (ctx && ctx.state === 'running' && scheduler && anchor !== null) {
-          const prefs = metronomePrefsRef.current as GridMetronomePlaybackPrefs;
-          scheduler.configure(tempo, CHART_CHORD_PLAYBACK_TIME_SIGNATURE, prefs, 0);
-          const audioTime = ctx.currentTime;
-          const masterVolume = prefs.masterMuted ? 0 : prefs.masterVolume;
-          // At least as far ahead as the chords, whose bars are queued whole, or a page that stalls
-          // keeps the chords and drops clicks. Not past the end of the song, where a queued click beats the stop.
-          let lookAheadSec = CHART_LOOK_AHEAD_SEC + measureDurationSec;
-          if (!loopPlaybackRef.current && playingSectionIdRef.current === null) {
-            const endPerfMs =
-              playbackEpochPerfRef.current + activeStepsRef.current.length * measureDurationSec * 1000;
-            lookAheadSec = Math.min(lookAheadSec, (endPerfMs - now) / 1000 - 0.02);
-          }
-          // At the end there is nothing left to queue; polling on would play the beat just reached.
-          if (lookAheadSec > 0) {
-            void scheduler.pollTimeline(
-              ctx, audioTime - anchor, prefs, masterVolume, 0, lookAheadSec,
-              { trustFrozen: true, audioTime },
-            );
-          }
-        }
-      } else {
-        // Turned off mid-play: call off the clicks already queued.
-        metronomeSchedulerRef.current?.reset();
-      }
+      pollMetronome(instrumentSessionRef.current?.getAudioContext(), now);
 
       const elapsedSec = (now - measureStartPerfRef.current) / 1000;
       const nextBeatTime = Math.min(elapsedSec, measureDurationSec);
@@ -499,9 +510,9 @@ export function useChartChordPlayback({
       if (animFrameRef.current !== null) cancelAnimationFrame(animFrameRef.current);
       animFrameRef.current = null;
     };
-    // instrumentSessionRef/metronome refs are stable; only playing/tempo gate this effect.
+    // instrumentSessionRef/metronome refs are stable; only playing/tempo/pollMetronome gate this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- instrumentSessionRef
-  }, [playing, tempo]);
+  }, [playing, tempo, pollMetronome]);
 
   const playbackBeat = useMemo(() => {
     if (!playing) return 0;
