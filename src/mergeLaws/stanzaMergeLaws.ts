@@ -1,7 +1,6 @@
 import type { StanzaMarker, StanzaSong, StanzaStemTrack } from '../stanza/db/stanzaDb';
 import type { StanzaSongDriveRow } from '../stanza/drive/stanzaDriveEnvelope';
 import { mergeDriveRowsIntoLocalLibrary } from '../stanza/drive/stanzaDriveMerge';
-import { STANZA_CLOCKED_FIELDS } from '../stanza/utils/stanzaSongMetadataMerge';
 import {
   buildStanzaPracticeOverlayFromRows,
   mergeStanzaPracticeOverlayIntoRows,
@@ -32,9 +31,12 @@ const STAYS_ON: Reasons = {
 
 const sectionStats = (reasons: Reasons) =>
   f({ m1: { totalMs: 5, lastPracticed: 1 } }, { m1: { totalMs: 9, lastPracticed: 2 } }, reasons, { beside: { m2: { totalMs: 1, lastPracticed: 1 } } });
+const sectionTempos = (reasons: Reasons) =>
+  f({ m1: calibration(100) }, { m1: calibration(120) }, reasons, { beside: { m2: calibration(90) } });
 const STATS_FROM_NEWER = sectionStats({ order: STATS.order, delete: STATS.delete });
 const DRUM_SECTIONS: Reasons = {
-  order: 'GAP: until both copies have a clock for a section, the newer song brings its whole map, as it did before clocks.',
+  order: 'GAP: a pull takes the whole map of a newer song, and joins the map of an older one.',
+  ...KEPT,
 };
 
 const stanzaFields: { [K in keyof StanzaSong]-?: Field | string } = {
@@ -49,7 +51,6 @@ const stanzaFields: { [K in keyof StanzaSong]-?: Field | string } = {
   markers: f([verse], [{ ...verse, time: 12 }], NEEDS_RECORD, { empty: { value: [] }, beside: [chorus] }),
   deletedMarkerIds: 'delete records: they only grow',
   restoredMarkerIds: 'restore records: they only grow',
-  fieldEditedAt: 'the field clocks',
   stats: sectionStats(STATS),
   driveSourceFileId: f('d1', 'd2', thisDevice('With no bytes here, take the link Drive has so the download can run.')),
   encoreSongId: f('e1', 'e2', thisDevice('Set once, when a song is opened from Encore.')),
@@ -57,8 +58,8 @@ const stanzaFields: { [K in keyof StanzaSong]-?: Field | string } = {
   localMediaFingerprint: f('1:a', '2:a', BYTES),
   primaryGain: f(0.2, 0.9, KEPT),
   primaryMuted: f(true, false, KEPT),
-  metronomeBySegmentId: f({ m1: calibration(100) }, { m1: calibration(120) }, {}, { beside: { m2: calibration(90) } }),
-  metronomeSongCalibration: f(calibration(100), calibration(120)),
+  metronomeBySegmentId: sectionTempos(EACH_ITS_OWN),
+  metronomeSongCalibration: f(calibration(100), calibration(120), EACH_ITS_OWN),
   localTransposeSemitones: f(1, 2, KEPT),
   practiceSource: f('youtube', 'local', KEPT),
   localOriginalKey: f('C major', 'Am', KEPT),
@@ -123,7 +124,6 @@ export const STANZA: Table[] = [
     merge: pullStanza,
     tie: TIE,
     oneClock: ONE_CLOCK,
-    clocked: STANZA_CLOCKED_FIELDS,
     fields: stanzaFields,
     deletes: [
       { what: 'one of two sections', comesBack: sectionComesBack([chorus], ['m1']) },
@@ -159,7 +159,6 @@ export const STANZA: Table[] = [
     merge: pullStanza,
     tie: TIE,
     oneClock: ONE_CLOCK,
-    clocked: STANZA_CLOCKED_FIELDS,
     fields: {
       ...stanzaFields,
       driveSourceFileId: 'the "Stanza song" table',
@@ -212,7 +211,12 @@ export const STANZA: Table[] = [
       mergeStanzaPracticeOverlayIntoRows([pullStanza(a, b)], buildStanzaPracticeOverlayFromRows([b]))[0],
     tie: TIE,
     oneClock: ONE_CLOCK,
-    clocked: STANZA_CLOCKED_FIELDS,
-    fields: { ...stanzaFields, stats: STATS_FROM_NEWER },
+    // The side file's newer song brings its tempos and practice time whole.
+    fields: {
+      ...stanzaFields,
+      stats: STATS_FROM_NEWER,
+      metronomeBySegmentId: sectionTempos({ order: EACH_ITS_OWN.order, ...KEPT }),
+      metronomeSongCalibration: f(calibration(100), calibration(120), KEPT),
+    },
   }),
 ];

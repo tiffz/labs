@@ -1,6 +1,5 @@
 import Dexie, { type Table } from 'dexie';
 
-import type { FieldClocks } from '../../shared/drive/fieldEditClocks';
 import type { PersistedAnalysisBundle } from '../../shared/beat/analysisVersion';
 import type { SongKey } from '../../shared/music/songKeyFormat';
 import { replayPendingStanzaEdits } from './stanzaPendingEdits';
@@ -145,8 +144,6 @@ export interface StanzaSong {
   deletedMarkerIds?: Record<string, number>;
   /** `markerId → restoredAt` (ms): a snapshot restore brought it back, so an older delete is void. */
   restoredMarkerIds?: Record<string, number>;
-  /** When each tempo or section drum pattern was last edited (`shared/drive/fieldEditClocks.ts`). */
-  fieldEditedAt?: FieldClocks;
   /**
    * Device-local cached Find-the-Beat analysis for uploaded media (not synced to Drive).
    * See ADR 0013.

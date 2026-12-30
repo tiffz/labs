@@ -5,12 +5,10 @@
 
 import type { StanzaSong } from '../db/stanzaDb';
 import type { StanzaSongDriveRow } from './stanzaDriveEnvelope';
-import { mergeFieldEdits } from '../../shared/drive/fieldEditClocks';
+import { mergePracticeMarkers } from '../utils/stanzaSongMetadataMerge';
 import {
-  mergePracticeMarkers,
   mergePracticePlaybackToggle,
   mergePracticeSkippedBySegmentId,
-  STANZA_CLOCKED_FIELDS,
 } from '../utils/stanzaSongMetadataMerge';
 import {
   driveCreateJsonFile,
@@ -87,7 +85,6 @@ const OVERLAY_FIELDS: (keyof StanzaPracticeOverlayEntry)[] = [
   'localOriginalKey',
   'skippedBySegmentId',
   'deletedMarkerIds',
-  'fieldEditedAt',
   // NOT 'stems'. A stem carries a live `Blob`, and `JSON.stringify` turns a Blob into `{}`. The
   // merge then wrote that back onto the row, and the corruption is unrecoverable by the app:
   // `stanzaSongStemsNeedHydration` tests `!localBlob || localBlob.size === 0`, and `{}` is truthy
@@ -164,7 +161,7 @@ export function mergeStanzaPracticeOverlayIntoRows(
     const overlayIsNewer = entry.updatedAt >= row.updatedAt;
     for (const key of OVERLAY_FIELDS) {
       // markers are resolved above by the shared policy.
-      if (key === 'markers' || key === 'fieldEditedAt') continue;
+      if (key === 'markers') continue;
       if (key === 'updatedAt') {
         if (entry.updatedAt >= row.updatedAt) merged.updatedAt = entry.updatedAt;
         continue;
@@ -204,8 +201,7 @@ export function mergeStanzaPracticeOverlayIntoRows(
         (merged as unknown as Record<string, unknown>)[key as string] = value;
       }
     }
-    // The loop above takes whole maps from the newer copy. A field with its own clock knows better.
-    return mergeFieldEdits(merged, row, entry as Partial<StanzaSong>, STANZA_CLOCKED_FIELDS);
+    return merged;
   });
 }
 

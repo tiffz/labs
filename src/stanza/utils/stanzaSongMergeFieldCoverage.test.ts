@@ -72,7 +72,6 @@ const REMOTE_VALUES: Required<Pick<StanzaSong, StanzaSongMergedField>> = {
   skippedBySegmentId: { seg: true },
   deletedMarkerIds: { gone: 15 },
   restoredMarkerIds: { back: 16 },
-  fieldEditedAt: { metronomeSongCalibration: '2026-01-01T00:00:00.000Z' },
   playbackRate: 0.75,
 };
 

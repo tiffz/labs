@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import type { StanzaSong } from '../db/stanzaDb';
-import { applyStanzaSongPatch } from '../db/stanzaPendingEdits';
 import type { StanzaSongDriveRow } from '../drive/stanzaDriveEnvelope';
 import { mergeDriveRowsIntoLocalLibrary } from '../drive/stanzaDriveMerge';
 import { stanzaSongRestoredByUndo } from './stanzaSongUndoRestore';
@@ -47,27 +46,6 @@ describe('undo survives the next Drive sync', () => {
     const { nextRows } = mergeDriveRowsIntoLocalLibrary([undone], [remote]);
 
     expect(nextRows[0].drumPattern).toBe('D-T-');
-  });
-
-  it('leaves a first tempo set on the other device alone', () => {
-    const cal = (bpm: number) => ({ bpm, anchorMediaTime: 0, source: 'tap' as const });
-    const before = song({ id: 's' });
-    const mistake = applyStanzaSongPatch(
-      before,
-      { metronomeSongCalibration: cal(88), drumPatternBySegmentId: { v: 'T---' } },
-      { now: T_EDIT, touchUpdatedAt: true },
-    );
-    const other = applyStanzaSongPatch(
-      before,
-      { metronomeSongCalibration: cal(133), drumPatternBySegmentId: { v: 'D---' } },
-      { now: T_EDIT - 1, touchUpdatedAt: true },
-    );
-
-    const undone = stanzaSongRestoredByUndo(before, T_UNDO, mistake);
-    const { nextRows } = mergeDriveRowsIntoLocalLibrary([undone], [pushed(other)]);
-
-    expect(nextRows[0].metronomeSongCalibration?.bpm).toBe(133);
-    expect(nextRows[0].drumPatternBySegmentId).toEqual({ v: 'D---' });
   });
 
   it('does not share nested objects with the stored snapshot', () => {

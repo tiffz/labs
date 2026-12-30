@@ -6,8 +6,6 @@ import {
   displayNameFromParsedPageFile,
   filterImageFilesForPageUpload,
 } from '../utils/artPageUploadUtils';
-import { stampFieldEdits } from '../../shared/drive/fieldEditClocks';
-import { LYREFLY_CLOCKED_FIELDS } from '../types/clockedFields';
 import { fileLastModifiedIso } from '../utils/artVersionUtils';
 import type {
   ComicArchiveBinder,
@@ -21,14 +19,14 @@ import type {
   VisualDevAssetKind,
 } from '../types';
 
-/** Save an edit. Settings that differ from the stored row get a new clock (`clockedFields.ts`). */
 export async function saveLyreflyProject(
   project: ComicProject,
   options?: { notifySync?: boolean; immediate?: boolean },
 ): Promise<ComicProject> {
-  const now = new Date().toISOString();
-  const current = await lyreflyDb.projects.get(project.id);
-  const updated = stampFieldEdits(current ?? project, { ...project, updatedAt: now }, LYREFLY_CLOCKED_FIELDS, now);
+  const updated: ComicProject = {
+    ...project,
+    updatedAt: new Date().toISOString(),
+  };
   await lyreflyDb.projects.put(updated);
   await markLyreflyDirtyRow('project', updated.id, 'upsert', updated.id);
   if (options?.notifySync !== false) {

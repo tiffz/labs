@@ -84,7 +84,7 @@ export function lyreflyDeletedProjectIds(remote: readonly LyreflyProjectTombston
   return portfolioTombstoneIdSet(merged);
 }
 
-/** The owner restored a snapshot that holds these comics, so earlier deletes no longer count. */
+/** The owner brought these comics back (a snapshot, or the same import again): earlier deletes no longer count. */
 export function restoreLyreflyProjects(projectIds: readonly string[]): void {
   writePersisted(restorePortfolioTombstones(readPersisted(), new Set(projectIds)));
 }

@@ -3,9 +3,13 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { lyreflyDb } from '../db/lyreflyDb';
-import { saveLyreflyProject } from '../db/lyreflyProjectMutations';
+import { deleteLyreflyProject, saveLyreflyProject } from '../db/lyreflyProjectMutations';
 import { deleteSketchbookSeed } from '../db/sketchbookMutations';
-import { createBlankComicProject } from '../types';
+import { readLyreflyLocalPayload } from '../drive/lyreflyLocalData';
+import { lyreflyPortfolioDriveBackupConfig as backup } from '../drive/lyreflyPortfolioDriveBackupConfig';
+import { createBlankComicProject, type ComicProject } from '../types';
+import { startComicFromEncoreSong } from '../utils/startComicFromEncoreSong';
+import { promoteSketchbookSeed } from '../utils/promoteSketchbookSeed';
 import {
   applyLyreflyBundleImport,
   LyreflyBundleError,
@@ -151,5 +155,41 @@ describe('importing a bundle', () => {
     const row = await lyreflyDb.sketchbookSeeds.get(kite.id);
     expect(row?.deletedAt).toBeDefined();
     expect(row?.status).toBe('archived');
+  });
+});
+
+describe('a comic made again after you deleted it', () => {
+  const at = '2026-10-01T00:00:00.000Z';
+  const makers: { name: string; make: () => Promise<ComicProject | undefined> }[] = [
+    {
+      name: 'imported',
+      make: async () => {
+        await importBundle();
+        return (await lyreflyDb.projects.toArray()).find((p) => p.title === 'The Lantern');
+      },
+    },
+    {
+      name: 'started from a song',
+      make: () => startComicFromEncoreSong({ id: 'song', title: 'Song', lyricsAndChords: '', updatedAt: at }),
+    },
+    {
+      name: 'started from a note',
+      make: () =>
+        promoteSketchbookSeed({ id: 'note', kind: 'idea', title: 'Note', tags: [], status: 'active', sortOrder: 0, createdAt: at, updatedAt: at }),
+    },
+  ];
+
+  it.each(makers)('stays after the next pull when $name', async ({ make }) => {
+    const first = (await make())!;
+    await deleteLyreflyProject(first);
+    const onDrive = backup.buildEnvelope(await readLyreflyLocalPayload());
+    const again = (await make())!;
+    expect(again.id).toBe(first.id);
+
+    const { payload } = backup.mergePayload(await readLyreflyLocalPayload(), backup.envelopeToPayload(onDrive), {
+      remoteEnvelope: onDrive,
+    });
+
+    expect(payload.projects.map((p) => p.id)).toContain(first.id);
   });
 });

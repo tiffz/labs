@@ -1552,7 +1552,7 @@ export default function StanzaWorkspace() {
       }
 
       const nextSnap = structuredClone(next);
-      const restore = async (snap: StanzaSong, from: StanzaSong) => {
+      const restore = async (snap: StanzaSong) => {
         const at = Date.now();
         // Note only what this edit changed; the write puts back the whole row.
         const undone = Object.fromEntries(
@@ -1561,12 +1561,12 @@ export default function StanzaWorkspace() {
         await writeNoted(
           { ...undone, id: patch.id },
           { now: at, touchUpdatedAt: true },
-          () => stanzaDb.songs.put(stanzaSongRestoredByUndo(snap, at, from))
+          () => stanzaDb.songs.put(stanzaSongRestoredByUndo(snap, at))
         );
       };
       pushUndo({
-        undo: () => restore(prevSnap, nextSnap),
-        redo: () => restore(nextSnap, prevSnap),
+        undo: () => restore(prevSnap),
+        redo: () => restore(nextSnap),
       });
     },
     [isReplayingRef, pushUndo, writeNoted]

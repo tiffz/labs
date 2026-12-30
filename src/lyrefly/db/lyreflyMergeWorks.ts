@@ -1,11 +1,9 @@
-import { stampFieldEdits } from '../../shared/drive/fieldEditClocks';
 import { isRichTextEmpty } from '../../shared/utils/richTextContent';
 import { isLyreflyPackagePullPending } from '../drive/lyreflyPendingPackagePulls';
 import { lyreflyStableId } from '../import/lyreflyStableId';
 import { parseScriptHtml } from '../script/scriptHtmlParser';
 import { analyzeScriptPacing } from '../script/scriptPacingAnalyzer';
 import type { ComicProject, ScriptDocument, VisualDevAsset } from '../types';
-import { LYREFLY_CLOCKED_FIELDS } from '../types/clockedFields';
 import { lyreflyScriptHasText } from '../workflow/lyreflyWorkPhase';
 import { notifyLyreflyLocalChange } from './lyreflyChangeBus';
 import { lyreflyDb, markLyreflyDirtyRow } from './lyreflyDb';
@@ -119,12 +117,7 @@ export async function mergeLyreflyWork(plan: LyreflyWorkMergePlan): Promise<Comi
     brainstormHtml: plan.brainstormHtml ?? plan.target.brainstormHtml,
     updatedAt: now,
   };
-  const source = stampFieldEdits<ComicProject>(
-    plan.source,
-    { ...plan.source, status: 'archived', mergedIntoId: target.id, updatedAt: now },
-    LYREFLY_CLOCKED_FIELDS,
-    now,
-  );
+  const source: ComicProject = { ...plan.source, status: 'archived', mergedIntoId: target.id, updatedAt: now };
 
   await lyreflyDb.transaction(
     'rw',

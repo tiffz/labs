@@ -17,7 +17,11 @@ import type { StanzaSong } from '../db/stanzaDb';
 import type { StanzaDriveSyncMeta } from './stanzaDriveSyncMeta';
 import type { StanzaDriveEnvelopeV1, StanzaSongDriveRow } from './stanzaDriveEnvelope';
 import { mergeStanzaRicherSongMetadata } from '../utils/stanzaSongMetadataMerge';
-import { stanzaMarkerCount } from '../utils/stanzaSongCustomizationScore';
+import {
+  isCustomMarker,
+  stanzaMarkerCount,
+  stanzaSongPracticeCustomizationScore,
+} from '../utils/stanzaSongCustomizationScore';
 
 export type StanzaDriveConflictReason = LabsDriveConflictReason;
 export type StanzaDriveConflictAssessment = LabsDriveConflictAssessment;
@@ -75,49 +79,6 @@ function mapKeyCount(map: Record<string, unknown> | undefined): number {
   return map ? Object.keys(map).length : 0;
 }
 
-/** What a person sets on a song, where the merge keeps one side's value. */
-const PICKED_SETTINGS = [
-  'title',
-  'primaryGain',
-  'primaryMuted',
-  'metronomeSongCalibration',
-  'metronomeBySegmentId',
-  'metronomeTimingScope',
-  'metronomeEnabled',
-  'metronomeGain',
-  'metronomeMuted',
-  'drumsEnabled',
-  'drumPattern',
-  'drumPatternBySegmentId',
-  'drumsGain',
-  'drumsMuted',
-  'localTransposeSemitones',
-  'localOriginalKey',
-  'playbackRate',
-] as const satisfies readonly (keyof StanzaSongDriveRow)[];
-
-/**
- * True when the merge drops a value of `field` (or of one section in it) that a side holds, and
- * nothing says which edit came last. A field with its own clock follows the later edit.
- */
-function settingLost(
-  field: (typeof PICKED_SETTINGS)[number],
-  local: StanzaSong,
-  remote: StanzaSongDriveRow,
-  merged: StanzaSong,
-): boolean {
-  const lost = (key: string, ours: unknown, theirs: unknown, kept: unknown) =>
-    !local.fieldEditedAt?.[key] &&
-    !remote.fieldEditedAt?.[key] &&
-    [ours, theirs].some((v) => v !== undefined && JSON.stringify(v) !== JSON.stringify(kept));
-  if (field !== 'metronomeBySegmentId' && field !== 'drumPatternBySegmentId') {
-    return lost(field, local[field], remote[field], merged[field]);
-  }
-  return Object.keys({ ...local[field], ...remote[field] }).some((id) =>
-    lost(`${field}.${id}`, local[field]?.[id], remote[field]?.[id], merged[field]?.[id]),
-  );
-}
-
 /**
  * True when auto-merge would drop markers or practice maps that both sides contributed.
  * Stanza's richer merge is usually safe; this is the dry-run gate for `needsReview`.
@@ -126,19 +87,19 @@ export function stanzaMergeWouldLoseContent(
   local: StanzaSong,
   remote: StanzaSongDriveRow,
 ): boolean {
-  const merged = mergeStanzaRicherSongMetadata(local, remote, {
-    remoteWins: remote.updatedAt > local.updatedAt,
-  });
-  // A section someone deleted is not lost content, so only count the ones with no delete record.
-  const deleted = merged.deletedMarkerIds ?? {};
-  const kept = (row: StanzaSong | StanzaSongDriveRow) =>
-    (row.markers ?? []).filter((m) => !m.id || deleted[m.id] == null).length;
-  if (merged.markers.length < Math.max(kept(local), kept(remote))) return true;
-  // Sections went on purpose. Another setting may have changed on the other side: ask if one is lost.
-  if (
-    merged.markers.length < Math.max(stanzaMarkerCount(local), stanzaMarkerCount(remote)) &&
-    PICKED_SETTINGS.some((field) => settingLost(field, local, remote, merged))
-  ) {
+  const merged = mergeStanzaRicherSongMetadata(local, remote);
+  // Ask about a deleted section too: the delete record cannot say whether the other device had just
+  // edited it. When one copy is a bare song, its default section is no loss.
+  const bothPractised = [local, remote].every((row) => stanzaSongPracticeCustomizationScore(row) > 0);
+  const sections = (row: StanzaSong | StanzaSongDriveRow) =>
+    bothPractised ? stanzaMarkerCount(row) : (row.markers ?? []).filter(isCustomMarker).length;
+  if (sections(merged) < Math.max(sections(local), sections(remote))) return true;
+
+  const maxMet = Math.max(
+    mapKeyCount(local.metronomeBySegmentId as Record<string, unknown> | undefined),
+    mapKeyCount(remote.metronomeBySegmentId as Record<string, unknown> | undefined),
+  );
+  if (mapKeyCount(merged.metronomeBySegmentId as Record<string, unknown> | undefined) < maxMet) {
     return true;
   }
 

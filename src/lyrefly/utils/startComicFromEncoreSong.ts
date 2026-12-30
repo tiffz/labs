@@ -1,6 +1,7 @@
 import { encoreLyricsPlainText, type EncoreOriginalSummary } from '../../shared/federation/encoreOriginalsReader';
 import { lyreflyDb, markLyreflyDirtyRow } from '../db/lyreflyDb';
 import { saveLyreflyProject } from '../db/lyreflyProjectMutations';
+import { restoreLyreflyProjects } from '../drive/lyreflyDriveTombstones';
 import { lyreflyStableId } from '../import/lyreflyStableId';
 import { createBlankComicProject, createBlankScriptDocument, type ComicProject } from '../types';
 
@@ -43,6 +44,7 @@ export async function startComicFromEncoreSong(song: EncoreOriginalSummary): Pro
       },
     ],
   };
+  restoreLyreflyProjects([id]);
   const script = { ...createBlankScriptDocument(id, now), id: project.scriptDocumentId };
   await lyreflyDb.scriptDocuments.put(script);
   await markLyreflyDirtyRow('script', script.id, 'upsert', id);

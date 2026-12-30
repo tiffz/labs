@@ -44,11 +44,11 @@ export function portfolioTombstoneIdSet(tombstones: readonly LabsPortfolioTombst
   return new Set(tombstones.filter((t) => !t.restoredAt || t.removedAt > t.restoredAt).map((t) => t.id));
 }
 
-/** Mark `ids` as brought back. Ids nobody removed are left out. */
+/** Mark `ids` as brought back, even when the device that removed them has a fast clock. */
 export function restorePortfolioTombstones(
   tombstones: readonly LabsPortfolioTombstone[],
   ids: ReadonlySet<string>,
   restoredAt = new Date().toISOString(),
 ): LabsPortfolioTombstone[] {
-  return tombstones.map((t) => (ids.has(t.id) ? { ...t, restoredAt } : t));
+  return tombstones.map((t) => (ids.has(t.id) ? { ...t, restoredAt: later(t.removedAt, restoredAt) } : t));
 }

@@ -162,58 +162,46 @@ describe('analyzeStanzaConflict', () => {
   });
 });
 
-describe('sections deleted on purpose', () => {
+describe('a section deleted on one device while the song changed on the other', () => {
   const at = (hours: number) => Date.UTC(2026, 5, 1, hours);
   const syncMeta = {
     lastBackupExportedAt: new Date(at(0)).toISOString(),
     lastCloudModifiedTime: new Date(at(0)).toISOString(),
   };
-  const tempo = (bpm: number) => ({ bpm, anchorMediaTime: 0, source: 'tap' as const });
   const markers = [
     { id: 'm1', time: 10, label: 'Verse' },
     { id: 'm2', time: 20, label: 'Chorus' },
   ];
-  /** Practised on another device, still listing both sections. */
-  const onDrive = remote({ id: 's', markers, stats: { x: { totalMs: 5, lastPracticed: 1 } }, updatedAt: at(1) });
+  const deletedHere = applyStanzaSongPatch(
+    song({ id: 's', markers }),
+    { markers: [markers[0]] },
+    { now: at(2), touchUpdatedAt: true },
+  );
 
+  // The delete record does not say what the section held, so nothing shows whether an edit goes with it.
   it.each([
-    { name: 'one section', left: [markers[0]] },
-    { name: 'every section', left: [] },
-  ])('does not ask about $name deleted here', ({ left }) => {
-    const here = applyStanzaSongPatch(song({ id: 's', markers }), { markers: left }, { now: at(2), touchUpdatedAt: true });
-
-    const analysis = analyzeStanzaConflict({ syncMeta, localRows: [here], remoteSongs: [onDrive] });
-
-    expect(analysis.needsReview).toEqual([]);
-    expect(analysis.autoResolved.map((r) => r.id)).toEqual(['s']);
+    { name: 'renamed and moved it', there: { markers: [markers[0], { id: 'm2', time: 25, label: 'Big chorus' }] } },
+    { name: 'renamed the song', there: { markers, title: 'Renamed' } },
+  ])('asks when the other device $name', ({ there }) => {
+    const onDrive = remote({ id: 's', updatedAt: at(1), ...there });
+    expect(analyzeStanzaConflict({ syncMeta, localRows: [deletedHere], remoteSongs: [onDrive] }).needsReview).toHaveLength(1);
   });
 
-  it.each([
-    { name: 'a new title', lost: { title: 'Renamed' } },
-    { name: 'a tempo from before tempos had clocks', lost: { metronomeSongCalibration: tempo(133) } },
-  ])('still asks when $name would be lost too', ({ lost }) => {
-    const here = applyStanzaSongPatch(
-      song({ id: 's', markers, metronomeSongCalibration: tempo(120) }),
-      { markers: [] },
-      { now: at(2), touchUpdatedAt: true },
-    );
-    const there = remote({ id: 's', markers, metronomeSongCalibration: tempo(120), updatedAt: at(1), ...lost });
-    expect(analyzeStanzaConflict({ syncMeta, localRows: [here], remoteSongs: [there] }).needsReview).toHaveLength(1);
+  it('does not ask about the default section of a song nobody has worked on', () => {
+    const start = [{ id: 'm0', time: 0, label: 'A' }];
+    const here = applyStanzaSongPatch(song({ id: 's', markers: start }), { markers: [] }, { now: at(2), touchUpdatedAt: true });
+    const onDrive = remote({ id: 's', markers: start, drumPattern: 'D---', drumsEnabled: true, updatedAt: at(1) });
+    expect(analyzeStanzaConflict({ syncMeta, localRows: [here], remoteSongs: [onDrive] }).needsReview).toEqual([]);
   });
 
-  it('still asks when a section would vanish with no delete record', () => {
-    // A row with no practice data on Drive's side adds nothing to the union, so its extra section is lost.
-    const here = song({ id: 's', markers: [markers[0]], updatedAt: at(2) });
-    const bare = remote({
-      id: 's',
-      markers: [
-        { id: 'x', time: 0, label: 'A' },
-        { id: 'y', time: 0.01, label: 'B' },
-      ],
-      updatedAt: at(1),
+  it('does not ask when the other device changed nothing', () => {
+    const onDrive = remote({ id: 's', markers, updatedAt: at(-1) });
+    const analysis = analyzeStanzaConflict({
+      syncMeta,
+      localRows: [deletedHere],
+      remoteSongs: [onDrive],
     });
-
-    expect(analyzeStanzaConflict({ syncMeta, localRows: [here], remoteSongs: [bare] }).needsReview).toHaveLength(1);
+    expect(analysis.needsReview).toEqual([]);
   });
 });
 

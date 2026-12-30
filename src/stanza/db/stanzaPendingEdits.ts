@@ -1,7 +1,5 @@
 import type Dexie from 'dexie';
 
-import { stampFieldEdits } from '../../shared/drive/fieldEditClocks';
-import { STANZA_CLOCKED_FIELDS } from '../utils/stanzaSongMetadataMerge';
 import { recordDeletedMarkerIds } from '../utils/stanzaMarkerTombstones';
 import type { StanzaSong, StanzaStemTrack } from './stanzaDb';
 
@@ -108,7 +106,7 @@ export function applyStanzaSongPatch(
   patch: Partial<StanzaSong>,
   opts: { now: number; touchUpdatedAt: boolean }
 ): StanzaSong {
-  const next: StanzaSong = {
+  return {
     ...row,
     ...patch,
     markers: patch.markers ?? row.markers,
@@ -126,9 +124,6 @@ export function applyStanzaSongPatch(
         : row.deletedMarkerIds,
     updatedAt: opts.touchUpdatedAt ? opts.now : row.updatedAt,
   };
-  return opts.touchUpdatedAt
-    ? stampFieldEdits(row, next, STANZA_CLOCKED_FIELDS, new Date(opts.now).toISOString())
-    : next;
 }
 
 /** False for a Blob or typed array anywhere inside: JSON would turn a recording into `{}`. */

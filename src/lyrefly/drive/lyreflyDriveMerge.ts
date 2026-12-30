@@ -1,6 +1,4 @@
 import type { ComicProjectSummary, LyreflyProjectStatus } from '../types';
-import { mergeFieldEdits } from '../../shared/drive/fieldEditClocks';
-import { LYREFLY_CARD_CLOCKED_FIELDS } from '../types/clockedFields';
 import type { LyreflySyncPayload } from './lyreflyDriveEnvelope';
 import { mergeLyreflyIdentities } from './lyreflyIdentitiesMerge';
 import { mergeLyreflySketchbook } from './lyreflySketchbookSync';
@@ -51,9 +49,9 @@ function projectChangedByMerge(
 }
 
 /**
- * Every {@link ComicProjectSummary} field and how two devices' gallery rows combine. A field
- * with a clock follows its last edit; without one, this device's text wins when it has some. The
- * project package merge (`lyreflyPackageFieldMerge.ts`) reconciles the full project.
+ * Every {@link ComicProjectSummary} field and how two devices' gallery rows combine. This device's
+ * text wins when it has some; the project package merge (`lyreflyPackageFieldMerge.ts`) reconciles the
+ * full project.
  */
 const PROJECT_SUMMARY_MERGE_POLICY = {
   id: lww,
@@ -64,15 +62,12 @@ const PROJECT_SUMMARY_MERGE_POLICY = {
   pageCount: (local, remote) => Math.max(local ?? 0, remote ?? 0) || undefined,
   updatedAt: latest,
   projectFolderId: localThenRemote,
-  // `mergeFieldEdits` decides, after the rules above.
-  fieldEditedAt: lww,
 } satisfies LyreflyFieldMergePolicy<ComicProjectSummary>;
 
 function mergeProject(local: ComicProjectSummary, remote: ComicProjectSummary): ComicProjectSummary {
-  const merged = mergeLyreflyRowByPolicy(PROJECT_SUMMARY_MERGE_POLICY, local, remote, {
+  return mergeLyreflyRowByPolicy(PROJECT_SUMMARY_MERGE_POLICY, local, remote, {
     preferLocal: local.updatedAt >= remote.updatedAt,
   });
-  return mergeFieldEdits(merged, local, remote, LYREFLY_CARD_CLOCKED_FIELDS);
 }
 
 function textFieldLost(local: string | undefined, remote: string | undefined, merged: string | undefined): boolean {

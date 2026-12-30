@@ -14,6 +14,7 @@
  */
 import { lyreflyDb, markLyreflyDirtyRow } from '../db/lyreflyDb';
 import { notifyLyreflyLocalChange } from '../db/lyreflyChangeBus';
+import { restoreLyreflyProjects } from '../drive/lyreflyDriveTombstones';
 import { parseScriptHtml } from '../script/scriptHtmlParser';
 import { analyzeScriptPacing } from '../script/scriptPacingAnalyzer';
 import { isRichTextEmpty } from '../../shared/utils/richTextContent';
@@ -361,6 +362,7 @@ export async function applyLyreflyBundleImport(
         if (existing) result.comicsUpdated += 1;
         else result.comicsCreated += 1;
       });
+      restoreLyreflyProjects([projectId]);
     }
 
     const baseSort = await lyreflyDb.sketchbookSeeds.count();

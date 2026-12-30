@@ -1,7 +1,3 @@
-import {
-  mergeFieldEdits,
-  type ClockedField,
-} from '../../shared/drive/fieldEditClocks';
 import type { StanzaSong } from '../db/stanzaDb';
 import type { StanzaSongDriveRow } from '../drive/stanzaDriveEnvelope';
 import { mergeStanzaMarkers } from './stanzaMarkerMerge';
@@ -146,16 +142,6 @@ interface StanzaRicherMergeOptions {
   remoteWins?: boolean;
 }
 
-/**
- * Settings with a clock of their own, so an edit to one is not undone by a later edit to another.
- * Drum patterns already follow the newer row, so a copy with no clock may hold the later edit.
- */
-export const STANZA_CLOCKED_FIELDS: readonly ClockedField<StanzaSong>[] = [
-  { field: 'metronomeSongCalibration' },
-  { field: 'metronomeBySegmentId', perEntry: true },
-  { field: 'drumPatternBySegmentId', perEntry: true, needsBoth: true },
-];
-
 /** Merge two copies of a song. This device's settings win unless `remoteWins`. */
 export function mergeStanzaRicherSongMetadata(
   local: StanzaSong,
@@ -189,7 +175,7 @@ export function mergeStanzaRicherSongMetadataWithReport(
     practiceSource: mergePracticeSource(local, remote),
     markers,
     stats: mergeSectionMaps(local.stats, remote.stats) ?? {},
-    // This device's tempo stays unless the clocks below say another device set it later.
+    // One row clock cannot say which device set a tempo last, so this one keeps its own.
     metronomeBySegmentId: mergeSectionMaps(local.metronomeBySegmentId, remote.metronomeBySegmentId),
     metronomeSongCalibration: local.metronomeSongCalibration ?? remote.metronomeSongCalibration,
     deletedMarkerIds: mergeMarkerTombstones(
@@ -234,7 +220,7 @@ export function mergeStanzaRicherSongMetadataWithReport(
     updatedAt: Math.max(local.updatedAt, remote.updatedAt),
   };
   return {
-    song: mergeFieldEdits(song, local, remote as Partial<StanzaSong>, STANZA_CLOCKED_FIELDS),
+    song,
     markersRecoveredFromLocal,
   };
 }

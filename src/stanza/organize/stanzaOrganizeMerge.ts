@@ -323,8 +323,7 @@ function planGroup(
   // --- Build the survivor. Same-source donors fold in (safe union); cross-source donors do not. ---
   let survivor: StanzaSong = { ...canonical };
   for (const id of sameSourceDonorIds) {
-    // Without its field clocks, so the settings of the song the owner chose to keep stay.
-    survivor = mergeStanzaRicherSongMetadata(survivor, { ...byId.get(id)!, fieldEditedAt: undefined });
+    survivor = mergeStanzaRicherSongMetadata(survivor, byId.get(id)!);
   }
   survivor = applyPlayFromSource(survivor, canonical, playFrom);
   survivor.id = canonical.id;

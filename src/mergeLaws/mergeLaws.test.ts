@@ -22,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 import { ENCORE } from './encoreMergeLaws';
 import { GESTURE } from './gestureMergeLaws';
 import { LYREFLY } from './lyreflyMergeLaws';
-import { iso, type Field, type Law, type Row, type Table } from './mergeLawKit';
+import { type Field, type Law, type Row, type Table } from './mergeLawKit';
 import { SCALES } from './scalesMergeLaws';
 import { STANZA } from './stanzaMergeLaws';
 import { ZINEBOX } from './zineboxMergeLaws';
@@ -60,16 +60,9 @@ function brokenLaws(t: Table, key: string, field: Field): Partial<Record<Law, st
     ...(field.empty ? [{ value: field.empty.value, kind: 'empty' }] : []),
     ...(field.beside !== undefined ? [{ value: field.beside, kind: 'beside' }] : []),
   ];
-  const spec = t.clocked?.find((c) => c.field === key);
-  /** The row after an edit to this field at `edited`, last touched at `clock`. */
-  const rowWith = (s: { value: unknown; kind: string }, clock: number, edited = clock): Row => {
+  const rowWith = (s: { value: unknown }, clock: number): Row => {
     const row: Row = { ...t.base, [key]: s.value };
     if (s.value === undefined) delete row[key];
-    if (spec) {
-      const touched = s.kind === 'beside' ? { ...(s.value as Row) } : { ...(field.a as Row), ...(field.b as Row) };
-      const keys = spec.perEntry ? Object.keys(touched).map((entry) => `${key}.${entry}`) : [key];
-      row.fieldEditedAt = Object.fromEntries(keys.map((k) => [k, iso(edited)]));
-    }
     return t.at ? t.at(row, clock) : row;
   };
   const copies = states.flatMap((s) =>
@@ -95,7 +88,7 @@ function brokenLaws(t: Table, key: string, field: Field): Partial<Record<Law, st
   if (t.at) {
     // One device sets the field at 2. The other still has the old value, and edits something else at 3.
     const edited = rowWith(states[0], 2);
-    const stale = rowWith(states[1], 3, 1);
+    const stale = rowWith(states[1], 3);
     const lost = [t.merge(edited, stale), t.merge(stale, edited)].find((m) => canon(m[key]) !== canon(field.a));
     if (lost) broken.other = `${canon(field.a)} set before an edit to another field: gives ${canon(lost[key])}`;
   }
@@ -142,9 +135,7 @@ describe('merge laws', () => {
       if (typeof field === 'string') continue;
       const broken = brokenLaws(t, key, field);
       for (const law of ['tie', 'other'] as const) {
-        const clocked = t.clocked?.some((c) => c.field === key);
-        // A field with its own clock has no excuse for "other", nor one that gives its own reason.
-        if (!broken[law] || !wholeTable[law] || field.except[law] || (law === 'other' && clocked)) continue;
+        if (!broken[law] || !wholeTable[law] || field.except[law]) continue;
         used.add(law);
         delete broken[law];
       }

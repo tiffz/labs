@@ -16,8 +16,6 @@ import type {
   ScriptDocument,
   VisualDevAsset,
 } from '../types';
-import { mergeFieldEdits } from '../../shared/drive/fieldEditClocks';
-import { LYREFLY_CLOCKED_FIELDS } from '../types/clockedFields';
 import {
   earliest,
   filledRequiredText,
@@ -214,18 +212,15 @@ const PROJECT_MERGE_POLICY = {
   personaIds: preferredUnlessUnset,
   seriesId: preferredUnlessUnset,
   importKey: localThenRemote,
-  // `mergeFieldEdits` decides, after the rules above.
-  fieldEditedAt: lww,
   createdAt: lww,
   updatedAt: latest,
 } satisfies LyreflyFieldMergePolicy<ComicProject>;
 
 /** Merge project-level fields after first hydrate (not first-hydrate-only adopt). */
 export function mergeLyreflyProjectFields(local: ComicProject, remote: ComicProject): ComicProject {
-  const merged = mergeLyreflyRowByPolicy(PROJECT_MERGE_POLICY, local, remote, {
+  return mergeLyreflyRowByPolicy(PROJECT_MERGE_POLICY, local, remote, {
     preferLocal: local.updatedAt >= remote.updatedAt,
   });
-  return mergeFieldEdits(merged, local, remote, LYREFLY_CLOCKED_FIELDS);
 }
 
 type ArchiveRow = { id: string; updatedAt?: string };

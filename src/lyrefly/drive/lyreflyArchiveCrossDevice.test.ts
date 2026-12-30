@@ -34,8 +34,6 @@ vi.mock('../../shared/drive/driveFetch', () => ({
 }));
 
 import { driveGetMedia, driveListFiles } from '../../shared/drive/driveFetch';
-import { stampFieldEdits } from '../../shared/drive/fieldEditClocks';
-import { LYREFLY_CLOCKED_FIELDS } from '../types/clockedFields';
 import { buildLyreflyDriveEnvelope } from './lyreflyDriveEnvelope';
 import { mergeLyreflySyncPayload } from './lyreflyDriveMerge';
 import { lyreflyPortfolioDriveBackupConfig as backup } from './lyreflyPortfolioDriveBackupConfig';
@@ -49,7 +47,6 @@ const driveGetMediaMock = driveGetMedia as unknown as ReturnType<typeof vi.fn>;
 
 const T0 = '2026-10-01T00:00:00.000Z';
 const T1 = '2026-10-02T00:00:00.000Z';
-const T2 = '2026-10-03T00:00:00.000Z';
 
 function row(id: string, platform = 'Bluesky'): PublishLogEntry {
   return { id, platform, publishedAt: '2026-09-30', url: `https://example.com/${id}` };
@@ -156,54 +153,9 @@ describe('publish log across devices — full pull sequence', () => {
   });
 });
 
-describe('comic settings across devices — full pull sequence', () => {
-  /** This device holds the comic; Drive holds `remote`, saved by another device. Pull. */
-  async function pull(remote: ComicProject): Promise<void> {
-    driveListFilesMock.mockImplementation(async (_token: string, q: string) =>
-      q.includes("'project-folder' in parents")
-        ? { files: [{ id: 'project-json', name: 'project.json' }, { id: 'layout-json', name: 'layout.json' }] }
-        : { files: [] },
-    );
-    driveGetMediaMock.mockImplementation(async (_token: string, fileId: string) =>
-      JSON.stringify(fileId === 'project-json' ? remote : { schemaVersion: 1, order: remote.layoutOrder }),
-    );
-    const { payload } = mergeLyreflySyncPayload(await readLyreflyLocalPayload(), { projects: [projectToSummary(remote)] });
-    await writeLyreflyLocalPayload(payload);
-    await downloadMissingLyreflyProjectSidecars('token', payload, vi.fn());
-  }
-  const before = { title: 'Working title', subtitle: 'old', status: 'archived', finalArtVersionId: 'draft' } as const;
-  const after = { title: 'Final title', subtitle: 'new', status: 'wip', finalArtVersionId: 'final' } as const;
-  const edit = (project: ComicProject, at: string, patch: Partial<ComicProject>) =>
-    stampFieldEdits(project, { ...project, ...patch, updatedAt: at }, LYREFLY_CLOCKED_FIELDS, at);
-  async function seed(): Promise<ComicProject> {
-    const project = { ...(await seedHydratedProject([])), ...before };
-    await lyreflyDb.projects.put(project);
-    return project;
-  }
-
-  it('the later rename, subtitle, status and final art reach a device that already has the comic', async () => {
-    const project = await seed();
-    await pull(edit(project, T1, after));
-    expect(await lyreflyDb.projects.get(project.id)).toMatchObject({ ...after, updatedAt: T1 });
-  });
-
-  it('an older copy on Drive does not undo them', async () => {
-    const project = await seed();
-    await lyreflyDb.projects.put(edit(project, T1, after));
-    await pull(project);
-    expect(await lyreflyDb.projects.get(project.id)).toMatchObject({ ...after, updatedAt: T1 });
-  });
-
-  it('a later edit to another setting on the other device does not undo them', async () => {
-    const project = await seed();
-    await lyreflyDb.projects.put(edit(project, T1, after));
-    const cover = { kind: 'cover', id: 'r2' } as const;
-    await pull(edit(project, T2, { coverRef: cover }));
-    expect(await lyreflyDb.projects.get(project.id)).toMatchObject({ ...after, coverRef: cover });
-  });
-
+describe('deleted comics', () => {
   it('a comic deleted here stays deleted while Drive still lists it', async () => {
-    const project = await seed();
+    const project = await seedHydratedProject([]);
     await deleteLyreflyProject(project);
     const env = buildLyreflyDriveEnvelope({ projects: [projectToSummary(project)] });
     const { payload } = backup.mergePayload(await readLyreflyLocalPayload(), backup.envelopeToPayload(env), {
@@ -213,7 +165,7 @@ describe('comic settings across devices — full pull sequence', () => {
   });
 
   it('a restored snapshot brings the comic back, and the delete on Drive does not take it again', async () => {
-    const project = await seed();
+    const project = await seedHydratedProject([]);
     const snapshot = buildLyreflyDriveEnvelope({ projects: [projectToSummary(project)] });
     await deleteLyreflyProject(project);
     const onDrive = backup.buildEnvelope(await readLyreflyLocalPayload());
