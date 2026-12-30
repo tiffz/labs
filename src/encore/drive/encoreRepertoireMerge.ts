@@ -328,16 +328,14 @@ export function performanceMergePolicyKeys(): (keyof EncorePerformance)[] {
 
 /**
  * Union two performance video lists by stable `id`. A video present on only one side is kept (never
- * dropped — the whole point of the P0 fix), and a shared id keeps the local copy (video sub-objects
- * are effectively immutable once created; the base row already carried the newer scalars).
+ * dropped — the whole point of the P0 fix), and a shared id keeps the newer row's copy, so a
+ * corrected link stays corrected.
  */
 export function mergePerformanceVideoLists(
-  local: EncorePerformanceVideo[] | undefined,
-  remote: EncorePerformanceVideo[] | undefined,
+  newer: EncorePerformanceVideo[] | undefined,
+  older: EncorePerformanceVideo[] | undefined,
 ): EncorePerformanceVideo[] | undefined {
-  const localList = local ?? [];
-  const remoteList = remote ?? [];
-  if (!localList.length && !remoteList.length) return undefined;
+  if (!newer?.length && !older?.length) return undefined;
   const byId = new Map<string, EncorePerformanceVideo>();
   const order: string[] = [];
   const consider = (video: EncorePerformanceVideo) => {
@@ -345,8 +343,8 @@ export function mergePerformanceVideoLists(
     byId.set(video.id, video);
     order.push(video.id);
   };
-  for (const v of localList) consider(v);
-  for (const v of remoteList) consider(v);
+  for (const v of newer ?? []) consider(v);
+  for (const v of older ?? []) consider(v);
   return order.map((id) => byId.get(id)!);
 }
 
@@ -366,7 +364,10 @@ export function mergePerformancePreservingVideos(
     const policy = PERFORMANCE_MERGE_POLICY[key];
     switch (policy) {
       case 'union-by-id': {
-        const mergedVideos = mergePerformanceVideoLists(local.videos, remote.videos);
+        const mergedVideos = mergePerformanceVideoLists(
+          base.videos,
+          base === local ? remote.videos : local.videos,
+        );
         if (mergedVideos) merged.videos = mergedVideos;
         else delete merged.videos;
         break;

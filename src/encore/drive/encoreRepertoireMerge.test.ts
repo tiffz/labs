@@ -274,6 +274,14 @@ describe('PERFORMANCE_MERGE_POLICY (P0-3)', () => {
     expect((merged.videos ?? []).map((v) => v.id).sort()).toEqual(['v1', 'v2']);
   });
 
+  it('a corrected video link reaches the other device, and is not undone here', () => {
+    const before = [perf('p1', '2025-01-01T00:00:00.000Z', [{ id: 'v1', url: 'http://wrong' }])];
+    const after = [perf('p1', '2025-06-01T00:00:00.000Z', [{ id: 'v1', url: 'http://right' }])];
+    for (const merged of [mergePerformanceRecords(before, after), mergePerformanceRecords(after, before)]) {
+      expect(merged[0].videos?.map((v) => v.externalVideoUrl)).toEqual(['http://right']);
+    }
+  });
+
   it('mergePerformanceRecords unions by id across lists', () => {
     const merged = mergePerformanceRecords(
       [perf('p1', '2025-01-01T00:00:00.000Z', [{ id: 'v1', url: 'a' }])],
