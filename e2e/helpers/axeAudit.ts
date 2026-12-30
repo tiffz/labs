@@ -18,6 +18,8 @@ export type AxeViolation = {
 type AxeAuditOptions = {
   /** Only this part of the page. Default: all of it. */
   rootSelector?: string;
+  /** Only these rules. Default: every WCAG 2.2 A and AA rule. */
+  rules?: string[];
 };
 
 /**
@@ -26,10 +28,10 @@ type AxeAuditOptions = {
  */
 export async function runAxeAudit(
   page: Page,
-  { rootSelector }: AxeAuditOptions = {}
+  { rootSelector, rules }: AxeAuditOptions = {}
 ): Promise<AxeViolation[]> {
   await page.addScriptTag({ path: AXE_PATH });
-  return page.evaluate(async (selector) => {
+  return page.evaluate(async ({ selector, only }) => {
     type AxeResults = {
       violations: Array<{
         id: string;
@@ -47,7 +49,7 @@ export async function runAxeAudit(
     if (!root) throw new Error(`axe: nothing matches ${selector}`);
     const { violations } = await axe.run(root, {
       resultTypes: ['violations'],
-      runOnly: {
+      runOnly: only ?? {
         type: 'tag',
         values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
       },
@@ -60,5 +62,5 @@ export async function runAxeAudit(
         count: nodes.length,
         examples: nodes.slice(0, 3).map(({ target }) => target.join(' ')),
       }));
-  }, rootSelector);
+  }, { selector: rootSelector, only: rules });
 }
