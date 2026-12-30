@@ -11,8 +11,6 @@ description: Profile and fix slow or janky UI against journey budgets. Use for l
 **Budgets (canonical thresholds + enforcement points):** [`docs/PERFORMANCE_BUDGETS.md`](../../../docs/PERFORMANCE_BUDGETS.md).  
 **Journeys:** [`docs/CRITICAL_USER_JOURNEYS.md`](../../../docs/CRITICAL_USER_JOURNEYS.md) → app `src/<app>/CUJs.md`.
 
-Optional deep trace audit: user-global skill **`web-perf`** (Chrome DevTools MCP) when configured.
-
 ## When to activate
 
 - User reports sluggish clicks, typing lag, or grid flicker
@@ -33,7 +31,7 @@ npm run dev
 # Hard refresh affected route — HMR hides render-cascade bugs
 ```
 
-Use **`cursor-ide-browser`** or DevTools:
+Use DevTools in whatever browser your tool gives you. No DevTools? Measure with `e2e/helpers/interactionLatency.ts` instead.
 
 - React **Profiler** — record while repeating the laggy click; look for unexpected grid/card re-renders
 - **Performance** panel — long tasks > 50 ms on click

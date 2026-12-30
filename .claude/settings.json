@@ -54,7 +54,6 @@
       "Bash(git commit *--no-verify*)",
       "Bash(git reset --hard*)",
       "Bash(git clean -f*)",
-      "Bash(rm -rf *)",
       "Bash(gh api * -X DELETE*)",
       "Bash(gh repo delete*)"
     ]

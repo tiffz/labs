@@ -5,7 +5,7 @@ The portfolio-level product contract for Labs. Per-app intent lives in each
 together, and the test for adding to it. Skill
 [`labs-first-draft`](../.agents/skills/labs-first-draft/SKILL.md) holds each new idea to
 the test below, and the reviewer
-[`labs-review-pm`](../.claude/agents/labs-review-pm.md) holds proposals to the whole page.
+[`labs-review-pm`](../.agents/agents/labs-review-pm.md) holds proposals to the whole page.
 
 ## Who Labs is for
 

@@ -2,7 +2,7 @@
 
 Portable [Agent Skills](https://agentskills.io/home) for Labs workflows. Discovery: name + description load at startup; full `SKILL.md` loads when a task matches.
 
-This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/skills/*` are both generated verbatim from these files — see the note at the bottom.
+This is the source. `npm run generate:agent-guidance` writes `.cursor/skills/` and `.claude/skills/` from it; do not edit those.
 
 **Policy:** root [`AGENTS.md`](../../AGENTS.md), plus any rule in [`.agents/rules/`](../rules/README.md) that fits the task.
 
@@ -33,6 +33,4 @@ This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/ski
 | [`labs-e2e-smoke`](labs-e2e-smoke/SKILL.md)                         | Playwright journey smokes, fixtures, scoped e2e map                                               |
 | [`labs-muscle-anatomy-export`](labs-muscle-anatomy-export/SKILL.md) | Z-Anatomy Blender export → validate → sync bridge → visual checklist                              |
 
-**Maintenance:** Add a row here when creating a skill. Run `npm run check:agent-docs` in presubmit/CI.
-
-**Generated copies — do not hand-edit:** `.cursor/skills/*` and `.claude/skills/*` are both generated verbatim from these files by `npm run generate:agent-guidance`. Edit here, then regenerate. Pre-commit and CI keep all three in sync automatically.
+**Maintenance:** The number of skills is capped: replace or delete one before you add one, then add its row here.

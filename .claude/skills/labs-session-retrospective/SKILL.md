@@ -24,18 +24,23 @@ At most about 12 bullets in all. Always-on reminder: [`.agents/rules/shipping.md
 
 ## Workflow
 
-1. Structure findings as **symptom → root cause class → durable fix**
-2. Reuse labels from [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](../../../docs/CONTINUOUS_PROCESS_IMPROVEMENT.md) and [`docs/AGENT_INVARIANTS.md`](../../../docs/AGENT_INVARIANTS.md)
-3. **Propose** artifacts in priority order: regression test → Cursor rule → doc checklist → skill → PR template → ADR (material only)
-4. **Show the cause** before you codify anything: answer "Is the cause true?" in [`testing.md`](../../rules/testing.md)
-5. **Codify on second occurrence** — same root cause class twice, cause shown → **implement** in the same PR. Cause not shown → backlog the open question
-6. If user asked to codify process improvements, **implement** and run `npm run presubmit`
-7. Record landed items in PR **Process improvements**; deferred items in [`docs/PROCESS_BACKLOG.md`](../../../docs/PROCESS_BACKLOG.md)
+1. **Ask what can go.** Which rule, skill, check or doc did this session not need, trip over or contradict? Delete or shorten it before you add anything. `check:agent-guidance` caps the number of rules and skills, so a new one replaces an old one.
+2. Structure findings as **symptom → root cause class → durable fix**
+3. Reuse labels from [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](../../../docs/CONTINUOUS_PROCESS_IMPROVEMENT.md) and [`docs/AGENT_INVARIANTS.md`](../../../docs/AGENT_INVARIANTS.md)
+4. **Propose** the first of these that works: regression test, a line in a rule, doc checklist, skill, PR template, ADR (material only)
+5. **Show the cause** before you codify anything: answer "Is the cause true?" in [`testing.md`](../../rules/testing.md)
+6. **Codify on second occurrence** — same root cause class twice, cause shown → **implement** in the same PR. Cause not shown → backlog the open question
+7. If user asked to codify process improvements, **implement** and run `npm run presubmit`
+8. Record landed items in PR **Process improvements**; deferred items in [`docs/PROCESS_BACKLOG.md`](../../../docs/PROCESS_BACKLOG.md)
 
 ## Deliverable template (paste in chat + PR)
 
 ```markdown
 ## Session retrospective
+
+### What can go
+
+- …
 
 ### Quantitative (when available)
 
@@ -94,8 +99,7 @@ Recommend **`labs-ux-journey`** skill for future similar screens.
 
 ## Agent default at session end
 
-1. **Deliver** the retrospective block using the template above.
-2. Propose 1–3 **specific files** to add/update (rule, smoke, `UX_AGENT_GUIDE` section, etc.).
-3. Fill in PR **Process improvements**. `None` is a good answer; an artifact with an unproven cause is not.
+1. **Deliver** the block above: what can go, then at most 3 **specific files** to change.
+2. Fill in PR **Process improvements**. `None` is a good answer; an artifact with an unproven cause is not.
 
 Do not turn every typo fix into a process initiative. Scale effort to session complexity.

@@ -1,11 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-// Fans out .agents/rules and .agents/skills (the source of truth, in
-// Antigravity's native format) into .cursor/ and .claude/. Edit .agents/,
-// never the generated copies. Two things go the other way, into .agents/:
-// the reviewer subagents (.claude/agents) and the MCP servers (.mcp.json).
+// Fans out .agents/ (the only source, in Antigravity's native format) into
+// .cursor/, .claude/ and .mcp.json. Never edit the generated copies.
 
 const scriptFilePath = decodeURIComponent(new URL(import.meta.url).pathname);
 const repoRoot = path.resolve(path.dirname(scriptFilePath), '..');
@@ -17,10 +16,10 @@ const CURSOR_RULES_DIR = path.join(repoRoot, '.cursor/rules');
 const CURSOR_SKILLS_DIR = path.join(repoRoot, '.cursor/skills');
 const CLAUDE_RULES_DIR = path.join(repoRoot, '.claude/rules');
 const CLAUDE_SKILLS_DIR = path.join(repoRoot, '.claude/skills');
+const AGENTS_REVIEWERS_DIR = path.join(repoRoot, '.agents/agents');
 const CLAUDE_AGENTS_DIR = path.join(repoRoot, '.claude/agents');
-const ANTIGRAVITY_AGENTS_DIR = path.join(repoRoot, '.agents/agents');
-const MCP_SOURCE = path.join(repoRoot, '.mcp.json');
-const ANTIGRAVITY_MCP = path.join(repoRoot, '.agents/mcp_config.json');
+const MCP_SOURCE = path.join(repoRoot, '.agents/mcp_config.json');
+const CLAUDE_MCP = path.join(repoRoot, '.mcp.json');
 
 const GENERATED_NOTE =
   '<!-- AUTO-GENERATED from .agents/{source} — do not edit directly. ' +
@@ -134,6 +133,24 @@ function ruleGlobs(baseName, frontmatter) {
  * commit: the usual fix is to scope a rule or move its examples to docs/.
  */
 const ALWAYS_ON_BUDGET_CHARS = 12_278;
+
+/**
+ * Guidance only ever grew, so a new rule or skill has to replace one. The counts are those of 2026-12-30;
+ * the characters are every `.md` in the two folders that day (189,002), plus 5%. Lower these when something goes.
+ */
+const MAX_RULES = 17;
+const MAX_SKILLS = 24;
+const MAX_GUIDANCE_CHARS = 198_452;
+
+function guidanceOverLimit() {
+  const skills = readExistingTree(AGENTS_SKILLS_DIR);
+  const texts = [...readExistingTree(AGENTS_RULES_DIR), ...skills].filter(([name]) => name.endsWith('.md'));
+  return [
+    ['rules', ruleNameSet().size, MAX_RULES],
+    ['skills', [...skills.keys()].filter((name) => name.endsWith('/SKILL.md')).length, MAX_SKILLS],
+    ['characters in rules and skills', texts.reduce((sum, [, text]) => sum + text.toString('utf8').length, 0), MAX_GUIDANCE_CHARS],
+  ].filter(([, now, limit]) => now > limit);
+}
 
 function alwaysOnGuidance(claudeRuleFiles) {
   const parts = [['AGENTS.md', fs.readFileSync(path.join(repoRoot, 'AGENTS.md'), 'utf8').length]];
@@ -254,53 +271,51 @@ function generateSkills() {
   return { cursorFiles, claudeFiles };
 }
 
-// ---- Antigravity: reviewer subagents and MCP servers ----
+// ---- Claude Code: reviewer subagents and MCP servers ----
 
-const ANTIGRAVITY_TOOLS = { Read: 'read_file', Grep: 'read_file', Glob: 'read_file', Bash: 'run_command' };
+/** Read-only tools and their Claude Code names. Anything else throws: a reviewer may not edit, and a misspelled name hangs it. */
+const REVIEWER_TOOLS = { read_file: ['Read', 'Grep', 'Glob'], run_command: ['Bash'], send_message: [] };
 
 /** Quoted the way prettier would, so the pre-commit format pass leaves the generated file alone. */
 const yamlString = (text) => (text.includes("'") ? JSON.stringify(text) : `'${text}'`);
 
-/** `.claude/agents/*.md` in Antigravity's format. A misspelled tool name hangs its subagent, so an unknown one throws. */
-function generateAntigravityAgents() {
+function generateClaudeAgents() {
   const files = new Map();
-  for (const name of fs.readdirSync(CLAUDE_AGENTS_DIR).filter((file) => file.endsWith('.md')).sort()) {
-    const { frontmatter, body } = parseFrontmatter(fs.readFileSync(path.join(CLAUDE_AGENTS_DIR, name), 'utf8'));
-    const tools = frontmatter.get('tools').split(',').map((tool) => {
-      const mapped = ANTIGRAVITY_TOOLS[tool.trim()];
-      if (!mapped) throw new Error(`.claude/agents/${name}: no Antigravity name for the tool "${tool.trim()}".`);
-      return mapped;
-    });
-    files.set(
-      name,
-      [
-        '---',
-        `name: ${frontmatter.get('name')}`,
-        `description: ${yamlString(frontmatter.get('description'))}`,
-        'tools:',
-        ...[...new Set([...tools, 'send_message'])].map((tool) => `  - ${tool}`),
-        'subagent: true',
-        'mainAgent: false',
-        '---',
-        '',
-        `<!-- AUTO-GENERATED from .claude/agents/${name} — do not edit directly. Edit the source and run \`npm run generate:agent-guidance\`. -->`,
-        '',
-        body.trimEnd(),
-        '',
-      ].join('\n')
-    );
+  for (const name of fs.readdirSync(AGENTS_REVIEWERS_DIR).filter((file) => file.endsWith('.md')).sort()) {
+    const raw = fs.readFileSync(path.join(AGENTS_REVIEWERS_DIR, name), 'utf8');
+    const { frontmatter, body } = parseFrontmatter(raw);
+    const description = frontmatter.get('description');
+    const tools = [frontmatter.get('tools') ?? []].flat();
+    const bad = tools.filter((tool) => !(tool in REVIEWER_TOOLS));
+    const problem =
+      (`${frontmatter.get('name')}.md` !== name && 'its `name` must match the file name') ||
+      ((!description?.length || /^description: [^'"].*(?:: | #)/m.test(raw)) && 'it needs a `description`, in quotes if it holds ": " or " #"') ||
+      (!(tools.includes('send_message') && frontmatter.get('subagent') === 'true' && frontmatter.get('mainAgent') === 'false') &&
+        'it needs `send_message` in its `tools` list, `subagent: true` and `mainAgent: false`') ||
+      (bad.length > 0 && `a reviewer may only use ${Object.keys(REVIEWER_TOOLS).join(', ')}, not ${bad.join(', ')}`);
+    if (problem) throw new Error(`.agents/agents/${name}: ${problem}.`);
+    const lines = [
+      '---',
+      `name: ${frontmatter.get('name')}`,
+      `description: ${yamlString(description)}`,
+      `tools: ${tools.flatMap((tool) => REVIEWER_TOOLS[tool]).join(', ')}`,
+      '---',
+      '',
+      body.trimEnd(),
+      '',
+    ];
+    files.set(name, insertNoteAfterFrontmatter(lines.join('\n'), `agents/${name}`));
   }
   return files;
 }
 
-/** `.mcp.json` with the key Antigravity uses for a remote server. */
-function generateAntigravityMcp() {
+/** `.agents/mcp_config.json` with the keys Claude Code uses for a remote server. */
+function generateClaudeMcp() {
   const { mcpServers } = JSON.parse(fs.readFileSync(MCP_SOURCE, 'utf8'));
-  const servers = Object.entries(mcpServers).map(([name, server]) => {
-    const { url, ...rest } = server;
-    delete rest.type;
-    return [name, url ? { serverUrl: url, ...rest } : rest];
-  });
+  const servers = Object.entries(mcpServers).map(([name, { serverUrl, ...rest }]) => [
+    name,
+    serverUrl ? { type: 'http', url: serverUrl, ...rest } : rest,
+  ]);
   return `${JSON.stringify({ mcpServers: Object.fromEntries(servers) }, null, 2)}\n`;
 }
 
@@ -355,7 +370,15 @@ function diffAndWrite(rootDir, desired, { check }) {
     existing.delete(relPath);
   }
 
-  // Anything left in `existing` is stale (source was removed/renamed).
+  // Anything left in `existing` is stale (source was removed/renamed), unless a person put it there: git
+  // could not bring that back.
+  const mine = [...existing].filter(([, buf]) => !buf.includes('<!-- AUTO-GENERATED')).map(([relPath]) => path.join(rootDir, relPath));
+  const args = ['ls-files', '--others', '--exclude-standard', '--', ...mine];
+  const unsaved = mine.length > 0 ? execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' }).trim() : '';
+  if (unsaved) {
+    console.error(`Not generated, so this would delete it:\n${unsaved}\nMove it into .agents/ (rules/, skills/ or agents/), then run this again.`);
+    process.exit(1);
+  }
   for (const staleRelPath of existing.keys()) {
     mismatches.push(`${staleRelPath} (stale)`);
     if (!check) fs.rmSync(path.join(rootDir, staleRelPath));
@@ -391,8 +414,8 @@ const mismatches = [
   ...diffAndWrite(CLAUDE_RULES_DIR, rules.claudeFiles, { check: checkMode }),
   ...diffAndWrite(CURSOR_SKILLS_DIR, skills.cursorFiles, { check: checkMode }),
   ...diffAndWrite(CLAUDE_SKILLS_DIR, skills.claudeFiles, { check: checkMode }),
-  ...diffAndWrite(ANTIGRAVITY_AGENTS_DIR, generateAntigravityAgents(), { check: checkMode }),
-  ...syncFile(ANTIGRAVITY_MCP, generateAntigravityMcp(), { check: checkMode }),
+  ...diffAndWrite(CLAUDE_AGENTS_DIR, generateClaudeAgents(), { check: checkMode }),
+  ...syncFile(CLAUDE_MCP, generateClaudeMcp(), { check: checkMode }),
 ];
 
 if (checkMode) {
@@ -407,6 +430,11 @@ if (checkMode) {
     console.error(`Antigravity cuts a rule file off at ${RULE_FILE_LIMIT_BYTES} bytes. Too long: ${oversized.join(', ')}`);
     process.exit(1);
   }
+  const overLimit = guidanceOverLimit();
+  if (overLimit.length > 0) {
+    for (const [what, now, limit] of overLimit) console.error(`${now} ${what}; the limit is ${limit}. Replace or delete one first.`);
+    process.exit(1);
+  }
   const alwaysOn = alwaysOnGuidance(rules.claudeFiles);
   const total = alwaysOn.reduce((sum, [, chars]) => sum + chars, 0);
   if (total > ALWAYS_ON_BUDGET_CHARS) {
@@ -415,12 +443,12 @@ if (checkMode) {
     console.error('Scope a rule with `trigger: model_decision` and `globs`, or move examples to docs/ and link them.');
     process.exit(1);
   }
-  console.log(`.cursor/ and .claude/ are up to date with .agents/. Always-on guidance: ${total} of ${ALWAYS_ON_BUDGET_CHARS} characters.`);
+  console.log(`Generated copies are up to date with .agents/. Always-on guidance: ${total} of ${ALWAYS_ON_BUDGET_CHARS} characters.`);
   process.exit(0);
 }
 
 if (mismatches.length > 0) {
-  console.log(`Generated .cursor/ and .claude/ from .agents/ (${mismatches.length} file(s) changed).`);
+  console.log(`Generated .cursor/, .claude/ and .mcp.json from .agents/ (${mismatches.length} file(s) changed).`);
 } else {
-  console.log('.cursor/ and .claude/ already up to date with .agents/.');
+  console.log('Generated copies already up to date with .agents/.');
 }

@@ -9,8 +9,6 @@ subagent: true
 mainAgent: false
 ---
 
-<!-- AUTO-GENERATED from .claude/agents/labs-review.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
-
 You did not write this change. Review it before it merges to `main`.
 
 **Read-only.** Never edit, stage, commit or switch branches. Put each fix in words.

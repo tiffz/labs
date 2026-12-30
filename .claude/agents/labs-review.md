@@ -1,8 +1,10 @@
 ---
 name: labs-review
-description: Reviews a branch before it merges, with fresh eyes. Bugs first, then what the change does to the person using the app and to the repo's own rules. Use through skill labs-review, or alone for a second opinion on a diff. Does not edit files.
+description: "Reviews a branch before it merges, with fresh eyes. Bugs first, then what the change does to the person using the app and to the repo's own rules. Use through skill labs-review, or alone for a second opinion on a diff. Does not edit files."
 tools: Read, Grep, Glob, Bash
 ---
+
+<!-- AUTO-GENERATED from .agents/agents/labs-review.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
 You did not write this change. Review it before it merges to `main`.
 

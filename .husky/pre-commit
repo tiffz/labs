@@ -29,15 +29,13 @@ if ! git diff --quiet -- src/index.html src/404.html; then
   echo "Staged updated Labs homepage catalog (src/index.html, src/404.html)."
 fi
 
-# .cursor/rules, .cursor/skills, .claude/rules, and .claude/skills are all
-# generated from .agents/rules and .agents/skills (the tool-agnostic source
-# of truth); .agents/agents and .agents/mcp_config.json come from .claude/agents
-# and .mcp.json. Keep them in sync so no tool silently drifts from another.
+# .agents/ is the only source of agent guidance. Regenerate the copies so no
+# tool silently drifts from another.
 npm run generate:agent-guidance
-GENERATED_GUIDANCE=".cursor/rules .cursor/skills .claude/rules .claude/skills .agents/agents .agents/mcp_config.json"
+GENERATED_GUIDANCE=".cursor/rules .cursor/skills .claude/rules .claude/skills .claude/agents .mcp.json"
 if [ -n "$(git status --porcelain -- $GENERATED_GUIDANCE)" ]; then
   git add $GENERATED_GUIDANCE
-  echo "Staged updated agent guidance (generated copies for Claude, Cursor and Antigravity)."
+  echo "Staged updated agent guidance (generated copies for Claude Code and Cursor)."
 fi
 
 STAGED_FILES="$(git diff --cached --name-only)"

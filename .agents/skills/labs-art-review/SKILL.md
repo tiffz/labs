@@ -34,7 +34,7 @@ node scripts/art-sheets.mjs <folder> box <seed>
 Use a new seed each round. Give **one** director a folder made with `--plant`, and do not mention it.
 If they miss two or more of the planted faults, the round does not count: fix the brief first.
 
-Spawn three `general-purpose` agents at once with the brief below. Change only the lens:
+Start three helpers at once that can open pictures, each with the brief below. No helpers in your tool? Use a new conversation for each. Change only the lens:
 
 - **Shape.** Perspective, proportion, crooked or crowded parts, things that could not exist.
 - **Colour.** What is hard to read, what clashes, what sinks into the floor, wall or its neighbours,
@@ -46,7 +46,7 @@ Spawn three `general-purpose` agents at once with the brief below. Change only t
 
 > You are an art director for a small, cozy, flat, minimal cat game. Your lens is **{lens}**.
 > Read `src/cats/overhaul/DESIGN.md` from "Art direction" to the end: those are the owner's rules and the ideas
-> they turned down. Then open every PNG in `{folder}` with Read. `index.txt` there names each numbered
+> they turned down. Then open every PNG in `{folder}` and look at it. `index.txt` there names each numbered
 > thing. Rooms use random spots, so ignore where things stand, but not how they look together.
 >
 > Open no other file. Change nothing. Do not suggest a new style, more detail, shadows or outlines.

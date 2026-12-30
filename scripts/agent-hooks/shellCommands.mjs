@@ -14,13 +14,17 @@ function endOfSubstitution(text, from) {
 /**
  * Split a shell command line into simple commands, each a list of unquoted words. Quoted text stays
  * one word, so a commit message that mentions a flag is not mistaken for the flag; text the shell
- * would run (`$(...)`, backticks) is split out as commands of its own.
+ * would run (`$(...)`, backticks) is split out as commands of its own and leaves `$()` in the word.
+ * A heredoc becomes one word, `<<=` and its body in base64, which only `shellInputs` reads.
  *
  * @returns {string[][]}
  */
 export function simpleCommands(source) {
   const text = source
-    .replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2\b/g, '$3\n') // heredoc bodies are data
+    .replace(
+      /(?<!<)<<-?[ \t]*\\?(['"]?)([\w-]+)\1([^\n]*)\n([\s\S]*?\n)??\s*\2\b/g,
+      (_, quote, end, rest, body = '') => ` <<=${Buffer.from(body).toString('base64url')} ${rest}\n`,
+    )
     .replace(/\\\r?\n/g, ' ');
   const commands = [];
   let words = [];
@@ -40,13 +44,13 @@ export function simpleCommands(source) {
     if (c === '$' && text[i + 1] === '(') {
       const end = endOfSubstitution(text, i + 2);
       commands.push(...simpleCommands(text.slice(i + 2, end - 1)));
-      word = word ?? '';
+      word = `${word ?? ''}$()`;
       i = end;
     } else if (c === '`') {
       const close = text.indexOf('`', i + 1);
       const end = close < 0 ? text.length : close;
       commands.push(...simpleCommands(text.slice(i + 1, end)));
-      word = word ?? '';
+      word = `${word ?? ''}$()`;
       i = end + 1;
     } else if (c === '"') {
       quoted = !quoted;
@@ -66,7 +70,7 @@ export function simpleCommands(source) {
     } else if (c === '#' && word === null) {
       const end = text.indexOf('\n', i);
       i = end < 0 ? text.length : end;
-    } else if (/[;&|\n()]/.test(c)) {
+    } else if (/[;&|\n()]/.test(c) && !(c === '&' && (text[i - 1] === '>' || text[i + 1] === '>'))) {
       endCommand();
       i += 1;
     } else if (/\s/.test(c)) {
@@ -81,5 +85,17 @@ export function simpleCommands(source) {
   return commands;
 }
 
+/** What a heredoc or `<<<` feeds a command. */
+export function shellInputs(args) {
+  return args.flatMap((word, i) => {
+    if (word.startsWith('<<=')) return [Buffer.from(word.slice(3), 'base64url').toString()];
+    return word.startsWith('<<<') ? [word.slice(3) || (args[i + 1] ?? '')] : [];
+  });
+}
+
 export const ASSIGNMENT = /^[A-Za-z_]\w*=/;
-export const SHELLS = new Set(['sh', 'bash', 'zsh']);
+export const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
+/** Words that can stand before the program without changing what runs. */
+export const PREFIXES = new Set(
+  'env export command time nohup exec nice caffeinate if then else elif do while until ! {'.split(' '),
+);

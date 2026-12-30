@@ -18,14 +18,15 @@ the choices. Read it before you add a rule, skill, hook or gate.
 
 `npm run generate:agent-guidance` writes every copy, and `check:agent-guidance` fails when one is stale.
 
-| What                | Edit this               | Antigravity reads         | Claude Code reads       | Cursor reads      |
-| ------------------- | ----------------------- | ------------------------- | ----------------------- | ----------------- |
-| Rules               | `.agents/rules/`        | the source                | `.claude/rules/`        | `.cursor/rules/`  |
-| Skills              | `.agents/skills/`       | the source                | `.claude/skills/`       | `.cursor/skills/` |
-| Reviewer subagents  | `.claude/agents/`       | `.agents/agents/`         | the source              | none              |
-| MCP servers         | `.mcp.json`             | `.agents/mcp_config.json` | the source              | none              |
-| Hooks               | `scripts/agent-hooks/`  | `.agents/hooks.json`      | `.claude/settings.json` | none              |
-| Allow and deny list | `.claude/settings.json` | none: set it in the app   | the source              | none              |
+| What                | Edit this                 | Antigravity reads       | Claude Code reads       | Cursor reads      |
+| ------------------- | ------------------------- | ----------------------- | ----------------------- | ----------------- |
+| Rules               | `.agents/rules/`          | the source              | `.claude/rules/`        | `.cursor/rules/`  |
+| Skills              | `.agents/skills/`         | the source              | `.claude/skills/`       | `.cursor/skills/` |
+| Reviewer subagents  | `.agents/agents/`         | the source              | `.claude/agents/`       | none              |
+| MCP servers         | `.agents/mcp_config.json` | the source              | `.mcp.json`             | none              |
+| Hooks               | `scripts/agent-hooks/`    | `.agents/hooks.json`    | `.claude/settings.json` | none              |
+| Refused commands    | `scripts/agent-hooks/`    | the hook                | the hook                | none              |
+| Allow and deny list | `.claude/settings.json`   | none: set it in the app | the source              | none              |
 
 What Antigravity does differently ([its docs](https://antigravity.google/docs/rules), read 2026-12-29):
 
@@ -45,11 +46,13 @@ What Antigravity does differently ([its docs](https://antigravity.google/docs/ru
    moves a clean `main` to the latest commit. In any other state it only says how far behind the folder is.
 2. **Before a tool call:** [`scripts/agent-hooks/`](../scripts/agent-hooks/pre-tool-use.mjs), wired in
    `.claude/settings.json`. It denies hand edits to generated files, denies heavy commands
-   that do not hold the machine-wide lock ([`CI_RELIABILITY.md`](CI_RELIABILITY.md)), and asks
-   the owner before the common ways to skip the git hooks (`git commit --no-verify` is denied
-   outright). In Claude's cloud nobody can answer, so there it denies those too. Claude Code and Antigravity (`.agents/hooks.json`) run it; Cursor and others rely on the
-   git hooks. A session reads its hooks
-   when it starts, so test a hook change in a new one.
+   that do not hold the machine-wide lock ([`CI_RELIABILITY.md`](CI_RELIABILITY.md)), and denies what only
+   the owner may do: force push, `git reset --hard`, `git clean -f`, `--no-verify`, a GitHub DELETE, and
+   `rm -r` on anything but build output and temp folders. It asks before `HUSKY=0` and the like; in
+   Claude's cloud nobody can answer, so there it denies those too. Claude Code and Antigravity
+   (`.agents/hooks.json`) run it; Cursor and others rely on the git hooks. Claude's own deny list
+   repeats all but `rm`, because a deny there cannot let build output through. A session reads its
+   hooks when it starts, so test a hook change in a new one.
 3. **Before a commit or push:** `.husky/`. Run one heavy gate at a time on this machine:
    [`CI_RELIABILITY.md`](CI_RELIABILITY.md).
 4. **On the pull request:** `ci.yml`.

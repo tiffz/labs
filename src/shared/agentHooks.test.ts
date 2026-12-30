@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,6 +42,7 @@ type Hook = { type: string; command: string; args: string[] };
 const settings = JSON.parse(
   readFileSync(path.join(ROOT, '.claude/settings.json'), 'utf8')
 ) as {
+  permissions: { deny: string[] };
   hooks: { PreToolUse: { matcher: string; hooks: Hook[] }[] };
 };
 
@@ -49,8 +51,8 @@ describe('edits to generated files', () => {
     '.claude/rules/ui.md',
     '.claude/skills/labs-e2e-smoke/SKILL.md',
     '.cursor/rules/x.mdc',
-    '.agents/agents/labs-review.md',
-    '.agents/mcp_config.json',
+    '.claude/agents/labs-review.md',
+    '.mcp.json',
     'src/ui/generatedSharedCatalog.ts',
   ])('denies %s', (file) => {
     expect(judgeEdit(path.join(ROOT, file))).toMatchObject({
@@ -64,7 +66,8 @@ describe('edits to generated files', () => {
   it.each([
     '.agents/rules/ui.md',
     'src/shared/agentHooks.test.ts',
-    '.claude/agents/labs-review.md',
+    '.agents/agents/labs-review.md',
+    '.agents/mcp_config.json',
     '.claude/settings.json',
   ])('has no opinion on %s', (file) =>
     expect(judgeEdit(path.join(ROOT, file))).toBeNull()
@@ -74,25 +77,34 @@ describe('edits to generated files', () => {
 describe('commands that skip the git gates', () => {
   it.each([
     'LABS_SKIP_PRESUBMIT_PUSH=1 git push -u origin x',
+    'HUSKY=0 node scripts/with-gate-lock.mjs npm run build',
     'export LABS_SKIP_PRESUBMIT_PUSH=1 && git push',
     'cd "/a b" && HUSKY=0 git commit -m "fix: thing"',
     'HUSKY="0" git push',
+    'git -c core.hooksPath=/dev/null push',
+    'git config core.hooksPath /dev/null',
+    'git config --get core.hooksPath && HUSKY=0 git push',
+    'OUT="$(LABS_SKIP_PRESUBMIT_PUSH=1 git push 2>&1)"',
+    "bash -c 'HUSKY=0 git push'",
+    "# don't wait for the gate\nLABS_SKIP_PRESUBMIT_PUSH=1 git push origin 'x'",
+  ])('asks first: %s', (command) => {
+    expect(judgeCommand(command)).toMatchObject({ decision: 'ask' });
+  });
+
+  it.each([
     'git commit -n -m "x"',
     'git commit -anm "x"',
     'git commit -am "x" -n',
     'git commit -a -n -m "x"',
     'git commit --message "x" --no-verify',
     'git -C /tmp/x push --no-verify',
-    'git -c core.hooksPath=/dev/null push',
-    'git config core.hooksPath /dev/null',
     'git push -u origin HEAD \\\n  --no-verify',
-    'git config --get core.hooksPath && HUSKY=0 git push',
-    'OUT="$(LABS_SKIP_PRESUBMIT_PUSH=1 git push 2>&1)"',
-    "bash -c 'HUSKY=0 git push'",
-    "# don't wait for the gate\nLABS_SKIP_PRESUBMIT_PUSH=1 git push origin 'x'",
     "git commit -F - <<'MSG' && git push --no-verify\nbody\nMSG",
-  ])('asks first: %s', (command) => {
-    expect(judgeCommand(command)).toMatchObject({ decision: 'ask' });
+    'git commit --no-veri -m "x"',
+    'HUSKY=0 git commit --no-verify -m "x"',
+    'node scripts/with-gate-lock.mjs git push --no-verify',
+  ])('denies the flag that skips them: %s', (command) => {
+    expect(judgeCommand(command)).toMatchObject({ decision: 'deny' });
   });
 
   it.each([
@@ -290,7 +302,13 @@ describe('the hook as Claude Code runs it', () => {
   });
 });
 
-describe('force-push to main/master is denied', () => {
+describe('commands only the owner may run', () => {
+  // `Bash(git push * --force*)`: Antigravity never sees that list, so the hook has to cover it.
+  it.each(settings.permissions.deny)('covers the Claude Code deny rule %s', (rule) => {
+    const command = rule.replace(/^Bash\((.*)\)$/, '$1').replaceAll('*', ' ');
+    expect(judgeCommand(command)).toMatchObject({ decision: 'deny' });
+  });
+
   it.each([
     'git push --force origin main',
     'git push -f origin main',
@@ -299,17 +317,197 @@ describe('force-push to main/master is denied', () => {
     'git push origin +HEAD:main',
     'git push --force-with-lease origin master',
     'git push --repo=origin --force refs/heads/main',
+    'git push -f origin feat/my-branch',
+    'git push origin feat/my-branch --force',
+    'git push -o ci.skip origin +feat/my-branch',
+    'git push --mirror',
+    'git push --force-with-lease',
+    'git push --force-with-lease=main:abc origin HEAD',
+    'git reset --hard',
+    'git reset HEAD~1 --hard',
+    'git -C /tmp/x reset -q --har',
+    'GIT_PAGER=cat git --no-pager reset --hard origin/main',
+    'git clean -f',
+    'git clean -xdf',
+    'git clean -d --force',
+    'git -c clean.requireForce=false clean -d',
+    'gh api -X DELETE repos/a/b/git/refs/heads/x',
+    'gh api repos/a/b/labels/x --method DELETE',
+    'gh api repos/a/b/labels/x --method=delete',
+    'gh api repos/a/b/labels/x -iXDELETE',
+    'gh api -X "$METHOD" repos/a/b',
+    'gh repo delete a/b --yes',
+    'gh -R a/b repo delete',
+    "sh -c 'git reset --hard'",
+    "/bin/bash -lc 'git status; git clean -fd'",
+    'eval "git reset --hard"',
+    'if true; then git reset --hard; fi',
+    'echo "$(git reset --hard)"',
+    'timeout 5 git clean -fd',
+    'env -u GIT_DIR git reset --hard',
+    'ls | xargs -n1 git push -f origin',
+    'HUSKY=0 /usr/bin/git reset --hard',
+    "bash <<'EOF'\ngit reset --hard\nEOF",
+    'bash <<< "git reset --hard"',
+    'git submodule foreach git reset --hard',
+    "git submodule foreach --recursive 'git clean -fd'",
+    "trap 'git reset --hard' EXIT",
+    'flock /tmp/l git push --force',
+    'find . -name git -exec git clean -f {} +',
   ])('denies %s', (command) => {
-    expect(judgeCommand(command)).toMatchObject({ decision: 'deny' });
+    const verdict = judgeCommand(command);
+    expect(verdict).toMatchObject({ decision: 'deny' });
+    // Each says what to do instead.
+    expect(verdict.reason).toMatch(/\. (?:Commit|List|Merge|Leave|Close)/);
   });
 
   it.each([
     'git push origin main',
     'git push --force-with-lease origin feat/my-branch',
-    'git push -f origin feat/my-branch',
+    'git push --follow-tags -o force origin feat/x',
     'git commit -m "never git push --force origin main"',
-  ])('does not deny %s', (command) => {
+    'git reset --soft HEAD~1',
+    'git reset -- --hard',
+    'git clean -nd',
+    'git clean -n -e foo',
+    'git clean -nfdx',
+    'git clean --dry-run -fd',
+    "cat > a.md <<'EOF'\ngit reset --hard\nEOF",
+    "cat > a.md <<\\EOF\ngit reset --hard\nEOF",
+    "cat > a.md <<'END-DOC'\ngit reset --hard\nEND-DOC",
+    `git commit -m "$(cat <<'EOF'\n1) it's git reset --hard\nEOF\n)"`,
+    'gh api repos/a/b/pulls -X POST -f title="DELETE me"',
+    'gh api --method PATCH repos/a/b/issues/1',
+    'gh repo view a/b',
+    'grep -rn "git reset --hard" docs',
+    'find . -name git',
+  ])('has no opinion: %s', (command) => {
     expect(judgeCommand(command)).toBeNull();
+  });
+});
+
+describe('rm -r', () => {
+  let temp = '';
+  const at = (command: string) => command.replaceAll('TEMP', temp).replaceAll('ROOT', ROOT);
+  beforeAll(() => {
+    temp = mkdtempSync('/tmp/rm-policy-');
+    symlinkSync(ROOT, path.join(temp, 'link'));
+    symlinkSync('/usr', path.join(temp, 'usr'));
+    mkdirSync(path.join(temp, 'clone/.git'), { recursive: true });
+    mkdirSync(path.join(temp, 'plain/a'), { recursive: true });
+    mkdirSync(path.join(temp, 'big'));
+    for (let i = 0; i < 2100; i++) mkdirSync(path.join(temp, 'big', String(i)));
+  });
+  afterAll(() => rmSync(temp, { recursive: true, force: true }));
+
+  it.each([
+    'rm -rf dist',
+    'rm -rf ./dist/ "coverage" test-results playwright-report',
+    'rm -fr node_modules/.vite .cache/nightly 2>/dev/null',
+    'rm dist -r -f 2>&1 | tail -1',
+    'rm --recursive --force -- ROOT/dist',
+    'cd /elsewhere && rm -rf ROOT/dist',
+    "sh -c 'rm -rf dist && npm run build'",
+    'cd ROOT && rm -rf dist',
+    'rm -rf dist && cd src && ls',
+    'git worktree list && rm -rf dist &>/dev/null',
+    'rm -rf dist && mv build dist',
+    'rm -rf TEMP/plain && git commit -m "mv files"',
+    'npx rimraf dist',
+    'rm -rf TEMP/plain',
+    'rm -rf "TEMP/a b" TEMP/not/there',
+    'rm -f src/a.ts',
+    'git rm -r src/words',
+    'git commit -m "rm -rf /"',
+  ])('allows %s', (command) => {
+    expect(judgeCommand(at(command), ROOT)).toBeNull();
+  });
+
+  it.each([
+    'rm -rf /',
+    'rm -rf .',
+    'rm -rf ~',
+    'rm -rf',
+    'rm -rf ""',
+    'rm -r src',
+    'rm -Rf src',
+    'rm src --recursive',
+    'rm -rf node_modules',
+    'rm -rf distant',
+    'rm -rf src/dist',
+    'rm -rf dist src',
+    'rm -rf dist /',
+    'rm -rf dist 2>/dev/null src',
+    'rm -rf dist > src',
+    'rm -rf dist &>/dev/null src',
+    'rm -rf dist 2>&1 src',
+    `${Array.from({ length: 40 }, (_, i) => `cd a${i}; `).join('')}rm -rf dist`,
+    'rm -rf dist/../src',
+    'rm -rf TEMP/../../home',
+    'rm -rf /tmp',
+    'rm -rf /tmp/',
+    'rm -rf //tmp/.',
+    'rm -rf /tmp/*',
+    'rm -rf *',
+    'rm -rf dist*',
+    'rm -rf dist/*',
+    'rm -rf {dist,src}',
+    'rm -rf $DIR',
+    'rm -rf "$DIR/dist"',
+    'rm -rf dist/${X}',
+    'rm -rf TEMP$(echo /../../home)',
+    'rm -rf TEMP`echo /../../home`',
+    'rm -rf "$(mktemp -d)"',
+    'rm -rf TEMP/link',
+    'rm -rf TEMP/link/',
+    'rm -rf TEMP/link/src',
+    'rm -rf TEMP/usr/',
+    'rm -rf TEMP/link/../x',
+    'rm -rf TEMP',
+    'rm -rf TEMP/big',
+    'rm -rf TEMP/clone',
+    'git clone . TEMP/new && rm -rf TEMP/new',
+    'git mv src TEMP/x && rm -rf TEMP/x',
+    "bash <<'EOF'\nrm -rf src\nEOF",
+    'sh -e << EOF\ncd /elsewhere\nrm -rf dist\nEOF',
+    'npx rimraf src',
+    'npx -y rimraf@6 src',
+    'rimraf dist src',
+    "trap 'rm -rf src' EXIT",
+    "trap 'rm -rf dist' EXIT; cd /elsewhere",
+    'setsid rm -rf src',
+    'stdbuf -oL rm -rf src',
+    'doas rm -rf src',
+    'fd dist -x rm -rf',
+    'function f { rm -rf src; }; f',
+    'f() { rm -rf dist; }; cd /elsewhere; f',
+    'cd "$X"; rm -rf dist',
+    '. ./x.sh; rm -rf dist',
+    'find . -name git -exec rm -rf {} +',
+    'rm -rf TEMP/clone/src',
+    'cd /elsewhere && rm -rf dist',
+    '(cd /elsewhere); rm -rf dist',
+    'for i in 1 2; do rm -rf dist; cd ..; done',
+    'ln -s / TEMP/x; rm -rf TEMP/x/home',
+    'mv src TEMP/x && rm -rf TEMP/x',
+    'echo src | xargs rm -rf dist',
+    'find . -name x -exec rm -rf {} +',
+    'sudo rm -rf dist',
+    'env -C /elsewhere rm -rf dist',
+    'for d in a b; do rm -rf "$d"; done',
+    'X=1 /bin/rm -rf src',
+    '\\rm -rf src',
+    "bash -c 'rm -rf src'",
+    'true && eval "rm -rf src"',
+  ])('denies %s', (command) => {
+    const verdict = judgeCommand(at(command), ROOT);
+    expect(verdict).toMatchObject({ decision: 'deny' });
+    expect(verdict.reason).toContain('tell the owner the path');
+  });
+
+  it('knows this checkout, not whichever one the command stands in', () => {
+    expect(judgeCommand('rm -rf dist', path.join(temp, 'clone'))).toMatchObject({ decision: 'deny' });
+    expect(judgeCommand('rm -rf dist', path.join(ROOT, 'src'))).toMatchObject({ decision: 'deny' });
   });
 });
 
@@ -487,6 +685,13 @@ describe('the hook as Antigravity runs it (.agents/hooks.json)', () => {
     });
     expect(forceMain.status).toBe(0);
     expect(JSON.parse(forceMain.stdout)).toMatchObject({ decision: 'deny' });
+
+    const rm = (Cwd: string) =>
+      JSON.parse(
+        run({ cwd: ROOT, toolCall: { name: 'run_command', args: { CommandLine: 'rm -rf dist', Cwd } } }).stdout
+      );
+    expect(rm(ROOT)).toEqual({});
+    expect(rm('/')).toMatchObject({ decision: 'deny' });
   });
 
   it('emits an empty JSON object when it has no opinion', () => {
@@ -501,5 +706,58 @@ describe('the hook as Antigravity runs it (.agents/hooks.json)', () => {
     });
     expect(out.status).toBe(0);
     expect(JSON.parse(out.stdout)).toEqual({});
+  });
+});
+
+describe('the guidance generator', () => {
+  let dir = '';
+  const write = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), text);
+  };
+  const reviewer = (extra: string) =>
+    `---\nname: x\ndescription: X\ntools:\n  - read_file\n${extra}---\n\nReview.\n`;
+  const GOOD = '  - send_message\nsubagent: true\nmainAgent: false\n';
+  const generate = () =>
+    spawnSync('node', ['scripts/generate-agent-guidance.mjs'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, HOME: dir },
+    });
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'guidance-'));
+    spawnSync('git', ['init', '-q', dir], { env: { PATH: process.env.PATH, HOME: dir } });
+    const script = 'scripts/generate-agent-guidance.mjs';
+    write(script, readFileSync(path.join(ROOT, script), 'utf8'));
+    write('.agents/rules/README.md', '');
+    write('.agents/skills/README.md', '');
+    write('.agents/mcp_config.json', '{"mcpServers":{}}');
+    write('.agents/agents/x.md', reviewer(GOOD));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it.each(['  - send_message\n', 'subagent: true\n', 'mainAgent: false\n'])('needs a reviewer to have %j', (line) => {
+    expect(generate().status).toBe(0);
+    write('.agents/agents/x.md', reviewer(GOOD.replace(line, '')));
+    expect(generate()).toMatchObject({ status: 1, stderr: expect.stringContaining('.agents/agents/x.md') });
+  });
+
+  it.each(['.claude/agents/mine.md', '.claude/skills/mine/SKILL.md', '.cursor/rules/mine.mdc'])(
+    'stops at %s, which nobody else has, instead of deleting it',
+    (file) => {
+      write(file, 'my work');
+      const out = generate();
+      expect(readFileSync(path.join(dir, file), 'utf8')).toBe('my work');
+      expect(out).toMatchObject({ status: 1, stderr: expect.stringContaining(file) });
+      expect(out.stderr).toContain('.agents/');
+    }
+  );
+
+  it('still removes a copy it made itself', () => {
+    generate();
+    rmSync(path.join(dir, '.agents/agents/x.md'));
+    expect(generate().status).toBe(0);
+    expect(existsSync(path.join(dir, '.claude/agents/x.md'))).toBe(false);
   });
 });

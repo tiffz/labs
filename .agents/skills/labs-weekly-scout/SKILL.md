@@ -21,13 +21,13 @@ is a good run.** Why the rules are what they are: [`docs/AGENT_LOOPS.md`](../../
 
 ## 1. May this run start?
 
-Read the week's plan usage (the `get_usage` tool, "Weekly · all models"), then:
+Read the week's plan usage, all models together (Claude Code: the `get_usage` tool), then:
 
 ```bash
 npm run loops -- start weekly-scout --usage <percent>
 ```
 
-`no` ends the run. If the tool cannot give a number, that is also a no.
+`no` ends the run. If your tool shows no number, stop. Never guess one.
 
 ## 2. Pick one app
 

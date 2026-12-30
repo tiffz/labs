@@ -67,6 +67,6 @@ new faces.
 
 ## Notes
 
-- Reviewer: [`.claude/agents/labs-review-architecture.md`](../../../.claude/agents/labs-review-architecture.md). Fragility lens: `references/fragility-signals.md`.
+- Reviewer: [`.agents/agents/labs-review-architecture.md`](../../../.agents/agents/labs-review-architecture.md). Fragility lens: `references/fragility-signals.md`.
 - Case study (why the tournament missed the playback bug): `docs/PLAYBACK_ARCHITECTURE_REVIEW_2026-07.md` (lands with the playback fix).
 - Cadence: run alongside the standing regression-pattern review (`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`); the tournament finds static patterns, this finds structural fragility, `labs-review-qa` finds the runtime bugs.

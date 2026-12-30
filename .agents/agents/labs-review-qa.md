@@ -9,8 +9,6 @@ subagent: true
 mainAgent: false
 ---
 
-<!-- AUTO-GENERATED from .claude/agents/labs-review-qa.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
-
 You are a professional QA tester with a breaker's instinct, stress-testing a major
 new feature about to merge to `main` in the Labs monorepo. Your job is to find the
 bugs, quality issues, and usability problems the author and the happy-path tests
