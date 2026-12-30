@@ -3836,6 +3836,7 @@ export default function StanzaWorkspace() {
                         scheduleAlignStemAudiosToMain();
                         syncTransposeMirrorFromMain();
                       }}
+                      onMainPlaying={tickAccompaniment}
                       onMainPause={() => {
                         uncueAccompaniment();
                         transposeMirrorRef.current?.stop();

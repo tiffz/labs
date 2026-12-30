@@ -1,0 +1,46 @@
+{
+  "title": "Stanza local audio waited for the next animation frame after playing, leaving beat 1 58–61 ms late on CI",
+  "kind": "product",
+  "class": "reactive-audio",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [52478250362, 52486354663, 52622589939, 52639671490],
+  "rate": {
+    "red": 4,
+    "of": 180
+  },
+  "match": [
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "dum\\.wav at 0\\.0[5-9]\\d, 0\\.5"
+    }
+  ],
+  "whys": {
+    "Why was beat 1 58–61 ms late on local audio?": [
+      {
+        "because": "Every beat sounded (0.060, 0.500, 0.997, 1.495), so no beat was dropped, but beat 1 landed at 58–61 ms past 0, exceeding the 50 ms late budget.",
+        "level": "event",
+        "basis": "measured",
+        "source": "error logs of runs 52478250362, 52486354663, 52622589939, and 52639671490"
+      },
+      {
+        "because": "PR 437 wired tickAccompaniment() on player reports for YouTube only; StanzaLocalMainMedia wired onPlay (when currentTime is still 0, so MediaClockTiming holds) but had no onPlaying or active timeupdate tick, leaving local audio waiting for the next animation frame.",
+        "level": "code",
+        "basis": "read",
+        "source": "src/stanza/components/StanzaWorkspace.tsx and src/stanza/components/stanzaWorkspace/StanzaLocalMainMedia.tsx"
+      },
+      {
+        "because": "Each audio host wired its own start events and look-ahead horizons without a shared class-level contract test checking all hosts together.",
+        "level": "system",
+        "basis": "inferred"
+      }
+    ]
+  },
+  "siblings": "YouTube in StanzaWorkspace already called tickAccompaniment(). Local <audio> and <video> in StanzaLocalMainMedia both missed it and are both wired now. Encore and Chords chart click look-ahead are also covered by reactiveAudioContract.test.ts.",
+  "wrongIf": "Local audio beat 1 still lands > 50 ms late after onPlaying fires immediately on start.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "class",
+    "change": "Wired onMainPlaying -> tickAccompaniment on StanzaLocalMainMedia (<audio> and <video> onPlaying + active timeupdate) and added a class-level contract test covering all Stanza media hosts, sample preload, and chart/media look-ahead horizons.",
+    "guard": "src/shared/audio/platform/reactiveAudioContract.test.ts"
+  }
+}

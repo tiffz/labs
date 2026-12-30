@@ -1,0 +1,47 @@
+{
+  "title": "Unlisting /corp/ with noindex dropped Lighthouse SEO to 66 while lighthouse-baseline.json still required 95",
+  "kind": "ci",
+  "class": "parallel-registry-drift",
+  "workflows": ["Nightly Portfolio Audit"],
+  "runs": [52363207194, 52564113179],
+  "rate": {
+    "red": 2,
+    "of": 7
+  },
+  "match": [
+    {
+      "test": "Lighthouse (production, per-app floors)",
+      "error": "seo 66 < per-app floor 95"
+    }
+  ],
+  "whys": {
+    "Why did Nightly Portfolio Audit fail on /corp/ two nights in a row?": [
+      {
+        "because": "Lighthouse scored /corp/ seo at 66 against a per-app floor of 95 (baseline 100 - 5), failing the blocking seo gate.",
+        "level": "event",
+        "basis": "measured",
+        "source": "job logs of runs 52363207194 and 52564113179"
+      },
+      {
+        "because": "PR 454 added <meta name=\"robots\" content=\"noindex\" /> to src/corp/index.html to unlist the game, which causes Lighthouse's is-crawlable audit to cap SEO around 63–69, without updating docs/lighthouse-baseline.json.",
+        "level": "code",
+        "basis": "read",
+        "source": "src/corp/index.html and docs/lighthouse-baseline.json (fixed in PR 485)"
+      },
+      {
+        "because": "Lighthouse only runs nightly, and no fast unit guardrail checked that noindex entry HTML files stay aligned with docs/lighthouse-baseline.json.",
+        "level": "system",
+        "basis": "read",
+        "source": "src/shared/spaGuardrails.test.ts"
+      }
+    ]
+  },
+  "siblings": "All other noindex routes (/ui/ and /drums/universal_tom/) already carried seo: 63 in docs/lighthouse-baseline.json. spaGuardrails.test.ts now checks every src/**/index.html automatically.",
+  "wrongIf": "A route with robots=noindex passes Lighthouse SEO above 70 or a nightly fails on a noindex SEO floor despite spaGuardrails.test.ts passing.",
+  "fix": {
+    "prs": [485, "this"],
+    "scope": "class",
+    "change": "PR 485 updated /corp/ seo baseline to 66; spaGuardrails.test.ts now rejects any noindex route whose committed lighthouse-baseline.json seo score exceeds 70.",
+    "guard": "src/shared/spaGuardrails.test.ts"
+  }
+}
