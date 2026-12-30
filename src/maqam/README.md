@@ -186,8 +186,7 @@ Why synthesis rather than a sample library: a piano is the wrong instrument for 
 Citrus. Full palette, shape and type rules: [`DESIGN.md`](DESIGN.md).
 
 The preview gallery that chose it — ten seeds, a switcher, a contrast harness —
-is deleted, per [`labs-ui-design-variations`](../../.agents/skills/labs-ui-design-variations/SKILL.md).
-Its one durable output is in `maqam.css`.
+is deleted. Its one durable output is in `maqam.css`.
 
 ### Ajnas are pointed at, not permanently drawn
 

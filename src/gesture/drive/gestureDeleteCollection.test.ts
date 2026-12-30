@@ -13,6 +13,10 @@ vi.mock('../../shared/drive/driveFetch', () => ({
 
 vi.mock('../../shared/drive/driveAncestry', () => ({
   driveFileIsUnderAnyAncestor: vi.fn(),
+  filterDriveFileIdsUnderAncestors: vi.fn(async (_token: string, ids: string[]) => ({
+    allowed: ids,
+    blocked: [] as string[],
+  })),
 }));
 
 vi.mock('./gestureDriveLayout', () => ({
@@ -22,10 +26,14 @@ vi.mock('./gestureDriveLayout', () => ({
     referencePacksFolderId: 'ref-packs',
   }),
   listAllGestureReferencePacksRootIds: vi.fn().mockResolvedValue(['ref-packs']),
+  listGestureTrashableRootIds: vi.fn().mockResolvedValue(new Set(['ref-packs'])),
 }));
 
 import { driveListFiles, driveTrashFile } from '../../shared/drive/driveFetch';
-import { driveFileIsUnderAnyAncestor } from '../../shared/drive/driveAncestry';
+import {
+  driveFileIsUnderAnyAncestor,
+  filterDriveFileIdsUnderAncestors,
+} from '../../shared/drive/driveAncestry';
 
 describe('deleteCollectionAndDrivePhotos', () => {
   beforeEach(async () => {
@@ -35,9 +43,15 @@ describe('deleteCollectionAndDrivePhotos', () => {
     await gestureDb.drawHistory.clear();
     await gestureDb.uploadManifestFiles.clear();
     (driveFileIsUnderAnyAncestor as ReturnType<typeof vi.fn>).mockResolvedValue(true);
+    (filterDriveFileIdsUnderAncestors as ReturnType<typeof vi.fn>).mockImplementation(
+      async (_token: string, ids: string[]) => ({
+        allowed: ids,
+        blocked: [] as string[],
+      }),
+    );
   });
 
-  it('reports trash progress while removing Drive photos', async () => {
+  it('reports trash progress while removing Drive photos and pins ancestors strictly to Reference Packs', async () => {
     await gestureDb.packs.add({
       id: 'pack-1',
       name: 'Cats',
@@ -59,12 +73,64 @@ describe('deleteCollectionAndDrivePhotos', () => {
       if (p.phase === 'trashing') progress.push(`${p.done}/${p.total}`);
     });
 
+    expect(driveFileIsUnderAnyAncestor).toHaveBeenCalledWith(
+      'token',
+      'folder-1',
+      new Set(['ref-packs']),
+    );
+    expect(filterDriveFileIdsUnderAncestors).toHaveBeenCalledWith(
+      'token',
+      ['photo-1', 'photo-2'],
+      new Set(['ref-packs']),
+    );
     expect(progress).toContain('1/2');
     expect(progress).toContain('2/2');
     expect(driveTrashFile).toHaveBeenCalledWith('token', 'photo-1');
     expect(driveTrashFile).toHaveBeenCalledWith('token', 'photo-2');
     expect(driveTrashFile).toHaveBeenCalledWith('token', 'folder-1');
     expect(await gestureDb.packs.get('pack-1')).toBeUndefined();
+  });
+
+  it('never trashes foreign descendants that fail per-file ancestry/provenance checks', async () => {
+    await gestureDb.packs.add({
+      id: 'pack-nested',
+      name: 'Mixed',
+      driveFolderId: 'folder-under-ref-packs',
+      linkedAt: new Date().toISOString(),
+      lastIndexedAt: new Date().toISOString(),
+    });
+    (driveListFiles as ReturnType<typeof vi.fn>).mockResolvedValue({
+      files: [
+        { id: 'owned-photo', name: 'owned.jpg', mimeType: 'image/jpeg' },
+        { id: 'foreign-photo', name: 'foreign.jpg', mimeType: 'image/jpeg' },
+      ],
+    });
+    (filterDriveFileIdsUnderAncestors as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      allowed: ['owned-photo'],
+      blocked: ['foreign-photo'],
+    });
+    (driveTrashFile as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+
+    const result = await deleteCollectionAndDrivePhotos('token', 'pack-nested');
+
+    expect(result.drivePhotosTrashed).toBe(1);
+    expect(driveTrashFile).toHaveBeenCalledWith('token', 'owned-photo');
+    expect(driveTrashFile).not.toHaveBeenCalledWith('token', 'foreign-photo');
+  });
+
+  it('refuses Drive trash when the pack folder is the Reference Packs root itself', async () => {
+    await gestureDb.packs.add({
+      id: 'pack-root',
+      name: 'Reference Packs',
+      driveFolderId: 'ref-packs',
+      linkedAt: new Date().toISOString(),
+      lastIndexedAt: new Date().toISOString(),
+    });
+
+    await expect(deleteCollectionAndDrivePhotos('token', 'pack-root')).rejects.toBeInstanceOf(
+      GestureDriveTrashStewardshipError,
+    );
+    expect(driveTrashFile).not.toHaveBeenCalled();
   });
 
   it('refuses Drive trash for folders outside Reference Packs', async () => {
