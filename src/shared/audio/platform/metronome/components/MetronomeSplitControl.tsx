@@ -59,7 +59,6 @@ export default function MetronomeSplitControl({
   const closeMenu = (restoreFocus = true): void => {
     setMenuOpen(false);
     if (restoreFocus) {
-      // eslint-disable-next-line no-restricted-syntax -- moves focus, no sound
       window.requestAnimationFrame(() => {
         anchorRef.current
           ?.querySelector<HTMLButtonElement>('.labs-split-action-button__primary')

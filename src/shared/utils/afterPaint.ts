@@ -23,7 +23,6 @@ export function afterPaint(): Promise<void> {
       cancelAnimationFrame(frame);
       resolve();
     }, NO_FRAME_MS);
-    // eslint-disable-next-line labs-effects/no-frame-in-promise -- the fallback above ends the wait
     const frame = requestAnimationFrame(() => {
       clearTimeout(fallback);
       // A frame's callbacks run before its paint; a timer runs after.

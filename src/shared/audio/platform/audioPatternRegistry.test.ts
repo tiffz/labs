@@ -67,7 +67,7 @@ describe('audioPatternRegistry', () => {
     //
     // Keep this row TRUE. It is a description, not an aspiration — if Stanza migrates onto the
     // shared scheduler, change the code first and this row second. The behavioural protection for
-    // the properties that actually matter lives in the tests beside each hook.
+    // the properties that actually matter lives in `backgroundPlaybackGuardrails.test.ts`.
     const stanza = AUDIO_PATTERN_REGISTRY.stanza!;
     expect(stanza.clock).toBe('media-timeline');
     expect(stanza.metronomeScheduler).toBe('reactive-poll');

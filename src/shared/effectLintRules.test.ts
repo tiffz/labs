@@ -58,31 +58,3 @@ describe('no-draft-reset-in-effect', () => {
     expect(report(body)).toEqual([]);
   });
 });
-
-describe('no-frame-in-promise', () => {
-  const frames = (code: string) =>
-    new Linter()
-      .verify(code, {
-        plugins: { 'labs-effects': effectRules },
-        rules: { 'labs-effects/no-frame-in-promise': 'error' },
-      } as Linter.Config)
-      .map((m) => m.ruleId ?? `parse error: ${m.message}`);
-
-  it.each([
-    ['bare', 'new Promise((r) => requestAnimationFrame(r));'],
-    ['on window', 'new Promise((r) => window.requestAnimationFrame(() => setTimeout(r, 0)));'],
-    ['by index', "new Promise((r) => window['requestAnimationFrame'](r));"],
-    ['as the executor', 'new Promise(requestAnimationFrame);'],
-    ['in a loop inside', 'new Promise((r) => { const wait = () => { if (ok()) r(); else requestAnimationFrame(wait); }; wait(); });'],
-  ])('flags a frame a promise waits for: %s', (_name, code) => {
-    expect(frames(code)).toEqual(['labs-effects/no-frame-in-promise']);
-  });
-
-  it.each([
-    ['a frame outside a promise', 'requestAnimationFrame(draw); new Promise((r) => setTimeout(r, 0));'],
-    ['a draw the promise does not wait for', 'new Promise((r) => { img.onload = () => { requestAnimationFrame(draw); r(); }; });'],
-    ["another object's method", 'new Promise((r) => xrSession.requestAnimationFrame(r));'],
-  ])('allows %s', (_name, code) => {
-    expect(frames(code)).toEqual([]);
-  });
-});

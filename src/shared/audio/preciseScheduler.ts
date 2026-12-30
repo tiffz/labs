@@ -88,7 +88,6 @@ export class PreciseScheduler {
       if (this.tickFn !== tick) return;
       tick();
       if (this.tickFn !== tick) return;
-      // eslint-disable-next-line no-restricted-syntax -- driveLoop swaps to a timer when hidden
       this.rafId = requestAnimationFrame(loop);
     };
     // Tick now, as the hidden path does. Engines anchor beat 1 ~50 ms ahead and the first tick is

@@ -411,8 +411,6 @@ export class ScorePlaybackEngine {
           return;
         }
         if (this.audioContext.currentTime >= resolveAt) resolve();
-        // Scales stops in a hidden tab, where nobody can practise; its count-in waits for the player too.
-        // eslint-disable-next-line labs-effects/no-frame-in-promise, no-restricted-syntax -- ends the count-in only on screen
         else requestAnimationFrame(wait);
       };
       wait();
@@ -591,7 +589,6 @@ export class ScorePlaybackEngine {
           this.metronomeScheduledUpTo = -1;
         }
         if (this.onLoopCallback) this.onLoopCallback();
-        // eslint-disable-next-line no-restricted-syntax -- Scales notes stop when hidden; tick skips the gap
         this.animFrameId = requestAnimationFrame(this.tick);
         return;
       }
@@ -720,7 +717,6 @@ export class ScorePlaybackEngine {
       this.positionCallback(currentBeat, curMeasure, noteIndices, true);
     }
 
-    // eslint-disable-next-line no-restricted-syntax -- Scales notes stop when hidden; tick skips the gap
     this.animFrameId = requestAnimationFrame(this.tick);
   };
 
