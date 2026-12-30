@@ -97,6 +97,8 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Technical design of a major initiative** → [ADR 0024](docs/adr/0024-major-change-ux-qa-review-gates.md), `DEVELOPMENT.md` **(B)** — decisions, reversibility, data model, failure modes · skill `labs-architecture-review`
 - **Major UX change (pre-merge design audit)** → [`docs/UX_AGENT_GUIDE.md`](docs/UX_AGENT_GUIDE.md), [`docs/VISUAL_JUDGE_RUBRIC.md`](docs/VISUAL_JUDGE_RUBRIC.md) **(B)** — rendered-UI critique · skill `labs-ux-review`
 - **Major feature QA (pre-merge stress test)** → [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) § Mandatory feature-test matrix **(B)** — bugs become regression tests · skill `labs-qa-review`
+- **Before you ask the owner to look at a new or changed screen, flow or game** → [`.agents/skills/labs-fresh-player/SKILL.md`](.agents/skills/labs-fresh-player/SKILL.md) **(B)** — blind testers play it from an empty start, in rounds, until they stop finding obvious problems · skill `labs-fresh-player`
+- **Generated art (Cat Clicker boxes, bowls, any furniture kit)** → [`.agents/skills/labs-art-review/SKILL.md`](.agents/skills/labs-art-review/SKILL.md) **(B)** — every result machine-checked, then blind art directors in rounds · skill `labs-art-review`
 - **App quality tier / how much rigor** → [`docs/APP_QUALITY_TIERS.md`](docs/APP_QUALITY_TIERS.md), `docs/app-quality-tiers.json` **(B)** — usage × criticality, not public listing
 - **Editing agent guidance (subagent/skill/rule/hook)** → [`docs/AGENT_HARNESS.md`](docs/AGENT_HARNESS.md), [`.agents/rules/agentic-guidance-review.md`](.agents/rules/agentic-guidance-review.md) **(B)** — regenerate + audit for agentic best practices · skill `labs-agentic-review`
 - **Finding critical architecture bugs / bug clusters** → `.agents/skills/labs-architecture-audit/references/fragility-signals.md` **(B)** — fragility signals; escalate a bug cluster to a systemic review · skill `labs-architecture-audit`
@@ -104,6 +106,7 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Quality system / positive feedback loop** → [`docs/QUALITY_SYSTEM.md`](docs/QUALITY_SYSTEM.md) **(B)** — attribute × ratchet matrix; how learnings compound
 - **Agents that run unattended (add, change, judge, stop)** → [`docs/AGENT_LOOPS.md`](docs/AGENT_LOOPS.md), `npm run loops` **(B)** · skill `labs-weekly-scout`
 - **Session retrospective / codify learnings** → [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md), [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(B)** · skill `labs-session-retrospective`
+- **Only when Tiff types it:** `/closeout` finishes this conversation, `/agent-bankruptcy` clears the pile of them → skills [`closeout`](.agents/skills/closeout/SKILL.md), [`agent-bankruptcy`](.agents/skills/agent-bankruptcy/SKILL.md) **(C)**
 - **Content-heavy / curriculum / generator apps** → [`docs/CONTENT_ACCURACY.md`](docs/CONTENT_ACCURACY.md) **(B)**; `.agents/rules/content-integrity.md`
 - **Adding a sound, font, 3D model, image, dataset, or data package someone else made** → [`src/shared/legal/borrowedAssets.ts`](src/shared/legal/borrowedAssets.ts), [`public/legal/credits.html`](public/legal/credits.html) **(B)**: read the license at its source first, then list and credit it in the same change. Data packages also need their notice in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
 - **Agent invariants index** → [`docs/AGENT_INVARIANTS.md`](docs/AGENT_INVARIANTS.md) **(C)**
@@ -131,20 +134,33 @@ Commands quick reference: root [`README.md`](README.md) and `package.json` scrip
 
 ### Ship by default
 
-Commit, push, and **merge to `main`** without asking, once `npm run presubmit` is green
-and you have verified the change does what you claim. These apps have a handful of users
-and breakage is cheap to revert — see [`major-change-review-gates.md`](.agents/rules/major-change-review-gates.md).
-Do not stage a change and wait for approval you could have earned with a test.
+**Tiff's standing request (2026-12-28):** once `npm run presubmit` is green and you have verified the
+change, commit, push, open the pull request, turn on Auto-fix and squash auto-merge, delete the
+merged branch, and check the live site. This is Tiff asking, so a tool default of "only when the user
+asks" is met. Do not ask again. When it covers a task you hand to another session, put "merge on
+green, per `AGENTS.md`" in the brief. If a permission check blocks the merge, say so once and do not
+work around it. Why: [`major-change-review-gates.md`](.agents/rules/major-change-review-gates.md).
+
+### Decide it yourself
+
+- **Bugs in the code you are changing**, review findings included: fix them, then report.
+- **Choices that are easy to undo:** pick one and name the alternative in your report.
+- **A question a rule here answers:** follow the rule.
+- **A library the task needs:** check its license at the source. MIT, BSD, ISC or Apache-2.0: install
+  it, and credit it as § Never requires.
+
+§ Ask first wins over both sections. So does a task Tiff said to hold, a review-only task, and an
+unattended loop's [own limits](docs/AGENT_LOOPS.md).
 
 ### Ask first
 
-- **Irreversible data loss.** Destructive migrations over existing user data with no dry
-  run. (Sync/tombstone/schema work does _not_ need permission — it needs a
-  characterization test you have verified fails against the old code.)
-- **Changes you cannot verify yourself** whose blast radius is large — auth/OAuth flows
-  you cannot exercise end-to-end, or a judgment call that rests on the owner's taste.
-- **Visual baseline updates** (`e2e/visual/*-snapshots/`) — skill `labs-visual-regression`. Send the before and after in chat with the question (`npm run pictures`); never ask about a look with only a link.
-- Expanding scope well beyond the user's request.
+- **Irreversible data loss:** a destructive migration over existing data with no dry run. (Sync,
+  tombstone and schema work needs no permission, but a test you saw fail on the old code.)
+- **A new look, game feel, or humor.** Send before and after pictures with the question
+  (`npm run pictures`), never only a link. A changed reference screenshot alone is no reason to ask:
+  skill `labs-visual-regression` says when to update it.
+- **Sign-in changes**, account access, spending, legal or copyright risk, or removing a feature.
+- **A large blast radius you cannot verify**, or work well beyond the request.
 
 ### Never
 

@@ -1,15 +1,7 @@
 ---
 description: Before adding a guardrail (test, rule, invariant, hook), show that the cause behind it is true and that the guard can fail
-globs:
-  - '**/*.test.ts'
-  - '**/*.test.tsx'
-  - '**/*.spec.ts'
-  - 'scripts/check-*'
-  - '.github/workflows/**'
-  - '.agents/rules/**'
-  - 'scripts/agent-hooks/**'
-  - 'docs/AGENT_INVARIANTS.md'
-  - 'docs/CONTINUOUS_PROCESS_IMPROVEMENT.md'
+trigger: glob
+globs: '**/*.test.ts, **/*.test.tsx, **/*.spec.ts, scripts/check-*, .github/workflows/**, .agents/rules/**, scripts/agent-hooks/**, docs/AGENT_INVARIANTS.md, docs/CONTINUOUS_PROCESS_IMPROVEMENT.md'
 ---
 
 # Guardrails must be falsifiable

@@ -1,171 +1,320 @@
 .melodia-app {
+  --melodia-ink: #1c2840;
+  --melodia-soft: #475569;
+  --melodia-line: rgba(28, 40, 64, 0.16);
+  --melodia-pink: #be1670;
+  --melodia-pink-tint: #fce7f2;
+  --melodia-right: #166534;
+  --labs-control-focus-ring-inset-color: var(--melodia-pink);
+
   min-height: 100vh;
-  background: var(--melodia-ivory, #faf8f5);
-  color: var(--melodia-navy, #1c2840);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-.melodia-app .melodia-main {
-  max-width: 46rem;
-  margin: 0 auto;
-  padding: 1rem clamp(0.65rem, 2.5vw, 1.15rem) 5rem;
-}
-
-.melodia-dropzone {
-  border: 2px dashed rgba(28, 40, 64, 0.28);
-  border-radius: 16px;
-  padding: 2rem 1.5rem;
-  text-align: center;
-  background: rgba(255, 254, 249, 0.85);
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
-}
-
-.melodia-dropzone:hover,
-.melodia-dropzone.is-drag {
-  border-color: #e91e8c;
-  background: rgba(233, 30, 140, 0.06);
-}
-
-.melodia-ink-pink {
-  color: #e91e8c;
-}
-
-.melodia-pulse-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #e91e8c;
-  display: inline-block;
-  animation: melodia-pulse 0.85s ease-in-out infinite;
-}
-
-@keyframes melodia-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.25);
-    opacity: 0.65;
-  }
-}
-
-.melodia-journal-card {
-  border-radius: 12px;
-  border: 1px solid rgba(28, 40, 64, 0.12);
-  background: #fffef9;
-  padding: 0.85rem 1rem;
-  margin-bottom: 0;
-  box-shadow: 0 1px 2px rgba(28, 40, 64, 0.04);
-}
-
-/* Stack the staff and the ink-trace overlay perfectly. The wrapper sets the
-   coordinate system; the overlay matches its dimensions exactly. */
-.melodia-staff-stack {
-  position: relative;
-  width: 100%;
-  margin: 0 auto;
-}
-
-/* VexFlow outputs into a div host; scale the notation SVG like a responsive figure. */
-.melodia-staff-stack > div svg.melodia-staff-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* Overlays share the VF viewBox coords but must stretch with the SAME box as the staff SVG
-   (explicit pixel width attrs + `inset:0` desync scaled vs intrinsic staff size). */
-.melodia-staff-stack svg.melodia-overlay-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  pointer-events: none;
-}
-
-/* Navy stems/beams — do NOT blanket-style every path under `.vf-stavenote`.
-   VexFlow 5 SMuFL noteheads include helper paths (bbox/mask) that must keep
-   `stroke: none`; forcing `stroke` on `.vf-stavenote path` draws a grey box
-   around the glyph instead of a note head. See drums.css vexflow rules. */
-.melodia-staff-svg .vf-stem path,
-.melodia-staff-svg .vf-stem line,
-.melodia-staff-svg path[class*='vf-stem']:not([class*='notehead']),
-.melodia-staff-svg line[class*='vf-stem'],
-.melodia-staff-svg path[class*='beam'],
-.melodia-staff-svg line[class*='beam'] {
-  stroke: var(--melodia-stem, #1a2e44);
-}
-
-/* Noteheads: Vex 5 often uses SMuFL `text` under `g.vf-notehead`; path/ellipse may appear for
-   some glyphs — match `vf-notehead*` without matching unrelated “notehead” substrings. */
-.melodia-staff-svg path[class*='vf-notehead'],
-.melodia-staff-svg ellipse[class*='vf-notehead'],
-.melodia-staff-svg circle[class*='vf-notehead'],
-.melodia-staff-svg .vf-notehead text {
-  fill: var(--melodia-stem, #1a2e44);
-  stroke: none;
-}
-
-.melodia-staff-svg path[class*='accidental'],
-.melodia-staff-svg path[class*='vf-accidental'] {
-  fill: var(--melodia-stem, #1a2e44);
-  stroke: var(--melodia-stem, #1a2e44);
-}
-
-.melodia-staff-svg .vf-annotation text {
-  fill: rgba(28, 40, 64, 0.78);
+  background: #faf8f5;
+  color: var(--melodia-ink);
   font-family:
     'Cormorant Garamond', 'Cormorant Garamond Fallback', Georgia,
     'Times New Roman', serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
-/* Note-head glow when the singer's most-recent pitch matches within ±0.5 st. */
-.melodia-staff-svg .melodia-note-glow path[class*='vf-notehead'],
-.melodia-staff-svg .melodia-note-glow ellipse[class*='vf-notehead'],
-.melodia-staff-svg .melodia-note-glow circle[class*='vf-notehead'],
-.melodia-staff-svg .melodia-note-glow .vf-notehead text {
-  stroke: none;
-  fill: #e91e8c;
-  filter: drop-shadow(0 0 4px rgba(233, 30, 140, 0.55));
-  animation: melodia-glow 0.55s ease-in-out;
+.melodia-main {
+  box-sizing: border-box;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem clamp(0.75rem, 3vw, 1.5rem) 3rem;
 }
 
-@keyframes melodia-glow {
-  from {
-    transform: scale(1);
-    opacity: 0.55;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
+.melodia-app :is(h1, h2, p) {
+  margin: 0;
 }
 
-.melodia-ink-path {
-  fill: none;
-  stroke: #e91e8c;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.melodia-app h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
 }
 
-.melodia-ink-path.is-trail {
-  stroke-opacity: 0.45;
+.melodia-app h2 {
+  font-size: 1.375rem;
+  line-height: 1.25;
 }
 
-.melodia-heat-rect {
-  fill: #e91e8c;
+.melodia-app [role='alert'] {
+  color: #b42318;
+}
+
+.melodia-app .MuiButton-root {
+  min-height: 44px;
+}
+
+/* First visit */
+.melodia-setup {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  max-width: 34rem;
+}
+
+.melodia-setup h2 {
+  margin-top: 1rem;
+}
+
+.melodia-setup-status {
+  margin-top: 0.5rem;
+}
+
+.melodia-voices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.melodia-voices .MuiButton-root {
+  flex-direction: column;
+}
+
+.melodia-voice-notes {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+/* Lesson */
+.melodia-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.melodia-lesson-select {
+  min-width: 0;
+}
+
+.melodia-app .labs-select__field {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--melodia-line);
+  border-radius: 10px;
+  background: #fffef9;
+  color: inherit;
+  font: inherit;
+  padding-left: 0.75rem;
+}
+
+.melodia-goal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.melodia-goal,
+.melodia-key {
+  color: var(--melodia-soft);
+}
+
+.melodia-key {
+  margin-top: 0.75rem;
+}
+
+.melodia-staff {
+  position: relative;
+  width: 100%;
+}
+
+.melodia-staff svg {
+  display: block;
+  max-width: 100%;
+}
+
+.melodia-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+.melodia-syllable,
+.melodia-mark {
+  font-size: 17px;
+}
+
+.melodia-syllable {
+  fill: var(--melodia-soft);
+  /* The pitch line can cross a low note's syllable. A halo keeps the word readable. */
+  paint-order: stroke;
+  stroke: #faf8f5;
+  stroke-width: 4px;
+}
+
+.melodia-mark {
+  fill: var(--melodia-pink);
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.melodia-mark.is-right {
+  fill: var(--melodia-right);
+}
+
+.melodia-mark.is-unheard {
+  fill: var(--melodia-soft);
 }
 
 .melodia-playhead {
-  stroke: rgba(233, 30, 140, 0.55);
-  stroke-width: 1.5;
-  stroke-dasharray: 4 4;
+  stroke: var(--melodia-pink);
+  stroke-width: 2;
+}
+
+.melodia-trace {
+  fill: none;
+  stroke: var(--melodia-pink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-opacity: 0.55;
+  stroke-width: 3;
+}
+
+.melodia-steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-block: 1px solid var(--melodia-line);
+}
+
+.melodia-steps button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--melodia-soft);
+  cursor: pointer;
+  font: inherit;
+}
+
+.melodia-steps button[aria-current] {
+  border-bottom-color: var(--melodia-pink);
+  color: var(--melodia-ink);
+  font-weight: 700;
+}
+
+.melodia-steps button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.melodia-step {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.melodia-step-body {
+  min-height: 5.5rem;
+}
+
+.melodia-now,
+.melodia-count {
+  color: var(--melodia-pink);
+  font-weight: 700;
+}
+
+.melodia-now {
+  font-size: 1.75rem;
+}
+
+.melodia-count {
+  font-size: 4rem;
+  line-height: 1.2;
+}
+
+.melodia-actions {
+  display: flex;
+  gap: 0.75rem;
+  max-width: 28rem;
+}
+
+.melodia-actions > * {
+  flex: 1;
+}
+
+.melodia-stop {
+  flex: 0 0 auto;
+}
+
+.melodia-step h2:focus {
+  outline: none;
+}
+
+.melodia-syllable-switch {
+  margin-top: 0.5rem;
+}
+
+.melodia-listen {
+  display: flex;
+  gap: 0.75rem;
+  margin-left: -5px;
+}
+
+.melodia-tap-pad {
+  min-height: 9rem;
+  border: 2px solid var(--melodia-pink);
+  border-radius: 16px;
+  background: var(--melodia-pink-tint);
+  color: var(--melodia-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 700;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.melodia-tap-pad:active {
+  background: #f9c9e1;
+}
+
+.melodia-tap-pad:focus-visible {
+  box-shadow:
+    0 0 0 3px var(--melodia-pink-tint),
+    0 0 0 5px var(--melodia-pink);
+  outline: none;
+}
+
+.melodia-mic {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.melodia-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+  border-top: 1px solid var(--melodia-line);
+  padding-top: 0.5rem;
+}
+
+/* Short phones, and phones held sideways: the notes and the button must share the screen. */
+@media (max-height: 600px) {
+  .melodia-step {
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+  }
+
+  .melodia-step-body {
+    min-height: 3.5rem;
+  }
+
+  .melodia-count {
+    font-size: 2.5rem;
+  }
+
+  .melodia-tap-pad {
+    min-height: 5.5rem;
+  }
 }

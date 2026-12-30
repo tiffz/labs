@@ -1,6 +1,5 @@
 ---
 description: Labs shared breakpoint scale and responsive layout defaults — use when editing CSS/layout or adding app shells.
-alwaysApply: false
 globs:
   - src/**/*.css
   - src/**/*.tsx
@@ -32,12 +31,14 @@ npx playwright test e2e/smoke/responsive-all-apps.spec.ts --grep "/<app>/"
 ```
 
 It asserts no horizontal scroll, no control cut off at the screen edge, no sub-24px touch targets,
-no new serious accessibility fault and no more text under 12px, at 390px with a coarse pointer.
+no new serious accessibility fault and no more text under 12px, at 390px with a coarse pointer. At
+390px and 1280px it also asserts that arrows, numbers, fonts and row heights line up (§ Polish).
 Every primary CUJ must be completable at 390px (degraded paths documented in app `LAYOUT.md`) —
 see `docs/RESPONSIVE_DESIGN.md` § Mobile interaction parity.
 
 ## Agent defaults
 
+0. **Rank before you lay out** (§ Rank first, then lay out). Do not shrink the desktop to fit: decide what a phone shows, fold the rest behind names, and stay inside the budgets.
 1. **Mobile-check** primary surfaces after layout/CSS changes (~390px and ~768px, or layout-heuristics smoke).
 2. Prefer **stack** (column flex) over shrinking controls below readable size.
 3. Grids: lower `minmax` under 640px; consider `1fr` under 480px when two columns fight.

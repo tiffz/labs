@@ -40,9 +40,21 @@ function runTask(name, command, args) {
 
 const npmRun = (name, script) => () => runTask(name, 'npm', ['run', '--silent', script]);
 
+const sequential = process.env.LABS_PRESUBMIT_SEQUENTIAL === '1';
+
 async function runStage(label, taskFactories) {
-  console.log(`\n=== presubmit stage: ${label} ===`);
-  const results = await Promise.all(taskFactories.map((f) => f()));
+  console.log(`\n=== presubmit stage: ${label}${sequential ? ' [sequential]' : ''} ===`);
+  let results;
+  if (sequential) {
+    results = [];
+    for (const factory of taskFactories) {
+      const result = await factory();
+      results.push(result);
+      if (result.code !== 0) break;
+    }
+  } else {
+    results = await Promise.all(taskFactories.map((f) => f()));
+  }
   const failed = results.filter((r) => r.code !== 0);
   if (failed.length > 0) {
     console.error(`\npresubmit: stage "${label}" failed: ${failed.map((f) => f.name).join(', ')}`);
@@ -73,6 +85,7 @@ const staticChecks = [
   npmRun('css import order', 'check:css-import-order'),
   npmRun('icon font', 'check:icon-font'),
   npmRun('workflow guardrails', 'check:workflows'),
+  npmRun('opsec guard', 'check:opsec'),
   npmRun('nightly agent limits', 'check:nightly-limits'),
   npmRun('shared catalog current', 'check:shared-catalog'),
   npmRun('labs catalog current', 'check:labs-catalog'),

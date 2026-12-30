@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import './bpmInput.css';
+import LabsDisclosureChevron from '../LabsDisclosureChevron';
 
 export interface NumericStepperFieldProps {
   /** Committed numeric value (arrow disabled state, hold-repeat baseline). */
@@ -147,7 +148,7 @@ export function NumericStepperField({
             bump(step);
           }}
         >
-          <span className="material-symbols-outlined">arrow_drop_up</span>
+          <LabsDisclosureChevron open />
         </button>
         <button
           type="button"
@@ -172,7 +173,7 @@ export function NumericStepperField({
             bump(-step);
           }}
         >
-          <span className="material-symbols-outlined">arrow_drop_down</span>
+          <LabsDisclosureChevron />
         </button>
       </div>
     </div>

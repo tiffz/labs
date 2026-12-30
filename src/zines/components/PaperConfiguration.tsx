@@ -1,5 +1,6 @@
 /* eslint-disable react/prop-types */
 import React, { memo, useCallback, useMemo } from 'react';
+import LabsSelect from '../../shared/components/LabsSelect';
 import type { PaperConfigurationProps, BleedConfig } from '../types';
 import { DPI_PRESETS } from '../constants';
 import { maxSafeExportDpi } from '../utils/pdfMetrics';
@@ -257,7 +258,7 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
           </div>
           <div>
             <label htmlFor="unit" className="block text-xs font-medium text-amber-700 mb-1">Unit</label>
-            <select
+            <LabsSelect
               name="unit"
               id="unit"
               value={paperConfig.unit}
@@ -267,7 +268,7 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
               <option value="in">in</option>
               <option value="cm">cm</option>
               <option value="mm">mm</option>
-            </select>
+            </LabsSelect>
           </div>
           <div>
             <label htmlFor="dpi" className="block text-xs font-medium text-amber-700 mb-1">DPI</label>
@@ -345,14 +346,14 @@ const PaperConfiguration: React.FC<ExtendedPaperConfigurationProps> = memo(({
                   step={bleedConfig.unit === 'mm' ? '0.5' : '0.0625'}
                   min="0"
                 />
-                <select
+                <LabsSelect
                   value={bleedConfig.unit}
                   onChange={(e) => handleBleedUnitChange(e.target.value as 'mm' | 'in')}
                   className="input-field text-sm w-16"
                 >
                   <option value="mm">mm</option>
                   <option value="in">in</option>
-                </select>
+                </LabsSelect>
               </div>
             </div>
             

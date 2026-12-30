@@ -60,4 +60,4 @@ that overlaps an existing reviewer; policy restated instead of linked.
 
 - Reviewer definition: [`.claude/agents/labs-review-agentic.md`](../../../.claude/agents/labs-review-agentic.md).
 - The agent-guidance system it protects: [`AGENTS.md`](../../../AGENTS.md), [`.agents/rules/README.md`](../../rules/README.md), [`.agents/skills/README.md`](../README.md), [ADR 0023](../../../docs/adr/0023-local-review-merge-gate.md) (the three-reviewer cap), [ADR 0024](../../../docs/adr/0024-major-change-ux-qa-review-gates.md) (the conditional gates).
-- `.agents/` is the source of truth; `.cursor/` and `.claude/rules|skills` are generated. `.claude/agents/` is hand-authored and outside the generate pipeline.
+- `.agents/` is the source of truth; `.cursor/` and `.claude/rules|skills` are generated. `.claude/agents/` is hand-authored, and Antigravity's `.agents/agents/` is generated from it. It is otherwise outside the generate pipeline.

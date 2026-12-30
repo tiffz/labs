@@ -1,6 +1,6 @@
 ---
 description: Feasibility & manual-labor gate before committing to big new asks
-alwaysApply: true
+trigger: always_on
 ---
 
 # Feasibility first

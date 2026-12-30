@@ -1,18 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import type { TimeSignature } from '../types';
 import type { PlaybackSettings } from '../types/settings';
-import AppTooltip from '../../shared/components/AppTooltip';
+import BeatGroupingField from './BeatGroupingField';
 import SettingsMenu from './SettingsMenu';
 import { MetronomeSplitControl, useMetronomePreferences, type MetronomePreferences } from '../../shared/audio/platform/metronome';
 import BpmInput from '../../shared/components/music/BpmInput';
+import MusicValueStrip, { MusicValueCell, TempoCell } from '../../shared/components/music/MusicValueStrip';
 import TimeSignatureInput from '../../shared/components/music/TimeSignatureInput';
+import { useIsNarrowViewport } from '../../shared/layout/useViewportMatch';
+import { DRUMS_SHEET_MAX_WIDTH_PX } from '../utils/drumsLayout';
 import {
   isAsymmetricTimeSignature,
   isCompoundTimeSignature,
   getDefaultBeatGrouping,
-  parseBeatGrouping,
   formatBeatGrouping,
-  validateBeatGrouping,
 } from '../utils/timeSignatureUtils';
 
 interface PlaybackControlsProps {
@@ -58,45 +59,20 @@ const PlaybackControls: React.FC<PlaybackControlsProps> = ({
   });
   const preferences = metronomePreferencesProp ?? internalMetronomePrefs.preferences;
   const setPreferences = onMetronomePreferencesChange ?? internalMetronomePrefs.setPreferences;
-  const [beatGroupingInput, setBeatGroupingInput] = useState<string>('');
-  const [beatGroupingError, setBeatGroupingError] = useState<string>('');
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Update beat grouping input when time signature changes
-  useEffect(() => {
-    const defaultGrouping = getDefaultBeatGrouping(timeSignature);
-    setBeatGroupingInput(formatBeatGrouping(defaultGrouping));
-    setBeatGroupingError('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeSignature.numerator, timeSignature.denominator]);
-
-  const handleBeatGroupingChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setBeatGroupingInput(value);
-    // Clear error while typing
-    setBeatGroupingError('');
-  };
-
-  const handleBeatGroupingBlur = () => {
-    // Only validate on blur to avoid distracting the user while typing
-    const parsed = parseBeatGrouping(beatGroupingInput);
-    if (!parsed) {
-      setBeatGroupingError('Invalid format. Use numbers separated by + (e.g., 3+3+2)');
-      return;
-    }
-
-    if (!validateBeatGrouping(parsed, timeSignature)) {
-      setBeatGroupingError(`Must add up to ${timeSignature.numerator}`);
-      return;
-    }
-
-    // Valid grouping
-    setBeatGroupingError('');
-    onTimeSignatureChange({
-      ...timeSignature,
-      beatGrouping: parsed,
-    });
-  };
+  const isTouchLayout = useIsNarrowViewport(DRUMS_SHEET_MAX_WIDTH_PX);
+  const showsGrouping =
+    isCompoundTimeSignature(timeSignature) ||
+    isAsymmetricTimeSignature(timeSignature) ||
+    timeSignature.denominator === 16;
+  const meter = `${timeSignature.numerator}/${timeSignature.denominator}`;
+  const beatGroups = getDefaultBeatGrouping(timeSignature);
+  const grouping = formatBeatGrouping(beatGroups);
+  // 1+1+1+1 says nothing the meter does not, and 16 of them do not fit.
+  const isGrouped = showsGrouping && beatGroups.some((beats) => beats > 1);
+  const handleBpmChange = (next: number) =>
+    onBpmChange(Math.max(20, Math.min(300, Math.round(next))));
 
   return (
     <div className="playback-controls-bar">
@@ -129,92 +105,70 @@ const PlaybackControls: React.FC<PlaybackControlsProps> = ({
 
       {/* Timing Controls */}
       <div className="timing-controls">
-        <div className="timing-inputs shared-music-timing-row">
-          <TimeSignatureInput
-            value={timeSignature}
-            onChange={onTimeSignatureChange}
-            disabled={isPlaying}
-            className="drums-shared-time-sig-input"
-            dropdownClassName="drums-floating-menu drums-time-sig-dropdown"
-          />
-          <div className="bpm-control-inline">
-            <BpmInput
-              value={bpm}
-              onChange={(next) => onBpmChange(Math.max(20, Math.min(300, Math.round(next))))}
+        {isTouchLayout ? (
+          <MusicValueStrip label="Rhythm settings">
+            <TempoCell
+              bpm={bpm}
+              onChange={handleBpmChange}
               min={20}
               max={300}
-              className="drums-shared-bpm-input"
-              dropdownClassName="drums-floating-menu drums-bpm-dropdown"
+              dropdownClassName="drums-bpm-dropdown"
               sliderClassName="drums-bpm-slider"
-              leadingActions={<span className="drums-bpm-inline-label">BPM</span>}
             />
-          </div>
-
-          {(isCompoundTimeSignature(timeSignature) ||
-            isAsymmetricTimeSignature(timeSignature) ||
-            timeSignature.denominator === 16) && (
-            <div className="beat-grouping-control-inline">
-              <label htmlFor="beat-grouping-input" className="drums-beat-grouping-inline-label">
-                Groups
-              </label>
-              <input
-                id="beat-grouping-input"
-                type="text"
-                className={`beat-grouping-input ${beatGroupingError ? 'input-error' : ''}`}
-                value={beatGroupingInput}
-                onChange={handleBeatGroupingChange}
-                onBlur={handleBeatGroupingBlur}
-                disabled={isPlaying}
-                placeholder="3+3+2"
-                aria-label="Beat grouping"
-                aria-invalid={beatGroupingError ? true : undefined}
-                aria-describedby={beatGroupingError ? 'beat-grouping-error' : undefined}
-                title={beatGroupingError || 'Enter beat grouping (e.g., 3+3+2)'}
+            <MusicValueCell
+              name="Meter"
+              spoken={isGrouped ? `${meter}, grouped ${grouping}` : meter}
+              disabled={isPlaying}
+              value={
+                <>
+                  {meter}
+                  {isGrouped ? (
+                    <span className="music-value-cell__unit">{grouping}</span>
+                  ) : null}
+                </>
+              }
+            >
+              <TimeSignatureInput
+                layout="block"
+                value={timeSignature}
+                onChange={onTimeSignatureChange}
+                dropdownClassName="drums-time-sig-dropdown"
+                showGrouping={showsGrouping}
               />
-              <span className="beat-grouping-help">
-                <AppTooltip
-                  interactive
-                  placement="bottom"
-                  popperClassName="drums-help-tooltip"
-                  title={
-                    <>
-                      <div className="tooltip-title">Beat Grouping</div>
-                      <div className="tooltip-content">
-                        <p>
-                          <strong>Compound rhythms</strong> (ie: 6/8, 9/8, 12/8) are grouped into sets of 3 eighth
-                          notes by default. For example, 12/8 defaults to 3+3+3+3.
-                        </p>
-                        <p>
-                          <strong>Asymmetric rhythms</strong> (ie: 5/8, 7/8, 11/8) can have different groupings. For
-                          example, 11/8 can be 3+3+3+2 or 2+3+3+3.
-                        </p>
-                        <p>You can adjust the grouping for any /8 or /16 time signature to create custom patterns.</p>
-                      </div>
-                      <a
-                        href="https://en.wikipedia.org/wiki/Additive_rhythm_and_divisive_rhythm#Additive_rhythm"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="tooltip-link"
-                      >
-                        Learn more about additive rhythm →
-                      </a>
-                    </>
-                  }
-                >
-                  <button className="help-button" type="button" aria-label="Help for beat grouping">
-                    ?
-                  </button>
-                </AppTooltip>
-              </span>
-              {beatGroupingError ? (
-                <div id="beat-grouping-error" className="beat-grouping-error-message" role="alert">
-                  {beatGroupingError}
-                </div>
-              ) : null}
+            </MusicValueCell>
+          </MusicValueStrip>
+        ) : (
+          <div className="timing-inputs shared-music-timing-row">
+            <TimeSignatureInput
+              value={timeSignature}
+              onChange={onTimeSignatureChange}
+              disabled={isPlaying}
+              className="drums-shared-time-sig-input"
+              dropdownClassName="drums-floating-menu drums-time-sig-dropdown"
+            />
+            <div className="bpm-control-inline">
+              <BpmInput
+                value={bpm}
+                onChange={handleBpmChange}
+                min={20}
+                max={300}
+                className="drums-shared-bpm-input"
+                dropdownClassName="drums-floating-menu drums-bpm-dropdown"
+                sliderClassName="drums-bpm-slider"
+                leadingActions={<span className="drums-bpm-inline-label">BPM</span>}
+              />
             </div>
-          )}
 
-        </div>
+            {showsGrouping ? (
+              <BeatGroupingField
+                timeSignature={timeSignature}
+                onTimeSignatureChange={onTimeSignatureChange}
+                disabled={isPlaying}
+              />
+            ) : null}
+
+          </div>
+        )}
       </div>
       {/* Right-aligned controls group: Metronome + Settings */}
       <div className="right-controls-group">

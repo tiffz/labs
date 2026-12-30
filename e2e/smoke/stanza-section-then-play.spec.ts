@@ -35,7 +35,7 @@ async function openSong(page: Page): Promise<void> {
   await expect(playButton(page)).toBeEnabled();
 }
 
-async function centerOf(page: Page, target: ReturnType<typeof playButton>) {
+async function centerOf(_page: Page, target: ReturnType<typeof playButton>) {
   const box = (await target.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }

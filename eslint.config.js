@@ -5,6 +5,7 @@ import pluginReactHooks from 'eslint-plugin-react-hooks';
 import pluginReactRefresh from 'eslint-plugin-react-refresh';
 import pluginJsxA11y from 'eslint-plugin-jsx-a11y';
 import js from '@eslint/js';
+import effectRules from './eslint-rules/effects.mjs';
 
 export default [
   // Global ignores
@@ -44,6 +45,7 @@ export default [
       'react-hooks': pluginReactHooks,
       'react-refresh': pluginReactRefresh,
       'jsx-a11y': pluginJsxA11y,
+      'labs-effects': effectRules,
     },
     languageOptions: {
       globals: {
@@ -60,13 +62,11 @@ export default [
       ...pluginReactHooks.configs.recommended.rules,
       ...pluginJsxA11y.flatConfigs.recommended.rules,
       // react-hooks v7 folded React Compiler checks into `recommended` as
-      // errors. Keep the classic gates hard; defer the compiler suite until
-      // we can burn it down without a 700-finding mega-PR (track in
-      // DEPENDENCY_UPGRADE_PLAN / TECH_DEBT_ROADMAP).
-      // These 14 `off` rules are FROZEN by a CI-only ratchet
-      // (scripts/check-react-hooks-ratchet.mjs, baseline 684): new violations
-      // fail CI even though the rules are off here. Burn a rule to 0, then flip
-      // it to 'error' below and drop it from that script's RULES list.
+      // errors. Keep all 14 `off` here: enabling even one triggers React
+      // Compiler's Babel pass inside `npm run lint` and `lint-staged` (measured
+      // >4 min cold vs ~45s without). `scripts/check-react-hooks-ratchet.mjs`
+      // enforces all 14 per-rule on its own cache and CI job, so the 7 rules
+      // already at 0 hard-fail on any new violation without slowing `lint`.
       'react-hooks/static-components': 'off',
       'react-hooks/use-memo': 'off',
       'react-hooks/preserve-manual-memoization': 'off',
@@ -87,6 +87,9 @@ export default [
       // eslint-disable with a documented reason), so promote to 'error': new
       // undisabled violations now fail CI instead of silently warning.
       'react-hooks/exhaustive-deps': 'error',
+      // The two effect bugs this repo keeps writing: docs/REACT_EFFECTS.md.
+      'labs-effects/guard-async-effect': 'error',
+      'labs-effects/no-draft-reset-in-effect': 'error',
       // Function size / complexity are held `off` here and tracked by an ADVISORY
       // ratchet (scripts/check-complexity-ratchet.mjs, baseline complexity-baseline.json)
       // that reports growth but never fails the build. The file-size guard

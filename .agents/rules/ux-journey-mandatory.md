@@ -1,6 +1,6 @@
 ---
 description: Non-trivial UX tasks require labs-ux-journey journey sketch in chat before any UI code
-alwaysApply: true
+trigger: always_on
 ---
 
 # UX journey sketch (hard gate)

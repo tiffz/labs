@@ -3,7 +3,8 @@
  * for a file that is not here, so nobody has to remember later.
  *
  * To add one: read the license at its source, add a row, and credit it on
- * `public/legal/credits.html`. Credit it even when the license does not ask.
+ * `public/legal/credits.html`. Credit it even when the license does not ask. If you cannot find the
+ * license, use something else: there is no way to list a file as unknown.
  */
 export type BorrowedAsset = {
   /** Repo paths, or the start of the address for files another site hosts. A folder ends in `/`. */
@@ -17,11 +18,6 @@ export type BorrowedAsset = {
       credit: string;
     }
   | { status: 'ours' }
-  | {
-      /** The source or license is not settled. Say what would settle it. Do not add new ones. */
-      status: 'unresolved';
-      todo: string;
-    }
 );
 
 export const BORROWED_ASSETS: BorrowedAsset[] = [
@@ -56,19 +52,22 @@ export const BORROWED_ASSETS: BorrowedAsset[] = [
     credit: 'Material Symbols by Google',
   },
   {
+    // Byte for byte the file Pixabay serves (Tiff downloaded it to compare, 2026-12-28).
     paths: ['src/drums/assets/sounds/click.mp3'],
-    source:
-      'Unknown. Maybe https://pixabay.com/sound-effects/film-special-effects-metronome-85688/',
-    license: 'Unknown',
-    status: 'unresolved',
-    todo: 'Compare it with the Pixabay file, or replace it with a click made here.',
+    source: 'https://pixabay.com/sound-effects/film-special-effects-metronome-85688/',
+    license: 'Pixabay Content License',
+    status: 'credited',
+    credit: 'Metronome by freesound_community',
   },
   {
+    // Byte for byte the DomesticLivingRoom.m4a in github.com/andigamesandmusic/Reverb.js. The license
+    // is from a saved copy of openairlib.net/auralizationdb/content/domestic-living-room, in
+    // github.com/bsnacks000/Impulse-Response-DB-WebCrawler. Reverb.js records the same one.
     paths: ['src/drums/assets/sounds/domestic-living-room.mp4'],
     source: 'https://www.openair.hosted.york.ac.uk/',
-    license: 'Unknown. Each OpenAIR contributor picks one.',
-    status: 'unresolved',
-    todo: "Read the license on the recording's own page and credit it, or use the generated reverb.",
+    license: 'Public domain (Creative Commons)',
+    status: 'credited',
+    credit: 'Domestic Living Room from OpenAIR',
   },
   {
     paths: ['public/count/voice/joe/'],

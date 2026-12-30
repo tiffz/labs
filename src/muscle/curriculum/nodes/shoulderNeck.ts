@@ -3,7 +3,7 @@ import { bone, joint, muscle } from '../nodeHelpers';
 export const shoulderNeckNodes = [
   bone('bone_clavicle', 'Clavicle', 'shoulder_neck', 'cylinder', {
     layout: { position: [0.2, 1.55, 0.05], rotation: [0, 0, -0.25], scale: [0.35, 0.05, 0.05] },
-    subcutaneousLandmarks: ['Acromion end'],
+    subcutaneousLandmarks: ['Acromial end'],
     cameraPresetKey: 'shoulder',
   }),
   bone('bone_scapula', 'Scapula', 'shoulder_neck', 'box', {

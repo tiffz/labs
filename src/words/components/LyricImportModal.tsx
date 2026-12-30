@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import LabsSelect from '../../shared/components/LabsSelect';
 import type { SongSectionType } from '../../shared/music/songSections';
 import {
   parseLyricSections,
@@ -55,6 +56,7 @@ export const LyricImportModal: React.FC<LyricImportModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    // eslint-disable-next-line labs-effects/no-draft-reset-in-effect -- sections are parsed again from the pasted text
     setDrafts(syncMatchingChorusLinks(parseLyricSections(rawText)));
   }, [rawText, isOpen, syncMatchingChorusLinks]);
 
@@ -148,7 +150,7 @@ export const LyricImportModal: React.FC<LyricImportModalProps> = ({
               {drafts.map((draft, index) => (
                 <div key={`${index}-${draft.title}`} className="words-import-section-card">
                   <div className="words-import-section-head">
-                    <select
+                    <LabsSelect
                       className="words-select-inline"
                       value={draft.type}
                       onChange={(event) =>
@@ -170,7 +172,7 @@ export const LyricImportModal: React.FC<LyricImportModalProps> = ({
                           ? sectionDisplayNames[index]
                           : 'Bridge'}
                       </option>
-                    </select>
+                    </LabsSelect>
                   </div>
                   <p className="words-import-section-preview">{draft.lyrics}</p>
                   {draft.type === 'chorus' ? (

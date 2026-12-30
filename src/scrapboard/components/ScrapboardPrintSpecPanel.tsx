@@ -1,5 +1,6 @@
 import type { ChangeEvent, ReactElement } from 'react';
 
+import LabsSelect from '../../shared/components/LabsSelect';
 import {
   LABS_BLEED_PRESETS,
   LABS_DPI_PRESETS,
@@ -42,7 +43,7 @@ export function ScrapboardPrintSpecPanel({
         <label className="scrapboard-field__label" htmlFor="scrapboard-trim-select">
           Trim size
         </label>
-        <select
+        <LabsSelect
           id="scrapboard-trim-select"
           className="scrapboard-select"
           value={printSpec.presetId}
@@ -54,7 +55,7 @@ export function ScrapboardPrintSpecPanel({
               {preset.name} ({preset.width}×{preset.height}″)
             </option>
           ))}
-        </select>
+        </LabsSelect>
       </div>
 
       <div className="scrapboard-field">

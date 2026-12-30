@@ -110,9 +110,10 @@ export const AUDIO_PATTERN_REGISTRY: Record<string, AppAudioPattern> = {
     drumScheduler: 'none',
     mixBus: 'legacy-local',
   },
-  agility: {
-    clock: 'wall-clock-exception',
-    metronomeScheduler: 'wall-clock-exception' as SchedulerPattern,
+  melodia: {
+    // A tune is a few bars and fully known, so every click is placed before it starts.
+    clock: 'master-audio',
+    metronomeScheduler: 'precomputed-sequence',
     drumScheduler: 'none',
     mixBus: 'legacy-local',
   },

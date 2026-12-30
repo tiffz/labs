@@ -28,11 +28,6 @@ const LyreflyWorkbenchBoard = lazy(() =>
 const LyreflyAccountsPage = lazy(() =>
   import('./components/LyreflyAccountsPage').then((m) => ({ default: m.LyreflyAccountsPage }))
 );
-const LyreflyVersionShareView = lazy(() =>
-  import('./components/LyreflyVersionShareView').then((m) => ({
-    default: m.LyreflyVersionShareView,
-  }))
-);
 import { LyreflyDriveBackupProvider } from './context/LyreflyDriveBackupContext';
 import { applyLyreflyRisoCubeCssVars } from './design/risoCubeTheme';
 import {
@@ -58,7 +53,7 @@ function ComicProfileRoute({ projectId }: { projectId: string }): ReactElement {
   const pageNodeIds = pageNodes.map((node) => node.id);
   const { revisions } = useLyreflyPageRevisions(pageNodeIds);
   const { artVersions } = useLyreflyArtVersions(projectId);
-  const { archive, archiveHydrated } = useLyreflyArchive(project?.archiveId);
+  const { archive } = useLyreflyArchive(project?.archiveId);
 
   if (!projectHydrated || !project) {
     return (
@@ -88,7 +83,6 @@ function ComicProfileRoute({ projectId }: { projectId: string }): ReactElement {
           revisions={revisions}
           artVersions={artVersions}
           archive={archive}
-          archiveHydrated={archiveHydrated}
         />
       </div>
     </div>
@@ -109,6 +103,7 @@ export default function App(): ReactElement {
   useEffect(() => {
     touchLabsGoogleSessionConsumer('lyrefly');
     if (e2eSeedRequested) {
+      // eslint-disable-next-line labs-effects/guard-async-effect -- test-only seed; the flag only ever turns on
       void seedLyreflyE2eProjectIfEmpty().finally(() => setE2eSeedReady(true));
     }
     if (!window.location.hash) {
@@ -123,8 +118,6 @@ export default function App(): ReactElement {
         <ComicProfileLoading />
       </div>
     );
-  } else if (route.kind === 'share') {
-    mainContent = <LyreflyVersionShareView fileId={route.fileId} />;
   } else if (route.kind === 'script') {
     mainContent = (
       <ProjectWorkbench projectId={route.projectId} initialStage="script" onBack={openGallery} />

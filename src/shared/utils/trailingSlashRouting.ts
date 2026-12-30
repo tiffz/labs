@@ -40,8 +40,14 @@ export function getLegacyPalettegenRedirect(url: string | undefined): string | n
   return `/palette/${queryString ? `?${queryString}` : ''}`;
 }
 
+/** Vocal Agility Trainer was folded into Melodia. Its links carried no query. */
+export function getLegacyAgilityRedirect(url: string | undefined): string | null {
+  const pathname = url?.split('?')[0];
+  return pathname === '/agility' || pathname === '/agility/' ? '/melodia/' : null;
+}
+
 export function getLegacyAppRedirect(url: string | undefined): string | null {
-  return getLegacyBeatRedirect(url) ?? getLegacyPalettegenRedirect(url);
+  return getLegacyBeatRedirect(url) ?? getLegacyPalettegenRedirect(url) ?? getLegacyAgilityRedirect(url);
 }
 
 function normalizePath(input: string): string {

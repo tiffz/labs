@@ -2,6 +2,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { useChartChordPlayback } from './useChartChordPlayback';
+import { ensureAudioContextRunning } from '../playback/audioContextLifecycle';
 import type { ChartLayout } from '../music/chordPro/chordChartLayout';
 import { chartPlaybackMeasureDurationMs } from '../music/chordPro/chartPlaybackSequence';
 
@@ -60,6 +61,7 @@ vi.mock('../audio/metronome/gridMetronomePlayback', () => ({
     reset(...args: unknown[]) {
       gridReset(...args);
     }
+    async warm() {}
     pollTimeline(...args: unknown[]) {
       return gridPollTimeline(...args);
     }
@@ -408,10 +410,97 @@ describe('useChartChordPlayback stop', () => {
 
     // The shared grid scheduler is polled on the chart's AudioContext — one transport.
     expect(gridPollTimeline).toHaveBeenCalled();
+    // Queued ahead with no delay: a lead here sounds every click that much after the chord.
+    const [, , , , leadSec, lookAheadSec] = gridPollTimeline.mock.calls[0];
+    expect(leadSec).toBe(0);
+    expect(lookAheadSec).toBeGreaterThan(0);
 
     act(() => {
       result.current.stop();
     });
+    vi.useRealTimers();
+  });
+
+  it('stops when the browser suspends audio while samples load, rather than show a silent play', async () => {
+    const { result } = renderHook(() =>
+      useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-suspended' }),
+    );
+    vi.mocked(ensureAudioContextRunning).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(result.current.playing).toBe(false);
+    expect(scheduleStyledChordMeasure).not.toHaveBeenCalled();
+  });
+
+  it('queues clicks as far ahead as chords, but none past the end of the song', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() =>
+      useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-click-horizon' }),
+    );
+    act(() => result.current.updateSettings({ metronomeEnabled: true, loopWholeSong: false }));
+    const barSec = chartPlaybackMeasureDurationMs(120) / 1000;
+
+    // Looped: a chord bar is queued whole, up to a second before it starts. So are its clicks.
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(gridPollTimeline.mock.calls.at(-1)?.[5]).toBeGreaterThanOrEqual(1 + barSec);
+    act(() => result.current.stop());
+
+    // One pass: this chart plays two bars and starts 0.18 s after Play.
+    const songSec = 2 * barSec;
+    const startedAt = performance.now();
+    const pastTheEnd: number[] = [];
+    let polls = 0;
+    gridPollTimeline.mockImplementation(async (...args: unknown[]) => {
+      polls += 1;
+      const lookAheadSec = args[5] as number;
+      const endsInSec = 0.18 + songSec - (performance.now() - startedAt) / 1000;
+      if (lookAheadSec <= 0 || lookAheadSec >= endsInSec) pastTheEnd.push(lookAheadSec - endsInSec);
+    });
+    await act(async () => {
+      result.current.start();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(songSec * 1000 + 400);
+    });
+    expect(polls).toBeGreaterThan(10);
+    expect(pastTheEnd).toEqual([]);
+    gridPollTimeline.mockReset().mockResolvedValue(undefined);
+    act(() => result.current.stop());
+    vi.useRealTimers();
+  });
+
+  it('stays silent while the instrument loads, on a second play too', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() =>
+      useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-metronome-loading' }),
+    );
+    act(() => result.current.updateSettings({ metronomeEnabled: true }));
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    act(() => result.current.stop());
+    gridPollTimeline.mockClear();
+
+    // `playing` is on, but the chords have no start time yet: a click now is a stray.
+    ensureInstrument.mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => {
+      result.current.startSectionLoop('verse-1');
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(result.current.playing).toBe(true);
+    expect(gridPollTimeline).not.toHaveBeenCalled();
+
+    act(() => result.current.stop());
     vi.useRealTimers();
   });
 

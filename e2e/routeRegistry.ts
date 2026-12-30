@@ -60,6 +60,14 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
     visualReadySelector: '.world-viewport-container',
   },
   {
+    route: '/cats/overhaul/',
+    title: /Cat Clicker/i,
+    visibleSelector: '.world-viewport-container',
+    smoke: true,
+    // Shelved (src/cats/overhaul/STATUS.md): no comparison pictures until the owner brings it back.
+    visual: false,
+  },
+  {
     route: '/chords/',
     title: /Chord Progression Generator/i,
     visibleSelector: '#root',
@@ -72,8 +80,10 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
     title: /Corporate Ladder/i,
     visibleSelector: '.wf',
     smoke: true,
-    // The reference pictures showed the old game. New ones wait for the owner's yes.
-    visual: false,
+    visual: true,
+    visualId: 'corp',
+    // The game has drawn its first floor. The seeded Math.random makes it the same floor every time.
+    visualReadySelector: '.wf[data-turn="0"]',
     notes: 'full-screen canvas game',
   },
   {
@@ -111,7 +121,7 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
   },
   {
     route: '/melodia/',
-    title: /Melodia Online/i,
+    title: /Melodia/i,
     visibleSelector: '#root',
     smoke: true,
     visual: true,
@@ -177,14 +187,6 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
     smoke: true,
     visual: true,
     visualId: 'sight',
-  },
-  {
-    route: '/agility/',
-    title: /Vocal Agility Trainer/i,
-    visibleSelector: '#root',
-    smoke: true,
-    visual: true,
-    visualId: 'agility',
   },
   {
     route: '/gesture/',

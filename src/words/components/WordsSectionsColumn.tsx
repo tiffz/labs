@@ -1,3 +1,4 @@
+import type { RhythmStyle } from '../utils/prosodyEngineTypes';
 import type { RefObject } from 'react';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import type { SongKey } from '../../shared/music/songKeyFormat';
@@ -24,6 +25,7 @@ export type WordsSectionsColumnProps = {
   isPlaying: boolean;
   canPlay: boolean;
   defaultTemplateNotation: string;
+  rhythmStyle: RhythmStyle;
   songKey: SongKey;
   bpm: number;
   timeSignature: TimeSignature;
@@ -77,6 +79,7 @@ export default function WordsSectionsColumn({
   isPlaying,
   canPlay,
   defaultTemplateNotation,
+  rhythmStyle,
   songKey,
   bpm,
   timeSignature,
@@ -143,6 +146,7 @@ export default function WordsSectionsColumn({
               randomizeAnchorEl={sectionRandomizeAnchorRefs.current?.get(section.id) ?? null}
               chorusLinkAnchorEl={sectionChorusLinkAnchorRefs.current?.get(section.id) ?? null}
               defaultTemplateNotation={defaultTemplateNotation}
+              rhythmStyle={rhythmStyle}
               settingsMenuRef={sectionSettingsMenuRef}
               randomizeMenuRef={sectionRandomizeMenuRef}
               chorusLinkMenuRef={sectionChorusLinkMenuRef}
@@ -200,21 +204,45 @@ export default function WordsSectionsColumn({
         })}
       </div>
       <div className="words-section-add-row">
-        <button className="words-button words-button-add" type="button" onClick={() => onAddSection('verse')}>
-          <span className="material-symbols-outlined" aria-hidden="true">add</span>
-          verse
+        <button
+          className="words-button words-button-add"
+          type="button"
+          onClick={() => onAddSection('verse')}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            add
+          </span>
+          Verse
         </button>
-        <button className="words-button words-button-add" type="button" onClick={() => onAddSection('chorus')}>
-          <span className="material-symbols-outlined" aria-hidden="true">add</span>
-          chorus
+        <button
+          className="words-button words-button-add"
+          type="button"
+          onClick={() => onAddSection('chorus')}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            add
+          </span>
+          Chorus
         </button>
-        <button className="words-button words-button-add" type="button" onClick={() => onAddSection('bridge')}>
-          <span className="material-symbols-outlined" aria-hidden="true">add</span>
-          bridge
+        <button
+          className="words-button words-button-add"
+          type="button"
+          onClick={() => onAddSection('bridge')}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            add
+          </span>
+          Bridge
         </button>
-        <button className="words-button words-button-add" type="button" onClick={onImportLyrics}>
-          <span className="material-symbols-outlined" aria-hidden="true">content_paste</span>
-          import lyrics
+        <button
+          className="words-button words-button-add"
+          type="button"
+          onClick={onImportLyrics}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">
+            content_paste
+          </span>
+          Import lyrics
         </button>
       </div>
     </article>

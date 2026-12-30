@@ -228,6 +228,23 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-clickservice-ts-clickleadsec",
+    "name": "clickLeadSec",
+    "path": "src/shared/audio/clickService.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Silence before the click in `buffer`, in seconds. Measured once per buffer.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [
+      "drums"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-clickservice-ts-loadclicksample",
     "name": "loadClickSample",
     "path": "src/shared/audio/clickService.ts",
@@ -238,7 +255,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -254,7 +273,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "interface",
     "demoId": null
   },
@@ -269,7 +290,26 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-clickservice-ts-startclick",
+    "name": "startClick",
+    "path": "src/shared/audio/clickService.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Start a click so it is heard at `when`. Every player of `click.mp3` must use this, not `source.start`: the file opens with 46 ms of silence, so a plain start sounds that much late, and a click pitched up to 1.5x only 31 ms late, which makes the eighths uneven.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -548,67 +588,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-latencycalibration-ts-calibrationpipschedule",
-    "name": "CalibrationPipSchedule",
-    "path": "src/shared/audio/latencyCalibration.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Play a calibration pip and estimate round-trip delay (ms) from pip to mic onset via the same energy detection family as the pitch loop.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-latencycalibration-ts-findonsetindexinpcm",
-    "name": "findOnsetIndexInPcm",
-    "path": "src/shared/audio/latencyCalibration.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Used by tests: find onset sample index in offline PCM after warmup.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-latencycalibration-ts-measureroundtriplatencyms",
-    "name": "measureRoundTripLatencyMs",
-    "path": "src/shared/audio/latencyCalibration.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Measure round-trip style delay: ms from expected pip audibility to first strong onset on mic. Headphones prevent acoustic coupling — caller should use manual latency instead.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-latencycalibration-ts-schedulecalibrationpip",
-    "name": "scheduleCalibrationPip",
-    "path": "src/shared/audio/latencyCalibration.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Play a short sine pip starting at ctx.currentTime + delaySec.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
     "demoId": null
   },
   {
@@ -4377,7 +4356,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4393,7 +4374,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4409,7 +4392,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4424,7 +4409,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4439,7 +4426,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4455,7 +4444,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4471,7 +4462,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -4487,7 +4480,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -4503,7 +4498,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4519,7 +4516,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4534,7 +4533,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4550,7 +4551,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -4565,7 +4568,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4581,7 +4586,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4596,7 +4603,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "named",
     "demoId": null
   },
@@ -4837,37 +4846,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-precisionscore-ts-computeprecisionscore",
-    "name": "computePrecisionScore",
-    "path": "src/shared/audio/precisionScore.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Combine rhythmic delta (ms) and pitch cents into a single 0–100 precision score.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-precisionscore-ts-precisionsample",
-    "name": "PrecisionSample",
-    "path": "src/shared/audio/precisionScore.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Combine rhythmic delta (ms) and pitch cents into a single 0–100 precision score.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-rendertransposedoffline-ts-rendertransposedoffline",
     "name": "renderTransposedOffline",
     "path": "src/shared/audio/renderTransposedOffline.ts",
@@ -4999,222 +4977,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "chords"
     ],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-rhythmguard-ts-applylatencycompensation",
-    "name": "applyLatencyCompensation",
-    "path": "src/shared/audio/rhythmGuard.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Nearest grid subdivision instant to a vocal onset, in session-relative seconds, and signed delta in milliseconds (positive = late vs target). `latencyCompensationMs` is subtracted from the raw onset offset so measured microphone delay does not inflate \"late\" judgements (see scales mic pipeline).",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-rhythmguard-ts-beats-per-measure",
-    "name": "BEATS_PER_MEASURE",
-    "path": "src/shared/audio/rhythmGuard.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Nearest grid subdivision instant to a vocal onset, in session-relative seconds, and signed delta in milliseconds (positive = late vs target). `latencyCompensationMs` is subtracted from the raw onset offset so measured microphone delay does not inflate \"late\" judgements (see scales mic pipeline).",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-rhythmguard-ts-expectednotecountforexercise",
-    "name": "expectedNoteCountForExercise",
-    "path": "src/shared/audio/rhythmGuard.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Nearest grid subdivision instant to a vocal onset, in session-relative seconds, and signed delta in milliseconds (positive = late vs target). `latencyCompensationMs` is subtracted from the raw onset offset so measured microphone delay does not inflate \"late\" judgements (see scales mic pipeline).",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-rhythmguard-ts-nearestgridtargetsec",
-    "name": "nearestGridTargetSec",
-    "path": "src/shared/audio/rhythmGuard.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Absolute session time → nearest click target within [0, totalDuration].",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-rhythmguard-ts-nearestrhythmhit",
-    "name": "NearestRhythmHit",
-    "path": "src/shared/audio/rhythmGuard.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Nearest grid subdivision instant to a vocal onset, in session-relative seconds, and signed delta in milliseconds (positive = late vs target). `latencyCompensationMs` is subtracted from the raw onset offset so measured microphone delay does not inflate \"late\" judgements (see scales mic pipeline).",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-beats-per-measure",
-    "name": "BEATS_PER_MEASURE",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "4/4 subdivision clock: binary (quarter/eighth/sixteenth) and triplet eighth grids. Uses AudioContext.currentTime for scheduling oscillator clicks.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-buildclickschedule",
-    "name": "buildClickSchedule",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Schedule click times (seconds from session start) for metronome playback.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-clampbpm",
-    "name": "clampBpm",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "4/4 subdivision clock: binary (quarter/eighth/sixteenth) and triplet eighth grids. Uses AudioContext.currentTime for scheduling oscillator clicks.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-clickschedule",
-    "name": "ClickSchedule",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "4/4 subdivision clock: binary (quarter/eighth/sixteenth) and triplet eighth grids. Uses AudioContext.currentTime for scheduling oscillator clicks.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-runmetronomeloopoptions",
-    "name": "RunMetronomeLoopOptions",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "4/4 subdivision clock: binary (quarter/eighth/sixteenth) and triplet eighth grids. Uses AudioContext.currentTime for scheduling oscillator clicks.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-schedulemetronomeclicks",
-    "name": "scheduleMetronomeClicks",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Schedule clicks starting at `startAudioTime`. Returns cancel function.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-slotdurationsec",
-    "name": "slotDurationSec",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Duration of one subdivision slot in seconds.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-slotspermeasure",
-    "name": "slotsPerMeasure",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Number of metronome pulses per measure for a uniform grid.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-singintimeclock-ts-subdivisiongrid",
-    "name": "SubdivisionGrid",
-    "path": "src/shared/audio/singInTimeClock.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "4/4 subdivision clock: binary (quarter/eighth/sixteenth) and triplet eighth grids. Uses AudioContext.currentTime for scheduling oscillator clicks.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
     "demoId": null
   },
   {
@@ -5437,53 +5199,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-vocalduetplayback-ts-guidetone",
-    "name": "GuideTone",
-    "path": "src/shared/audio/vocalDuetPlayback.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Vocal duet playback: user recording on left, sine tones on right (parity with Melodia duet helper).",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-vocalduetplayback-ts-playvocalwithsineguide",
-    "name": "playVocalWithSineGuide",
-    "path": "src/shared/audio/vocalDuetPlayback.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Vocal duet playback: user recording on left, sine tones on right (parity with Melodia duet helper).",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-vocalduetplayback-ts-vocalduethandle",
-    "name": "VocalDuetHandle",
-    "path": "src/shared/audio/vocalDuetPlayback.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Vocal duet playback: user recording on left, sine tones on right (parity with Melodia duet helper).",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
     "demoId": null
   },
   {
@@ -13469,6 +13184,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -13491,6 +13207,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -13513,6 +13230,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -13550,40 +13268,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-components-appcompactslider-tsx-appcompactslider",
-    "name": "AppCompactSlider",
-    "path": "src/shared/components/AppCompactSlider.tsx",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-ui",
-    "description": "Standard MUI slider with reliable rail/track clicks in dense layouts. Use for 0–1 gain rails; use this for latency, MIDI range, etc.",
-    "tags": [
-      "components",
-      "api",
-      "react"
-    ],
-    "appsUsing": [],
-    "exportType": "default",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-components-appcompactslider-tsx-appcompactsliderprops",
-    "name": "AppCompactSliderProps",
-    "path": "src/shared/components/AppCompactSlider.tsx",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-ui",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "components",
-      "api",
-      "react"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
     "demoId": null
   },
   {
@@ -14016,17 +13700,20 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "component",
     "stability": "stable",
     "owner": "shared-ui",
-    "description": "Filled disclosure chevron — same glyph as metronome split menus and Load rhythm. Pointing down when expanded; rotate the wrapper −90° when collapsed.",
+    "description": "The one arrow for \"this opens a menu or a panel\". Drawn here rather than taken from an icon set, because the icon sets were why arrows never matched: MUI and Material Symbols pad the shape differently and bring their own size rules, which beat ours. Here the ink is centred and nearly fills the box, so the size and inset you set are the size and inset you see. Points down when expanded; rotate −90° when a section is collapsed.",
     "tags": [
       "components",
       "api",
       "react"
     ],
     "appsUsing": [
-      "drums"
+      "drums",
+      "ui",
+      "words",
+      "zines"
     ],
     "exportType": "default",
-    "demoId": null
+    "demoId": "disclosure-chevron"
   },
   {
     "id": "src-shared-components-labserrorboundary-tsx-labserrorboundary",
@@ -14199,6 +13886,92 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-labsmoremenu-tsx-labsmoremenu",
+    "name": "LabsMoreMenu",
+    "path": "src/shared/components/LabsMoreMenu.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "⋯ and the tools behind it, each with its name. For a phone, where a row of more than three icons is a puzzle (docs/RESPONSIVE_DESIGN.md § Rank first, then lay out).",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "default",
+    "demoId": "labs-more-menu"
+  },
+  {
+    "id": "src-shared-components-labsmoremenu-tsx-labsmoremenuitem",
+    "name": "LabsMoreMenuItem",
+    "path": "src/shared/components/LabsMoreMenu.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-labsselect-tsx-labsselect",
+    "name": "LabsSelect",
+    "path": "src/shared/components/LabsSelect.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A native `<select>` with the shared arrow. It keeps the platform's own list, which is best on a phone. It replaces only the arrow, which every browser draws at its own size and pushes against the edge. `className` styles the field.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "default",
+    "demoId": "labs-select"
+  },
+  {
+    "id": "src-shared-components-labsselect-tsx-labsselectprops",
+    "name": "LabsSelectProps",
+    "path": "src/shared/components/LabsSelect.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -15277,6 +15050,121 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music"
     ],
     "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-keycell",
+    "name": "KeyCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvalueaction",
+    "name": "MusicValueAction",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A row under a picker, such as \"Random tempo\". It leaves the picker open, so you can tap again.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvaluecell",
+    "name": "MusicValueCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "A cell whose picker is the app's own.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-musicvaluestrip",
+    "name": "MusicValueStrip",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "Tempo, key and meter in a phone's bar: each cell shows its value and opens its picker. The steppers, ½× and 2×, dice and locks that sit beside these values on a desktop live in the pickers, where there is room to tap them. For a plain list, put a `LabsSelect` with the class `music-value-cell` in the strip.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
+    "exportType": "default",
+    "demoId": "music-value-strip"
+  },
+  {
+    "id": "src-shared-components-music-musicvaluestrip-tsx-tempocell",
+    "name": "TempoCell",
+    "path": "src/shared/components/music/MusicValueStrip.tsx",
+    "kind": "component",
+    "stability": "stable",
+    "owner": "shared-ui",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "components",
+      "music",
+      "api",
+      "react"
+    ],
+    "appsUsing": [
+      "chords",
+      "drums",
+      "ui",
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -16639,19 +16527,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "appsUsing": [
       "words"
     ],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drawing-catmullrombezier-ts-catmullrompath",
-    "name": "catmullRomPath",
-    "path": "src/shared/drawing/catmullRomBezier.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Catmull-Rom spline as SVG path (same algorithm as MelodiaInkTrace.utils).",
-    "tags": [],
-    "appsUsing": [],
     "exportType": "function",
     "demoId": null
   },
@@ -21025,6 +20900,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-hooks-usesynceddraft-ts-usesynceddraft",
+    "name": "useSyncedDraft",
+    "path": "src/shared/hooks/useSyncedDraft.ts",
+    "kind": "hook",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "A draft that starts from a saved value and never overwrites what the person is typing. - Not edited yet: the draft follows `saved`, so a change from another device still shows. - Edited: the draft stays put until it matches `saved` again or `resetKey` changes. - `resetKey` names what is being edited (a row id, or whether a dialog is open). A new key starts over. Use this instead of `useEffect(() => setDraft(saved), [saved])`. Dexie live queries hand back new objects after any write to the table, so that effect also fires for saves that changed nothing here. It adjusts state while rendering, not in an effect, so no frame shows the previous row's text: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes Object values must keep their identity between renders (memoize them), or this loops. Do not use it where an outside change must win over typed text, such as a stepper's +/- buttons.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-jobs-labsblockingjobcontext-tsx-labsblockingjobhandle",
     "name": "LabsBlockingJobHandle",
     "path": "src/shared/jobs/LabsBlockingJobContext.tsx",
@@ -22032,7 +21920,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "description": "True while the viewport is at or below `maxWidthPx`. Defaults to the `md` breakpoint in `labs-breakpoints.css`. Pass the value matching the CSS this drives — a hook and a media query disagreeing about the breakpoint is its own class of bug.",
     "tags": [],
     "appsUsing": [
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -22047,7 +21936,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "description": "Live `matchMedia` result, correct from the first render onward.",
     "tags": [],
     "appsUsing": [
-      "drums"
+      "drums",
+      "words"
     ],
     "exportType": "function",
     "demoId": null
@@ -22059,7 +21949,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask.",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask. If you cannot find the license, use something else: there is no way to list a file as unknown.",
     "tags": [
       "api"
     ],
@@ -22074,7 +21964,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask.",
+    "description": "Where every sound, video, 3D model and font in this repo came from. `borrowedAssets.test.ts` fails for a file that is not here, so nobody has to remember later. To add one: read the license at its source, add a row, and credit it on `public/legal/credits.html`. Credit it even when the license does not ask. If you cannot find the license, use something else: there is no way to list a file as unknown.",
     "tags": [
       "api"
     ],
@@ -26492,24 +26382,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-melodiapipeline-types-ts-melodiacurriculumexercise",
-    "name": "MelodiaCurriculumExercise",
-    "path": "src/shared/music/melodiaPipeline/types.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "One row in the shipped Melodia curriculum (learner app).",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [
-      "ui"
-    ],
-    "exportType": "interface",
     "demoId": null
   },
   {
@@ -32461,21 +32333,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-playback-measureclock-ts-measurestartaudiotimefromepoch",
-    "name": "measureStartAudioTimeFromEpoch",
-    "path": "src/shared/playback/measureClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Absolute AudioContext start time for chart/measure step `stepIndex`.",
-    "tags": [
-      "playback"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-playback-measureclock-ts-perfmstoaudiocontexttime",
     "name": "perfMsToAudioContextTime",
     "path": "src/shared/playback/measureClock.ts",
@@ -32519,6 +32376,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-playback-measureclock-ts-steadyaudioclock",
+    "name": "SteadyAudioClock",
+    "path": "src/shared/playback/measureClock.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "`perfMsToAudioContextTime` with one reading of the two clocks for a whole play. The audio clock steps in blocks, so converting afresh for each measure moved every chord by up to 8 ms (measured on CI) against clicks that count from a single start.",
+    "tags": [
+      "playback",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
     "demoId": null
   },
   {
@@ -35121,7 +34994,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "cats"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -37588,6 +37463,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-utils-trailingslashrouting-ts-getlegacyagilityredirect",
+    "name": "getLegacyAgilityRedirect",
+    "path": "src/shared/utils/trailingSlashRouting.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Vocal Agility Trainer was folded into Melodia. Its links carried no query.",
+    "tags": [
+      "utils"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-utils-trailingslashrouting-ts-getlegacyappredirect",
     "name": "getLegacyAppRedirect",
     "path": "src/shared/utils/trailingSlashRouting.ts",
@@ -37659,6 +37549,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37678,6 +37569,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37697,6 +37589,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37716,6 +37609,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37736,6 +37630,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37755,6 +37650,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37774,6 +37670,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"

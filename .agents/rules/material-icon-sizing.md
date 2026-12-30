@@ -1,8 +1,7 @@
 ---
 description: Material icons — glyph must clear its chrome, reserve its box before the font loads, and be in the cut-down font
-globs:
-  - src/**/*.css
-  - src/shared/ui/icons/**
+trigger: glob
+globs: 'src/**/*.css, src/shared/ui/icons/**'
 ---
 
 # Material icon sizing

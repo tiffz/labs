@@ -1,5 +1,4 @@
 import CameraAltOutlinedIcon from '@mui/icons-material/CameraAltOutlined';
-import LinkOutlinedIcon from '@mui/icons-material/LinkOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PreviewOutlinedIcon from '@mui/icons-material/PreviewOutlined';
 import StarIcon from '@mui/icons-material/Star';
@@ -20,9 +19,10 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
 
 import AppTooltip from '../../shared/components/AppTooltip';
+import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
 import type { ComicArtVersion, ComicProject, PageNode, PageRevision } from '../types';
 import {
   applyComicArtVersion,
@@ -34,10 +34,6 @@ import {
   setFinalArtVersion,
   updateComicArtVersion,
 } from '../db/lyreflyArtVersionMutations';
-import {
-  lyreflyVersionShareUrl,
-  publishLyreflyVersionShare,
-} from '../drive/lyreflyVersionShareSnapshot';
 import {
   buildPageRevisionMapFromNodes,
   orderArtVersions,
@@ -82,8 +78,6 @@ export function ArtVersionPanel({
   const [resetOpen, setResetOpen] = useState(false);
   const [resetStep, setResetStep] = useState<1 | 2>(1);
   const [resetConfirmTitle, setResetConfirmTitle] = useState('');
-  const [labelDraft, setLabelDraft] = useState('');
-  const [notesDraft, setNotesDraft] = useState('');
 
   const orderedVersions = useMemo(
     () => orderArtVersions(project, artVersions),
@@ -98,15 +92,9 @@ export function ArtVersionPanel({
     [pageNodes],
   );
 
-  useEffect(() => {
-    if (!selectedVersion) {
-      setLabelDraft('');
-      setNotesDraft('');
-      return;
-    }
-    setLabelDraft(selectedVersion.label);
-    setNotesDraft(selectedVersion.notes ?? '');
-  }, [selectedVersion]);
+  const selectedVersionId = selectedVersion?.id ?? null;
+  const [labelDraft, setLabelDraft] = useSyncedDraft(selectedVersion?.label ?? '', selectedVersionId);
+  const [notesDraft, setNotesDraft] = useSyncedDraft(selectedVersion?.notes ?? '', selectedVersionId);
 
   const openPreview = (kind: PreviewTab): void => {
     setPreviewTab(kind);
@@ -238,6 +226,7 @@ export function ArtVersionPanel({
   const onCommitInlineLabel = async (): Promise<void> => {
     if (!selectedVersion) return;
     const trimmed = labelDraft.trim();
+    if (trimmed) setLabelDraft(trimmed);
     if (!trimmed || trimmed === selectedVersion.label) return;
     setBusy(true);
     try {
@@ -250,66 +239,11 @@ export function ArtVersionPanel({
   const onCommitNotes = async (): Promise<void> => {
     if (!selectedVersion) return;
     const trimmed = notesDraft.trim();
+    setNotesDraft(trimmed);
     if (trimmed === (selectedVersion.notes ?? '').trim()) return;
     setBusy(true);
     try {
       await updateComicArtVersion(selectedVersion, { notes: trimmed || undefined });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onPublishShare = async (): Promise<void> => {
-    if (!selectedVersion) return;
-    setMenuAnchor(null);
-    setBusy(true);
-    setStatus(null);
-    try {
-      const result = await publishLyreflyVersionShare(project, selectedVersion, pageNodes, revisions);
-      await updateComicArtVersion(selectedVersion, {
-        shareEnabled: true,
-        shareSnapshotDriveFileId: result.fileId,
-      });
-      const url = lyreflyVersionShareUrl(result.fileId);
-      try {
-        await navigator.clipboard.writeText(url);
-        setStatus(
-          result.warning
-            ? `Share link copied, but guests may not be able to open it yet: ${result.warning}`
-            : 'Share link copied to clipboard.',
-        );
-      } catch {
-        setStatus(result.warning ? `Share published with warning: ${result.warning}` : `Share link: ${url}`);
-      }
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not publish share link.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onCopyShareLink = async (): Promise<void> => {
-    if (!selectedVersion?.shareSnapshotDriveFileId) return;
-    setMenuAnchor(null);
-    const url = lyreflyVersionShareUrl(selectedVersion.shareSnapshotDriveFileId);
-    try {
-      await navigator.clipboard.writeText(url);
-      setStatus('Share link copied to clipboard.');
-    } catch {
-      setStatus(`Share link: ${url}`);
-    }
-  };
-
-  const onDisableShare = async (): Promise<void> => {
-    if (!selectedVersion) return;
-    setMenuAnchor(null);
-    setBusy(true);
-    try {
-      await updateComicArtVersion(selectedVersion, {
-        shareEnabled: false,
-        shareSnapshotDriveFileId: undefined,
-      });
-      setStatus(`Sharing disabled for "${selectedVersion.label}". The old link will stop working after Drive permissions change.`);
     } finally {
       setBusy(false);
     }
@@ -423,7 +357,7 @@ export function ArtVersionPanel({
                 {isFinal ? <StarIcon className="lyrefly-version-strip__chip-final" aria-label="Final" /> : null}
               </span>
               <span className="lyrefly-version-strip__chip-meta">
-                {pageCount}p{version.shareEnabled ? ' · shared' : ''}
+                {pageCount}p
               </span>
             </button>
           );
@@ -537,14 +471,6 @@ export function ArtVersionPanel({
                 </span>
               </>
             ) : null}
-            {selectedVersion.shareEnabled ? (
-              <>
-                <span className="lyrefly-version-detail__meta-sep" aria-hidden>
-                  ·
-                </span>
-                <span className="lyrefly-version-detail__meta-item">Shared</span>
-              </>
-            ) : null}
           </div>
 
           <label className="lyrefly-version-detail__notes-field">
@@ -593,18 +519,6 @@ export function ArtVersionPanel({
         >
           Move later
         </MenuItem>
-        <MenuItem onClick={() => void onPublishShare()}>
-          {selectedVersion?.shareEnabled ? 'Update share link' : 'Publish share link…'}
-        </MenuItem>
-        {selectedVersion?.shareSnapshotDriveFileId ? (
-          <MenuItem onClick={() => void onCopyShareLink()}>
-            <LinkOutlinedIcon fontSize="small" sx={{ mr: 1 }} aria-hidden />
-            Copy share link
-          </MenuItem>
-        ) : null}
-        {selectedVersion?.shareEnabled ? (
-          <MenuItem onClick={() => void onDisableShare()}>Disable sharing</MenuItem>
-        ) : null}
         <MenuItem
           onClick={() => {
             setMenuAnchor(null);

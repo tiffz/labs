@@ -1,10 +1,7 @@
 ---
 description: DrumNotationMini host layout — avoid clipping and nested scrollbars in narrow rails
-globs:
-  - src/shared/notation/DrumNotationMini.tsx
-  - src/shared/notation/notationMini.css
-  - src/stanza/stanza.css
-  - src/stanza/components/StanzaWorkspace.tsx
+trigger: glob
+globs: 'src/shared/notation/DrumNotationMini.tsx, src/shared/notation/notationMini.css, src/stanza/stanza.css, src/stanza/components/StanzaWorkspace.tsx'
 ---
 
 # DrumNotationMini host layout

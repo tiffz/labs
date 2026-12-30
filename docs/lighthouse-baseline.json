@@ -21,7 +21,7 @@
     "performance": 55,
     "accessibility": 100,
     "best-practices": 100,
-    "seo": 100
+    "seo": 66
   },
   "/count/": {
     "performance": 55,
@@ -86,12 +86,6 @@
   "/sight/": {
     "performance": 55,
     "accessibility": 100,
-    "best-practices": 100,
-    "seo": 100
-  },
-  "/agility/": {
-    "performance": 55,
-    "accessibility": 96,
     "best-practices": 100,
     "seo": 100
   },

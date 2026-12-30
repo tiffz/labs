@@ -6,6 +6,8 @@
  * - No serious accessibility fault, and no more text under 12px, beyond what
  *   `phoneFloorBaseline.json` records. Those numbers only go down: fix some, then lower them with
  *   `LABS_UPDATE_PHONE_BASELINE=1 npm run test:e2e -- responsive-all-apps --workers=1`.
+ * - No arrow, number, font or row height out of line, on the phone or at 1280px
+ *   (docs/RESPONSIVE_DESIGN.md § Polish). No app has any, so there is no baseline.
  *
  * All of it runs on one page load per screen. Per-app layout-heuristics specs add app-specific
  * checks on top.
@@ -20,6 +22,7 @@ import { seedRandomInBrowser } from '../helpers/seededRandom';
 import { smallTextShareInBrowser } from '../helpers/smallText';
 import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScrollHeuristic';
 import { runTouchTargetHeuristicInBrowser } from '../helpers/touchTargetHeuristic';
+import { runPolishHeuristicInBrowser } from '../helpers/polishHeuristic';
 import { runClippedControlHeuristicInBrowser } from '../helpers/clippedControlHeuristic';
 
 type PhoneBaseline = {
@@ -144,6 +147,17 @@ test.describe('Responsive floor: 390px, all app routes', () => {
           message: `percent of the words on ${route} set under 12px`,
         })
         .toBeLessThanOrEqual((known.smallText ?? 0) + SMALL_TEXT_SLACK);
+      await softly
+        .poll(() => page.evaluate(runPolishHeuristicInBrowser), {
+          message: `details out of line on ${route}`,
+        })
+        .toEqual([]);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await softly
+        .poll(() => page.evaluate(runPolishHeuristicInBrowser), {
+          message: `details out of line on ${route} at 1280px`,
+        })
+        .toEqual([]);
     });
   }
 });

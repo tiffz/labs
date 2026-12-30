@@ -37,6 +37,7 @@ import {
   URL_PARAM_METRONOME,
   URL_PARAM_PATTERN_B64,
   URL_PARAM_SECTIONS,
+  URL_PARAM_STYLE,
   URL_PARAM_TIME,
 } from '../utils/wordsAppDefaults';
 
@@ -158,6 +159,9 @@ export function useWordsUrlState(
     }
     if (state.songKey !== WORDS_LINK_DEFAULTS.songKey)
       params.set(URL_PARAM_CHORD_KEY, state.songKey);
+    // A link that holds anything but names no style opens as Groove, as links from before styles do.
+    const { style } = state.generationSettings;
+    if (style === 'natural' ? params.size > 0 : params.size === 0) params.set(URL_PARAM_STYLE, style);
     if (!state.hasRhythm) {
       // A shared link already carries its song's rhythm. Leave it there until the song changes.
       const current = new URLSearchParams(window.location.search);

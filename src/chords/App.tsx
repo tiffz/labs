@@ -10,6 +10,7 @@ import { progressionToChordsInSongKey } from '../shared/music/chordTheory';
 import { generateVoicing } from '../shared/music/chordVoicing';
 import { generateStyledChordNotes, type StyledChordNotes } from './utils/chordStyling';
 import { getPlaybackEngine, disposePlaybackEngine, type ActiveNotes } from './utils/playback';
+import ChordsSongStrip from './components/ChordsSongStrip';
 import ManualControls from './components/ManualControls';
 import {
   IDLE_SAMPLED_PIANO_LOAD_STATE,
@@ -21,9 +22,11 @@ import { useUrlState } from './hooks/useUrlState';
 import { CHORD_STYLING_STRATEGIES } from './data/chordStylingStrategies';
 import { MetronomeSplitControl, useMetronomePreferences } from '../shared/audio/platform/metronome';
 import { GridMetronomeScheduler } from '../shared/audio/metronome/gridMetronomePlayback';
-import { ensureAudioContextRunning } from '../shared/playback/audioContextLifecycle';
+import { CHART_LOOK_AHEAD_SEC } from '../shared/audio/platform/scheduling';
 import Stack from '@mui/material/Stack';
 import AppTooltip from '../shared/components/AppTooltip';
+import DiceIcon from '../shared/components/DiceIcon';
+import LabsMoreMenu from '../shared/components/LabsMoreMenu';
 import { PlaybackVolumeRow } from '../shared/components/music/PlaybackVolumeRow';
 import type { ExportSourceAdapter } from '../shared/music/exportTypes';
 import type { MidiNoteEvent } from '../shared/music/midiBuilder';
@@ -130,23 +133,12 @@ const App: React.FC = () => {
   const metronomeVolumeRef = useRef(metronomeVolume);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const exportButtonRef = useRef<HTMLButtonElement | null>(null);
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const isResponsiveLayout = useMediaQuery('(max-width:980px)');
   const metronomeSchedulerRef = useRef(new GridMetronomeScheduler());
   const metronomePrefsRef = useRef(metronomePreferences);
-  const metronomeCtxRef = useRef<AudioContext | null>(null);
   const tempoRef = useRef(state.tempo);
 
-  // Close on unmount. Browsers cap AudioContexts per document (Chrome: 6) and the constructor
-  // THROWS past the cap, so a leaked context is a latent crash, not a quiet degradation. This root
-  // mounts once per page load so it leaks at most one — unlike the Stanza rail, which remounted and
-  // did crash. Guarded by src/shared/audio/audioContextsAreClosed.test.ts.
-  useEffect(
-    () => () => {
-      void metronomeCtxRef.current?.close();
-      metronomeCtxRef.current = null;
-    },
-    [],
-  );
   const [exportOpen, setExportOpen] = useState(false);
 
   // Helper function to generate styled chords
@@ -314,20 +306,17 @@ const App: React.FC = () => {
     );
   }, [state.tempo, state.timeSignature, metronomePreferences]);
 
-  const getMetronomeAudioContext = useCallback((): AudioContext | null => {
-    const Ctor =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return null;
-    if (!metronomeCtxRef.current || metronomeCtxRef.current.state === 'closed') {
-      metronomeCtxRef.current = new Ctor();
-    }
-    return metronomeCtxRef.current;
-  }, []);
-
   useEffect(() => {
     metronomeEnabledRef.current = metronomeEnabled;
   }, [metronomeEnabled]);
+
+  // Loaded when the metronome turns on: beat 1's click sounds late if Play has to load it first.
+  useEffect(() => {
+    if (!metronomeEnabled) return;
+    void metronomeSchedulerRef.current
+      .warm(getPlaybackEngine().getAudioContext(), metronomePreferences)
+      .catch(() => undefined); // The first poll tries again.
+  }, [metronomeEnabled, metronomePreferences]);
 
   useEffect(() => {
     masterVolumeRef.current = masterVolume;
@@ -370,23 +359,30 @@ const App: React.FC = () => {
       const currentChordIdx = Math.floor(positionInBeats / beatsPerMeasure);
 
       if (metronomeEnabledRef.current) {
-        const ctx = getMetronomeAudioContext();
-        if (ctx) {
-          void ensureAudioContextRunning(ctx);
-          const timelineSec = positionInBeats * (60 / tempoRef.current);
+        const clock = getPlaybackEngine().getMetronomeClock();
+        if (clock) {
           void metronomeSchedulerRef.current.pollTimeline(
-            ctx,
-            timelineSec,
+            clock.context,
+            clock.beats * (60 / tempoRef.current),
             metronomePrefsRef.current,
             Math.round(metronomeVolumeRef.current * masterVolumeRef.current * 100),
-            0.05,
+            0,
+            CHART_LOOK_AHEAD_SEC,
+            { trustFrozen: true, audioTime: clock.audioTime },
           );
         }
+      } else {
+        // Turned off mid-play: call off the clicks already queued.
+        metronomeSchedulerRef.current.reset();
       }
       setCurrentChordIndex(currentChordIdx);
-      setActiveNoteGroups(noteGroups);
+      // Runs every frame: a new but equal set would redraw the whole app each time, and on a slow
+      // device that holds up the clicks and notes.
+      setActiveNoteGroups((shown) =>
+        shown.size === noteGroups.size && [...noteGroups].every((group) => shown.has(group)) ? shown : noteGroups,
+      );
     };
-  }, [getMetronomeAudioContext]);
+  }, []);
 
   const handleRandomize = () => {
     analytics.trackEvent('randomize');
@@ -660,30 +656,57 @@ const App: React.FC = () => {
     ? Math.round((loadingState.progress / loadingState.total) * 100) 
     : 0;
 
+  const openExport = () => {
+    setExportOpen(true);
+    analytics.trackEvent('export_open');
+  };
+
+  const soundSelect = (
+    <PlaybackSoundSelect
+      appearance="chords"
+      value={state.soundType}
+      onChange={(soundType) => handleStateChange({ soundType })}
+      sampledPianoLoad={sampledPianoLoad}
+      aria-label="Chord sound"
+      disabled={loadingState.isLoading}
+      fullWidth={isResponsiveLayout}
+    />
+  );
+
   return (
     <div className="chords-app">
       <SkipToMain />
       <header className="chords-header">
-        <IconButton
-          className="chords-menu-button"
-          aria-label="Open customization controls"
-          onClick={() => setSidebarOpen(true)}
-          size="small"
-        >
-          <span className="material-symbols-outlined" aria-hidden="true">
-            menu
-          </span>
-        </IconButton>
         <h1>Chord Progression Generator</h1>
+        {isResponsiveLayout ? (
+          <button
+            type="button"
+            className="chords-customize-button"
+            aria-haspopup="dialog"
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen(true)}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              tune
+            </span>
+            Customize
+          </button>
+        ) : null}
       </header>
       
       <main id="main" className="chords-main">
         {isResponsiveLayout ? (
           <Drawer
-            anchor="left"
+            anchor="right"
             open={sidebarOpen}
             onClose={() => setSidebarOpen(false)}
-            slotProps={{ paper: { className: 'chords-sidebar-drawer' } }}
+            slotProps={{
+              paper: {
+                className: 'chords-sidebar-drawer',
+                role: 'dialog',
+                'aria-label': 'Customize',
+              },
+            }}
           >
             <div className="chords-sidebar-drawer-header">
               <strong>Customize</strong>
@@ -706,6 +729,7 @@ const App: React.FC = () => {
                 }}
                 onLockChange={handleLockChange}
                 onRandomize={handleRandomize}
+                showSongValues={false}
               />
             </div>
           </Drawer>
@@ -729,14 +753,35 @@ const App: React.FC = () => {
               onClick={handlePlay} 
               className="play-button"
               disabled={loadingState.isLoading}
+              aria-label={loadingState.isLoading ? `Loading ${loadingPercent}%` : undefined}
             >
-              <span className="material-symbols-outlined">
+              <span className="material-symbols-outlined" aria-hidden="true">
                 {loadingState.isLoading ? 'hourglass_empty' : isPlaying ? 'stop' : 'play_arrow'}
               </span>
-              {loadingState.isLoading 
-                ? `Loading ${loadingPercent}%` 
-                : isPlaying ? 'Stop' : 'Play'}
+              {loadingState.isLoading ? (
+                <>
+                  <span className="chords-play-loading-word">Loading</span> {loadingPercent}%
+                </>
+              ) : isPlaying ? 'Stop' : 'Play'}
             </button>
+            {isResponsiveLayout ? (
+              <>
+                <button
+                  type="button"
+                  className="chords-randomize-button"
+                  onClick={handleRandomize}
+                >
+                  <DiceIcon variant="multiple" size={20} />
+                  Randomize
+                </button>
+                <ChordsSongStrip
+                  state={state}
+                  lockedOptions={lockedOptions}
+                  onStateChange={handleStateChange}
+                  onLockChange={handleLockChange}
+                />
+              </>
+            ) : null}
             <MetronomeSplitControl
                   enabled={metronomeEnabled}
                   onToggle={() => setMetronomeEnabled((previous) => !previous)}
@@ -747,61 +792,74 @@ const App: React.FC = () => {
                   toggleClassName="chords-metronome-toggle"
                   toggleActiveClassName="active"
                 />
-            <div className="sound-control">
-              <PlaybackSoundSelect
-                appearance="chords"
-                value={state.soundType}
-                onChange={(soundType) => handleStateChange({ soundType })}
-                sampledPianoLoad={sampledPianoLoad}
-                aria-label="Chord sound"
-                disabled={loadingState.isLoading}
-                fullWidth={false}
+            {isResponsiveLayout ? (
+              <LabsMoreMenu
+                triggerRef={moreButtonRef}
+                triggerClassName="chords-settings-button"
+                label="More"
+                items={[
+                  {
+                    icon: <span className="material-symbols-outlined" aria-hidden="true">volume_up</span>,
+                    label: 'Sound and volume',
+                    onSelect: () => setPlaybackSettingsOpen(true),
+                  },
+                  {
+                    icon: <span className="material-symbols-outlined" aria-hidden="true">download</span>,
+                    label: 'Export…',
+                    onSelect: openExport,
+                  },
+                ]}
               />
-            </div>
-            <AppTooltip title="Export">
-              <button
-                ref={exportButtonRef}
-                type="button"
-                className={`chords-settings-button ${exportOpen ? 'active' : ''}`}
-                onClick={() => { setExportOpen((previous) => !previous); analytics.trackEvent('export_open'); }}
-                aria-label="Export progression"
-              >
-                <span className="material-symbols-outlined">download</span>
-              </button>
-            </AppTooltip>
+            ) : (
+              <>
+                <div className="sound-control">{soundSelect}</div>
+                <AppTooltip title="Export">
+                  <button
+                    ref={exportButtonRef}
+                    type="button"
+                    className={`chords-settings-button ${exportOpen ? 'active' : ''}`}
+                    onClick={openExport}
+                    aria-label="Export progression"
+                  >
+                    <span className="material-symbols-outlined">download</span>
+                  </button>
+                </AppTooltip>
+                <AppTooltip title="Playback settings">
+                  <button
+                    ref={settingsButtonRef}
+                    type="button"
+                    className={`chords-settings-button ${playbackSettingsOpen ? 'active' : ''}`}
+                    onClick={() => setPlaybackSettingsOpen((previous) => !previous)}
+                    aria-label="Playback settings"
+                    aria-haspopup="dialog"
+                    aria-expanded={playbackSettingsOpen}
+                  >
+                    <span className="material-symbols-outlined">tune</span>
+                  </button>
+                </AppTooltip>
+              </>
+            )}
             {exportOpen && (
               <Suspense fallback={null}>
                 <SharedExportPopover
                   open={exportOpen}
                   onClose={() => setExportOpen(false)}
-                  anchorEl={exportButtonRef.current}
+                  anchorEl={(isResponsiveLayout ? moreButtonRef : exportButtonRef).current}
                   adapter={exportAdapter}
                   persistKey="chords"
                 />
               </Suspense>
             )}
-            <AppTooltip title="Playback settings">
-              <button
-                ref={settingsButtonRef}
-                type="button"
-                className={`chords-settings-button ${playbackSettingsOpen ? 'active' : ''}`}
-                onClick={() => setPlaybackSettingsOpen((previous) => !previous)}
-                aria-label="Playback settings"
-                aria-haspopup="dialog"
-                aria-expanded={playbackSettingsOpen}
-              >
-                <span className="material-symbols-outlined">tune</span>
-              </button>
-            </AppTooltip>
             <AnchoredPopover
               open={playbackSettingsOpen}
               onClose={() => setPlaybackSettingsOpen(false)}
-              anchorEl={settingsButtonRef.current}
+              anchorEl={(isResponsiveLayout ? moreButtonRef : settingsButtonRef).current}
               placement="bottom-end"
               paperClassName="chords-playback-settings-popover"
             >
               <div className="chords-playback-settings-menu">
                 <Stack spacing={1.25} sx={{ p: 1.5, minWidth: 280 }}>
+                  {isResponsiveLayout ? soundSelect : null}
                   <PlaybackVolumeRow
                     label="Master"
                     volume={Math.round(masterVolume * 100)}

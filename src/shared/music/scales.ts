@@ -188,21 +188,34 @@ const LH_4_3_2_1_4_3_2_1_TWO_OCT = [4,3,2,1,4,3,2,1,3,2,1,4,3,2,1];
 // to climb the second octave.
 const LH_ARP_5_3_2_1_TWO_OCT = [5,3,2,1,3,2,1];
 
+/** B-flat major and minor: the middle B-flat takes 4, so the thumb can pass under to C. */
+const RH_B_FLAT_TWO_OCT = [2,1,2,3,1,2,3,4,1,2,3,1,2,3,4];
+
+/**
+ * Black-key arpeggios whose third is a white key: the thumb takes the third and 4 takes the
+ * middle root. Repeating the one-octave form would put 2 on two notes in a row.
+ */
+const RH_ARP_BLACK_KEY_TWO_OCT = [2,1,2,4,1,2,4];
+
 const MAJOR: KeyData[] = [
   { key: 'C',  rh: 60, lh: 48, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
-  { key: 'Db', rh: 61, lh: 49, sRh: [2,3,1,2,3,4,1,2], sLh: [3,2,1,4,3,2,1,3], aRh: [2,3,1,2], aLh: [3,2,1,3] },
+  { key: 'Db', rh: 61, lh: 49, sRh: [2,3,1,2,3,4,1,2], sLh: [3,2,1,4,3,2,1,3], aRh: [2,1,2,4], aLh: [2,1,4,2],
+    aRh2: RH_ARP_BLACK_KEY_TWO_OCT },
   { key: 'D',  rh: 62, lh: 50, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
-  { key: 'Eb', rh: 63, lh: 51, sRh: [3,1,2,3,4,1,2,3], sLh: [3,2,1,4,3,2,1,3], aRh: [2,1,2,4], aLh: [3,2,1,3] },
+  { key: 'Eb', rh: 63, lh: 51, sRh: [3,1,2,3,4,1,2,3], sLh: [3,2,1,4,3,2,1,3], aRh: [2,1,2,4], aLh: [2,1,4,2],
+    aRh2: RH_ARP_BLACK_KEY_TWO_OCT },
   { key: 'E',  rh: 64, lh: 52, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
   { key: 'F',  rh: 65, lh: 53, sRh: [1,2,3,4,1,2,3,4], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
-  { key: 'F#', rh: 66, lh: 54, sRh: [2,3,4,1,2,3,1,2], sLh: [4,3,2,1,3,2,1,4], aRh: [2,3,1,2], aLh: [3,2,1,4] },
+  { key: 'F#', rh: 66, lh: 54, sRh: [2,3,4,1,2,3,1,2], sLh: [4,3,2,1,3,2,1,4], aRh: [1,2,3,5], aLh: [5,3,2,1],
+    aLh2: LH_ARP_5_3_2_1_TWO_OCT },
   { key: 'G',  rh: 55, lh: 43, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
-  { key: 'Ab', rh: 56, lh: 44, sRh: [3,4,1,2,3,1,2,3], sLh: [3,2,1,4,3,2,1,3], aRh: [2,1,2,4], aLh: [3,2,1,3] },
+  { key: 'Ab', rh: 56, lh: 44, sRh: [3,4,1,2,3,1,2,3], sLh: [3,2,1,4,3,2,1,3], aRh: [2,1,2,4], aLh: [2,1,4,2],
+    aRh2: RH_ARP_BLACK_KEY_TWO_OCT },
   { key: 'A',  rh: 57, lh: 45, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
   // Bb major RH 1-octave starts on finger 2 (the standard pedagogical
@@ -212,7 +225,7 @@ const MAJOR: KeyData[] = [
   // octave-boundary Bb on finger 4 — that's only reachable if the 1st
   // octave starts on 2.
   { key: 'Bb', rh: 58, lh: 46, sRh: [2,1,2,3,1,2,3,4], sLh: [3,2,1,4,3,2,1,3], aRh: [2,1,2,4], aLh: [3,2,1,2],
-    sRh2: [2,1,2,3,1,2,3,4,1,2,3,1,2,3,4] },
+    sRh2: RH_B_FLAT_TWO_OCT, aRh2: RH_ARP_BLACK_KEY_TWO_OCT },
   { key: 'B',  rh: 59, lh: 47, sRh: [1,2,3,1,2,3,4,5], sLh: [4,3,2,1,4,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_4_3_2_1_4_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
 ];
@@ -224,11 +237,13 @@ const MINOR: KeyData[] = [
     aLh2: LH_ARP_5_3_2_1_TWO_OCT },
   { key: 'D',  rh: 62, lh: 50, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
-  { key: 'D#', rh: 63, lh: 51, sRh: [3,1,2,3,4,1,2,3], sLh: [2,1,4,3,2,1,3,2], aRh: [2,1,2,4], aLh: [3,2,1,3] },
+  { key: 'D#', rh: 63, lh: 51, sRh: [3,1,2,3,4,1,2,3], sLh: [2,1,4,3,2,1,3,2], aRh: [1,2,3,5], aLh: [5,4,2,1],
+    aLh2: [5,4,2,1,4,2,1] },
   // Eb minor is the same physical scale as D# minor (the curriculum spells
   // it with flats, so it must be reachable under the 'Eb' key). Same MIDI
   // root and fingering; only the written spelling differs.
-  { key: 'Eb', rh: 63, lh: 51, sRh: [3,1,2,3,4,1,2,3], sLh: [2,1,4,3,2,1,3,2], aRh: [2,1,2,4], aLh: [3,2,1,3] },
+  { key: 'Eb', rh: 63, lh: 51, sRh: [3,1,2,3,4,1,2,3], sLh: [2,1,4,3,2,1,3,2], aRh: [1,2,3,5], aLh: [5,4,2,1],
+    aLh2: [5,4,2,1,4,2,1] },
   { key: 'E',  rh: 64, lh: 52, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
   { key: 'F',  rh: 65, lh: 53, sRh: [1,2,3,4,1,2,3,4], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
@@ -237,13 +252,16 @@ const MINOR: KeyData[] = [
     aLh2: LH_ARP_5_3_2_1_TWO_OCT },
   { key: 'G',  rh: 55, lh: 43, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
-  { key: 'G#', rh: 56, lh: 44, sRh: [3,4,1,2,3,1,2,3], sLh: [3,2,1,3,2,1,4,3], aRh: [2,1,2,4], aLh: [3,2,1,3] },
+  { key: 'G#', rh: 56, lh: 44, sRh: [3,4,1,2,3,1,2,3], sLh: [3,2,1,3,2,1,4,3], aRh: [2,1,2,4], aLh: [2,1,4,2],
+    aRh2: RH_ARP_BLACK_KEY_TWO_OCT },
   // Ab minor is the same physical scale as G# minor (the curriculum spells
   // it with flats — seven of them — so it must be reachable under 'Ab').
-  { key: 'Ab', rh: 56, lh: 44, sRh: [3,4,1,2,3,1,2,3], sLh: [3,2,1,3,2,1,4,3], aRh: [2,1,2,4], aLh: [3,2,1,3] },
+  { key: 'Ab', rh: 56, lh: 44, sRh: [3,4,1,2,3,1,2,3], sLh: [3,2,1,3,2,1,4,3], aRh: [2,1,2,4], aLh: [2,1,4,2],
+    aRh2: RH_ARP_BLACK_KEY_TWO_OCT },
   { key: 'A',  rh: 57, lh: 45, sRh: [1,2,3,1,2,3,4,5], sLh: [5,4,3,2,1,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_5_4_3_2_1_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
-  { key: 'Bb', rh: 58, lh: 46, sRh: [2,1,2,3,1,2,3,4], sLh: [2,1,3,2,1,4,3,2], aRh: [2,1,2,4], aLh: [3,2,1,2] },
+  { key: 'Bb', rh: 58, lh: 46, sRh: [2,1,2,3,1,2,3,4], sLh: [2,1,3,2,1,4,3,2], aRh: [2,3,1,2], aLh: [3,2,1,2],
+    sRh2: RH_B_FLAT_TWO_OCT },
   { key: 'B',  rh: 59, lh: 47, sRh: [1,2,3,1,2,3,4,5], sLh: [4,3,2,1,4,3,2,1], aRh: [1,2,3,5], aLh: [5,3,2,1],
     sLh2: LH_4_3_2_1_4_3_2_1_TWO_OCT, aLh2: LH_ARP_5_3_2_1_TWO_OCT },
 ];

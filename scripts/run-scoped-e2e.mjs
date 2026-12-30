@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { QUARANTINE_TAG } from './e2eQuarantine.mjs';
 import { playwrightTests } from './e2eReach.mjs';
+import { listChangedFiles, needsFullE2eSmoke, resolveBaseRef } from './lib/changedFiles.mjs';
 import { scopedSpecsForApp, scopedTestList } from './scopedE2eSpecs.mjs';
 
 /**
@@ -62,6 +63,7 @@ const APP_SMOKE_SPECS = {
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/words/' },
   ],
   chords: [
+    'e2e/smoke/layout-heuristics-chords.spec.ts',
     'src/chords/e2e/chords-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/chords/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/chords/' },
@@ -102,12 +104,17 @@ const APP_SMOKE_SPECS = {
   maqam: [
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/maqam/' },
   ],
-  agility: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/agility/' }],
   cats: [
     'src/cats/e2e/cats-init.spec.ts',
     'src/cats/e2e/cats-interactions.spec.ts',
     'src/cats/e2e/cats-furniture.spec.ts',
     'src/cats/e2e/cats-cheek-pounce.spec.ts',
+    'src/cats/e2e/cats-overhaul-flag.spec.ts',
+    'src/cats/overhaul/e2e/cats-story.spec.ts',
+    'src/cats/overhaul/e2e/cats-artlab.spec.ts',
+    'src/cats/overhaul/e2e/cats-interactions.spec.ts',
+    'src/cats/overhaul/e2e/cats-furniture.spec.ts',
+    'src/cats/overhaul/e2e/cats-cheek-pounce.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/cats/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/cats/' },
   ],
@@ -125,6 +132,7 @@ const APP_SMOKE_SPECS = {
   ],
   melodia: [
     'e2e/smoke/layout-heuristics-melodia.spec.ts',
+    'e2e/smoke/melodia-lesson.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/melodia/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/melodia/' },
   ],
@@ -176,51 +184,17 @@ function runEntries(entries) {
   if (status !== 0) process.exit(status ?? 1);
 }
 
-function gitRef(base) {
-  if (base) return base;
-  try {
-    execSync('git rev-parse --verify origin/main', { stdio: 'ignore' });
-    return 'origin/main';
-  } catch {
-    return 'HEAD~1';
-  }
-}
-
-function changedFiles(baseRef) {
-  try {
-    return execSync(`git diff --name-only ${baseRef}...HEAD`, { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-  } catch {
-    return execSync(`git diff --name-only ${baseRef} HEAD`, { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-  }
-}
-
-function needsFullSmoke(files) {
-  const fullPatterns = [
-    /^src\/shared\//,
-    /^e2e\//,
-    /^vite\.config/,
-    /^playwright\.config/,
-    /^package/,
-    /^\.github\/workflows\//,
-  ];
-  return files.some((f) => fullPatterns.some((re) => re.test(f)));
-}
-
 function changedApps(files) {
   const apps = new Set();
   for (const f of files) {
     const m = f.match(/^src\/([^/]+)\//);
-    if (m) apps.add(m[1]);
+    if (m && m[1] !== 'shared') apps.add(m[1]);
   }
   return [...apps];
 }
 
-const baseRef = gitRef(process.argv[2]);
-const files = changedFiles(baseRef);
+const baseRef = resolveBaseRef(process.argv[2]);
+const files = listChangedFiles(baseRef);
 
 if (files.length === 0) {
   console.log('run-scoped-e2e: no changed files; running full smoke');
@@ -228,7 +202,7 @@ if (files.length === 0) {
   process.exit(0);
 }
 
-if (needsFullSmoke(files)) {
+if (needsFullE2eSmoke(files)) {
   console.log('run-scoped-e2e: cross-cutting changes; running full smoke');
   execSync('npm run test:e2e:smoke', { stdio: 'inherit' });
   process.exit(0);

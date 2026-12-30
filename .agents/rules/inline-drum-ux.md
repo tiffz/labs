@@ -1,14 +1,7 @@
 ---
 description: Inline drum UX — profiles, nested Edit menu dismiss, stable popover position
-globs:
-  - src/shared/components/music/DrumAccompaniment.tsx
-  - src/shared/components/music/drumPatternEditMenu.ts
-  - src/shared/components/music/inlineDrumUxDefaults.ts
-  - src/shared/components/music/ChordPlaybackSettingsPanel.tsx
-  - src/stanza/components/stanzaWorkspace/**
-  - src/words/components/WordsSectionSettingsMenu.tsx
-  - src/words/components/WordsSoundSettingsPanel.tsx
-  - src/words/hooks/useWordsMenuDismiss.ts
+trigger: glob
+globs: 'src/shared/components/music/DrumAccompaniment.tsx, src/shared/components/music/drumPatternEditMenu.ts, src/shared/components/music/inlineDrumUxDefaults.ts, src/shared/components/music/ChordPlaybackSettingsPanel.tsx, src/stanza/components/stanzaWorkspace/**, src/words/components/WordsSectionSettingsMenu.tsx, src/words/components/WordsSoundSettingsPanel.tsx, src/words/hooks/useWordsMenuDismiss.ts'
 ---
 
 # Inline drum UX

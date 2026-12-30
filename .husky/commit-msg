@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+set -eu
+
+# Redacted opsec guard on commit messages (never echoes matched forbidden terms).
+node scripts/check-opsec.mjs --commit-msg "$1"

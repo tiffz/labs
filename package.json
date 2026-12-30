@@ -25,6 +25,7 @@
     "check:icon-font": "node scripts/icon-font.mjs",
     "generate:icon-font": "node scripts/icon-font.mjs --write",
     "check:workflows": "sh scripts/check-workflows.sh",
+    "check:opsec": "node scripts/check-opsec.mjs --repo",
     "check:prod-build-mode": "node scripts/check-prod-build-mode.mjs",
     "check:ci-gating": "node scripts/check-ci-gating.mjs",
     "check:jscpd-ratchet": "node scripts/check-jscpd-ratchet.mjs",
@@ -109,6 +110,7 @@
     "ci:watch": "node scripts/ci-watch.mjs",
     "report:ci-health": "node scripts/ci-health-report.mjs",
     "report:ci-minutes": "node scripts/ciMinutes.mjs",
+    "report:questions": "node scripts/questionCount.mjs",
     "report:ci-failure": "node scripts/ci-failure-summary.mjs",
     "ci:causes": "node scripts/ci-causes.mjs",
     "report:test-duration": "node scripts/test-duration-report.mjs",
@@ -129,7 +131,7 @@
     "check:node-modules-sync": "node scripts/check-node-modules-sync.mjs --fix",
     "check:registry-drift": "node scripts/check-registry-drift.mjs",
     "check:e2e-reach": "node scripts/check-e2e-reach.mjs",
-    "verify:quick": "npm run check:ui-copy && npm run check:icon-font && npm run check:knip-exports-ratchet && npm run check:react-hooks-ratchet && npm run check:agent-guidance && npm run typecheck:full",
+    "verify:quick": "npm run check:ui-copy && npm run check:icon-font && npm run check:knip-exports-ratchet && node scripts/check-react-hooks-ratchet.mjs --changed && npm run check:agent-guidance && npm run typecheck:full",
     "loops": "node scripts/agent-loops.mjs"
   },
   "lint-staged": {

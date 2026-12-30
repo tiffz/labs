@@ -203,6 +203,7 @@ import {
 import {
   applyStanzaSongPatch,
   notePendingStanzaEdit,
+  takeDroppedStanzaEdits,
   type StanzaSongPatch,
 } from '../db/stanzaPendingEdits';
 import { StanzaDelayedSave } from '../utils/stanzaDelayedSave';
@@ -219,6 +220,7 @@ import { useMetronomePreferences } from '../../shared/audio/platform/metronome';
 import { useStanzaMetronomePersistence } from '../hooks/useStanzaMetronomePersistence';
 import { createMediaTimelineDrumScheduler } from '../../shared/audio/platform/hooks/useMediaTimelineDrumScheduler';
 import StanzaLiveDrums from './stanzaWorkspace/StanzaLiveDrums';
+import LabsFeedbackToast from '../../shared/components/LabsFeedbackToast';
 import { useLabsConfirm } from '../../shared/components/useLabsConfirm';
 import type { MusicKey } from '../../shared/music/musicInputConstants';
 import {
@@ -304,11 +306,28 @@ export default function StanzaWorkspace() {
   );
   const songsRef = useRef(songs);
   songsRef.current = songs;
+  const [droppedEditNotice, setDroppedEditNotice] = useState<string | null>(
+    null
+  );
+  const libraryOpened = songs != null;
+  useEffect(() => {
+    // Unsaved edits are restored or dropped before the first read of the library answers.
+    if (!libraryOpened) return;
+    const dropped = takeDroppedStanzaEdits();
+    if (dropped.length === 0) return;
+    setDroppedEditNotice(
+      dropped.length === 1
+        ? `A newer version of ${dropped[0].title} replaced your unsaved ${dropped[0].changed}`
+        : `Newer versions of ${dropped.length} songs replaced your unsaved changes`
+    );
+  }, [libraryOpened]);
   const {
     push: pushUndo,
     isReplayingRef,
     clear: clearUndoStack,
   } = useLabsUndo();
+  /** Goes up each time the undo stack is cleared, so a save that began before adds no step. */
+  const undoStackGenerationRef = useRef(0);
   const [initialViewerIntent] = useState(readInitialStanzaViewerIntent);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialViewerIntent.initialSelectedId
@@ -402,6 +421,8 @@ export default function StanzaWorkspace() {
   const [transposeSave] = useState(() => new StanzaDelayedSave());
   const [drumPatternSave] = useState(() => new StanzaDelayedSave());
   const [drumPatternDraft, setDrumPatternDraft] = useState<string | null>(null);
+  /** The song and section `drumPatternDraft` belongs to. */
+  const drumDraftTargetRef = useRef<string | null>(null);
   const transposeMirrorRef = useRef<StanzaLocalTransposeMirror | null>(null);
   const transposeStemBusRef = useRef<StanzaLocalTransposeStemBus | null>(null);
   const transposeDraftRef = useRef(0);
@@ -489,9 +510,10 @@ export default function StanzaWorkspace() {
     setMixStemGainDraftById({});
     setMixMetronomeGainDraft(null);
     setMixDrumsGainDraft(null);
-    // Save the last song's waiting edits; dropping them lost the change.
-    transposeSave.flush();
-    drumPatternSave.flush();
+    // Save the last song's waiting edits; dropping them lost the change. No undo step: the undo
+    // stack now belongs to the song being opened.
+    transposeSave.flush({ recordUndo: false });
+    drumPatternSave.flush({ recordUndo: false });
     setTransposeStepperEditing(false);
   }, [drumPatternSave, selectedId, transposeSave]);
 
@@ -528,9 +550,13 @@ export default function StanzaWorkspace() {
   const [transposeInputStr, setTransposeInputStr] = useState('0');
 
   useEffect(() => {
-    if (transposeSave.isWaiting) return;
-    setTransposeDraftSemitones(persistedTransposeSemitones);
-    setTransposeInputStr(String(persistedTransposeSemitones));
+    const song = selectedRef.current;
+    const shown = song
+      ? (transposeSave.withUnsaved(song).localTransposeSemitones ?? 0)
+      : 0;
+    // eslint-disable-next-line labs-effects/no-draft-reset-in-effect -- `shown` already includes the unsaved edit
+    setTransposeDraftSemitones(shown);
+    setTransposeInputStr(String(shown));
   }, [selectedId, persistedTransposeSemitones, transposeSave]);
 
   useEffect(() => {
@@ -1410,6 +1436,7 @@ export default function StanzaWorkspace() {
   }, [selectedId, sectionLayoutDuration, songs]);
 
   useEffect(() => {
+    undoStackGenerationRef.current += 1;
     clearUndoStack();
   }, [selectedId, clearUndoStack]);
 
@@ -1465,6 +1492,7 @@ export default function StanzaWorkspace() {
       const recordUndo = opts?.recordUndo !== false && !isReplayingRef.current;
       const touchUpdatedAt = opts?.touchUpdatedAt !== false;
       const now = Date.now();
+      const undoStackGeneration = undoStackGenerationRef.current;
       const patch =
         rawPatch.markers != null
           ? {
@@ -1484,6 +1512,8 @@ export default function StanzaWorkspace() {
         )
       );
       if (!recordUndo || !saved) return;
+      // The song was closed while this was saving, even if it is open again: the stack is new.
+      if (undoStackGenerationRef.current !== undoStackGeneration) return;
       const prevSnap = structuredClone(saved.prev);
       const { next } = saved;
       const nextMarkers = next.markers;
@@ -1619,20 +1649,21 @@ export default function StanzaWorkspace() {
         trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN
       );
       const timingScope = selected.metronomeTimingScope ?? 'song';
+      // Another section's pattern may still be saving. This edit rewrites the whole map, so it
+      // must include that one.
+      const song = drumPatternSave.withWrites(selected);
       const save = (patch: Partial<StanzaSong>) =>
         drumPatternSave.schedule(
           { id: selected.id, ...patch },
           selected,
-          (p, opts) => void persistSong(p, opts)
+          persistSong
         );
       if (timingScope === 'section' && railCalibSeg) {
         const normalized =
           trimmed.length > 0 ? trimmed : STANZA_DRUMS_DEFAULT_PATTERN;
         const { [railCalibSeg.id]: own, ...others } =
-          selected.drumPatternBySegmentId ?? {};
-        if (
-          stanzaDrumPatternsDiffer(normalized, stanzaSongDrumPattern(selected))
-        ) {
+          song.drumPatternBySegmentId ?? {};
+        if (stanzaDrumPatternsDiffer(normalized, stanzaSongDrumPattern(song))) {
           save({
             drumPatternBySegmentId: {
               ...others,
@@ -1661,14 +1692,23 @@ export default function StanzaWorkspace() {
       return;
     }
     const timingScope = selected.metronomeTimingScope ?? 'song';
+    const target = `${selected.id}:${timingScope === 'section' ? railCalibSeg?.id : ''}`;
+    if (drumDraftTargetRef.current !== target) {
+      // Another song or section: save what was typed for the last one, then show this one.
+      drumDraftTargetRef.current = target;
+      drumPatternSave.flush();
+    }
+    // Any write to the song runs this, so the stored pattern may be older than the typed one.
+    const song = drumPatternSave.withUnsaved(selected);
     if (timingScope === 'section' && railCalibSeg) {
       setDrumPatternDraft(
-        stanzaEffectiveDrumPatternForSection(selected, railCalibSeg.id).pattern
+        stanzaEffectiveDrumPatternForSection(song, railCalibSeg.id).pattern
       );
       return;
     }
-    setDrumPatternDraft(stanzaSongDrumPattern(selected));
+    setDrumPatternDraft(stanzaSongDrumPattern(song));
   }, [
+    drumPatternSave,
     railCalibSeg,
     railCalibSeg?.id,
     selected?.drumPattern,
@@ -1690,7 +1730,7 @@ export default function StanzaWorkspace() {
           localTransposeSemitones: clamped === 0 ? undefined : clamped,
         },
         selected,
-        (patch, opts) => void persistSong(patch, opts)
+        persistSong
       );
     },
     [persistSong, selected, transposeSave]
@@ -2261,14 +2301,25 @@ export default function StanzaWorkspace() {
     ) {
       return;
     }
-    const row = await stanzaDb.songs.get(selected.id);
-    if (!row?.localAudioBlob) return;
-    const prevSnap = structuredClone(row);
-    const next = stanzaSongAfterRemovingUploadedPracticeAudio(row);
+    // Before the write: by the time it lands, another song may be open and playing.
     pauseUnified();
     setPlayback((p) => ({ ...p, isPlaying: false }));
-    await stanzaDb.songs.put(next);
-    if (!isReplayingRef.current) {
+    const undoStackGeneration = undoStackGenerationRef.current;
+    const saved = await updateStanzaSongRow(
+      selected.id,
+      (row) =>
+        row.localAudioBlob
+          ? stanzaSongAfterRemovingUploadedPracticeAudio(row)
+          : row
+    );
+    if (!saved?.prev.localAudioBlob) return;
+    const prevSnap = structuredClone(saved.prev);
+    const { next } = saved;
+    // As in `persistSong`: closing the song cleared its undo steps, this one included.
+    if (
+      !isReplayingRef.current &&
+      undoStackGenerationRef.current === undoStackGeneration
+    ) {
       pushUndo({
         undo: async () => {
           await stanzaDb.songs.put(stanzaSongRestoredByUndo(prevSnap));
@@ -4574,6 +4625,13 @@ export default function StanzaWorkspace() {
         }}
       />
       {confirmRemoveAudioDialog}
+      <LabsFeedbackToast
+        message={droppedEditNotice}
+        severity="warning"
+        // Long enough to read a song title and note what to redo.
+        autoHideDuration={15000}
+        onClose={() => setDroppedEditNotice(null)}
+      />
     </Box>
   );
 }

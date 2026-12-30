@@ -39,6 +39,7 @@ const MUI_THEME =
 const MULTI_APP_INPUTS = {
   main: resolve(__dirname, 'src/index.html'),
   cats: resolve(__dirname, 'src/cats/index.html'),
+  cats_overhaul: resolve(__dirname, 'src/cats/overhaul/index.html'),
   zines: resolve(__dirname, 'src/zines/index.html'),
   corp: resolve(__dirname, 'src/corp/index.html'),
   drums: resolve(__dirname, 'src/drums/index.html'),
@@ -52,7 +53,6 @@ const MULTI_APP_INPUTS = {
   melodia: resolve(__dirname, 'src/melodia/index.html'),
   count: resolve(__dirname, 'src/count/index.html'),
   ui: resolve(__dirname, 'src/ui/index.html'),
-  agility: resolve(__dirname, 'src/agility/index.html'),
   encore: resolve(__dirname, 'src/encore/index.html'),
   stanza: resolve(__dirname, 'src/stanza/index.html'),
   sight: resolve(__dirname, 'src/sight/index.html'),
@@ -1327,7 +1327,7 @@ export default defineConfig({
      * than a global default nobody questions.
      */
     environment: 'node',
-    setupFiles: ['./shared/test/freshModules.ts', './shared/test/setupTests.ts', './shared/test/blockOutsideNetwork.ts', './words/test/setupProsodyDictionary.ts'],
+    setupFiles: ['./shared/test/freshModules.ts', './shared/test/dropGitHookEnv.ts', './shared/test/setupTests.ts', './shared/test/blockOutsideNetwork.ts', './words/test/setupProsodyDictionary.ts'],
     sequence: { setupFiles: 'list' }, // freshModules.ts must finish before the others start
     // Two groups that together hold every test file once (scripts/sharedSetupTests.mjs). `include` lives
     // here, not above: a project adds to the lists it inherits, so an `include` above would reach both.

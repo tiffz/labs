@@ -17,6 +17,14 @@ describe('isDrumsSelectionProtectedTarget', () => {
     expect(isDrumsSelectionProtectedTarget(target)).toBe(true);
   });
 
+  it('allows a picker from the phone bar, and the backdrop tap that closes it', () => {
+    document.body.innerHTML =
+      '<div class="MuiPopover-root"><div id="backdrop"></div><div><button id="target">7/8</button></div></div>';
+    for (const id of ['backdrop', 'target']) {
+      expect(isDrumsSelectionProtectedTarget(document.getElementById(id))).toBe(true);
+    }
+  });
+
   it('does not protect arbitrary page clicks', () => {
     document.body.innerHTML = '<main><button id="target">Elsewhere</button></main>';
     const target = document.getElementById('target');

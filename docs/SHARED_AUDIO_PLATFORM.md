@@ -37,6 +37,14 @@ Grid-aligned hit (click, dum/tak, pattern note)?
 
 **Forbidden for new code:** `playClickSampleAt(ctx, sample, ctx.currentTime)` on beat crossings; Words backing beat reactive `useEffect`; Stanza rAF immediate clicks.
 
+**Playing `click.mp3`:** start it with `startClick` (`src/shared/audio/clickService.ts`), never
+`source.start`. The file opens with 46 ms of silence, and `startClick` skips it.
+
+**Clicks beside notes** (Chords, Encore charts): poll `GridMetronomeScheduler` on the notes' own
+`AudioContext`, with a lead of 0 and a look-ahead of at least `CHART_LOOK_AHEAD_SEC`. Do not queue
+past the end of the song: the stop comes too late to call that click off. A lead does not queue clicks
+early; it sounds every one that much late. Pass `audioTime`, the clock reading the position came from.
+
 ## Decision tree — mix
 
 ```text
@@ -77,7 +85,7 @@ Midi loop capture playback and the Chords/Encore chart transport both run on
 
 ## Exceptions (documented, not templates)
 
-- **Agility** — `singInTimeClock` oscillators; out of scope
+- **Melodia**: a tune is a few bars and fully known, so `lessonAudio.ts` places every click on the audio clock before it starts. There is no look-ahead loop to keep alive.
 
 ## Lifecycle
 

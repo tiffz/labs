@@ -8,8 +8,7 @@ export type LyreflyRoute =
   | { kind: 'collections'; collectionId?: string }
   | { kind: 'project'; projectId: string; stage?: LyreflyWorkflowStage }
   | { kind: 'profile'; projectId: string }
-  | { kind: 'script'; projectId: string }
-  | { kind: 'share'; fileId: string };
+  | { kind: 'script'; projectId: string };
 
 const STAGE_IDS = new Set<LyreflyWorkflowStage>(['brainstorm', 'script', 'art', 'publish']);
 
@@ -41,9 +40,6 @@ export function parseLyreflyHash(hash: string): LyreflyRoute {
       ? (maybeStage as LyreflyWorkflowStage)
       : undefined;
     return { kind: 'project', projectId: segments[1], stage };
-  }
-  if (segments[0] === 'share' && segments[1]) {
-    return { kind: 'share', fileId: decodeURIComponent(segments[1]) };
   }
   if (segments[0] === 'script' && segments[1]) {
     return { kind: 'script', projectId: segments[1] };

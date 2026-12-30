@@ -10,7 +10,7 @@ import type { SongSection } from '../../shared/music/songSections';
 import { createWordsExportAdapter } from '../utils/exportAdapter';
 import type { WordRhythmGenerationSettings } from '../utils/prosodyEngine';
 import { DEFAULT_WORD_RESULT } from '../utils/wordsAppDefaults';
-import { isDefaultSong } from '../utils/wordsLink';
+import { canPlayLinkRhythm } from '../utils/wordsLink';
 import {
   buildChordLabelsByMeasure,
   buildChordStyleByMeasure,
@@ -142,7 +142,7 @@ export function useWordsSongModel(params: {
     [hasRhythm, sectionRenderPlans, sixteenthsPerMeasure]
   );
   const notation =
-    linkRhythm !== null && isDefaultSong(params) ? linkRhythm : generated.notation;
+    linkRhythm !== null && canPlayLinkRhythm(params) ? linkRhythm : generated.notation;
   const parsedRhythm = useMemo(
     () => parseRhythm(notation, timeSignature),
     [notation, timeSignature]

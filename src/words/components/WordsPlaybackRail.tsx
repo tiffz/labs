@@ -1,11 +1,19 @@
 import type { RefObject } from 'react';
+import LabsSelect from '../../shared/components/LabsSelect';
 import type { SongKey } from '../../shared/music/songKeyFormat';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import AppTooltip from '../../shared/components/AppTooltip';
 import BpmInput from '../../shared/components/music/BpmInput';
 import DiceIcon from '../../shared/components/DiceIcon';
 import KeyInput from '../../shared/components/music/KeyInput';
-import { MetronomeSplitControl, useMetronomePreferences, type MetronomePreferences } from '../../shared/audio/platform/metronome';
+import {
+  MetronomeSplitControl,
+  useMetronomePreferences,
+  type MetronomePreferences,
+} from '../../shared/audio/platform/metronome';
+import { useIsNarrowViewport } from '../../shared/layout/useViewportMatch';
+import { WORDS_PHONE_MAX_WIDTH_PX } from '../utils/wordsLayout';
+import WordsSongStrip from './WordsSongStrip';
 import WordsSoundSettingsPanel from './WordsSoundSettingsPanel';
 
 export type WordsPlaybackRailProps = {
@@ -55,6 +63,7 @@ export default function WordsPlaybackRail({
   metronomePrefsNonDefault: metronomePrefsNonDefaultProp,
   soundMenuProps,
 }: WordsPlaybackRailProps) {
+  const isPhone = useIsNarrowViewport(WORDS_PHONE_MAX_WIDTH_PX);
   const internalMetronomePrefs = useMetronomePreferences({
     storageKey: metronomePreferencesProp ? undefined : 'words-metronome-prefs',
     timeSignature,
@@ -71,72 +80,78 @@ export default function WordsPlaybackRail({
         onClick={onPlayStop}
         disabled={!canPlay}
       >
-        {isPlaying ? 'stop' : 'play'}
+        {isPlaying ? 'Stop' : 'Play'}
       </button>
-      <label className="words-inline-control words-inline-control-bpm">
-        bpm
-        <BpmInput
-          value={bpm}
-          onChange={onBpmChange}
-          min={40}
-          max={220}
-          className="words-bpm-input"
-          dropdownClassName="words-bpm-dropdown"
-          sliderClassName="words-bpm-slider"
-          trailingActions={
-            <AppTooltip title="Randomize tempo">
-              <button
-                type="button"
-                className="words-inline-dice-button words-icon-tooltip"
-                onClick={onRandomizeBpm}
-                aria-label="Randomize tempo"
-              >
-                <DiceIcon variant="single" size={15} />
-              </button>
-            </AppTooltip>
-          }
-        />
-      </label>
-      <label className="words-inline-control words-inline-control-key">
-        key
-        <KeyInput
-          value={songKey}
-          onChange={(next) => onKeyChange(next)}
-          className="words-key-input"
-          dropdownClassName="words-key-dropdown"
-          trailingActions={
-            <AppTooltip title="Randomize key">
-              <button
-                type="button"
-                className="words-inline-dice-button words-icon-tooltip"
-                onClick={onRandomizeKey}
-                aria-label="Randomize key"
-              >
-                <DiceIcon variant="single" size={15} />
-              </button>
-            </AppTooltip>
-          }
-        />
-      </label>
-      <label className="words-inline-control words-inline-control-meter">
-        meter
-        <select
-          value={`${timeSignature.numerator}/${timeSignature.denominator}`}
-          onChange={(event) => {
-            const [numerator, denominator] = event.target.value.split('/').map(Number);
-            onTimeSignatureChange({ numerator, denominator });
-          }}
-        >
-          {timeSignatureOptions.map((option) => (
-            <option
-              key={`${option.numerator}/${option.denominator}`}
-              value={`${option.numerator}/${option.denominator}`}
+      {isPhone ? null : (
+        <>
+          <label className="words-inline-control words-inline-control-bpm">
+            bpm
+            <BpmInput
+              value={bpm}
+              onChange={onBpmChange}
+              min={40}
+              max={220}
+              className="words-bpm-input"
+              dropdownClassName="words-bpm-dropdown"
+              sliderClassName="words-bpm-slider"
+              trailingActions={
+                <AppTooltip title="Randomize tempo">
+                  <button
+                    type="button"
+                    className="words-inline-dice-button words-icon-tooltip"
+                    onClick={onRandomizeBpm}
+                    aria-label="Randomize tempo"
+                  >
+                    <DiceIcon variant="single" size={15} />
+                  </button>
+                </AppTooltip>
+              }
+            />
+          </label>
+          <label className="words-inline-control words-inline-control-key">
+            key
+            <KeyInput
+              value={songKey}
+              onChange={(next) => onKeyChange(next)}
+              className="words-key-input"
+              dropdownClassName="words-key-dropdown"
+              trailingActions={
+                <AppTooltip title="Randomize key">
+                  <button
+                    type="button"
+                    className="words-inline-dice-button words-icon-tooltip"
+                    onClick={onRandomizeKey}
+                    aria-label="Randomize key"
+                  >
+                    <DiceIcon variant="single" size={15} />
+                  </button>
+                </AppTooltip>
+              }
+            />
+          </label>
+          <label className="words-inline-control words-inline-control-meter">
+            meter
+            <LabsSelect
+              value={`${timeSignature.numerator}/${timeSignature.denominator}`}
+              onChange={(event) => {
+                const [numerator, denominator] = event.target.value
+                  .split('/')
+                  .map(Number);
+                onTimeSignatureChange({ numerator, denominator });
+              }}
             >
-              {option.numerator}/{option.denominator}
-            </option>
-          ))}
-        </select>
-      </label>
+              {timeSignatureOptions.map((option) => (
+                <option
+                  key={`${option.numerator}/${option.denominator}`}
+                  value={`${option.numerator}/${option.denominator}`}
+                >
+                  {option.numerator}/{option.denominator}
+                </option>
+              ))}
+            </LabsSelect>
+          </label>
+        </>
+      )}
       <MetronomeSplitControl
         enabled={metronomeEnabled}
         onToggle={() => onMetronomeToggle(!metronomeEnabled)}
@@ -161,6 +176,19 @@ export default function WordsPlaybackRail({
         <span className="material-symbols-outlined">tune</span>
       </button>
       {soundMenuOpen ? <WordsSoundSettingsPanel {...soundMenuProps} /> : null}
+      {isPhone ? (
+        <WordsSongStrip
+          bpm={bpm}
+          onBpmChange={onBpmChange}
+          onRandomizeBpm={onRandomizeBpm}
+          songKey={songKey}
+          onKeyChange={onKeyChange}
+          onRandomizeKey={onRandomizeKey}
+          timeSignature={timeSignature}
+          timeSignatureOptions={timeSignatureOptions}
+          onTimeSignatureChange={onTimeSignatureChange}
+        />
+      ) : null}
     </div>
   );
 }

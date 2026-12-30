@@ -1,3 +1,4 @@
+import { startClick } from './clickService';
 import { createReverb, updateReverbLevel, convertReverbStrengthToWetLevel, type ReverbNodes } from './reverb';
 
 /**
@@ -244,14 +245,15 @@ export class AudioPlayer {
   }
 
   /**
-   * Shared buffer playback helper with optional absolute start time.
+   * Shared buffer playback helper with optional absolute start time. Clicks are not tracked as
+   * active, so stopping the drums leaves them ringing.
    */
   private playBuffer(
     buffer: AudioBuffer,
     volume: number,
     duration?: number,
     startTime?: number,
-    trackAsActive: boolean = true,
+    isClick: boolean = false,
     playbackRate: number = 1,
   ): void {
     if (!this.audioContext) return;
@@ -284,19 +286,20 @@ export class AudioPlayer {
       }
 
       const entry = { source, gain: gainNode, startAt };
-      if (trackAsActive) {
+      if (!isClick) {
         this.activeSources.add(entry);
       }
 
       source.onended = () => {
-        if (trackAsActive) {
+        if (!isClick) {
           this.activeSources.delete(entry);
         }
         source.disconnect();
         gainNode.disconnect();
       };
 
-      source.start(startAt);
+      if (isClick) startClick(source, startAt);
+      else source.start(startAt);
 
       if (duration !== undefined && duration > 0 && duration < 0.15) {
         source.stop(startAt + duration + 0.01);
@@ -348,7 +351,7 @@ export class AudioPlayer {
   async playClick(volume: number = 1.0): Promise<void> {
     const isReady = await this.ensureResumed();
     if (!isReady || !this.audioContext || !this.clickBuffer) return;
-    this.playBuffer(this.clickBuffer, volume, undefined, undefined, false);
+    this.playBuffer(this.clickBuffer, volume, undefined, undefined, true);
   }
 
   /**
@@ -358,7 +361,7 @@ export class AudioPlayer {
    */
   playClickNowIfReady(volume: number = 1.0, startTime?: number, playbackRate: number = 1): void {
     if (!this.audioContext || this.audioContext.state !== 'running' || !this.clickBuffer) return;
-    this.playBuffer(this.clickBuffer, volume, undefined, startTime, false, playbackRate);
+    this.playBuffer(this.clickBuffer, volume, undefined, startTime, true, playbackRate);
   }
 
   /**

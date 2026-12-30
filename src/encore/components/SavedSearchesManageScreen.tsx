@@ -112,6 +112,7 @@ function SavedSearchEditorCard(props: SavedSearchEditorCardProps): ReactElement 
     setVisibleFieldIds(saved.visibleFieldIds.length > 0 ? saved.visibleFieldIds : [...REPERTOIRE_FILTER_PINNED]);
     setFilterValues(normalizeSavedSearchFilterValues(saved.filterValues));
     setExcludedFieldIds(normalizeExcludedRepertoireFieldIds(saved.excludedFieldIds));
+    // eslint-disable-next-line labs-effects/no-draft-reset-in-effect -- runs only when this search itself is saved, never on a list reload
     setPlaylistDraft(saved.spotifyPlaylistId?.trim() ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- resync draft only when persisted row bumps updatedAt
   }, [saved.id, saved.updatedAt]);

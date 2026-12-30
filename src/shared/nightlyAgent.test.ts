@@ -96,7 +96,7 @@ describe('what the nightly agent may change', () => {
       'src/encore/spotify/pkce.ts',
       'src/lyrefly/script/useScriptAutosave.ts',
       'src/lyrefly/script/ScriptRichTextEditor.tsx',
-      'src/melodia/store.ts',
+      'src/melodia/storage.ts',
       'src/midi/store.tsx',
       'src/count/hooks/useSongProfiles.ts',
     ])('keeps %s closed', (path) => {
@@ -342,6 +342,18 @@ describe('what the agent remembers and does next', () => {
   it('stops when the log issue is closed or missing', () => {
     expect(step({ issue: { state: 'CLOSED' }, mainRun: red })).toBe('stop');
     expect(step({ issue: null })).toBe('stop');
+  });
+
+  it('stops when agent-loops refuses start (budget, master switch, or stop state)', () => {
+    const result = nextStep({
+      issue,
+      log: [],
+      pulls: [],
+      mainRun: red,
+      loopBlockers: ["the week's plan usage is 65% (limit 60%)"],
+    });
+    expect(result.do).toBe('stop');
+    expect(result.why).toContain('65%');
   });
 
   it('deals with trouble before new work', () => {

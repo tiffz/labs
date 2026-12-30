@@ -1,13 +1,20 @@
+import { useRef } from 'react';
 import { createPortal } from 'react-dom';
+import type { RhythmStyle } from '../utils/prosodyEngineTypes';
 import type { RefObject, ClipboardEvent } from 'react';
+import LabsSelect from '../../shared/components/LabsSelect';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import type { SongKey } from '../../shared/music/songKeyFormat';
 import type { ChordStyleId } from '../../shared/music/chordStyleOptions';
 import type { SongSection, SongSectionType } from '../../shared/music/songSections';
 import AppTooltip from '../../shared/components/AppTooltip';
 import DiceIcon from '../../shared/components/DiceIcon';
+import LabsDisclosureChevron from '../../shared/components/LabsDisclosureChevron';
+import { useIsNarrowViewport } from '../../shared/layout/useViewportMatch';
+import { WORDS_PHONE_MAX_WIDTH_PX } from '../utils/wordsLayout';
 import WordsChorusLinkMenuPopover from './WordsChorusLinkMenuPopover';
 import WordsRandomizeMenuPopover from './WordsRandomizeMenuPopover';
+import WordsSectionMoreMenu from './WordsSectionMoreMenu';
 import WordsSectionSettingsMenu from './WordsSectionSettingsMenu';
 import type { SectionSettingsPosition } from '../hooks/useSectionSettingsPortalPosition';
 import type { RandomizeMode } from '../utils/randomizeModes';
@@ -26,6 +33,7 @@ export type WordsSectionCardProps = {
   randomizeAnchorEl: HTMLElement | null;
   chorusLinkAnchorEl: HTMLElement | null;
   defaultTemplateNotation: string;
+  rhythmStyle: RhythmStyle;
   settingsMenuRef: RefObject<HTMLDivElement | null>;
   randomizeMenuRef: RefObject<HTMLDivElement | null>;
   chorusLinkMenuRef: RefObject<HTMLDivElement | null>;
@@ -87,6 +95,7 @@ export default function WordsSectionCard({
   randomizeAnchorEl,
   chorusLinkAnchorEl,
   defaultTemplateNotation,
+  rhythmStyle,
   settingsMenuRef,
   randomizeMenuRef,
   chorusLinkMenuRef,
@@ -125,6 +134,9 @@ export default function WordsSectionCard({
   timeSignature,
   metronomeEnabled,
 }: WordsSectionCardProps) {
+  const isPhone = useIsNarrowViewport(WORDS_PHONE_MAX_WIDTH_PX);
+  const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
+
   return (
     <div
       className={`words-section-card${isSettingsOpen ? ' is-settings-open' : ''}${
@@ -132,7 +144,8 @@ export default function WordsSectionCard({
       }`}
     >
       <div className="words-section-head">
-        <select
+        <LabsSelect
+          wrapperClassName="words-section-type"
           className="words-select-inline words-section-type-select"
           value={section.type}
           onChange={(event) => onTypeChange(event.target.value as SongSectionType)}
@@ -147,7 +160,7 @@ export default function WordsSectionCard({
           <option value="bridge">
             {sectionDisplayName.includes('Bridge') ? sectionDisplayName : 'Bridge'}
           </option>
-        </select>
+        </LabsSelect>
         {section.type === 'chorus' ? (
           <div
             className={`words-section-chorus-link-anchor${
@@ -172,12 +185,7 @@ export default function WordsSectionCard({
                     ? 'link'
                     : 'link_off'}
                 </span>
-                <span
-                  className="material-symbols-outlined words-chorus-link-trigger-chevron"
-                  aria-hidden
-                >
-                  expand_more
-                </span>
+                <LabsDisclosureChevron open={isChorusLinkMenuOpen} />
               </button>
             </AppTooltip>
             <WordsChorusLinkMenuPopover
@@ -224,6 +232,7 @@ export default function WordsSectionCard({
                     timeSignature={timeSignature}
                     metronomeEnabled={metronomeEnabled}
                     defaultTemplateNotation={defaultTemplateNotation}
+                    rhythmStyle={rhythmStyle}
                     onChordProgressionPreview={onChordProgressionPreview}
                     onChordProgressionCommit={onChordProgressionCommit}
                     onRandomizeChords={onRandomizeChords}
@@ -241,9 +250,9 @@ export default function WordsSectionCard({
             <button
               type="button"
               className={
-                isLoopActive
+                isLoopActive && !isPhone
                   ? 'words-button words-button-primary words-section-loop-button words-icon-tooltip'
-                  : 'words-button words-button-icon words-icon-tooltip'
+                  : `words-button words-button-icon words-icon-tooltip${isLoopActive ? ' is-playing' : ''}`
               }
               onClick={onToggleLoop}
               disabled={!canPlay}
@@ -252,50 +261,76 @@ export default function WordsSectionCard({
               {isLoopActive ? (
                 <>
                   <span className="material-symbols-outlined">pause</span>
-                  pause
+                  {isPhone ? null : 'Pause'}
                 </>
               ) : (
                 <span className="material-symbols-outlined">play_arrow</span>
               )}
             </button>
           </AppTooltip>
-          <AppTooltip
-            title={
-              section.isLocked
-                ? 'Section is locked and excluded from randomization'
-                : 'Lock this section to keep it unchanged when randomizing'
-            }
-          >
-            <button
-              type="button"
-              className={`words-button words-button-icon words-icon-tooltip${
-                section.isLocked ? ' is-open' : ''
-              }`}
-              onClick={onToggleLock}
-              aria-label={`Toggle lock for ${sectionDisplayName}`}
-            >
-              <span className="material-symbols-outlined">
-                {section.isLocked ? 'lock' : 'lock_open'}
-              </span>
-            </button>
-          </AppTooltip>
-          <div className="words-section-randomize-anchor" ref={randomizeAnchorRef}>
+          {isPhone && !section.isLocked ? null : (
             <AppTooltip
               title={
                 section.isLocked
-                  ? 'Section is locked'
-                  : 'Open randomization options for this section'
+                  ? 'Section is locked and excluded from randomization'
+                  : 'Lock this section to keep it unchanged when randomizing'
               }
             >
               <button
                 type="button"
-                className="words-button words-button-icon"
-                onClick={onToggleRandomizeMenu}
-                aria-label={`Randomize ${sectionDisplayName}`}
+                className={`words-button words-button-icon words-icon-tooltip${
+                  section.isLocked ? ' is-open' : ''
+                }`}
+                onClick={() => {
+                  // On a phone this button goes away with the lock, and would take the focus with it.
+                  if (isPhone) moreTriggerRef.current?.focus();
+                  onToggleLock();
+                }}
+                aria-label={`Toggle lock for ${sectionDisplayName}`}
+                aria-pressed={section.isLocked}
               >
-                <DiceIcon variant="single" size={16} />
+                <span className="material-symbols-outlined">
+                  {section.isLocked ? 'lock' : 'lock_open'}
+                </span>
               </button>
             </AppTooltip>
+          )}
+          <div
+            className="words-section-randomize-anchor"
+            ref={randomizeAnchorRef}
+          >
+            {isPhone ? (
+              <WordsSectionMoreMenu
+                triggerRef={moreTriggerRef}
+                sectionDisplayName={sectionDisplayName}
+                isLocked={section.isLocked}
+                isFirst={sections[0]?.id === section.id}
+                isLast={sections[sections.length - 1]?.id === section.id}
+                onRandomize={onToggleRandomizeMenu}
+                onToggleLock={onToggleLock}
+                onScrollIntoNotation={onScrollIntoNotation}
+                onMoveUp={onMoveUp}
+                onMoveDown={onMoveDown}
+                onRemove={onRemove}
+              />
+            ) : (
+              <AppTooltip
+                title={
+                  section.isLocked
+                    ? 'Section is locked'
+                    : 'Open randomization options for this section'
+                }
+              >
+                <button
+                  type="button"
+                  className="words-button words-button-icon"
+                  onClick={onToggleRandomizeMenu}
+                  aria-label={`Randomize ${sectionDisplayName}`}
+                >
+                  <DiceIcon variant="single" size={16} />
+                </button>
+              </AppTooltip>
+            )}
             <WordsRandomizeMenuPopover
               open={isRandomizeMenuOpen}
               anchorEl={randomizeAnchorEl}
@@ -304,51 +339,59 @@ export default function WordsSectionCard({
               onSelect={onRandomizeSelect}
             />
           </div>
-          <AppTooltip title="Show this section in notation">
-            <button
-              type="button"
-              className="words-button words-button-icon words-icon-tooltip"
-              onClick={onScrollIntoNotation}
-              aria-label={`Show ${sectionDisplayName} in notation`}
-            >
-              <span className="material-symbols-outlined">visibility</span>
-            </button>
-          </AppTooltip>
-          <AppTooltip title="Move section up">
-            <button
-              type="button"
-              className="words-button words-button-icon words-icon-tooltip"
-              onClick={onMoveUp}
-              aria-label={`Move ${sectionDisplayName} up`}
-            >
-              <span className="material-symbols-outlined">arrow_upward</span>
-            </button>
-          </AppTooltip>
-          <AppTooltip title="Move section down">
-            <button
-              type="button"
-              className="words-button words-button-icon words-icon-tooltip"
-              onClick={onMoveDown}
-              aria-label={`Move ${sectionDisplayName} down`}
-            >
-              <span className="material-symbols-outlined">arrow_downward</span>
-            </button>
-          </AppTooltip>
-          <AppTooltip title="Delete section">
-            <button
-              type="button"
-              className="words-button words-button-icon words-button-danger words-icon-tooltip"
-              onClick={onRemove}
-              aria-label={`Remove ${sectionDisplayName}`}
-            >
-              <span className="material-symbols-outlined">delete</span>
-            </button>
-          </AppTooltip>
+          {isPhone ? null : (
+            <>
+              <AppTooltip title="Show this section in notation">
+                <button
+                  type="button"
+                  className="words-button words-button-icon words-icon-tooltip"
+                  onClick={onScrollIntoNotation}
+                  aria-label={`Show ${sectionDisplayName} in notation`}
+                >
+                  <span className="material-symbols-outlined">visibility</span>
+                </button>
+              </AppTooltip>
+              <AppTooltip title="Move section up">
+                <button
+                  type="button"
+                  className="words-button words-button-icon words-icon-tooltip"
+                  onClick={onMoveUp}
+                  aria-label={`Move ${sectionDisplayName} up`}
+                >
+                  <span className="material-symbols-outlined">
+                    arrow_upward
+                  </span>
+                </button>
+              </AppTooltip>
+              <AppTooltip title="Move section down">
+                <button
+                  type="button"
+                  className="words-button words-button-icon words-icon-tooltip"
+                  onClick={onMoveDown}
+                  aria-label={`Move ${sectionDisplayName} down`}
+                >
+                  <span className="material-symbols-outlined">
+                    arrow_downward
+                  </span>
+                </button>
+              </AppTooltip>
+              <AppTooltip title="Delete section">
+                <button
+                  type="button"
+                  className="words-button words-button-icon words-button-danger words-icon-tooltip"
+                  onClick={onRemove}
+                  aria-label={`Remove ${sectionDisplayName}`}
+                >
+                  <span className="material-symbols-outlined">delete</span>
+                </button>
+              </AppTooltip>
+            </>
+          )}
         </div>
       </div>
       <textarea
         className="words-textarea words-section-textarea"
-        rows={4}
+        rows={isPhone ? Math.max(2, effectiveLyrics.split('\n').length) : 4}
         value={effectiveLyrics}
         onPaste={onLyricsPaste}
         onChange={(event) => onLyricsChange(event.target.value)}

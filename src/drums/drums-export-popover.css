@@ -8,7 +8,7 @@
 }
 
 .shared-export-panel.shared-export-panel-drums {
-  width: min(360px, calc(100vw - 24px));
+  width: min(360px, calc(100vw - 34px));
   max-height: min(78vh, 560px);
   padding: 0;
   gap: 0;
@@ -38,7 +38,7 @@
 }
 
 .shared-export-panel-drums .shared-export-subtitle {
-  margin: 0.75rem 0 0.52rem;
+  margin-block: 0.75rem 0.52rem;
   font-size: 0.67rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -78,7 +78,7 @@
 .shared-export-panel-drums
   .shared-export-format-row:has(input[type='radio']:checked):not(.disabled) {
   border-color: var(--primary-purple);
-  background: #fff;
+  background: color-mix(in srgb, var(--primary-purple) 14%, #fff);
 }
 
 .shared-export-panel-drums .shared-export-format-row input[type='radio'] {

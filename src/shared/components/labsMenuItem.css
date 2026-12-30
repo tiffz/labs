@@ -1,0 +1,58 @@
+/* A row in a menu or under a picker: an icon and a name, 44px tall.
+   Menus render in a portal, so set these on :root:
+   --labs-menu-item-color (default: the theme's text) and --labs-menu-item-danger. */
+.labs-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--labs-menu-item-color, var(--theme-text, #1f2937));
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.labs-menu-item:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--theme-primary, #475569) 10%,
+    transparent
+  );
+}
+
+.labs-menu-item:focus-visible {
+  outline: 2px solid var(--theme-primary, #475569);
+  outline-offset: -2px;
+}
+
+.labs-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Repeated class: Google's stylesheet sets 24px outside any layer. */
+.labs-menu-item .material-symbols-outlined.material-symbols-outlined {
+  font-size: 20px;
+}
+
+.labs-more-menu {
+  min-width: 224px;
+  padding: 6px;
+}
+
+.labs-more-menu hr {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--theme-border, #e5e7eb);
+}
+
+.labs-more-menu hr + .labs-menu-item {
+  color: var(--labs-menu-item-danger, #b91c1c);
+}

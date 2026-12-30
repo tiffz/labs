@@ -16,7 +16,6 @@ const APP_THEME_IDS: AppThemeId[] = [
   'pulse',
   'story',
   'zines',
-  'agility',
   'midi',
   'encore',
   'stanza',

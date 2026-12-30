@@ -1,20 +1,676 @@
 {
-  "total": 660,
+  "total": 617,
   "byRule": {
-    "react-hooks/config": 0,
-    "react-hooks/error-boundaries": 0,
-    "react-hooks/gating": 0,
-    "react-hooks/globals": 0,
-    "react-hooks/immutability": 15,
-    "react-hooks/incompatible-library": 0,
-    "react-hooks/preserve-manual-memoization": 23,
-    "react-hooks/purity": 7,
-    "react-hooks/refs": 420,
-    "react-hooks/set-state-in-effect": 184,
-    "react-hooks/set-state-in-render": 0,
     "react-hooks/static-components": 9,
-    "react-hooks/unsupported-syntax": 0,
-    "react-hooks/use-memo": 2
+    "react-hooks/use-memo": 2,
+    "react-hooks/preserve-manual-memoization": 23,
+    "react-hooks/immutability": 15,
+    "react-hooks/globals": 0,
+    "react-hooks/refs": 390,
+    "react-hooks/set-state-in-effect": 172,
+    "react-hooks/error-boundaries": 0,
+    "react-hooks/purity": 6,
+    "react-hooks/set-state-in-render": 0,
+    "react-hooks/config": 0,
+    "react-hooks/gating": 0,
+    "react-hooks/incompatible-library": 0,
+    "react-hooks/unsupported-syntax": 0
   },
-  "note": "React-compiler react-hooks rule violations across src (14 rules held off in eslint.config.js). Ratchet DOWN only. Regenerate: node scripts/check-react-hooks-ratchet.mjs --update"
+  "byFile": {
+    "src/cats/App.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/cats/components/game/CatInteractionManager.tsx": {
+      "react-hooks/immutability": 4,
+      "react-hooks/purity": 3,
+      "react-hooks/refs": 29
+    },
+    "src/cats/components/game/World2D.tsx": {
+      "react-hooks/refs": 5,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/cats/components/ui/NotificationQueue.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/cats/context/useWorld.ts": {
+      "react-hooks/immutability": 1
+    },
+    "src/cats/context/WorldProvider.tsx": {
+      "react-hooks/immutability": 1,
+      "react-hooks/refs": 3
+    },
+    "src/cats/hooks/useAchievementSystem.ts": {
+      "react-hooks/use-memo": 2
+    },
+    "src/cats/hooks/useCatPositionNew.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/cats/hooks/useCatSystem.ts": {
+      "react-hooks/immutability": 1,
+      "react-hooks/refs": 2
+    },
+    "src/cats/hooks/useInitialSpawn.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/cats/hooks/useMouseTracking.ts": {
+      "react-hooks/purity": 1,
+      "react-hooks/refs": 2
+    },
+    "src/cats/hooks/useStableCallback.ts": {
+      "react-hooks/refs": 8
+    },
+    "src/chords/App.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/chords/components/ManualControls.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/chords/components/OptionChip.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/count/App.tsx": {
+      "react-hooks/refs": 21,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/count/components/BpmControl.tsx": {
+      "react-hooks/refs": 2
+    },
+    "src/count/components/CountInOverlay.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/count/hooks/useSongProfiles.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/drums/App.tsx": {
+      "react-hooks/preserve-manual-memoization": 1
+    },
+    "src/drums/components/BeatGroupingField.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/drums/components/DownloadDropdown.tsx": {
+      "react-hooks/refs": 2,
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/drums/components/RhythmInfoCard.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/drums/components/RhythmInput.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/drums/components/SettingsMenu.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/drums/components/VexFlowRenderer.tsx": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/drums/hooks/useTabImport.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/AddSongDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/AddToPracticeDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/BulkPerformanceImportDialog.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/encore/components/BulkScoreImportDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/BulkVideoSongMatchDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/EncoreAccountMenu.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/encore/components/EncoreMainShell.tsx": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/EncoreRecoverDataDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/EncoreStreamingHoverCard.tsx": {
+      "react-hooks/set-state-in-effect": 3
+    },
+    "src/encore/components/GuestShareView.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/LibraryScreen.tsx": {
+      "react-hooks/refs": 26,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/libraryScreen/useDebouncedSearchDraft.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/components/libraryScreen/useLibraryRepertoireFilters.ts": {
+      "react-hooks/refs": 8
+    },
+    "src/encore/components/performance/PerformanceSavedVideoPreview.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/performance/useLocalVideoObjectUrl.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/PerformancesScreen.tsx": {
+      "react-hooks/preserve-manual-memoization": 6,
+      "react-hooks/refs": 44,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/performancesScreen/usePerformancesColumns.tsx": {
+      "react-hooks/refs": 2
+    },
+    "src/encore/components/PerformancesWrappedScreen.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/encore/components/PerformanceVideoThumb.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/PlaylistImportDialog.tsx": {
+      "react-hooks/set-state-in-effect": 4
+    },
+    "src/encore/components/practice/PracticeExerciseFocusDialog.tsx": {
+      "react-hooks/refs": 12,
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/encore/components/PracticeScreen.tsx": {
+      "react-hooks/refs": 28,
+      "react-hooks/set-state-in-effect": 5
+    },
+    "src/encore/components/SavedSearchesManageScreen.tsx": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/SharePanel.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/encore/components/song/PracticeResourceDnD.tsx": {
+      "react-hooks/refs": 2
+    },
+    "src/encore/components/song/useSongPageMediaHub.tsx": {
+      "react-hooks/set-state-in-effect": 3
+    },
+    "src/encore/components/SongPage.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/encore/components/SpotifyPrivacyAckDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/components/SyncConflictReviewDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/context/EncoreActionsContext.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/context/EncoreAuthContext.tsx": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/encore/context/EncoreDriveUploadDedupContext.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/context/EncoreMediaPlaybackContext.tsx": {
+      "react-hooks/preserve-manual-memoization": 5,
+      "react-hooks/refs": 9,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/context/EncoreOriginalsLibraryContext.tsx": {
+      "react-hooks/refs": 5
+    },
+    "src/encore/context/EncoreSyncContext.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/drive/useDriveFileThumbnailSrc.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/hooks/useDebouncedSpotifyTrackSearch.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/hooks/useEncoreOriginalDraftUndo.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/hooks/useEncoreSongDraftUndo.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/originals/components/chart/OriginalsPaintSectionHeading.tsx": {
+      "react-hooks/refs": 4
+    },
+    "src/encore/originals/components/OriginalChordPlayback.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/originals/components/OriginalsChartReadView.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/originals/components/OriginalsLibraryScreen.tsx": {
+      "react-hooks/refs": 3
+    },
+    "src/encore/originals/components/OriginalSongPage.tsx": {
+      "react-hooks/set-state-in-effect": 3
+    },
+    "src/encore/originals/components/OriginalsSongDashboardView.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/originals/components/OriginalsSongWorkspace.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/originals/hooks/useOriginalsChartLayout.ts": {
+      "react-hooks/refs": 2
+    },
+    "src/encore/originals/hooks/useOriginalsChordNotation.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/originals/hooks/useOriginalsSongFilesPanel.tsx": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/originals/hooks/useOriginalTakePlayable.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/ui/EncoreBpmChip.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/ui/EncoreDateRangeFilterMenu.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/ui/EncoreDriveFolderPasteOrBrowseBlock.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/ui/EncoreKeyChip.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/ui/EncoreMrtColumnHeader.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/ui/EncoreSpotifyMenuSearchField.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/ui/EncoreSynchronizableSpotifyPlaylistPanel.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/encore/ui/EncoreTimeSignatureChip.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/ui/InlineEditChip.tsx": {
+      "react-hooks/refs": 3
+    },
+    "src/encore/ui/InlineSongTagsCell.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/encore/ui/useEncoreMenuSpotifySearch.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/utils/useEncoreInViewport.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/encore/utils/useEncoreTabFrozenSnapshot.ts": {
+      "react-hooks/refs": 2
+    },
+    "src/encore/youtube/useYoutubeOembedForMediaChip.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/BulkAddTagsDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/BulkSetSourceDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/DeleteCollectionDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/GestureOrganizeDuplicatesDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/InlinePackName.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/InlinePackSourceLink.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/MergeCollectionsDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/PackPreviewCell.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/components/PracticeTab.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/gesture/hooks/useGestureCollectionUpload.ts": {
+      "react-hooks/purity": 1,
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/hooks/useGestureImagePrefetch.ts": {
+      "react-hooks/set-state-in-effect": 3
+    },
+    "src/gesture/hooks/useGestureSessionPhotoPipeline.ts": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/hooks/usePackPreviewUrls.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/gesture/session/useDrawingTimer.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/ArtPageGrid.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/ComicProfileView.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/ConceptArtDetailDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/LyreflyComicBookPreview.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/LyreflyComicReaderDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/LyreflyMemoriesPanel.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/LyreflyProfileConceptGallery.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/LyreflyProfileStudioTabs.tsx": {
+      "react-hooks/preserve-manual-memoization": 1
+    },
+    "src/lyrefly/components/LyreflyPublishLogGrid.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/LyreflyVersionPreviewDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/ProjectWorkbench.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/PublishDateChip.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/lyrefly/components/PublishPlatformIcon.tsx": {
+      "react-hooks/static-components": 1
+    },
+    "src/lyrefly/components/PublishStage.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/components/SketchbookSeedEditor.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/lyrefly/hooks/useConceptArtSelection.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/midi/components/MidiIntStepper.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/midi/components/MidiOptionSelect.tsx": {
+      "react-hooks/refs": 6
+    },
+    "src/midi/store.tsx": {
+      "react-hooks/refs": 2
+    },
+    "src/muscle/components/canvas/AnatomySceneEnvironment.tsx": {
+      "react-hooks/immutability": 1
+    },
+    "src/muscle/components/canvas/GlbAnatomyMesh.tsx": {
+      "react-hooks/immutability": 1
+    },
+    "src/muscle/components/canvas/GlbAtlasMirrorMesh.tsx": {
+      "react-hooks/immutability": 2
+    },
+    "src/muscle/components/canvas/TrainingCanvas.tsx": {
+      "react-hooks/immutability": 1
+    },
+    "src/palette/App.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/palette/hooks/usePalettegenGallery.ts": {
+      "react-hooks/purity": 1,
+      "react-hooks/refs": 4
+    },
+    "src/pitch/App.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/scales/components/SessionScreen.tsx": {
+      "react-hooks/refs": 16,
+      "react-hooks/set-state-in-effect": 7
+    },
+    "src/scales/components/useAutoLoopScheduler.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/scales/store.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/scrapboard/components/ScrapboardArrangementField.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/scrapboard/components/ScrapboardPageFinishBar.tsx": {
+      "react-hooks/refs": 4
+    },
+    "src/scrapboard/components/ScrapboardToolbar.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/scrapboard/hooks/useScrapboardBoard.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/audio/platform/hooks/usePlatformMediaMetronome.ts": {
+      "react-hooks/refs": 2
+    },
+    "src/shared/audio/platform/metronome/components/MetronomeSplitControl.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/shared/comic/EmojiCharacterMarker.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/components/music/BpmInput.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/components/music/ChordProgressionInput.tsx": {
+      "react-hooks/refs": 3
+    },
+    "src/shared/components/music/ChordStyleInput.tsx": {
+      "react-hooks/refs": 3
+    },
+    "src/shared/components/music/DrumAccompaniment.tsx": {
+      "react-hooks/refs": 9,
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/shared/components/music/KeyInput.tsx": {
+      "react-hooks/refs": 3
+    },
+    "src/shared/components/music/PlaybackSoundSelect.tsx": {
+      "react-hooks/refs": 6
+    },
+    "src/shared/components/music/PlaybackSpeedControl.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/components/music/SharedExportPopover.tsx": {
+      "react-hooks/set-state-in-effect": 3
+    },
+    "src/shared/components/music/TimeSignatureInput.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/components/RichTextEditor.tsx": {
+      "react-hooks/refs": 5
+    },
+    "src/shared/drive/LabsDriveFolderPasteOrBrowseBlock.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/drive/useLabsDrivePortfolioAutoSync.ts": {
+      "react-hooks/refs": 8
+    },
+    "src/shared/drive/useLabsPortfolioHistoryRecovery.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/shared/google/labsGoogleSessionConsumers.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/google/LabsPortfolioConflictReviewDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/google/LabsPortfolioDriveHistoryRecoverDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/google/useLabsDriveSyncToastMessage.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/google/useLabsGoogleDriveNeedsSignIn.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/shared/hooks/useChartChordPlayback.ts": {
+      "react-hooks/refs": 3
+    },
+    "src/shared/hooks/useSampledPianoPreload.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/shared/media/LabsWikimediaImageField.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/shared/palette/LabsPaletteField.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/shared/session/useLabsGoogleSessionRefresh.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/shared/undo/LabsUndoContext.tsx": {
+      "react-hooks/refs": 3
+    },
+    "src/shared/utils/useLabsObjectUrl.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/sight/App.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/sight/components/reveal/MatchReveal.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/sight/phases/PracticePhase.tsx": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/sight/phases/SandboxPhase.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/stanza/components/StanzaAudioDownloadButton.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/stanza/components/StanzaLibraryThumb.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/stanza/components/StanzaSongTitleEditor.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/stanza/components/StanzaSuggestSectionsDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/stanza/components/StanzaTapTempoDialog.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/stanza/components/StanzaTimeline.tsx": {
+      "react-hooks/preserve-manual-memoization": 4,
+      "react-hooks/refs": 2
+    },
+    "src/stanza/hooks/useStanzaDriveBackup.tsx": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/stanza/hooks/useStanzaFileDrop.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/stanza/hooks/useStanzaLocalPlaybackObjectUrls.ts": {
+      "react-hooks/refs": 8
+    },
+    "src/stanza/hooks/useStanzaLocalStemMixer.ts": {
+      "react-hooks/refs": 2,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/stanza/hooks/useStanzaUnifiedTransport.ts": {
+      "react-hooks/preserve-manual-memoization": 5,
+      "react-hooks/refs": 2
+    },
+    "src/story/components/BeatChart.tsx": {
+      "react-hooks/immutability": 1
+    },
+    "src/ui/App.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/ui/RegressionPanel.tsx": {
+      "react-hooks/set-state-in-effect": 3
+    },
+    "src/words/App.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/words/components/LyricImportModal.tsx": {
+      "react-hooks/set-state-in-effect": 2
+    },
+    "src/words/components/WordsScoreActionsBar.tsx": {
+      "react-hooks/refs": 2
+    },
+    "src/words/components/WordsStickyControlsSection.tsx": {
+      "react-hooks/refs": 1
+    },
+    "src/words/hooks/useSectionSettingsPortalPosition.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/words/hooks/useWordsChordPlayback.ts": {
+      "react-hooks/immutability": 2,
+      "react-hooks/refs": 1
+    },
+    "src/words/hooks/useWordsPlaybackLifecycle.ts": {
+      "react-hooks/refs": 1
+    },
+    "src/words/hooks/useWordsSectionsState.tsx": {
+      "react-hooks/preserve-manual-memoization": 1
+    },
+    "src/words/hooks/useWordsUrlState.ts": {
+      "react-hooks/refs": 1,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/App.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/components/DriveFolderImportDialog.tsx": {
+      "react-hooks/refs": 3,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/components/LibrarySearchField.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/components/LocalBatchImportDialog.tsx": {
+      "react-hooks/refs": 2,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/components/OrganizeLibraryDialog.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/hooks/useElementClientSize.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/hooks/useZineboxGoogleAccessToken.ts": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/reader/ReaderView.tsx": {
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zinebox/reader/useReaderImmersive.ts": {
+      "react-hooks/refs": 2,
+      "react-hooks/set-state-in-effect": 1
+    },
+    "src/zines/App.tsx": {
+      "react-hooks/set-state-in-effect": 3,
+      "react-hooks/static-components": 8
+    }
+  },
+  "note": "Per-file × per-rule React-compiler react-hooks ratchet across src (14 rules held off in eslint.config.js to keep lint fast). Ratchet DOWN only. Regenerate: node scripts/check-react-hooks-ratchet.mjs --update"
 }

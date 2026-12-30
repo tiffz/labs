@@ -23,11 +23,11 @@ export const footNodes = [
     layout: { position: [0.24, -1.43, 0.2], scale: [0.12, 0.03, 0.16] },
     cameraPresetKey: 'foot',
   }),
-  muscle('muscle_abductor_hallucis', 'Abductor hallucis', 'foot', 1, 'cylinder', {
+  muscle('muscle_abductor_hallucis', 'Abductor hallucis', 'foot', 0, 'cylinder', {
     layout: { position: [0.14, -1.42, 0.08], scale: [0.08, 0.04, 0.14] },
     cameraPresetKey: 'foot',
   }),
-  muscle('muscle_flexor_digitorum_brevis', 'Flexor digitorum brevis', 'foot', 1, 'box', {
+  muscle('muscle_flexor_digitorum_brevis', 'Flexor digitorum brevis', 'foot', 0, 'box', {
     layout: { position: [0.2, -1.41, 0.1], scale: [0.12, 0.03, 0.1] },
     cameraPresetKey: 'foot',
   }),

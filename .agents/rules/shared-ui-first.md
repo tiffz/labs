@@ -1,8 +1,7 @@
 ---
 description: Search shared UI before building new controls
-globs:
-  - src/**/components/**/*
-  - src/**/App.tsx
+trigger: glob
+globs: 'src/**/components/**/*, src/**/App.tsx'
 ---
 
 # Shared UI first

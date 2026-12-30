@@ -1,4 +1,4 @@
-import { useMemo, type RefObject } from 'react';
+import { useMemo, type ReactNode, type RefObject } from 'react';
 import AnchoredPopover from '../AnchoredPopover';
 import { DISPLAY_KEYS_12, type MusicKey } from '../../music/musicInputConstants';
 import type { HarmonicMode } from '../../music/chordTheory';
@@ -17,11 +17,16 @@ export type KeyInputPickerProps = {
   menuKeys?: ReadonlyArray<MusicKey>;
   dropdownClassName?: string;
   dropdownOffsetPx?: number;
+  dropdownWidthPx?: number;
+  /** The least space to the screen's edge. */
+  marginThreshold?: number;
   menuClassName?: string;
   menuItemClassName?: string;
   paperRef?: RefObject<HTMLDivElement | null>;
   /** When true, show a Clear action at the bottom of the menu (avoids a separate chip-adjacent button). */
   clearable?: boolean;
+  /** Extra actions under the keys, such as a random key. */
+  footer?: ReactNode;
 };
 
 /** Shared major/minor key grid popover (used by full `KeyInput` and chip triggers). */
@@ -36,10 +41,13 @@ export function KeyInputPicker({
   menuKeys = DISPLAY_KEYS_12,
   dropdownClassName,
   dropdownOffsetPx,
+  dropdownWidthPx,
+  marginThreshold,
   menuClassName,
   menuItemClassName,
   paperRef,
   clearable = false,
+  footer,
 }: KeyInputPickerProps) {
   const hasValue = value != null && value.trim().length > 0;
   const parsed = useMemo(
@@ -56,12 +64,15 @@ export function KeyInputPicker({
       open={Boolean(open && anchorEl)}
       anchorEl={anchorEl}
       onClose={onClose}
+      marginThreshold={marginThreshold}
       placement="bottom-start"
       paperClassName={['shared-key-dropdown', dropdownClassName].filter(Boolean).join(' ')}
       slotProps={{
         paper: {
+          role: 'dialog',
+          'aria-label': 'Key',
           ref: paperRef,
-          style: dropdownOffsetPx !== undefined ? { marginTop: `${dropdownOffsetPx}px` } : undefined,
+          style: { marginTop: dropdownOffsetPx, width: dropdownWidthPx },
         },
       }}
     >
@@ -110,6 +121,7 @@ export function KeyInputPicker({
             Clear
           </button>
         ) : null}
+        {footer}
       </div>
     </AnchoredPopover>
   );

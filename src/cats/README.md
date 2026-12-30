@@ -29,6 +29,10 @@ An incremental clicker game featuring an adorable cat in a 2D side-view world en
 - **Infinite Progression**: All upgrade paths continue indefinitely
 - **Achievement Rewards**: Milestones and awards provide permanent bonuses
 
+## Two versions
+
+`/cats/` is the live game, in this folder. A larger, unfinished version called _Meets Expectations_ is shelved in [`overhaul/`](overhaul/) and opens only at `/cats/overhaul/`. [`overhaul/STATUS.md`](overhaul/STATUS.md) says what state it is in, what the owner still has to judge, and how to finish it or remove it.
+
 ## Development
 
 See [`../../AGENTS.md`](../../AGENTS.md) for agent workflow and `DEVELOPMENT.md` for architecture decision records.

@@ -33,15 +33,14 @@ mechanical and takes a minute; a permanently noisy history does not go away.
 
 ## When to open a PR vs push to `main`
 
-| Situation                              | Prefer                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------- |
-| Feature, refactor, multi-file, full CI | **PR**                                                                    |
-| Agent batch / roadmap slices           | **PR per slice** — skill `labs-split-to-prs`                              |
-| Docs-only typo, need live in seconds   | Direct `main` OK if you accept skipping PR CI (still `npm run presubmit`) |
-| Visual/audio baseline updates          | **PR + explicit human review** of diffs — never silent refresh            |
-| Hotfix for broken `main`               | Branch + PR; [ROLLBACK.md](ROLLBACK.md) if already deployed               |
+| Situation                              | Prefer                                                                |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| Feature, refactor, multi-file, full CI | **PR**                                                                |
+| Agent batch / roadmap slices           | **PR per slice** — skill `labs-split-to-prs`                          |
+| Visual/audio baseline updates          | **PR**, reviewed per skill `labs-visual-regression` § Approval policy |
+| Hotfix for broken `main`               | Branch + PR; [ROLLBACK.md](ROLLBACK.md) if already deployed           |
 
-Default for agents: **branch → PR → merge**, unless told “commit/push to main.”
+Default for agents: **branch → PR → merge**. GitHub refuses a direct push to `main`.
 
 ## Branch naming
 
@@ -94,7 +93,7 @@ Use [`.github/pull_request_template.md`](../.github/pull_request_template.md). S
 
 ### 4. Auto-merge + CI without blocking
 
-**Default agent flow** (do not idle on CI): rule [`.cursor/rules/ci-background-watch.mdc`](../.cursor/rules/ci-background-watch.mdc).
+**Default agent flow** (do not idle on CI): rule [`.agents/rules/ci-background-watch.md`](../.agents/rules/ci-background-watch.md).
 
 ```bash
 gh pr merge <n> --auto --squash --delete-branch
@@ -112,7 +111,7 @@ gh pr list --json number,files --jq '.[] | "\(.number) \(.files[].path)"' | grep
 
 Presubmit is the real gate; CI is the safety net. On failure: `npm run report:ci-failure -- <run-id>`, fix in PR scope, push, restart watch. Foreground babysit only when user asked to merge now, hotfix for broken `main`, or last action of the session — skill **`labs-babysit-pr`**.
 
-**Branch protection makes auto-merge real:** `main` requires the `checks`, `build`, `vitest`, and `e2e` status checks (classic protection, `enforce_admins: false`), so `--auto` genuinely waits for green instead of merging instantly. Admin direct pushes to `main` bypass the checks — those stay covered by `ci:watch` only. If CI job names change in `ci.yml`, update the required contexts:
+**Branch protection makes auto-merge real:** `main` requires the `checks`, `build`, `vitest`, and `e2e` status checks (classic protection, `enforce_admins: true`), so `--auto` genuinely waits for green instead of merging instantly. If CI job names change in `ci.yml`, update the required contexts:
 
 ```bash
 gh api repos/tiffz/labs/branches/main/protection --jq .required_status_checks.contexts
@@ -123,7 +122,7 @@ gh api repos/tiffz/labs/branches/main/protection --jq .required_status_checks.co
 | Do locally before push                               | Defer to CI                   |
 | ---------------------------------------------------- | ----------------------------- |
 | `npm run presubmit`                                  | Full Vitest, e2e smoke, build |
-| `npm run test:e2e:smoke` when touching routes/shells | Visual regression (advisory)  |
+| `npm run test:e2e:smoke` when touching routes/shells | Visual regression (Linux CI)  |
 
 Honest limits: background watchers are session-scoped; auto-merge still lands green PRs after the session ends. Never claim merged/green without observing it. Reliability notes: [`CI_RELIABILITY.md`](CI_RELIABILITY.md).
 
@@ -141,7 +140,7 @@ Stacked PRs: merge foundation first; rebase/merge `main` into downstream before 
 
 ## Splitting large work
 
-Skill **`labs-split-to-prs`**. Feature trains that touch CI + multiple apps + e2e: infra slice → app slice(s) → baselines slice. Merge sequentially (green CI each). Set `LABS_PRESUBMIT_PUSH=1` to enforce e2e on every push via Husky.
+Skill **`labs-split-to-prs`**. Feature trains that touch CI + multiple apps + e2e: infra slice → app slice(s) → baselines slice. Merge sequentially (green CI each). Set `LABS_FULL_E2E_PUSH=1` to run the full cross-app e2e smoke on push via Husky.
 
 ## Agent + user conventions
 

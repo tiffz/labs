@@ -33,6 +33,38 @@ interface PendingEdit {
    * another device, and writing over it would delete it everywhere on the next sync.
    */
   seen: Record<string, string[]>;
+  /**
+   * Per field: the fields saved in the same edit. They depend on each other (moving a section start
+   * also moves its beat offset), so replay applies all of them or none.
+   */
+  savedWith?: Record<string, string[]>;
+}
+
+/** An edit that could not be restored, because something newer had changed the same song. */
+export interface DroppedStanzaEdit {
+  title: string;
+  /** What the edit changed, in the words the screen uses. */
+  changed: string;
+}
+
+const FIELD_NAMES: Partial<Record<keyof StanzaSong, string>> = {
+  drumPattern: 'drum pattern',
+  drumPatternBySegmentId: 'drum pattern',
+  localTransposeSemitones: 'pitch',
+  markers: 'section',
+  metronomeBySegmentId: 'tempo or Beat 1',
+  metronomeSongCalibration: 'tempo or Beat 1',
+  stems: 'layer',
+  title: 'title',
+};
+
+let droppedEdits: DroppedStanzaEdit[] = [];
+
+/** Edits dropped when the library opened. Each is returned once, so the user hears of it once. */
+export function takeDroppedStanzaEdits(): DroppedStanzaEdit[] {
+  const taken = droppedEdits;
+  droppedEdits = [];
+  return taken;
 }
 
 /** Notes whose save failed while the page stayed open. A later edit must not carry them along. */
@@ -135,6 +167,7 @@ function dropFields(
     cleared: note.cleared.filter((field) => !drop(field)),
     seen: keep(note.seen),
     owners: keep(note.owners ?? {}),
+    savedWith: keep(note.savedWith ?? {}),
   };
 }
 
@@ -146,16 +179,16 @@ function clearEdit(key: string, token: string, now: number): void {
     const owner = note.owners?.[field];
     return owner === token || (owner != null && failedTokens.has(owner));
   });
-  if (Object.keys(rest.seen).length === 0) {
-    localStorage.removeItem(key);
-    return;
-  }
-  // What is left has still not been saved, so it stays newer than the row this save wrote.
-  const next = { ...rest, at: Math.max(rest.at, now + 1) };
   try {
+    if (Object.keys(rest.seen).length === 0) {
+      localStorage.removeItem(key);
+      return;
+    }
+    // What is left has still not been saved, so it stays newer than the row this save wrote.
+    const next = { ...rest, at: Math.max(rest.at, now + 1) };
     localStorage.setItem(key, JSON.stringify(next));
   } catch {
-    // The save landed; a leftover note is safe, since replay skips a newer row.
+    // The save landed, so this must not fail it. Replay skips a leftover note once the row is newer.
   }
 }
 
@@ -194,9 +227,15 @@ export function notePendingStanzaEdit(
       );
     const seen = { ...earlier?.seen };
     const owners = { ...earlier?.owners };
+    const savedWith = { ...earlier?.savedWith };
+    const fields = Object.keys(patch);
     for (const [field, value] of Object.entries(patch)) {
       const start = withoutLayerAudio(field, base[field as keyof StanzaSong]);
-      seen[field] = [...(seen[field] ?? [asJson(start)]), asJson(value)];
+      // The start again each time: a sync may have changed the row since the edit was first noted.
+      seen[field] = [
+        ...new Set([...(seen[field] ?? []), asJson(start), asJson(value)]),
+      ];
+      savedWith[field] = [...new Set([...(savedWith[field] ?? []), ...fields])];
       owners[field] = token;
     }
     const note: PendingEdit = {
@@ -209,6 +248,7 @@ export function notePendingStanzaEdit(
         ...Object.keys(patch).filter((field) => patch[field] === undefined),
       ],
       seen,
+      savedWith,
     };
     localStorage.setItem(key, JSON.stringify(note));
   } catch {
@@ -234,34 +274,63 @@ export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
     return;
   }
   for (const key of keys) {
-    const raw = localStorage.getItem(key);
-    const note = readNote(key);
-    if (!note) {
-      localStorage.removeItem(key);
-      continue;
-    }
-    const patch: Partial<StanzaSong> = {
-      ...note.patch,
-      ...Object.fromEntries(note.cleared.map((field) => [field, undefined])),
-    };
     try {
+      const raw = localStorage.getItem(key);
+      const note = readNote(key);
+      if (!note) {
+        localStorage.removeItem(key);
+        continue;
+      }
+      const patch: Partial<StanzaSong> = {
+        ...note.patch,
+        ...Object.fromEntries(note.cleared.map((field) => [field, undefined])),
+      };
+      let dropped = null as DroppedStanzaEdit | null;
       await db.transaction('rw', 'songs', async (tx) => {
         const songs = tx.table<StanzaSong, string>('songs');
         const row = await songs.get(key.slice(KEY_PREFIX.length));
-        // Deleted since, already saved, or changed later (another tab, a sync): leave it alone.
-        if (!row || row.updatedAt >= note.at) return;
+        // Deleted, or changed later (another tab, a sync): leave it alone. An equal time is not proof
+        // that this edit landed, since two saves can start in the same millisecond.
+        if (!row) return;
+        /** Remember what the user loses. A field already holding the edit's value is no loss. */
+        const drop = (fields: string[], title = row.title) => {
+          const lost = fields.filter(
+            (field) =>
+              asJson(withoutLayerAudio(field, row[field as keyof StanzaSong])) !==
+              asJson(withoutLayerAudio(field, patch[field as keyof StanzaSong]))
+          );
+          if (lost.length === 0) return;
+          const names = new Set(
+            lost.map((field) => FIELD_NAMES[field as keyof StanzaSong])
+          );
+          const [only] = names;
+          dropped = {
+            title,
+            changed: names.size === 1 && only ? `${only} change` : 'changes',
+          };
+        };
+        if (row.updatedAt > note.at) {
+          drop(Object.keys(patch));
+          return;
+        }
+        const layers = patch.stems && withLayerAudio(patch.stems, row);
+        const canApply = (field: string) =>
+          !(field === 'stems' && layers === null) &&
+          note.seen[field]?.includes(
+            asJson(withoutLayerAudio(field, row[field as keyof StanzaSong]))
+          );
         const untouched: Partial<StanzaSong> = Object.fromEntries(
           Object.entries(patch).filter(([field]) =>
-            note.seen[field]?.includes(
-              asJson(withoutLayerAudio(field, row[field as keyof StanzaSong]))
+            [field, ...(note.savedWith?.[field] ?? [])].every(
+              (other) => !(other in patch) || canApply(other)
             )
           )
         );
-        if (untouched.stems) {
-          const layers = withLayerAudio(untouched.stems, row);
-          if (layers) untouched.stems = layers;
-          else delete untouched.stems;
-        }
+        drop(
+          Object.keys(patch).filter((field) => !(field in untouched)),
+          untouched.title
+        );
+        if (untouched.stems && layers) untouched.stems = layers;
         if (Object.keys(untouched).length === 0) return;
         await songs.put(
           applyStanzaSongPatch(row, untouched, {
@@ -270,6 +339,7 @@ export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
           })
         );
       });
+      if (dropped) droppedEdits.push(dropped);
       if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
     } catch (error) {
       // Keep the note for the next open, and never stop the library from opening.

@@ -40,6 +40,7 @@ export type MutationId = (typeof ALL_MUTATION_IDS)[number];
 // v3 generation settings
 // ---------------------------------------------------------------------------
 
+export type RhythmStyle = 'natural' | 'groove';
 export type PhrasingMode = 'repeat' | 'halfMeasureVariations';
 export type LandingNote = 'off' | 'quarter' | 'half' | 'whole';
 

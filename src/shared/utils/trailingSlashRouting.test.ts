@@ -53,6 +53,8 @@ describe('trailingSlashRouting', () => {
   it('combines legacy app redirects', () => {
     expect(getLegacyAppRedirect('/beat/')).toBe('/stanza/');
     expect(getLegacyAppRedirect('/palettegen/?colors=abc')).toBe('/palette/?colors=abc');
+    expect(getLegacyAppRedirect('/agility')).toBe('/melodia/');
+    expect(getLegacyAppRedirect('/agility/')).toBe('/melodia/');
     expect(getLegacyAppRedirect('/words/')).toBeNull();
   });
 });
