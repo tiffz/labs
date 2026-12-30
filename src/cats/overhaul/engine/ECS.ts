@@ -57,6 +57,8 @@ export interface CatWish {
   /** Something new to look at. */
   curious?: EntityId;
   noticed?: boolean;
+  /** It has set off once. From then on a pet makes it stay, as ever, and it goes later. */
+  setOff?: boolean;
 }
 
 export interface ShadowProps {

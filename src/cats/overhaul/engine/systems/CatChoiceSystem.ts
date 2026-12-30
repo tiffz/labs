@@ -189,10 +189,10 @@ export const CatChoiceSystem = (world: World, dtMs: number): void => {
         plan = rest(ms);
       } else if (plan.phase !== 'hop') plan = { ...plan, left: ms };
     };
-    if (wish.petted) wait(wish.curious ? CURIOUS_MS : Math.max(PETTED_MS, plan.phase === 'hop' ? 0 : plan.left));
+    if (wish.petted) wait(wish.curious && !wish.setOff ? CURIOUS_MS : Math.max(PETTED_MS, plan.phase === 'hop' ? 0 : plan.left));
     // It drops what it was doing, once, to see the new thing.
     if (wish.curious && !wish.noticed) wait(CURIOUS_MS);
-    world.catWishes.set(id, { ...wish, petted: false, noticed: Boolean(wish.curious) });
+    world.catWishes.set(id, { ...wish, petted: false, noticed: Boolean(wish.curious), setOff: wish.noticed && wish.setOff });
 
     if (plan.phase === 'hop') {
       const done = Math.min(1, plan.done + dtMs / HOP_MS);
@@ -232,6 +232,8 @@ function settle(world: World, id: EntityId, seat: Seat): CatPlan {
   world.transforms.set(id, { x: seat.x, y: seat.y, z: seat.z });
   world.seats.set(id, seat);
   redraw(world, seat.entity);
+  const wish = world.catWishes.get(id);
+  if (wish?.curious === seat.entity) world.catWishes.set(id, { ...wish, curious: undefined });
   tellUse(seat.name);
   return { phase: 'stay', left: between(seat.use === 'by' ? LOOK_MS : STAY_MS) };
 }
@@ -253,7 +255,7 @@ function decide(world: World, id: EntityId, at: Transform3, isHome: boolean, for
   let next: Choice | null = null;
   if (wish.curious) {
     next = all.find(({ seat: { entity } }) => entity === wish.curious) ?? null;
-    world.catWishes.set(id, { ...wish, curious: undefined, noticed: false });
+    world.catWishes.set(id, { ...wish, curious: next ? wish.curious : undefined, setOff: true });
   } else if (forBed) {
     const beds = all.filter(({ seat: { sleep } }) => sleep);
     next = pick(beds.filter(({ seat: { name } }) => name === 'cat bed')) ?? pick(beds.filter(isOwned));

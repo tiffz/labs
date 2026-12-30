@@ -340,6 +340,14 @@ body.wand-mode-active #root * {
   }
 }
 
+/* The heart stays where it lands, and leaves when its time is up. */
+@media (prefers-reduced-motion: reduce) {
+  .heart {
+    animation: none;
+    transform: scale(var(--scale));
+  }
+}
+
 @keyframes head-bob {
   0%,
   100% {

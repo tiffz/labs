@@ -29,16 +29,19 @@ function StepButton({
   label,
   love,
   cost,
+  rejections = 0,
   onClick,
 }: {
   label: string;
   love: number;
   cost: number;
+  /** Each one is worth reading, so the next click waits for it. */
+  rejections?: number;
   onClick: () => void;
 }) {
   const isReady = love >= cost;
   // The interview becomes the promotion under your finger, so the next click may not mean it.
-  const kind = label.split(' ')[0];
+  const kind = `${label.split(' ')[0]} ${rejections}`;
   const [settled, setSettled] = useState(kind);
   useEffect(() => {
     const timer = window.setTimeout(() => setSettled(kind), SETTLE_MS);
@@ -55,7 +58,7 @@ function StepButton({
     >
       <span
         className="step-fill"
-        style={{ transform: `scaleX(${Math.min(love / cost, 1)})` }}
+        style={{ transform: `scaleX(${isReady ? 1 : love / cost})` }}
       />
       <span className="step-label">{label}</span>
       <span className="step-cost">
@@ -89,7 +92,7 @@ const JobPanel: React.FC<JobPanelProps> = ({
     formatRate(job.levels[level - 1].treatsPerSecond * payBoost);
   const level = game.jobLevels[current.id] ?? 0;
   const isTop = level >= current.levels.length;
-  const reason = game.jobInterviews[current.id]?.lastRejectionReason;
+  const { lastRejectionReason: reason, rejections = 0 } = game.jobInterviews[current.id] ?? {};
 
   return (
     <section className="job-section" aria-label="Job">
@@ -132,7 +135,8 @@ const JobPanel: React.FC<JobPanelProps> = ({
         <StepButton
           label="Interview"
           love={game.love}
-          cost={calculateInterviewCost(current.id)}
+          cost={calculateInterviewCost(current.id, rejections)}
+          rejections={rejections}
           onClick={() => onInterview(current.id)}
         />
       ) : isTop ? (
