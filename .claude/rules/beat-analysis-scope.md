@@ -7,7 +7,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/beat-analysis-scope.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Shared tempo analysis — Stanza Analyze path and regression harness
+> Read before you change tempo, beat, key or section detection. Measure on real audio, because synthetic fixtures cannot settle a tempo question
 
 # Shared tempo analysis scope
 

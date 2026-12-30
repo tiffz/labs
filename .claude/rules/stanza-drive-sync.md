@@ -7,7 +7,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/stanza-drive-sync.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Stanza Google Drive backup — blob tiers, merge/hydrate paths, push ordering
+> Read before you edit Stanza backup or sync. Blob tiers, merge paths and push order
 
 # Stanza Drive sync
 

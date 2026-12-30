@@ -138,7 +138,7 @@ it('every loop in the roster can be judged', () => {
   const { loops, maxWeeklyUsagePercent } = JSON.parse(readFileSync('docs/agent-loops.json', 'utf8'));
   expect(maxWeeklyUsagePercent).toBeLessThan(100);
   for (const each of loops) {
-    expect(each.branch, each.id).toMatch(/^[\w-]+\/$/);
+    expect(each.branch, each.id).toMatch(/^(claude\/)?[\w-]+\/$/);
     expect(Date.parse(each.watchFrom), each.id).not.toBeNaN();
     expect(each.maxQuietDays, each.id).toBeGreaterThan(0);
     expect(typeof each.on, each.id).toBe('boolean');

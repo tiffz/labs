@@ -1,6 +1,6 @@
 ---
-description: Primary vs secondary selection styling for toggles, chips, and popover interiors
-trigger: glob
+description: Read before you style toggles, chips or the inside of a popover. Main and secondary selection must look different
+trigger: model_decision
 globs: '**/*metronome*, **/*chip*, **/bpmInput.css, **/keyInput.css, **/chordProgressionInput.css, **/chordStyleInput.css, **/metronome-*.css, **/labsChrome.css, **/appSharedThemes.css'
 ---
 

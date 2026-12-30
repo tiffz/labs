@@ -1,6 +1,6 @@
 ---
-description: Focus ring theming — tokens, inset vs outset, sticky bar bleed, portal-safe accent
-trigger: glob
+description: Read before you style focus, outline, a sticky bar or a menu in CSS. Focus ring tokens and what clips them
+trigger: model_decision
 globs: '**/*.css, **/labsChrome.css, **/appSharedThemes.css, **/metronome-*.css, **/*metronome*, src/shared/components/**, src/**/main.tsx'
 ---
 

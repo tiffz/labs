@@ -5,7 +5,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/user-copy.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> User-visible copy — Labs voice and parallel verbs
+> Read before you write any text people see in an app. Labs voice, short and plain, same verb for the same act
 
 # User-visible copy
 

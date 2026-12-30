@@ -316,9 +316,9 @@ function readLoopBlockers(usageRaw) {
     .flat()
     .find((item) => !item.pull_request && isTrusted(item));
   const pulls = gh(
-    'api',
+    ...['api', '--paginate', '--slurp'],
     `repos/${REPO}/pulls?state=all&sort=created&direction=desc&per_page=100`
-  );
+  ).flat();
   const commits = gh(
     ...['api', '--paginate', '--slurp'],
     `repos/${REPO}/commits?sha=main&since=${since}&per_page=100`

@@ -11,7 +11,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/focus-theming.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Focus ring theming — tokens, inset vs outset, sticky bar bleed, portal-safe accent
+> Read before you style focus, outline, a sticky bar or a menu in CSS. Focus ring tokens and what clips them
 
 # Focus theming
 

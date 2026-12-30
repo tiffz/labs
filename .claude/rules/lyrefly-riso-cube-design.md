@@ -5,7 +5,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/lyrefly-riso-cube-design.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Lyrefly Riso Cube design — White Cube gallery + Riso Alley fluoro
+> Read before you change how Lyrefly looks. White Cube gallery with Riso Alley fluoro
 
 # Lyrefly — Riso Cube design
 

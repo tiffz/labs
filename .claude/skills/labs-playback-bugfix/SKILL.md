@@ -9,7 +9,7 @@ description: Diagnoses and fixes Labs playback, notation, VexFlow, and portaled 
 
 ## Before editing
 
-1. Matching paths auto-load [`.agents/rules/playback-ui-regressions.md`](../../rules/playback-ui-regressions.md).
+1. Read [`.agents/rules/playback-ui-regressions.md`](../../rules/playback-ui-regressions.md) if it is not already in your context.
 2. Deep context (load on demand):
    - [references/playback-hook-pattern.md](references/playback-hook-pattern.md)
    - [references/playback-rendering-audit.md](references/playback-rendering-audit.md)

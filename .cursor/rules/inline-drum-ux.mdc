@@ -1,5 +1,5 @@
 ---
-description: Inline drum UX — profiles, nested Edit menu dismiss, stable popover position
+description: Read before you put DrumAccompaniment on a screen, or edit it, its Edit menu or a panel that holds it. Which profile to use, and what must not close or move the menu
 globs:
   - src/shared/components/music/DrumAccompaniment.tsx
   - src/shared/components/music/drumPatternEditMenu.ts

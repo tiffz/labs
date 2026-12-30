@@ -8,7 +8,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/drum-notation-mini-host.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> DrumNotationMini host layout — avoid clipping and nested scrollbars in narrow rails
+> Read before you place or resize DrumNotationMini. Avoid clipped notes and nested scrollbars
 
 # DrumNotationMini host layout
 

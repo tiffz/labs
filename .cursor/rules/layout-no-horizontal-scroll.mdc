@@ -1,5 +1,5 @@
 ---
-description: Avoid unintended horizontal scroll on primary page surfaces; fix on sight and add smoke coverage when touching layout.
+description: Read before you change layout or CSS on any page. The page itself must never scroll sideways
 globs:
   - src/**/*.tsx
   - src/**/*.css

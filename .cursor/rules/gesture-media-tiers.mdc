@@ -1,5 +1,5 @@
 ---
-description: Gesture preview vs session media — resolution order and blob ownership
+description: Read before you touch Gesture photos, previews or session media. Which source wins and who owns each blob
 globs:
   - src/gesture/media/**
   - src/gesture/hooks/usePackPreviewUrls.ts

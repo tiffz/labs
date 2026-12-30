@@ -4,7 +4,7 @@ Portable [Agent Skills](https://agentskills.io/home) for Labs workflows. Discove
 
 This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/skills/*` are both generated verbatim from these files — see the note at the bottom.
 
-**Always-on policy:** root [`AGENTS.md`](../../AGENTS.md) + [`.agents/rules/`](../rules/README.md) (path-scoped).
+**Policy:** root [`AGENTS.md`](../../AGENTS.md), plus any rule in [`.agents/rules/`](../rules/README.md) that fits the task.
 
 | Skill                                                                   | When to use                                                                                       |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |

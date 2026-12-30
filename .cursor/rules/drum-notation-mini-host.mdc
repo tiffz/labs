@@ -1,5 +1,5 @@
 ---
-description: DrumNotationMini host layout — avoid clipping and nested scrollbars in narrow rails
+description: Read before you place or resize DrumNotationMini. Avoid clipped notes and nested scrollbars
 globs:
   - src/shared/notation/DrumNotationMini.tsx
   - src/shared/notation/notationMini.css

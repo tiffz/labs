@@ -1,6 +1,6 @@
 ---
-description: Encore keep-alive list tabs — gate heavy memos, MRT columns, and document listeners when inactive.
-trigger: glob
+description: Read before you edit an Encore tab (Library, Practice, Originals, Performances), the main shell or its contexts. Tabs stay mounted, so a hidden one must do no work
+trigger: model_decision
 globs: 'src/encore/components/EncoreMainShell.tsx, src/encore/components/LibraryScreen.tsx, src/encore/components/PerformancesScreen.tsx, src/encore/components/PracticeScreen.tsx, src/encore/originals/components/OriginalsLibraryScreen.tsx, src/encore/context/**'
 ---
 

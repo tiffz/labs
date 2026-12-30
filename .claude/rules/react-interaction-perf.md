@@ -8,7 +8,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/react-interaction-perf.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> React interaction performance — isolate control state from heavy grids; avoid O(n) work on click paths.
+> Read when a click, checkbox or typing feels slow, or before you edit a big grid. Keep control state away from heavy lists
 
 # React interaction performance
 

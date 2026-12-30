@@ -5,7 +5,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/react-a11y.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> React a11y baseline — landmarks, labels, MUI imports, menus
+> Read before you write or edit a React component. Landmarks, labels and menus for keyboard and screen reader use, and MUI imports by path
 
 # React accessibility
 
