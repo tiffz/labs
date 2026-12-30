@@ -11,12 +11,9 @@ Written 2026-12-30 for [`src/cats/overhaul/`](../../src/cats/overhaul/README.md)
 
 ## Safe to do without asking
 
-### 1. Take the two trap goals off the form (S)
+### 1. Take the two trap goals off the form (S): done, 2026-12-30
 
-- **Problem:** "Buy N merit upgrades" counts the cheapest rows, but the sheet sells you any row. Buy a dear one first and the goal can never be met or changed. 27 in 100 people who press the first lit button never reach the ending (simulated). "Save up N treats" punishes buying.
-- **Change:** Remove the kinds `upgrades` and `save` from `story/goals.ts` and `story/types.ts`. Offer promotions instead of `save`, and things for the cat instead of `upgrades`. With no promotion left, offer two goals. An old save moves on by itself, because `game/save.ts` swaps an unknown goal for the first one.
-- **Test:** At every form, in many random buying orders, each goal on offer can still be reached. It must fail on today's code. An old save that holds a removed goal opens and can still ask the cat.
-- **Tiff sees first:** nothing.
+The kinds `upgrades` and `save` are gone. With no promotion left, the form offers two goals. An old save on either is paid what it promised, once, and moves on (`story/goals.test.ts`).
 
 ### 2. Make the pacing test notice boredom (M): done, 2026-12-30
 

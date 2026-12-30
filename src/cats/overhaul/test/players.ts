@@ -177,9 +177,6 @@ function secondsToReach(game: GameState, { kind, count }: Goal, player: Player):
       return count / (taps * HITS);
     case 'feather':
       return count * LEAP_SECONDS;
-    case 'upgrades':
-      return count * every;
-    case 'save':
     case 'treats':
       return (count - game.treats) / treats;
     case 'boxes':
@@ -210,7 +207,7 @@ const isRealChoice = (game: GameState, goals: Goal[], player: Player) => {
 const least = <T,>(items: T[], by: (item: T) => number): T | undefined =>
   items.reduce<T | undefined>((best, item) => (best === undefined || by(item) < by(best) ? item : best), undefined);
 
-const isSaving = ({ story: { goal } }: GameState) => !goal.done && (goal.kind === 'save' || goal.kind === 'treats');
+const isSaving = ({ story: { goal } }: GameState) => !goal.done && goal.kind === 'treats';
 /** Someone saving up only buys what barely dents it. */
 const isFine = (game: GameState) => (button: Button) =>
   button.isPaid && (button.kind !== 'thing' || !isSaving(game) || button.price * 10 <= game.treats);

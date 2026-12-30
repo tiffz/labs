@@ -55,7 +55,7 @@ Round 1 (three players) and round 2 (two finished; the genre expert was stopped 
 
 - About 4:50 on a phone: promotions jump to 15,000, then 65,000, then 200,000 love, with nothing but tapping between.
 - About 8:00 to 9:00 on a desktop: no new lines, and nothing new in the room.
-- "Own every treat on Earth" is the only choice when it comes, looks hours away, and stops the reviews, which are the best part. Real players reached it at 10:13. In `story/pacing.test.ts` the player who always takes the quickest goal gets there at about 6 minutes, and a slow one at 37.
+- "Own every treat on Earth" is the only choice when it comes, looks hours away, and stops the reviews, which are the best part. Real players reached it at 10:13. In `story/pacing.test.ts` the player who always takes the quickest goal gets there at about 6 minutes, and a slow one at 39.
 
 **Both players**
 
@@ -69,11 +69,9 @@ Round 1 (three players) and round 2 (two finished; the genre expert was stopped 
 
 **One player**
 
-- "Save up 80,000 treats" cannot be changed and punishes buying.
 - Fast taps make the cat hop, and nose taps stop counting.
 - The cat walks off while you pet it. Cheek goals are hard when it sits on the counter.
 - "You know this box." repeats on every box.
-- "Buy 3 merit upgrades" is free when you already hold the merits.
 
 Stop testing after two rounds in a row with no "would quit" and nothing two players share.
 

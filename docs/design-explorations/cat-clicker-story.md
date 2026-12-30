@@ -1,6 +1,6 @@
 # Cat Clicker: from prototype to a finished story
 
-Status: **the owner picked _Meets Expectations_ on 2026-12-27.** It plays from start to ending in 14 to 45 minutes, simulated, and is not published. Contains spoilers.
+Status: **the owner picked _Meets Expectations_ on 2026-12-27.** It plays from start to ending in 12 to 42 minutes, simulated, and is not published. Contains spoilers.
 
 ## The premise (the owner's)
 

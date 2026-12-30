@@ -70,7 +70,7 @@ A simulator (`targets.mjs`, not in the repo yet) measured these on 2026-12-30 wi
 
 "New" means a line, a job, the first of a thing or a new kind of goal, not a third bowl. Never move a target to pass it.
 
-[`story/pacing.test.ts`](story/pacing.test.ts) now has five made-up people play the real game (`SEED=2 SHOW_PACING=<file> npx vitest run src/cats/overhaul/story/pacing.test.ts`). It also counts new job titles as new, so its numbers for today differ: at most 4:39 with nothing new, and an ending after 14 to 45 minutes.
+[`story/pacing.test.ts`](story/pacing.test.ts) now has five made-up people play the real game (`SEED=2 SHOW_PACING=<file> npx vitest run src/cats/overhaul/story/pacing.test.ts`). It also counts new job titles as new, so its numbers for today differ: at most 6:15 with nothing new, and an ending after 12 to 42 minutes.
 
 ## The twenty cards
 
