@@ -376,7 +376,12 @@ export async function uploadFilesToExistingPack(
         await putStagedUploadBlob(pack.id, file);
       }
       const uploaded = await driveUploadFileWithNetworkRetry(
-        () => driveUploadFileResumable(accessToken, file, [parentId], driveBasename),
+        () =>
+          driveUploadFileResumable(accessToken, file, [parentId], driveBasename, {
+            onProgress: ({ phase }) => {
+              if (phase === 'waiting') options?.onNetworkWait?.(done, total);
+            },
+          }),
         {
           isCancelled: async () => {
             await assertUploadActive(pack.id, options?.isCancelled);

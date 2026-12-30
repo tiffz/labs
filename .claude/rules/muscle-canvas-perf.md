@@ -8,7 +8,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/muscle-canvas-perf.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Muscle Memory 3D canvas performance guardrails
+> Read before you edit the Muscle Memory 3D view or its store. What keeps it fast
 
 # Muscle canvas performance
 

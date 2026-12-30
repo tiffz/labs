@@ -1,6 +1,6 @@
 ---
-description: Review every screenshot diff against the rubric before touching a visual baseline
-trigger: glob
+description: Read when a reference screenshot differs or before you update one. Review every picture against the rubric
+trigger: model_decision
 globs: 'e2e/visual/**, scripts/*visual*, src/ui/**, src/shared/ui/**, src/shared/components/**, src/shared/**/*.css'
 ---
 

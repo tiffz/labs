@@ -17,7 +17,14 @@ export async function driveFileIsUnderAnyAncestor(
 
   let current = trimmed;
   for (let depth = 0; depth < MAX_PARENT_WALK; depth += 1) {
-    const meta = await driveGetFileMetadata(accessToken, current, 'id,parents');
+    const meta = await driveGetFileMetadata(
+      accessToken,
+      current,
+      'id,parents,ownedByMe,capabilities(canTrash)',
+    );
+    if (meta.ownedByMe === false || meta.capabilities?.canTrash === false) {
+      return false;
+    }
     const parentId = meta.parents?.[0]?.trim();
     if (!parentId) return false;
     if (ancestorIds.has(parentId)) return true;

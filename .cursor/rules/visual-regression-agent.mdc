@@ -1,5 +1,5 @@
 ---
-description: Review every screenshot diff against the rubric before touching a visual baseline
+description: Read when a reference screenshot differs or before you update one. Review every picture against the rubric
 globs:
   - e2e/visual/**
   - scripts/*visual*

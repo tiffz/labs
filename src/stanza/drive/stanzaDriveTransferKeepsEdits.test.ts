@@ -20,7 +20,7 @@ vi.mock('../../shared/drive/driveFetch', () => ({
   driveListFiles: async () => ({ files: [{ id: 'folder' }] }),
   driveCreateFolder: async () => ({ id: 'folder' }),
   driveTrashFile: async () => {},
-  driveGetFileMetadata: async () => ({ mimeType: 'audio/mpeg' }),
+  driveGetFileMetadata: async () => ({ id: 'uploaded', mimeType: 'audio/mpeg', size: '5' }),
   driveGetMediaArrayBuffer: async () => {
     await duringTransfer();
     return new TextEncoder().encode('audio').buffer;

@@ -7,7 +7,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/ux-restraint.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Subtraction-first UX — remove any element the design works without; no redundant help text, duplicate controls, or over-carding
+> Read before you add anything to a screen. Take away what the design works without
 
 # UX restraint (subtraction first)
 

@@ -13,7 +13,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/selection-visual-hierarchy.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Primary vs secondary selection styling for toggles, chips, and popover interiors
+> Read before you style toggles, chips or the inside of a popover. Main and secondary selection must look different
 
 # Selection visual hierarchy
 

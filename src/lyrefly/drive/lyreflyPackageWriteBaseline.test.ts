@@ -17,115 +17,75 @@ import { lyreflyDb } from '../db/lyreflyDb';
 import { createPageNode, deletePageNode, saveLyreflyProject } from '../db/lyreflyProjectMutations';
 import { createBlankComicProject, createBlankScriptDocument, type ComicProject, type VisualDevAsset } from '../types';
 
-type FakeFile = {
-  id: string;
-  name: string;
-  parents: string[];
-  mimeType: string;
-  content: string;
-  size: number;
-  modifiedTime: string;
-  version: number;
-  trashed?: boolean;
-};
+import {
+  createInMemoryDriveFake,
+  DRIVE_FOLDER_MIME,
+  type InMemoryDriveFile,
+} from '../../shared/drive/test/inMemoryDriveFake';
 
-const FOLDER = 'application/vnd.google-apps.folder';
+const FOLDER = DRIVE_FOLDER_MIME;
 
 const fake = vi.hoisted(() => ({
-  files: new Map<string, unknown>(),
-  nextId: 0,
-  clock: 0,
-  /** Runs once before the next PATCH of the named file: "another device saved just now". */
-  beforePatch: null as null | { fileId: string; run: () => void },
+  drive: null as unknown,
 }));
 
-function files(): Map<string, FakeFile> {
-  return fake.files as Map<string, FakeFile>;
+function drive(): ReturnType<typeof createInMemoryDriveFake> {
+  if (!fake.drive) fake.drive = createInMemoryDriveFake({ idPrefix: 'f' });
+  return fake.drive as ReturnType<typeof createInMemoryDriveFake>;
+}
+
+function files(): Map<string, InMemoryDriveFile> {
+  return drive().files;
 }
 
 function tick(): string {
-  fake.clock += 1;
-  return new Date(Date.UTC(2026, 11, 1, 0, 0, fake.clock)).toISOString();
+  return drive().tick();
 }
 
-function etagOf(file: FakeFile): string {
-  return `"${file.id}-v${file.version}"`;
+function addFile(
+  name: string,
+  parentId: string,
+  mimeType: string,
+  content = '',
+  size = content.length,
+): InMemoryDriveFile {
+  return drive().addFile(name, parentId, mimeType, content, size);
 }
 
-function addFile(name: string, parentId: string, mimeType: string, content = '', size = content.length): FakeFile {
-  fake.nextId += 1;
-  const file: FakeFile = {
-    id: `f${fake.nextId}`,
-    name,
-    parents: [parentId],
-    mimeType,
-    content,
-    size,
-    modifiedTime: tick(),
-    version: 1,
-  };
-  files().set(file.id, file);
-  return file;
+function saveContent(file: InMemoryDriveFile, content: string): void {
+  drive().saveContent(file, content);
 }
 
-function saveContent(file: FakeFile, content: string): void {
-  file.content = content;
-  file.size = content.length;
-  file.version += 1;
-  file.modifiedTime = tick();
-}
-
-vi.mock('../../shared/drive/driveFetch', async () => {
-  const { DriveHttpError: HttpError } = await import('../../shared/drive/driveFetchErrors');
-  const list = (q: string) => {
-    const name = /name='((?:[^'\\]|\\.)*)'/.exec(q)?.[1]?.replace(/\\'/g, "'");
-    const parent = /'([^']+)' in parents/.exec(q)?.[1];
-    const foldersOnly = q.includes(`mimeType='${FOLDER}'`);
-    return [...files().values()].filter(
-      (f) =>
-        !(f.trashed && q.includes('trashed=false')) &&
-        (!parent || f.parents.includes(parent)) &&
-        (name === undefined || f.name === name) &&
-        (!foldersOnly || f.mimeType === FOLDER),
-    );
-  };
-  const get = (id: string) => {
-    const file = files().get(id);
-    if (!file) throw new HttpError(`404 ${id}`, 404, '');
-    return file;
-  };
-  return {
-    driveListFiles: vi.fn(async (_t: string, q: string) => ({
-      files: list(q).map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents, modifiedTime: f.modifiedTime })),
-    })),
-    driveCreateFolder: vi.fn(async (_t: string, name: string, parentId: string) => ({ id: addFile(name, parentId, FOLDER).id })),
-    driveCreateJsonFile: vi.fn(async (_t: string, body: string, name: string, parents: string[]) => {
-      const file = addFile(name, parents[0]!, 'application/json', body);
-      return { id: file.id, modifiedTime: file.modifiedTime, etag: etagOf(file) };
-    }),
-    drivePatchJsonMedia: vi.fn(async (_t: string, id: string, body: string, ifMatch: string | undefined) => {
-      const hook = fake.beforePatch;
-      if (hook && hook.fileId === id) {
-        fake.beforePatch = null;
-        hook.run();
-      }
-      const file = get(id);
-      if (ifMatch && ifMatch !== etagOf(file)) throw new HttpError('412 Precondition Failed', 412, '');
-      saveContent(file, body);
-      return { id, modifiedTime: file.modifiedTime, etag: etagOf(file) };
-    }),
-    driveGetFileMetadata: vi.fn(async (_t: string, id: string) => {
-      const file = get(id);
-      // Real Drive serves a trashed file by id, flagged; it is gone only from listings.
-      return { id, modifiedTime: file.modifiedTime, etag: etagOf(file), size: String(file.size), trashed: Boolean(file.trashed) };
-    }),
-    driveGetMedia: vi.fn(async (_t: string, id: string) => get(id).content),
-    driveGetMediaArrayBuffer: vi.fn(async () => new ArrayBuffer(4)),
-    driveUploadFileResumable: vi.fn(async (_t: string, file: File, parents: string[], name: string) => ({
-      id: addFile(name, parents[0]!, file.type, '', file.size).id,
-    })),
-  };
-});
+vi.mock('../../shared/drive/driveFetch', () => ({
+  driveListFiles: vi.fn(async (_t: string, q: string) => ({
+    files: drive()
+      .list(q)
+      .map((f) => ({
+        id: f.id,
+        name: f.name,
+        mimeType: f.mimeType,
+        parents: f.parents,
+        modifiedTime: f.modifiedTime,
+      })),
+  })),
+  driveCreateFolder: vi.fn(async (_t: string, name: string, parentId: string) => ({
+    id: addFile(name, parentId, FOLDER).id,
+  })),
+  driveCreateJsonFile: vi.fn(async (_t: string, body: string, name: string, parents: string[]) => {
+    const file = addFile(name, parents[0]!, 'application/json', body);
+    return { id: file.id, modifiedTime: file.modifiedTime, etag: drive().etagOf(file) };
+  }),
+  drivePatchJsonMedia: vi.fn(
+    async (_t: string, id: string, body: string, ifMatch: string | undefined) =>
+      drive().patchContent(id, body, ifMatch),
+  ),
+  driveGetFileMetadata: vi.fn(async (_t: string, id: string) => drive().getMetadata(id)),
+  driveGetMedia: vi.fn(async (_t: string, id: string) => drive().getById(id).content),
+  driveGetMediaArrayBuffer: vi.fn(async () => new ArrayBuffer(4)),
+  driveUploadFileResumable: vi.fn(async (_t: string, file: File, parents: string[], name: string) => ({
+    id: addFile(name, parents[0]!, file.type, '', file.size).id,
+  })),
+}));
 
 import { drivePatchJsonMedia } from '../../shared/drive/driveFetch';
 import { readLyreflyLocalPayload } from './lyreflyLocalData';
@@ -145,11 +105,11 @@ const patchMock = drivePatchJsonMedia as unknown as ReturnType<typeof vi.fn>;
 const APP_FOLDER = 'app-folder';
 const noop = () => undefined;
 
-function childNamed(parentId: string, name: string): FakeFile | undefined {
+function childNamed(parentId: string, name: string): InMemoryDriveFile | undefined {
   return [...files().values()].find((f) => f.parents.includes(parentId) && f.name === name);
 }
 
-function projectFolder(projectId: string): FakeFile {
+function projectFolder(projectId: string): InMemoryDriveFile {
   const projects = childNamed(APP_FOLDER, 'projects');
   const folder = projects && childNamed(projects.id, projectId);
   if (!folder) throw new Error(`project ${projectId} has no folder on the fake Drive`);
@@ -157,8 +117,8 @@ function projectFolder(projectId: string): FakeFile {
 }
 
 /** Every text file of the package on Drive, by package-relative path. */
-function remotePackageFiles(projectId: string): Map<string, FakeFile> {
-  const out = new Map<string, FakeFile>();
+function remotePackageFiles(projectId: string): Map<string, InMemoryDriveFile> {
+  const out = new Map<string, InMemoryDriveFile>();
   const walk = (folderId: string, prefix: string) => {
     for (const f of files().values()) {
       if (!f.parents.includes(folderId)) continue;
@@ -263,10 +223,7 @@ async function addLocalPage(projectId: string, displayName: string): Promise<str
 beforeEach(async () => {
   resetDeviceState();
   await clearAllLyreflyTables();
-  files().clear();
-  fake.nextId = 0;
-  fake.clock = 0;
-  fake.beforePatch = null;
+  drive().reset();
   vi.clearAllMocks();
 });
 
@@ -416,7 +373,7 @@ describe('Lyrefly package writes: only over the version this device merged', () 
     await addLocalPage(project.id, 'From this device');
     const layout = remotePackageFiles(project.id).get('layout.json')!;
     let theirs = '';
-    fake.beforePatch = {
+    drive().beforePatch = {
       fileId: layout.id,
       run: () => {
         theirs = anotherDeviceAddsPage(project.id, 'Landed mid-push');
@@ -505,5 +462,49 @@ describe('Lyrefly package downloads record every file a push writes', () => {
     }
     await addLocalPage(project.id, 'After the download');
     await expect(pushOnce()).resolves.toBeUndefined();
+  });
+
+  it('skips orphaned deleted page folders on Drive that layout.json no longer lists (Row 57)', async () => {
+    const project = await projectWithOnePage();
+    const removedPageId = await addLocalPage(project.id, 'Deleted page');
+    await pushOnce();
+
+    // Delete the page on this device and push; its old folder under pages/{id}/ remains on Drive.
+    const removedNode = (await lyreflyDb.pageNodes.get(removedPageId))!;
+    await deletePageNode((await lyreflyDb.projects.get(project.id))!, removedNode);
+    await pushOnce();
+    expect(remotePackageFiles(project.id).has(`pages/${removedPageId}/node.json`)).toBe(true);
+
+    // Another device downloads the comic from Drive: it must NOT resurrect the deleted page.
+    const galleryPayload = await readLyreflyLocalPayload();
+    await clearAllLyreflyTables();
+    resetDeviceState();
+    await downloadMissingLyreflyProjectSidecars('token', galleryPayload, noop);
+
+    expect(await localPageIds(project.id)).not.toContain(removedPageId);
+    expect((await lyreflyDb.projects.get(project.id))?.layoutOrder).not.toContain(removedPageId);
+  });
+
+  it('names the comic and offers confirmed replace when its Drive folder lacks project.json (Row 58)', async () => {
+    const project = await projectWithOnePage();
+    await saveLyreflyProject({ ...project, title: 'Starlight Issue 1' });
+    await pushOnce();
+
+    // Corrupt Drive folder: project.json is gone, layout.json still sits there.
+    const projectJsonFile = remotePackageFiles(project.id).get('project.json')!;
+    projectJsonFile.trashed = true;
+    // Device forgot baselines and has a pending pull for this comic.
+    resetDeviceState();
+    markLyreflyPackagePullPending(project.id);
+    await addLocalPage(project.id, 'Local draft');
+
+    const failure = await pushThroughWritePath().catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(LabsDriveRemoteChangedError);
+    expect((failure as Error).message).toContain('Starlight Issue 1');
+    expect((failure as Error).message).toMatch(/Replace Drive with this device/i);
+
+    // Confirmed replace recovers by rewriting project.json and the rest of the package.
+    await expect(pushOnce({ intentionalReplace: true })).resolves.toBeUndefined();
+    expect(remotePackageFiles(project.id).get('project.json')?.trashed).toBeFalsy();
   });
 });

@@ -6,7 +6,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/encore-originals-chord-paint.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Encore Originals chord paint editor — selection, move, dismiss handlers
+> Read before you edit chord painting in Encore Originals or the shared ChordPro chart code. Selecting, moving and deleting chords, and what clears a selection
 
 # Encore Originals chord paint
 

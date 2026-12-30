@@ -10,6 +10,7 @@ import { inferMediaMimeType } from '../../shared/drive/inferMediaMimeType';
 import { stanzaDb, type StanzaSong, type StanzaStemTrack } from '../db/stanzaDb';
 import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
+import { verifyUploadedSidecarSize } from '../../shared/drive/verifyUploadedSidecarSize';
 
 /** Child folder under `Tiff Zhang Labs/Stanza` for mix-layer audio bytes. */
 export const STANZA_DRIVE_STEM_AUDIO_FOLDER = 'stem_audio';
@@ -65,6 +66,7 @@ async function uploadOneStem(
   const fileName = stemDriveFileName(songId, stem);
   const file = blobToUploadFile(stem.localBlob, fileName);
   const { id } = await driveUploadFileResumable(accessToken, file, [stemsFolderId], fileName);
+  await verifyUploadedSidecarSize(accessToken, id, file.size, `stem “${stem.label}”`);
   const prevId = stem.driveFileId?.trim();
   if (prevId && prevId !== id) {
     try {

@@ -7,7 +7,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/layout-no-horizontal-scroll.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Avoid unintended horizontal scroll on primary page surfaces; fix on sight and add smoke coverage when touching layout.
+> Read before you change layout or CSS on any page. The page itself must never scroll sideways
 
 # No unintended horizontal scroll
 

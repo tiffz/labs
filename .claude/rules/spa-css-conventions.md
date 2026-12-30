@@ -6,7 +6,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/spa-css-conventions.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Cross-app SPA CSS — viewport, focus, motion, touch
+> Read before you write CSS, and always before you override MUI or icon styles. Vendor CSS beats @layer, so measure in a browser. Also viewport height, focus, motion and touch
 
 # SPA CSS conventions
 

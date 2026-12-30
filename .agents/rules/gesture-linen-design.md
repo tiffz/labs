@@ -1,6 +1,6 @@
 ---
-description: The Gesture Room Linen design system — tokens, flat sage aesthetic, account menu
-trigger: glob
+description: Read before you change how The Gesture Room looks. The Linen tokens and flat sage style
+trigger: model_decision
 globs: 'src/gesture/**/*'
 ---
 

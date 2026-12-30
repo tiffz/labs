@@ -35,8 +35,8 @@ function readFacts() {
   const issues = Object.fromEntries(labels.map((label) => [label, logIssue(label)]));
   return {
     switchIssue: issues[LABEL],
-    // One page, newest first: far more than the 28 days a loop is judged on.
-    pulls: JSON.parse(gh('api', `repos/${REPO}/pulls?state=all&sort=created&direction=desc&per_page=100`)),
+    // All of them: on 2026-12-30 the newest 100 went back 4 days, and a loop is judged on 28.
+    pulls: getAll('pulls?state=all&sort=created&direction=desc&per_page=100'),
     comments: Object.values(issues).flatMap((issue) =>
       issue ? getAll(`issues/${issue.number}/comments?per_page=100`) : [],
     ),
@@ -83,7 +83,8 @@ const commands = {
     const issue = logIssue(LABEL);
     if (!issue) throw new Error(`there is no issue labelled ${LABEL}`);
     const body = `**${loop.id}:** ${values.say}\n\n<!-- loop ${JSON.stringify({ id: loop.id })} -->`;
-    gh('issue', 'comment', String(issue.number), '--repo', REPO, '--body', body);
+    // REST, because cloud sessions cannot use GraphQL, which `gh issue comment` needs.
+    gh('api', `repos/${REPO}/issues/${issue.number}/comments`, '-f', `body=${body}`);
     console.log(`Logged in ${issue.html_url}`);
   },
   'may-propose': () =>

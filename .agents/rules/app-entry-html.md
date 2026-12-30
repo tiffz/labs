@@ -1,6 +1,6 @@
 ---
-description: SPA shell requirements for every app's index.html entry point
-trigger: glob
+description: Read before you edit or add an app's index.html. What every app shell must contain
+trigger: model_decision
 globs: 'src/*/index.html, src/**/index.html'
 ---
 
@@ -39,5 +39,5 @@ following invariants in mind when editing.
 ## When adding a new app
 
 Copy `src/shared/templates/app-index.starter.html`. Replace `TODO_APP` with
-the app slug and fill the metadata. The Vite multi-page config already picks
-up `src/<slug>/index.html` automatically.
+the app slug and fill the metadata. Then add the page to `MULTI_APP_INPUTS` in
+`vite.config.ts` by hand; skill `labs-new-micro-app` lists the rest.

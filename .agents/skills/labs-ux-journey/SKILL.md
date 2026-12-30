@@ -34,7 +34,7 @@ Answer before coding:
 | Background/async work     |             |
 | What we deliberately hide |             |
 
-**If primary goal is ambiguous → `AskQuestion`** with 2–3 options. Do not guess and stack every button.
+**If the primary goal is unclear, decide it** ([`AGENTS.md`](../../../AGENTS.md) § Decide it yourself). Never stack every button.
 
 ### 2. Layout plan
 
@@ -61,7 +61,7 @@ Answer before coding:
 
 - [ ] **`npm run verify:layout`** when layout/CSS changed on primary surfaces (mandatory before done)
 - [ ] Responsive floor for the app: `npx playwright test e2e/smoke/responsive-all-apps.spec.ts --grep "/<app>/"`
-- [ ] Screenshot / browser snapshot for changed route when UI is user-visible
+- [ ] The look step in [`AGENTS.md`](../../../AGENTS.md) § Before declaring a task done
 - [ ] Add or extend e2e smoke if invariant is testable (see [`docs/E2E_SMOKE_CONVENTIONS.md`](../../../docs/E2E_SMOKE_CONVENTIONS.md))
 - [ ] If grid + controls on same screen → read [`docs/PERFORMANCE.md`](../../../docs/PERFORMANCE.md); consider CUJ row + interaction smoke
 - [ ] `npx eslint` zero warnings on touched files
@@ -80,6 +80,6 @@ Answer before coding:
 
 ## Related skills
 
-- `labs-ui-design-variations` — palette/theme exploration (dev preview picker)
+- `labs-first-draft` — a new app, game or look: pictures before code. Its card is the sketch
 - `labs-performance` — CUJ budgets + interaction smokes after journey ships
 - `labs-session-retrospective` — codify repeated UX pain into rules/smokes

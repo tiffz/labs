@@ -9,7 +9,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/portfolio-drive-data-loss.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> P0 data-loss guards when editing Drive sync, merge, delete, or backup hooks
+> Read before you touch saving, Drive sync, merging, deleting, undo or backup in any app, or add a field that syncs. Guards against losing songs and journals
 
 # Drive sync — data-loss guards (P0)
 

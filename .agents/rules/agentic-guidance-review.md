@@ -1,6 +1,6 @@
 ---
-description: Adding or editing agent guidance (subagents, skills, rules) runs the labs-agentic-review gate and regenerates the tool copies
-trigger: glob
+description: Read before you add or edit a rule, skill, reviewer or hook. Run the labs-agentic-review gate and regenerate the tool copies
+trigger: model_decision
 globs: '.agents/rules/**, .agents/skills/**, .claude/agents/**, .claude/settings.json, scripts/agent-hooks/**'
 ---
 

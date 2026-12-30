@@ -9,7 +9,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/agentic-guidance-review.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Adding or editing agent guidance (subagents, skills, rules) runs the labs-agentic-review gate and regenerates the tool copies
+> Read before you add or edit a rule, skill, reviewer or hook. Run the labs-agentic-review gate and regenerate the tool copies
 
 # Agentic guidance review
 

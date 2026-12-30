@@ -1,6 +1,6 @@
 ---
-description: Cross-app SPA CSS — viewport, focus, motion, touch
-trigger: glob
+description: Read before you write CSS, and always before you override MUI or icon styles. Vendor CSS beats @layer, so measure in a browser. Also viewport height, focus, motion and touch
+trigger: model_decision
 globs: 'src/**/*.css, public/styles/**/*.css'
 ---
 

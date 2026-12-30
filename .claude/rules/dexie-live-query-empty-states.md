@@ -9,7 +9,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/dexie-live-query-empty-states.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Dexie useLiveQuery loading vs empty — never flash false empty states
+> Read before you use useLiveQuery or show anything stored in Dexie. Undefined means still loading, so do not show empty or not found, or start a sync, until it arrives
 
 # Dexie live query — loading vs empty
 

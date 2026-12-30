@@ -12,7 +12,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/encore-practice-resource-dnd.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Encore practice resource chip DnD — stable DOM during drag, post-drop click suppress
+> Read before you edit practice resource chips in Encore, their links or drag and drop. Keep the DOM still while dragging, and block clicks only after a drop
 
 # Encore practice resource DnD
 

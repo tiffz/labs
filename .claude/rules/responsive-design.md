@@ -8,7 +8,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/responsive-design.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Labs shared breakpoint scale and responsive layout defaults — use when editing CSS/layout or adding app shells.
+> Read before you write CSS or layout. Shared breakpoints and what must hold on phone, tablet and laptop
 
 # Responsive design (Labs)
 

@@ -1,6 +1,6 @@
 ---
-description: Avoid stale preview/image state from unstable parent callbacks in useEffect deps
-trigger: glob
+description: Read before you edit a preview or image that loads in an effect. Unstable callbacks cause stale pictures
+trigger: model_decision
 globs: 'src/**/components/**Preview*.tsx, src/**/components/**/*Preview*.tsx, src/gesture/**'
 ---
 

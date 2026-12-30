@@ -1,5 +1,5 @@
 ---
-description: Subtraction-first UX — remove any element the design works without; no redundant help text, duplicate controls, or over-carding
+description: Read before you add anything to a screen. Take away what the design works without
 globs:
   - src/**/components/**
   - src/**/*.tsx
