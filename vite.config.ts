@@ -39,6 +39,7 @@ const MUI_THEME =
 const MULTI_APP_INPUTS = {
   main: resolve(__dirname, 'src/index.html'),
   cats: resolve(__dirname, 'src/cats/index.html'),
+  cats_overhaul: resolve(__dirname, 'src/cats/overhaul/index.html'),
   zines: resolve(__dirname, 'src/zines/index.html'),
   corp: resolve(__dirname, 'src/corp/index.html'),
   drums: resolve(__dirname, 'src/drums/index.html'),

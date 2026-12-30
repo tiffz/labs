@@ -228,6 +228,23 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-audio-clickservice-ts-clickleadsec",
+    "name": "clickLeadSec",
+    "path": "src/shared/audio/clickService.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Silence before the click in `buffer`, in seconds. Measured once per buffer.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [
+      "drums"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-audio-clickservice-ts-loadclicksample",
     "name": "loadClickSample",
     "path": "src/shared/audio/clickService.ts",
@@ -238,7 +255,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -254,7 +273,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "interface",
     "demoId": null
   },
@@ -269,7 +290,26 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "drums"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-clickservice-ts-startclick",
+    "name": "startClick",
+    "path": "src/shared/audio/clickService.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Start a click so it is heard at `when`. Every player of `click.mp3` must use this, not `source.start`: the file opens with 46 ms of silence, so a plain start sounds that much late, and a click pitched up to 1.5x only 31 ms late, which makes the eighths uneven.",
+    "tags": [
+      "audio"
+    ],
+    "appsUsing": [
+      "drums"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -2152,7 +2192,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -2168,7 +2210,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -2184,7 +2228,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -2200,7 +2246,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -2216,7 +2264,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -2232,7 +2282,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -2243,12 +2295,14 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "How far ahead a media-slaved layer schedules in the foreground, in seconds of AUDIO clock. Both layers use this one value so they always queue the same window. It has to outlast a main-thread stall, which stops animation frames and timers alike. A Stanza re-render blocks the main thread for 260-350 ms at 4x CPU throttle (measured); at the old 250 ms a stall just before a beat dropped it on CI. Pause, seek, loop wrap, Beat 1 and speed changes cancel what is queued, so a longer horizon leaves nothing stale sounding.",
+    "description": "How far ahead a media-slaved layer schedules in the foreground, in seconds of AUDIO clock. Both layers use this one value so they always queue the same window. It has to outlast a main-thread stall, which stops animation frames and timers alike. A Stanza re-render blocks the main thread for 260-350 ms at 4x CPU throttle (measured); at the old 250 ms a stall just before a beat dropped it on CI. Pause, seek, loop wrap, Beat 1 and speed changes cancel what is queued, so a longer horizon leaves nothing stale sounding. The clicks beside Chords and Encore charts use it too: building the next chord blocks as long.",
     "tags": [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -2263,7 +2317,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -2279,7 +2335,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -2295,7 +2353,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -2311,7 +2371,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "class",
     "demoId": null
   },
@@ -2327,7 +2389,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -2343,7 +2407,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "chords"
+    ],
     "exportType": "type",
     "demoId": null
   },
@@ -13114,6 +13180,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -13136,6 +13203,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -13158,6 +13226,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "ui",
@@ -32260,21 +32329,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-playback-measureclock-ts-measurestartaudiotimefromepoch",
-    "name": "measureStartAudioTimeFromEpoch",
-    "path": "src/shared/playback/measureClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Absolute AudioContext start time for chart/measure step `stepIndex`.",
-    "tags": [
-      "playback"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-playback-measureclock-ts-perfmstoaudiocontexttime",
     "name": "perfMsToAudioContextTime",
     "path": "src/shared/playback/measureClock.ts",
@@ -32318,6 +32372,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-playback-measureclock-ts-steadyaudioclock",
+    "name": "SteadyAudioClock",
+    "path": "src/shared/playback/measureClock.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "`perfMsToAudioContextTime` with one reading of the two clocks for a whole play. The audio clock steps in blocks, so converting afresh for each measure moved every chord by up to 8 ms (measured on CI) against clicks that count from a single start.",
+    "tags": [
+      "playback",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
     "demoId": null
   },
   {
@@ -34920,7 +34990,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "cats"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -37473,6 +37545,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37492,6 +37565,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37511,6 +37585,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37530,6 +37605,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37550,6 +37626,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37569,6 +37646,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"
@@ -37588,6 +37666,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "cats",
       "chords",
       "drums",
       "words"

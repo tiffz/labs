@@ -4,6 +4,7 @@ const config: KnipConfig = {
   entry: [
     'src/index.html',
     'src/cats/index.html',
+    'src/cats/overhaul/index.html',
     'src/zines/index.html',
     'src/drums/index.html',
     'src/story/index.html',
@@ -30,6 +31,7 @@ const config: KnipConfig = {
     'src/404.html',
     // Include TS entry points explicitly so transitive deps are tracked
     'src/cats/main.tsx',
+    'src/cats/overhaul/main.tsx',
     'src/zines/main.tsx',
     'src/corp/main.tsx',
     'src/drums/main.tsx',

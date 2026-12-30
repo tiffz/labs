@@ -45,6 +45,6 @@ export const COMMON_CHORD_PROGRESSIONS: CommonChordProgression[] = [
   {
     name: 'I–V–vi–iii–IV–I–IV–V',
     description: "Pachelbel's canon pattern",
-    progression: ['I', 'V', 'vi', 'III', 'IV', 'I', 'IV', 'V'],
+    progression: ['I', 'V', 'vi', 'iii', 'IV', 'I', 'IV', 'V'],
   },
 ];

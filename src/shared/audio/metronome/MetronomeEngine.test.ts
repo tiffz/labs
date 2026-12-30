@@ -14,6 +14,10 @@ const fakeBuffer = {
   copyToChannel: vi.fn(),
 };
 
+/** Opens with 46 ms of silence, as `click.mp3` does. */
+const clickSamples = new Float32Array(14400).fill(0.8, 2208);
+const clickBuffer = { ...fakeBuffer, getChannelData: () => clickSamples } as unknown as AudioBuffer;
+
 const loadVoicePack = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock('./voicePackLoader', () => {
@@ -25,10 +29,6 @@ vi.mock('./voicePackLoader', () => {
     },
   };
 });
-
-vi.mock('../../shared/audio/clickService', () => ({
-  loadClickSample: vi.fn(async () => ({ buffer: fakeBuffer })),
-}));
 
 let mockCtx: MockAudioContext;
 
@@ -63,6 +63,7 @@ describe('MetronomeEngine', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mockCtx = createMockAudioContext();
+    mockCtx.decodeAudioData.mockResolvedValue(clickBuffer);
     mockCtx._time = 0;
     mockCtx.state = 'running';
 
@@ -104,6 +105,17 @@ describe('MetronomeEngine', () => {
     beforeEach(() => {
       loadVoicePack.mockReset().mockResolvedValue(undefined);
       vi.mocked(fetch).mockClear();
+    });
+
+    it('skips the silence that opens the click, on strong and weak beats', async () => {
+      const { clickLeadSec } = await import('../clickService');
+      await engine.start(defaultConfig({ voiceGain: 0, drumGain: 0 }));
+      pumpRAF(3);
+      expect(mockCtx._sources.length).toBeGreaterThan(0);
+      for (const source of mockCtx._sources) {
+        expect(clickLeadSec(source.buffer!)).toBeCloseTo(0.046, 3);
+        expect(vi.mocked(source.start).mock.calls[0][1]).toBeCloseTo(0.046, 3);
+      }
     });
 
     it('starts on clicks alone without fetching voice or drums', async () => {

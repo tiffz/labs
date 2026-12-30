@@ -1,0 +1,180 @@
+/* The art lab, a plain tool page. See ArtLab.tsx. */
+.artlab {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr) 320px;
+  gap: 0 24px;
+  padding: 0 24px 24px;
+  background: #fef7ff;
+  color: #1d1b20;
+  font:
+    14px/1.4 Roboto,
+    sans-serif;
+}
+
+.artlab header {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  padding: 16px 0;
+}
+
+.artlab h1 {
+  margin: 0 8px 0 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.artlab p {
+  margin: 0;
+}
+
+.artlab header label,
+.artlab-builder label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.artlab select,
+.artlab button {
+  min-height: 32px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.artlab [data-ok='false'] {
+  color: #b3261e;
+}
+
+.artlab-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 24px 16px;
+  margin: 0;
+  padding: 24px;
+  list-style: none;
+}
+
+.artlab-sheet li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.artlab-sheet li[data-bad='true'] {
+  outline: 2px solid #b3261e;
+  outline-offset: 6px;
+}
+
+.artlab-sheet span {
+  max-width: 140px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.artlab-sheet button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.artlab-sheet svg,
+.artlab-stage svg {
+  display: block;
+  overflow: visible;
+}
+
+.artlab-room {
+  display: block;
+  width: 100%;
+}
+
+.artlab-in-room {
+  cursor: pointer;
+}
+
+.artlab-builder {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+
+.artlab-builder > :is(p, div, fieldset) {
+  grid-column: 1 / -1;
+}
+
+.artlab-stage {
+  display: flex;
+  align-items: end;
+  justify-content: space-evenly;
+  height: 216px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.artlab-name {
+  font-weight: 500;
+}
+
+.artlab-name::first-letter {
+  text-transform: uppercase;
+}
+
+.artlab-verdict {
+  min-height: 60px;
+}
+
+.artlab-verdict ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.artlab-builder select,
+.artlab-builder input[type='range'] {
+  width: 100%;
+  min-width: 0;
+}
+
+.artlab-builder fieldset {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.artlab-builder input[type='color'] {
+  width: 48px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+}
+
+.artlab-quiet {
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .artlab {
+    grid-template: auto auto auto / minmax(0, 1fr);
+    padding: 0 16px 24px;
+  }
+
+  .artlab-builder {
+    position: static;
+    padding-top: 24px;
+  }
+}

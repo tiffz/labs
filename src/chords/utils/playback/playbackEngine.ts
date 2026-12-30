@@ -95,12 +95,16 @@ export class PlaybackEngine {
   private readonly LOOKAHEAD_MS = 200;      // Schedule 200ms ahead (increased for stability)
   private readonly SCHEDULE_INTERVAL_MS = 50;  // Check every 50ms
   private readonly RECOVERY_LOOKBACK_BEATS = 0.5;  // Look back half a beat during recovery
-  private readonly START_LEAD_IN_SEC = 0.05;  // Schedule the first chord ahead of the clock
+  /**
+   * Schedules the first chord, and the metronome click with it, ahead of the clock. At 50 ms the click
+   * came up to 42 ms late on a slow CI machine.
+   */
+  private readonly START_LEAD_IN_SEC = 0.12;
   
   /**
    * Get or create AudioContext
    */
-  private getAudioContext(): AudioContext {
+  getAudioContext(): AudioContext {
     if (!this.audioContext || this.audioContext.state === 'closed') {
       const managed = createManagedAudioContext();
       this.audioContext = managed.context;
@@ -571,7 +575,6 @@ export class PlaybackEngine {
     // Create transport
     const totalBeats = this.styledChords.length * this.timeSignature.numerator;
     this.transport = new Transport(ctx);
-    this.transport.start(config.tempo, totalBeats, config.timeSignature, this.START_LEAD_IN_SEC);
     
     // Set up loop callback
     this.transport.onLoop(() => {
@@ -580,8 +583,9 @@ export class PlaybackEngine {
       this.bassTrack?.resetScheduling();
     });
     
-    // Build and initialize tracks
+    // Build and initialize tracks before the clock starts, so the work does not use up the lead-in
     this.rebuildTracks();
+    this.transport.start(config.tempo, totalBeats, config.timeSignature, this.START_LEAD_IN_SEC);
     
     // Start scheduler loop
     this.scheduler = new PlaybackScheduler(this.schedulerTick, {
@@ -589,11 +593,12 @@ export class PlaybackEngine {
     });
     this.scheduler.start();
     
+    // Start UI loop. The first tick runs now and before the notes: it queues beat 1's metronome click,
+    // and on a slow device building the first chord outlasts the lead-in.
+    this.uiTick();
+    
     // Do an immediate scheduler tick to start audio
     this.schedulerTick();
-    
-    // Start UI loop
-    this.uiAnimationFrame = requestAnimationFrame(this.uiTick);
   }
   
   /**
@@ -630,6 +635,20 @@ export class PlaybackEngine {
     }
   }
   
+  /**
+   * The clock the notes play on, one reading of it, and the beat at that reading (see `getSignedBeatsElapsed`). The
+   * metronome plays on this clock, so its clicks land with the notes. Null when stopped.
+   */
+  getMetronomeClock(): { context: AudioContext; audioTime: number; beats: number } | null {
+    if (!this.audioContext || !this.transport?.isPlaying()) return null;
+    const audioTime = this.audioContext.currentTime;
+    return {
+      context: this.audioContext,
+      audioTime,
+      beats: this.transport.getSignedBeatsElapsed(audioTime),
+    };
+  }
+
   /**
    * Check if currently playing
    */

@@ -102,13 +102,13 @@ export function getHighlightNodeIdsForTerm(term: AnatomyTerm): string[] {
   const rootId = ROOT_BY_TERM_ID[term.id];
   if (rootId) {
     const matches = findMusclesMatchingLatinRoot(rootId);
+    const matchIds = new Set(matches.map((node) => node.id));
     const ids = new Set<string>();
     for (const node of matches) {
       ids.add(node.id);
-      if (node.atlasOnly) {
-        const parentId = curatedParentForNode(node);
-        if (CURATED_NODE_IDS.has(parentId)) ids.add(parentId);
-      }
+      // The parent lookup is fuzzy: "Extensor pollicis longus-Ulnar insertion" finds the ulna.
+      const parentId = curatedParentForNode(node);
+      if (matchIds.has(parentId)) ids.add(parentId);
     }
     return [...ids];
   }
@@ -128,9 +128,11 @@ export function getTermChipNodes(term: AnatomyTerm): MuscleMemoryNode[] {
     .map((id) => ALL_NODES.find((node) => node.id === id))
     .filter((node): node is MuscleMemoryNode => Boolean(node));
 
+  const highlighted = new Set(ids);
   const chipIds = new Set<string>();
   for (const node of nodes) {
-    chipIds.add(curatedParentForNode(node));
+    const parentId = curatedParentForNode(node);
+    if (highlighted.has(parentId)) chipIds.add(parentId);
   }
 
   return [...chipIds]

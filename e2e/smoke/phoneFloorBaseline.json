@@ -127,5 +127,8 @@
   "/zines/": {
     "smallText": 1
   },
-  "/drums/universal_tom/": {}
+  "/drums/universal_tom/": {},
+  "/cats/overhaul/": {
+    "smallText": 4
+  }
 }

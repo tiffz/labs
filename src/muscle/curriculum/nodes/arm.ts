@@ -7,7 +7,7 @@ export const armNodes = [
     layout: { position: [0.55, 1.15, 0.1], scale: [0.14, 0.28, 0.12] },
     cameraPresetKey: 'arm',
   }),
-  muscle('muscle_triceps_long_head', 'Triceps (long head)', 'arm', 1, 'egg', {
+  muscle('muscle_triceps_long_head', 'Triceps (long head)', 'arm', 0, 'egg', {
     originBoneId: 'bone_scapula',
     insertionBoneId: 'bone_ulna',
     layout: { position: [0.52, 1.1, -0.08], scale: [0.13, 0.3, 0.11] },
@@ -37,7 +37,7 @@ export const armNodes = [
     layout: { position: [0.56, 0.72, -0.04], scale: [0.07, 0.28, 0.07] },
     cameraPresetKey: 'forearm',
   }),
-  muscle('muscle_flexor_carpi_radialis', 'Flexor carpi radialis', 'arm', 1, 'cylinder', {
+  muscle('muscle_flexor_carpi_radialis', 'Flexor carpi radialis', 'arm', 0, 'cylinder', {
     layout: { position: [0.54, 0.7, 0.08], scale: [0.06, 0.26, 0.06] },
     cameraPresetKey: 'forearm',
   }),
