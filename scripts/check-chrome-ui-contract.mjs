@@ -62,7 +62,6 @@ const allAppsRequiringChrome = [
   'src/sight/main.tsx',
   'src/count/main.tsx',
   'src/cats/main.tsx',
-  'src/agility/main.tsx',
   'src/corp/main.tsx',
   'src/forms/main.tsx',
   'src/story/main.tsx',

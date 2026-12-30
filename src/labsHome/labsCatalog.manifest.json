@@ -59,8 +59,8 @@
     },
     {
       "path": "/melodia/",
-      "title": "Melodia Online",
-      "shortDescription": "Sight-singing: rhythm tap, audiation, sing with pitch trace and listen-back duet",
+      "title": "Melodia",
+      "shortDescription": "Learn to sing a tune you have never heard, straight from the page",
       "stage": "in-development",
       "category": "music",
       "iconClass": "melodia"
@@ -72,14 +72,6 @@
       "stage": "in-development",
       "category": "music",
       "iconClass": "piano"
-    },
-    {
-      "path": "/agility/",
-      "title": "Vocal Agility Trainer",
-      "shortDescription": "Metronome subdivision drills with timing heatmaps and twelve optional palettes",
-      "stage": "in-development",
-      "category": "music",
-      "iconClass": "agility"
     },
     {
       "path": "/encore/",

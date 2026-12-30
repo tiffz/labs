@@ -121,7 +121,7 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
   },
   {
     route: '/melodia/',
-    title: /Melodia Online/i,
+    title: /Melodia/i,
     visibleSelector: '#root',
     smoke: true,
     visual: true,
@@ -187,14 +187,6 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
     smoke: true,
     visual: true,
     visualId: 'sight',
-  },
-  {
-    route: '/agility/',
-    title: /Vocal Agility Trainer/i,
-    visibleSelector: '#root',
-    smoke: true,
-    visual: true,
-    visualId: 'agility',
   },
   {
     route: '/gesture/',

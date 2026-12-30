@@ -96,7 +96,7 @@ describe('what the nightly agent may change', () => {
       'src/encore/spotify/pkce.ts',
       'src/lyrefly/script/useScriptAutosave.ts',
       'src/lyrefly/script/ScriptRichTextEditor.tsx',
-      'src/melodia/store.ts',
+      'src/melodia/storage.ts',
       'src/midi/store.tsx',
       'src/count/hooks/useSongProfiles.ts',
     ])('keeps %s closed', (path) => {

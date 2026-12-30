@@ -78,8 +78,8 @@ export default function MelodiaCorpusReview() {
     <div className="ui-melodia-corpus">
       <h2>Melodia corpus review</h2>
       <p>
-        Load MusicXML from your OMR export, run validators, preview with VexFlow, then copy or download JSON
-        for committing under <code>src/melodia/curriculum/data/</code>.
+        Load MusicXML from your OMR export, run validators, preview with VexFlow, then copy or download JSON.
+        Melodia itself reads only <code>src/melodia/curriculum/lessons.ts</code>.
       </p>
       <label>
         Melodia level (for interval heuristics){' '}

@@ -1,7 +1,7 @@
 /**
  * Default webfonts for MUI micro-apps: Roboto + Inter only.
  * Apps that need Caveat, JetBrains Mono, or Cormorant Garamond import those
- * separately in `main.tsx` (see zines, count, agility, melodia).
+ * separately in `main.tsx` (see zines, count, melodia).
  */
 import './fallbackFonts.css';
 import '@fontsource/roboto/400.css';

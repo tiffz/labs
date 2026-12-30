@@ -151,7 +151,6 @@ An app is **chrome-complete** when:
 | Sight      | flat     | ✅           |
 | Count      | standard | ✅           |
 | Cats       | standard | ✅           |
-| Agility    | standard | ✅           |
 | Corp       | standard | ✅           |
 | Forms      | standard | ✅           |
 | Story      | standard | ✅           |

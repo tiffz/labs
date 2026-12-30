@@ -13,7 +13,6 @@ export type AppId =
   | 'story'
   | 'words'
   | 'zines'
-  | 'agility'
   | 'midi'
   | 'sight';
 
@@ -34,7 +33,6 @@ const APP_CONTENT_GROUP: Record<AppId, ContentGroup> = {
   story: 'Art & Writing',
   words: 'Music',
   zines: 'Art & Writing',
-  agility: 'Music',
   midi: 'Music',
   sight: 'Art & Writing',
 };

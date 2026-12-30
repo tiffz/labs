@@ -88,9 +88,6 @@ describe('media-slaved audio keeps playing in a hidden tab', () => {
      * hidden" — a new file is checked unless someone writes down why it should not be.
      */
     const NOT_A_PLAYBACK_LOOP: Record<string, string> = {
-      'shared/audio/latencyCalibration.ts':
-        'One-shot rAF yields inside an async measurement routine, not a self-re-arming loop. ' +
-        'Calibration only runs with the tab in front of you.',
     };
 
     const rafDrivers = AUDIO_ROOTS.flatMap((d) => walk(d)).filter((rel) => {
