@@ -11,6 +11,7 @@ export const RULES = {
   'on the floor': { min: -0.01, max: 0.01, why: 'It must stand on the floor, and nothing may hang below.' },
   'one fifth tilt': { min: 0.18, max: 0.22, why: 'Every visible top is one fifth as tall as it is wide.' },
   'smaller than the cat': { max: 115, why: 'Nothing you buy may be over 55% of the cat\'s width.' },
+  'no taller than the shelves': { max: 200, why: 'A cat tree may be tall, as cats like, but the bookcase stays the tallest.' },
   'not a sliver': { min: 14, why: 'Its front must be tall and wide enough to read as a thing.' },
   'few parts': { max: 9, why: 'The less a thing matters, the fewer parts it gets.' },
   'something on it': { min: 1, why: 'A blank rectangle does not say what it is.' },
@@ -25,6 +26,11 @@ export const RULES = {
   'big enough to see': { min: 5, why: 'Smaller details turn to dirt on a phone.' },
   'inside the front': { min: 0, max: 0, why: 'Printed marks and holes stay clear of the edge.' },
   'nothing collides': { min: 2, why: 'Marks, holes and tape keep a gap.' },
+  'nothing floats': { min: 0, max: 0, why: 'Every post ends on something, and a bump stands in the food.' },
+  'a hole, not a mouth': { max: 0.04, why: 'A front that cuts straight across a round hole looks like a lip.' },
+  'a door, not a crown': { min: 0.8, why: 'A low wide door with two points looks like a crown.' },
+  'light trim': { max: 15, why: 'A lid or tray much darker than the front looks muddy.' },
+  'little brown': { max: 0.17, why: 'A window full of food is a brown slab.' },
   'stands out from the floor': { min: 22, why: 'It was 27, which made everything dark. The pale edge does the rest.' },
   'clear edges': { min: 12, why: 'Two parts that touch must look different.' },
   'print is readable': { min: 25, why: 'A mark you cannot make out is dirt.' },
@@ -126,19 +132,20 @@ function sortParts(shapes: readonly Shape[]) {
     ...(printed.length > 0 ? [{ what: 'mark', own: printed }] : []),
     ...holes.map((i) => ({ what: 'hole', own: [i] })),
   ];
-  return { boxes, of, face, front, inRim, whole };
+  return { boxes, of, face, front, inRim, holes, whole };
 }
 
 export function measureShape(shapes: readonly Shape[], scale: number): Reading[] {
   const found: Reading[] = [];
   const add = (rule: RuleName, value: number, what: string) => found.push({ rule, value, what });
-  const { boxes, of, face, front, inRim, whole } = sortParts(shapes);
+  const { boxes, of, face, front, inRim, holes, whole } = sortParts(shapes);
   const facePoints = toPoints(shapes[face].outline);
   const tapes = of('tape');
 
   add('on the floor', Math.min(...boxes.map((b) => b.bottom)), 'lowest point');
   add('smaller than the cat', width(front) * scale, 'front width');
-  add('smaller than the cat', Math.max(...boxes.map((b) => b.top)) * scale, 'height');
+  // A cat tree on the floor. A hanging seat has posts too, but is always low.
+  add(of('post').length > 0 ? 'no taller than the shelves' : 'smaller than the cat', Math.max(...boxes.map((b) => b.top)) * scale, 'height');
   if (of('pad').length > 0) add('smaller than the cat', width(boxOf(shapes.map(({ outline }) => outline))) * scale, 'whole width');
   add('not a sliver', Math.min(width(front), height(front)) * scale, 'front');
   const together = (part: Shape['part']) => Math.max(0, of(part).length - 1);
@@ -176,6 +183,31 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
     if (width(boxes[i]) > width(front) * 0.8 && !inRim)
       add('no slivers', Math.min(front.top - boxes[i].top, boxes[i].bottom - front.bottom) / height(boxes[i]), 'band');
   for (const i of of('leaf', 'bump', 'post', 'pad', 'toy')) add('big enough to see', Math.min(width(boxes[i]), height(boxes[i])) * scale, shapes[i].part);
+  const holds = (i: number, x: number, y: number) => contains(toPoints(shapes[i].outline), x, y);
+  for (const i of of('post')) {
+    const { left, right, bottom } = boxes[i];
+    const isHeld = shapes.some(({ part }, j) => j !== i && part !== 'post' && holds(j, (left + right) / 2, bottom + 0.5));
+    add('nothing floats', isHeld ? 0 : 1, 'post');
+    for (const j of of('pad'))
+      if (boxes[j].bottom > front.bottom + 1 && boxes[j].top < front.top + 12 && bottom < boxes[j].bottom) add('nothing collides', apart(shapes[i], shapes[j]), 'post and roof');
+  }
+  for (const i of of('bump')) {
+    const { left, right, bottom } = boxes[i];
+    const foot = [[left + 1, bottom + 2], [right - 1, bottom + 2], [(left + right) / 2, bottom]];
+    add('nothing floats', foot.filter(([x, y]) => !of('contents').some((j) => holds(j, x, y))).length, 'bump');
+  }
+  if (inRim)
+    for (const i of of('opening').filter((hole) => hole < face)) {
+      const points = toPoints(shapes[i].outline);
+      const { left, right, bottom, top } = boxes[i];
+      const inside = points.map(([x, y]) => [(left + right) / 2 + (x - (left + right) / 2) * 0.94, (top + bottom) / 2 + (y - (top + bottom) / 2) * 0.94]);
+      add('a hole, not a mouth', inside.filter(([x, y]) => contains(facePoints, x, y)).length / points.length, 'hole behind the front');
+    }
+  if (of('post').length > 0) for (const i of holes) add('a door, not a crown', height(boxes[i]) / width(boxes[i]), 'door');
+  const roots = [...new Set(of('leaf').map((i) => shapes[i].outline[0][0]))];
+  const [first, second] = roots.map((x) => boxOf(of('leaf').filter((i) => shapes[i].outline[0][0] === x).map((i) => shapes[i].outline)));
+  if (second) add('nothing collides', gap(first, second), 'two plants');
+  for (const i of of('food')) add('little brown', area(shapes[i]) / area(shapes[face]), 'window');
   for (const i of tapes) add('big enough to see', Math.min(width(boxes[i]), height(boxes[i])) * scale, 'tape');
 
   for (const { what, own } of whole) {
@@ -214,8 +246,9 @@ export function measureColour(shapes: readonly Shape[]): Reading[] {
 
   for (const i of of('leaf')) add('the plant\'s own green', Math.min(...LEAF.map((green) => distance(colour(i), green))), 'leaf');
   // Things that touch: shelves and what holds them, a rim and its pot, and a maze and its dinner.
-  // A pad that is painted just like the front is one piece with it, as the ring of a bed is.
-  for (const i of of('pad', 'post')) if (shapes[i].fill !== fill) add('clear edges', distance(colour(i), colour(face)), `${shapes[i].part} and front`);
+  // A pad in the front's own top colour is one piece with it, as the back of a bed is.
+  for (const i of of('rim', 'flap')) add('light trim', lab(colour(face))[0] - lab(colour(i))[0], shapes[i].part);
+  for (const i of of('pad', 'post')) if (shapes[i].fill !== ends(fill)[0]) add('clear edges', distance(colour(i), colour(face)), `${shapes[i].part} and front`);
   for (const i of of('pad')) for (const j of of('post')) add('clear edges', distance(colour(i), colour(j)), 'pad and post');
   for (const i of of('bump')) for (const j of of('contents', 'inside')) add('food is not bowl', distance(colour(i), colour(j)), 'maze and dinner');
 

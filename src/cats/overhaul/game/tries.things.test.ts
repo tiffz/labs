@@ -74,6 +74,23 @@ describe('what you buy shows up in the room (?try=things)', () => {
     }
   });
 
+  it('keeps tall things from tangling', async () => {
+    const game = await open(PROPOSAL);
+    let tangled = 0;
+    let worst = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      const floor = buyAll(game, 3, seed)
+        .items.filter(({ thing }) => !game.ALL_KITS[thing].hangs)
+        .map(({ thing, traits, at }) => game.standAt(game.sizeOf(thing, traits), at!));
+      const pairs = floor.flatMap((a, i) => floor.slice(i + 1).map((b) => game.overlap(a, b))).filter(({ tangles }) => tangles);
+      worst = Math.max(worst, ...pairs.map(({ covered }) => covered));
+      tangled += pairs.filter(({ covered }) => covered > 0.02).length;
+    }
+    // With three of everything, one pair in every five rooms at most.
+    expect(tangled / 20).toBeLessThanOrEqual(0.2);
+    expect(worst).toBeLessThan(0.35);
+  });
+
   it('does not pile it all up on the right', async () => {
     const game = await open(PROPOSAL);
     let left = 0;

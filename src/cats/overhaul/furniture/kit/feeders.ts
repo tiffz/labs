@@ -1,11 +1,13 @@
 import { TILT } from './boxes';
 import { mix } from './color';
 import type { Kit } from './kit';
-import { HEART } from './marks';
 import { FOOD, GLAZE } from './palette';
-import { oval, place, rect, type Outline, type Shape } from './shapes';
+import { oval, type Outline, type Shape } from './shapes';
 
 const { rose, terracotta, honey, sky, dusk } = GLAZE;
+
+/** The quarter-circle number for curves. */
+const ROUND = 0.5523;
 
 /** A wide dish with things standing in it, so the cat has to eat round them. */
 export const FEEDERS: Kit = {
@@ -14,7 +16,7 @@ export const FEEDERS: Kit = {
   options: {
     size: { dish: 60, wide: 40 },
     colour: { honey: 28, terracotta: 26, rose: 24, sky: 14, dusk: 8 },
-    maze: { bumps: 48, hills: 34, heart: 18 },
+    maze: { bumps: 60, island: 40 },
   },
   sizes: {
     dish: { w: [98, 118], h: [32, 37] },
@@ -34,28 +36,19 @@ export const FEEDERS: Kit = {
     add('opening', oval(w / 2, rim, w / 2, tilt), mix(tone.face[0], '#fff4e4', 0.45));
     add('contents', oval(w / 2, rim - tilt * 0.05, w * 0.43, tilt * 0.76), FOOD);
 
-    const base = rim - tilt * 0.35;
-    const tall = Math.max(16, h * 0.55);
-    if (picks.maze === 'bumps') {
-      const count = Math.round(w / 36);
-      const wide = w * 0.11;
-      for (let i = 0; i < count; i++) {
-        const x = w * (0.2 + (0.6 * i) / (count - 1));
-        add('bump', rect(x - wide / 2, base, wide, i % 2 ? tall : tall * 0.8, wide / 2), tone.face[0]);
-      }
-    }
-    if (picks.maze === 'hills') {
-      const [l, r] = [w * 0.15, w * 0.85];
-      const third = (r - l) / 3;
-      add('bump', [[l, base], ...[0, 1, 2].flatMap((i) => {
-        const x = l + third * i;
-        const top = base + tall * (i === 1 ? 1.35 : 0.95);
-        return [[x + third * 0.08, top, x + third * 0.92, top, x + third, base + tall * (i === 2 ? 0 : 0.22)]];
-      })], tone.face[0]);
-    }
-    if (picks.maze === 'heart') {
-      const k = (tall * 1.45) / 21;
-      for (const outline of HEART) add('bump', place(outline, w / 2, base + 10 * k, k * 1.1), tone.face[0]);
+    // Round domes with a round foot, standing in the food. The first ones sat on the back rim like teeth.
+    const dome = (x: number, y: number, half: number, tall: number) =>
+      add('bump', [
+        [x - half, y],
+        [x - half, y + tall * ROUND, x - half * ROUND, y + tall, x, y + tall],
+        [x + half * ROUND, y + tall, x + half, y + tall * ROUND, x + half, y],
+        [x + half, y - half * 0.27, x - half, y - half * 0.27, x - half, y],
+      ], tone.face[0]);
+    const y = rim - tilt * 0.3;
+    if (picks.maze === 'island') dome(w / 2, y - tilt * 0.08, w * 0.17, tilt * 1.15);
+    else {
+      const count = picks.size === 'wide' ? 3 : 2;
+      for (let i = 0; i < count; i++) dome(w * (i + 1) / (count + 1), y, w * 0.078, tilt * 0.95);
     }
     return shapes;
   },
@@ -67,7 +60,7 @@ export const FEEDERS: Kit = {
   ],
 
   describe({ picks }) {
-    const maze = { bumps: 'bumps', hills: 'hills', heart: 'a heart' }[picks.maze];
+    const maze = { bumps: 'bumps', island: 'one big bump' }[picks.maze];
     return `${picks.size === 'wide' ? 'wide ' : ''}${picks.colour} slow feeder with ${maze} in it`;
   },
 };

@@ -24,10 +24,10 @@ export const CATNIP: Kit = {
   name: 'catnip pot',
   scale: 0.71,
   options: {
-    size: { pot: 50, small: 24, trough: 26 },
+    size: { pot: 58, small: 16, trough: 26 },
     colour: { terracotta: 32, honey: 24, rose: 24, sky: 13, dusk: 7 },
-    plant: { sprout: 25, bushy: 45, tall: 30 },
-    mark: { none: 40, heart: 20, paw: 20, fish: 20 },
+    plant: { sprout: 32, bushy: 68 },
+    mark: { none: 16, heart: 28, paw: 28, fish: 28 },
   },
   sizes: {
     pot: { w: [58, 70], h: [42, 52] },
@@ -46,7 +46,7 @@ export const CATNIP: Kit = {
     const add = (part: Shape['part'], outline: Outline, fill: Shape['fill']) => shapes.push({ part, outline, fill });
     const clumps = picks.size === 'trough' ? 2 : 1;
     const wide = w / clumps;
-    const long = Math.min(wide, 62) * { sprout: 0.68, bushy: 0.78, tall: 1.06 }[picks.plant]!;
+    const long = Math.min(wide * (clumps === 2 ? 0.9 : 1), 62) * { sprout: 0.68, bushy: 0.82 }[picks.plant]!;
     for (let i = 0; i < clumps; i++) {
       const x = wide * (i + 0.5);
       const grow = (size: number, lean: number, fill: string) => add('leaf', leaf(x, h - 5, long * size, long * 0.44, lean), fill);
@@ -55,14 +55,9 @@ export const CATNIP: Kit = {
         grow(1, 0.32, LEAF[1]);
         continue;
       }
-      // One wide leaf behind, or specks of floor show between the others.
-      if (picks.plant === 'tall') add('leaf', leaf(x, h - 7, long * 0.95, long * 0.62, 0), LEAF[0]);
-      // Pairs up the stem, each smaller than the one below.
-      const pairs = picks.plant === 'tall' ? [0, 0.34] : [0];
-      for (const up of pairs) for (const side of [-1, 1]) add('leaf', leaf(x, h - 5 + long * up, long * (0.8 - up * 0.45), long * 0.38, side * 0.6), LEAF[0]);
-      if (picks.plant === 'bushy') for (const side of [-1, 1]) add('leaf', leaf(x, h - 5, long, long * 0.4, side * 0.27), LEAF[1]);
-      const top = picks.plant === 'tall' ? 0.6 : 0;
-      add('leaf', leaf(x, h - 5 + long * top, long * (picks.plant === 'tall' ? 0.55 : 1.12), long * 0.36, 0), picks.plant === 'tall' ? LEAF[1] : LEAF[0]);
+      for (const side of [-1, 1]) grow(0.8, side * 0.6, LEAF[0]);
+      for (const side of [-1, 1]) grow(1, side * 0.27, LEAF[1]);
+      grow(1.12, 0, LEAF[0]);
     }
     // Narrower at the foot, like a flowerpot. A trough is nearly straight.
     const foot = picks.size === 'trough' ? 5 : w * 0.12;
@@ -84,7 +79,7 @@ export const CATNIP: Kit = {
   ],
 
   describe({ picks }) {
-    const plant = { sprout: 'two leaves of catnip', bushy: 'bushy catnip', tall: 'tall catnip' }[picks.plant];
+    const plant = { sprout: 'two leaves of catnip', bushy: 'bushy catnip' }[picks.plant];
     const pot = { pot: 'pot', small: 'small pot', trough: 'long pot' }[picks.size];
     return `${picks.colour} ${pot} of ${plant}${picks.mark === 'none' ? '' : `, with a ${picks.mark === 'paw' ? 'paw print' : picks.mark}`}`;
   },

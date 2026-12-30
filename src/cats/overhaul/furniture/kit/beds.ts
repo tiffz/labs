@@ -4,6 +4,8 @@ import { CUSHION, GLAZE } from './palette';
 import { oval, type Outline, type Shape } from './shapes';
 
 const { rose, terracotta, honey, sky } = GLAZE;
+/** The quarter-circle number for curves. */
+const ROUND = 0.5523;
 
 /** A smaller sister of the round bed in `art/CatBed.tsx`, for everyone who buys a second. */
 export const BEDS: Kit = {
@@ -12,10 +14,11 @@ export const BEDS: Kit = {
   options: {
     size: { round: 60, small: 40 },
     colour: { terracotta: 34, honey: 30, rose: 22, sky: 14 },
+    back: { plain: 58, ears: 42 },
   },
   sizes: {
-    round: { w: [142, 160], h: [66, 74] },
-    small: { w: [112, 128], h: [54, 60] },
+    round: { w: [140, 160], h: [53, 59] },
+    small: { w: [112, 128], h: [43, 47] },
   },
   tones: { rose, terracotta, honey, sky },
   clashes: [],
@@ -23,28 +26,31 @@ export const BEDS: Kit = {
   draw({ picks, w, h }, tone = GLAZE[picks.colour as keyof typeof GLAZE]) {
     const shapes: Shape[] = [];
     const add = (part: Shape['part'], outline: Outline, fill: Shape['fill']) => shapes.push({ part, outline, fill });
-    const rx = w / 2;
-    const y = h * 0.58;
-    const back = h - y;
-    // One fat ring, seen from a little above, as the first bed is.
-    add('pad', oval(rx, y, rx, back), tone.face);
-    // Without the darker wall inside, the cushion looks like floor and the bed like a swim ring.
-    add('inside', oval(rx, y, rx * 0.76, back * 0.68), mix(tone.face[1], tone.band, 0.42));
-    add('inside', oval(rx, y - back * 0.16, rx * 0.72, back * 0.6), CUSHION);
-    const dip = y - back * 0.42;
+    const [x, y] = [w / 2, h * 0.55];
+    const [across, deep] = [w * 0.41, w * 0.081];
+    // The back has the front's top colour, so the ring has no seam where they meet.
+    const back = tone.face[0];
+    if (picks.back === 'ears')
+      for (const side of [-1, 1]) add('flap', [[x + side * w * 0.03, h - 4], [x + side * w * 0.115, h + w * 0.1], [x + side * w * 0.22, h - 6]], back);
+    add('pad', oval(x, y, x, h - y), back);
+    add('opening', oval(x, y, across, deep), mix(tone.face[1], tone.band, 0.42));
+    // A plump cushion, tinted. A thin cream one under a dark line looked like teeth.
+    add('inside', oval(x, y - deep * 0.12, across * 0.96, deep * 0.9), mix(tone.face[0], CUSHION, 0.85));
+    // The front lip follows the hole all the way round. A straighter one looked like a mouth.
+    const [l, r] = [x - across, x + across];
     add('face', [
       [0, y],
-      [w * 0.03, y - back * 0.06, w * 0.1, y - back * 0.06, w * 0.14, y - back * 0.05],
-      [w * 0.2, dip, w * 0.34, dip, rx, dip],
-      [w * 0.66, dip, w * 0.8, dip, w * 0.86, y - back * 0.05],
-      [w * 0.9, y - back * 0.06, w * 0.97, y - back * 0.06, w, y],
-      [w, h * 0.2, w * 0.79, 0, rx, 0],
-      [w * 0.21, 0, 0, h * 0.2, 0, y],
+      [l, y],
+      [l, y - deep * ROUND, x - across * ROUND, y - deep, x, y - deep],
+      [x + across * ROUND, y - deep, r, y - deep * ROUND, r, y],
+      [w, y],
+      [w, h * 0.13, w * 0.86, 0, x, 0],
+      [w * 0.14, 0, 0, h * 0.13, 0, y],
     ], tone.face);
     return shapes;
   },
 
   spots: ({ w }) => [{ use: 'in', x: w / 2, y: 14, sleep: true }],
 
-  describe: ({ picks }) => `${picks.size === 'small' ? 'small ' : ''}${picks.colour} bed`,
+  describe: ({ picks }) => `${picks.size === 'small' ? 'small ' : ''}${picks.colour} bed${picks.back === 'ears' ? ' with ears' : ''}`,
 };

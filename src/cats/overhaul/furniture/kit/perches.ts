@@ -1,24 +1,23 @@
 import type { Kit } from './kit';
 import { CARD, GLAZE, WOOD } from './palette';
-import { place, rect, type Outline, type Shape } from './shapes';
+import { oval, type Outline, type Shape } from './shapes';
 
 const TONES = { rose: CARD.rose, peach: CARD.peach, sky: GLAZE.sky };
 
-/** A padded shelf under the window. The cat in it is the picture, so it is only a cushion and a board. */
+/** A seat hung from pegs under the window. On brackets it looked like a coffee table on the wall. */
 export const PERCHES: Kit = {
   name: 'window perch',
   // Twice the others, because the wall is far away and all there is drawn small.
   scale: 1.42,
-  /** Hangs from the sill instead of standing on the floor. */
   hangs: true,
   options: {
     size: { wide: 55, narrow: 45 },
-    colour: { rose: 42, peach: 40, sky: 18 },
-    seat: { cushion: 45, nest: 30, hammock: 25 },
+    colour: { rose: 40, peach: 38, sky: 22 },
+    seat: { nest: 55, hammock: 45 },
   },
   sizes: {
-    wide: { w: [138, 156], h: [40, 45] },
-    narrow: { w: [112, 126], h: [38, 43] },
+    wide: { w: [136, 154], h: [54, 60] },
+    narrow: { w: [112, 126], h: [48, 54] },
   },
   tones: TONES,
   clashes: [],
@@ -26,30 +25,37 @@ export const PERCHES: Kit = {
   draw({ picks, w, h }, tone = TONES[picks.colour as keyof typeof TONES]) {
     const shapes: Shape[] = [];
     const add = (part: Shape['part'], outline: Outline, fill: Shape['fill']) => shapes.push({ part, outline, fill });
-    const soft = 25;
-    const low = h - soft;
+    const peg = 6;
+    const top = h - peg;
+    const [l, r] = [peg, w - peg];
     if (picks.seat === 'hammock') {
-      const arm: Outline = rect(4, 0, 10, h, 3);
-      add('post', arm, WOOD);
-      add('post', place(arm, w, 0, 1, true), WOOD);
-      add('face', [[4, h - 4], [w * 0.2, h - 15, w * 0.8, h - 15, w - 4, h - 4], [w - 8, low - 8, w * 0.72, low - 10, w / 2, low - 10], [w * 0.28, low - 10, 8, low - 8, 4, h - 4]], tone.face);
+      // One cloth, gathered at the pegs.
+      add('face', [
+        [l - 3, top - 3],
+        [l + 4, top + 3],
+        [w * 0.22, h * 0.42, w * 0.78, h * 0.42, r - 4, top + 3],
+        [r + 3, top - 3],
+        [w * 0.86, -h * 0.02, w * 0.68, 0, w / 2, 0],
+        [w * 0.32, 0, w * 0.14, -h * 0.02, l - 3, top - 3],
+      ], tone.face);
     } else {
-      for (const mirror of [false, true]) {
-        const arm: Outline = [[w * 0.12, low], [w * 0.12, 0], [w * 0.12 + 7, 0], [w * 0.12 + 20, low]];
-        add('post', mirror ? place(arm, w, 0, 1, true) : arm, WOOD);
-      }
-      add('face', picks.seat === 'nest'
-        ? [[6, low], [w - 6, low], [w + 2, low, w + 2, h, w - 7, h], [w - 17, h, w - 17, h - 8, w - 28, h - 8], [28, h - 8], [17, h - 8, 17, h, 7, h], [-2, h, -2, low, 6, low]]
-        : rect(3, low, w - 6, soft - 3, 8), tone.face);
+      const seat = 23;
+      // One rope over one peg, like a picture's. Two upright ropes looked like a bed frame.
+      add('string', [[7, 14], [w / 2, top], [w - 7, 14], [w - 11, 14], [w / 2, top - peg - 0.6], [11, 14]], '#a0836c');
+      add('face', [
+        [10, 0],
+        [w - 10, 0],
+        [w, 0, w + 1, seat, w - 8, seat],
+        [w * 0.8, seat, w * 0.72, seat - 8, w / 2, seat - 8],
+        [w * 0.28, seat - 8, w * 0.2, seat, 8, seat],
+        [-1, seat, 0, 0, 10, 0],
+      ], tone.face);
     }
-    if (picks.seat !== 'hammock') add('rim', rect(0, low - 6, w, 9, 3), WOOD);
+    for (const x of picks.seat === 'nest' ? [w / 2] : [l, r]) add('post', oval(x, top, peg, peg), WOOD);
     return shapes;
   },
 
-  spots: ({ picks, w, h }) => [{ use: 'on', x: w / 2, y: h - { cushion: 6, nest: 10, hammock: 15 }[picks.seat]!, sleep: true }],
+  spots: ({ picks, w, h }) => [{ use: 'on', x: w / 2, y: picks.seat === 'hammock' ? h * 0.5 : 14, sleep: true }],
 
-  describe({ picks }) {
-    const seat = { cushion: 'a cushion', nest: 'a nest', hammock: 'a hammock' }[picks.seat];
-    return `${picks.size} ${picks.colour} window perch with ${seat}`;
-  },
+  describe: ({ picks }) => `${picks.size} ${picks.colour} window ${picks.seat === 'nest' ? 'perch' : 'hammock'}`,
 };

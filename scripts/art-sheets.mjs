@@ -33,9 +33,9 @@ const SHEETS = [
   ['random-b', { view: 'random', seed: seed + 1 }],
   ['random-phone', { view: 'random', seed: seed + 2, zoom: 'phone', count: 200 }],
   ['random-wall', { view: 'random', seed: seed + 3, backdrop: 'wall' }],
-  ['room-a', { view: 'room', seed, count: 16 }],
-  ['room-b', { view: 'room', seed: seed + 1, count: 16 }],
-  ['room-c', { view: 'room', seed: seed + 2, count: 16 }],
+  ['room-a', { view: 'room', seed, count: 12 }],
+  ['room-b', { view: 'room', seed: seed + 1, count: 12 }],
+  ['room-c', { view: 'room', seed: seed + 2, count: 12 }],
 ];
 
 mkdirSync(folder, { recursive: true });
@@ -45,7 +45,7 @@ const answers = [];
 
 for (const [name, options] of SHEETS) {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1.5 });
-  const query = new URLSearchParams(Object.entries({ kind, ...options }).map(([k, v]) => [k, `${v}`]));
+  const query = new URLSearchParams(Object.entries({ kind, try: 'things', ...options }).map(([k, v]) => [k, `${v}`]));
   await page.goto(`${base}/cats/overhaul/?artlab&${query}`);
   const summary = await page.getByTestId('artlab-summary').innerText();
   const room = options.view === 'room';

@@ -1,3 +1,4 @@
+import { mix } from './color';
 import type { Kit } from './kit';
 import { HEART } from './marks';
 import { FOOD, GLAZE, LABEL } from './palette';
@@ -34,6 +35,7 @@ export const DISPENSERS: Kit = {
   },
   tones: { rose, terracotta, honey, sky, dusk },
   clashes: [
+    { why: 'A heart this small is a speck.', when: (p) => p.size === 'small' && p.window === 'heart' },
     { why: 'A rare colour deserves more than a plain window.', when: (p) => ['sky', 'dusk'].includes(p.colour ?? '') && p.lid === 'flat' && p.window === 'tall' },
     { why: 'Ears far apart look like a torn box.', when: (p) => p.size === 'squat' && p.lid === 'cat ears' },
   ],
@@ -41,16 +43,18 @@ export const DISPENSERS: Kit = {
   draw({ picks, w, h }, tone = GLAZE[picks.colour as keyof typeof GLAZE]) {
     const shapes: Shape[] = [];
     const add = (part: Shape['part'], outline: Outline, fill: Shape['fill']) => shapes.push({ part, outline, fill });
+    const trim = mix(tone.face[1], tone.band, 0.45);
     if (picks.lid === 'cat ears') {
       const ear = w * 0.34;
       for (const mirror of [false, true]) {
-        const outline = [[1, h - 4], [w * 0.1, h + ear * 0.75], [w * 0.05 + ear, h - 4]];
+        const outline = [[0, h - 4], [w * 0.1, h + ear * 0.75], [w * 0.05 + ear, h - 4]];
         add('flap', mirror ? place(outline, w, 0, 1, true) : outline, tone.face[0]);
       }
     }
-    if (picks.lid === 'dome') add('flap', [[1, h - 6], [w * 0.02, h + w * 0.24, w * 0.98, h + w * 0.24, w - 1, h - 6]], tone.band);
-    add('face', rect(0, 0, w, h, 7), tone.face);
-    if (picks.lid === 'flat') add('rim', rect(-3, h - 9, w + 6, 12, 4), tone.band);
+    if (picks.lid === 'dome') add('flap', [[0, h - 6], [0, h], [w * 0.02, h + w * 0.24, w * 0.98, h + w * 0.24, w, h], [w, h - 6]], trim);
+    // Square at the top, or the lid leaves a notch in each corner.
+    add('face', [[0, 0], [w, 0], [w, h], [0, h]], tone.face);
+    if (picks.lid === 'flat') add('rim', rect(-3, h - 9, w + 6, 12, 4), trim);
 
     const tray = Math.max(11, h * 0.15);
     const [low, high] = [tray + 15, h - (picks.lid === 'flat' ? 16 : 9)];
@@ -61,14 +65,14 @@ export const DISPENSERS: Kit = {
         ? oval(w / 2, middle, across / 2, across / 2)
         : picks.window === 'heart'
           ? place(HEART[0], w / 2, middle - across * 0.01, across / 25)
-          : rect(w * 0.29, low, w * 0.42, room, 7);
+          : rect(w * 0.31, low, w * 0.38, room, 7);
     add('mark', glass, LABEL);
     const box = toPoints(glass).map(([, y]) => y);
     const [bottom, top] = [Math.min(...box), Math.max(...box)];
-    add('food', below(glass, bottom + (top - bottom) * { full: 0.8, half: 0.55, low: 0.34 }[picks.level]!), FOOD);
+    add('food', below(glass, bottom + (top - bottom) * { full: 0.58, half: 0.42, low: 0.26 }[picks.level]!), FOOD);
 
     add('contents', oval(w / 2, tray, w * 0.4, 7), FOOD);
-    add('rim', [[-6, tray], [w + 6, tray], [w + 1, 0], [-1, 0]], tone.band);
+    add('rim', [[-6, tray], [w + 6, tray], [w + 1, 0], [-1, 0]], trim);
     return shapes;
   },
 

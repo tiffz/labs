@@ -35,7 +35,9 @@ const CAT_ROOM = 205;
 /** How much of a thing another may stand in front of. */
 export const MAX_COVERED = 0.2;
 /** Things that overlap must look a little different. The pale edge does the rest. */
-export const MIN_DIFFERENCE = 12;
+export const MIN_DIFFERENCE = SHOWS_ALL ? 18 : 12;
+/** Two things this tall would tangle, so one never stands before the other. */
+const TALL = 85;
 const TRIES = 500;
 
 interface Footprint {
@@ -45,6 +47,7 @@ interface Footprint {
   top: number;
   z: number;
   colour: string;
+  isTall?: boolean;
   /** Nothing of yours may overlap it at all. */
   isFixed?: boolean;
 }
@@ -74,7 +77,7 @@ export function standAt({ width, height, colour }: Size, { x, z }: Place): Footp
   const scale = perspectiveScale(z);
   const bottom = (-z / 1200) * FLOOR_DEPTH;
   const half = (width * scale) / 2;
-  return { left: x - half, right: x + half, bottom, top: bottom + height * scale, z, colour };
+  return { left: x - half, right: x + half, bottom, top: bottom + height * scale, z, colour, isTall: SHOWS_ALL && height > TALL };
 }
 
 const ROOM = createRoom(DEFAULT_ROOM_SEED).furniture;
@@ -96,31 +99,32 @@ const isBehindPost = ({ x, z }: Place) =>
 const area = (f: Footprint) => (f.right - f.left) * (f.top - f.bottom);
 
 /** How much of the one behind is hidden, from 0 to 1, and whether the two would merge. */
-export function overlap(a: Footprint, b: Footprint): { covered: number; merges: boolean } {
+export function overlap(a: Footprint, b: Footprint): { covered: number; merges: boolean; tangles: boolean } {
   const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
   const up = Math.min(a.top, b.top) - Math.max(a.bottom, b.bottom);
-  if (across <= 0 || up <= 0) return { covered: 0, merges: false };
+  if (across <= 0 || up <= 0) return { covered: 0, merges: false, tangles: false };
   // Side by side, either may be drawn on top, so the smaller one decides.
   const back = a.z === b.z ? (area(a) < area(b) ? a : b) : a.z < b.z ? a : b;
   return {
     covered: (across * up) / area(back),
     merges: distance(a.colour, b.colour) < MIN_DIFFERENCE,
+    tangles: Boolean(a.isTall && b.isTall),
   };
 }
 
 /** Whether two things can stand where they are without hiding or blending into each other. */
 export function getsAlong(a: Footprint, b: Footprint): boolean {
-  const { covered, merges } = overlap(a, b);
-  return covered === 0 || (!a.isFixed && !b.isFixed && covered <= MAX_COVERED && !merges);
+  const { covered, merges, tangles } = overlap(a, b);
+  return covered === 0 || (!a.isFixed && !b.isFixed && covered <= MAX_COVERED && !merges && !tangles);
 }
 
 /** How bad a spot is once none is good. Null where it may never stand. */
 function crowding(mine: Footprint, others: readonly Footprint[]): number | null {
   let worst = 0;
   for (const other of others) {
-    const { covered, merges } = overlap(mine, other);
+    const { covered, merges, tangles } = overlap(mine, other);
     if (covered > 0 && other.isFixed) return null;
-    worst = Math.max(worst, covered + (merges && covered > 0 ? 0.2 : 0));
+    worst = Math.max(worst, covered + (merges && covered > 0 ? 0.2 : 0) + (tangles ? 0.4 : 0));
   }
   return worst;
 }
