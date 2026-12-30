@@ -1,6 +1,6 @@
 ---
-description: Never encode "unknown", "failed", or "stale" as a value that reads as legitimate
-trigger: glob
+description: Read before you write a catch, fallback or default, and when a request or probe comes back empty. Unknown, failed or stale must never look like a real answer
+trigger: model_decision
 globs: 'src/**/*.ts, src/**/*.tsx, scripts/**, workers/**'
 ---
 

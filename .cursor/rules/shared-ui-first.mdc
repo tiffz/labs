@@ -1,5 +1,5 @@
 ---
-description: Search shared UI before building new controls
+description: Read before you build, copy or replace a control, menu, slider, dialog or form field. Reuse the shared one, and check the app's intentional diversions before you swap one out
 globs:
   - src/**/components/**/*
   - src/**/App.tsx

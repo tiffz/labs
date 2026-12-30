@@ -1,5 +1,5 @@
 ---
-description: The Gesture Room Linen design system — tokens, flat sage aesthetic, account menu
+description: Read before you change how The Gesture Room looks. The Linen tokens and flat sage style
 globs:
   - src/gesture/**/*
 ---

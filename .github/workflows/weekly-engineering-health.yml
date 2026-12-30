@@ -118,11 +118,23 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
 
+      # pipefail makes this step fail when npm audit does. npm exits 1 for a high or critical advisory,
+      # and also when the registry does not answer. The first files the issue, the second only fails the
+      # job, and only a clean audit closes the issue.
       - name: Audit production dependencies
         id: audit
         continue-on-error: true
         run: |
+          set -o pipefail
           npm audit --omit=dev --audit-level=high 2>&1 | tee audit-output.txt
+
+      - name: Fail visibly when the audit gave no result
+        if: steps.audit.outcome == 'failure'
+        run: |
+          if grep -q 'audit endpoint returned an error' audit-output.txt; then
+            echo "::error title=npm audit gave no result::The npm registry did not answer. Re-run the workflow."
+            exit 1
+          fi
 
       - name: File security issue on high/critical advisories
         if: steps.audit.outcome == 'failure'
@@ -142,6 +154,15 @@ jobs:
           else
             echo "Open security-audit issue already exists; skipping duplicate."
           fi
+
+      - name: Close the issue when the audit is clean
+        if: steps.audit.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label security-audit --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "npm audit finds no high or critical advisory in the production dependencies."
+          done
 
       - name: Fail the job so the advisory is visible
         if: steps.audit.outcome == 'failure'
@@ -174,7 +195,7 @@ jobs:
           set +e
           node scripts/ciMinutes.mjs --days 7 --fail-over 3500 > ci-minutes.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
-          cat ci-minutes.md | tee -a "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < ci-minutes.md
 
       - name: File or update the issue when over budget
         if: steps.minutes.outputs.code == '1'
@@ -238,7 +259,7 @@ jobs:
           set +e
           node scripts/agent-loops.mjs check > agent-loops.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
-          cat agent-loops.md | tee -a "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < agent-loops.md
 
       - name: File or update the issue
         if: steps.loops.outputs.code == '1'

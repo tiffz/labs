@@ -47,14 +47,14 @@ Load **narrowly** ([Agent Skills progressive disclosure](https://agentskills.io/
 
 How Labs packages guidance for AI agents ([Agent Skills](https://agentskills.io/home) progressive disclosure). **Precedence when layers conflict:** [`AGENTS.md`](../AGENTS.md) § Agent precedence.
 
-| Layer                  | Location                                                                        | Loads when                       | Holds                                                            |
-| ---------------------- | ------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------- |
-| **Always-on entry**    | Root [`AGENTS.md`](../AGENTS.md)                                                | Every session                    | Precedence, boundaries, task routing index, editing checklist    |
-| **Always-on gate**     | [`.cursor/rules/pre-commit-checks.mdc`](../.cursor/rules/pre-commit-checks.mdc) | Every session                    | Presubmit before done (canonical; do not duplicate in AGENTS.md) |
-| **Path-scoped rules**  | [`.cursor/rules/*.mdc`](../.cursor/rules/README.md)                             | Matching files open/edited       | Fragile invariants (~50 lines); link to human docs               |
-| **Task-scoped skills** | [`.cursor/skills/<name>/`](../.cursor/skills/README.md)                         | Task matches skill `description` | Multi-step workflows; `references/` point at canonical docs      |
-| **Domain discovery**   | `src/<app>/AGENTS.md`                                                           | Agent reads app being edited     | App pitfalls + test entry points (no cross-app policy)           |
-| **Human canonical**    | `DEVELOPMENT.md`, ADRs, `STYLE_GUIDE.md`, app READMEs                           | Tier B or skill `references/`    | Durable why + contracts; enforced by CI/tests                    |
+| Layer                  | Location                                                                        | Loads when                                                                                     | Holds                                                            |
+| ---------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Always-on entry**    | Root [`AGENTS.md`](../AGENTS.md)                                                | Every session                                                                                  | Precedence, boundaries, task routing index, editing checklist    |
+| **Always-on gate**     | [`.cursor/rules/pre-commit-checks.mdc`](../.cursor/rules/pre-commit-checks.mdc) | Every session                                                                                  | Presubmit before done (canonical; do not duplicate in AGENTS.md) |
+| **Path-scoped rules**  | [`.cursor/rules/*.mdc`](../.cursor/rules/README.md)                             | Matching file touched (Claude Code, Cursor); agent opens it from its description (Antigravity) | Fragile invariants (~50 lines); link to human docs               |
+| **Task-scoped skills** | [`.cursor/skills/<name>/`](../.cursor/skills/README.md)                         | Task matches skill `description`                                                               | Multi-step workflows; `references/` point at canonical docs      |
+| **Domain discovery**   | `src/<app>/AGENTS.md`                                                           | Agent reads app being edited                                                                   | App pitfalls + test entry points (no cross-app policy)           |
+| **Human canonical**    | `DEVELOPMENT.md`, ADRs, `STYLE_GUIDE.md`, app READMEs                           | Tier B or skill `references/`                                                                  | Durable why + contracts; enforced by CI/tests                    |
 
 **Where to put new agent guidance:** [`AGENT_HARNESS.md`](AGENT_HARNESS.md) § Where an instruction belongs.
 

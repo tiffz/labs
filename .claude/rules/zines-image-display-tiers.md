@@ -12,7 +12,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/zines-image-display-tiers.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Zine Studio preview vs export image tiers — thumbnails for UI, full-res for print
+> Read before you touch images, PDF export or paper sizes in Zine Studio. Thumbnails on screen, full size in print
 
 # Zine Studio image / export tiers
 

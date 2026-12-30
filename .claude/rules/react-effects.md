@@ -6,7 +6,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/react-effects.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Before writing a useEffect - use one only for things outside React, never to reset a draft, and always guard async work
+> Read before you write a useEffect. Use one only for things outside React, never to reset a draft, and guard async work
 
 # React effects
 

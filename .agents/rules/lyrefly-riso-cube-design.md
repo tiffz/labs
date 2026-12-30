@@ -1,6 +1,6 @@
 ---
-description: Lyrefly Riso Cube design — White Cube gallery + Riso Alley fluoro
-trigger: glob
+description: Read before you change how Lyrefly looks. White Cube gallery with Riso Alley fluoro
+trigger: model_decision
 globs: 'src/lyrefly/**/*'
 ---
 

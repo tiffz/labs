@@ -1,5 +1,5 @@
 ---
-description: UX gestalt, journey hierarchy, redundancy, and spec hygiene for Labs UI
+description: Read before you add or change any screen. Grouping, one main action, nothing said twice, visual weight
 globs:
   - src/**/components/**
   - src/**/App.tsx

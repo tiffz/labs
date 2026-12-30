@@ -8,7 +8,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/ux-agent-guide.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> UX gestalt, journey hierarchy, redundancy, and spec hygiene for Labs UI
+> Read before you add or change any screen. Grouping, one main action, nothing said twice, visual weight
 
 # UX agent guide (scoped)
 

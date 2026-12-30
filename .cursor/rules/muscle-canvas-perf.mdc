@@ -1,5 +1,5 @@
 ---
-description: Muscle Memory 3D canvas performance guardrails
+description: Read before you edit the Muscle Memory 3D view or its store. What keeps it fast
 globs:
   - src/muscle/components/canvas/**/*
   - src/muscle/store/**

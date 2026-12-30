@@ -9,7 +9,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/encore-performance-ux.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Encore performance log/edit/video UX — gestalt, tokens, shared components
+> Read before you edit how Encore logs, edits or plays performances. Layout, tokens and shared parts
 
 # Encore performance UX
 

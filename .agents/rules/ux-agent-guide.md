@@ -1,6 +1,6 @@
 ---
-description: UX gestalt, journey hierarchy, redundancy, and spec hygiene for Labs UI
-trigger: glob
+description: Read before you add or change any screen. Grouping, one main action, nothing said twice, visual weight
+trigger: model_decision
 globs: 'src/**/components/**, src/**/App.tsx, src/**/*.css, src/**/phases/**'
 ---
 

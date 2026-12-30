@@ -1,6 +1,6 @@
 ---
-description: Material icons — glyph must clear its chrome, reserve its box before the font loads, and be in the cut-down font
-trigger: glob
+description: Read before you add or resize a Material icon. Size, reserved space and the cut-down font
+trigger: model_decision
 globs: 'src/**/*.css, src/shared/ui/icons/**'
 ---
 

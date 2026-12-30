@@ -1,6 +1,6 @@
 ---
-description: Before writing a useEffect - use one only for things outside React, never to reset a draft, and always guard async work
-trigger: glob
+description: Read before you write a useEffect. Use one only for things outside React, never to reset a draft, and guard async work
+trigger: model_decision
 globs: 'src/**/*.tsx, src/**/use*.ts'
 ---
 
