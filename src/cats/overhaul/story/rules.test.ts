@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { createHash } from 'node:crypto';
-import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState } from '../game/types';
 
 /** The game as it loads at an address. */
@@ -38,6 +39,7 @@ const midway = ({ newGame, jobData }: Game, change: Partial<GameState> = {}): Ga
 });
 
 beforeEach(() => localStorage.clear());
+afterEach(cleanup);
 
 it('is the same game as ever without the address', async () => {
   const game = await open(TODAY);
@@ -117,6 +119,26 @@ describe('?try=rules', () => {
         const adds = game.GameEconomyService.loveFromOneMore(now, 'ceramic_bowl')!;
         expect(game.GameEconomyService.calculateEconomy(now).isCatFull, `${pay} ${ceramic_bowl}`).toBe(adds <= 0);
       }
+  });
+
+  it.each([true, false])('shows a price on a bowl only while it is for sale: %s', async (isForSale) => {
+    const game = await open(PROPOSAL);
+    const { default: ThingsPanel } = await import('../components/panels/ThingsPanel');
+    const now = midway(game, { jobLevels: { box_factory: isForSale ? 13 : 1 }, thingQuantities: { ceramic_bowl: 1 } });
+    render(
+      createElement(ThingsPanel, {
+        thingQuantities: now.thingQuantities,
+        onPurchaseThing: () => {},
+        currentTreats: 1e6,
+        economy: game.GameEconomyService.calculateEconomy(now),
+        loveFrom: (id) => game.GameEconomyService.loveFromOneMore(now, id),
+      })
+    );
+    const card = screen.getByRole('button', { name: /^Ceramic Bowl/ });
+    expect(card.textContent?.includes('Enough bowls for now')).toBe(!isForSale);
+    const cost = card.querySelector('.thing-card-cost');
+    if (isForSale) expect(cost).toBeVisible();
+    else expect(cost).not.toBeVisible();
   });
 
   it('says on each card what buying it adds', async () => {

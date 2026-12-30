@@ -109,6 +109,25 @@ describe('every goal on offer', () => {
   });
 });
 
+describe('"Start a new job"', () => {
+  const nine = (level: number) => Object.fromEntries(jobData.map(({ id }) => [id, level]));
+
+  it('is on offer until you hold every job, and never after', () => {
+    for (let reviews = 0; reviews < REVIEWS_BEFORE_LAST; reviews++)
+      for (const held of [8, 9]) {
+        const jobLevels = Object.fromEntries(Object.entries(nine(1)).slice(0, held));
+        const kinds = goalChoices(atReview(reviews, { jobLevels, unlockedJobs: Object.keys(nine(1)) })).map(({ kind }) => kind);
+        if (kinds[0] !== 'treats') expect(kinds.includes('job'), `${held} jobs, ${reviews} reviews`).toBe(held === 8);
+      }
+  });
+
+  it('is done when no job is left to start', () => {
+    const { story, ...game } = atReview(7, { jobLevels: nine(1), unlockedJobs: Object.keys(nine(1)) });
+    const goal: Goal = { kind: 'job', from: 9, count: 1, reward: 9, done: false };
+    expect(canAskCat(start({ ...game, story: { ...story, open: null, goal } }).current.gameState)).toBe(true);
+  });
+});
+
 describe('a save on a goal that no longer exists', () => {
   beforeEach(() => localStorage.clear());
 

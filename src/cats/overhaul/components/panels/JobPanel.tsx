@@ -50,17 +50,22 @@ function StepButton({
   // The interview becomes the promotion under your finger, so the next click may not mean it.
   const kind = `${label.split(' ')[0]} ${rejections}`;
   const [settled, setSettled] = useState(kind);
+  /** Taps left over from the run that got you hired. Each starts the wait again. */
+  const [strays, setStrays] = useState(0);
   useEffect(() => {
     const timer = window.setTimeout(() => setSettled(kind), SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [kind]);
+  }, [kind, strays]);
   const canPress = isReady && settled === kind;
   return (
     <button
       type="button"
       className={`step-button ${isReady ? 'ready' : ''}`}
       // Not `disabled`: that would drop keyboard focus each time love runs out.
-      onClick={() => canPress && onClick()}
+      onClick={() => {
+        if (canPress) onClick();
+        else if (settled !== kind && rejections === 0) setStrays((count) => count + 1);
+      }}
       aria-disabled={!canPress}
     >
       <span

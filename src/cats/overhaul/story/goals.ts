@@ -1,3 +1,4 @@
+import { jobData } from '../data/jobData';
 import { isTrying } from '../game/tries';
 import type { GameState } from '../game/types';
 import { GameEconomyService } from '../services/GameEconomyService';
@@ -12,6 +13,8 @@ interface GoalRule {
   label: (count: number) => string;
   /** Where the game stands. A goal counts from where it stood when you chose it. */
   now: (game: GameState) => number;
+  /** You can go no further, so the goal counts as reached. Without this it could never end. */
+  isSpent?: (game: GameState) => boolean;
 }
 
 /**
@@ -22,7 +25,7 @@ interface GoalRule {
 const GOALS: Record<GoalKind, GoalRule> = {
   first: { label: () => 'Make a good impression', now: ({ story }) => story.pets },
   promotions: { label: (n) => `Get promoted ${times(n)}`, now: ({ jobLevels }) => sum(jobLevels) },
-  job: { label: () => 'Start a new job', now: ({ jobLevels }) => Object.keys(jobLevels).length },
+  job: { label: () => 'Start a new job', now: ({ jobLevels }) => Object.keys(jobLevels).length, isSpent: ({ jobLevels }) => jobData.every(({ id }) => jobLevels[id]) },
   pets: { label: (n) => `Pet the cat ${times(n)}`, now: ({ story }) => story.pets },
   feather: { label: (n) => `Play with the feather ${times(n)}`, now: ({ story }) => story.plays },
   nose: { label: (n) => `Touch its nose ${times(n)}`, now: ({ specialActions }) => specialActions.noseClicks },
@@ -66,7 +69,7 @@ export const goalUnit = ({ kind }: Goal) => (kind === 'first' ? 'pets' : '');
 
 /** How far along, never past the end. Selling a box can put it back a little. */
 export const goalProgress = (game: GameState, { kind, from, count, done }: Goal = game.story.goal) =>
-  done ? count : Math.max(0, Math.min(count, GOALS[kind].now(game) - from));
+  done || GOALS[kind].isSpent?.(game) ? count : Math.max(0, Math.min(count, GOALS[kind].now(game) - from));
 
 /** How long a goal should take, at what you make when you choose it. Each asks a little more. */
 const secondsFor = ({ story }: GameState) => 60 + 40 * story.reviews;

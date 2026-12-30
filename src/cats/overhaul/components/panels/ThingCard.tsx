@@ -16,6 +16,8 @@ interface ThingCardProps {
   adds?: number;
   /** Why buying it would do nothing right now. */
   useless?: string;
+  /** It is not for sale right now, and a price would say it is. */
+  hidePrice?: boolean;
   onPurchase: (thingId: string) => void;
 }
 
@@ -33,6 +35,7 @@ const ThingCard: React.FC<ThingCardProps> = ({
   boost,
   adds,
   useless,
+  hidePrice = false,
   onPurchase,
 }) => {
   const [showTooltip, setShowTooltip] = useState(false);
@@ -128,7 +131,8 @@ const ThingCard: React.FC<ThingCardProps> = ({
           <div className="thing-card-name">{thing.name}{quantity > 0 && ` ×${quantity}`}</div>
           <div className="thing-card-quantity">{useless ?? (adds === undefined ? EFFECT_LABELS[thing.effectType](format(next)) : EFFECT_LABELS.auto_love_rate(round(adds)))}</div>
         </div>
-        <div className="thing-card-cost">
+        {/* Keeps its place, so the card stays the same size. */}
+        <div className="thing-card-cost" style={hidePrice ? { visibility: 'hidden' } : undefined}>
           <CostDisplay
             treatCost={price}
             currentTreats={currentTreats}
@@ -160,9 +164,11 @@ const ThingCard: React.FC<ThingCardProps> = ({
                 {renderEffectWithIcons(format(getThingTotalEffect(thing, quantity)), true)}
               </div>
             )}
-            <div className="thing-tooltip-price">
-              <strong>Cost:</strong> {price.toLocaleString('en-US')} <FishIcon className="tooltip-breakdown-icon" />
-            </div>
+            {!hidePrice && (
+              <div className="thing-tooltip-price">
+                <strong>Cost:</strong> {price.toLocaleString('en-US')} <FishIcon className="tooltip-breakdown-icon" />
+              </div>
+            )}
           </div>
         </div>,
         document.body

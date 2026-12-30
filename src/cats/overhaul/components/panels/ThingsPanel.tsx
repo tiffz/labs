@@ -1,5 +1,6 @@
 import React from 'react';
 import { getThingsByCategory, type ThingData } from '../../data/thingsData';
+import { isTrying } from '../../game/tries';
 import type { EconomyCalculations } from '../../services/GameEconomyService';
 import ThingCard from './ThingCard';
 
@@ -41,6 +42,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
               ? 'Needs a bowl'
               : undefined
         }
+        hidePrice={isBowl && isCatFull && isTrying('rules')}
         onPurchase={onPurchaseThing}
       />
     );

@@ -37,11 +37,13 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
 - **Test:** For every thing, across many saves, the number on the card matches what buying it changes. Bowls and both feeders fail today.
 - **Tiff sees first:** nothing. Put before and after in the report.
 
-### 5. Fix the touches that fail (M): two left
+### 5. Fix the touches that fail (M): four left
 
 - **Problem and change:**
   - The nose is about 5 by 3 pixels on a phone, and goals ask for 20 to 50 touches. Give it an unseen area 20 by 14 units, from 6 above its centre to 8 below. That takes 2 in 100 ordinary pets; a little lower takes 26.
   - Five fast taps make the cat hop, and nose taps stop counting. Keep counting.
+  - The round buttons cover the bowls on a phone (3 of 3 blind testers). Move one or the other.
+  - Nobody could say what the target button does (3 of 3 blind testers). Name it, or drop it.
   - Done on 2026-12-30: the first visit to a new thing, "got it." on landing, hearts with reduced motion, and the four small remarks.
 - **Test:** One failing test for each, before its fix.
 - **Tiff sees first:** nothing.
