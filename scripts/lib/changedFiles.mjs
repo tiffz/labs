@@ -70,7 +70,7 @@ export function needsFullE2eSmoke(files) {
 
 /**
  * Classify a changed-file list into CI e2e mode (`skip` | `scoped` | `full`).
- * Single source of truth for both `ci.yml` and `e2e-prod-build.yml` (`scripts/ciE2eScope.mjs`).
+ * Used by `scripts/ciE2eScope.mjs`.
  */
 export function classifyCiE2eScope(changedFiles) {
   const files = changedFiles.filter(Boolean);

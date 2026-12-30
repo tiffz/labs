@@ -134,19 +134,24 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 ## Dev seed contract
 
 ```typescript
-// main.tsx or App.tsx — DEV only
+// main.tsx or App.tsx — only if LABS_E2E_HOOKS_COMPILED_IN
 installE2eSeedHook(); // window.__<app>E2eSeed...
 
 // App.tsx — block shell until seed completes when ?e2eSeed=1
 ```
 
-Never enable seed hooks in production builds (`import.meta.env.DEV` guard).
+Gate every hook on `LABS_E2E_HOOKS_COMPILED_IN` ([`labsE2eHooks.ts`](../src/shared/test/labsE2eHooks.ts)),
+not on `import.meta.env.DEV`: CI's smokes run on a production build made with the hooks, where `DEV` is
+false. The build that deploys has no hooks, and `check-prod-build-mode.mjs` fails if one gets in. Add a new
+hook's name to `E2E_HOOK_MARKERS` there.
 
 ## CI
 
+- CI's smoke legs run on a production build with the seed hooks. Try it: `npm run test:e2e:prod`. A
+  dev-server endpoint (`/__debug_*`) does not exist there, so stub it.
 - Full suite: `npm run test:e2e:smoke` on shared/cross-app changes.
 - New or changed specs run once late, then up to 10 times on the PR (`e2e (repeat)`,
-  [`FLAKY_TESTS.md`](FLAKY_TESTS.md#tests-that-race-the-app)). Try it before you push:
+  [`FLAKY_TESTS.md`](FLAKY_TESTS.md#tests-that-race-the-app)). Presubmit runs them late too. By hand:
   `LABS_E2E_LATE_MS=1000 npx playwright test --project=e2e <spec>`.
 - App-scoped PRs: `node scripts/run-scoped-e2e.mjs` (see [`CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md)).
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
 import { resolveCiE2eScope } from '../../scripts/ciE2eScope.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
-import { findGreenRun, testedTreeArtifact } from '../../scripts/ciTestedTree.mjs';
+import { NEEDED_JOBS, recordName } from '../../scripts/ciTestedTree.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { formatReport, jobMinutes, minutesByWorkflow } from '../../scripts/ciMinutes.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
@@ -44,119 +44,337 @@ function jobText(workflow: string, job: string): string {
   return rest.split(/^ {2}[\w-]+:$/m)[0];
 }
 
-describe('skipping tests on main: has a pull request passed on this exact code?', () => {
-  const artifact = {
-    expired: false,
-    workflow_run: { id: 7, repository_id: 1, head_repository_id: 1 },
-  };
-  const green = {
-    id: 7,
-    path: '.github/workflows/ci.yml',
-    event: 'pull_request',
-    status: 'completed',
-    conclusion: 'success',
-  };
-  const lookup = (artifacts: unknown[], run: unknown) =>
-    findGreenRun({
-      repo: 'o/r',
-      tree: 'abc',
-      get: api({ [`name=${testedTreeArtifact('abc')}&`]: { artifacts }, 'runs/7': run }),
-    });
+describe('skipping tests on main: has every test already passed on this exact code?', () => {
+  /** One earlier CI run of `commit`. Without `on`, it tested everything. */
+  type Past = { commit: string; on?: string; jobs?: Record<string, string>; path?: string; fork?: boolean; expired?: boolean; recordAt?: string | null; scopeAt?: string | null };
 
-  it('yes, when the run behind the matching artifact ended green', async () => {
-    expect(await lookup([artifact], green)).toEqual(green);
+  /**
+   * Runs the real script in a small repo whose main has the commits `main`, oldest first, against a
+   * fake GitHub that remembers `past`. The fake is set up before the script loads.
+   */
+  function answer(main: string[], past: Past[] | 'unreachable', event = 'push') {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ci-cost-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+    git('init', '-q', '-b', 'main');
+    const trees: Record<string, string> = {};
+    for (const commit of main) {
+      const who = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
+      writeFileSync(path.join(dir, 'file'), commit);
+      git('add', 'file');
+      git(...who, 'commit', '-q', '-m', commit);
+      trees[commit] = git('rev-parse', 'HEAD^{tree}');
+    }
+    const runs = (past === 'unreachable' ? [] : past).map((run) => ({
+      ...run,
+      name: recordName({
+        tree: trees[run.commit],
+        base: run.on && trees[run.on],
+        e2eMode: run.on ? 'skip' : 'full',
+        vitestMode: 'full',
+      }),
+      jobs: Object.entries({ ...Object.fromEntries(NEEDED_JOBS.map((job: string) => [job, 'success'])), ...run.jobs }).map(
+        ([name, conclusion]) => ({
+          name,
+          conclusion: conclusion === 'going' ? null : conclusion,
+          started_at: name === 'scope' && 'scopeAt' in run ? run.scopeAt : '2026-12-30T07:15:30Z',
+        }),
+      ),
+    }));
+    const github = `
+      const runs = ${JSON.stringify(runs)};
+      globalThis.fetch = async (url) => {
+        const id = Number(/runs\\/(\\d+)/.exec(url)?.[1]);
+        const run = runs[id];
+        const json = async () => url.includes('/jobs')
+          ? { jobs: run.jobs }
+          : run
+            ? { id, html_url: 'run ' + id, path: run.path ?? '.github/workflows/ci.yml', event: 'pull_request',
+                status: 'completed', conclusion: 'success' }
+            : { artifacts: runs.map((r, i) => ({ r, i })).filter(({ r }) => r.name.startsWith(/name=([^&]*)/.exec(url)[1])).map(({ r, i }) => ({
+                expired: r.expired ?? false,
+                created_at: 'recordAt' in r ? r.recordAt : '2026-12-30T07:15:38Z',
+                workflow_run: { id: i, repository_id: 1, head_repository_id: r.fork ? 2 : 1 } })) };
+        return { ok: ${past !== 'unreachable'}, status: 403, json };
+      };`;
+    const out = path.join(dir, 'output');
+    execFileSync('node', [path.join(ROOT, 'scripts/ciTestedTree.mjs')], {
+      cwd: dir,
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: event,
+        GITHUB_REPOSITORY: 'o/r',
+        GITHUB_OUTPUT: out,
+        NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(github)}`,
+      },
+    });
+    return /^tested=(\w+)$/m.exec(readFileSync(out, 'utf8'))?.[1];
+  }
+
+  it('yes, when a run tested all of it and passed', () => {
+    expect(answer(['M1', 'M2'], [{ commit: 'M2' }])).toBe('true');
   });
 
-  it.each([
-    ['nothing tested this code', [], green],
-    ['the run failed', [artifact], { ...green, conclusion: 'failure' }],
-    ['the run was cancelled', [artifact], { ...green, conclusion: 'cancelled' }],
-    ['the run is still going', [artifact], { ...green, status: 'in_progress', conclusion: null }],
-    ['the run was not for a pull request', [artifact], { ...green, event: 'push' }],
-    ['another workflow used the name', [artifact], { ...green, path: '.github/workflows/x.yml' }],
-    ['the artifact expired', [{ ...artifact, expired: true }], green],
-    [
-      'the run came from a fork',
-      [{ ...artifact, workflow_run: { ...artifact.workflow_run, head_repository_id: 2 } }],
-      green,
-    ],
-  ])('no, when %s', async (_why, artifacts, run) => {
-    expect(await lookup(artifacts, run)).toBeNull();
+  it.each<[string, Past[]]>([
+    ['nothing tested this code', []],
+    ...['scope', 'checks', 'vitest', 'e2e', 'build'].flatMap((job) =>
+      ['failure', 'cancelled', 'skipped', 'going'].map((end): [string, Past[]] => [
+        `${job} ended in "${end}"`,
+        [{ commit: 'M2', jobs: { [job]: end } }],
+      ]),
+    ),
+    ['another workflow used the name', [{ commit: 'M2', path: '.github/workflows/x.yml' }]],
+    ['the record expired', [{ commit: 'M2', expired: true }]],
+    ['the run came from a fork', [{ commit: 'M2', fork: true }]],
+  ])('no, when %s', (_why, past) => {
+    expect(answer(['M1', 'M2'], past)).toBe('false');
   });
 
-  it('supports a separate workflow and artifact prefix without cross-matching ci.yml', async () => {
-    const prodWorkflow = '.github/workflows/e2e-prod-build.yml';
-    const prodPrefix = 'tested-prod-tree-';
-    const prodGreen = { ...green, path: prodWorkflow };
-    const hit = await findGreenRun({
-      repo: 'o/r',
-      tree: 'abc',
-      workflow: prodWorkflow,
-      prefix: prodPrefix,
-      get: api({ [`name=${testedTreeArtifact('abc', prodPrefix)}&`]: { artifacts: [artifact] }, 'runs/7': prodGreen }),
+  it('yes, while an advisory job of that run still goes, since a PR merges without it', () => {
+    expect(answer(['M1', 'M2'], [{ commit: 'M2', jobs: { 'page-pictures': 'going' } }])).toBe('true');
+    expect([...NEEDED_JOBS].sort()).toEqual(
+      jobText(CI, 'deploy').match(/^ {4}needs: \[(.*)\]$/m)?.[1].split(', ').sort(),
+    );
+  });
+
+  describe('a run with two attempts', () => {
+    // Attempt 1 recorded `full`. The jobs GitHub lists are the latest attempt's.
+    const recordAt = '2026-12-30T07:15:38Z';
+
+    it('does not pair the first record with a second run of every job, which may have tested less', () => {
+      expect(answer(['M1', 'M2'], [{ commit: 'M2', recordAt, scopeAt: '2026-12-30T09:00:00Z' }])).toBe('false');
     });
-    expect(hit).toEqual(prodGreen);
-    const wrongWorkflow = await findGreenRun({
-      repo: 'o/r',
-      tree: 'abc',
-      workflow: prodWorkflow,
-      prefix: prodPrefix,
-      get: api({ [`name=${testedTreeArtifact('abc', prodPrefix)}&`]: { artifacts: [artifact] }, 'runs/7': green }),
+
+    it('counts when only the failed jobs ran again, since scope and its record are carried over', () => {
+      expect(answer(['M1', 'M2'], [{ commit: 'M2', recordAt, scopeAt: '2026-12-30T07:15:30Z' }])).toBe('true');
     });
-    expect(wrongWorkflow).toBeNull();
+
+    it('does not count when either time is missing', () => {
+      expect(answer(['M1', 'M2'], [{ commit: 'M2', recordAt: null }])).toBe('false');
+      expect(answer(['M1', 'M2'], [{ commit: 'M2', scopeAt: null }])).toBe('false');
+    });
+  });
+
+  describe('a run that tested only part of the code', () => {
+    // A and B each passed alone, so nothing tested M2, which holds both. Docs PR C starts no browser.
+    const main = ['M1', 'M2', 'C'];
+    const docs: Past = { commit: 'C', on: 'M2' };
+
+    it.each<[string, Past[]]>([
+      ['the merge of C cancelled the run of M2', [{ commit: 'M1' }, { commit: 'M2', jobs: { e2e: 'cancelled' } }, docs]],
+      ['the run of M2 was red', [{ commit: 'M1' }, { commit: 'M2', jobs: { e2e: 'failure' } }, docs]],
+      ['the run of M2 was still going', [{ commit: 'M1' }, { commit: 'M2', jobs: { e2e: 'going' } }, docs]],
+      ['M2 has no record', [{ commit: 'M1' }, docs]],
+      ['the record of M2 expired', [{ commit: 'M2', expired: true }, docs]],
+      ['it stood on another base', [{ commit: 'M1' }, { commit: 'M2' }, { commit: 'C', on: 'M1' }]],
+      ['the chain never reaches a full run', [{ commit: 'M2', on: 'M1' }, docs]],
+    ])('does not count when %s', (_why, past) => {
+      expect(answer(main, past)).toBe('false');
+    });
+
+    it('counts on a base that passed in full, itself or through its own base', () => {
+      expect(answer(main, [{ commit: 'M2' }, docs])).toBe('true');
+      expect(answer(main, [{ commit: 'M1' }, { commit: 'M2', on: 'M1' }, docs])).toBe('true');
+    });
+
+    it('is named after its base, and is no record without one', () => {
+      const name = (e2eMode: string, vitestMode: string, base = 'b') => recordName({ tree: 't', base, e2eMode, vitestMode });
+      expect(name('full', 'full')).toBe('tested-tree-t-full');
+      for (const [e2e, vitest] of [['skip', 'full'], ['scoped', 'scoped'], ['full', 'scoped'], ['', '']]) {
+        expect(name(e2e, vitest)).toBe('tested-tree-t-on-b');
+        expect(name(e2e, vitest, '')).toBe('');
+      }
+    });
   });
 
   it('answers tested=false when GitHub cannot be reached', () => {
+    expect(answer(['M1'], 'unreachable')).toBe('false');
+  });
+
+  it('never answers tested=true on a pull request, where a skipped required check would pass', () => {
+    for (const event of ['pull_request', 'workflow_dispatch']) expect(answer(['M1'], [{ commit: 'M1' }], event)).toBe('false');
+  });
+
+  it('writes the record from the modes the run really used, against the base it was scoped by', () => {
+    const steps: Step[] = workflowJobSteps(CI, 'scope');
+    const at = (name: string) => steps.findIndex((s) => s.name === name);
+    expect(steps[at('Name the record of what this run tests')].run).toContain('ciTestedTree.mjs --record');
+    expect(at('Name the record of what this run tests')).toBeGreaterThan(at('Detect vitest scope'));
+    const scope = jobText(CI, 'scope');
+    expect(scope).toContain('E2E_MODE: ${{ steps.e2e-scope.outputs.mode }}');
+    expect(scope).toContain('VITEST_MODE: ${{ steps.vitest-scope.outputs.mode }}');
+    const base = "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}";
+    expect(scope.split(`BASE_REF: ${base}`)).toHaveLength(3); // the Vitest scope, and the record
+    expect(scope).toContain(`--base-ref "${base}"`);
+  });
+
+  it('covers the session worker in a full run, as the scoped runner does', () => {
+    const full: string = workflowJobSteps(CI, 'vitest').find((s: Step) => s.name === 'Run tests (full)').run;
+    const at = ['npm ci --prefix workers/labs-session-bff', 'npm run test:session-bff', 'npm run typecheck:session-bff'].map((c) => full.indexOf(c));
+    expect(at[0]).toBeGreaterThan(0);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it('runs all of Vitest on a push, whatever changed', () => {
+    const script: string = workflowJobSteps(CI, 'scope').find((s: Step) => s.name === 'Detect vitest scope').run;
     const out = path.join(mkdtempSync(path.join(tmpdir(), 'ci-cost-')), 'output');
-    execFileSync(
-      'node',
-      [path.join(ROOT, 'scripts/ciTestedTree.mjs'), '--workflow', '.github/workflows/e2e-prod-build.yml', '--prefix', 'tested-prod-tree-'],
-      {
-        cwd: ROOT,
-        env: {
-          ...process.env,
-          GITHUB_EVENT_NAME: 'push',
-          GITHUB_REPOSITORY: 'o/r',
-          GITHUB_OUTPUT: out,
-          // Replaces fetch before the script loads, so the test needs no network and no waiting.
-          NODE_OPTIONS:
-            '--import=data:text/javascript,globalThis.fetch=async()=>({ok:false,status:403})',
-        },
-      },
-    );
-    expect(readFileSync(out, 'utf8')).toMatch(/^artifact=tested-prod-tree-[0-9a-f]{40}\ntested=false\n$/);
+    execFileSync('bash', ['-e', '-c', script], { cwd: ROOT, env: { ...process.env, BASE_REF: '', GITHUB_OUTPUT: out } });
+    expect(readFileSync(out, 'utf8')).toBe('mode=full\n');
   });
 });
 
-describe('ci.yml skips steps, never jobs', () => {
-  it.each(['vitest', 'e2e-legs', 'e2e'])('%s always starts, so the deploy can follow it', (job) => {
-    // GitHub skips a job when any job above it was skipped. `always()` is the one safe condition.
-    const condition = jobText(CI, job).match(/^ {4}if: (.*)$/m)?.[1];
-    expect([undefined, 'always()']).toContain(condition);
+/**
+ * Which jobs of ci.yml run, worked out from the file: each job's own `if` and `needs`, under GitHub's
+ * rules, and the real shell of the two roll-up jobs. A wrong condition here either deploys code
+ * nothing tested, or stops the deploy without a word (#120, #121).
+ */
+type Result = 'success' | 'failure' | 'cancelled' | 'skipped';
+type Run = { event: string; tested?: boolean; mode?: string; broken?: Record<string, Result> };
+
+const JOBS = [...CI.split(/^jobs:$/m)[1].matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
+/** Branch protection on `main`, read with `gh api` on 2026-12-30. */
+const REQUIRED = ['checks', 'build', 'vitest', 'e2e', 'e2e-prod-build'];
+
+function jobResults({ event, tested = false, mode = 'full', broken = {} }: Run): Record<string, Result> {
+  const outputs: Record<string, string> = {
+    tested: String(tested),
+    e2e_mode: tested ? 'skip' : mode,
+    vitest_mode: tested ? 'skip' : 'full',
+  };
+  const results: Record<string, Result> = {};
+  const needsOf = (job: string) =>
+    jobText(CI, job).match(/^ {4}needs: \[?([^\]\n]*)\]?$/m)?.[1].split(', ') ?? [];
+  /** Implicit `success()` looks at every job above, not only at `needs`. */
+  const above = (job: string): string[] => needsOf(job).flatMap((n) => [n, ...above(n)]);
+  const read = (name: string, field: string, job: string) => {
+    if (!needsOf(job).includes(name)) throw new Error(`${job} reads ${name} without needing it`);
+    return field === 'result' ? results[name] : outputs[field.replace('outputs.', '')];
+  };
+
+  for (const job of JOBS) {
+    const text = jobText(CI, job);
+    const inline = text.match(/^ {4}if: (?!>-$)(.*)$/m)?.[1];
+    const block = text.match(/^ {4}if: >-\n((?: {6}.*\n)+)/m)?.[1];
+    const condition = (inline ?? block ?? 'success()').replace(/\s+/g, ' ').trim();
+    const js = condition
+      .replace(/needs\.\*\.result/g, 'all')
+      .replace(/needs\.([\w-]+)\.(result|outputs\.\w+)/g, "read('$1', '$2')")
+      .replace(/^"(.*)"$/, '$1')
+      .replace('github.event.pull_request.head.repo.full_name == github.repository', 'true')
+      .replace(/github\.event_name/g, 'event')
+      .replace(/github\.ref/g, 'ref');
+    const ok = above(job).every((n) => results[n] === 'success');
+    const holds = new Function('all', 'read', 'event', 'ref', 'always', 'cancelled', 'success', 'contains', `return ${js}`)(
+      needsOf(job).map((n) => results[n]),
+      (name: string, field: string) => read(name, field, job),
+      event,
+      event === 'pull_request' ? 'refs/pull/9/merge' : 'refs/heads/main',
+      () => true,
+      () => false,
+      () => ok,
+      (list: string[], value: string) => list.includes(value),
+    ) as boolean;
+    const statusCheck = /\b(always|cancelled|success|failure)\(\)/.test(condition);
+    if (!holds || (!statusCheck && !ok)) {
+      results[job] = 'skipped';
+      continue;
+    }
+    results[job] = broken[job] ?? 'success';
+    const verdict: Step | undefined = workflowJobSteps(CI, job).find((s: Step) => s.name === 'Every e2e leg passed');
+    if (verdict) {
+      const shell = verdict.run.replace(/\$\{\{ needs\.([\w-]+)\.([\w.]+) \}\}/g, (_, n, field) => read(n, field, job));
+      expect(shell).not.toContain('${{');
+      try {
+        execFileSync('bash', ['-e', '-c', shell], { stdio: 'ignore' });
+      } catch {
+        results[job] = 'failure';
+      }
+    }
+  }
+  return results;
+}
+
+describe('which jobs of ci.yml run', () => {
+  const ran = (run: Run) => JOBS.filter((job) => jobResults(run)[job] !== 'skipped');
+  const TESTS = ['checks', 'react-hooks-ratchet', 'vitest', 'e2e-legs', 'e2e'];
+  /** Red here shows on the pull request, but blocks nothing. */
+  const ADVISORY = ['react-hooks-ratchet', 'page-pictures'];
+
+  it.each<[string, Run, string[]]>([
+    ['a pull request', { event: 'pull_request' }, ['scope', ...TESTS, 'e2e-prod-build', 'page-pictures', 'build']],
+    [
+      'a pull request no page loads anything from',
+      { event: 'pull_request', mode: 'skip' },
+      ['scope', 'checks', 'react-hooks-ratchet', 'vitest', 'e2e', 'e2e-prod-build', 'build'],
+    ],
+    ['a push of new code', { event: 'push' }, ['scope', ...TESTS, 'build', 'deploy']],
+    ['a push of code already tested in full', { event: 'push', tested: true }, ['scope', 'build', 'deploy']],
+    ['a run started by hand', { event: 'workflow_dispatch' }, ['scope', ...TESTS, 'build', 'deploy']],
+  ])('%s', (_what, run, expected) => {
+    expect(ran(run)).toEqual(expected);
+    expect(Object.values(jobResults(run))).not.toContain('failure');
   });
 
-  it.each([
-    ['vitest', 'vitest_mode'],
-    ['e2e-legs', 'e2e_mode'],
-  ])('every step of %s that does work is off in skip mode', (job, mode) => {
-    const steps: Step[] = workflowJobSteps(CI, job);
-    expect(steps.length).toBeGreaterThan(4);
-    const on = steps.filter(
-      (s) =>
-        !new RegExp(`needs\\.scope\\.outputs\\.${mode} (!= 'skip'|== 'full'|== 'scoped')`).test(s.if) &&
-        !s.name.startsWith('Upload '),
-    );
-    expect(on.map((s) => s.name)).toEqual([]);
+  it.each<Result>(['failure', 'cancelled'])('no job may end in %s and still deploy or merge', (bad) => {
+    const working = JOBS.filter((job) => !['e2e', 'e2e-prod-build', 'deploy', ...ADVISORY].includes(job));
+    expect(working).toEqual(['scope', 'checks', 'vitest', 'e2e-legs', 'build']);
+    for (const job of working) {
+      const broken = { [job]: bad };
+      for (const mode of ['full', 'skip']) {
+        const pr = jobResults({ event: 'pull_request', mode, broken });
+        const legsNeverRan = job === 'e2e-legs' && mode === 'skip';
+        // GitHub lets a skipped required check pass, so one of them has to be red.
+        expect(REQUIRED.some((check) => ['failure', 'cancelled'].includes(pr[check])), `${job} on a PR`).toBe(!legsNeverRan);
+      }
+      expect(jobResults({ event: 'push', broken }).deploy, `${job} on a push`).toBe('skipped');
+      expect(jobResults({ event: 'workflow_dispatch', broken }).deploy, `${job} by hand`).toBe('skipped');
+    }
+    for (const job of ['scope', 'build']) {
+      expect(jobResults({ event: 'push', tested: true, broken: { [job]: bad } }).deploy).toBe('skipped');
+    }
   });
 
-  it('still runs the static checks and the build every time', () => {
-    for (const job of ['checks', 'build']) expect(jobText(CI, job)).not.toContain('needs.scope');
+  it.each(['e2e', 'e2e-prod-build'])('%s is red when the browser tests broke, or never ran but should have', (check) => {
+    for (const mode of ['full', 'scoped']) {
+      const verdict = (broken: Run['broken']) => jobResults({ event: 'pull_request', mode, broken })[check];
+      for (const bad of ['failure', 'cancelled', 'skipped'] as const) {
+        expect(verdict({ 'e2e-legs': bad }), `${mode}, legs ${bad}`).toBe('failure');
+        expect(verdict({ scope: bad }), `${mode}, scope ${bad}`).toBe('failure');
+      }
+      expect(verdict({})).toBe('success');
+    }
   });
 
-  it('skips duplicate react-hooks-ratchet runs on main when the exact tree already passed PR CI', () => {
-    const ratchet = jobText(CI, 'react-hooks-ratchet');
-    expect(ratchet).toMatch(/^ {4}needs: scope$/m);
-    expect(ratchet).toContain("github.event_name != 'push' || needs.scope.outputs.vitest_mode != 'skip'");
+  it('a red advisory job stops neither the merge nor the deploy', () => {
+    for (const job of ADVISORY) {
+      const broken: Run['broken'] = { [job]: 'failure' };
+      const pr = jobResults({ event: 'pull_request', broken });
+      expect(REQUIRED.map((check) => pr[check])).toEqual(REQUIRED.map(() => 'success'));
+      expect(jobResults({ event: 'push', broken }).deploy).toBe('success');
+    }
+  });
+
+  it.each(['checks', 'vitest', 'e2e', 'build'])('new code does not deploy when %s was skipped for any reason', (job) => {
+    expect(jobResults({ event: 'push', broken: { [job]: 'skipped' } }).deploy).toBe('skipped');
+  });
+
+  it('scans the commit itself on every push, even one whose files were tested', () => {
+    const steps: Step[] = workflowJobSteps(CI, 'scope');
+    expect(steps.find((s) => s.run === 'npm run check:opsec')?.if).toBe('');
+  });
+});
+
+describe('the browser tests in ci.yml', () => {
+  it('serves both smoke legs a production build, made in the leg', () => {
+    // Without the variable Playwright starts the dev server, and the leg passes on the wrong build.
+    const legs = jobText(CI, 'e2e-legs');
+    expect(legs).toContain("LABS_E2E_PREVIEW: ${{ startsWith(matrix.leg, 'smoke-') && '1' || '' }}");
+    const steps: Step[] = workflowJobSteps(CI, 'e2e-legs');
+    const at = (run: string) => steps.findIndex((s) => s.run.includes(run));
+    const build = steps[at('npx vite build')];
+    expect(build.if).toBe("startsWith(matrix.leg, 'smoke-')");
+    expect(steps[at('--expect-e2e-hooks')].if).toBe(build.if);
+    expect(at('npx vite build')).toBeLessThan(at('test:e2e:smoke'));
+    expect(legs).toMatch(/NODE_ENV: production\n\s+VITE_APP_ENV: production\n\s+VITE_LABS_E2E_HOOKS: '1'/);
   });
 
   describe('the e2e scope step', () => {
@@ -185,27 +403,18 @@ describe('ci.yml skips steps, never jobs', () => {
     ])('%s', (_what, changed, mode) => {
       expect(resolveCiE2eScope({ event: 'pull_request', changedFiles: changed }).mode).toBe(mode);
     });
+
+    it.each(['push', 'workflow_dispatch'])('a %s to main is never scoped: everything, or nothing on tested code', (event) => {
+      for (const changedFiles of [['src/drums/App.tsx'], ['docs/a.md'], []]) {
+        expect(resolveCiE2eScope({ event, changedFiles }).mode).toBe('full');
+        expect(resolveCiE2eScope({ event, changedFiles, tested: true }).mode).toBe('skip');
+      }
+    });
   });
 
   describe('runner-waste guards on companion workflows', () => {
-    const PROD_E2E = readFileSync(path.join(WORKFLOWS, 'e2e-prod-build.yml'), 'utf8');
     const CODEQL = readFileSync(path.join(WORKFLOWS, 'codeql.yml'), 'utf8');
     const LIVE_SITE = readFileSync(path.join(WORKFLOWS, 'live-site.yml'), 'utf8');
-
-    it('e2e-prod-build uses shared ciE2eScope.mjs with --push-full and skips exact-tree main pushes', () => {
-      expect(PROD_E2E).toContain('ciTestedTree.mjs --workflow .github/workflows/e2e-prod-build.yml --prefix tested-prod-tree-');
-      const steps: Step[] = workflowJobSteps(PROD_E2E, 'e2e-prod-build');
-      const scope = steps.find((s) => s.name === 'Check whether prod build e2e is needed')?.run ?? '';
-      expect(scope).toContain('node scripts/ciE2eScope.mjs');
-      expect(scope).toContain('--push-full');
-      expect(scope).toContain('--tested');
-      expect(resolveCiE2eScope({ event: 'push', tested: true, pushFull: true })).toMatchObject({ run: false, mode: 'skip' });
-      expect(resolveCiE2eScope({ event: 'push', tested: false, pushFull: true })).toMatchObject({ run: true, mode: 'full' });
-      expect(resolveCiE2eScope({ event: 'pull_request', pushFull: true, changedFiles: ['docs/ci-failures/foo.json'] })).toMatchObject({ run: false, mode: 'skip' });
-      expect(resolveCiE2eScope({ event: 'pull_request', pushFull: true, changedFiles: ['src/stanza/App.tsx', 'src/shared/foo.test.ts'] })).toMatchObject({ run: true, mode: 'scoped' });
-      expect(resolveCiE2eScope({ event: 'pull_request', pushFull: true, changedFiles: ['src/shared/x.ts'] })).toMatchObject({ run: true, mode: 'full' });
-      expect(resolveCiE2eScope({ event: 'pull_request', pushFull: true, changedFiles: ['docs/app-quality-tiers.json'] })).toMatchObject({ run: true, mode: 'full' });
-    });
 
     it('CodeQL scans PRs and weekly schedule without re-scanning every push to main', () => {
       expect(CODEQL).not.toMatch(/^ {2}push:/m);

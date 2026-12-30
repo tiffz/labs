@@ -114,8 +114,9 @@ describe('staleMainDecision', () => {
 describe('stale-main wiring', () => {
   it('lets a dispatched run on main deploy, and nothing else new', () => {
     expect(CI).toMatch(/^ {2}workflow_dispatch:/m);
-    expect(CI).toContain(
-      "if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')"
+    // ciCost.test.ts works out the whole condition; this pins the two events.
+    expect(CI).toMatch(
+      /github\.ref == 'refs\/heads\/main'\n\s+&& \(github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\)/
     );
   });
 

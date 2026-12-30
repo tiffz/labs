@@ -4,15 +4,18 @@
  * Usage: node scripts/run-scoped-e2e.mjs [base-ref]
  * Default base: origin/main or HEAD~1
  *
- * CI push: must pass "${{ github.event.before }}" — bare default on main = empty diff = full smoke.
- * Guard: src/shared/ciScopeGuardrails.test.ts
+ * On your machine, the specs the branch changed first run late (e2eRepeat.mjs), in place of their
+ * normal run, so a test that races the app fails before the push. CI's `repeat` leg does that there,
+ * so in CI this script only runs them as normal. Guards: src/shared/ciScopeGuardrails.test.ts,
+ * src/shared/e2eRepeat.test.ts.
  */
-import { execSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { QUARANTINE_TAG } from './e2eQuarantine.mjs';
 import { playwrightTests } from './e2eReach.mjs';
+import { MAX_TEST_RUNS, lateSpecs, repeatableSpecs, runLate } from './e2eRepeat.mjs';
 import { listChangedFiles, needsFullE2eSmoke, resolveBaseRef } from './lib/changedFiles.mjs';
 import { scopedSpecsForApp, scopedTestList } from './scopedE2eSpecs.mjs';
 
@@ -159,23 +162,44 @@ const APP_SMOKE_SPECS = {
   ],
 };
 
+/** Write Playwright test-list lines to a file, hand its path to `run`, and return the exit code. */
+function withTestList(lines, run) {
+  const dir = mkdtempSync(join(tmpdir(), 'labs-scoped-e2e-'));
+  const list = join(dir, 'tests.txt');
+  writeFileSync(list, `${lines.join('\n')}\n`);
+  const { status } = run(list);
+  rmSync(dir, { recursive: true, force: true });
+  return status ?? 1;
+}
+
+/** The full smoke, minus `replaced`, whose late run stands in for it. */
+function runFullSmoke(why, replaced) {
+  console.log(`run-scoped-e2e: ${why}; running full smoke`);
+  const smoke = (...args) => spawnSync('npm', ['run', 'test:e2e:smoke', ...args], { stdio: 'inherit' });
+  process.exit(
+    replaced.length === 0
+      ? (smoke().status ?? 1)
+      : withTestList(
+          replaced.map((file) => `[e2e] › ${file}`),
+          (list) => smoke('--', `--test-list-invert=${list}`),
+        ),
+  );
+}
+
 /**
  * Run every entry in one Playwright launch: one dev server check, one browser. One worker, because
  * these specs used to run one after another and some of them measure time.
  */
-function runEntries(entries) {
-  const { lines, unmatched, count } = scopedTestList(entries, playwrightTests(process.cwd()));
+function runEntries(entries, tests) {
+  const { lines, unmatched, count } = scopedTestList(entries, tests);
   if (unmatched.length > 0) {
     console.error(`run-scoped-e2e: no test matches ${unmatched.join(', ')}. Fix APP_SMOKE_SPECS.`);
     process.exit(1);
   }
   if (count === 0) {
-    console.log('run-scoped-e2e: every test here is quarantined');
+    console.log('run-scoped-e2e: nothing left to run: every other test here is quarantined');
     return;
   }
-  const dir = mkdtempSync(join(tmpdir(), 'labs-scoped-e2e-'));
-  const list = join(dir, 'tests.txt');
-  writeFileSync(list, `${lines.join('\n')}\n`);
   const countsBySpec = new Map();
   for (const line of lines) {
     const spec = line.split(' › ')[0];
@@ -187,11 +211,12 @@ function runEntries(entries) {
   console.log(`run-scoped-e2e: ${count} tests across ${countsBySpec.size} spec file(s) in one launch:\n${specSummary}`);
   // Quarantined tests run nightly only (docs/FLAKY_TESTS.md § Quarantine policy).
   const flags = ['--project=e2e', `--grep-invert=${QUARANTINE_TAG}`, `--workers=${process.env.LABS_E2E_WORKERS || 1}`];
-  const { status } = spawnSync('npx', ['playwright', 'test', ...flags, `--test-list=${list}`], { stdio: 'inherit' });
-  rmSync(dir, { recursive: true, force: true });
+  const status = withTestList(lines, (list) =>
+    spawnSync('npx', ['playwright', 'test', ...flags, `--test-list=${list}`], { stdio: 'inherit' }),
+  );
   if (status !== 0) {
-    console.error(`run-scoped-e2e: FAILED (${count} tests across ${countsBySpec.size} spec file(s), exit ${status ?? 1})`);
-    process.exit(status ?? 1);
+    console.error(`run-scoped-e2e: FAILED (${count} tests across ${countsBySpec.size} spec file(s), exit ${status})`);
+    process.exit(status);
   }
   console.log(`run-scoped-e2e: passed ${count} tests across ${countsBySpec.size} spec file(s)`);
 }
@@ -208,17 +233,22 @@ function changedApps(files) {
 const baseRef = resolveBaseRef(process.argv[2]);
 const files = listChangedFiles(baseRef);
 
-if (files.length === 0) {
-  console.log('run-scoped-e2e: no changed files; running full smoke');
-  execSync('npm run test:e2e:smoke', { stdio: 'inherit' });
-  process.exit(0);
+if (files.length === 0) runFullSmoke('no changed files', []);
+
+const specs = process.env.CI ? [] : repeatableSpecs(files);
+const allTests = specs.length > 0 ? playwrightTests(process.cwd()) : null;
+const { late, replaced, tooMany } = allTests
+  ? lateSpecs(specs, allTests)
+  : { late: [], replaced: [], tooMany: false };
+if (tooMany) {
+  console.log(`run-scoped-e2e: the changed specs hold more than ${MAX_TEST_RUNS} tests, so they run as normal, not late`);
+}
+if (late.length > 0) {
+  const status = runLate(late);
+  if (status !== 0) process.exit(status);
 }
 
-if (needsFullE2eSmoke(files)) {
-  console.log('run-scoped-e2e: cross-cutting changes; running full smoke');
-  execSync('npm run test:e2e:smoke', { stdio: 'inherit' });
-  process.exit(0);
-}
+if (needsFullE2eSmoke(files)) runFullSmoke('cross-cutting changes', replaced);
 
 const apps = changedApps(files);
 if (apps.length === 0) {
@@ -229,11 +259,7 @@ if (apps.length === 0) {
 const entries = [];
 for (const app of apps) {
   const explicit = APP_SMOKE_SPECS[app];
-  if (!explicit) {
-    console.log(`run-scoped-e2e: no scoped map for ${app}; running full smoke`);
-    execSync('npm run test:e2e:smoke', { stdio: 'inherit' });
-    process.exit(0);
-  }
+  if (!explicit) runFullSmoke(`no scoped map for ${app}`, replaced);
   entries.push(...scopedSpecsForApp(app, explicit));
 }
 
@@ -251,6 +277,9 @@ if (files.some(playbackAdjacent)) {
 }
 
 console.log(`run-scoped-e2e: apps=${apps.join(',')}`);
-runEntries(entries);
+runEntries(
+  entries.filter((entry) => !replaced.includes(typeof entry === 'string' ? entry : entry.file)),
+  allTests ?? playwrightTests(process.cwd()),
+);
 
 console.log('run-scoped-e2e: ok');

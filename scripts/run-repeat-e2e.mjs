@@ -11,20 +11,20 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { newQuarantines } from './e2eQuarantine.mjs';
 import {
-  LATE_MS,
   MAX_TEST_RUNS,
   MIN_REPEATS,
   REPEATS,
+  SET_ASIDE,
   changedSpecs,
   fileFilter,
   repeatableSpecs,
   repeatsFor,
+  runLate,
+  runnable,
   runsLate,
 } from './e2eRepeat.mjs';
 import { listedTests } from './e2eReach.mjs';
 
-/** Quarantined tests are known to fail; soaks take minutes each and run nightly. */
-const SET_ASIDE = '@soak|@flaky';
 const PLAYWRIGHT = ['playwright', 'test', '--project=e2e'];
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -75,29 +75,14 @@ if (!named) {
   }
 }
 
-const count = tests.filter((t) => !new RegExp(SET_ASIDE, 'i').test(t.grepTitle)).length;
+const count = tests.filter(runnable).length;
 console.log(`run-repeat-e2e: ${count} test(s) in ${specs.join(', ')}`);
 if (count === 0) nothingToRun('every test there is tagged @flaky or @soak. Remove the tag to prove a fix.');
 
-const runTests = (extraArgs, env = {}) =>
-  spawnSync('npx', [...PLAYWRIGHT, '--grep-invert', SET_ASIDE, ...extraArgs, ...files], {
-    stdio: 'inherit',
-    env: { ...process.env, ...env },
-  });
-
 // Late first: it is one run, and a race it finds would only waste the repeats.
 if (named || runsLate(count)) {
-  console.log(`run-repeat-e2e: once with the test ${LATE_MS} ms behind the page.`);
-  const late = runTests([], { LABS_E2E_LATE_MS: String(LATE_MS) });
-  if (late.status !== 0) {
-    console.error(
-      `\nrun-repeat-e2e: failed with the test ${LATE_MS} ms behind the page. If it passes at normal speed,` +
-        ` it races the app: it starts listening after the act, looks for something that has already ended,` +
-        ` or uses a lookup that stops being unique (docs/FLAKY_TESTS.md § Tests that race the app). To see it` +
-        ` again: LABS_E2E_LATE_MS=${LATE_MS} npx playwright test --project=e2e ${specs.join(' ')}`,
-    );
-    process.exit(late.status ?? 1);
-  }
+  const status = runLate(specs);
+  if (status !== 0) process.exit(status);
 }
 
 const repeats = named ? REPEATS : repeatsFor(count);
@@ -110,7 +95,9 @@ if (repeats === 0) {
 }
 
 console.log(`run-repeat-e2e: each must pass ${repeats} times in a row.`);
-const run = runTests([`--repeat-each=${repeats}`]);
+const run = spawnSync('npx', [...PLAYWRIGHT, '--grep-invert', SET_ASIDE, `--repeat-each=${repeats}`, ...files], {
+  stdio: 'inherit',
+});
 if (run.status !== 0) {
   console.error(
     `\nrun-repeat-e2e: a test that passes only sometimes fails here before it can fail for everyone else.` +

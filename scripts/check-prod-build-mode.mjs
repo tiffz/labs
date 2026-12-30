@@ -69,8 +69,14 @@ for (const { file, job } of BUILDERS) {
   if (/VITE_LABS_E2E_HOOKS/.test(block)) {
     failures.push(
       `${file}: the job that builds the deployed artifact sets VITE_LABS_E2E_HOOKS, which compiles ` +
-        'the e2e seed hooks into it. Only the e2e-prod-build job may set it.',
+        'the e2e seed hooks into it. Only the e2e-legs job may set it.',
     );
+  }
+  // The e2e legs build with the hooks in the same workflow, so their dist/ must never leave the job.
+  const others = fs.readFileSync(file, 'utf8').replace(block, '');
+  // `!` drops files from an upload, so a line that starts with it is fine.
+  if (/^\s*(-\s*)?(path:\s*)?['"]?(\.\/|\*+\/|\$\{\{ *github\.workspace *\}\}\/)*dist(\/|['"]?\s*$)/m.test(others.replace(blockAt(others, /^ {2}deploy:\s*$/) ?? '', ''))) {
+    failures.push(`${file}: a job other than the one that builds the deployed artifact uploads dist/.`);
   }
   const envs = [...block.matchAll(/NODE_ENV:\s*(\S+)/g)].map((m) => m[1].replace(/['"]/g, ''));
   if (envs.length === 0) {
@@ -105,8 +111,8 @@ const MARKERS = [
  * owner's devices sync that database to Drive, so none may reach a deployed bundle.
  *
  * Window property names survive minification; the Muscle seed has no such name, so it is caught by
- * its lazy chunk's file name instead. CI's e2e-prod-build lane runs this with
- * `--expect-e2e-hooks` against its own build, which proves every marker is still the right spelling:
+ * its lazy chunk's file name instead. CI's e2e smoke legs run this with
+ * `--expect-e2e-hooks` against their own build, which proves every marker is still the right spelling:
  * a renamed hook would otherwise leave this check silently blind.
  */
 const E2E_HOOK_MARKERS = [

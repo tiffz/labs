@@ -51,7 +51,6 @@ const REPORTS_ON_CI = 'Weekly engineering health';
 /** The trend is about the workflows that test the code. A red run of any other still needs a cause. */
 const TREND_WORKFLOWS = [
   'CI/CD',
-  'e2e prod build (advisory)',
   'Live site check',
   'Nightly Portfolio Audit',
 ];
