@@ -33,7 +33,7 @@ Hash routes: [`routes/encoreAppHash.ts`](routes/encoreAppHash.ts) (`#/library`, 
 | **Auth**          | Google token / allowlist / Spotify connect — `useEncoreAuth()`                                        |
 | **Library**       | Dexie live queries; `songsHydrated`, `libraryReady`, `useEncoreSong(id)` → `loading \| missing \| ok` |
 | **Sync**          | `syncState`, conflict analysis, `scheduleBackgroundSync`, `resolveConflictWithChoices`                |
-| **Actions**       | All Dexie mutations + undo + `markDirtyRow` + trigger background sync                                 |
+| **Actions**       | Every library change, through `db/libraryWrites.ts`, + undo + trigger background sync                 |
 | **Blocking jobs** | Thin wrap of shared `LabsBlockingJobContext` — `withBlockingJob`                                      |
 
 `EncoreContext` flattens the four for back-compat. Prefer slice hooks so Dexie writes do not re-render unrelated chrome.
@@ -50,16 +50,21 @@ stateDiagram-v2
   Idle --> Pushing: scheduleBackgroundSync
   AutoMerge --> Idle
   Conflict --> Idle: per-row choices
+  Conflict --> Deferred: decide later
+  Pushing --> Deferred: bothEdited nonempty
+  Deferred --> Conflict: next full sync
   Pulling --> Failed: Drive error
   Pushing --> Failed: Drive error
   Failed --> Idle: runSync retry
 ```
 
-`syncMeta` (id `'default'`): `lastRemoteEtag`, `lastRemoteModified`, `lastSyncedLocalMaxUpdatedAt`, sharded bookkeeping. Local clock: `maxRepertoireClock` in [`drive/repertoireWire.ts`](drive/repertoireWire.ts).
+`syncMeta` (id `'default'`): `lastRemoteModified` (the version of the library file that this device holds), `lastSyncedLocalMaxUpdatedAt`, sharded bookkeeping. Local clock: `maxRepertoireClock` in [`drive/repertoireWire.ts`](drive/repertoireWire.ts).
+
+The library is one file that every device reads and writes whole. The rules that keep a change from staying behind on one device are at the top of [`repertoireSync.ts`](drive/repertoireSync.ts); what protects the data when two devices write in the same moment is in [`DRIVE_SYNC_DATA_LOSS_PREVENTION.md`](../../docs/DRIVE_SYNC_DATA_LOSS_PREVENTION.md) (††).
 
 ### Conflict rules
 
-`analyzeRepertoireConflict` → `localOnly` / `remoteOnly` / `bothEdited` ([`repertoireSync.ts`](drive/repertoireSync.ts)):
+`analyzeRepertoireConflict` → `localOnly` / `remoteOnly` / `bothEdited` ([`repertoireConflictAnalysis.ts`](drive/repertoireConflictAnalysis.ts)):
 
 - **`bothEdited.length === 0`** — silent merge by `updatedAt` + push; snackbar via `lastSilentMerge`
 - **else** — `SyncConflictReviewDialog` (per-row Keep device / Use Drive). Content-aware merge: ADR [0019](../../docs/adr/0019-encore-non-destructive-sync-merge.md), [`encoreRepertoireMerge.ts`](drive/encoreRepertoireMerge.ts)
@@ -75,19 +80,22 @@ Auto-sync waits for **`libraryReady`**, then two rAF ticks, before Drive I/O.
 
 ## Dexie (`db/encoreDb.ts`)
 
-Schema v7: `songs`, `performances`, `originals`, `originalTakeBlobs`, `syncMeta`, `repertoireExtras`, **`dirtySync`** (`<kind>:<rowId>`). Mutations → `markDirtyRow`; sharded pusher drains via `takeDirtyRows` / `clearDirtyRows`. The repertoire pull/merge clears via **`clearRepertoireDirtyRows`**, never a blanket `dirtySync.clear()` — the blanket call dropped `kind: 'original'` push intent and the originals pull then deleted the unpushed row (P0).
+Schema v7: `songs`, `performances`, `originals`, `originalTakeBlobs`, `syncMeta`, `repertoireExtras`, **`dirtySync`** (`<kind>:<rowId>`). Library changes → [`db/libraryWrites.ts`](db/libraryWrites.ts), which saves the row with its new clock, push mark and delete record in one transaction; undo is a change like any other. A mark goes when this device has seen the row on Drive. The sharded pusher drains via `takeDirtyRows` / `clearDirtyRows`. The repertoire pull/merge clears via **`clearRepertoireDirtyRows`**, never a blanket `dirtySync.clear()` — the blanket call dropped `kind: 'original'` push intent and the originals pull then deleted the unpushed row (P0).
 
 ## Drive modules
 
-| Module                     | Role                                                      |
-| -------------------------- | --------------------------------------------------------- |
-| `repertoireWire.ts`        | Monolithic JSON schema + merge helpers                    |
-| `repertoireSync.ts`        | Pull / push / conflict entry (`runInitialSyncIfPossible`) |
-| `repertoireSharded.ts`     | Opt-in shards behind `VITE_ENCORE_SHARDED_SYNC`           |
-| `encoreRepertoireMerge.ts` | Content-aware row merge (filled beats empty)              |
-| `publicSnapshot.ts`        | `public_snapshot.json` publish + guest readability        |
-| `bootstrapFolders.ts`      | `Encore_App/` layout                                      |
-| `driveReorganize.ts`       | Dedup + tidy uploads (Account menu)                       |
+| Module                          | Role                                                                        |
+| ------------------------------- | --------------------------------------------------------------------------- |
+| `repertoireWire.ts`             | Monolithic JSON schema + merge helpers                                      |
+| `repertoireSync.ts`             | Full sync, everyday save, conflict choices: every write of the library file |
+| `repertoireLibraryMerge.ts`     | Merge this device with Drive's copy, and what Drive still lacks             |
+| `repertoireConflictAnalysis.ts` | Which rows changed here, on Drive, or on both sides                         |
+| `encoreRecoveryRunner.ts`       | Put lost rows back: pull, add, then the everyday save                       |
+| `repertoireSharded.ts`          | Opt-in shards behind `VITE_ENCORE_SHARDED_SYNC`                             |
+| `encoreRepertoireMerge.ts`      | Content-aware row merge (filled beats empty)                                |
+| `publicSnapshot.ts`             | `public_snapshot.json` publish + guest readability                          |
+| `bootstrapFolders.ts`           | `Encore_App/` layout                                                        |
+| `driveReorganize.ts`            | Dedup + tidy uploads (Account menu)                                         |
 
 ### Sharded layout (opt-in)
 
@@ -101,7 +109,7 @@ Encore_App/
     extras/default.json
 ```
 
-Writes: Actions `markDirtyRow` → `pushDirtyShards` + manifest → legacy monolithic push as safety net. Pulls: `pullChangedShards` by manifest `updatedAt`. Migration idempotent via `syncMeta.shardedMigratedAt`. Conflict analysis still uses monolithic file during soak.
+Writes: push marks → `pushDirtyShards` + manifest → legacy monolithic push as safety net. Pulls: `pullChangedShards` by manifest `updatedAt`. Migration idempotent via `syncMeta.shardedMigratedAt`. Conflict analysis still uses monolithic file during soak.
 
 **QA before shipping sync changes:** smoke flag off and on (`VITE_ENCORE_SHARDED_SYNC`). Cold load, edit song, add performance, optional two-tab conflict. Note modes exercised in the PR.
 
@@ -119,17 +127,21 @@ MRT: stable row/cell `sx`, debounced search, accurate `columns` memo deps; virtu
 
 - Long jobs → `withBlockingJob`; `{ silent: true }` for background sync
 - Undo → `pushUndo` from Actions (not Drive sync / OAuth)
-- Dexie writes → Actions only (keeps undo + dirty + push wired)
+- Library writes → `db/libraryWrites.ts`, and from a screen through Actions (keeps clock, push mark, delete record, undo and push together). The account menu's tidy-up (`driveReorganize.ts` and what it calls) still writes rows itself
 - Drive HTTP → `driveFetch` helpers (retry/backoff)
 
 ## Tests
 
-| Concern     | Tests                                               |
-| ----------- | --------------------------------------------------- |
-| Sync        | `drive/repertoireSync.test.ts`                      |
-| Sharded     | `drive/repertoireSharded.test.ts`                   |
-| Merge       | `drive/encoreRepertoireMerge.test.ts` (and related) |
-| Snapshot    | `drive/publicSnapshot*.test.ts`                     |
-| Dexie       | `db/encoreDb.test.ts`                               |
-| Import      | `import/*.test.ts`                                  |
-| Media links | `repertoire/songMediaLinks.test.ts`                 |
+| Concern        | Tests                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Sync           | `drive/repertoireSync.test.ts`, `drive/repertoireSyncCases.test.ts` (known losses by name), `drive/repertoireSyncLastCheck.test.ts` |
+| Two devices    | `drive/repertoireSyncHistories.test.ts` (random histories; `ENCORE_SYNC_SOAK=1` for all of them)                                    |
+| When it syncs  | `context/EncoreSyncContext.test.tsx`                                                                                                |
+| Library writes | `db/libraryWrites.test.ts`, `context/EncoreActionsContext.test.tsx` (each action and its undo reach the other device)               |
+| Recovery       | `drive/encoreRecoveryRunner.test.ts`, `drive/encoreDataRecovery.test.ts`                                                            |
+| Sharded        | `drive/repertoireSharded.test.ts`                                                                                                   |
+| Merge          | `drive/encoreRepertoireMerge.test.ts` (and related)                                                                                 |
+| Snapshot       | `drive/publicSnapshot*.test.ts`                                                                                                     |
+| Dexie          | `db/encoreDb.test.ts`                                                                                                               |
+| Import         | `import/*.test.ts`                                                                                                                  |
+| Media links    | `repertoire/songMediaLinks.test.ts`                                                                                                 |

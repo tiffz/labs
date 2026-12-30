@@ -351,8 +351,9 @@ function minimalSongRow(songId: string): EncoreSong {
 
 /**
  * Build the song row to persist for a restore: starts from the live song (or the recovered superset
- * when the song is gone) and copies in **only** the selected categories' fields from the recovered
- * superset. `deletedPerformances` is handled separately by the caller. Returns `undefined` when no
+ * when the song is gone) and adds **only** the selected categories' fields from the recovered
+ * superset. The live song may have changed since the scan, and what it holds now stays.
+ * `deletedPerformances` is handled separately by the caller. Returns `undefined` when no
  * field-bearing category is selected (e.g. the user only ticked performances).
  */
 export function buildSongRestore(
@@ -371,10 +372,11 @@ export function buildSongRestore(
   }
 
   if (fieldCategories.length === 0) return undefined;
+  const richest = unionSongPair(liveSong, entry.recoveredSong);
   const next: EncoreSong = { ...liveSong };
   for (const category of fieldCategories) {
     for (const field of CATEGORY_SONG_FIELDS[category]) {
-      const value = entry.recoveredSong[field];
+      const value = richest[field];
       if (value !== undefined) {
         (next as Record<keyof EncoreSong, unknown>)[field] = value;
       }

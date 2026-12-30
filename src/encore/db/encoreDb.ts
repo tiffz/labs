@@ -22,8 +22,8 @@ export interface SyncMetaRow {
   snapshotFileId?: string;
   /** ISO timestamp — updated when owner publishes `public_snapshot.json` (guest link content). */
   lastPublishedSnapshotAt?: string;
+  /** The version of the library file on Drive that this device holds: what it last merged or wrote. */
   lastRemoteModified?: string;
-  lastRemoteEtag?: string;
   /** Max song/performance `updatedAt` last successfully pushed */
   lastSyncedLocalMaxUpdatedAt?: string;
   lastSuccessfulPullAt?: string;

@@ -27,8 +27,13 @@ export type InMemoryDriveBeforePatchHook = {
  * - Enforces HTTP `If-Match` (throws 412 when the etag no longer matches).
  * - Serves trashed files by id with `trashed: true` (real Drive only hides trashed files from
  *   `trashed=false` listings — it does NOT 404 them on `files.get` or `files.update`).
+ *
+ * `now` sets Drive's clock, for code that compares its own times with Drive's. Without it, Drive
+ * starts on 1 December 2026 and moves one second per write.
+ *
+ * To run an app's real `driveFetch.ts` against it, use `serveInMemoryDrive`.
  */
-export function createInMemoryDriveFake(options?: { idPrefix?: string }) {
+export function createInMemoryDriveFake(options?: { idPrefix?: string; now?: () => number }) {
   const idPrefix = options?.idPrefix ?? 'f';
   const files = new Map<string, InMemoryDriveFile>();
   let nextId = 0;
@@ -37,7 +42,9 @@ export function createInMemoryDriveFake(options?: { idPrefix?: string }) {
 
   function tick(): string {
     clock += 1;
-    return new Date(Date.UTC(2026, 11, 1, 0, 0, clock)).toISOString();
+    if (!options?.now) return new Date(Date.UTC(2026, 11, 1, 0, 0, clock)).toISOString();
+    clock = Math.max(options.now(), clock);
+    return new Date(clock).toISOString();
   }
 
   function etagOf(file: InMemoryDriveFile): string {
@@ -170,3 +177,92 @@ export function createInMemoryDriveFake(options?: { idPrefix?: string }) {
     },
   };
 }
+
+export type InMemoryDriveFake = ReturnType<typeof createInMemoryDriveFake>;
+
+export type InMemoryDriveRequest = {
+  method: string;
+  fileId: string;
+  /** True for a request that reads or writes the file's content, not only its metadata. */
+  content: boolean;
+  status: number;
+};
+
+export type CutConnection = 'now' | 'before a write' | 'once the next request has landed';
+
+/**
+ * Answers `fetch` from an in-memory Drive, so a test can run an app's whole sync, `driveFetch.ts`
+ * included: `vi.stubGlobal('fetch', served.fetch)`. It knows files by id: metadata, content and
+ * content writes.
+ *
+ * Nobody has seen yet whether Drive lets a page read its ETag, so a sync has to be right both ways.
+ * Run its tests with `etagReadable` true and false.
+ */
+export function serveInMemoryDrive(drive: InMemoryDriveFake, options: { etagReadable: boolean }) {
+  const requests: InMemoryDriveRequest[] = [];
+  let interruption: { requestsLeft: number; run: () => Promise<void> } | null = null;
+  let connection: 'up' | 'down' | CutConnection = 'up';
+
+  function answer(method: string, fileId: string, content: boolean, init: RequestInit): Response {
+    try {
+      const written =
+        method === 'PATCH'
+          ? drive.patchContent(fileId, String(init.body), (init.headers as Record<string, string>)['If-Match'])
+          : undefined;
+      const { etag, ...metadata } = drive.getMetadata(fileId);
+      const body = content && !written ? drive.getById(fileId).content : JSON.stringify(metadata);
+      return new Response(body, { status: 200, headers: options.etagReadable ? { ETag: etag } : {} });
+    } catch (e) {
+      if (e instanceof DriveHttpError) return new Response('{}', { status: e.status });
+      throw e;
+    }
+  }
+
+  return {
+    requests,
+
+    /** Run `run` once, just before the nth request from now (0 is the next one). */
+    interruptAt(request: number, run: () => Promise<void>): void {
+      interruption = { requestsLeft: request, run };
+    },
+    clearInterruption(): void {
+      interruption = null;
+    },
+    /** From the moment given, no request gets an answer until {@link reconnect}. */
+    cutConnection(from: CutConnection): void {
+      connection = from;
+    },
+    reconnect(): void {
+      connection = 'up';
+    },
+
+    fetch: async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+      const url = new URL(String(input));
+      const [, encodedId = '', rest = ''] = /\/files\/([^/]+)(\/.*)?$/.exec(url.pathname) ?? [];
+      // A push pins old revisions in the background. That says nothing about the sync, so it is not counted.
+      if (rest.startsWith('/revisions')) return new Response(JSON.stringify({ revisions: [] }));
+
+      if (interruption && interruption.requestsLeft-- === 0) {
+        const { run } = interruption;
+        interruption = null;
+        await run();
+      }
+      const method = init.method ?? 'GET';
+      const fileId = decodeURIComponent(encodedId);
+      const content = method === 'PATCH' || url.searchParams.get('alt') === 'media';
+      // Not a TypeError: `driveFetch` would wait and try again, and the test with it.
+      const lost = new Error('The test cut this connection.');
+      if (connection === 'now' || (connection === 'before a write' && method === 'PATCH')) connection = 'down';
+      if (connection === 'down') throw lost;
+      const response = answer(method, fileId, content, init);
+      requests.push({ method, fileId, content, status: response.status });
+      if (connection === 'once the next request has landed') {
+        connection = 'down';
+        throw lost;
+      }
+      return response;
+    },
+  };
+}
+
+export type ServedInMemoryDrive = ReturnType<typeof serveInMemoryDrive>;

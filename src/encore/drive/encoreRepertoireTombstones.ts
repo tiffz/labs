@@ -1,4 +1,5 @@
 import { encoreDb } from '../db/encoreDb';
+import { clockAfter } from '../db/rowClock';
 import { defaultRepertoireExtrasRow } from './repertoireWire';
 
 /**
@@ -14,7 +15,7 @@ import { defaultRepertoireExtrasRow } from './repertoireWire';
  * when `deletedAt >= row.updatedAt` — so a row restored (or re-edited) with a **newer** `updatedAt`
  * supersedes its tombstone and survives on every device, while a genuinely-deleted stale copy
  * (older `updatedAt`) stays filtered. Undo-of-delete bumps the restored row's `updatedAt` so it
- * wins this comparison (see `EncoreActionsContext`). Union keeps the **latest** `deletedAt` per id.
+ * wins this comparison (see `db/libraryWrites.ts`). Union keeps the **latest** `deletedAt` per id.
  *
  * This is not a full CRDT (concurrent delete-vs-edit still resolves by wall clock; the op-log engine
  * remains deferred — TECH_DEBT_ROADMAP item 11), but it closes the delete/undo resurrection class.
@@ -46,38 +47,41 @@ async function mutateTombstones(
 ): Promise<void> {
   const trimmed = normalizeIds(ids);
   if (!trimmed.length) return;
-  const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow(at);
-  const current: RepertoireTombstones = { ...(extras[field] ?? {}) };
-  let changed = false;
-  for (const id of trimmed) {
-    if (mode === 'add') {
-      if (!current[id] || at > current[id]) {
-        current[id] = at; // keep the newest deletedAt if re-deleted
+  // Read and write in one step, or a sync in another tab could be overwritten in between.
+  await encoreDb.transaction('rw', encoreDb.repertoireExtras, async () => {
+    const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow('');
+    const current: RepertoireTombstones = { ...(extras[field] ?? {}) };
+    let changed = false;
+    for (const id of trimmed) {
+      if (mode === 'add') {
+        if (!current[id] || at > current[id]) {
+          current[id] = at; // keep the newest deletedAt if re-deleted
+          changed = true;
+        }
+      } else if (id in current) {
+        delete current[id];
         changed = true;
       }
-    } else if (id in current) {
-      delete current[id];
-      changed = true;
     }
-  }
-  // No-op when nothing changed — avoids churning `updatedAt` (which would trigger a needless push).
-  if (!changed) return;
-  const next = capTombstones(current);
-  await encoreDb.repertoireExtras.put({
-    ...extras,
-    [field]: Object.keys(next).length ? next : undefined,
-    updatedAt: at,
+    // No-op when nothing changed — avoids churning `updatedAt` (which would trigger a needless push).
+    if (!changed) return;
+    const next = capTombstones(current);
+    await encoreDb.repertoireExtras.put({
+      ...extras,
+      [field]: Object.keys(next).length ? next : undefined,
+      updatedAt: clockAfter(extras.updatedAt),
+    });
   });
 }
 
-/** Record song ids the user deleted (clock = now) so union merge cannot resurrect them. */
-export async function recordDeletedSongIds(ids: readonly string[]): Promise<void> {
-  await mutateTombstones('deletedSongIds', ids, 'add', new Date().toISOString());
+/** Record song ids the user deleted so union merge cannot resurrect them. `at` must not be before the rows' clocks. */
+export async function recordDeletedSongIds(ids: readonly string[], at = new Date().toISOString()): Promise<void> {
+  await mutateTombstones('deletedSongIds', ids, 'add', at);
 }
 
 /** Record performance ids the user deleted (including song-cascade deletes). */
-export async function recordDeletedPerformanceIds(ids: readonly string[]): Promise<void> {
-  await mutateTombstones('deletedPerformanceIds', ids, 'add', new Date().toISOString());
+export async function recordDeletedPerformanceIds(ids: readonly string[], at = new Date().toISOString()): Promise<void> {
+  await mutateTombstones('deletedPerformanceIds', ids, 'add', at);
 }
 
 /**
@@ -121,6 +125,15 @@ export function unionDeletedRowIds(
   return Object.keys(capped).length ? capped : undefined;
 }
 
+/** True when `row` was deleted, and not restored or edited since. */
+export function isTombstoned(
+  row: { id: string; updatedAt: string },
+  tombstones: RepertoireTombstones | undefined,
+): boolean {
+  const deletedAt = tombstones?.[row.id];
+  return deletedAt !== undefined && deletedAt >= row.updatedAt;
+}
+
 /**
  * Filter a merged row list against a tombstone map with clock supersede: a row is dropped only when
  * it is tombstoned AND the tombstone's `deletedAt` is at or newer than the row's `updatedAt`. A row
@@ -130,11 +143,7 @@ export function filterTombstonedRows<T extends { id: string; updatedAt: string }
   rows: T[],
   tombstones: RepertoireTombstones | undefined,
 ): T[] {
-  if (!tombstones || Object.keys(tombstones).length === 0) return rows;
-  return rows.filter((row) => {
-    const deletedAt = tombstones[row.id];
-    return !(deletedAt !== undefined && deletedAt >= row.updatedAt);
-  });
+  return rows.filter((row) => !isTombstoned(row, tombstones));
 }
 
 /** Parse an unknown value into a tombstone map, accepting the legacy `string[]` form. */

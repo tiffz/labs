@@ -1,4 +1,5 @@
 import { unionDeletedExerciseRunIds } from './encoreExerciseRunTombstones';
+import { newerFirst } from './encoreRepertoireMerge';
 import { parseTombstones, unionDeletedRowIds } from './encoreRepertoireTombstones';
 import type { RepertoireExtrasRow } from '../db/encoreDb';
 import type { EncoreDriveContentIndex } from './encoreDriveContentIndex';
@@ -294,6 +295,10 @@ type EveryFieldOf<T> = { [K in keyof Required<T>]: T[K] | undefined };
 /**
  * Merge local and remote extras without silently dropping local-only settings on conflict resolve.
  *
+ * `settingsChangedHere` says that this device has a settings change that Drive lacks. Then its settings
+ * win; otherwise Drive's do, on every device, so devices that differ end up the same. The rows' clocks
+ * cannot decide this: Drive's says when the file was last saved, not when a setting changed.
+ *
  * The result is checked against {@link EveryFieldOf}, so a field added to `RepertoireExtrasRow` does not
  * compile until it gets a merge rule here. Before that check an optional field could be left out of
  * the literal and vanish on every pull (Drive red-team #1–#3).
@@ -301,60 +306,44 @@ type EveryFieldOf<T> = { [K in keyof Required<T>]: T[K] | undefined };
 export function mergeRepertoireExtras(
   local: RepertoireExtrasRow,
   remote: RepertoireExtrasRow,
+  settingsChangedHere = false,
 ): RepertoireExtrasRow {
-  const localNewer = (local.updatedAt ?? '') >= (remote.updatedAt ?? '');
+  const [first, second] = settingsChangedHere ? [local, remote] : [remote, local];
   const venueCatalog = [
-    ...new Set([...(local.venueCatalog ?? []), ...(remote.venueCatalog ?? [])]),
+    ...new Set([...(first.venueCatalog ?? []), ...(second.venueCatalog ?? [])]),
   ].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
-  const searchesById = new Map<string, NonNullable<RepertoireExtrasRow['repertoireSavedSearches']>[number]>();
-  for (const s of [...(local.repertoireSavedSearches ?? []), ...(remote.repertoireSavedSearches ?? [])]) {
-    searchesById.set(s.id, s);
+  const searchesById = new Map<string, EncoreRepertoireSavedSearch>();
+  for (const search of [...(first.repertoireSavedSearches ?? []), ...(second.repertoireSavedSearches ?? [])]) {
+    const other = searchesById.get(search.id);
+    searchesById.set(search.id, other ? newerFirst(search, other)[0] : search);
   }
 
-  const pick = <T>(l: T | undefined, r: T | undefined): T | undefined => (localNewer ? l ?? r : r ?? l);
-
-  const mergedOverrides = {
-    ...(remote.driveUploadFolderOverrides ?? {}),
-    ...(local.driveUploadFolderOverrides ?? {}),
-  };
-  const mergedOverrideLabels = {
-    ...(remote.driveUploadFolderOverrideLabels ?? {}),
-    ...(local.driveUploadFolderOverrideLabels ?? {}),
-  };
-
+  const folderOverrides = { ...second.driveUploadFolderOverrides, ...first.driveUploadFolderOverrides };
+  const folderLabels = { ...second.driveUploadFolderOverrideLabels, ...first.driveUploadFolderOverrideLabels };
   const trackIds = [
     ...new Set([
-      ...(local.lastSyncedLearningPlaylistTrackIds ?? []),
-      ...(remote.lastSyncedLearningPlaylistTrackIds ?? []),
+      ...(first.lastSyncedLearningPlaylistTrackIds ?? []),
+      ...(second.lastSyncedLearningPlaylistTrackIds ?? []),
     ]),
   ];
 
   const merged = {
     id: 'default',
     venueCatalog,
-    milestoneTemplate: pick(local.milestoneTemplate, remote.milestoneTemplate) ?? [],
-    ownerDisplayName: pick(local.ownerDisplayName, remote.ownerDisplayName),
-    currentlyLearningSpotifyPlaylistId: pick(
-      local.currentlyLearningSpotifyPlaylistId,
-      remote.currentlyLearningSpotifyPlaylistId,
-    ),
+    milestoneTemplate: first.milestoneTemplate ?? second.milestoneTemplate ?? [],
+    ownerDisplayName: first.ownerDisplayName ?? second.ownerDisplayName,
+    currentlyLearningSpotifyPlaylistId:
+      first.currentlyLearningSpotifyPlaylistId ?? second.currentlyLearningSpotifyPlaylistId,
     lastSyncedLearningPlaylistTrackIds: trackIds.length > 0 ? trackIds : undefined,
-    repertoireSpotifySyncPerformedOnly: pick(
-      local.repertoireSpotifySyncPerformedOnly,
-      remote.repertoireSpotifySyncPerformedOnly,
-    ),
+    repertoireSpotifySyncPerformedOnly:
+      first.repertoireSpotifySyncPerformedOnly ?? second.repertoireSpotifySyncPerformedOnly,
     repertoireSavedSearches: searchesById.size > 0 ? [...searchesById.values()] : undefined,
-    tableUi: pick(local.tableUi, remote.tableUi),
-    driveUploadFolderOverrides:
-      Object.keys(mergedOverrides).length > 0 ? mergedOverrides : undefined,
-    driveUploadFolderOverrideLabels:
-      Object.keys(mergedOverrideLabels).length > 0 ? mergedOverrideLabels : undefined,
-    driveContentIndex: pick(local.driveContentIndex, remote.driveContentIndex),
-    deletedExerciseRunIds: unionDeletedExerciseRunIds(
-      local.deletedExerciseRunIds,
-      remote.deletedExerciseRunIds,
-    ),
+    tableUi: first.tableUi ?? second.tableUi,
+    driveUploadFolderOverrides: Object.keys(folderOverrides).length > 0 ? folderOverrides : undefined,
+    driveUploadFolderOverrideLabels: Object.keys(folderLabels).length > 0 ? folderLabels : undefined,
+    driveContentIndex: first.driveContentIndex ?? second.driveContentIndex,
+    deletedExerciseRunIds: unionDeletedExerciseRunIds(first.deletedExerciseRunIds, second.deletedExerciseRunIds),
     deletedSongIds: unionDeletedRowIds(local.deletedSongIds, remote.deletedSongIds),
     deletedPerformanceIds: unionDeletedRowIds(local.deletedPerformanceIds, remote.deletedPerformanceIds),
     deletedOriginalIds: unionDeletedRowIds(local.deletedOriginalIds, remote.deletedOriginalIds),

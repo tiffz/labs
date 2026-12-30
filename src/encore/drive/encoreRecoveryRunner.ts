@@ -1,5 +1,7 @@
 import { encoreDb, getSyncMeta } from '../db/encoreDb';
-import type { EncorePerformance } from '../types';
+import { inLibraryTransaction, saveLibraryRows } from '../db/libraryWrites';
+import type { EncorePerformance, EncoreSong } from '../types';
+import { sameJson } from '../utils/sameJson';
 import {
   driveGetRevisionMedia,
   driveListRevisions,
@@ -18,7 +20,7 @@ import {
   type SongRecoveryEntry,
 } from './encoreDataRecovery';
 import { parseRepertoireWire } from './repertoireWire';
-import { pushRepertoireToDrive } from './repertoireSync';
+import { pullRepertoireFromDrive, saveRepertoire } from './repertoireSync';
 
 export type RecoveryScanResult = {
   /** Songs with recoverable lost content (richest/most-recoverable first). */
@@ -112,53 +114,45 @@ export type RecoveryApplyResult = {
 };
 
 /**
- * Apply the selected recovery categories per song: copy only the chosen categories' fields from the
- * recovered superset onto the live row (or recreate a deleted song), recreate any selected deleted
- * performances, bump `updatedAt` so the restored content wins on push, snapshot for undo, and push.
+ * Apply the selected recovery categories per song: add only the chosen categories' fields from the
+ * recovered superset to the live row (or recreate a deleted song), recreate any selected deleted
+ * performances, and send the result like any other change.
  */
 export async function applyDataRecovery(
   accessToken: string,
   entries: SongRecoveryEntry[],
   selection: RecoverySelection,
 ): Promise<RecoveryApplyResult> {
-  const entryById = new Map(entries.map((e) => [e.songId, e] as const));
-  const now = new Date().toISOString();
-  let songsRestored = 0;
-  let performancesRestored = 0;
-
   const hasWork = Object.values(selection).some((cats) => cats.length > 0);
   if (!hasWork) return { songsRestored: 0, performancesRestored: 0 };
 
+  // Drive's copy first. Then what comes back is added to what other devices saved since the scan, and
+  // is newer than any delete record of it.
+  await pullRepertoireFromDrive(accessToken, await resolveRepertoireFileId(accessToken));
   await snapshotEncoreRepertoireBeforeSync('pre-merge');
 
-  await encoreDb.transaction('rw', encoreDb.songs, encoreDb.performances, async () => {
-    for (const [songId, categories] of Object.entries(selection)) {
-      if (categories.length === 0) continue;
-      const entry = entryById.get(songId);
-      if (!entry) continue;
+  const restored = await inLibraryTransaction(async () => {
+    const updatedAt = new Date().toISOString();
+    const songs: EncoreSong[] = [];
+    const performances: EncorePerformance[] = [];
+    for (const entry of entries) {
+      const categories = selection[entry.songId] ?? [];
+      const liveSong = await encoreDb.songs.get(entry.songId);
+      const song = buildSongRestore(entry, liveSong, categories);
+      if (song && !sameJson(song, liveSong)) songs.push({ ...song, updatedAt });
 
-      const liveSong = await encoreDb.songs.get(songId);
-      const restoredSong = buildSongRestore(entry, liveSong, categories);
-      if (restoredSong) {
-        await encoreDb.songs.put({ ...restoredSong, updatedAt: now });
-        songsRestored += 1;
-      }
-
-      if (categories.includes('deletedPerformances')) {
-        for (const perf of entry.recoveredPerformances) {
-          const next: EncorePerformance = { ...perf, updatedAt: now };
-          await encoreDb.performances.put(next);
-          performancesRestored += 1;
-        }
+      if (!categories.includes('deletedPerformances')) continue;
+      for (const performance of entry.recoveredPerformances) {
+        const isBack = await encoreDb.performances.get(performance.id);
+        if (!isBack) performances.push({ ...performance, updatedAt });
       }
     }
+    await saveLibraryRows({ songs, performances });
+    return { songsRestored: songs.length, performancesRestored: performances.length };
   });
 
-  // Force-write (no If-Match): the restored data is a non-destructive superset of current + history.
-  // This is a user-initiated recovery — an intentional replace, so it clears the fail-closed gate.
-  const fileId = await resolveRepertoireFileId(accessToken);
-  await pushRepertoireToDrive(accessToken, fileId, undefined, {
-    writeGuard: { autoPushAllowed: false, intentionalReplace: true },
-  });
-  return { songsRestored, performancesRestored };
+  // A song that both sides changed still has to be asked about. Then the next full sync sends this.
+  const { error } = await saveRepertoire(accessToken, { autoPushAllowed: true });
+  if (error) throw new Error(error);
+  return restored;
 }

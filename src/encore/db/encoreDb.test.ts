@@ -102,10 +102,10 @@ describe('getSyncMeta / patchSyncMeta', () => {
   });
 
   it('patchSyncMeta overwrites the same field on subsequent patches', async () => {
-    await patchSyncMeta({ lastRemoteEtag: 'etag-A' });
-    await patchSyncMeta({ lastRemoteEtag: 'etag-B' });
+    await patchSyncMeta({ lastRemoteModified: 'version-A' });
+    await patchSyncMeta({ lastRemoteModified: 'version-B' });
     const meta = await getSyncMeta();
-    expect(meta.lastRemoteEtag).toBe('etag-B');
+    expect(meta.lastRemoteModified).toBe('version-B');
   });
 
   it('patchSyncMeta does not clear optional fields when patch omits them via undefined', async () => {

@@ -34,13 +34,14 @@ function makeTable<T>(initial: T[] = []): InMemoryTable<T> {
 let songsTable: InMemoryTable<EncoreSong>;
 let perfTable: InMemoryTable<EncorePerformance>;
 let extrasTable: InMemoryTable<RepertoireExtrasRow>;
-let dirtySyncTable: InMemoryTable<{ kind: string; op: string }>;
+type Mark = { id?: string; kind: string; op: string };
+let dirtySyncTable: InMemoryTable<Mark>;
 let syncMetaState: SyncMetaRow;
 
 vi.mock('../db/encoreDb', () => {
   const transaction = vi.fn(async (_mode: string, ..._tables: unknown[]) => {
-    const fn = _tables[_tables.length - 1] as () => Promise<void>;
-    await fn();
+    const fn = _tables[_tables.length - 1] as () => Promise<unknown>;
+    return fn();
   });
   return {
     encoreDb: {
@@ -70,6 +71,12 @@ vi.mock('../db/encoreDb', () => {
     clearRepertoireDirtyRows: vi.fn(async () => {
       dirtySyncTable.rows = dirtySyncTable.rows.filter((r) => r.kind === 'original');
     }),
+    markDirtyRows: vi.fn(async (rows: Mark[]) => {
+      dirtySyncTable.rows.push(...rows);
+    }),
+    clearDirtyRows: vi.fn(async (sent: Mark[]) => {
+      dirtySyncTable.rows = dirtySyncTable.rows.filter((r) => !sent.some((mark) => mark.id === r.id));
+    }),
   };
 });
 
@@ -94,8 +101,8 @@ import {
   drivePatchJsonMedia,
 } from './driveFetch';
 import { ensureEncoreDriveLayout } from './bootstrapFolders';
+import { analyzeRepertoireConflict } from './repertoireConflictAnalysis';
 import {
-  analyzeRepertoireConflict,
   pullRepertoireFromDrive,
   pushRepertoireToDrive,
   resolveConflictKeepLocal,
@@ -151,12 +158,12 @@ beforeEach(() => {
   songsTable = makeTable<EncoreSong>();
   perfTable = makeTable<EncorePerformance>();
   extrasTable = makeTable<RepertoireExtrasRow>();
-  dirtySyncTable = makeTable<{ kind: string; op: string }>();
+  dirtySyncTable = makeTable<Mark>();
   syncMetaState = { id: 'default', repertoireFileId: REPERTOIRE_FILE_ID };
 });
 
 describe('pullRepertoireFromDrive', () => {
-  it('merges remote rows into Dexie and updates sync meta with the remote etag/modifiedTime', async () => {
+  it('merges remote rows into Dexie and updates sync meta with the remote modifiedTime', async () => {
     const local = [song('s1', '2025-05-01T00:00:00.000Z')];
     songsTable.rows = [...local];
     const remoteSongs = [
@@ -170,24 +177,26 @@ describe('pullRepertoireFromDrive', () => {
       etag: 'etagA',
     });
 
-    await pullRepertoireFromDrive('tok', REPERTOIRE_FILE_ID, 'fallbackEtag');
+    await pullRepertoireFromDrive('tok', REPERTOIRE_FILE_ID);
 
     expect(songsTable.rows.map((s) => s.id).sort()).toEqual(['s1', 's2']);
     const s1 = songsTable.rows.find((s) => s.id === 's1')!;
     expect(s1.title).toBe('Renamed by remote');
-    expect(syncMetaState.lastRemoteEtag).toBe('etagA');
     expect(syncMetaState.lastRemoteModified).toBe('2025-06-01T01:00:00.000Z');
     expect(syncMetaState.lastSuccessfulPullAt).toBeDefined();
   });
 
-  it('falls back to the supplied remoteEtag when Drive metadata omits etag', async () => {
-    (driveGetMedia as any).mockResolvedValueOnce(wirePayload([], []));
-    (driveGetFileMetadata as any).mockResolvedValueOnce({
-      id: REPERTOIRE_FILE_ID,
-      modifiedTime: '2025-06-01T01:00:00.000Z',
+  // This was "falls back to the supplied remoteEtag when Drive metadata omits etag". The version of the
+  // file now says what this device has merged, with or without an ETag, so it has to be the right one.
+  it('records the version from before the download, so that a save during it still counts as new', async () => {
+    let onDrive = '2025-06-01T01:00:00.000Z';
+    (driveGetFileMetadata as any).mockImplementation(async () => ({ id: REPERTOIRE_FILE_ID, modifiedTime: onDrive }));
+    (driveGetMedia as any).mockImplementationOnce(async () => {
+      onDrive = '2025-06-01T01:00:05.000Z';
+      return wirePayload([], []);
     });
-    await pullRepertoireFromDrive('tok', REPERTOIRE_FILE_ID, 'fallbackEtag');
-    expect(syncMetaState.lastRemoteEtag).toBe('fallbackEtag');
+    await pullRepertoireFromDrive('tok', REPERTOIRE_FILE_ID);
+    expect(syncMetaState.lastRemoteModified).toBe('2025-06-01T01:00:00.000Z');
   });
 });
 
@@ -203,6 +212,12 @@ describe('pushRepertoireToDrive', () => {
         updatedAt: '2025-05-01T00:00:00.000Z',
       },
     ];
+    syncMetaState.lastRemoteModified = '2025-05-20T00:00:00.000Z';
+    (driveGetFileMetadata as any).mockResolvedValueOnce({
+      id: REPERTOIRE_FILE_ID,
+      modifiedTime: '2025-05-20T00:00:00.000Z',
+      etag: 'priorEtag',
+    });
     (drivePatchJsonMedia as any).mockResolvedValueOnce({
       id: REPERTOIRE_FILE_ID,
       modifiedTime: '2025-06-01T00:00:00.000Z',
@@ -210,11 +225,11 @@ describe('pushRepertoireToDrive', () => {
     });
     (driveGetFileMetadata as any).mockResolvedValueOnce({
       id: REPERTOIRE_FILE_ID,
-      modifiedTime: '2025-06-01T00:00:01.000Z',
-      etag: 'fromMeta',
+      modifiedTime: '2025-06-01T00:00:00.000Z',
+      etag: 'fromPatch',
     });
 
-    await pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID, 'priorEtag', {
+    await pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID, {
       writeGuard: { autoPushAllowed: true },
     });
 
@@ -225,7 +240,7 @@ describe('pushRepertoireToDrive', () => {
     const wire = JSON.parse(bodyArg);
     expect(wire.songs[0].title).toBe('Pushed Title');
     expect(wire.performances[0].songId).toBe('s1');
-    expect(syncMetaState.lastRemoteEtag).toBe('fromMeta');
+    expect(syncMetaState.lastRemoteModified).toBe('2025-06-01T00:00:00.000Z');
     expect(syncMetaState.lastSuccessfulPushAt).toBeDefined();
   });
 });
@@ -248,7 +263,6 @@ describe('runInitialSyncIfPossible', () => {
       repertoireFileId: REPERTOIRE_FILE_ID,
       lastRemoteModified: '2025-06-01T00:00:00.000Z',
       lastSyncedLocalMaxUpdatedAt: '2025-05-01T00:00:00.000Z',
-      lastRemoteEtag: 'etag',
     };
     songsTable.rows = [song('s1', '2025-05-01T00:00:00.000Z')];
     (driveGetFileMetadata as any).mockResolvedValueOnce({
@@ -301,7 +315,6 @@ describe('runInitialSyncIfPossible', () => {
       repertoireFileId: REPERTOIRE_FILE_ID,
       lastRemoteModified: '2025-06-01T00:00:00.000Z',
       lastSyncedLocalMaxUpdatedAt: '2025-05-01T00:00:00.000Z',
-      lastRemoteEtag: 'priorEtag',
     };
     songsTable.rows = [song('s1', '2025-06-15T00:00:00.000Z', 'Local dirty')];
     (driveGetFileMetadata as any)
@@ -335,7 +348,6 @@ describe('runInitialSyncIfPossible', () => {
       repertoireFileId: REPERTOIRE_FILE_ID,
       lastRemoteModified: '2025-06-01T00:00:00.000Z',
       lastSyncedLocalMaxUpdatedAt: '2025-05-01T00:00:00.000Z',
-      lastRemoteEtag: 'priorEtag',
     };
     songsTable.rows = [
       song('s1', '2025-06-15T00:00:00.000Z', 'Local dirty s1'),
@@ -377,7 +389,6 @@ describe('runInitialSyncIfPossible', () => {
       repertoireFileId: REPERTOIRE_FILE_ID,
       lastRemoteModified: '2025-06-01T00:00:00.000Z',
       lastSyncedLocalMaxUpdatedAt: '2025-05-01T00:00:00.000Z',
-      lastRemoteEtag: 'priorEtag',
     };
     songsTable.rows = [song('s1', '2025-06-15T00:00:00.000Z', 'Local edit s1')];
     (driveGetFileMetadata as any).mockResolvedValueOnce({
@@ -394,6 +405,29 @@ describe('runInitialSyncIfPossible', () => {
     expect(r.analysis?.bothEdited.map((x) => x.id)).toEqual(['s1']);
     expect(r.analysis?.localOnly).toEqual([]);
     expect(r.analysis?.remoteOnly).toEqual([]);
+  });
+
+  // S3, for the whole sync: the delete record comes from Drive's copy, which only this path reads.
+  it('does not ask about a row that was deleted after both edits', async () => {
+    setLayoutOk();
+    syncMetaState = {
+      id: 'default',
+      repertoireFileId: REPERTOIRE_FILE_ID,
+      lastRemoteModified: '2025-06-01T00:00:00.000Z',
+      lastSyncedLocalMaxUpdatedAt: '2025-05-01T00:00:00.000Z',
+    };
+    songsTable.rows = [song('s1', '2025-06-15T00:00:00.000Z', 'Local edit s1')];
+    (driveGetFileMetadata as any).mockResolvedValueOnce({
+      id: REPERTOIRE_FILE_ID,
+      modifiedTime: '2025-06-20T00:00:00.000Z',
+    });
+    const onDrive = JSON.parse(wirePayload([song('s1', '2025-06-09T00:00:00.000Z', 'Remote edit s1')], []));
+    (driveGetMedia as any).mockResolvedValueOnce(
+      JSON.stringify({ ...onDrive, deletedSongIds: { s1: '2025-06-20T00:00:00.000Z' } }),
+    );
+
+    const r = await runInitialSyncIfPossible('tok');
+    expect(r.analysis).toEqual({ localOnly: [], remoteOnly: [], bothEdited: [] });
   });
 
   it('captures bootstrap errors and surfaces them as ok=false with a message', async () => {
@@ -541,7 +575,6 @@ describe('resolveConflictWithChoices', () => {
       repertoireFileId: REPERTOIRE_FILE_ID,
       lastRemoteModified: '2025-05-01T00:00:00.000Z',
       lastSyncedLocalMaxUpdatedAt: '2025-05-01T00:00:00.000Z',
-      lastRemoteEtag: 'priorEtag',
     };
     songsTable.rows = [
       song('s1', '2025-06-10T00:00:00.000Z', 'Local s1'),
@@ -557,6 +590,11 @@ describe('resolveConflictWithChoices', () => {
         [],
       ),
     );
+    (driveGetFileMetadata as any).mockResolvedValueOnce({
+      id: REPERTOIRE_FILE_ID,
+      modifiedTime: '2025-06-12T00:00:00.000Z',
+      etag: 'read-etag',
+    });
     (drivePatchJsonMedia as any).mockResolvedValueOnce({
       id: REPERTOIRE_FILE_ID,
       modifiedTime: '2025-06-15T00:00:00.000Z',
@@ -596,11 +634,15 @@ describe('resolveConflictWithChoices', () => {
     expect(songsTable.rows.find((s) => s.id === 's3')).toBeDefined();
   });
 
-  it('pushes the merged result without an If-Match etag', async () => {
+  // Changed on purpose. This was "pushes the merged result without an If-Match etag", which wrote over
+  // whatever another device had saved between the read and the write. The choices are about the rows
+  // that were read, so the merge may replace only that version of the file.
+  it('writes the merge only over the version of the file that it was made from', async () => {
     setupConflictForChoice();
     await resolveConflictWithChoices('tok', new Map([['s1', 'local']]));
     const [, , , ifMatch] = (drivePatchJsonMedia as any).mock.calls[0];
-    expect(ifMatch).toBeUndefined();
+    expect(ifMatch).toBe('read-etag');
+    expect(syncMetaState.lastRemoteModified).toBe('2025-06-15T00:00:00.000Z');
   });
 });
 
@@ -609,7 +651,6 @@ describe('resolveConflictKeepLocal', () => {
     syncMetaState = {
       id: 'default',
       repertoireFileId: REPERTOIRE_FILE_ID,
-      lastRemoteEtag: 'something',
     };
     (drivePatchJsonMedia as any).mockResolvedValueOnce({
       id: REPERTOIRE_FILE_ID,
@@ -760,19 +801,26 @@ describe('P0 sync data-loss cluster', () => {
   describe('auto-push gate (P0-2)', () => {
     it('refuses an auto-push when no reconciling pull happened this session', async () => {
       await expect(
-        pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID, undefined, {
+        pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID, {
           writeGuard: { autoPushAllowed: false },
         }),
       ).rejects.toThrow(/paused until this device syncs/i);
       expect(drivePatchJsonMedia).not.toHaveBeenCalled();
     });
 
+    it('refuses a push from a caller that forgot to say whether a pull has happened', async () => {
+      await expect(pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID)).rejects.toThrow(/paused until this device syncs/i);
+      expect(drivePatchJsonMedia).not.toHaveBeenCalled();
+    });
+
     it('allows a push once the reconciling pull has succeeded', async () => {
       songsTable.rows = [song('s1', '2025-05-01T00:00:00.000Z')];
+      syncMetaState.lastRemoteModified = '2025-05-20T00:00:00.000Z';
+      (driveGetFileMetadata as any).mockResolvedValueOnce(meta('2025-05-20T00:00:00.000Z', 'pulled'));
       (drivePatchJsonMedia as any).mockResolvedValueOnce(meta('2025-06-01T00:00:00.000Z', 'p'));
-      (driveGetFileMetadata as any).mockResolvedValueOnce(meta('2025-06-01T00:00:01.000Z', 'm'));
+      (driveGetFileMetadata as any).mockResolvedValueOnce(meta('2025-06-01T00:00:00.000Z', 'p'));
 
-      await pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID, 'etag', {
+      await pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID, {
         writeGuard: { autoPushAllowed: true },
       });
 
@@ -784,7 +832,7 @@ describe('P0 sync data-loss cluster', () => {
       (drivePatchJsonMedia as any).mockResolvedValueOnce(meta('2025-06-01T00:00:00.000Z', 'p'));
       (driveGetFileMetadata as any).mockResolvedValueOnce(meta('2025-06-01T00:00:01.000Z', 'm'));
 
-      await pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID, undefined, {
+      await pushRepertoireToDrive('tok', REPERTOIRE_FILE_ID, {
         writeGuard: { autoPushAllowed: false, intentionalReplace: true },
       });
 

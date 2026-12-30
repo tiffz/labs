@@ -18,7 +18,7 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import type { RepertoireExtrasRow } from '../db/encoreDb';
 import type { EncorePerformance, EncoreSong } from '../types';
-import type { SyncCheckResult } from '../drive/repertoireSync';
+import type { SyncCheckResult } from '../drive/repertoireConflictAnalysis';
 import type { BuildPublicSnapshotOptions } from '../drive/publicSnapshot';
 import type { ReorganizeDriveUploadsResult } from '../drive/driveReorganize';
 import { LabsUndoProvider } from '../../shared/undo/LabsUndoContext';

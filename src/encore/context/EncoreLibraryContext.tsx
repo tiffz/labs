@@ -81,7 +81,8 @@ export function EncoreLibraryProvider({ children }: { children: ReactNode }): Re
     if (extrasRaw !== undefined) return; // either still loading (undefined) or already present
     if (performancesRaw === undefined) return;
     let cancelled = false;
-    void (async () => {
+    // In one step, so that this never replaces settings that a sync has just saved.
+    void encoreDb.transaction('rw', encoreDb.repertoireExtras, async () => {
       const existing = await encoreDb.repertoireExtras.get('default');
       if (cancelled || existing) return;
       const fromPerf = [
@@ -94,7 +95,7 @@ export function EncoreLibraryProvider({ children }: { children: ReactNode }): Re
         milestoneTemplate: [],
         updatedAt: now,
       });
-    })();
+    });
     return () => {
       cancelled = true;
     };

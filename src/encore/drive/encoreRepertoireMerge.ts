@@ -1,3 +1,4 @@
+import { clockAfter } from '../db/rowClock';
 import type {
   EncorePerformance,
   EncorePerformanceVideo,
@@ -214,6 +215,39 @@ export function mergeExerciseRunLists(
   return order.map((id) => byId.get(id)!);
 }
 
+/** Per row id, the side the person picked when the app asked. */
+export type RowChoices = ReadonlyMap<string, 'local' | 'remote'>;
+
+type ClockedRow = { id: string; updatedAt: string };
+
+/**
+ * The copy a merge starts from, then the other one. On equal clocks Drive's copy comes first, on every
+ * device, so devices that differ end up with the same row.
+ */
+export function newerFirst<T extends ClockedRow>(local: T, remote: T): [base: T, other: T] {
+  return local.updatedAt > remote.updatedAt ? [local, remote] : [remote, local];
+}
+
+/** This device's copy, with a clock that makes the picked side the newer one. */
+function clockedByChoice<T extends ClockedRow>(local: T, remote: T, choices: RowChoices | undefined): T {
+  const choice = choices?.get(local.id);
+  if (choice === 'remote') return { ...local, updatedAt: '' };
+  // An answer is a change made now. With its old clock, the row could still lose to an edit or a delete
+  // that the other device made before the answer and sends after it.
+  if (choice === 'local') return { ...local, updatedAt: clockAfter(newerFirst(local, remote)[0].updatedAt) };
+  return local;
+}
+
+/** Every row of either side. A row that both have goes through `mergePair`. */
+function mergeById<T extends ClockedRow>(local: T[], remote: T[], mergePair: (local: T, remote: T) => T): T[] {
+  const byId = new Map(local.map((row) => [row.id, row]));
+  for (const theirs of remote) {
+    const mine = byId.get(theirs.id);
+    byId.set(theirs.id, mine ? mergePair(mine, theirs) : theirs);
+  }
+  return [...byId.values()].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+}
+
 /**
  * Merge two versions of the same song. Scalar fields follow newer-`updatedAt`-wins (we have no
  * per-field clocks), but `practiceExerciseRuns` are merged non-destructively so a newer-but-empty
@@ -224,7 +258,7 @@ export function mergeSongPreservingExercises(
   remote: EncoreSong,
   options?: MergeExerciseRunListsOptions,
 ): EncoreSong {
-  const base = local.updatedAt >= remote.updatedAt ? local : remote;
+  const [base, other] = newerFirst(local, remote);
   const merged: EncoreSong = { ...base };
   // Driven by SONG_MERGE_POLICY: the live cross-device merge keeps the newer row whole (LWW) and
   // only unions content classified `exercise-runs` (ADR 0019). Iterating the policy — rather than
@@ -234,11 +268,7 @@ export function mergeSongPreservingExercises(
     const policy = SONG_MERGE_POLICY[key];
     switch (policy) {
       case 'exercise-runs': {
-        const mergedRuns = mergeExerciseRunLists(
-          local.practiceExerciseRuns,
-          remote.practiceExerciseRuns,
-          options,
-        );
+        const mergedRuns = mergeExerciseRunLists(base.practiceExerciseRuns, other.practiceExerciseRuns, options);
         if (mergedRuns) merged.practiceExerciseRuns = mergedRuns;
         else delete merged.practiceExerciseRuns;
         break;
@@ -264,19 +294,17 @@ export function mergeSongPreservingExercises(
 /**
  * Union-merge local and remote song lists by id using {@link mergeSongPreservingExercises} for the
  * overlap. Drop-in replacement for the historical `mergeRecordsByUpdatedAt` on songs.
+ *
+ * A choice picks the scalar fields. Exercise answers that only the other side has stay (ADR 0019).
  */
 export function mergeSongRecords(
   local: EncoreSong[],
   remote: EncoreSong[],
-  options?: MergeExerciseRunListsOptions,
+  options?: MergeExerciseRunListsOptions & { choices?: RowChoices },
 ): EncoreSong[] {
-  const byId = new Map<string, EncoreSong>();
-  for (const s of local) byId.set(s.id, s);
-  for (const s of remote) {
-    const cur = byId.get(s.id);
-    byId.set(s.id, cur ? mergeSongPreservingExercises(cur, s, options) : s);
-  }
-  return [...byId.values()].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  return mergeById(local, remote, (mine, theirs) =>
+    mergeSongPreservingExercises(clockedByChoice(mine, theirs, options?.choices), theirs, options),
+  );
 }
 
 /**
@@ -328,26 +356,17 @@ export function performanceMergePolicyKeys(): (keyof EncorePerformance)[] {
 
 /**
  * Union two performance video lists by stable `id`. A video present on only one side is kept (never
- * dropped — the whole point of the P0 fix), and a shared id keeps the local copy (video sub-objects
- * are effectively immutable once created; the base row already carried the newer scalars).
+ * dropped — the whole point of the P0 fix), and a shared id keeps the copy of the newer row, `base`.
  */
 export function mergePerformanceVideoLists(
-  local: EncorePerformanceVideo[] | undefined,
-  remote: EncorePerformanceVideo[] | undefined,
+  base: EncorePerformanceVideo[] | undefined,
+  other: EncorePerformanceVideo[] | undefined,
 ): EncorePerformanceVideo[] | undefined {
-  const localList = local ?? [];
-  const remoteList = remote ?? [];
-  if (!localList.length && !remoteList.length) return undefined;
   const byId = new Map<string, EncorePerformanceVideo>();
-  const order: string[] = [];
-  const consider = (video: EncorePerformanceVideo) => {
-    if (byId.has(video.id)) return;
-    byId.set(video.id, video);
-    order.push(video.id);
-  };
-  for (const v of localList) consider(v);
-  for (const v of remoteList) consider(v);
-  return order.map((id) => byId.get(id)!);
+  for (const video of [...(base ?? []), ...(other ?? [])]) {
+    if (!byId.has(video.id)) byId.set(video.id, video);
+  }
+  return byId.size > 0 ? [...byId.values()] : undefined;
 }
 
 /**
@@ -360,13 +379,13 @@ export function mergePerformancePreservingVideos(
   local: EncorePerformance,
   remote: EncorePerformance,
 ): EncorePerformance {
-  const base = local.updatedAt >= remote.updatedAt ? local : remote;
+  const [base, other] = newerFirst(local, remote);
   const merged: EncorePerformance = { ...base };
   for (const key of performanceMergePolicyKeys()) {
     const policy = PERFORMANCE_MERGE_POLICY[key];
     switch (policy) {
       case 'union-by-id': {
-        const mergedVideos = mergePerformanceVideoLists(local.videos, remote.videos);
+        const mergedVideos = mergePerformanceVideoLists(base.videos, other.videos);
         if (mergedVideos) merged.videos = mergedVideos;
         else delete merged.videos;
         break;
@@ -389,16 +408,17 @@ export function mergePerformancePreservingVideos(
 /**
  * Union-merge local and remote performance lists by id using {@link mergePerformancePreservingVideos}
  * for the overlap. Drop-in replacement for the historical `mergeRecordsByUpdatedAt` on performances.
+ *
+ * A choice takes that side's row whole, videos included.
  */
 export function mergePerformanceRecords(
   local: EncorePerformance[],
   remote: EncorePerformance[],
+  options?: { choices?: RowChoices },
 ): EncorePerformance[] {
-  const byId = new Map<string, EncorePerformance>();
-  for (const p of local) byId.set(p.id, p);
-  for (const p of remote) {
-    const cur = byId.get(p.id);
-    byId.set(p.id, cur ? mergePerformancePreservingVideos(cur, p) : p);
-  }
-  return [...byId.values()].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  return mergeById(local, remote, (mine, theirs) =>
+    options?.choices?.has(mine.id)
+      ? newerFirst(clockedByChoice(mine, theirs, options.choices), theirs)[0]
+      : mergePerformancePreservingVideos(mine, theirs),
+  );
 }

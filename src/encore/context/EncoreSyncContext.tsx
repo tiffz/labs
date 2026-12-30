@@ -7,15 +7,14 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { getSyncMeta } from '../db/encoreDb';
+import type { ConflictAnalysis, SyncCheckResult } from '../drive/repertoireConflictAnalysis';
 import {
-  pushRepertoireToDrive,
   resolveConflictKeepLocal,
   resolveConflictUseRemoteThenPush,
   resolveConflictWithChoices as resolveConflictWithChoicesDrive,
-  runInitialSyncIfPossible,
-  type ConflictAnalysis,
-  type SyncCheckResult,
+  saveRepertoire,
+  syncRepertoire,
+  type RepertoireSyncResult,
 } from '../drive/repertoireSync';
 import {
   isShardedSyncEnabled,
@@ -77,9 +76,9 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
   /**
    * Auto-push data-loss gate (P0): the background push must not run until a reconciling pull has
    * succeeded this session. Otherwise a fresh/empty device that edits within the ~1200ms initial
-   * pull window pushes with no `If-Match` and clobbers richer cloud data (DRIVE_SYNC_DATA_LOSS_
-   * PREVENTION Layer 2; equivalent to `labsDriveAutoPushAllowed`). Edits made before the first pull
-   * stay in Dexie (the pull unions them in) and flush once the pull completes.
+   * pull window writes over richer cloud data (DRIVE_SYNC_DATA_LOSS_PREVENTION Layer 2; equivalent
+   * to `labsDriveAutoPushAllowed`). Edits made before the first pull stay in Dexie (the pull unions
+   * them in) and flush once the pull completes.
    */
   const sessionPullSucceededRef = useRef(false);
   const pendingBackgroundPushRef = useRef(false);
@@ -105,6 +104,18 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     };
   }, []);
 
+  /** Show how a full sync or a conflict choice ended. An error leaves an open question open. */
+  const showResult = useCallback((result: RepertoireSyncResult) => {
+    setSyncMessage(result.error ?? null);
+    if (result.error) {
+      setSyncState('error');
+      return;
+    }
+    setSyncState(result.conflict ? 'conflict' : 'idle');
+    setConflict(result.conflict ?? null);
+    setConflictAnalysis(result.analysis ?? null);
+  }, []);
+
   const runSync = useCallback(async () => {
     const token = googleAccessTokenRef.current;
     if (!token) return;
@@ -114,61 +125,30 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
         setSyncState('syncing');
         setSyncMessage(null);
         setProgress(0.02);
-        const result = await runInitialSyncIfPossible(token, {
+        const result = await syncRepertoire(token, {
           onProgress: (p) => setProgress(p == null ? null : 0.02 + p * 0.96),
         });
-        if (!result.ok && result.conflict?.conflict) {
-          // Phase 4: try silent auto-merge first.
-          if (result.analysis && result.analysis.bothEdited.length === 0) {
-            const summary: SilentAutoMergeSummary = {
-              localOnlyCount: result.analysis.localOnly.length,
-              remoteOnlyCount: result.analysis.remoteOnly.length,
-            };
-            try {
-              await resolveConflictWithChoicesDrive(token, new Map());
-              markSessionReconciledRef.current?.();
-              setSyncState('idle');
-              setConflict(null);
-              setConflictAnalysis(null);
-              setLastSilentMerge(summary);
-            } catch (e) {
-              setSyncState('error');
-              setSyncMessage(e instanceof Error ? e.message : String(e));
-            }
-            setProgress(1);
-            return;
+        // This device now holds what was on Drive (even when sending its own changes failed), so open
+        // the auto-push gate and flush any edits deferred during the initial-pull window.
+        if (result.ok || result.reconciled) markSessionReconciledRef.current?.();
+        if (result.autoMerged) {
+          setLastSilentMerge(result.autoMerged);
+        } else if (result.ok) {
+          try {
+            // Push BEFORE pull. A locally-created original must reach the manifest before the pull
+            // can judge it; the reverse order was half of the P0 that deleted unpushed originals.
+            await pushOriginalsDirtyShards(token);
+            await pullChangedOriginalsShards(token);
+          } catch {
+            /* originals sync is best-effort on full sync */
           }
-          setSyncState('conflict');
-          setConflict(result.conflict);
-          setConflictAnalysis(result.analysis ?? null);
-          setProgress(1);
-          return;
         }
-        if (!result.ok && result.error) {
-          setSyncState('error');
-          setSyncMessage(result.error);
-          setProgress(1);
-          return;
-        }
-        // Reconciling sync succeeded (pull, guarded push, or already-in-sync) — open the auto-push
-        // gate and flush any edits deferred during the initial-pull window.
-        markSessionReconciledRef.current?.();
-        try {
-          // Push BEFORE pull. A locally-created original must reach the manifest before the pull
-          // can judge it; the reverse order was half of the P0 that deleted unpushed originals.
-          await pushOriginalsDirtyShards(token);
-          await pullChangedOriginalsShards(token);
-        } catch {
-          /* originals sync is best-effort on full sync */
-        }
-        setSyncState('idle');
-        setConflict(null);
-        setConflictAnalysis(null);
+        showResult(result);
         setProgress(1);
       },
       { silent: true },
     );
-  }, [withBlockingJob]);
+  }, [showResult, withBlockingJob]);
 
   const retryDriveSync = useCallback(async () => {
     await runSync();
@@ -221,14 +201,12 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
                 await migrateMonolithicToShardedIfNeeded(token);
                 await pushDirtyShards(token);
               }
-              const meta = await getSyncMeta();
-              if (!meta.repertoireFileId) return;
-              await pushRepertoireToDrive(token, meta.repertoireFileId, meta.lastRemoteEtag, {
-                // Guaranteed allowed: runBackgroundPushNow returns early until the session pull succeeds.
-                writeGuard: { autoPushAllowed: true },
-              });
+              // Guaranteed allowed: runBackgroundPushNow returns early until the session pull succeeds.
+              const result = await saveRepertoire(token, { autoPushAllowed: true });
+              if (result.error) throw new Error(result.error);
               await pushOriginalsDirtyShards(token);
-              setSyncState('idle');
+              // Somebody has to choose, but not in the middle of an edit: the next full sync asks.
+              setSyncState(result.conflict ? 'deferred' : 'idle');
               setSyncMessage(null);
             } catch (e) {
               setSyncState('error');
@@ -292,69 +270,52 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     };
   }, [runBackgroundPushNow]);
 
-  const resolveConflictRemote = useCallback(async () => {
-    const token = googleAccessTokenRef.current;
-    if (!token) return;
-    await withBlockingJob('Resolving conflict (using Google Drive)…', async () => {
-      setSyncState('syncing');
-      try {
-        await resolveConflictUseRemoteThenPush(token);
-        markSessionReconciledRef.current?.();
-        setConflict(null);
-        setConflictAnalysis(null);
-        setSyncState('idle');
-      } catch (e) {
-        setSyncState('error');
-        setSyncMessage(e instanceof Error ? e.message : String(e));
-      }
-    });
-  }, [withBlockingJob]);
-
-  const resolveConflictLocal = useCallback(async () => {
-    const token = googleAccessTokenRef.current;
-    if (!token) return;
-    await withBlockingJob('Resolving conflict (keeping this device)…', async () => {
-      setSyncState('syncing');
-      try {
-        await resolveConflictKeepLocal(token);
-        markSessionReconciledRef.current?.();
-        setConflict(null);
-        setConflictAnalysis(null);
-        setSyncState('idle');
-      } catch (e) {
-        setSyncState('error');
-        setSyncMessage(e instanceof Error ? e.message : String(e));
-      }
-    });
-  }, [withBlockingJob]);
-
-  const resolveConflictWithChoices = useCallback(
-    async (choices: Map<string, 'local' | 'remote'>) => {
+  const resolveWith = useCallback(
+    async (label: string, resolve: (token: string) => Promise<RepertoireSyncResult>) => {
       const token = googleAccessTokenRef.current;
       if (!token) return;
-      await withBlockingJob('Merging changes with Google Drive…', async () => {
+      await withBlockingJob(label, async () => {
         setSyncState('syncing');
         try {
-          await resolveConflictWithChoicesDrive(token, choices);
-          markSessionReconciledRef.current?.();
-          setConflict(null);
-          setConflictAnalysis(null);
-          setSyncState('idle');
+          const result = await resolve(token);
+          if (result.ok || result.reconciled) markSessionReconciledRef.current?.();
+          showResult(result);
         } catch (e) {
-          setSyncState('error');
-          setSyncMessage(e instanceof Error ? e.message : String(e));
+          showResult({ ok: false, error: e instanceof Error ? e.message : String(e) });
         }
       });
     },
-    [withBlockingJob],
+    [showResult, withBlockingJob],
+  );
+
+  const resolveConflictRemote = useCallback(
+    () => resolveWith('Resolving conflict (using Google Drive)…', resolveConflictUseRemoteThenPush),
+    [resolveWith],
+  );
+
+  const resolveConflictLocal = useCallback(
+    () =>
+      resolveWith('Resolving conflict (keeping this device)…', async (token) => {
+        await resolveConflictKeepLocal(token);
+        return { ok: true };
+      }),
+    [resolveWith],
+  );
+
+  const resolveConflictWithChoices = useCallback(
+    (choices: Map<string, 'local' | 'remote'>) =>
+      resolveWith('Merging changes with Google Drive…', (token) =>
+        resolveConflictWithChoicesDrive(token, choices, conflictAnalysis ?? undefined),
+      ),
+    [conflictAnalysis, resolveWith],
   );
 
   const dismissConflict = useCallback(() => {
     setConflict(null);
     setConflictAnalysis(null);
     // "Decide later" leaves local edits diverged from Drive, so surface "not backed up" instead of a
-    // false "Backed up" (S4). If an earlier pull already opened the auto-push gate, a later edit's
-    // push 412s on the stale etag and flips to "error" — also honest, and If-Match blocks the clobber.
+    // false "Backed up" (S4). A later edit's save finds the same question, writes nothing, and leaves
+    // this state as it is.
     setSyncState('deferred');
   }, []);
 

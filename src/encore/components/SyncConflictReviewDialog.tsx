@@ -14,7 +14,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import type { ConflictAnalysis, ConflictRowSummary } from '../drive/repertoireSync';
+import type { ConflictAnalysis, ConflictRowSummary } from '../drive/repertoireConflictAnalysis';
 import {
   encoreDialogActionsSx,
   encoreDialogContentSx,
@@ -30,10 +30,6 @@ function formatTs(iso: string | undefined | null): string {
   if (!t) return '–';
   const d = new Date(t);
   return Number.isNaN(d.getTime()) ? t : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
-
-function rowKey(row: ConflictRowSummary): string {
-  return `${row.kind}:${row.id}`;
 }
 
 const ROW_KIND_LABEL: Record<ConflictRowSummary['kind'], string> = {
@@ -114,6 +110,7 @@ function ChoiceCard(props: {
 export type SyncConflictReviewDialogProps = {
   open: boolean;
   analysis: ConflictAnalysis | null;
+  /** The picks, by row id: the merge looks them up by that id alone. */
   onApply: (choices: Map<string, Choice>) => void;
   onDismiss: () => void;
 };
@@ -139,21 +136,21 @@ export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): 
     if (open) setChoices(new Map());
   }, [open, analysis]);
 
-  const setRowChoice = (key: string, choice: Choice) => {
+  const setRowChoice = (rowId: string, choice: Choice) => {
     setChoices((prev) => {
       const next = new Map(prev);
-      next.set(key, choice);
+      next.set(rowId, choice);
       return next;
     });
   };
 
   const applyToAll = (choice: Choice) => {
     const next = new Map<string, Choice>();
-    for (const row of bothEdited) next.set(rowKey(row), choice);
+    for (const row of bothEdited) next.set(row.id, choice);
     setChoices(next);
   };
 
-  const allDecided = bothEdited.every((row) => choices.has(rowKey(row)));
+  const allDecided = bothEdited.every((row) => choices.has(row.id));
 
   return (
     <Dialog
@@ -252,11 +249,10 @@ export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): 
           }}
         >
           {bothEdited.map((row) => {
-            const key = rowKey(row);
-            const choice = choices.get(key);
+            const choice = choices.get(row.id);
             return (
               <Box
-                key={key}
+                key={row.id}
                 sx={{
                   borderRadius: 2,
                   border: `1px solid ${encoreHairline}`,
@@ -322,13 +318,13 @@ export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                   <ChoiceCard
                     selected={choice === 'local'}
-                    onClick={() => setRowChoice(key, 'local')}
+                    onClick={() => setRowChoice(row.id, 'local')}
                     side="local"
                     timestamp={row.localUpdatedAt}
                   />
                   <ChoiceCard
                     selected={choice === 'remote'}
-                    onClick={() => setRowChoice(key, 'remote')}
+                    onClick={() => setRowChoice(row.id, 'remote')}
                     side="remote"
                     timestamp={row.remoteUpdatedAt}
                   />

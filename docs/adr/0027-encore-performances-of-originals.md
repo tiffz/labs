@@ -84,7 +84,7 @@ videos". What it was missing is a **subject**.
   `subjectKind` could not be added without a conscious disposition (`'lww'` — the subject pointer
   moves as a unit and must never be `preserve-filled-*`).
 - `driveSyncLayerPresence.test.ts` asserts the originals tombstone layer is recorded on delete,
-  cleared on undo, and consulted on pull — and that the repertoire pull never blanket-clears
-  originals push intent.
+  cleared on undo, and consulted on pull. `repertoireSync.test.ts` (P0-4) asserts that the repertoire
+  pull keeps originals push intent.
 - `performanceSubject.test.ts`, `performancesStatsModel.test.ts`, `publicSnapshot.test.ts`,
   `originalsSharded.test.ts`, `repertoireWire.test.ts`.
