@@ -1,11 +1,8 @@
 import { romanNumeralToChord } from './chordTheory';
 import type { ChordQuality, Key, RomanNumeral } from './chordTypes';
 import { ALL_KEYS } from './randomization';
-import {
-  NOTE_TO_PITCH_CLASS,
-  spellRootForKey,
-} from './theory/pitchClass';
-import { CHORD_SYMBOL_TOKEN_RE_I } from './chordSymbolTokenPattern';
+import { pitchClassForNote, spellRootForKey } from './theory/pitchClass';
+import { CHORD_ACCIDENTAL, CHORD_ROOT, CHORD_SYMBOL_TOKEN_RE_I } from './chordSymbolTokenPattern';
 import { splitProgressionInput } from './chordProgressionSeparators';
 
 export { splitProgressionInput, normalizeProgressionSeparators, joinProgressionTokens, CHORD_PROGRESSION_SEPARATOR_EXAMPLES } from './chordProgressionSeparators';
@@ -14,12 +11,14 @@ const ROMAN_TOKEN_REGEX = /^(?:I|II|III|IV|V|VI|VII|i|ii|iii|iv|v|vi|vii)$/;
 const CHORD_SYMBOL_SUFFIX =
   '(maj7|m7|min7|min|maj|m|M|7|sus|sus2|sus4|dim|dim7|aug|6|m6|9|m9|add9)?';
 const CHORD_SYMBOL_PARSE_RE = new RegExp(
-  `^([A-G](?:#|b)?)${CHORD_SYMBOL_SUFFIX}(?:\\/([A-G](?:#|b)?))?$`,
+  `^(${CHORD_ROOT})${CHORD_SYMBOL_SUFFIX}(?:\\/(${CHORD_ROOT}))?$`,
   'i',
 );
 const CHORD_TOKEN_REGEX = CHORD_SYMBOL_PARSE_RE;
 
-const CHORD_SYMBOL_PARTS_RE = /^([A-Ga-g](?:#|b)?)(.*?)(?:\/([A-Ga-g](?:#|b)?))?$/;
+const CHORD_SYMBOL_PARTS_RE = new RegExp(
+  `^([A-Ga-g]${CHORD_ACCIDENTAL})(.*?)(?:\\/([A-Ga-g]${CHORD_ACCIDENTAL}))?$`,
+);
 
 /**
  * Nearest playable quality for a chart suffix, or null when it is not a chord suffix.
@@ -137,13 +136,13 @@ function normalizeChordToken(token: string, key: Key): string | null {
 function romanToChordSymbols(romanTokens: RomanNumeral[], key: Key): string[] {
   return romanTokens.map((token) => {
     const chord = romanNumeralToChord(token, key);
-    return `${spellRoot(chord.root, key)}${QUALITY_SUFFIX[chord.quality] ?? ''}`;
+    return `${chord.root}${QUALITY_SUFFIX[chord.quality] ?? ''}`;
   });
 }
 
 function getMajorScalePitchClasses(key: Key): number[] {
-  const tonicPc = NOTE_TO_PITCH_CLASS[key];
-  if (tonicPc === undefined) return [];
+  const tonicPc = pitchClassForNote(key);
+  if (tonicPc === null) return [];
   const majorScaleIntervals = [0, 2, 4, 5, 7, 9, 11];
   return majorScaleIntervals.map((interval) => (tonicPc + interval) % 12);
 }
@@ -155,8 +154,8 @@ function findDegreeInKey(chordRootPc: number, key: Key): number | null {
 }
 
 function chordFitsDiatonicMajor(token: ParsedChordToken, key: Key): boolean {
-  const rootPc = NOTE_TO_PITCH_CLASS[token.root];
-  if (rootPc === undefined) return false;
+  const rootPc = pitchClassForNote(token.root);
+  if (rootPc === null) return false;
   const degree = findDegreeInKey(rootPc, key);
   if (!degree) return false;
   return (
@@ -170,8 +169,8 @@ function chordTokensToRoman(
 ): RomanNumeral[] | null {
   const converted: RomanNumeral[] = [];
   for (const token of tokens) {
-    const rootPc = NOTE_TO_PITCH_CLASS[token.root];
-    if (rootPc === undefined) return null;
+    const rootPc = pitchClassForNote(token.root);
+    if (rootPc === null) return null;
     const degree = findDegreeInKey(rootPc, key);
     if (!degree) return null;
     if (
@@ -210,8 +209,8 @@ function qualityToRomanSuffix(quality: ChordQuality): string {
 }
 
 function tokenToRomanDisplay(token: ParsedChordToken, key: Key): string | null {
-  const rootPc = NOTE_TO_PITCH_CLASS[token.root];
-  if (rootPc === undefined) return null;
+  const rootPc = pitchClassForNote(token.root);
+  if (rootPc === null) return null;
   const degree = findDegreeInKey(rootPc, key);
   if (!degree) return null;
   const roman = ROMAN_BY_DEGREE[degree];
@@ -219,8 +218,8 @@ function tokenToRomanDisplay(token: ParsedChordToken, key: Key): string | null {
   const qualitySuffix = qualityToRomanSuffix(token.quality);
   if (!token.bassRoot) return `${roman}${qualitySuffix}`;
 
-  const bassPc = NOTE_TO_PITCH_CLASS[token.bassRoot];
-  if (bassPc === undefined) return `${roman}${qualitySuffix}`;
+  const bassPc = pitchClassForNote(token.bassRoot);
+  if (bassPc === null) return `${roman}${qualitySuffix}`;
   const bassDegree = findDegreeInKey(bassPc, key);
   if (!bassDegree) return `${roman}${qualitySuffix}/${token.bassRoot}`;
   return `${roman}${qualitySuffix}/${bassDegree}`;
@@ -262,8 +261,8 @@ function findBestDiatonicFit(
 function rootPatternToRoman(tokens: ParsedChordToken[], key: Key): RomanNumeral[] | null {
   const converted: RomanNumeral[] = [];
   for (const token of tokens) {
-    const rootPc = NOTE_TO_PITCH_CLASS[token.root];
-    if (rootPc === undefined) return null;
+    const rootPc = pitchClassForNote(token.root);
+    if (rootPc === null) return null;
     const degree = findDegreeInKey(rootPc, key);
     if (!degree) return null;
     const roman = ROMAN_BY_DEGREE[degree];
@@ -292,29 +291,7 @@ function findBestRootPatternFit(
     const qualityMatches = tokens.reduce((sum, token, index) => {
       const roman = romanNumerals[index];
       if (!roman) return sum;
-      const expectedQuality =
-        romanToChordSymbols([roman], key)[0]?.match(
-          /^(?:[A-G](?:#|b)?)(maj7|m7|m|7|sus2|sus4|dim|aug)?$/i
-        )?.[1] ?? '';
-      const expectedMapped: ChordQuality =
-        expectedQuality === 'm'
-          ? 'minor'
-          : expectedQuality === 'dim'
-            ? 'diminished'
-            : expectedQuality === 'aug'
-              ? 'augmented'
-              : expectedQuality === 'sus2'
-                ? 'sus2'
-                : expectedQuality === 'sus4'
-                  ? 'sus4'
-                  : expectedQuality === '7'
-                    ? 'dominant7'
-                    : expectedQuality === 'maj7'
-                      ? 'major7'
-                      : expectedQuality === 'm7'
-                        ? 'minor7'
-                        : 'major';
-      return sum + (token.quality === expectedMapped ? 1 : 0);
+      return sum + (token.quality === romanNumeralToChord(roman, key).quality ? 1 : 0);
     }, 0);
     const selectedKeyBonus = key === selectedKey ? 0.2 : 0;
     const score = qualityMatches + selectedKeyBonus;

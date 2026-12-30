@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { parseChordSymbol } from '../../../../shared/music/chordMatcher';
+import { chordSymbolToRomanDisplay } from '../../../../shared/music/chordSymbolDisplay';
+import { chordSymbolToTheoryChord } from '../../../../shared/music/chordSymbolToTheoryChord';
+import { DISPLAY_KEYS_12 } from '../../../../shared/music/musicInputConstants';
 import { keyChordPaletteLayout, keyChordPaletteMaj7s, keyChordPaletteSus } from './keyChordPalette';
 
 describe('keyChordPalette', () => {
@@ -15,9 +19,24 @@ describe('keyChordPalette', () => {
   it.each([
     ['Am', ['Am', 'Dm', 'Em', 'E', 'C', 'F', 'G']],
     ['Cm', ['Cm', 'Fm', 'Gm', 'G', 'Eb', 'Ab', 'Bb']],
+    ['Dm', ['Dm', 'Gm', 'Am', 'A', 'F', 'Bb', 'C']],
+    ['Ebm', ['Ebm', 'Abm', 'Bbm', 'Bb', 'Gb', 'Cb', 'Db']],
     ['F#m', ['F#m', 'Bm', 'C#m', 'C#', 'A', 'D', 'E']],
   ])('offers the chords of %s, not of C', (key, triads) => {
     expect(keyChordPaletteLayout(key).triads).toEqual(triads);
+  });
+
+  it('offers only chords that play, in every key', () => {
+    const bad = DISPLAY_KEYS_12.flatMap((root) => [root, `${root}m`]).flatMap((key) =>
+      Object.values(keyChordPaletteLayout(key))
+        .flat()
+        .filter((symbol) => {
+          const chord = chordSymbolToTheoryChord(symbol);
+          return !chord || !parseChordSymbol(symbol) || chordSymbolToRomanDisplay(symbol, key) === symbol;
+        })
+        .map((symbol) => `${key}: ${symbol}`),
+    );
+    expect(bad).toEqual([]);
   });
 
   it('keeps the major palette', () => {

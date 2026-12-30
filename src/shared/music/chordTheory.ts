@@ -4,7 +4,7 @@
 
 import type { Chord, ChordQuality, Key, RomanNumeral } from './chordTypes';
 import { parseSongKey } from './songKeyFormat';
-import { NOTE_TO_PITCH_CLASS, spellPitchClass } from './theory/pitchClass';
+import { pitchClassForNote, spellScaleDegree } from './theory/pitchClass';
 
 export type HarmonicMode = 'major' | 'minor';
 
@@ -52,15 +52,11 @@ export function getScalePitchClasses(key: Key, mode: HarmonicMode = 'major'): nu
 }
 
 function getChordQuality(roman: RomanNumeral): ChordQuality {
-  if (roman === roman.toUpperCase()) {
-    if (roman === 'VII') return 'diminished';
-    return 'major';
-  }
-  return 'minor';
+  return roman === roman.toUpperCase() ? 'major' : 'minor';
 }
 
 function keyToChromaticIndex(key: Key): number {
-  return NOTE_TO_PITCH_CLASS[key] ?? 0;
+  return pitchClassForNote(key) ?? 0;
 }
 
 export function romanNumeralToChord(
@@ -74,7 +70,7 @@ export function romanNumeralToChord(
   const scaleIntervals =
     mode === 'major' ? MAJOR_SCALE_INTERVALS : MINOR_SCALE_INTERVALS;
   const rootChromaticIndex = (keyIndex + scaleIntervals[degree]) % 12;
-  const rootNote = spellPitchClass(rootChromaticIndex, key);
+  const rootNote = spellScaleDegree(key, degree, rootChromaticIndex);
 
   return {
     root: rootNote,

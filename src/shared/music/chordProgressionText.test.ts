@@ -93,4 +93,14 @@ describe('chord progression text parsing', () => {
     expect(parsed.format).toBe('chord');
     expect(parsed.chordSymbols).toEqual(['Dm', 'Bbmaj7/D', 'Gm/D', 'Asus4']);
   });
+
+  it('reads a capital VII as major and spells it in the key', () => {
+    expect(parseProgressionText('I–VII–IV', 'F#').chordSymbols).toEqual(['F#', 'E#', 'B']);
+  });
+
+  it('keeps a typed C♭ and knows its place in the key', () => {
+    const parsed = parseProgressionText('Gb-Cb-Db', 'F#');
+    expect(parsed.chordSymbols).toEqual(['Gb', 'Cb', 'Db']);
+    expect(parsed.romanNumerals).toEqual(['I', 'IV', 'V']);
+  });
 });
