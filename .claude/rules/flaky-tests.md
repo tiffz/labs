@@ -9,7 +9,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/flaky-tests.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Fix flaky tests at the root cause — never only retry or widen timeouts
+> Read when a test fails only sometimes, or before you write a browser test or one with waits, timers or lazy imports. Fix the cause, never only retry or raise a timeout
 
 # Flaky tests
 

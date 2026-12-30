@@ -1,6 +1,6 @@
 ---
-description: Labs shared breakpoint scale and responsive layout defaults — use when editing CSS/layout or adding app shells.
-trigger: glob
+description: Read before you write CSS or layout. Shared breakpoints and what must hold on phone, tablet and laptop
+trigger: model_decision
 globs: 'src/**/*.css, src/**/*.tsx, src/shared/templates/**, e2e/smoke/layout-heuristics*.spec.ts'
 ---
 

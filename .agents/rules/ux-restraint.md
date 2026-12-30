@@ -1,6 +1,6 @@
 ---
-description: Subtraction-first UX — remove any element the design works without; no redundant help text, duplicate controls, or over-carding
-trigger: glob
+description: Read before you add anything to a screen. Take away what the design works without
+trigger: model_decision
 globs: 'src/**/components/**, src/**/*.tsx, src/**/*.css'
 ---
 

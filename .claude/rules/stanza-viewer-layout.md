@@ -8,7 +8,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/stanza-viewer-layout.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Stanza viewer layout — CSS module and shell; no width in sx
+> Read before you change the Stanza viewer layout. Which file owns widths
 
 # Stanza viewer layout
 

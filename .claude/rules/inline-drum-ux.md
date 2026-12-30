@@ -12,7 +12,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/inline-drum-ux.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Inline drum UX — profiles, nested Edit menu dismiss, stable popover position
+> Read before you put DrumAccompaniment on a screen, or edit it, its Edit menu or a panel that holds it. Which profile to use, and what must not close or move the menu
 
 # Inline drum UX
 

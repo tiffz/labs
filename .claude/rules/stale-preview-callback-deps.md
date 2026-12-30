@@ -7,7 +7,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/stale-preview-callback-deps.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Avoid stale preview/image state from unstable parent callbacks in useEffect deps
+> Read before you edit a preview or image that loads in an effect. Unstable callbacks cause stale pictures
 
 # Stale preview state — callback deps
 

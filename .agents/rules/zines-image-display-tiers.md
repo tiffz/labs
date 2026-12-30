@@ -1,6 +1,6 @@
 ---
-description: Zine Studio preview vs export image tiers — thumbnails for UI, full-res for print
-trigger: glob
+description: Read before you touch images, PDF export or paper sizes in Zine Studio. Thumbnails on screen, full size in print
+trigger: model_decision
 globs: 'src/zines/App.tsx, src/zines/components/SpreadPreview.tsx, src/zines/components/SharedImageLibrary.tsx, src/zines/components/BookReader.tsx, src/zines/components/PrintSheetCanvas.tsx, src/zines/utils/imageDisplay.ts, src/zines/utils/pdfMetrics.ts, src/zines/utils/pdfGenerator.ts'
 ---
 

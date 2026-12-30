@@ -6,7 +6,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/app-entry-html.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> SPA shell requirements for every app's index.html entry point
+> Read before you edit or add an app's index.html. What every app shell must contain
 
 # App entry HTML (`src/*/index.html`)
 

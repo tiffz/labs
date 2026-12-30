@@ -1,6 +1,6 @@
 ---
-description: SPA shell requirements for every app's index.html entry point
-trigger: glob
+description: Read before you edit or add an app's index.html. What every app shell must contain
+trigger: model_decision
 globs: 'src/*/index.html, src/**/index.html'
 ---
 

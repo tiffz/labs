@@ -1,6 +1,6 @@
 ---
-description: Encore Originals chord paint editor — selection, move, dismiss handlers
-trigger: glob
+description: Read before you edit chord painting in Encore Originals or the shared ChordPro chart code. Selecting, moving and deleting chords, and what clears a selection
+trigger: model_decision
 globs: 'src/encore/originals/**/*, src/shared/music/chordPro/**/*'
 ---
 

@@ -8,7 +8,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/no-failure-as-valid-value.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Never encode "unknown", "failed", or "stale" as a value that reads as legitimate
+> Read before you write a catch, fallback or default, and when a request or probe comes back empty. Unknown, failed or stale must never look like a real answer
 
 > Never encode "unknown", "failed", or "stale" as a value that reads as legitimate — return an explicit absence instead
 

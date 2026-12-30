@@ -14,7 +14,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/content-integrity.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Generative / curriculum content needs an exhaustive validity test and expert review — the accuracy attribute has no compiler
+> Read before you change lessons, exercises, quizzes, grading, scales or rhythms an app teaches or generates. Test every item, not a sample, then get an expert review
 
 # Content integrity
 

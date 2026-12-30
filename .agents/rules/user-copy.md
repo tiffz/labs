@@ -1,6 +1,6 @@
 ---
-description: User-visible copy — Labs voice and parallel verbs
-trigger: glob
+description: Read before you write any text people see in an app. Labs voice, short and plain, same verb for the same act
+trigger: model_decision
 globs: 'src/**/*.tsx'
 ---
 

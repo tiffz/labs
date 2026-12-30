@@ -1,6 +1,6 @@
 ---
-description: Record material cross-cutting architecture decisions under docs/adr when changing routing, hosting, or contracts
-trigger: glob
+description: Read before you change routing, hosting, sign-in, storage, sync contracts or import boundaries, or add a server route, proxy, cache or library to get around a limit. Search docs/adr, then record the decision
+trigger: model_decision
 globs: 'docs/adr/**/*, vite.config.ts, playwright.config.ts, scripts/check-import-boundaries.mjs, src/**/routes/**/*, src/shared/importBoundaries.test.ts, workers/**/*'
 ---
 

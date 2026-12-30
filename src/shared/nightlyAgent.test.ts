@@ -8,7 +8,7 @@ import * as limits from '../../scripts/nightly/limits.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { freshUrl, summarize } from '../../scripts/nightly/measure.mjs';
 
-const { chooseProblems, findWorse, mergeBlockers, nextStep, rankProblems, readLog, settleLog, uncheckedMerge, whyNotFixed } = judge;
+const { chooseProblems, findWorse, groupContrastFaults, mergeBlockers, nextStep, rankProblems, readLog, settleLog, uncheckedMerge, whyNotFixed } = judge;
 const { limitProblems, parsePatch, undoneBy, usedToSave } = limits;
 
 const edit = (path: string, over = {}) => ({ path, status: 'M', added: ['a'], removed: ['b'], ...over });
@@ -246,6 +246,56 @@ describe('which problem comes first', () => {
       'tried 2 times: needs a person',
       'waits for a person: see the log',
       'being changed in a-branch',
+    ]);
+  });
+
+  it('skips every sibling page covered by a single needs-person log entry (`also`)', () => {
+    const problem = (id: string, app: string) => ({ id, app, cost: 1, says: '' });
+    const { open, skipped } = chooseProblems({
+      problems: [
+        problem('/zines/ a11y:color-contrast', 'zines'),
+        problem('/scales/ a11y:color-contrast', 'scales'),
+        problem('/lyrefly/ a11y:color-contrast', 'lyrefly'),
+        problem('/chords/ paint', 'chords'),
+      ],
+      held: [],
+      log: [
+        {
+          problem: '/zines/ a11y:color-contrast',
+          also: ['/scales/ a11y:color-contrast', '/lyrefly/ a11y:color-contrast'],
+          outcome: 'needs-person',
+        },
+      ],
+      busy: {},
+    });
+    expect(open.map((p: { id: string }) => p.id)).toEqual(['/chords/ paint']);
+    expect(skipped.map((p: { id: string }) => p.id)).toEqual([
+      '/zines/ a11y:color-contrast',
+      '/scales/ a11y:color-contrast',
+      '/lyrefly/ a11y:color-contrast',
+    ]);
+  });
+
+  it('groups contrast faults by normalized colour pair so one cause produces one log entry', () => {
+    const grouped = groupContrastFaults([
+      { id: '/zines/ a11y:color-contrast', fg: '#FFFFFF', bg: '#7c3aed' },
+      { id: '/scales/ a11y:color-contrast', fg: ' #ffffff ', bg: '#7C3AED' },
+      { id: '/lyrefly/ a11y:color-contrast', fg: '#ffffff', bg: '#7c3aed' },
+      { id: '/drums/ a11y:color-contrast', fg: '#6b7280', bg: '#f9fafb' },
+      // Duplicate page on the same pair does not duplicate `also`.
+      { id: '/scales/ a11y:color-contrast', fg: '#ffffff', bg: '#7c3aed' },
+    ]);
+    expect(grouped).toEqual([
+      {
+        pair: '#ffffff on #7c3aed',
+        problem: '/zines/ a11y:color-contrast',
+        also: ['/scales/ a11y:color-contrast', '/lyrefly/ a11y:color-contrast'],
+      },
+      {
+        pair: '#6b7280 on #f9fafb',
+        problem: '/drums/ a11y:color-contrast',
+        also: [],
+      },
     ]);
   });
 });

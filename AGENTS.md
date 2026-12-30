@@ -7,7 +7,7 @@ Instructions for AI coding assistants (Claude, Codex, Gemini, Cursor, etc.). [`G
 ### Tier A — every task
 
 1. **`src/<app>/README.md`** — read the app you are editing (+ nested **`AGENTS.md`** when present).
-2. **Task routing** (list below) — open the matching doc or **skill**.
+2. **Task routing** (list below) — open the matching doc, **skill** or **rule**.
 3. **Editing checklist** — before declaring done.
 
 ### Tier B — when the task touches policy or unfamiliar subsystems
@@ -216,7 +216,7 @@ src/shared/      — cross-app code (see src/shared/AGENTS.md)
 src/ui/          — shared UI catalog
 docs/            — policy, ADRs, regression workflow
 e2e/             — cross-app Playwright specs
-.agents/rules/   — scoped agent rules (path-triggered); source of truth
+.agents/rules/   — scoped agent rules (by path; by description in Antigravity); source of truth
 .agents/skills/  — repo workflow skills (task-triggered); source of truth
 .claude/        — generated copies for Claude Code (npm run generate:agent-guidance); do not hand-edit
 ```

@@ -5,14 +5,14 @@ the choices. Read it before you add a rule, skill, hook or gate.
 
 ## Where an instruction belongs
 
-| It is…                                              | Put it in                            | Why                                            |
-| --------------------------------------------------- | ------------------------------------ | ---------------------------------------------- |
-| Something that must happen, or never happen         | A hook, a test or a `check:` script  | Prose is advice. Agents skip it under pressure |
-| A fact every session needs                          | `AGENTS.md` or an `always_on` rule   | Costs every session, so it has a size budget   |
-| A constraint on some files                          | A rule with `trigger: glob`          | Loads only when a matching file is touched     |
-| A procedure with steps                              | A skill                              | Loads only when used                           |
-| Work a script can decide (count, compare, classify) | A script the skill or workflow calls | Same answer every time, and no tokens          |
-| The story behind a rule                             | `docs/`, linked from the rule        | Useful once, costly every time                 |
+| It is…                                              | Put it in                                         | Why                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Something that must happen, or never happen         | A hook, a test or a `check:` script               | Prose is advice. Agents skip it under pressure                                                              |
+| A fact every session needs                          | `AGENTS.md` or an `always_on` rule                | Costs every session, so it has a size budget                                                                |
+| A constraint on some files                          | A rule with `trigger: model_decision` and `globs` | Claude Code loads it when a matching file is read. Antigravity lists its description and the agent opens it |
+| A procedure with steps                              | A skill                                           | Loads only when used                                                                                        |
+| Work a script can decide (count, compare, classify) | A script the skill or workflow calls              | Same answer every time, and no tokens                                                                       |
+| The story behind a rule                             | `docs/`, linked from the rule                     | Useful once, costly every time                                                                              |
 
 ## One source, two tools
 
@@ -31,6 +31,10 @@ What Antigravity does differently ([its docs](https://antigravity.google/docs/ru
 
 - It drops a rule without a valid `trigger:`, and cuts a rule file or `AGENTS.md` off at 24,000 bytes,
   both without a message. The generator fails on either.
+- It matches `trigger: glob` against absolute paths, so `src/**` would have to be `**/src/**` (its bundled
+  migration guide, app 2.43.1). 36 of our 42 scoped rules could not match any file. Others could, and two
+  recorded sessions read files they cover without loading them; the cause is unknown. So scoped rules use
+  `model_decision`. Still untested: `glob` with the prefix, and whether an agent really opens a listed rule.
 - It does not load `src/<app>/AGENTS.md` by itself. Open the one for the app you are editing.
 - It matches a hook against the tool's current name only. Tools have been renamed once already.
 - It blocks this repo's hooks, MCP servers and subagents until you trust the folder.

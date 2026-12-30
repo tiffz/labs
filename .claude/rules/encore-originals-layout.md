@@ -5,7 +5,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/encore-originals-layout.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Encore Originals song view scroll and M3 spacing tokens
+> Read before you change layout in Encore Originals, the song page or the library list. What scrolls, which spacing tokens to use, where a pasted chart goes
 
 # Encore Originals layout
 

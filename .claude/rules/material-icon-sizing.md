@@ -6,7 +6,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/material-icon-sizing.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Material icons — glyph must clear its chrome, reserve its box before the font loads, and be in the cut-down font
+> Read before you add or resize a Material icon. Size, reserved space and the cut-down font
 
 # Material icon sizing
 

@@ -61,6 +61,11 @@ which element. Prove it with one small experiment. If the fix would change how t
 the fault itself, or needs a file outside your limits, log `needs-person` with what you found and
 take the next problem. That is a good result.
 
+When you pick an `a11y:color-contrast` fault, group open contrast faults by colour pair (`fg` on
+`bg`) first (`groupContrastFaults` in `scripts/nightly/judge.mjs`). If the colour decision needs a
+person, log one `needs-person` entry for the whole pair and pass `--also "<other problem>"` for each
+sibling page so one question never becomes eight log entries.
+
 ## 4. Fix it and prove it
 
 1. Measure the old code, on `origin/main`:

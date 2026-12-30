@@ -1,6 +1,6 @@
 ---
-description: Stanza viewer layout — CSS module and shell; no width in sx
-trigger: glob
+description: Read before you change the Stanza viewer layout. Which file owns widths
+trigger: model_decision
 globs: 'src/stanza/stanza-viewer-layout.css, src/stanza/stanza.css, src/stanza/components/StanzaViewerLayout.tsx, src/stanza/components/StanzaWorkspace.tsx'
 ---
 
