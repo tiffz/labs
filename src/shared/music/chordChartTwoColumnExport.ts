@@ -66,19 +66,6 @@ export function chartLayoutToTwoColumnExport(layout: ChartLayout): TwoColumnChar
   };
 }
 
-/** UTF-16 half-open ranges for section header lines like `[Verse 1]`. */
-export function boldSectionHeaderSpans(text: string): Array<{ start: number; end: number }> {
-  const spans: Array<{ start: number; end: number }> = [];
-  let offset = 0;
-  for (const line of text.split('\n')) {
-    if (line.startsWith('[') && line.includes(']')) {
-      spans.push({ start: offset, end: offset + line.length });
-    }
-    offset += line.length + 1;
-  }
-  return spans;
-}
-
 /** UTF-16 half-open ranges for section headers and chord-only lines (Google Docs bold). */
 export function boldAsciiChartExportSpans(text: string): Array<{ start: number; end: number }> {
   const spans: Array<{ start: number; end: number }> = [];

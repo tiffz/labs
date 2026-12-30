@@ -8,7 +8,6 @@ import {
 import { CHORD_SYMBOL_TOKEN_RE_I } from './chordSymbolTokenPattern';
 import { splitProgressionInput } from './chordProgressionSeparators';
 
-export { splitProgressionInput, normalizeProgressionSeparators, joinProgressionTokens, CHORD_PROGRESSION_SEPARATOR_EXAMPLES } from './chordProgressionSeparators';
 
 const ROMAN_TOKEN_REGEX = /^(?:I|II|III|IV|V|VI|VII|i|ii|iii|iv|v|vi|vii)$/;
 const CHORD_SYMBOL_SUFFIX =

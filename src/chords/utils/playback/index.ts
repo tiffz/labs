@@ -11,7 +11,6 @@
 
 // Main engine
 export { 
-  PlaybackEngine, 
   getPlaybackEngine, 
   disposePlaybackEngine,
   type PlaybackUpdateCallback,
@@ -19,19 +18,13 @@ export {
 } from './playbackEngine';
 
 // Transport
-export { Transport } from '../../../shared/playback/transport';
 
 // Track
-export { Track } from '../../../shared/playback/track';
 
 // Instruments
 export { 
   type Instrument, 
   type PlayNoteParams, 
-  BaseInstrument,
-  PianoSynthesizer,
-  SimpleSynthesizer,
-  SampledPiano,
   type WaveformType,
   type SampleLoadingState,
 } from '../../../shared/playback/instruments';

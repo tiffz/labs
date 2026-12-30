@@ -3,7 +3,6 @@
  * Implementation lives in shared/zine so Lyrefly can reuse the same helpers.
  */
 export {
-  blankPageDataUrl,
   combineToSpreadImage,
   loadImageFromDataUrl,
   splitSpreadImage,

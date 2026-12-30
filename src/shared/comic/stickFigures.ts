@@ -18,7 +18,3 @@ export function stickFigureSvg(poseId: StickPoseId, color = '#333'): string {
   };
   return `<svg viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${poses[poseId]}</svg>`;
 }
-
-export function silhouetteSvg(color = '#333'): string {
-  return `<svg viewBox="0 0 80 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="40" cy="22" rx="14" ry="16" fill="${color}"/><path d="M18 95 C18 60 28 48 40 48 C52 48 62 60 62 95 Z" fill="${color}"/></svg>`;
-}

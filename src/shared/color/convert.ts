@@ -1,6 +1,4 @@
 import { converter, formatHex, parse } from 'culori';
-
-import { formatOklchCss } from './formatOklch';
 import type { ColorState } from './types';
 
 const toOklch = converter('oklch');
@@ -18,10 +16,6 @@ export function hexToColorState(hex: string): ColorState | null {
   const oklch = toOklch(parsed);
   if (!oklch || oklch.h == null) return null;
   return { h: oklch.h, c: oklch.c ?? 0, l: oklch.l ?? 0.5 };
-}
-
-export function colorStateToCss(state: ColorState): string {
-  return formatOklchCss(state);
 }
 
 export function normalizeHex(hex: string): string | null {

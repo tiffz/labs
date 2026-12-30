@@ -40,18 +40,6 @@ export function resolvePanelTextBlocks(fill: PanelFillSpec | undefined): PanelTe
   return [{ kind: 'caption', content: legacy.content, placement: 'after' }];
 }
 
-export function normalizePanelFill(fill: PanelFillSpec): PanelFillSpec {
-  const blocks = resolvePanelTextBlocks(fill);
-  return {
-    ...fill,
-    composition: resolvePanelComposition(fill),
-    blocks,
-    text: fill.text ?? (fill.kind === 'note' && fill.noteText
-      ? { kind: 'caption', content: fill.noteText }
-      : { kind: 'none' }),
-  };
-}
-
 export function isLegacyStickFill(fill: PanelFillSpec): boolean {
   return !fill.composition && fill.kind === 'stick' && Boolean(fill.poseId);
 }

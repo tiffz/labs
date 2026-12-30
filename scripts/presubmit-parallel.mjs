@@ -90,7 +90,6 @@ const staticChecks = [
   npmRun('shared catalog current', 'check:shared-catalog'),
   npmRun('labs catalog current', 'check:labs-catalog'),
   npmRun('knip config comments', 'check:knip-config'),
-  npmRun('knip exports ratchet', 'check:knip-exports-ratchet'),
   npmRun('registry drift', 'check:registry-drift'),
   npmRun('e2e reach', 'check:e2e-reach'),
   npmRun('lint', 'lint'),

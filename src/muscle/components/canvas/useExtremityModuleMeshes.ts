@@ -6,7 +6,7 @@ import { dedupeMeshesPreferDetail } from './meshMergeUtils';
 import { muscleRegionGlbUrl } from './muscleGlbUrl';
 import { useMuscleGltf } from './muscleGltfLoader';
 
-export { mergeFullBodyMeshes, meshTriangleCount } from './meshMergeUtils';
+export { mergeFullBodyMeshes } from './meshMergeUtils';
 export function useExtremityModuleMeshes() {
   const handEntry = manifest.regions.hand;
   const footEntry = manifest.regions.foot;

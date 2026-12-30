@@ -23,7 +23,7 @@ import {
  *
  * Only `source: 'tap'` counts. A calibration with `source: 'analysis'` was written by the detector
  * itself, so scoring against it would be circular — the exact defect that made the old
- * `bpmAccuracyTest.ts` unable to fail.
+ * the old `bpmAccuracyTest.ts` unable to fail.
  */
 
 /**

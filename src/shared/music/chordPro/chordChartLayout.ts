@@ -13,7 +13,7 @@
 import { parseChordProLine, parseChordProSectionHeader, parseChordProSections } from './chordProText';
 import { matchWriteLinesToPrevious, reconcileChordsAfterTextChange } from './chordLyricReconcile';
 
-export { reconcileChordsAfterTextChange, lineTextSimilarity, matchWriteLinesToPrevious } from './chordLyricReconcile';
+export { reconcileChordsAfterTextChange, matchWriteLinesToPrevious } from './chordLyricReconcile';
 
 export type SectionType = 'Verse' | 'Chorus' | 'Bridge' | 'Intro' | 'Outro' | 'Other';
 

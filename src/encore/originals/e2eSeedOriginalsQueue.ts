@@ -29,9 +29,6 @@ export function exposeOriginalsQueueE2eSeed(): void {
   if (!LABS_E2E_HOOKS_COMPILED_IN || typeof window === 'undefined') return;
   window.__labsSeedOriginalsQueueE2e = seedOriginalsQueueE2e;
 }
-
-/** Label of the take song B stars as preferred — listed second, so "first take" picks wrong. */
-export const E2E_ORIGINALS_QUEUE_B_PREFERRED_TAKE_LABEL = 'E2E Queue B take';
 export const E2E_ORIGINALS_QUEUE_B_OTHER_TAKE_LABEL = 'E2E Queue B early take';
 
 function seedTake(id: string, label: string): EncoreOriginalSong['takes'][number] {

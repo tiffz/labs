@@ -11,12 +11,9 @@ import {
 } from '../../shared/zine';
 import type { BookletPageInfo, SpreadInfo } from '../types';
 import { buildBookPages } from './spreadPairing';
-import {
-  buildBookletPageZipEntries,
-  downloadBookletPagesZip,
-} from './bookletPagesZip';
+import { downloadBookletPagesZip } from './bookletPagesZip';
 
-export { buildBookletPageZipEntries, downloadBookletPagesZip };
+export { downloadBookletPagesZip };
 export { composeVerticalScrollBlob } from '../../shared/zine';
 
 function safeBaseName(baseFileName: string): string {

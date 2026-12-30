@@ -19,7 +19,3 @@ export interface AudioClockSource {
   /** Called when seek backward — coordinator resyncs without catch-up burst. */
   onSeekBackward?(fromBeat: BeatPosition, toBeat: BeatPosition): void;
 }
-
-export function beatsPerMeasure(ts: TimeSignature): number {
-  return ts.numerator * (4 / ts.denominator);
-}

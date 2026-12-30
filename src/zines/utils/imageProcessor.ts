@@ -1,4 +1,4 @@
-import type { ParsedFile, BookletPageInfo, SpreadInfo, ValidationResult } from '../types';
+import type { BookletPageInfo, SpreadInfo, ValidationResult } from '../types';
 
 /**
  * Loads an image file and returns its data URL and dimensions
@@ -121,39 +121,6 @@ export function validateImageDimensions(
     errors,
     warnings,
   };
-}
-
-/**
- * Processes all files and loads their images
- */
-export async function processFiles(
-  parsedFiles: ParsedFile[]
-): Promise<{ pages: BookletPageInfo[]; spreads: SpreadInfo[] }> {
-  const pages: BookletPageInfo[] = [];
-  const spreads: SpreadInfo[] = [];
-  
-  for (const parsedFile of parsedFiles) {
-    const imageData = await loadImage(parsedFile.file);
-    
-    if (parsedFile.isSpread && parsedFile.spreadPages) {
-      spreads.push({
-        parsedFile,
-        imageData: imageData.dataUrl,
-        width: imageData.width,
-        height: imageData.height,
-        pages: parsedFile.spreadPages,
-      });
-    } else {
-      pages.push({
-        parsedFile,
-        imageData: imageData.dataUrl,
-        width: imageData.width,
-        height: imageData.height,
-      });
-    }
-  }
-  
-  return { pages, spreads };
 }
 
 /**

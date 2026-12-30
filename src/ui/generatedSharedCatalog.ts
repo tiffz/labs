@@ -213,21 +213,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-audioplayer-ts-createmetronomeplayer",
-    "name": "createMetronomePlayer",
-    "path": "src/shared/audio/audioPlayer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Create a pre-configured audio player for metronome-only usage",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-clickservice-ts-clickleadsec",
     "name": "clickLeadSec",
     "path": "src/shared/audio/clickService.ts",
@@ -405,189 +390,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-audioplayer",
-    "name": "AudioPlayer",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-audioplayerconfig",
-    "name": "AudioPlayerConfig",
-    "path": "src/shared/audio/index.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-convertreverbstrengthtowetlevel",
-    "name": "convertReverbStrengthToWetLevel",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-createmetronomeplayer",
-    "name": "createMetronomePlayer",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-createreverb",
-    "name": "createReverb",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-generatefallbackimpulseresponse",
-    "name": "generateFallbackImpulseResponse",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-loadimpulseresponse",
-    "name": "loadImpulseResponse",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-releasewakelock",
-    "name": "releaseWakeLock",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-requestwakelock",
-    "name": "requestWakeLock",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-reverbnodes",
-    "name": "ReverbNodes",
-    "path": "src/shared/audio/index.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-updatereverblevel",
-    "name": "updateReverbLevel",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-index-ts-useplaybackwakelock",
-    "name": "usePlaybackWakeLock",
-    "path": "src/shared/audio/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -935,24 +737,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "playback-core",
     "description": "Metronome dot positions aligned with the shared subdivision grid (Count / advanced prefs). Primary beats use tier `downbeat` | `beat`; finer slots use `subdivision`.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-metronome-metronomevisualdots-ts-getmetronomevisualpositions",
-    "name": "getMetronomeVisualPositions",
-    "path": "src/shared/audio/metronome/metronomeVisualDots.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
     "tags": [
       "audio"
     ],
@@ -1897,21 +1681,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-audioclocksource-ts-beatspermeasure",
-    "name": "beatsPerMeasure",
-    "path": "src/shared/audio/platform/clocks/AudioClockSource.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Beat position in fractional beats from pattern/score start.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-index-ts-audioclocksource",
     "name": "AudioClockSource",
     "path": "src/shared/audio/platform/clocks/index.ts",
@@ -1930,53 +1699,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-audio-platform-clocks-index-ts-beatposition",
     "name": "BeatPosition",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-index-ts-beatspermeasure",
-    "name": "beatsPerMeasure",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-index-ts-looptransportclock",
-    "name": "LoopTransportClock",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-index-ts-masteraudioclock",
-    "name": "MasterAudioClock",
     "path": "src/shared/audio/platform/clocks/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -2131,54 +1853,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-index-ts-scoretransportclock",
-    "name": "ScoreTransportClock",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-looptransportclock-ts-looptransportclock",
-    "name": "LoopTransportClock",
-    "path": "src/shared/audio/platform/clocks/LoopTransportClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "rhythmPlayer loop anchor — beats relative to loop start on AudioContext timeline.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "class",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-masteraudioclock-ts-masteraudioclock",
-    "name": "MasterAudioClock",
-    "path": "src/shared/audio/platform/clocks/MasterAudioClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Standalone metronome — AudioContext owns tempo from a fixed start time.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "class",
     "demoId": null
   },
   {
@@ -2420,22 +2094,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-scoretransportclock-ts-scoretransportclock",
-    "name": "ScoreTransportClock",
-    "path": "src/shared/audio/platform/clocks/ScoreTransportClock.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "ScorePlaybackEngine beat position — optional BeatMap for rubato/video sync.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "class",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-hooks-uselookaheadbackingbeat-ts-uselookaheadbackingbeat",
     "name": "useLookAheadBackingBeat",
     "path": "src/shared/audio/platform/hooks/useLookAheadBackingBeat.ts",
@@ -2595,182 +2253,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-index-ts-appaudiopattern",
-    "name": "AppAudioPattern",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-index-ts-audio-pattern-registry",
-    "name": "AUDIO_PATTERN_REGISTRY",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-index-ts-clockpattern",
-    "name": "ClockPattern",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-index-ts-createmediatimelinedrumscheduler",
-    "name": "createMediaTimelineDrumScheduler",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-index-ts-forbidden-reactive-patterns",
-    "name": "FORBIDDEN_REACTIVE_PATTERNS",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-index-ts-primeplatformmetronomeaudio",
-    "name": "primePlatformMetronomeAudio",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-index-ts-schedulerpattern",
-    "name": "SchedulerPattern",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-index-ts-uselookaheadbackingbeat",
-    "name": "useLookAheadBackingBeat",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-index-ts-useplatformmediametronome",
-    "name": "usePlatformMediaMetronome",
-    "path": "src/shared/audio/platform/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-components-drumaccentsettingspanel-tsx-drumaccentsettingspanel",
-    "name": "DrumAccentSettingsPanel",
-    "path": "src/shared/audio/platform/metronome/components/DrumAccentSettingsPanel.tsx",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Shared accent + reverb controls — replaces Drums SettingsMenu accent rows and Words custom sliders.",
-    "tags": [
-      "audio",
-      "components",
-      "api",
-      "react"
-    ],
-    "appsUsing": [],
-    "exportType": "default",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-components-drumaccentsettingspanel-tsx-drumaccentsettingspanelprops",
-    "name": "DrumAccentSettingsPanelProps",
-    "path": "src/shared/audio/platform/metronome/components/DrumAccentSettingsPanel.tsx",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "components",
-      "api",
-      "react"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-metronome-components-labssplitactionbutton-tsx-labssplitactionbutton",
     "name": "LabsSplitActionButton",
     "path": "src/shared/audio/platform/metronome/components/LabsSplitActionButton.tsx",
@@ -2879,231 +2361,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-metronome-index-ts-applymetronomebusgain",
-    "name": "applyMetronomeBusGain",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-count-metronome-defaults",
-    "name": "COUNT_METRONOME_DEFAULTS",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-decodemetronomepreferences",
-    "name": "decodeMetronomePreferences",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-default-subdivision-volumes",
-    "name": "DEFAULT_SUBDIVISION_VOLUMES",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-defaultmetronomepreferences",
-    "name": "defaultMetronomePreferences",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-drumaccentsettingspanel",
-    "name": "DrumAccentSettingsPanel",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-encodemetronomepreferences",
-    "name": "encodeMetronomePreferences",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-getplaybackappdefaultsubdivisionlevel",
-    "name": "getPlaybackAppDefaultSubdivisionLevel",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-ismetronomenondefault",
-    "name": "isMetronomeNonDefault",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-labssplitactionbutton",
-    "name": "LabsSplitActionButton",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-metronomeadvancedsettingspanel",
-    "name": "MetronomeAdvancedSettingsPanel",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-metronome-index-ts-metronomeappearance",
     "name": "MetronomeAppearance",
     "path": "src/shared/audio/platform/metronome/index.ts",
@@ -3125,26 +2382,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-metronome-index-ts-metronomeclicklevels",
-    "name": "metronomeClickLevels",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-metronome-index-ts-metronomepreferences",
     "name": "MetronomePreferences",
     "path": "src/shared/audio/platform/metronome/index.ts",
@@ -3163,67 +2400,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-metronomeruntimecoordinator",
-    "name": "MetronomeRuntimeCoordinator",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-metronomesettingspanelclass",
-    "name": "metronomeSettingsPanelClass",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-metronomesettingspopoverclass",
-    "name": "metronomeSettingsPopoverClass",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -3258,87 +2434,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio",
       "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-metronomesplitcontrolclass",
-    "name": "metronomeSplitControlClass",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-playback-app-metronome-defaults",
-    "name": "PLAYBACK_APP_METRONOME_DEFAULTS",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-resolvemetronomeappearance",
-    "name": "resolveMetronomeAppearance",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords",
-      "drums",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-index-ts-tometronomeengineconfig",
-    "name": "toMetronomeEngineConfig",
-    "path": "src/shared/audio/platform/metronome/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
     ],
     "appsUsing": [
       "chords",
@@ -3479,85 +2574,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-metronomeclicklevels-ts-metronome-downbeat-ceiling",
-    "name": "METRONOME_DOWNBEAT_CEILING",
-    "path": "src/shared/audio/platform/metronome/metronomeClickLevels.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Downbeat ceiling before user gain slider. Shared from Stanza metronome UX.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-metronomeclicklevels-ts-metronome-downbeat-playback-rate",
-    "name": "METRONOME_DOWNBEAT_PLAYBACK_RATE",
-    "path": "src/shared/audio/platform/metronome/metronomeClickLevels.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Downbeat ceiling before user gain slider. Shared from Stanza metronome UX.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-metronomeclicklevels-ts-metronome-offbeat-ratio",
-    "name": "METRONOME_OFFBEAT_RATIO",
-    "path": "src/shared/audio/platform/metronome/metronomeClickLevels.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Downbeat ceiling before user gain slider. Shared from Stanza metronome UX.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-metronomeclicklevels-ts-metronomeclicklevels",
-    "name": "metronomeClickLevels",
-    "path": "src/shared/audio/platform/metronome/metronomeClickLevels.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Downbeat ceiling before user gain slider. Shared from Stanza metronome UX.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-metronome-metronomeruntimecoordinator-ts-metronomeruntimecoordinator",
-    "name": "MetronomeRuntimeCoordinator",
-    "path": "src/shared/audio/platform/metronome/MetronomeRuntimeCoordinator.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Coordinates metronome emission for slave-clock apps. Uses MetronomeEngine when advanced prefs active; legacy click path when defaults.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "class",
     "demoId": null
   },
   {
@@ -3896,110 +2912,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-mix-index-ts-default-audio-mix",
-    "name": "DEFAULT_AUDIO_MIX",
-    "path": "src/shared/audio/platform/mix/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "drums"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-mix-index-ts-labsaudiomixbus",
-    "name": "LabsAudioMixBus",
-    "path": "src/shared/audio/platform/mix/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "drums"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-mix-index-ts-mergeaudiomix",
-    "name": "mergeAudioMix",
-    "path": "src/shared/audio/platform/mix/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "drums"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-mix-index-ts-mixchannelstoplaybacksettings",
-    "name": "mixChannelsToPlaybackSettings",
-    "path": "src/shared/audio/platform/mix/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "drums"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-mix-index-ts-playbacksettingstomixpatch",
-    "name": "playbackSettingsToMixPatch",
-    "path": "src/shared/audio/platform/mix/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "drums"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-mix-index-ts-useaudiomixbus",
-    "name": "useAudioMixBus",
-    "path": "src/shared/audio/platform/mix/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "drums"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-mix-index-ts-useaudiomixbusoptions",
     "name": "UseAudioMixBusOptions",
     "path": "src/shared/audio/platform/mix/index.ts",
@@ -4269,172 +3181,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-players-index-ts-createdrumaudioplayer",
-    "name": "createDrumAudioPlayer",
-    "path": "src/shared/audio/platform/players/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-players-index-ts-createdrumaudioplayeroptions",
-    "name": "CreateDrumAudioPlayerOptions",
-    "path": "src/shared/audio/platform/players/index.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-players-index-ts-drumaudioplayerfacade",
-    "name": "DrumAudioPlayerFacade",
-    "path": "src/shared/audio/platform/players/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-drumscheduleradapter-ts-createdrumscheduleradapter",
-    "name": "createDrumSchedulerAdapter",
-    "path": "src/shared/audio/platform/scheduling/DrumSchedulerAdapter.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Implements DrumAccompaniment DrumScheduler via ScorePlaybackEngine or custom playAt.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-drumscheduleradapter-ts-wiredrumaccompanimenttoengine",
-    "name": "wireDrumAccompanimentToEngine",
-    "path": "src/shared/audio/platform/scheduling/DrumSchedulerAdapter.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Implements DrumAccompaniment DrumScheduler via ScorePlaybackEngine or custom playAt.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-index-ts-attachtransportvisibilityguard",
-    "name": "attachTransportVisibilityGuard",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-index-ts-chart-background-look-ahead-sec",
-    "name": "CHART_BACKGROUND_LOOK_AHEAD_SEC",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-scheduling-index-ts-chart-look-ahead-sec",
     "name": "CHART_LOOK_AHEAD_SEC",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-index-ts-createdrumpatternschedulercallback",
-    "name": "createDrumPatternSchedulerCallback",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-index-ts-createdrumscheduleradapter",
-    "name": "createDrumSchedulerAdapter",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-index-ts-default-look-ahead-sec",
-    "name": "DEFAULT_LOOK_AHEAD_SEC",
     "path": "src/shared/audio/platform/scheduling/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -4487,59 +3235,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-scheduling-index-ts-hidden-tab-look-ahead-sec",
-    "name": "HIDDEN_TAB_LOOK_AHEAD_SEC",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-index-ts-lookaheadaudioscheduler",
-    "name": "LookAheadAudioScheduler",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-index-ts-scheduledrumpatternwindow",
-    "name": "scheduleDrumPatternWindow",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-scheduling-index-ts-scheduledrumpatternwindowparams",
     "name": "ScheduleDrumPatternWindowParams",
     "path": "src/shared/audio/platform/scheduling/index.ts",
@@ -4558,23 +3253,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-scheduling-index-ts-setdrumpatternplayatbridge",
-    "name": "setDrumPatternPlayAtBridge",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-scheduling-index-ts-transportvisibilityhandlers",
     "name": "TransportVisibilityHandlers",
     "path": "src/shared/audio/platform/scheduling/index.ts",
@@ -4585,23 +3263,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio",
       "api"
-    ],
-    "appsUsing": [
-      "chords"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-index-ts-wiredrumaccompanimenttoengine",
-    "name": "wireDrumAccompanimentToEngine",
-    "path": "src/shared/audio/platform/scheduling/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
     ],
     "appsUsing": [
       "chords"
@@ -4658,22 +3319,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-scheduling-lookaheadaudioscheduler-ts-hidden-tab-look-ahead-sec",
-    "name": "HIDDEN_TAB_LOOK_AHEAD_SEC",
-    "path": "src/shared/audio/platform/scheduling/LookAheadAudioScheduler.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-scheduling-lookaheadaudioscheduler-ts-lookaheadaudioscheduler",
     "name": "LookAheadAudioScheduler",
     "path": "src/shared/audio/platform/scheduling/LookAheadAudioScheduler.ts",
@@ -4703,21 +3348,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-scheduledrumpatternwindow-ts-createdrumpatternschedulercallback",
-    "name": "createDrumPatternSchedulerCallback",
-    "path": "src/shared/audio/platform/scheduling/scheduleDrumPatternWindow.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Build a ScorePlayback-compatible drum callback from pattern + volume refs.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
     "demoId": null
   },
   {
@@ -4781,21 +3411,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-scheduling-scheduledrumpatternwindow-ts-setdrumpatternplayatbridge",
-    "name": "setDrumPatternPlayAtBridge",
-    "path": "src/shared/audio/platform/scheduling/scheduleDrumPatternWindow.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
     "demoId": null
   },
   {
@@ -5551,73 +4166,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-beat-bpmaccuracytest-ts-bpmaccuracyresult",
-    "name": "BpmAccuracyResult",
-    "path": "src/shared/beat/bpmAccuracyTest.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "BPM Accuracy Test Tests our BPM detection accuracy by comparing detected BPM against onset alignment scores. This is a self-contained test that doesn't require ground-truth BPM values. Usage: - Import and call testBpmAccuracy with an AudioBuffer - Or run via browser console for interactive testing The test detects onsets from the audio, then scores how well different BPM values align with those onsets. If a significantly different BPM scores better than our detected BPM, it suggests our detection could be improved.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-bpmaccuracytest-ts-comparebpms",
-    "name": "compareBpms",
-    "path": "src/shared/beat/bpmAccuracyTest.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Test multiple BPM values and return detailed comparison Useful for debugging which BPM best matches the audio",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-bpmaccuracytest-ts-formatbpmaccuracyreport",
-    "name": "formatBpmAccuracyReport",
-    "path": "src/shared/beat/bpmAccuracyTest.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Format test results for console output",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-bpmaccuracytest-ts-runquickbpmaccuracytest",
-    "name": "runQuickBpmAccuracyTest",
-    "path": "src/shared/beat/bpmAccuracyTest.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Quick BPM accuracy test that skips redundant tempo detection This is faster than testBpmAccuracy because it uses pre-computed BPM and confidence values instead of re-running tempo detection.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-bpmaccuracytest-ts-testbpmaccuracy",
-    "name": "testBpmAccuracy",
-    "path": "src/shared/beat/bpmAccuracyTest.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Test BPM detection accuracy for an audio buffer",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-beat-decodemediaforbeat-ts-analysisprogress",
     "name": "AnalysisProgress",
     "path": "src/shared/beat/decodeMediaForBeat.ts",
@@ -5756,118 +4304,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-beat-experimental-fermatadetector-ts-detectfermatas",
-    "name": "detectFermatas",
-    "path": "src/shared/beat/experimental/fermataDetector.ts",
-    "kind": "utility",
-    "stability": "experimental",
-    "owner": "shared-core",
-    "description": "Detect fermatas in audio",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-experimental-fermatadetector-ts-fermatacandidate",
-    "name": "FermataCandidate",
-    "path": "src/shared/beat/experimental/fermataDetector.ts",
-    "kind": "model",
-    "stability": "experimental",
-    "owner": "shared-core",
-    "description": "Fermata Detector (Experimental) Detects fermatas (held notes/pauses) in audio using inter-onset interval (IOI) analysis. Fermatas are characterized by: 1. Longer-than-expected gaps between note onsets 2. Energy profile showing sustained tone or silence (not just quiet passage) 3. Return to normal rhythm after the held section",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-experimental-fermatadetector-ts-fermatadetectionresult",
-    "name": "FermataDetectionResult",
-    "path": "src/shared/beat/experimental/fermataDetector.ts",
-    "kind": "model",
-    "stability": "experimental",
-    "owner": "shared-core",
-    "description": "Fermata Detector (Experimental) Detects fermatas (held notes/pauses) in audio using inter-onset interval (IOI) analysis. Fermatas are characterized by: 1. Longer-than-expected gaps between note onsets 2. Energy profile showing sustained tone or silence (not just quiet passage) 3. Return to normal rhythm after the held section",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-experimental-fermatadetector-ts-mergefermataregions",
-    "name": "mergeFermataRegions",
-    "path": "src/shared/beat/experimental/fermataDetector.ts",
-    "kind": "utility",
-    "stability": "experimental",
-    "owner": "shared-core",
-    "description": "Merge overlapping or adjacent fermata regions",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-experimental-tempochangedetector-ts-combinetemporegions",
-    "name": "combineTempoRegions",
-    "path": "src/shared/beat/experimental/tempoChangeDetector.ts",
-    "kind": "utility",
-    "stability": "experimental",
-    "owner": "shared-core",
-    "description": "Combine fermata detection and tempo change detection results Interleaves fermata regions with steady tempo regions",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-experimental-tempochangedetector-ts-detecttempochanges",
-    "name": "detectTempoChanges",
-    "path": "src/shared/beat/experimental/tempoChangeDetector.ts",
-    "kind": "utility",
-    "stability": "experimental",
-    "owner": "shared-core",
-    "description": "Detect tempo changes in audio using windowed analysis",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-experimental-tempochangedetector-ts-tempochangeresult",
-    "name": "TempoChangeResult",
-    "path": "src/shared/beat/experimental/tempoChangeDetector.ts",
-    "kind": "model",
-    "stability": "experimental",
-    "owner": "shared-core",
-    "description": "Tempo Change Detector (Experimental) Detects tempo changes in audio using windowed BPM analysis. Identifies sections with different steady tempos (like \"Defying Gravity\"). Algorithm: 1. Run tempo detection on overlapping windows 2. Track BPM stability within each window 3. Find change points where consecutive stable windows have different BPMs 4. Correlate with section boundaries",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-experimental-tempochangedetector-ts-tempowindow",
-    "name": "TempoWindow",
-    "path": "src/shared/beat/experimental/tempoChangeDetector.ts",
-    "kind": "model",
-    "stability": "experimental",
-    "owner": "shared-core",
-    "description": "Tempo Change Detector (Experimental) Detects tempo changes in audio using windowed BPM analysis. Identifies sections with different steady tempos (like \"Defying Gravity\"). Algorithm: 1. Run tempo detection on overlapping windows 2. Track BPM stability within each window 3. Find change points where consecutive stable windows have different BPMs 4. Correlate with section boundaries",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
     "id": "src-shared-beat-findthebeatanalyzer-ts-adjustbeatsforgaps",
     "name": "adjustBeatsForGaps",
     "path": "src/shared/beat/findTheBeatAnalyzer.ts",
@@ -5924,60 +4360,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-beat-findthebeatanalyzer-ts-combinetemporegions",
-    "name": "combineTempoRegions",
-    "path": "src/shared/beat/findTheBeatAnalyzer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Beat Analyzer using Essentia.js Uses the industry-standard Essentia library (from MTG/UPF) via its WASM port for accurate BPM detection using the RhythmExtractor2013 algorithm. Shared implementation for Find the Beat and Stanza segment analysis.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-findthebeatanalyzer-ts-detectfermatas",
-    "name": "detectFermatas",
-    "path": "src/shared/beat/findTheBeatAnalyzer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Beat Analyzer using Essentia.js Uses the industry-standard Essentia library (from MTG/UPF) via its WASM port for accurate BPM detection using the RhythmExtractor2013 algorithm. Shared implementation for Find the Beat and Stanza segment analysis.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-findthebeatanalyzer-ts-detecttempochanges",
-    "name": "detectTempoChanges",
-    "path": "src/shared/beat/findTheBeatAnalyzer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Beat Analyzer using Essentia.js Uses the industry-standard Essentia library (from MTG/UPF) via its WASM port for accurate BPM detection using the RhythmExtractor2013 algorithm. Shared implementation for Find the Beat and Stanza segment analysis.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-beat-findthebeatanalyzer-ts-getessentia",
     "name": "getEssentia",
-    "path": "src/shared/beat/findTheBeatAnalyzer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Beat Analyzer using Essentia.js Uses the industry-standard Essentia library (from MTG/UPF) via its WASM port for accurate BPM detection using the RhythmExtractor2013 algorithm. Shared implementation for Find the Beat and Stanza segment analysis.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-findthebeatanalyzer-ts-mergefermataregions",
-    "name": "mergeFermataRegions",
     "path": "src/shared/beat/findTheBeatAnalyzer.ts",
     "kind": "utility",
     "stability": "stable",
@@ -6108,103 +4492,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-beat-onsetalignmentscorer-ts-alignmentanalysis",
-    "name": "AlignmentAnalysis",
-    "path": "src/shared/beat/onsetAlignmentScorer.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Onset Alignment Scorer Evaluates how well a given BPM aligns with detected audio onsets. This provides an objective measure of BPM accuracy without requiring human listening evaluation. The approach: 1. Detect onsets from audio (note attacks, beat positions) 2. For each candidate BPM, generate a theoretical beat grid 3. For each beat in the grid, find the nearest onset 4. Score based on how close beats are to onsets A good BPM will have beats that consistently land near onsets. A bad BPM will have beats that often fall between onsets.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-onsetalignmentscorer-ts-alignmentonsetoptions",
-    "name": "AlignmentOnsetOptions",
-    "path": "src/shared/beat/onsetAlignmentScorer.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Onset Alignment Scorer Evaluates how well a given BPM aligns with detected audio onsets. This provides an objective measure of BPM accuracy without requiring human listening evaluation. The approach: 1. Detect onsets from audio (note attacks, beat positions) 2. For each candidate BPM, generate a theoretical beat grid 3. For each beat in the grid, find the nearest onset 4. Score based on how close beats are to onsets A good BPM will have beats that consistently land near onsets. A bad BPM will have beats that often fall between onsets.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-onsetalignmentscorer-ts-alignmentscore",
-    "name": "AlignmentScore",
-    "path": "src/shared/beat/onsetAlignmentScorer.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Onset Alignment Scorer Evaluates how well a given BPM aligns with detected audio onsets. This provides an objective measure of BPM accuracy without requiring human listening evaluation. The approach: 1. Detect onsets from audio (note attacks, beat positions) 2. For each candidate BPM, generate a theoretical beat grid 3. For each beat in the grid, find the nearest onset 4. Score based on how close beats are to onsets A good BPM will have beats that consistently land near onsets. A bad BPM will have beats that often fall between onsets.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-onsetalignmentscorer-ts-analyzealignment",
-    "name": "analyzeAlignment",
-    "path": "src/shared/beat/onsetAlignmentScorer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Analyze alignment for multiple candidate BPMs",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-onsetalignmentscorer-ts-calculatealignmentscore",
-    "name": "calculateAlignmentScore",
-    "path": "src/shared/beat/onsetAlignmentScorer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Calculate alignment score for a specific BPM against detected onsets",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-onsetalignmentscorer-ts-detectalignmentonsets",
-    "name": "detectAlignmentOnsets",
-    "path": "src/shared/beat/onsetAlignmentScorer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Detect onsets for alignment diagnostics with optional skip ranges.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-onsetalignmentscorer-ts-formatalignmentreport",
-    "name": "formatAlignmentReport",
-    "path": "src/shared/beat/onsetAlignmentScorer.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Format alignment analysis as a readable report",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-beat-regression-audiobuffer-ts-createaudiobuffer",
     "name": "createAudioBuffer",
     "path": "src/shared/beat/regression/audioBuffer.ts",
@@ -6243,58 +4530,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-regression-nodeaudio-ts-extractaudiobuffer",
-    "name": "extractAudioBuffer",
-    "path": "src/shared/beat/regression/nodeAudio.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Extract audio from a video/audio file and return as UniversalAudioBuffer",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-regression-nodeaudio-ts-findmediafile",
-    "name": "findMediaFile",
-    "path": "src/shared/beat/regression/nodeAudio.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Find a media file by name, searching common directories",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-regression-nodeaudio-ts-isffmpegavailable",
-    "name": "isFFmpegAvailable",
-    "path": "src/shared/beat/regression/nodeAudio.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Check if ffmpeg is available",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-beat-regression-nodeaudio-ts-listavailablemediafiles",
-    "name": "listAvailableMediaFiles",
-    "path": "src/shared/beat/regression/nodeAudio.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "List available media files in the hidden directory",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
     "demoId": null
   },
   {
@@ -7112,19 +5347,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-beat-temporegions-ts-findbpmfortime",
-    "name": "findBpmForTime",
-    "path": "src/shared/beat/tempoRegions.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Find the BPM at a given time from tempo regions.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-beat-temporegions-ts-generateregionid",
     "name": "generateRegionId",
     "path": "src/shared/beat/tempoRegions.ts",
@@ -7254,19 +5476,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-beat-wholesongbeatanalysis-ts-isanalysisversionstale",
-    "name": "isAnalysisVersionStale",
-    "path": "src/shared/beat/wholeSongBeatAnalysis.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-beat-wholesongbeatanalysis-ts-markanalysisbundlestale",
     "name": "markAnalysisBundleStale",
     "path": "src/shared/beat/wholeSongBeatAnalysis.ts",
@@ -7375,19 +5584,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-convert-ts-colorstatetocss",
-    "name": "colorStateToCss",
-    "path": "src/shared/color/convert.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-convert-ts-colorstatetohex",
     "name": "colorStateToHex",
     "path": "src/shared/color/convert.ts",
@@ -7440,34 +5636,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-extractpalette-ts-extractdominantcolors",
-    "name": "extractDominantColors",
-    "path": "src/shared/color/extractPalette.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-extractpalette-ts-loadimagetoimagedata",
     "name": "loadImageToImageData",
-    "path": "src/shared/color/extractPalette.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-extractpalette-ts-proposepalettesfromcolors",
-    "name": "proposePalettesFromColors",
     "path": "src/shared/color/extractPalette.ts",
     "kind": "utility",
     "stability": "stable",
@@ -7598,19 +5768,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-harmony-ts-harmonyoffsets",
-    "name": "harmonyOffsets",
-    "path": "src/shared/color/harmony.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-harmony-ts-mutedbridgepalette",
     "name": "mutedBridgePalette",
     "path": "src/shared/color/harmony.ts",
@@ -7621,45 +5778,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-clampcolorstate",
-    "name": "clampColorState",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-clamptoprofile",
-    "name": "clampToProfile",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-colorsfromharmony",
-    "name": "colorsFromHarmony",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -7678,34 +5796,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-index-ts-colorstatetocss",
-    "name": "colorStateToCss",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-index-ts-colorstatetohex",
     "name": "colorStateToHex",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-contrastratio",
-    "name": "contrastRatio",
     "path": "src/shared/color/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -7771,84 +5863,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-index-ts-extractdominantcolors",
-    "name": "extractDominantColors",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-fitcolortogamut",
-    "name": "fitColorToGamut",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-fitpalettetogamut",
-    "name": "fitPaletteToGamut",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-formatoklchcss",
-    "name": "formatOklchCss",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-formatoklchlightnesspercent",
-    "name": "formatOklchLightnessPercent",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-generatepalettefromseed",
-    "name": "generatePaletteFromSeed",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-index-ts-generatepalettefromseedhex",
     "name": "generatePaletteFromSeedHex",
     "path": "src/shared/color/index.ts",
@@ -7864,19 +5878,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-color-index-ts-generaterandompalettes",
     "name": "generateRandomPalettes",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-harmonyoffsets",
-    "name": "harmonyOffsets",
     "path": "src/shared/color/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -7929,58 +5930,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-index-ts-injectcontrastanchors",
-    "name": "injectContrastAnchors",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-lerpoklch",
-    "name": "lerpOklch",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-loadimagetoimagedata",
-    "name": "loadImageToImageData",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-mutedbridgepalette",
-    "name": "mutedBridgePalette",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-index-ts-normalizehex",
     "name": "normalizeHex",
     "path": "src/shared/color/index.ts",
@@ -7989,21 +5938,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "owner": "shared-core",
     "description": "No JSDoc summary provided.",
     "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-palette-mixed-mood-pool",
-    "name": "PALETTE_MIXED_MOOD_POOL",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
     "appsUsing": [],
     "exportType": "named",
     "demoId": null
@@ -8129,34 +6063,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-index-ts-pickmixedmoodprofile",
-    "name": "pickMixedMoodProfile",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-index-ts-polishpalettehexesforcomica11y",
     "name": "polishPaletteHexesForComicA11y",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-index-ts-proposepalettesfromcolors",
-    "name": "proposePalettesFromColors",
     "path": "src/shared/color/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -8194,19 +6102,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-index-ts-relativeluminance",
-    "name": "relativeLuminance",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-index-ts-resolvepaletteprofile",
     "name": "resolvePaletteProfile",
     "path": "src/shared/color/index.ts",
@@ -8220,34 +6115,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-color-index-ts-sampleimagedatatopixels",
-    "name": "sampleImageDataToPixels",
-    "path": "src/shared/color/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-color-lerpoklch-ts-huedistance",
     "name": "hueDistance",
-    "path": "src/shared/color/lerpOklch.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-color-lerpoklch-ts-lerpoklch",
-    "name": "lerpOklch",
     "path": "src/shared/color/lerpOklch.ts",
     "kind": "utility",
     "stability": "stable",
@@ -8601,20 +6470,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Procedural blob paths for low-fi comic mockups (no external assets).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-blobshapes-ts-blobellipsepath",
-    "name": "blobEllipsePath",
-    "path": "src/shared/comic/blobShapes.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Procedural blob paths for low-fi comic mockups (no external assets).",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -8627,7 +6483,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Procedural blob paths for low-fi comic mockups (no external assets).",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -8640,7 +6496,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Procedural blob paths for low-fi comic mockups (no external assets).",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -8653,7 +6509,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Procedural blob paths for low-fi comic mockups (no external assets).",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -8666,7 +6522,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Procedural blob paths for low-fi comic mockups (no external assets).",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -8679,20 +6535,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Procedural blob paths for low-fi comic mockups (no external assets).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-characterarrangements-ts-arrangementdef",
-    "name": "arrangementDef",
-    "path": "src/shared/comic/characterArrangements.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Normalized slot inside a panel (0–1).",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -8754,19 +6597,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-characterarrangements-ts-characteridforspeakerindex",
-    "name": "characterIdForSpeakerIndex",
-    "path": "src/shared/comic/characterArrangements.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Normalized slot inside a panel (0–1).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
     "demoId": null
   },
   {
@@ -8843,21 +6673,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-charactermarkers-tsx-characterheadpoint",
-    "name": "characterHeadPoint",
-    "path": "src/shared/comic/characterMarkers.tsx",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Geometric A/B/C defaults (Lyrefly). Scrapboard emoji uses arrangement slots instead.",
-    "tags": [
-      "react"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-charactermarkers-tsx-charactermarkerbox",
     "name": "characterMarkerBox",
     "path": "src/shared/comic/characterMarkers.tsx",
@@ -8896,21 +6711,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "shared-core",
     "description": "Layout overlap box for bubbles/SFX. Emoji / arrangement markers paint a full bitmap around `cy` — use that extent so balloons cannot sit on heads. Geometric A/B/C markers still ignore decorative tips.",
-    "tags": [
-      "react"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-charactermarkers-tsx-charactermarkerpoint",
-    "name": "characterMarkerPoint",
-    "path": "src/shared/comic/characterMarkers.tsx",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Geometric A/B/C defaults (Lyrefly). Scrapboard emoji uses arrangement slots instead.",
     "tags": [
       "react"
     ],
@@ -9048,19 +6848,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-comic-comiccast-ts-emojibyslot",
     "name": "emojiBySlot",
-    "path": "src/shared/comic/comicCast.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-comiccast-ts-newcastmemberid",
-    "name": "newCastMemberId",
     "path": "src/shared/comic/comicCast.ts",
     "kind": "utility",
     "stability": "stable",
@@ -9359,19 +7146,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-anybubbletailsoverlap",
-    "name": "anyBubbleTailsOverlap",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-arrangementdef",
     "name": "ArrangementDef",
     "path": "src/shared/comic/index.ts",
@@ -9415,88 +7189,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-bubblestailsoverlap",
-    "name": "bubblesTailsOverlap",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-buildpanellayout",
-    "name": "buildPanelLayout",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-castlabelbyslot",
-    "name": "castLabelBySlot",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-castmemberbyid",
-    "name": "castMemberById",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-character-arrangement-ids",
-    "name": "CHARACTER_ARRANGEMENT_IDS",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-character-arrangements",
-    "name": "CHARACTER_ARRANGEMENTS",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-characterarrangementid",
     "name": "CharacterArrangementId",
     "path": "src/shared/comic/index.ts",
@@ -9507,19 +7199,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "api"
     ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-clearemojirastercache",
-    "name": "clearEmojiRasterCache",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
     "appsUsing": [],
     "exportType": "named",
     "demoId": null
@@ -9568,21 +7247,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-default-cast-emojis",
-    "name": "DEFAULT_CAST_EMOJIS",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-defaultarrangementforcount",
     "name": "defaultArrangementForCount",
     "path": "src/shared/comic/index.ts",
@@ -9609,19 +7273,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-defaultfillsforlayout",
-    "name": "defaultFillsForLayout",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-defaultgeneratedlayout",
     "name": "defaultGeneratedLayout",
     "path": "src/shared/comic/index.ts",
@@ -9630,34 +7281,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "owner": "shared-core",
     "description": "No JSDoc summary provided.",
     "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-duotonecomponenttables",
-    "name": "duotoneComponentTables",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-emoji-font-stack",
-    "name": "EMOJI_FONT_STACK",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
     "appsUsing": [],
     "exportType": "named",
     "demoId": null
@@ -9680,32 +7303,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-comic-index-ts-generatelayoutsforpanelcount",
     "name": "generateLayoutsForPanelCount",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-getlayoutsafeinsets",
-    "name": "getLayoutSafeInsets",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-getlayoutsaferegion",
-    "name": "getLayoutSafeRegion",
     "path": "src/shared/comic/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -9790,19 +7387,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-markerlayoutbounds",
-    "name": "markerLayoutBounds",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-markerplacement",
     "name": "MarkerPlacement",
     "path": "src/shared/comic/index.ts",
@@ -9844,64 +7428,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-min-panel-caption-width",
-    "name": "MIN_PANEL_CAPTION_WIDTH",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-min-panel-dialogue-width",
-    "name": "MIN_PANEL_DIALOGUE_WIDTH",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-min-panel-text-width",
-    "name": "MIN_PANEL_TEXT_WIDTH",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-mockupdimensionsforprintspec",
-    "name": "mockupDimensionsForPrintSpec",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-mockupfitcanvas",
     "name": "MockupFitCanvas",
     "path": "src/shared/comic/index.ts",
@@ -9932,19 +7458,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-newcastmemberid",
-    "name": "newCastMemberId",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-normalizedialogueblocks",
     "name": "normalizeDialogueBlocks",
     "path": "src/shared/comic/index.ts",
@@ -9958,94 +7471,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-normalizepanelfill",
-    "name": "normalizePanelFill",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-normalizesfxloudness",
-    "name": "normalizeSfxLoudness",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-pagemockupspec",
     "name": "PageMockupSpec",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-panel-character-ids",
-    "name": "PANEL_CHARACTER_IDS",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-panel-composition-ids",
-    "name": "PANEL_COMPOSITION_IDS",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-panel-composition-labels",
-    "name": "PANEL_COMPOSITION_LABELS",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-panel-layout-presets",
-    "name": "PANEL_LAYOUT_PRESETS",
     "path": "src/shared/comic/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -10114,19 +7541,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "api"
     ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-panelcircleclipattrs",
-    "name": "panelCircleClipAttrs",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
     "appsUsing": [],
     "exportType": "named",
     "demoId": null
@@ -10310,19 +7724,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-panelsvgpointsattr",
-    "name": "panelSvgPointsAttr",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-paneltextblock",
     "name": "PanelTextBlock",
     "path": "src/shared/comic/index.ts",
@@ -10368,99 +7769,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-random-composition-pool",
-    "name": "RANDOM_COMPOSITION_POOL",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-randomcompositionid",
-    "name": "randomCompositionId",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-randomcompositionsforpanels",
-    "name": "randomCompositionsForPanels",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-rasterizeemojitodataurl",
-    "name": "rasterizeEmojiToDataUrl",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-rasterizeemojitodataurlasync",
-    "name": "rasterizeEmojiToDataUrlAsync",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-readingorderforpanels",
-    "name": "readingOrderForPanels",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-rendermockupcomposition",
-    "name": "renderMockupComposition",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-resolvepanelarrangement",
     "name": "resolvePanelArrangement",
     "path": "src/shared/comic/index.ts",
@@ -10474,60 +7782,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-resolvepanelclip",
-    "name": "resolvePanelClip",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-resolvepanelcomposition",
-    "name": "resolvePanelComposition",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-resolvepanelspeakerids",
     "name": "resolvePanelSpeakerIds",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-resolvepaneltext",
-    "name": "resolvePanelText",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-resolvepaneltextblocks",
-    "name": "resolvePanelTextBlocks",
     "path": "src/shared/comic/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -10554,19 +7810,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-sfxbasefontsize",
-    "name": "sfxBaseFontSize",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-sfxloudness",
     "name": "SfxLoudness",
     "path": "src/shared/comic/index.ts",
@@ -10582,101 +7825,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-index-ts-sfxloudnessfontscale",
-    "name": "sfxLoudnessFontScale",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-sfxrenderstyle",
-    "name": "sfxRenderStyle",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-silhouettesvg",
-    "name": "silhouetteSvg",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-index-ts-slotforspeakerindex",
     "name": "slotForSpeakerIndex",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-softemojiwashtables",
-    "name": "softEmojiWashTables",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-softphotoduotonetables",
-    "name": "softPhotoDuotoneTables",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-stick-pose-ids",
-    "name": "STICK_POSE_IDS",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-stickfiguresvg",
-    "name": "stickFigureSvg",
     "path": "src/shared/comic/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -10700,32 +7850,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-validatepaneltextlayout",
-    "name": "validatePanelTextLayout",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-index-ts-validatereadingorder",
-    "name": "validateReadingOrder",
-    "path": "src/shared/comic/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -10800,60 +7924,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-layoutpresets-ts-buildpanellayout",
-    "name": "buildPanelLayout",
-    "path": "src/shared/comic/layoutPresets.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-layoutpresets-ts-defaultfillsforlayout",
-    "name": "defaultFillsForLayout",
-    "path": "src/shared/comic/layoutPresets.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-layoutpresets-ts-panel-layout-presets",
-    "name": "PANEL_LAYOUT_PRESETS",
-    "path": "src/shared/comic/layoutPresets.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-layoutpresets-ts-validatereadingorder",
-    "name": "validateReadingOrder",
-    "path": "src/shared/comic/layoutPresets.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-markerplacementscope-ts-activemarkerplacement",
     "name": "activeMarkerPlacement",
     "path": "src/shared/comic/markerPlacementScope.ts",
@@ -10874,62 +7944,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "shared-core",
     "description": "Sync scope so bubble placers see arrangement slots without threading every call site.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-mockupcompositioncatalog-ts-panel-composition-labels",
-    "name": "PANEL_COMPOSITION_LABELS",
-    "path": "src/shared/comic/mockupCompositionCatalog.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-mockupcompositioncatalog-ts-random-composition-pool",
-    "name": "RANDOM_COMPOSITION_POOL",
-    "path": "src/shared/comic/mockupCompositionCatalog.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-mockupcompositioncatalog-ts-randomcompositionid",
-    "name": "randomCompositionId",
-    "path": "src/shared/comic/mockupCompositionCatalog.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-mockupcompositioncatalog-ts-randomcompositionsforpanels",
-    "name": "randomCompositionsForPanels",
-    "path": "src/shared/comic/mockupCompositionCatalog.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -11107,19 +8121,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-comic-panelfillresolve-ts-legacystickpose",
     "name": "legacyStickPose",
-    "path": "src/shared/comic/panelFillResolve.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-panelfillresolve-ts-normalizepanelfill",
-    "name": "normalizePanelFill",
     "path": "src/shared/comic/panelFillResolve.ts",
     "kind": "utility",
     "stability": "stable",
@@ -12054,19 +9055,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-speechbubblepath-ts-fitbubblemetrics",
-    "name": "fitBubbleMetrics",
-    "path": "src/shared/comic/speechBubblePath.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Comic speech bubble path + text-aware sizing.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-speechbubblepath-ts-fitdialoguelines",
     "name": "fitDialogueLines",
     "path": "src/shared/comic/speechBubblePath.ts",
@@ -12557,19 +9545,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-comic-speechbubbletailoverlap-ts-anybubbletailsoverlap",
-    "name": "anyBubbleTailsOverlap",
-    "path": "src/shared/comic/speechBubbleTailOverlap.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Pairwise speech-bubble tail overlap checks (hard quality rule).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-comic-speechbubbletailoverlap-ts-bubblestailsoverlap",
     "name": "bubblesTailsOverlap",
     "path": "src/shared/comic/speechBubbleTailOverlap.ts",
@@ -12722,19 +9697,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-comic-stickfigures-ts-silhouettesvg",
-    "name": "silhouetteSvg",
-    "path": "src/shared/comic/stickFigures.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
     "demoId": null
   },
   {
@@ -14745,28 +11707,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": "key-input"
   },
   {
-    "id": "src-shared-components-music-keyinput-tsx-keyinputmenu",
-    "name": "KeyInputMenu",
-    "path": "src/shared/components/music/KeyInput.tsx",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-ui",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "components",
-      "music",
-      "api",
-      "react"
-    ],
-    "appsUsing": [
-      "chords",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-components-music-keyinput-tsx-keyinputmenuprops",
     "name": "KeyInputMenuProps",
     "path": "src/shared/components/music/KeyInput.tsx",
@@ -14789,52 +11729,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-components-music-keyinput-tsx-keymodetoggle",
-    "name": "KeyModeToggle",
-    "path": "src/shared/components/music/KeyInput.tsx",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-ui",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "components",
-      "music",
-      "api",
-      "react"
-    ],
-    "appsUsing": [
-      "chords",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-components-music-keyinput-tsx-keymodetoggleprops",
     "name": "KeyModeToggleProps",
-    "path": "src/shared/components/music/KeyInput.tsx",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-ui",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "components",
-      "music",
-      "api",
-      "react"
-    ],
-    "appsUsing": [
-      "chords",
-      "ui",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-components-music-keyinput-tsx-keyrelativeswitch",
-    "name": "KeyRelativeSwitch",
     "path": "src/shared/components/music/KeyInput.tsx",
     "kind": "component",
     "stability": "stable",
@@ -16314,19 +13210,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-debug-labsdebuglog-ts-labsdebug",
-    "name": "labsDebug",
-    "path": "src/shared/debug/labsDebugLog.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Structured debug logging for labs apps. When `?debug` or `?dev` is enabled in dev, messages go to the browser console and to ../utils/serverLogger.ts ServerLogger (Vite `/__debug_log`). Use for non-hot-path diagnostics; keep payloads small.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
     "id": "src-shared-debug-practicedebuglogpanel-tsx-practicedebugloglist",
     "name": "PracticeDebugLogList",
     "path": "src/shared/debug/PracticeDebugLogPanel.tsx",
@@ -16417,43 +13300,13 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-debug-readlabsdebugparams-ts-islabsdebugenabled",
-    "name": "isLabsDebugEnabled",
-    "path": "src/shared/debug/readLabsDebugParams.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Moved to `../utils/readLabsDebugParams` so `utils` (serverLogger) does not depend on `debug` while `debug` (labsDebugLog) depends on `utils` — that directory-level cycle is guarded by `sharedModuleCycles.test.ts`. This re-export keeps existing import paths working.",
-    "tags": [],
-    "appsUsing": [
-      "cats"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-debug-readlabsdebugparams-ts-islabsoverlayenabled",
-    "name": "isLabsOverlayEnabled",
-    "path": "src/shared/debug/readLabsDebugParams.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Moved to `../utils/readLabsDebugParams` so `utils` (serverLogger) does not depend on `debug` while `debug` (labsDebugLog) depends on `utils` — that directory-level cycle is guarded by `sharedModuleCycles.test.ts`. This re-export keeps existing import paths working.",
-    "tags": [],
-    "appsUsing": [
-      "cats"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-debug-readlabsdebugparams-ts-readlabsdebugfromlocation",
     "name": "readLabsDebugFromLocation",
     "path": "src/shared/debug/readLabsDebugParams.ts",
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Moved to `../utils/readLabsDebugParams` so `utils` (serverLogger) does not depend on `debug` while `debug` (labsDebugLog) depends on `utils` — that directory-level cycle is guarded by `sharedModuleCycles.test.ts`. This re-export keeps existing import paths working.",
+    "description": "Moved to `../utils/readLabsDebugParams` so `utils` (serverLogger) does not depend on `debug` while `debug` depends on `utils` — that directory-level cycle is guarded by `sharedModuleCycles.test.ts`. This re-export keeps existing import paths working.",
     "tags": [],
     "appsUsing": [
       "cats"
@@ -21134,34 +17987,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-keyboardshortcuts-commonshortcuts-ts-keyboard-shortcuts-audit-apps",
-    "name": "KEYBOARD_SHORTCUTS_AUDIT_APPS",
-    "path": "src/shared/keyboardShortcuts/commonShortcuts.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Audit note: add app-specific sections here as shortcuts are documented.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-commonshortcuts-ts-keyboardshortcutsauditstatus",
-    "name": "keyboardShortcutsAuditStatus",
-    "path": "src/shared/keyboardShortcuts/commonShortcuts.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Shared undo / redo entries for apps using .",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-keyboardshortcuts-commonshortcuts-ts-labscommoneditingshortcutsection",
     "name": "labsCommonEditingShortcutSection",
     "path": "src/shared/keyboardShortcuts/commonShortcuts.ts",
@@ -21298,74 +18123,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-keyboardshortcuts-index-ts-formatshortcutkeytoken",
-    "name": "formatShortcutKeyToken",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-keyboardshortcuts-index-ts-gesturekeyboardshortcutsections",
     "name": "gestureKeyboardShortcutSections",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-index-ts-iskeyboardshortcutshelpevent",
-    "name": "isKeyboardShortcutsHelpEvent",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-index-ts-keyboard-shortcuts-audit-apps",
-    "name": "KEYBOARD_SHORTCUTS_AUDIT_APPS",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-index-ts-keyboardshortcutsauditstatus",
-    "name": "keyboardShortcutsAuditStatus",
     "path": "src/shared/keyboardShortcuts/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -21412,42 +18171,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-keyboardshortcuts-index-ts-labsismacplatform",
-    "name": "labsIsMacPlatform",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-keyboardshortcuts-index-ts-labskeyboardshortcutentry",
     "name": "LabsKeyboardShortcutEntry",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-index-ts-labskeyboardshortcutsdialog",
-    "name": "LabsKeyboardShortcutsDialog",
     "path": "src/shared/keyboardShortcuts/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -21474,22 +18199,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "api"
     ],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-index-ts-labskeyboardshortcutshelpentry",
-    "name": "labsKeyboardShortcutsHelpEntry",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
     "appsUsing": [
       "drums",
       "words"
@@ -21534,38 +18243,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-keyboardshortcuts-index-ts-labsmodifierkeylabel",
-    "name": "labsModifierKeyLabel",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-index-ts-labsundoredoshortcutentries",
-    "name": "labsUndoRedoShortcutEntries",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-keyboardshortcuts-index-ts-sightkeyboardshortcutsections",
     "name": "sightKeyboardShortcutSections",
     "path": "src/shared/keyboardShortcuts/index.ts",
@@ -21584,38 +18261,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {
     "id": "src-shared-keyboardshortcuts-index-ts-stanzakeyboardshortcutsections",
     "name": "stanzaKeyboardShortcutSections",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-index-ts-uselabskeyboardshortcutshelp",
-    "name": "useLabsKeyboardShortcutsHelp",
-    "path": "src/shared/keyboardShortcuts/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Material Design–style keyboard shortcuts help (`Ctrl/Cmd + ?`). ## Agent checklist - When adding a **user-facing keyboard shortcut** to any Labs app, register it in that app's `*KeyboardShortcutSections()` helper (or add a new helper here) and wire + . - Reuse when the app mounts . - Theme the dialog with `theme=\"words\" | \"drums\" | \"encore\" | …` so kbd chips match the app. - Update when an app moves from partial → documented.",
-    "tags": [],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-keyboardshortcuts-index-ts-uselabskeyboardshortcutsopen",
-    "name": "useLabsKeyboardShortcutsOpen",
     "path": "src/shared/keyboardShortcuts/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -22412,47 +19057,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-media-index-ts-classifywikimedialicense",
-    "name": "classifyWikimediaLicense",
-    "path": "src/shared/media/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-media-index-ts-fetchrandomscenicwikimediaimage",
-    "name": "fetchRandomScenicWikimediaImage",
-    "path": "src/shared/media/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-media-index-ts-fetchscenicwikimediaimageforquery",
     "name": "fetchScenicWikimediaImageForQuery",
-    "path": "src/shared/media/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-media-index-ts-fetchwikimediaresults",
-    "name": "fetchWikimediaResults",
     "path": "src/shared/media/index.ts",
     "kind": "utility",
     "stability": "stable",
@@ -22536,21 +19142,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-media-index-ts-labswikimediaimagesearch",
-    "name": "LabsWikimediaImageSearch",
-    "path": "src/shared/media/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -23093,21 +19684,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "music-core",
     "description": "UTF-16 half-open ranges for section headers and chord-only lines (Google Docs bold).",
-    "tags": [
-      "music"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-chordcharttwocolumnexport-ts-boldsectionheaderspans",
-    "name": "boldSectionHeaderSpans",
-    "path": "src/shared/music/chordChartTwoColumnExport.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "UTF-16 half-open ranges for section header lines like `[Verse 1]`.",
     "tags": [
       "music"
     ],
@@ -23787,21 +20363,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-chordpro-chordchartlayout-ts-linetextsimilarity",
-    "name": "lineTextSimilarity",
-    "path": "src/shared/music/chordPro/chordChartLayout.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Structured chord chart layout (ChordPro ↔ sections/lines/markers). - **Placement:** `ChordMarker.charIndex` is a position in `LyricLine.text` (often a word token start). - **Identity:** `ChordMarker.id` is stable for select/edit; multiple markers may share one `charIndex`. - **Order:** markers at one `charIndex` play in array order. Sort by `charIndex` only (stable sort). Breaking ties by name turned `Esus4 E` into `E Esus4`. - **Paint:** `tokenizeLyricLine`, `groupChordsByTokenStart`, `snapChordColumnToCharIndex` align UI and paste import. - **Edits:** prefer `*ById` helpers; `upsertChordAtIndex` replaces all chords at an index. Fixtures: `./fixtures.ts` (`MEET_ME_MOON_PASTE`). Tests: `pastedChartImport.test.ts`, `chordChartLayout.test.ts`.",
-    "tags": [
-      "music"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -24557,22 +21118,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-music-chordprogressionseparators-ts-chord-progression-separator-examples",
-    "name": "CHORD_PROGRESSION_SEPARATOR_EXAMPLES",
-    "path": "src/shared/music/chordProgressionSeparators.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Human-readable separator examples for placeholders and errors.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
     "id": "src-shared-music-chordprogressionseparators-ts-joinprogressiontokens",
     "name": "joinProgressionTokens",
     "path": "src/shared/music/chordProgressionSeparators.ts",
@@ -24618,25 +21163,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-music-chordprogressiontext-ts-chord-progression-separator-examples",
-    "name": "CHORD_PROGRESSION_SEPARATOR_EXAMPLES",
-    "path": "src/shared/music/chordProgressionText.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-music-chordprogressiontext-ts-inferkeyfromchordsymbols",
     "name": "inferKeyFromChordSymbols",
     "path": "src/shared/music/chordProgressionText.ts",
@@ -24652,42 +21178,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-chordprogressiontext-ts-joinprogressiontokens",
-    "name": "joinProgressionTokens",
-    "path": "src/shared/music/chordProgressionText.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music"
-    ],
-    "appsUsing": [
-      "chords",
-      "words"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-chordprogressiontext-ts-normalizeprogressionseparators",
-    "name": "normalizeProgressionSeparators",
-    "path": "src/shared/music/chordProgressionText.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music"
-    ],
-    "appsUsing": [
-      "chords",
-      "words"
-    ],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -24781,24 +21271,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-chordprogressiontext-ts-splitprogressioninput",
-    "name": "splitProgressionInput",
-    "path": "src/shared/music/chordProgressionText.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music"
-    ],
-    "appsUsing": [
-      "chords",
-      "words"
-    ],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -25913,69 +22385,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-music-importscore-ts-importformat",
-    "name": "ImportFormat",
-    "path": "src/shared/music/importScore.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-importscore-ts-importprogress",
-    "name": "ImportProgress",
-    "path": "src/shared/music/importScore.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-importscore-ts-importresult",
-    "name": "ImportResult",
-    "path": "src/shared/music/importScore.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-importscore-ts-importscore",
-    "name": "importScore",
-    "path": "src/shared/music/importScore.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-music-latenotegate-ts-isnotestillscheduleable",
     "name": "isNoteStillScheduleable",
     "path": "src/shared/music/lateNoteGate.ts",
@@ -26765,165 +23174,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "appsUsing": [
       "words"
     ],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-midiendoftrackevent",
-    "name": "MidiEndOfTrackEvent",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-midievent",
-    "name": "MidiEvent",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-midifile",
-    "name": "MidiFile",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-midikeysignatureevent",
-    "name": "MidiKeySignatureEvent",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-midinoteoffevent",
-    "name": "MidiNoteOffEvent",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-midinoteonevent",
-    "name": "MidiNoteOnEvent",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-midisettempoevent",
-    "name": "MidiSetTempoEvent",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-miditimesignatureevent",
-    "name": "MidiTimeSignatureEvent",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-miditracknameevent",
-    "name": "MidiTrackNameEvent",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-parsemidi-ts-parsemidi",
-    "name": "parseMidi",
-    "path": "src/shared/music/parseMidi.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "Minimal types mirroring midi-json-parser-worker's output, so the core logic can be tested without the web-worker dependency.",
-    "tags": [
-      "music"
-    ],
-    "appsUsing": [],
     "exportType": "function",
     "demoId": null
   },
@@ -28690,21 +24940,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-music-timesignaturepresets-ts-ispresettimesignature",
-    "name": "isPresetTimeSignature",
-    "path": "src/shared/music/timeSignaturePresets.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-music-timesignaturepresets-ts-normalizetimesignature",
     "name": "normalizeTimeSignature",
     "path": "src/shared/music/timeSignaturePresets.ts",
@@ -29262,421 +25497,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-drumsymbols-ts-getdrumsymbolchar",
-    "name": "getDrumSymbolChar",
-    "path": "src/shared/notation/drumSymbols.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Get the symbol character for a drum sound (for text display)",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [
-      "drums",
-      "words"
-    ],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-computemininotationlayout",
-    "name": "computeMiniNotationLayout",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-drawdrumsymbol",
-    "name": "drawDrumSymbol",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-drumnotationmini",
-    "name": "DrumNotationMini",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-durationtovexflow",
-    "name": "durationToVexFlow",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-estimatemininotationrenderwidth",
-    "name": "estimateMiniNotationRenderWidth",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-getdrumsymbolchar",
-    "name": "getDrumSymbolChar",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-isdottedduration",
-    "name": "isDottedDuration",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-isdottedsixteenthduration",
-    "name": "isDottedSixteenthDuration",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-keyedhighlightsyncoptions",
-    "name": "KeyedHighlightSyncOptions",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-notationstyle",
-    "name": "NotationStyle",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-notationstyleinput",
-    "name": "NotationStyleInput",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-paintsvgdescendants",
-    "name": "paintSvgDescendants",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-readmininotationnoteheadbounds",
-    "name": "readMiniNotationNoteheadBounds",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-reapplyactivekeyhighlight",
-    "name": "reapplyActiveKeyHighlight",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-resolveminidrumsymboldrawy",
-    "name": "resolveMiniDrumSymbolDrawY",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-resolveminidrumsymbolscale",
-    "name": "resolveMiniDrumSymbolScale",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-resolveminidrumsymbolyoffset",
-    "name": "resolveMiniDrumSymbolYOffset",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-resolvenotationstyle",
-    "name": "resolveNotationStyle",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-rhythmtemplatevariationcontrols",
-    "name": "RhythmTemplateVariationControls",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-rhythmtemplatevariationcontrolsprops",
-    "name": "RhythmTemplateVariationControlsProps",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-setsvgelementcolor",
-    "name": "setSvgElementColor",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-setvexflownotegroupcolor",
-    "name": "setVexFlowNoteGroupColor",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-sixteenthtickstovexflowduration",
-    "name": "sixteenthTicksToVexFlowDuration",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-svgcolorfillmode",
-    "name": "SvgColorFillMode",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-synckeyedsvghighlights",
-    "name": "syncKeyedSvgHighlights",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-notation-index-ts-vexflowdurationtobeats",
-    "name": "vexFlowDurationToBeats",
-    "path": "src/shared/notation/index.ts",
-    "kind": "component",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "notation"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -31009,36 +26829,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-palette-index-ts-labspalettefield",
-    "name": "LabsPaletteField",
-    "path": "src/shared/palette/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-palette-index-ts-labspalettefieldprops",
-    "name": "LabsPaletteFieldProps",
-    "path": "src/shared/palette/index.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
     "id": "src-shared-palette-index-ts-mockuppaletteapplyresult",
     "name": "MockupPaletteApplyResult",
     "path": "src/shared/palette/index.ts",
@@ -31099,32 +26889,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-palette-index-ts-parsecoolorsurl",
-    "name": "parseCoolorsUrl",
-    "path": "src/shared/palette/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-palette-index-ts-parsehexlistpaste",
-    "name": "parseHexListPaste",
-    "path": "src/shared/palette/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-palette-index-ts-parsepalettepaste",
     "name": "parsePalettePaste",
     "path": "src/shared/palette/index.ts",
@@ -31173,38 +26937,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "id": "src-shared-palette-labspalettebuilder-tsx-labspalettebuildervariant",
     "name": "LabsPaletteBuilderVariant",
     "path": "src/shared/palette/LabsPaletteBuilder.tsx",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api",
-      "react"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-palette-labspalettefield-tsx-labspalettefield",
-    "name": "LabsPaletteField",
-    "path": "src/shared/palette/LabsPaletteField.tsx",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Dense palette control: closed state is a swatch strip; click opens an `AnchoredPopover` with (moods, surprise, seed, image) and optional paste.",
-    "tags": [
-      "api",
-      "react"
-    ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-palette-labspalettefield-tsx-labspalettefieldprops",
-    "name": "LabsPaletteFieldProps",
-    "path": "src/shared/palette/LabsPaletteField.tsx",
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
@@ -31820,25 +27552,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "chords"
     ],
     "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-playback-instruments-index-ts-baseinstrument",
-    "name": "BaseInstrument",
-    "path": "src/shared/playback/instruments/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "Instruments exports",
-    "tags": [
-      "playback",
-      "api"
-    ],
-    "appsUsing": [
-      "chords",
-      "words"
-    ],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -32938,23 +28651,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-rhythm-index-ts-parsenotation",
-    "name": "parseNotation",
-    "path": "src/shared/rhythm/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "rhythm-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "rhythm"
-    ],
-    "appsUsing": [
-      "ui"
-    ],
-    "exportType": "named",
     "demoId": null
   },
   {
@@ -34676,36 +30372,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-test-contrastauditcore-ts-layout-heuristic-defaults",
-    "name": "LAYOUT_HEURISTIC_DEFAULTS",
-    "path": "src/shared/test/contrastAuditCore.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "WCAG contrast audit helpers — Vitest + e2e (browser fn must stay self-contained).",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-test-contrastauditcore-ts-parsecsscolortorgb",
     "name": "parseCssColorToRgb",
-    "path": "src/shared/test/contrastAuditCore.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "WCAG contrast audit helpers — Vitest + e2e (browser fn must stay self-contained).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-contrastauditcore-ts-relativeluminance",
-    "name": "relativeLuminance",
     "path": "src/shared/test/contrastAuditCore.ts",
     "kind": "utility",
     "stability": "stable",
@@ -34786,19 +30454,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-test-gesturescrollperfcore-ts-formatgesturescrollperfmessage",
-    "name": "formatGestureScrollPerfMessage",
-    "path": "src/shared/test/gestureScrollPerfCore.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Target ~60fps — allow one missed frame plus scheduler slack on CI.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-test-gesturescrollperfcore-ts-gesturescrollperfsample",
     "name": "GestureScrollPerfSample",
     "path": "src/shared/test/gestureScrollPerfCore.ts",
@@ -34821,19 +30476,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "shared-core",
     "description": "Target ~60fps — allow one missed frame plus scheduler slack on CI.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-horizontalscrollheuristiccore-ts-elementoverflowshorizontally",
-    "name": "elementOverflowsHorizontally",
-    "path": "src/shared/test/horizontalScrollHeuristicCore.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "True when an element is wider than its layout box (ignores tolerance).",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -35068,127 +30710,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-test-mocks-audio-ts-createmockaudiocontext",
-    "name": "createMockAudioContext",
-    "path": "src/shared/test/mocks/audio.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Canonical AudioContext / OfflineAudioContext mocks for tests. Re-exports the long-standing helpers in `src/shared/audio/__test__/mockAudioContext.ts` and adds an OfflineAudioContext factory used by rendering tests. Prefer these over hand-rolling per-test mocks so assertions stay stable as the real audio layer evolves.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-mocks-audio-ts-createmockgainnode",
-    "name": "createMockGainNode",
-    "path": "src/shared/test/mocks/audio.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Canonical AudioContext / OfflineAudioContext mocks for tests. Re-exports the long-standing helpers in `src/shared/audio/__test__/mockAudioContext.ts` and adds an OfflineAudioContext factory used by rendering tests. Prefer these over hand-rolling per-test mocks so assertions stay stable as the real audio layer evolves.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-mocks-audio-ts-createmockofflineaudiocontext",
-    "name": "createMockOfflineAudioContext",
-    "path": "src/shared/test/mocks/audio.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Minimal OfflineAudioContext fake. Enough for \"did rendering complete?\" style tests; do not use for numerical DSP assertions.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-mocks-audio-ts-createmocksourcenode",
-    "name": "createMockSourceNode",
-    "path": "src/shared/test/mocks/audio.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Canonical AudioContext / OfflineAudioContext mocks for tests. Re-exports the long-standing helpers in `src/shared/audio/__test__/mockAudioContext.ts` and adds an OfflineAudioContext factory used by rendering tests. Prefer these over hand-rolling per-test mocks so assertions stay stable as the real audio layer evolves.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-mocks-audio-ts-mockaudiocontext",
-    "name": "MockAudioContext",
-    "path": "src/shared/test/mocks/audio.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Canonical AudioContext / OfflineAudioContext mocks for tests. Re-exports the long-standing helpers in `src/shared/audio/__test__/mockAudioContext.ts` and adds an OfflineAudioContext factory used by rendering tests. Prefer these over hand-rolling per-test mocks so assertions stay stable as the real audio layer evolves.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-mocks-audio-ts-mockofflineaudiocontext",
-    "name": "MockOfflineAudioContext",
-    "path": "src/shared/test/mocks/audio.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Canonical AudioContext / OfflineAudioContext mocks for tests. Re-exports the long-standing helpers in `src/shared/audio/__test__/mockAudioContext.ts` and adds an OfflineAudioContext factory used by rendering tests. Prefer these over hand-rolling per-test mocks so assertions stay stable as the real audio layer evolves.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-mocks-fetch-ts-mockfetch",
-    "name": "mockFetch",
-    "path": "src/shared/test/mocks/fetch.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Install a mocked global `fetch` that resolves to a configurable JSON body. ```ts import { mockFetch } from '../../shared/test/mocks/fetch'; beforeEach(() => { mockFetch({ status: 'ok' }); }); ``` Returns the underlying mock so tests can assert on calls or override the implementation for specific URLs.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-mocks-fetch-ts-restorefetch",
-    "name": "restoreFetch",
-    "path": "src/shared/test/mocks/fetch.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Restore whatever `fetch` was present before a test mocked it. Pair with a `const original = globalThis.fetch` snapshot in `beforeEach`.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-mocks-lazy-ts-synchronouslazystub",
-    "name": "synchronousLazyStub",
-    "path": "src/shared/test/mocks/lazy.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Create a synchronous stand-in for a `React.lazy`-loaded component. Use this to neutralize the dynamic-import tax in unit tests where the lazy-load behavior is not under test. ```ts import { synchronousLazyStub } from '../../shared/test/mocks/lazy'; vi.mock('./BeatChart', () => ({ default: synchronousLazyStub<{}>('BeatChart'), })); ``` The returned component renders a minimal DOM node so presence assertions still work. Pass a custom renderer when the surrounding test needs to observe specific markup from the lazy subtree. This helper is intentionally tiny; it exists to make the pattern discoverable and uniform across apps. Long-form migration for story/App.test.tsx, drums/App.test.tsx, and zines/App.test.tsx is tracked in Phase 1 of the codebase-health plan.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
     "id": "src-shared-test-moduleleak-register-ts-register",
     "name": "register",
     "path": "src/shared/test/moduleLeak/register.ts",
@@ -35341,19 +30862,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "class",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-test-zineboxscrollperfcore-ts-formatzineboxscrollperfmessage",
-    "name": "formatZineboxScrollPerfMessage",
-    "path": "src/shared/test/zineboxScrollPerfCore.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Target ~60fps — allow one missed frame plus scheduler slack on CI.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
     "demoId": null
   },
   {
@@ -35637,32 +31145,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "appsUsing": [
       "words"
     ],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-undo-labsundoshortcutlabel-ts-labsredoshortcutlabel",
-    "name": "labsRedoShortcutLabel",
-    "path": "src/shared/undo/labsUndoShortcutLabel.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Platform-appropriate label for Labs app-level undo/redo tooltips.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-undo-labsundoshortcutlabel-ts-labsundoshortcutlabel",
-    "name": "labsUndoShortcutLabel",
-    "path": "src/shared/undo/labsUndoShortcutLabel.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Platform-appropriate label for Labs app-level undo/redo tooltips.",
-    "tags": [],
-    "appsUsing": [],
     "exportType": "function",
     "demoId": null
   },
@@ -38921,23 +34403,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-zine-index-ts-bleedguideoverlay",
-    "name": "BleedGuideOverlay",
-    "path": "src/shared/zine/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [
-      "zines"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-zine-index-ts-bleedguideoverlayprops",
     "name": "BleedGuideOverlayProps",
     "path": "src/shared/zine/index.ts",
@@ -38955,21 +34420,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-zine-index-ts-bleedinchesforlabsprintspec",
-    "name": "bleedInchesForLabsPrintSpec",
-    "path": "src/shared/zine/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
-    "appsUsing": [
-      "zines"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-zine-index-ts-bleedtemplatedownloadinput",
     "name": "BleedTemplateDownloadInput",
     "path": "src/shared/zine/index.ts",
@@ -38980,21 +34430,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "api"
     ],
-    "appsUsing": [
-      "zines"
-    ],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-zine-index-ts-bleedtemplatefilename",
-    "name": "bleedTemplateFileName",
-    "path": "src/shared/zine/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [],
     "appsUsing": [
       "zines"
     ],

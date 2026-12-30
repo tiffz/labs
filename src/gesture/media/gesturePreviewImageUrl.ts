@@ -107,21 +107,6 @@ export function getGesturePreviewCacheSnapshot(
   return fileIds.map((id) => `${cacheVersions.get(id) ?? 0}:${peekGesturePreviewUrl(id, width) ? 1 : 0}`).join(',');
 }
 
-/** @deprecated Prefer {@link subscribeGesturePreviewCacheForIds} scoped to visible ids. */
-export function subscribeGesturePreviewCache(listener: () => void): () => void {
-  const proxy = () => listener();
-  const allIds = [...previewCache.keys()].map((key) => key.split('@')[0] ?? key);
-  return subscribeGesturePreviewCacheForIds(allIds, proxy);
-}
-
-/** @deprecated Prefer {@link getGesturePreviewCacheSnapshot}. */
-export function getGesturePreviewCacheVersion(): number {
-  let total = 0;
-  for (const version of cacheVersions.values()) total += version;
-  return total;
-}
-
-export { GESTURE_COMPACT_PREVIEW_THUMB_WIDTH, GESTURE_PREVIEW_THUMB_WIDTH } from './gestureMediaPolicy';
 
 function previewCacheKey(fileId: string, width = GESTURE_PREVIEW_THUMB_WIDTH): string {
   return `${fileId}@${width}`;

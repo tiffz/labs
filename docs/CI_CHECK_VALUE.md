@@ -127,9 +127,8 @@ Measured example: `react-hooks-baseline.json` was created at 684 on 2026-07-22, 
 are titled "unblock CI". It has cost more in maintenance than it has recovered in debt.
 
 **Prefer per-file baselines over a single total.** Per-file localises the debt, lets a file reach
-zero and drop out of the map, and makes progress legible in a diff. `css-important-baseline.json` and
-`knip-exports-baseline.json` have the right shape; `react-hooks-baseline.json`'s single `total: 684`
-does not — nobody can tell from it whether anything improved.
+zero and drop out of the map, and makes progress legible in a diff. `css-important-baseline.json`
+has the right shape; `react-hooks-baseline.json`'s single `total: 684` does not — nobody can tell from it whether anything improved.
 
 ## Escape hatch
 

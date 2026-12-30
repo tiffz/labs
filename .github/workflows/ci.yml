@@ -191,7 +191,7 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v7
       with:
-        fetch-depth: 0  # The unused-exports ratchet diffs against origin/main after a knip bump
+        fetch-depth: 0  # The opsec guard reads every commit since the base branch
 
     - name: Setup project (Node + cached deps)
       uses: ./.github/actions/setup-project
@@ -247,9 +247,6 @@ jobs:
 
     - name: Knip ignore config comments
       run: npm run check:knip-config
-
-    - name: Unused-exports ratchet
-      run: npm run check:knip-exports-ratchet
 
     - name: Registry drift (build inputs ↔ route registry)
       run: npm run check:registry-drift

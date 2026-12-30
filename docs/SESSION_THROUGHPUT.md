@@ -14,7 +14,7 @@ For **multi-bug / upgrade / spot-check** sessions, optimize for wall-clock and t
 3. **Timebox upgrade spot-checks** — smoke a small app set, then stop and split remaining bugs into follow-ups (`labs-split-to-prs`).
 4. **Validating a concurrency or caching change means reproducing the COLD path.** Your machine is warm — caches populated, packages already fetched, dev server already built. CI never is. Parallelising a step that shares a cache passed locally and failed CI's first run because 27 `npx --yes` processes raced an empty npx cache. Point the tool at an empty cache (`npm_config_cache=<tmpdir>`), or a clean clone, before believing it. Root cause class: `warm-state-optimisation`.
 5. **Run the cheap gates before you commit, not by failing the expensive ones.**
-   `npm run verify:quick` (~7s: ui-copy, knip-exports ratchet, react-hooks ratchet, agent-guidance,
+   `npm run verify:quick` (~7s: ui-copy, knip, react-hooks ratchet, agent-guidance,
    `typecheck:full`) catches most of what a pre-commit or pre-push hook would, at 1/60th the cost. In one
    session three separate pushes died on gates in that list, each after a full 90-500s presubmit
    had already run. The hook is a backstop, not a discovery mechanism.

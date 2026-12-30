@@ -30,7 +30,3 @@ export function summarizeGestureScrollFrames(frameMs: number[]): {
     p95FrameMs: sorted[p95Index] ?? 0,
   };
 }
-
-export function formatGestureScrollPerfMessage(sample: GestureScrollPerfSample): string {
-  return `scroll perf: maxFrame=${sample.maxFrameMs.toFixed(1)}ms p95=${sample.p95FrameMs.toFixed(1)}ms longTasks=${sample.longTaskCount} maxLong=${sample.maxLongTaskMs.toFixed(1)}ms`;
-}

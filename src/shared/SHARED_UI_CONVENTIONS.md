@@ -352,10 +352,6 @@ Use shared **`KeyInput`** (`src/shared/components/music/KeyInput.tsx`) for any m
 - **App theming** — pass `className` + `dropdownClassName` (see `stanza-key-dropdown`, `encore-repertoire-key-dropdown`, `words-key-dropdown` in app CSS).
 - **Transpose helpers** — `transposeSongKey` / `formatSongKeyDisplay` in `songKeyFormat.ts` preserve quality when shifting pitch.
 
-### Comic palette field (`LabsPaletteField`)
-
-Dense hosts (Scrapboard rail) use [`LabsPaletteField`](palette/LabsPaletteField.tsx): closed **swatch strip** → `AnchoredPopover` with [`LabsPaletteBuilder`](palette/LabsPaletteBuilder.tsx) (+ optional paste). Keep Lyrefly/workbench inline `LabsPaletteBuilder` when the stage already budgets vertical space for the full panel. See [`palette/README.md`](palette/README.md).
-
 ### Wikimedia image field (`LabsWikimediaImageField`)
 
 Dense hosts use [`LabsWikimediaImageField`](media/LabsWikimediaImageField.tsx): closed **thumbnail + title** trigger → `AnchoredPopover` with [`LabsWikimediaImageSearch`](media/LabsWikimediaImageSearch.tsx). Prefer this over always-inline search lists in side rails. Keep inline `LabsWikimediaImageSearch` only when the surface already budgets vertical space for results.
@@ -367,7 +363,6 @@ See [`docs/CHROME_UI_CONTRACT.md`](../../docs/CHROME_UI_CONTRACT.md) for chrome 
 | UI need                                | Use                                                        |
 | -------------------------------------- | ---------------------------------------------------------- |
 | Compact anchored picker                | `AnchoredPopover` + portaled token mirror on paper class   |
-| Comic palette in a dense side rail     | `LabsPaletteField` (swatch trigger → builder menu)         |
 | Wikimedia photo in a dense side rail   | `LabsWikimediaImageField` (thumb trigger → search menu)    |
 | Multi-row editor inside scrolling rail | Inline disclosure (Edit/Done) — **not** a portaled popover |
 | Full app shell on portaled node        | **Never** — mirror tokens on dropdown root only            |
@@ -468,7 +463,6 @@ Some primitives live under `src/<app>/ui/` because their data shapes are app-spe
 - **`appearance` contract** — pass `appearance="drums|words|piano|chords|stanza|midi"` (typed `MetronomeAppearance`). Split shell + portaled settings panel share `--metro-*` tokens via `metronome-themes.css` (mirror `PlaybackFieldSelect`).
 - **`LabsSplitActionButton`** — generic split button; prefer `MetronomeSplitControl` for metronome UX.
 - **Portaled controls near playback bar** — Darbuka selection uses `isDrumsSelectionProtectedTarget()` so BPM/metronome/settings popovers do not clear note selection. Metronome settings popover class: `.labs-metronome-settings-popover`.
-- **`DrumAccentSettingsPanel`** — accent volume sliders; bind via `useAudioMixBus().channels.accent`.
 - **`useAudioMixBus`** / **`useMetronomePreferences`** — see [`docs/SHARED_AUDIO_PLATFORM.md`](../../docs/SHARED_AUDIO_PLATFORM.md).
 
 ## Staged uploads (`useLabsStagedUploads` / `LabsStagedUploadPanel`)

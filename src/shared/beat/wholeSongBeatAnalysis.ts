@@ -1,14 +1,9 @@
 import type { BeatAnalysisResult } from './findTheBeatAnalyzer';
 import { analyzeBeat } from './findTheBeatAnalyzer';
 import { decodeMediaToBuffer, type AnalysisProgress } from './decodeMediaForBeat';
-import {
-  BEAT_ANALYSIS_VERSION,
-  type AnalysisMetadata,
-  type PersistedAnalysisBundle,
-  isAnalysisVersionStale,
-} from './analysisVersion';
+import { BEAT_ANALYSIS_VERSION, type AnalysisMetadata, type PersistedAnalysisBundle } from './analysisVersion';
 
-export { BEAT_ANALYSIS_VERSION, isAnalysisVersionStale };
+export { BEAT_ANALYSIS_VERSION };
 export type { AnalysisMetadata, PersistedAnalysisBundle };
 
 export interface RunWholeSongBeatAnalysisParams {

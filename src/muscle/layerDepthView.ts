@@ -100,15 +100,3 @@ export function countVisibleNodesForView(
     isNodeVisibleAtPeelDepth(node, peelDepth),
   ).length;
 }
-
-export function groupNodesByLayerDepth(
-  nodes: readonly MuscleMemoryNode[],
-  peelDepth: LayerPeelDepth,
-): Record<MuscleLayerDepth, MuscleMemoryNode[]> {
-  const grouped: Record<MuscleLayerDepth, MuscleMemoryNode[]> = { 0: [], 1: [], 2: [], 3: [] };
-  for (const node of nodes) {
-    if (!isNodeVisibleAtPeelDepth(node, peelDepth)) continue;
-    grouped[node.layerDepth].push(node);
-  }
-  return grouped;
-}

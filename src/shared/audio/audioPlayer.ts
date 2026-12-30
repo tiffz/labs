@@ -478,13 +478,3 @@ export class AudioPlayer {
     this.ownsContext = true;
   }
 }
-
-/**
- * Create a pre-configured audio player for metronome-only usage
- */
-export function createMetronomePlayer(clickUrl: string): AudioPlayer {
-  return new AudioPlayer({
-    clickUrl,
-    enableReverb: false,
-  });
-}

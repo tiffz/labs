@@ -10,7 +10,7 @@ import {
 
 describe('audioPatternRegistry', () => {
   it('registers all music apps with playback', () => {
-    for (const app of ['count', 'midi', 'drums', 'words', 'piano', 'stanza', 'chords', 'encore', 'melodia']) {
+    for (const app of ['count', 'midi', 'drums', 'words', 'stanza', 'chords', 'encore', 'melodia']) {
       expect(AUDIO_PATTERN_REGISTRY[app], app).toBeDefined();
     }
   });

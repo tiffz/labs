@@ -10,31 +10,18 @@
  * - Update {@link keyboardShortcutsAuditStatus} when an app moves from partial → documented.
  */
 
-export { default as LabsKeyboardShortcutsDialog } from './LabsKeyboardShortcutsDialog';
 export { LabsKeyboardShortcutsHost } from './LabsKeyboardShortcutsHost';
-export { useLabsKeyboardShortcutsOpen } from './useLabsKeyboardShortcutsOpen';
-export { useLabsKeyboardShortcutsHelp } from './useLabsKeyboardShortcutsHelp';
 export {
   drumsKeyboardShortcutSections,
   encoreKeyboardShortcutSections,
   gestureKeyboardShortcutSections,
-  keyboardShortcutsAuditStatus,
-  KEYBOARD_SHORTCUTS_AUDIT_APPS,
   labsCommonEditingShortcutSection,
   labsCommonHelpShortcutSection,
-  labsKeyboardShortcutsHelpEntry,
-  labsUndoRedoShortcutEntries,
   sightKeyboardShortcutSections,
   stanzaKeyboardShortcutSections,
   wordsKeyboardShortcutSections,
   zineboxKeyboardShortcutSections,
 } from './commonShortcuts';
-export {
-  formatShortcutKeyToken,
-  isKeyboardShortcutsHelpEvent,
-  labsIsMacPlatform,
-  labsModifierKeyLabel,
-} from './labsKeyboardShortcutLabels';
 export type {
   LabsKeyboardShortcutEntry,
   LabsKeyboardShortcutSection,

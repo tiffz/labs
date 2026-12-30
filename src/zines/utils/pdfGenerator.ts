@@ -4,14 +4,7 @@ import type { BookletPageInfo, SpreadInfo, PDFGenerationOptions, PDFResult } fro
 import { convertToCMYK } from './imageProcessor';
 import { organizeIntoSpreads } from './spreadOrganizer';
 import { calculateRequiredContentPages } from './spreadPairing';
-import {
-  COMPRESSION_PRESETS,
-  getEffectiveCompressionSettings,
-  estimateUncompressedSize,
-  estimateCompressedSize,
-  getCompressionDescription,
-  formatFileSize,
-} from './pdfMetrics';
+import { COMPRESSION_PRESETS, getEffectiveCompressionSettings, estimateUncompressedSize, estimateCompressedSize, formatFileSize } from './pdfMetrics';
 
 // Re-export lightweight size/compression helpers so the existing public API
 // of this module stays stable. Import from './pdfMetrics' directly when you
@@ -20,7 +13,6 @@ export {
   COMPRESSION_PRESETS,
   estimateUncompressedSize,
   estimateCompressedSize,
-  getCompressionDescription,
   formatFileSize,
 };
 
@@ -756,21 +748,6 @@ export async function createPDF(
       ? estimateUncompressedSize(pages, spreads) 
       : undefined,
   };
-}
-
-/**
- * Downloads the generated PDF
- */
-export async function downloadPDF(
-  pages: BookletPageInfo[],
-  spreads: SpreadInfo[],
-  options: PDFGenerationOptions,
-  filename: string = 'zine.pdf',
-  onProgress?: (progress: number) => void
-): Promise<PDFResult> {
-  const result = await createPDF(pages, spreads, options, filename, onProgress);
-  saveAs(result.blob, result.fileName);
-  return result;
 }
 
 /**

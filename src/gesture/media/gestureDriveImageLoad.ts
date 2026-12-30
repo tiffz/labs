@@ -38,12 +38,3 @@ export async function fetchDriveImageBlob(
   const blob = new Blob([buffer], { type: mimeType });
   return { blob, mimeType };
 }
-
-export async function fetchDriveImageObjectUrl(
-  accessToken: string,
-  fileId: string,
-  name?: string,
-): Promise<string> {
-  const { blob } = await fetchDriveImageBlob(accessToken, fileId, name);
-  return URL.createObjectURL(blob);
-}

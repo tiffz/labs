@@ -32,7 +32,7 @@ if (files.length === 0) {
 }
 
 const BPM_BENCHMARK_PATTERN =
-  '^src/shared/beat/(bpmDetectionBenchmark\\.test\\.ts|regression/tempoDetectorInterface\\.ts|regression/tempoDetectors\\.ts|regression/tempoDetectorCore\\.ts|tempoEnsemble\\.ts|regression/syntheticAudioGenerator\\.ts|bpmAccuracyTest\\.ts)$';
+  '^src/shared/beat/(bpmDetectionBenchmark\\.test\\.ts|regression/tempoDetectorInterface\\.ts|regression/tempoDetectors\\.ts|regression/tempoDetectorCore\\.ts|tempoEnsemble\\.ts|regression/syntheticAudioGenerator\\.ts)$';
 
 const BEAT_SCOPE_PATTERN = '^src/shared/beat/';
 const REGRESSION_PATTERN = '\\.regression\\.test\\.(ts|tsx)$|^src/cats/';

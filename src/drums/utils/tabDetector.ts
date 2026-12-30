@@ -40,5 +40,3 @@ export function isTab(text: string): boolean {
 }
 
 // Re-export detection functions for direct use
-export { isDrumTab } from './drumTabParser';
-export { isGuitarTab } from './guitarTabParser';

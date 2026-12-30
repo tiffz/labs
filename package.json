@@ -102,7 +102,7 @@
     "test:changed": "git diff --name-only HEAD~1 -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' | head -1 > /dev/null && npm test || echo 'No TypeScript/JavaScript files changed, skipping tests'",
     "preview": "vite preview",
     "deploy": "npm run test:fast && npm run build && gh-pages -d dist",
-    "knip": "knip",
+    "knip": "knip && knip --production --include files",
     "knip:fix": "knip --fix",
     "presubmit": "node scripts/with-gate-lock.mjs node scripts/presubmit-with-timing.mjs",
     "presubmit:push": "npm run presubmit && npm run test:e2e:smoke && npm run audit:advisory",
@@ -127,12 +127,11 @@
     "prepare": "husky && node scripts/use-own-hooks.mjs",
     "check:react-hooks-ratchet": "node scripts/seed-check-cache.mjs eslint/react-hooks && node scripts/with-gate-lock.mjs node scripts/check-react-hooks-ratchet.mjs",
     "check:complexity-ratchet": "node scripts/check-complexity-ratchet.mjs",
-    "check:knip-exports-ratchet": "node scripts/check-knip-exports-ratchet.mjs",
     "check:node-modules-sync": "node scripts/check-node-modules-sync.mjs --fix",
     "check:registry-drift": "node scripts/check-registry-drift.mjs",
     "check:e2e-reach": "node scripts/check-e2e-reach.mjs",
     "check:component-size": "node scripts/check-component-size.mjs",
-    "verify:quick": "npm run check:ui-copy && npm run check:icon-font && npm run check:component-size && npm run check:knip-exports-ratchet && node scripts/check-react-hooks-ratchet.mjs --changed && npm run check:agent-guidance && npm run typecheck:full",
+    "verify:quick": "npm run check:ui-copy && npm run check:icon-font && npm run check:component-size && npm run knip && node scripts/check-react-hooks-ratchet.mjs --changed && npm run check:agent-guidance && npm run typecheck:full",
     "loops": "node scripts/agent-loops.mjs"
   },
   "lint-staged": {

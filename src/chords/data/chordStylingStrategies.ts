@@ -8,5 +8,4 @@
 export type { ChordStylingStrategyConfig } from '../../shared/music/chordStylingStrategies';
 export {
   CHORD_STYLING_STRATEGIES,
-  getAvailableChordStyleTimeSignatures,
 } from '../../shared/music/chordStylingStrategies';

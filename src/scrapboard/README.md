@@ -36,8 +36,7 @@ Rough comic page mockups: generated panel layouts, page cast + arrangements, and
 
 `ScrapboardBoardEditor` (this package) is a Scrapboard-only wrapper — Lyrefly Thumbs does not embed it.
 Thumbs renders the shared `src/shared/comic` engine (`PanelMockupSvg`, `MockupFitCanvas`,
-`buildPanelLayout`) directly with its own Riso Cube chrome, and maps script panels/dialogue/SFX
-into mockup fills via `src/lyrefly/utils/lyreflyScriptMockup.ts`. Lyrefly still uses legacy
+`buildPanelLayout`) directly with its own Riso Cube chrome. Lyrefly still uses legacy
 `PanelCompositionId` blob scenery when Scrapboard cast/arrangement fields are absent.
 
 ## Dev

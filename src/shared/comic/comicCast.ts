@@ -23,10 +23,6 @@ export function createDefaultCast(): ComicCastMember[] {
   }));
 }
 
-export function newCastMemberId(): string {
-  return `cast-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
 export function castMemberById(
   cast: ComicCastMember[],
   id: string | undefined,

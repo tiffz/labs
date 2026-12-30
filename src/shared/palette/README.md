@@ -2,25 +2,9 @@
 
 Comic color palette model, import/export helpers, and mockup role mapping used by Lyrefly and Scrapboard.
 
-## `LabsPaletteField` (dense hosts)
-
-Closed control is a **swatch strip**; click opens an `AnchoredPopover` with the builder (and optional hex/Coolors paste). Prefer this for side rails (Scrapboard).
-
-```tsx
-import { LabsPaletteField } from '../shared/palette';
-
-<LabsPaletteField
-  variant="sketchy"
-  label="Palette"
-  value={palette}
-  onApply={setPalette}
-  showPaste
-/>;
-```
-
 ## `LabsPaletteBuilder`
 
-Panel body for generating and applying a `ComicPalette` (inline, or inside `LabsPaletteField`):
+Panel body for generating and applying a `ComicPalette`:
 
 - **Mood presets** — `PALETTE_MOOD_PRESETS` from `src/shared/color` (vivid, pastel, neon, jewel, earth, muted, mixed…)
 - **Regenerate** — reshuffle within the current mood

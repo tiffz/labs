@@ -169,7 +169,6 @@ export default [
   {
     files: [
       'src/shared/beat/regression/**/*.{ts,tsx}',
-      'src/shared/beat/bpmAccuracyTest.ts',
       'scripts/**/*.{ts,mjs,js}',
     ],
     rules: {

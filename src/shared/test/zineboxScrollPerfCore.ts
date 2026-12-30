@@ -39,7 +39,3 @@ export type ZineboxScrollPerfSample = {
   longTaskCount: number;
   maxLongTaskMs: number;
 };
-
-export function formatZineboxScrollPerfMessage(sample: ZineboxScrollPerfSample): string {
-  return `scroll perf: maxFrame=${sample.maxFrameMs.toFixed(1)}ms p95=${sample.p95FrameMs.toFixed(1)}ms longTasks=${sample.longTaskCount} maxLong=${sample.maxLongTaskMs.toFixed(1)}ms`;
-}
