@@ -27,9 +27,11 @@ let pdfjsModule: typeof import('pdfjs-dist') | null = null;
 
 export async function loadPdfJs(): Promise<typeof import('pdfjs-dist')> {
   if (pdfjsModule) return pdfjsModule;
-  const pdfjs = await import('pdfjs-dist');
+  // pdf.js supports its legacy build back to Safari 18 and Chrome 125. The normal one leaves pages
+  // blank before Safari 26.2, Chrome 145 and Firefox 144. The worker must come from the same build.
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    'pdfjs-dist/build/pdf.worker.min.mjs',
+    'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
     import.meta.url,
   ).toString();
   pdfjsModule = pdfjs;
@@ -72,7 +74,7 @@ export async function resolveComicPdfSource(
 
 export async function loadPdfDocument(source: string | Uint8Array): Promise<import('pdfjs-dist').PDFDocumentProxy> {
   const pdfjs = await loadPdfJs();
-  const doc = await pdfjs.getDocument(source).promise;
+  const doc = await pdfjs.getDocument(typeof source === 'string' ? { url: source } : { data: source }).promise;
   return doc;
 }
 
