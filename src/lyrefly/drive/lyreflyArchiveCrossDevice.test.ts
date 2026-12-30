@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listLyreflyDirtyRows, lyreflyDb } from '../db/lyreflyDb';
 import {
   addPublishLogEntry,
+  deleteLyreflyProject,
   deletePressMemorabiliaEntry,
   ensureLyreflyArchive,
   updatePublishLogEntry,
@@ -33,7 +34,11 @@ vi.mock('../../shared/drive/driveFetch', () => ({
 }));
 
 import { driveGetMedia, driveListFiles } from '../../shared/drive/driveFetch';
+import { stampFieldEdits } from '../../shared/drive/fieldEditClocks';
+import { LYREFLY_CLOCKED_FIELDS } from '../types/clockedFields';
+import { buildLyreflyDriveEnvelope } from './lyreflyDriveEnvelope';
 import { mergeLyreflySyncPayload } from './lyreflyDriveMerge';
+import { lyreflyPortfolioDriveBackupConfig as backup } from './lyreflyPortfolioDriveBackupConfig';
 import { readLyreflyLocalPayload, writeLyreflyLocalPayload } from './lyreflyLocalData';
 import { applyLyreflyProjectPackageToDb, buildLyreflyProjectPackageFromDb } from './lyreflyProjectPackageDb';
 import { downloadMissingLyreflyProjectSidecars } from './lyreflyProjectPackageDriveSync';
@@ -44,6 +49,7 @@ const driveGetMediaMock = driveGetMedia as unknown as ReturnType<typeof vi.fn>;
 
 const T0 = '2026-10-01T00:00:00.000Z';
 const T1 = '2026-10-02T00:00:00.000Z';
+const T2 = '2026-10-03T00:00:00.000Z';
 
 function row(id: string, platform = 'Bluesky'): PublishLogEntry {
   return { id, platform, publishedAt: '2026-09-30', url: `https://example.com/${id}` };
@@ -167,23 +173,61 @@ describe('comic settings across devices — full pull sequence', () => {
   }
   const before = { title: 'Working title', subtitle: 'old', status: 'archived', finalArtVersionId: 'draft' } as const;
   const after = { title: 'Final title', subtitle: 'new', status: 'wip', finalArtVersionId: 'final' } as const;
+  const edit = (project: ComicProject, at: string, patch: Partial<ComicProject>) =>
+    stampFieldEdits(project, { ...project, ...patch, updatedAt: at }, LYREFLY_CLOCKED_FIELDS, at);
+  async function seed(): Promise<ComicProject> {
+    const project = { ...(await seedHydratedProject([])), ...before };
+    await lyreflyDb.projects.put(project);
+    return project;
+  }
 
   it('the later rename, subtitle, status and final art reach a device that already has the comic', async () => {
-    const project = await seedHydratedProject([]);
-    await lyreflyDb.projects.update(project.id, before);
-
-    await pull({ ...project, ...after, updatedAt: T1 });
-
+    const project = await seed();
+    await pull(edit(project, T1, after));
     expect(await lyreflyDb.projects.get(project.id)).toMatchObject({ ...after, updatedAt: T1 });
   });
 
   it('an older copy on Drive does not undo them', async () => {
-    const project = await seedHydratedProject([]);
-    await lyreflyDb.projects.update(project.id, { ...after, updatedAt: T1 });
-
-    await pull({ ...project, ...before });
-
+    const project = await seed();
+    await lyreflyDb.projects.put(edit(project, T1, after));
+    await pull(project);
     expect(await lyreflyDb.projects.get(project.id)).toMatchObject({ ...after, updatedAt: T1 });
+  });
+
+  it('a later edit to another setting on the other device does not undo them', async () => {
+    const project = await seed();
+    await lyreflyDb.projects.put(edit(project, T1, after));
+    const cover = { kind: 'cover', id: 'r2' } as const;
+    await pull(edit(project, T2, { coverRef: cover }));
+    expect(await lyreflyDb.projects.get(project.id)).toMatchObject({ ...after, coverRef: cover });
+  });
+
+  it('a comic deleted here stays deleted while Drive still lists it', async () => {
+    const project = await seed();
+    await deleteLyreflyProject(project);
+    const env = buildLyreflyDriveEnvelope({ projects: [projectToSummary(project)] });
+    const { payload } = backup.mergePayload(await readLyreflyLocalPayload(), backup.envelopeToPayload(env), {
+      remoteEnvelope: env,
+    });
+    expect(payload.projects).toEqual([]);
+  });
+
+  it('a restored snapshot brings the comic back, and the delete on Drive does not take it again', async () => {
+    const project = await seed();
+    const snapshot = buildLyreflyDriveEnvelope({ projects: [projectToSummary(project)] });
+    await deleteLyreflyProject(project);
+    const onDrive = backup.buildEnvelope(await readLyreflyLocalPayload());
+    vi.useFakeTimers({ now: Date.now() + 1000, toFake: ['Date'] });
+
+    const restored = backup.mergePayload(await readLyreflyLocalPayload(), backup.envelopeToPayload(snapshot), {
+      remoteEnvelope: snapshot,
+      restoring: true,
+    }).payload;
+    const synced = backup.mergePayload(restored, backup.envelopeToPayload(onDrive), { remoteEnvelope: onDrive }).payload;
+    vi.useRealTimers();
+
+    expect(restored.projects.map((p) => p.id)).toEqual([project.id]);
+    expect(synced.projects.map((p) => p.id)).toEqual([project.id]);
   });
 });
 

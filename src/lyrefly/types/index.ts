@@ -7,8 +7,11 @@ import { parseScriptHtml } from '../script/scriptHtmlParser';
 import { analyzeScriptPacing } from '../script/scriptPacingAnalyzer';
 import type { LyreflyWorkflowStage } from '../workflow/lyreflyWorkflowStages';
 import type { MixamBindingType } from '../../shared/zine/bleedConfig';
+import type { FieldClocks } from '../../shared/drive/fieldEditClocks';
 import type { ComicPalette } from '../../shared/palette';
 import type { PageMockupSpec } from '../../shared/comic';
+import { pickFieldClocks } from '../../shared/drive/fieldEditClocks';
+import { LYREFLY_CARD_CLOCKED_FIELDS } from './clockedFields';
 import type { LyreflyComicSource } from './collections';
 
 export type LyreflyProjectStatus = 'draft' | 'wip' | 'finished' | 'archived';
@@ -131,6 +134,8 @@ export interface ComicProject {
    * Derived ids hang off it, so re-running an import finds the comic instead of duplicating it.
    */
   importKey?: string;
+  /** When the owner last edited each setting listed in `lyreflyClockedFields.ts`. */
+  fieldEditedAt?: FieldClocks;
   createdAt: string;
   updatedAt: string;
 }
@@ -181,6 +186,8 @@ export interface ComicProjectSummary {
   pageCount?: number;
   updatedAt: string;
   projectFolderId?: string;
+  /** Clocks of the fields above only; the package carries the rest. */
+  fieldEditedAt?: FieldClocks;
 }
 
 export type PageRevisionStage = 'thumbnail' | 'pencil' | 'inks' | 'colors' | 'final' | 'other';
@@ -516,6 +523,7 @@ export function projectToSummary(project: ComicProject): ComicProjectSummary {
     pageCount: project.pageCount,
     updatedAt: project.updatedAt,
     projectFolderId: project.projectFolderId,
+    fieldEditedAt: pickFieldClocks(project, LYREFLY_CARD_CLOCKED_FIELDS),
   };
 }
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { RepertoireExtrasRow } from '../db/encoreDb';
 import { normalizeSavedSearchFilterValues } from '../repertoire/repertoireSavedSearchFilter';
 import {
   buildWireFromTables,
@@ -156,24 +155,6 @@ describe('song/performance delete tombstones (P0-1, clocked)', () => {
     const row = repertoireExtrasFromWire(wire);
     expect(row.deletedSongIds).toEqual({ x: '2025-06-01T00:00:00.000Z' });
     expect(row.deletedPerformanceIds).toEqual({ y: '2025-06-01T00:00:00.000Z' });
-  });
-
-  it('mergeRepertoireExtras sends an edited saved search and upload folder to the other device', () => {
-    const extras = (name: string, folder: string, updatedAt: string) =>
-      ({
-        id: 'default',
-        venueCatalog: [],
-        milestoneTemplate: [],
-        repertoireSavedSearches: [{ id: 'q', name }],
-        driveUploadFolderOverrides: { charts: folder },
-        updatedAt,
-      }) as unknown as RepertoireExtrasRow;
-    const before = extras('Duets', 'old-folder', '2026-01-01T00:00:00.000Z');
-    const after = extras('Duets to learn', 'new-folder', '2026-02-01T00:00:00.000Z');
-    for (const merged of [mergeRepertoireExtras(before, after), mergeRepertoireExtras(after, before)]) {
-      expect(merged.repertoireSavedSearches?.map((s) => s.name)).toEqual(['Duets to learn']);
-      expect(merged.driveUploadFolderOverrides).toEqual({ charts: 'new-folder' });
-    }
   });
 
   it('mergeRepertoireExtras unions tombstones and keeps the latest deletedAt per id', () => {

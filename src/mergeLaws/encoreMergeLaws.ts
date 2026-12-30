@@ -27,6 +27,8 @@ import {
   iso,
   stamp,
   T0,
+  ONE_CLOCK,
+  EACH_ITS_OWN,
 } from './mergeLawKit';
 
 const idRow = (id: string, label: string) => [{ id, label, createdAt: T0 }];
@@ -55,6 +57,8 @@ const rowComesBack =
     filterTombstonedRows(deletedOnLocal ? merge([], [stamp(row, 1)]) : merge([stamp(row, 1)], []), { [row.id]: iso(5) })
       .length > 0;
 
+/** A field clock needs a stamp on save, undo and redo. All three live in EncoreActionsContext.tsx. */
+const OWN_ENTRIES: Reasons = { ...EACH_ITS_OWN, delete: UNION.delete };
 const RICHER: Reasons = { newer: 'The longer text wins (ADR 0019), so a cut made on one device can come back.', ...KEPT };
 
 export const ENCORE: Table[] = [
@@ -65,6 +69,7 @@ export const ENCORE: Table[] = [
     at: stamp,
     merge: mergeSongPreservingExercises,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       createdAt: FIXED,
@@ -114,6 +119,7 @@ export const ENCORE: Table[] = [
     at: stamp,
     merge: mergePerformancePreservingVideos,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       createdAt: FIXED,
@@ -125,7 +131,7 @@ export const ENCORE: Table[] = [
       videoShortcutDriveFileId: f('a', 'b'),
       videoTargetDriveFileId: f('a', 'b'),
       externalVideoUrl: f('a', 'b'),
-      videos: f(idRow('v', 'a'), idRow('v', 'b'), { delete: UNION.delete }, { beside: idRow('w', 'c') }),
+      videos: f(idRow('v', 'a'), idRow('v', 'b'), OWN_ENTRIES, { beside: idRow('w', 'c') }),
       primaryVideoId: f('a', 'b'),
       notes: f('a', 'b'),
       role: f('Lead vocal', 'Harmony'),
@@ -135,11 +141,12 @@ export const ENCORE: Table[] = [
   }),
   table<RepertoireExtrasRow>({
     name: 'Encore settings',
-    covers: [],
+    covers: ['encore/drive/repertoireWire.ts'],
     base: { id: 'default', venueCatalog: [], milestoneTemplate: [], updatedAt: T0 },
     at: stamp,
     merge: mergeRepertoireExtras,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       updatedAt: 'the clock',
@@ -149,10 +156,10 @@ export const ENCORE: Table[] = [
       currentlyLearningSpotifyPlaylistId: f('a', 'b', KEPT),
       lastSyncedLearningPlaylistTrackIds: f(['a'], ['b'], UNION),
       repertoireSpotifySyncPerformedOnly: f(true, false, KEPT),
-      repertoireSavedSearches: f(idRow('q', 'a'), idRow('q', 'b'), { delete: UNION.delete }, { beside: idRow('r', 'c') }),
+      repertoireSavedSearches: f(idRow('q', 'a'), idRow('q', 'b'), OWN_ENTRIES, { beside: idRow('r', 'c') }),
       tableUi: f({ repertoire: 'a' }, { repertoire: 'b' }, KEPT),
-      driveUploadFolderOverrides: f({ charts: 'a' }, { charts: 'b' }, { delete: UNION.delete }, { beside: { takes: 'c' } }),
-      driveUploadFolderOverrideLabels: f({ charts: 'a' }, { charts: 'b' }, { delete: UNION.delete }, { beside: { takes: 'c' } }),
+      driveUploadFolderOverrides: f({ charts: 'a' }, { charts: 'b' }, OWN_ENTRIES, { beside: { takes: 'c' } }),
+      driveUploadFolderOverrideLabels: f({ charts: 'a' }, { charts: 'b' }, OWN_ENTRIES, { beside: { takes: 'c' } }),
       driveContentIndex: f({ h: { driveFileId: 'a' } }, { h: { driveFileId: 'b' } }, KEPT),
       deletedExerciseRunIds: 'delete records: they only grow',
       deletedSongIds: 'delete records: they only grow',
@@ -167,6 +174,7 @@ export const ENCORE: Table[] = [
     at: stamp,
     merge: mergeOriginalSongPreservingContent,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       createdAt: FIXED,

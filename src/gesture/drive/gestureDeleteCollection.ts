@@ -4,6 +4,7 @@ import {
 } from '../../shared/drive/driveAncestry';
 import { driveTrashFile } from '../../shared/drive/driveFetch';
 import { gestureDb } from '../db/gestureDb';
+import { startNewDrawTally } from '../db/gestureDrawCounts';
 import { notifyGestureLocalChange } from '../db/gestureChangeBus';
 import {
   addGestureDriveFileTombstones,
@@ -33,6 +34,7 @@ async function deletePackLocalRows(packId: string, driveFolderId?: string): Prom
 
 /** Remove Dexie rows for a pack without tombstones (Drive folder still exists elsewhere). */
 async function removePackLocalRowsOnly(packId: string): Promise<void> {
+  startNewDrawTally();
   await gestureDb.transaction(
     'rw',
     [

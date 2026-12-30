@@ -1,3 +1,8 @@
+import { mergeLyreflyCollections } from '../lyrefly/drive/lyreflyCollectionsSync';
+import { mergeLyreflySketchbook } from '../lyrefly/drive/lyreflySketchbookSync';
+import type { SketchbookSeed } from '../lyrefly/types';
+import type { LyreflyCollection, LyreflyCollectionMember, LyreflyCollectionPiece } from '../lyrefly/types/collections';
+import { LYREFLY_CARD_CLOCKED_FIELDS, LYREFLY_CLOCKED_FIELDS } from '../lyrefly/types/clockedFields';
 import { mergeLyreflySyncPayload } from '../lyrefly/drive/lyreflyDriveMerge';
 import { mergeLyreflyIdentities } from '../lyrefly/drive/lyreflyIdentitiesMerge';
 import {
@@ -37,6 +42,7 @@ import {
   iso,
   stamp,
   T0,
+  ONE_CLOCK,
 } from './mergeLawKit';
 
 const modules = { milestones: false, visualDev: false, script: false, layout: false, archive: false };
@@ -81,6 +87,8 @@ const packageFiles = ['lyrefly/drive/lyreflyPackageFieldMerge.ts'];
 const SAME_FILE = 'Page art never changes once saved, so a larger size is a better reading of the same file.';
 const UNSET: Reasons = { delete: 'Unset means never chosen. A deliberate "none" is [] or null, and it does win.' };
 
+const SEED_PARTS: Reasons = { delete: 'Parts union. Removing one leaves its id in removedAttachmentIds, which the merge honours.' };
+
 export const LYREFLY: Table[] = [
   table<ComicProject>({
     name: 'Lyrefly comic',
@@ -88,17 +96,20 @@ export const LYREFLY: Table[] = [
     base: project,
     at: stamp,
     merge: mergeLyreflyProjectFields,
+    clocked: LYREFLY_CLOCKED_FIELDS,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       createdAt: FIXED,
       updatedAt: 'the clock',
+      fieldEditedAt: 'the field clocks',
       pageCount: 'derived from the merged layout',
       layoutOrder: 'merged from layout.json, not here',
       title: req('a', 'b'),
       status: req('wip', 'archived'),
-      subtitle: f('a', 'b', KEPT),
-      coverRef: f({ kind: 'cover', key: 'a' }, { kind: 'cover', key: 'b' }, KEPT),
+      subtitle: f('a', 'b'),
+      coverRef: f({ kind: 'cover', key: 'a' }, { kind: 'cover', key: 'b' }),
       modules: req({ ...modules, script: true }, { ...modules, script: false }, { newer: 'A module turned on anywhere stays on.' }),
       milestones: f(milestone(false, 'a'), milestone(true, 'b'), {
         order: 'No screen edits these, so two devices never hold rival copies.',
@@ -108,20 +119,20 @@ export const LYREFLY: Table[] = [
       scriptDocumentId: req('a', 'b'),
       snapshotIds: f(['a'], ['b'], UNION, { empty: { value: [] } }),
       artVersionIds: f(['a'], ['b'], UNION),
-      finalArtVersionId: f('a', 'b', KEPT),
+      finalArtVersionId: f('a', 'b'),
       archiveId: f('a', 'b', thisDevice('Each device keeps its own binder id; the rows inside merge.')),
       brainstormHtml: f('a', 'b', KEPT),
       stageCompletion: f({ script: true }, { script: false }, STAGE_DONE),
       publicSnapshotDriveFileId: f('a', 'b', DRIVE_ID),
       distributionPdfDriveFileId: f('a', 'b', DRIVE_ID),
       projectFolderId: f('a', 'b', DRIVE_ID),
-      printSpec: f({ dpi: 300 }, { dpi: 600 }, KEPT),
-      colorPalette: f({ name: 'a' }, { name: 'b' }, KEPT),
+      printSpec: f({ dpi: 300 }, { dpi: 600 }),
+      colorPalette: f({ name: 'a' }, { name: 'b' }),
       developingAt: f(iso(1), iso(2)),
       mergedIntoId: f('a', 'b'),
       sources: f([{ songId: 'a' }], [{ songId: 'b' }]),
-      pipelineStatus: f('ready_to_draw', 'complete', KEPT),
-      priorityRank: f(1, 2, KEPT),
+      pipelineStatus: f('ready_to_draw', 'complete', thisDevice('Set by the import; no screen edits it.')),
+      priorityRank: f(1, 2),
       personaIds: f(['a'], ['b'], UNSET),
       seriesId: f('a', 'b', UNSET),
       importKey: f('a', 'b', thisDevice('Set once, by the import.')),
@@ -133,14 +144,17 @@ export const LYREFLY: Table[] = [
     base: summary,
     at: stamp,
     merge: (a, b) => mergeLyreflySyncPayload({ projects: [a] }, { projects: [b] }).payload.projects[0],
+    clocked: LYREFLY_CARD_CLOCKED_FIELDS,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       updatedAt: 'the clock',
+      fieldEditedAt: 'the field clocks',
       title: req('a', 'b'),
       status: req('wip', 'archived'),
-      subtitle: f('a', 'b', KEPT),
-      coverRef: f({ kind: 'cover', key: 'a' }, { kind: 'cover', key: 'b' }, KEPT),
+      subtitle: f('a', 'b'),
+      coverRef: f({ kind: 'cover', key: 'a' }, { kind: 'cover', key: 'b' }),
       pageCount: f(1, 2, { newer: 'The larger count wins here; the comic itself sets the real one.', ...KEPT }),
       projectFolderId: f('a', 'b', DRIVE_ID),
     },
@@ -164,13 +178,14 @@ export const LYREFLY: Table[] = [
     at: stamp,
     merge: mergeLyreflyPageNode,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       projectId: FIXED,
       createdAt: FIXED,
       updatedAt: 'the clock',
       displayName: f('a', 'b', KEPT),
-      scriptPageSectionId: f('a', 'b', KEPT),
+      scriptPageSectionId: f('a', 'b', thisDevice('No screen edits it.')),
       isSpread: req(true, false),
       activeRevisionId: f('a', 'b', KEPT, { empty: { value: null } }),
       revisionIds: f(['a'], ['b'], UNION, { empty: { value: [] } }),
@@ -183,6 +198,7 @@ export const LYREFLY: Table[] = [
     at: (row, clock) => ({ ...row, createdAt: iso(clock) }),
     merge: mergeLyreflyPageRevision,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       pageNodeId: FIXED,
@@ -205,6 +221,7 @@ export const LYREFLY: Table[] = [
     at: stamp,
     merge: mergeLyreflyVisualDevAsset,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       projectId: FIXED,
@@ -228,6 +245,7 @@ export const LYREFLY: Table[] = [
     at: stamp,
     merge: mergeLyreflyScriptDocument,
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       projectId: FIXED,
@@ -245,6 +263,7 @@ export const LYREFLY: Table[] = [
     merge: (a, b) =>
       mergeLyreflyArchive({ ...binder, publishLog: [a] }, { ...binder, publishLog: [b] }).archive.publishLog[0],
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       updatedAt: 'the clock',
@@ -274,6 +293,7 @@ export const LYREFLY: Table[] = [
       mergeLyreflyIdentities({ personas: [a], series: [], accounts: [] }, { personas: [b], series: [], accounts: [] })
         .personas[0],
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: { id: 'row key', updatedAt: 'the clock', name: req('a', 'b'), retiredAt: f(iso(1), iso(2)) },
   }),
   table<LyreflySeries>({
@@ -284,6 +304,7 @@ export const LYREFLY: Table[] = [
     merge: (a, b) =>
       mergeLyreflyIdentities({ personas: [], series: [a], accounts: [] }, { personas: [], series: [b], accounts: [] }).series[0],
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: { id: 'row key', updatedAt: 'the clock', title: req('a', 'b'), retiredAt: f(iso(1), iso(2)) },
   }),
   table<LyreflyAccount>({
@@ -295,6 +316,7 @@ export const LYREFLY: Table[] = [
       mergeLyreflyIdentities({ personas: [], series: [], accounts: [a] }, { personas: [], series: [], accounts: [b] })
         .accounts[0],
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       updatedAt: 'the clock',
@@ -303,6 +325,110 @@ export const LYREFLY: Table[] = [
       url: req('a', 'b'),
       owner: req({ kind: 'persona', id: 'a' }, { kind: 'series', id: 'b' }),
       retiredAt: f(iso(1), iso(2)),
+    },
+  }),
+  table<SketchbookSeed>({
+    name: 'Lyrefly sketchbook idea',
+    covers: ['lyrefly/drive/lyreflySketchbookSync.ts'],
+    base: { id: 's', kind: 'idea', tags: [], status: 'active', sortOrder: 1, createdAt: T0, updatedAt: T0 },
+    at: stamp,
+    merge: (a, b) => mergeLyreflySketchbook([a], [b])[0],
+    tie: TIE,
+    oneClock: ONE_CLOCK,
+    fields: {
+      id: 'row key',
+      createdAt: FIXED,
+      updatedAt: 'the clock',
+      kind: req('idea', 'link'),
+      title: f('a', 'b'),
+      logline: f('a', 'b'),
+      bodyHtml: f('a', 'b'),
+      occurredOn: f('2026-01-01', '2026-01-02'),
+      url: f('a', 'b'),
+      fileName: f('a', 'b'),
+      mimeType: f('a', 'b'),
+      attachments: f([{ id: 'k', title: 'a' }], [{ id: 'k', title: 'b' }], SEED_PARTS, { beside: [{ id: 'j' }] }),
+      tags: f(['a'], ['b'], {}, { empty: { value: [] } }),
+      status: req('active', 'archived'),
+      promotedProjectId: f('a', 'b'),
+      sortOrder: req(1, 2),
+      deletedAt: f(iso(1), iso(2)),
+      blobDriveFileIds: f({ k: 'a' }, { k: 'b' }, SEED_PARTS),
+      removedAttachmentIds: 'delete records: they only grow',
+    },
+  }),
+  table<LyreflyCollection>({
+    name: 'Lyrefly collection',
+    covers: ['lyrefly/drive/lyreflyCollectionsSync.ts'],
+    base: { id: 'c', title: 'T', status: 'ongoing', createdAt: T0, updatedAt: T0 },
+    at: stamp,
+    merge: (a, b) => mergeLyreflyCollections({ collections: [a], pieces: [] }, { collections: [b], pieces: [] }).collections[0],
+    tie: TIE,
+    oneClock: ONE_CLOCK,
+    fields: {
+      id: 'row key',
+      createdAt: FIXED,
+      updatedAt: 'the clock',
+      title: req('a', 'b'),
+      notes: f('a', 'b'),
+      status: req('ongoing', 'archived'),
+      sourceUrl: f('a', 'b'),
+      deletedAt: f(iso(1), iso(2)),
+    },
+  }),
+  table<LyreflyCollectionPiece>({
+    name: 'Lyrefly collection piece',
+    covers: ['lyrefly/drive/lyreflyCollectionsSync.ts'],
+    base: {
+      id: 'c',
+      collectionId: 'c',
+      driveFileId: 'd',
+      fileName: 'n',
+      mimeType: 'image/png',
+      order: 1,
+      createdAt: T0,
+      updatedAt: T0,
+    },
+    at: stamp,
+    merge: (a, b) => mergeLyreflyCollections({ collections: [], pieces: [a] }, { collections: [], pieces: [b] }).pieces[0],
+    tie: TIE,
+    oneClock: ONE_CLOCK,
+    fields: {
+      id: 'row key',
+      collectionId: FIXED,
+      createdAt: FIXED,
+      updatedAt: 'the clock',
+      title: f('a', 'b'),
+      occurredOn: f('2026-01-01', '2026-01-02'),
+      notes: f('a', 'b'),
+      driveFileId: req('a', 'b'),
+      fileName: req('a', 'b'),
+      mimeType: req('a', 'b'),
+      sourceUrl: f('a', 'b'),
+      order: req(1, 2),
+      usedInProjectIds: f(['a'], ['b'], UNION),
+      deletedAt: f(iso(1), iso(2)),
+    },
+  }),
+  table<LyreflyCollectionMember>({
+    name: 'Lyrefly work in a collection',
+    covers: ['lyrefly/drive/lyreflyCollectionsSync.ts'],
+    base: { id: 'm', collectionId: 'c', kind: 'work', refId: 'p', order: 1, createdAt: T0, updatedAt: T0 },
+    at: stamp,
+    merge: (a, b) =>
+      mergeLyreflyCollections({ collections: [], pieces: [], members: [a] }, { collections: [], pieces: [], members: [b] })
+        .members![0],
+    tie: TIE,
+    oneClock: ONE_CLOCK,
+    fields: {
+      id: 'row key',
+      collectionId: FIXED,
+      kind: FIXED,
+      refId: FIXED,
+      createdAt: FIXED,
+      updatedAt: 'the clock',
+      order: req(1, 2),
+      deletedAt: f(iso(1), iso(2)),
     },
   }),
 ];

@@ -1,6 +1,19 @@
 import { mergeGestureSyncPayload } from '../gesture/drive/gestureDriveMerge';
 import type { GestureDrawRecord, GesturePack, GesturePackFile } from '../gesture/types';
-import { FIXED, f, req, type Reasons, type Table, table, KEPT, UNION, TIE, iso, T0 } from './mergeLawKit';
+import {
+  FIXED,
+  f,
+  req,
+  type Reasons,
+  type Table,
+  table,
+  KEPT,
+  UNION,
+  TIE,
+  iso,
+  T0,
+  ONE_CLOCK,
+} from './mergeLawKit';
 
 const pack: GesturePack = { id: 'p', driveFolderId: 'folder', name: 'Hands', linkedAt: T0, lastIndexedAt: T0 };
 const photo: GesturePackFile = { driveFileId: 'x', packId: 'p', name: 'a.jpg', mimeType: 'image/jpeg' };
@@ -21,7 +34,8 @@ const gestureDeleteReturns = (options: Parameters<typeof mergeGestureSyncPayload
   return payload.packs.length > gone.packs.length || payload.packFiles.length > 0;
 };
 
-const DRAWS: Reasons = { newer: 'The larger count wins: draws only add up, and each device counts its own.' };
+const LARGER = 'The larger count wins: draws only add up, and each device counts its own.';
+const DRAWS: Reasons = { newer: LARGER, other: LARGER };
 
 export const GESTURE: Table[] = [
   table<GesturePack>({
@@ -31,6 +45,7 @@ export const GESTURE: Table[] = [
     at: (row, clock) => ({ ...row, lastIndexedAt: iso(clock) }),
     merge: (a, b) => mergeGestureSyncPayload(packOnly(a), packOnly(b)).payload.packs[0],
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'each device keeps its own id; the Drive folder is the key',
       driveFolderId: 'row key',
@@ -69,6 +84,7 @@ export const GESTURE: Table[] = [
         { packs: [pack], packFiles: [b], drawHistory: [] },
       ).payload.packFiles[0],
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       driveFileId: 'row key',
       packId: 'mapped to the collection on this device, checked by the merge tests',

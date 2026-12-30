@@ -6,12 +6,16 @@
  * draws in `byDevice`. For one device the larger count is always the later one, and the total is the
  * sum over devices. Draws in the total that no device claims are from before `byDevice` existed;
  * both copies hold the same ones, so the larger wins there too. No count ever goes down.
+ *
+ * One loss remains, once. Draws two devices made before this and had not synced keep only the larger
+ * count. A total does not say which draws are in it: 5 here and 3 on Drive is what 2 new draws look
+ * like, and also what 8 separate ones look like. Adding them would bring the inflation back.
  */
 import type { GestureDrawRecord, GestureDrawTally } from '../types';
 
 const DEVICE_ID_KEY = 'labs_gesture_draw_device_v1';
 /** Used when storage is blocked: this session counts as a device of its own. */
-const sessionId = newDeviceId();
+let sessionId = newDeviceId();
 
 function newDeviceId(): string {
   return crypto.randomUUID().slice(0, 8);
@@ -24,6 +28,18 @@ function deviceId(): string {
     return saved;
   } catch {
     return sessionId;
+  }
+}
+
+/**
+ * Start counting as a new device. Call when draw rows leave this device: its next count for the same
+ * photo starts at 1, which under the old id would hide behind the larger count on Drive.
+ */
+export function startNewDrawTally(): void {
+  try {
+    localStorage.removeItem(DEVICE_ID_KEY);
+  } catch {
+    sessionId = newDeviceId();
   }
 }
 

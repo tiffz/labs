@@ -1,3 +1,7 @@
+import {
+  mergeFieldEdits,
+  type ClockedField,
+} from '../../shared/drive/fieldEditClocks';
 import type { StanzaSong } from '../db/stanzaDb';
 import type { StanzaSongDriveRow } from '../drive/stanzaDriveEnvelope';
 import { mergeStanzaMarkers } from './stanzaMarkerMerge';
@@ -33,10 +37,7 @@ export function mergePracticeSource(
   return local.practiceSource ?? remote.practiceSource;
 }
 
-/**
- * Union two per-section maps; `top` wins a section both sides set. Nothing records a cleared section,
- * so an older copy brings it back rather than risk losing one set on another device.
- */
+/** Union two per-section maps; `top` wins a section both sides set. */
 function mergeSectionMaps<V>(
   top: Record<string, V> | undefined,
   under: Record<string, V> | undefined,
@@ -112,6 +113,10 @@ export function mergePracticeMarkers(local: StanzaSong, remote: MergeSide): Stan
     (remote as Partial<StanzaSong>).deletedMarkerIds,
   );
   if (!tombstones) return union;
+  const restored = mergeMarkerTombstones(
+    local.restoredMarkerIds,
+    (remote as Partial<StanzaSong>).restoredMarkerIds,
+  );
 
   // A marker survives its tombstone when the side still carrying it was touched afterwards — a
   // genuine re-add, or an undo (both bump `updatedAt`).
@@ -124,6 +129,7 @@ export function mergePracticeMarkers(local: StanzaSong, remote: MergeSide): Stan
     const vouchedAt = Math.max(
       localIds.has(m.id) ? local.updatedAt : 0,
       remoteIds.has(m.id) ? remote.updatedAt : 0,
+      restored?.[m.id] ?? 0,
     );
     return vouchedAt > deletedAt;
   });
@@ -136,11 +142,21 @@ export interface StanzaRicherMergeResult {
 }
 
 interface StanzaRicherMergeOptions {
-  /** Keep this row's settings whatever the clocks say (Organize: the owner chose the survivor). */
-  keepLocal?: boolean;
+  /** A Drive pull where the remote row is newer: take its settings where it has them. */
+  remoteWins?: boolean;
 }
 
-/** Merge two copies of a song. Each setting comes from the newer copy that has one. */
+/**
+ * Settings with a clock of their own, so an edit to one is not undone by a later edit to another.
+ * Drum patterns already follow the newer row, so a copy with no clock may hold the later edit.
+ */
+export const STANZA_CLOCKED_FIELDS: readonly ClockedField<StanzaSong>[] = [
+  { field: 'metronomeSongCalibration' },
+  { field: 'metronomeBySegmentId', perEntry: true },
+  { field: 'drumPatternBySegmentId', perEntry: true, needsBoth: true },
+];
+
+/** Merge two copies of a song. This device's settings win unless `remoteWins`. */
 export function mergeStanzaRicherSongMetadata(
   local: StanzaSong,
   remote: StanzaSongDriveRow | StanzaSong,
@@ -155,8 +171,7 @@ export function mergeStanzaRicherSongMetadataWithReport(
   opts?: StanzaRicherMergeOptions,
 ): StanzaRicherMergeResult {
   const remoteWouldWin = remote.updatedAt > local.updatedAt;
-  const [top, under] =
-    remoteWouldWin && !opts?.keepLocal ? [remote, local] : [local, remote];
+  const [top, under] = opts?.remoteWins ? [remote, local] : [local, remote];
   const newer = <K extends keyof StanzaSong & keyof StanzaSongDriveRow>(key: K) =>
     (top[key] ?? under[key]) as StanzaSong[K];
 
@@ -167,56 +182,59 @@ export function mergeStanzaRicherSongMetadataWithReport(
     localMarkerCount > stanzaMarkerCount(remote) &&
     markers.length >= localMarkerCount;
 
+  const song: StanzaSong = {
+    ...local,
+    title: remoteWouldWin ? remote.title : local.title,
+    driveSourceFileId: resolveDriveSourceFileIdForMerge(local, remote),
+    practiceSource: mergePracticeSource(local, remote),
+    markers,
+    stats: mergeSectionMaps(local.stats, remote.stats) ?? {},
+    // This device's tempo stays unless the clocks below say another device set it later.
+    metronomeBySegmentId: mergeSectionMaps(local.metronomeBySegmentId, remote.metronomeBySegmentId),
+    metronomeSongCalibration: local.metronomeSongCalibration ?? remote.metronomeSongCalibration,
+    deletedMarkerIds: mergeMarkerTombstones(
+      local.deletedMarkerIds,
+      (remote as Partial<StanzaSong>).deletedMarkerIds,
+    ),
+    restoredMarkerIds: mergeMarkerTombstones(
+      local.restoredMarkerIds,
+      (remote as Partial<StanzaSong>).restoredMarkerIds,
+    ),
+    metronomeTimingScope: newer('metronomeTimingScope'),
+    metronomeEnabled: mergePracticePlaybackToggle(local.metronomeEnabled, remote.metronomeEnabled),
+    metronomeGain: newer('metronomeGain'),
+    metronomeMuted: newer('metronomeMuted'),
+    drumsEnabled: mergePracticePlaybackToggle(local.drumsEnabled, remote.drumsEnabled),
+    drumPattern: newer('drumPattern'),
+    drumPatternBySegmentId: opts?.remoteWins
+      ? (remote.drumPatternBySegmentId ?? local.drumPatternBySegmentId)
+      : mergeSectionMaps(local.drumPatternBySegmentId, remote.drumPatternBySegmentId),
+    drumsGain: newer('drumsGain'),
+    drumsMuted: newer('drumsMuted'),
+    localTransposeSemitones: newer('localTransposeSemitones'),
+    localOriginalKey: newer('localOriginalKey'),
+    playbackRate: newer('playbackRate'),
+    primaryGain: newer('primaryGain'),
+    primaryMuted: newer('primaryMuted'),
+    skippedBySegmentId: mergePracticeSkippedBySegmentId(local, remote),
+    analysisCache: local.analysisCache ?? remote.analysisCache,
+    localMediaFingerprint: local.localMediaFingerprint ?? remote.localMediaFingerprint,
+    /**
+     * Adopting the remote fingerprint is what stops duplicate Drive uploads. A device that
+     * takes the remote `driveSourceFileId` (above) but keeps an empty fingerprint concludes via
+     * `mainMediaNeedsDriveUpload` that its bytes are unsynced, re-uploads them, and trashes the
+     * file the other device just wrote. Local wins when set, so a device that genuinely holds
+     * newer bytes still re-uploads.
+     */
+    driveMainMediaBytesFingerprint:
+      local.driveMainMediaBytesFingerprint ?? remote.driveMainMediaBytesFingerprint,
+    /** Encore federation link (ADR 0007) — otherwise it never reaches a second device. */
+    encoreSongId: local.encoreSongId ?? remote.encoreSongId,
+    stems: mergeStanzaStemTracks(local.stems, remote.stems) ?? local.stems,
+    updatedAt: Math.max(local.updatedAt, remote.updatedAt),
+  };
   return {
-    song: {
-      ...local,
-      title: remoteWouldWin ? remote.title : local.title,
-      driveSourceFileId: resolveDriveSourceFileIdForMerge(local, remote),
-      practiceSource: mergePracticeSource(local, remote),
-      markers,
-      stats: mergeSectionMaps(top.stats, under.stats) ?? {},
-      metronomeBySegmentId: mergeSectionMaps(top.metronomeBySegmentId, under.metronomeBySegmentId),
-      metronomeSongCalibration: newer('metronomeSongCalibration'),
-      deletedMarkerIds: mergeMarkerTombstones(
-        local.deletedMarkerIds,
-        (remote as Partial<StanzaSong>).deletedMarkerIds,
-      ),
-      metronomeTimingScope: newer('metronomeTimingScope'),
-      metronomeEnabled: mergePracticePlaybackToggle(local.metronomeEnabled, remote.metronomeEnabled),
-      metronomeGain: newer('metronomeGain'),
-      metronomeMuted: newer('metronomeMuted'),
-      drumsEnabled: mergePracticePlaybackToggle(local.drumsEnabled, remote.drumsEnabled),
-      drumPattern: newer('drumPattern'),
-      drumPatternBySegmentId: mergeSectionMaps(
-        top.drumPatternBySegmentId,
-        under.drumPatternBySegmentId,
-      ),
-      drumsGain: newer('drumsGain'),
-      drumsMuted: newer('drumsMuted'),
-      localTransposeSemitones: newer('localTransposeSemitones'),
-      localOriginalKey: newer('localOriginalKey'),
-      playbackRate: newer('playbackRate'),
-      primaryGain: newer('primaryGain'),
-      primaryMuted: newer('primaryMuted'),
-      skippedBySegmentId: mergePracticeSkippedBySegmentId(local, remote),
-      analysisCache: local.analysisCache ?? remote.analysisCache,
-      localMediaFingerprint: local.localMediaFingerprint ?? remote.localMediaFingerprint,
-      /**
-       * Adopting the remote fingerprint is what stops duplicate Drive uploads. A device that
-       * takes the remote `driveSourceFileId` (above) but keeps an empty fingerprint concludes via
-       * `mainMediaNeedsDriveUpload` that its bytes are unsynced, re-uploads them, and trashes the
-       * file the other device just wrote. Local wins when set, so a device that genuinely holds
-       * newer bytes still re-uploads.
-       */
-      driveMainMediaBytesFingerprint:
-        local.driveMainMediaBytesFingerprint ?? remote.driveMainMediaBytesFingerprint,
-      /** Encore federation link (ADR 0007) — otherwise it never reaches a second device. */
-      encoreSongId: newer('encoreSongId'),
-      stems:
-        mergeStanzaStemTracks(local.stems, remote.stems, { preferLocal: top === local }) ??
-        local.stems,
-      updatedAt: Math.max(local.updatedAt, remote.updatedAt),
-    },
+    song: mergeFieldEdits(song, local, remote as Partial<StanzaSong>, STANZA_CLOCKED_FIELDS),
     markersRecoveredFromLocal,
   };
 }

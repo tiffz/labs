@@ -5,7 +5,9 @@
  * type does not compile until it has a line. They sit outside the apps because no app may import
  * another. Only the test imports them, so none of this ships.
  */
-export type Law = 'same' | 'order' | 'newer' | 'delete' | 'tie';
+import type { ClockedField } from '../shared/drive/fieldEditClocks';
+
+export type Law = 'same' | 'order' | 'newer' | 'delete' | 'other' | 'tie';
 export type Reasons = Partial<Record<Law, string>>;
 
 export interface Field {
@@ -47,6 +49,10 @@ export interface Table {
   at: ((row: Row, clock: number) => Row) | null;
   /** Why two different edits with the same clock may differ between devices. */
   tie?: string;
+  /** Why a later edit to another field may bring an old value back, for fields without a clock. */
+  oneClock?: string;
+  /** Fields with a clock of their own. An edit in the test stamps it, as saving does. */
+  clocked?: readonly ClockedField<Row>[];
   base: Row;
   merge: (local: Row, remote: Row) => Row;
   deletes: DeleteCase[];
@@ -60,6 +66,8 @@ export function table<T extends object>(spec: {
   fields: { [K in keyof T]-?: Field | string };
   at: ((row: T, clock: number) => T) | null;
   tie?: string;
+  oneClock?: string;
+  clocked?: readonly ClockedField<T>[];
   base: T;
   merge: (local: T, remote: T) => T;
   deletes?: DeleteCase[];
@@ -76,6 +84,12 @@ export const UNION: Reasons = {
 export const thisDevice = (why: string): Reasons => ({ order: why, newer: why, ...KEPT });
 export const STAGE_DONE: Reasons = { newer: 'Done beats not done: a stage finished on either device stays finished.', ...KEPT };
 export const DRIVE_ID = thisDevice('Names a file on Drive. Either copy\'s file holds the same bytes, so this device keeps its own.');
+/** A field where each device keeps its own copy and nothing says which edit is later. */
+export const EACH_ITS_OWN = thisDevice(
+  'GAP: each device keeps its own value. The row has one clock, and an edit to anything moves it, so it cannot say which value is later.',
+);
+export const ONE_CLOCK =
+  'GAP: the row has one clock. A later edit to another field makes the whole row newer, old values included. Give a field a clock (fieldEditClocks.ts) to end it.';
 export const TIE = 'Equal clocks mean the same save, so each device keeps its own copy.';
 
 export const iso = (clock: number) => `2026-12-0${clock}T00:00:00.000Z`;

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { StanzaSong } from '../db/stanzaDb';
 import { applyStanzaSongPatch } from '../db/stanzaPendingEdits';
+import { stanzaSongRestoredByUndo } from '../utils/stanzaSongUndoRestore';
 import type { StanzaSongDriveRow } from './stanzaDriveEnvelope';
 import {
   applyStanzaConflictChoices,
   mergeDriveRowsIntoLocalLibrary,
+  restoreStanzaSnapshotRows,
   stanzaSongFromDriveRow,
 } from './stanzaDriveMerge';
 
@@ -638,63 +640,100 @@ describe('mergeDriveRowsIntoLocalLibrary', () => {
   });
 });
 
-describe('the later edit reaches both devices', () => {
+describe('an edit to one setting', () => {
   const tempo = (bpm: number) => ({ bpm, anchorMediaTime: 0, source: 'tap' as const });
   const sources = [
     { from: 'YouTube song', source: { ytId: 'yt' } },
     { from: 'upload', source: { ytId: null, localMediaFingerprint: '10:20' } },
   ];
-  /** The row both devices end up with: one still holds `older`, the other saved `newer` later. */
-  function settle(older: Partial<StanzaSong>, newer: Partial<StanzaSong>, source: Partial<StanzaSong>): StanzaSong {
-    const before = song({ id: 's', title: 'Song', updatedAt: 1000, ...source, ...older });
-    const after = song({ id: 's', title: 'Song', updatedAt: 2000, ...source, ...newer });
-    const there = mergeDriveRowsIntoLocalLibrary([before], [after as StanzaSongDriveRow]).nextRows[0];
-    const here = mergeDriveRowsIntoLocalLibrary([after], [before as StanzaSongDriveRow]).nextRows[0];
-    expect(there).toEqual(here);
-    return here;
+  const synced = (source: Partial<StanzaSong>) =>
+    song({
+      id: 's',
+      title: 'Song',
+      updatedAt: 1000,
+      metronomeSongCalibration: tempo(100),
+      metronomeBySegmentId: { verse: tempo(100), chorus: tempo(90) },
+      drumPatternBySegmentId: { verse: 'D---', chorus: 'K---' },
+      ...source,
+    });
+  const edit = (row: StanzaSong, now: number, patch: Partial<StanzaSong>) =>
+    applyStanzaSongPatch(row, patch, { now, touchUpdatedAt: true });
+  const pull = (local: StanzaSong, remote: StanzaSong) =>
+    mergeDriveRowsIntoLocalLibrary([local], [JSON.parse(JSON.stringify(remote)) as StanzaSongDriveRow]).nextRows[0];
+  /** The row two devices end up with, whichever pulls first. */
+  function settle(a: StanzaSong, b: StanzaSong): StanzaSong {
+    const onA = pull(a, b);
+    expect(pull(b, a)).toEqual(onA);
+    return onA;
   }
 
-  it.each(sources)('a corrected tempo ($from)', ({ source }) => {
-    const settled = settle({ metronomeSongCalibration: tempo(60) }, { metronomeSongCalibration: tempo(120) }, source);
-    expect(settled.metronomeSongCalibration?.bpm).toBe(120);
-  });
-
-  it.each(sources)('a corrected section tempo, next to a tempo set on the other device ($from)', ({ source }) => {
-    const settled = settle(
-      { metronomeBySegmentId: { verse: tempo(60), chorus: tempo(90) } },
-      { metronomeBySegmentId: { verse: tempo(120) } },
-      source,
-    );
-    expect(settled.metronomeBySegmentId).toEqual({ verse: tempo(120), chorus: tempo(90) });
-  });
-
-  it.each(sources)('drum patterns set for different sections on two devices ($from)', ({ source }) => {
-    const settled = settle(
-      { drumPatternBySegmentId: { verse: 'D---' } },
-      { drumPatternBySegmentId: { chorus: 'T---' } },
-      source,
-    );
-    expect(settled.drumPatternBySegmentId).toEqual({ verse: 'D---', chorus: 'T---' });
-  });
-
-  it('a mix layer renamed, turned down, muted and moved', () => {
-    const layer = (id: string, label: string, gain: number, muted: boolean) => ({
-      id,
-      label,
-      gain,
-      muted,
-      driveFileId: `file-${id}`,
-      localBlob: new Blob([]),
+  it.each(sources)('is not undone by a later edit to another setting ($from)', ({ source }) => {
+    const a = edit(synced(source), 2000, { metronomeSongCalibration: tempo(133) });
+    const b = edit(synced(source), 3000, {
+      title: 'Renamed',
+      metronomeMuted: true,
+      metronomeBySegmentId: { verse: tempo(120), chorus: tempo(90) },
     });
-    const settled = settle(
-      { stems: [layer('a', 'Track 1', 1, false), layer('b', 'Drums', 1, false)] },
-      { stems: [layer('b', 'Drums', 1, false), layer('a', 'Bass', 0.4, true)] },
-      { ytId: 'yt' },
-    );
-    expect(settled.stems?.map((s) => [s.label, s.gain, s.muted])).toEqual([
-      ['Drums', 1, false],
-      ['Bass', 0.4, true],
-    ]);
+    const settled = settle(a, b);
+    expect(settled.metronomeSongCalibration?.bpm).toBe(133);
+    expect(settled.metronomeBySegmentId?.verse.bpm).toBe(120);
+    expect(settled.title).toBe('Renamed');
+  });
+
+  it.each(sources)('loses to a later edit of the same setting ($from)', ({ source }) => {
+    const a = edit(synced(source), 2000, { metronomeSongCalibration: tempo(133) });
+    const b = edit(synced(source), 3000, { metronomeSongCalibration: tempo(140) });
+    expect(settle(a, b).metronomeSongCalibration?.bpm).toBe(140);
+  });
+
+  it.each(sources)('clears a section tempo on both devices ($from)', ({ source }) => {
+    const a = edit(synced(source), 2000, { metronomeBySegmentId: { chorus: tempo(90) } });
+    expect(settle(a, synced(source)).metronomeBySegmentId).toEqual({ chorus: tempo(90) });
+  });
+
+  it.each(sources)('clears a section drum pattern on the other device, as before ($from)', ({ source }) => {
+    const a = edit(synced(source), 2000, { drumPatternBySegmentId: { chorus: 'K---' } });
+    expect(pull(synced(source), a).drumPatternBySegmentId).toEqual({ chorus: 'K---' });
+  });
+
+  it('keeps drum patterns set for two sections, once both devices have clocks', () => {
+    const set = (v: string, c: string) => ({ drumPatternBySegmentId: { verse: v, chorus: c } });
+    const start = edit(synced({ ytId: 'yt' }), 1500, set('T---', 'T---'));
+    const settled = settle(edit(start, 2000, set('DD--', 'T---')), edit(start, 3000, set('T---', 'KK--')));
+    expect(settled.drumPatternBySegmentId).toEqual({ verse: 'DD--', chorus: 'KK--' });
+  });
+
+  it('keeps each device on its own tempo when neither row has a clock', () => {
+    const a = { ...synced({ ytId: 'yt' }), updatedAt: 2000, metronomeSongCalibration: tempo(133) };
+    const b = { ...synced({ ytId: 'yt' }), updatedAt: 3000 };
+    expect(pull(a, b).metronomeSongCalibration?.bpm).toBe(133);
+    expect(pull(b, a).metronomeSongCalibration?.bpm).toBe(100);
+  });
+
+  it('stays undone after an undo, once the edit was pushed', () => {
+    const before = synced({ ytId: 'yt' });
+    const after = edit(before, 2000, { metronomeSongCalibration: tempo(133) });
+    expect(settle(stanzaSongRestoredByUndo(before, 3000, after), after).metronomeSongCalibration?.bpm).toBe(100);
+  });
+});
+
+describe('restoreStanzaSnapshotRows', () => {
+  const start = { id: 'm0', time: 0, label: 'A' };
+  const later = ['Verse', 'Chorus', 'Outro'].map((label, i) => ({ id: `m${i + 1}`, time: 10 * (i + 1), label }));
+  const full = song({ id: 's', ytId: 'yt', title: 'Song', updatedAt: 1000, markers: [start, ...later] });
+  const deleted = applyStanzaSongPatch(full, { markers: [start] }, { now: 2000, touchUpdatedAt: true });
+
+  it('brings deleted sections back here, and on a device that already took the delete', () => {
+    const here = restoreStanzaSnapshotRows([deleted], [full as StanzaSongDriveRow], 3000).nextRows[0];
+    const there = mergeDriveRowsIntoLocalLibrary([deleted], [here as StanzaSongDriveRow]).nextRows[0];
+    const hereAgain = mergeDriveRowsIntoLocalLibrary([here], [deleted as StanzaSongDriveRow]).nextRows[0];
+    for (const row of [here, there, hereAgain]) expect(row.markers).toEqual(full.markers);
+  });
+
+  it('gives way to a delete made after the restore', () => {
+    const restored = restoreStanzaSnapshotRows([deleted], [full as StanzaSongDriveRow], 3000).nextRows[0];
+    const again = applyStanzaSongPatch(restored, { markers: [start] }, { now: 4000, touchUpdatedAt: true });
+    expect(mergeDriveRowsIntoLocalLibrary([restored], [again as StanzaSongDriveRow]).nextRows[0].markers).toEqual([start]);
   });
 });
 

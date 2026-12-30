@@ -116,11 +116,14 @@ export function stanzaSongFromDriveRow(row: StanzaSongDriveRow): StanzaSong | nu
 }
 
 function mergeOneSong(local: StanzaSong, remote: StanzaSongDriveRow): StanzaRicherMergeResult {
-  const merged = mergeStanzaRicherSongMetadataWithReport(local, remote);
-  // An upload Drive cannot play takes a newer "off" for these, not only a newer "on".
-  if (remote.updatedAt > local.updatedAt && !stanzaSongFromDriveRow(remote)) {
+  const remoteWins = remote.updatedAt > local.updatedAt;
+  const merged = mergeStanzaRicherSongMetadataWithReport(local, remote, { remoteWins });
+  // An upload Drive cannot play takes a newer "off" for these, not only a newer "on", and the newer
+  // practice stats whole.
+  if (remoteWins && !stanzaSongFromDriveRow(remote)) {
     merged.song.metronomeEnabled = remote.metronomeEnabled ?? local.metronomeEnabled;
     merged.song.drumsEnabled = remote.drumsEnabled ?? local.drumsEnabled;
+    if (Object.keys(remote.stats ?? {}).length > 0) merged.song.stats = remote.stats;
   }
   return merged;
 }
@@ -297,6 +300,28 @@ export function mergeDriveRowsIntoLocalLibrary(
 }
 
 /**
+ * Bring a snapshot back into the library. Restoring is a choice made now, so it beats every earlier
+ * delete of a section the snapshot holds, here and on devices that sync later. Songs removed since
+ * come back too: no song tombstones are passed.
+ */
+export function restoreStanzaSnapshotRows(
+  localRows: StanzaSong[],
+  snapshotSongs: StanzaSongDriveRow[],
+  now: number = Date.now(),
+): ReturnType<typeof mergeDriveRowsIntoLocalLibrary> {
+  const snapshotById = new Map(snapshotSongs.map((s) => [s.id, s]));
+  const reopened = localRows.map((row) => {
+    const back = (snapshotById.get(row.id)?.markers ?? []).filter(
+      (m) => m.id && row.deletedMarkerIds?.[m.id] != null,
+    );
+    if (back.length === 0) return row;
+    const restored = Object.fromEntries(back.map((m) => [m.id!, now]));
+    return { ...row, restoredMarkerIds: { ...row.restoredMarkerIds, ...restored } };
+  });
+  return mergeDriveRowsIntoLocalLibrary(reopened, snapshotSongs);
+}
+
+/**
  * Apply per-song conflict choices (ADR 0020) then run the normal library merge.
  * - `local`: drop remote row so this device's copy is kept.
  * - `remote`: force Drive metadata (inherit local audio blobs).
@@ -313,13 +338,15 @@ export function applyStanzaConflictChoices(params: {
    */
   tombstoneFileIds?: ReadonlySet<string>;
   youtubeTombstoneVideoIds?: ReadonlySet<string>;
+  localSongTombstoneIds?: ReadonlySet<string>;
 }): { nextRows: StanzaSong[]; remappedIds: Map<string, string>; report: StanzaDriveMergeReport } {
-  const { localRows, remoteSongs, choices, tombstoneFileIds, youtubeTombstoneVideoIds } = params;
+  const { localRows, remoteSongs, choices, tombstoneFileIds, youtubeTombstoneVideoIds, localSongTombstoneIds } = params;
   const localById = new Map(localRows.map((s) => [s.id, s] as const));
   const remoteForMerge = remoteSongs.filter((r) => choices.get(r.id) !== 'local');
   const merged = mergeDriveRowsIntoLocalLibrary(localRows, remoteForMerge, {
     tombstoneFileIds,
     youtubeTombstoneVideoIds,
+    localSongTombstoneIds,
   });
   const nextRows = merged.nextRows.map((row) => {
     if (choices.get(row.id) !== 'remote') return row;

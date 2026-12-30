@@ -1,5 +1,7 @@
 import { lyreflyDb } from '../db/lyreflyDb';
 import { projectToSummary, type ComicProject } from '../types';
+import { pickFieldClocks } from '../../shared/drive/fieldEditClocks';
+import { LYREFLY_PACKAGE_CLOCKED_FIELDS } from '../types/clockedFields';
 import type { LyreflySyncPayload } from './lyreflyDriveEnvelope';
 import { markLyreflyPackagePullPending } from './lyreflyPendingPackagePulls';
 import { writeLyreflySketchbookLocal } from './lyreflySketchbookSync';
@@ -74,6 +76,7 @@ export async function writeLyreflyLocalPayload(payload: LyreflySyncPayload): Pro
           snapshotIds: [],
           artVersionIds: [],
           pageCount: summary.pageCount,
+          fieldEditedAt: summary.fieldEditedAt,
           // Do not copy projectFolderId onto brand-new stubs. Sidecar download uses
           // summary.projectFolderId, and leaving the local row unset keeps first-hydrate
           // detection accurate (see applyLyreflyProjectPackageToDb / downloadMissing…).
@@ -93,6 +96,8 @@ export async function writeLyreflyLocalPayload(payload: LyreflySyncPayload): Pro
         subtitle: summary.subtitle,
         coverRef: summary.coverRef,
         pageCount: summary.pageCount,
+        // The card knows only its own fields; the package's clocks move with the package.
+        fieldEditedAt: { ...pickFieldClocks(current, LYREFLY_PACKAGE_CLOCKED_FIELDS), ...summary.fieldEditedAt },
         projectFolderId: summary.projectFolderId ?? current.projectFolderId,
         updatedAt: summary.updatedAt,
       });

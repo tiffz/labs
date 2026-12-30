@@ -1,16 +1,15 @@
-import type { ComicProjectSummary } from '../types';
+import type { ComicProjectSummary, LyreflyProjectStatus } from '../types';
+import { mergeFieldEdits } from '../../shared/drive/fieldEditClocks';
+import { LYREFLY_CARD_CLOCKED_FIELDS } from '../types/clockedFields';
 import type { LyreflySyncPayload } from './lyreflyDriveEnvelope';
 import { mergeLyreflyIdentities } from './lyreflyIdentitiesMerge';
 import { mergeLyreflySketchbook } from './lyreflySketchbookSync';
 import { mergeLyreflyCollections } from './lyreflyCollectionsSync';
 import {
-  filledRequiredText,
-  filledText,
   latest,
   localThenRemote,
   lww,
   mergeLyreflyRowByPolicy,
-  preferredThenOther,
   type LyreflyFieldMergePolicy,
 } from './lyreflyFieldMergePolicy';
 
@@ -20,6 +19,23 @@ export type LyreflyDriveMergeReport = {
   projectsFromRemoteOnly: number;
   projectsUpdatedFromRemote: number;
 };
+
+function statusRank(status: LyreflyProjectStatus): number {
+  switch (status) {
+    case 'archived':
+      return 4;
+    case 'finished':
+      return 3;
+    case 'wip':
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+function mergeStatus(a: LyreflyProjectStatus, b: LyreflyProjectStatus): LyreflyProjectStatus {
+  return statusRank(a) >= statusRank(b) ? a : b;
+}
 
 function projectChangedByMerge(
   local: ComicProjectSummary,
@@ -35,25 +51,28 @@ function projectChangedByMerge(
 }
 
 /**
- * Every {@link ComicProjectSummary} field and how two devices' gallery rows combine. Text and
- * status follow the newer row, as in the project package merge (`lyreflyPackageFieldMerge.ts`), which
- * reconciles the full project.
+ * Every {@link ComicProjectSummary} field and how two devices' gallery rows combine. A field
+ * with a clock follows its last edit; without one, this device's text wins when it has some. The
+ * project package merge (`lyreflyPackageFieldMerge.ts`) reconciles the full project.
  */
 const PROJECT_SUMMARY_MERGE_POLICY = {
   id: lww,
-  title: filledRequiredText,
-  status: lww,
-  subtitle: filledText,
-  coverRef: preferredThenOther,
+  title: (local, remote) => (local.trim().length > 0 ? local : remote),
+  status: mergeStatus,
+  subtitle: localThenRemote,
+  coverRef: localThenRemote,
   pageCount: (local, remote) => Math.max(local ?? 0, remote ?? 0) || undefined,
   updatedAt: latest,
   projectFolderId: localThenRemote,
+  // `mergeFieldEdits` decides, after the rules above.
+  fieldEditedAt: lww,
 } satisfies LyreflyFieldMergePolicy<ComicProjectSummary>;
 
 function mergeProject(local: ComicProjectSummary, remote: ComicProjectSummary): ComicProjectSummary {
-  return mergeLyreflyRowByPolicy(PROJECT_SUMMARY_MERGE_POLICY, local, remote, {
+  const merged = mergeLyreflyRowByPolicy(PROJECT_SUMMARY_MERGE_POLICY, local, remote, {
     preferLocal: local.updatedAt >= remote.updatedAt,
   });
+  return mergeFieldEdits(merged, local, remote, LYREFLY_CARD_CLOCKED_FIELDS);
 }
 
 function textFieldLost(local: string | undefined, remote: string | undefined, merged: string | undefined): boolean {
@@ -66,7 +85,7 @@ function textFieldLost(local: string | undefined, remote: string | undefined, me
 
 /**
  * ADR 0020 dry-run content-loss gate: true when auto-merging this project would
- * drop a non-empty title or subtitle one side wrote (the newer text wins).
+ * drop a non-empty title or subtitle one side wrote (merge keeps local text).
  */
 export function lyreflyProjectMergeWouldLoseContent(
   local: ComicProjectSummary,

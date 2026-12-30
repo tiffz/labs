@@ -5,7 +5,13 @@
 export type LabsPortfolioTombstone = {
   id: string;
   removedAt: string;
+  /** Last time someone brought it back. It is gone only while `removedAt` is later. */
+  restoredAt?: string;
 };
+
+function later(a: string | undefined, b: string | undefined): string | undefined {
+  return a !== undefined && (b === undefined || a >= b) ? a : b;
+}
 
 export function normalizePortfolioTombstones(
   tombstones: readonly LabsPortfolioTombstone[],
@@ -15,9 +21,9 @@ export function normalizePortfolioTombstones(
   for (const t of tombstones) {
     if (!t?.id?.trim() || typeof t.removedAt !== 'string') continue;
     const existing = byId.get(t.id);
-    if (!existing || existing.removedAt < t.removedAt) {
-      byId.set(t.id, { id: t.id, removedAt: t.removedAt });
-    }
+    const removedAt = later(existing?.removedAt, t.removedAt)!;
+    const restoredAt = later(existing?.restoredAt, t.restoredAt);
+    byId.set(t.id, { id: t.id, removedAt, ...(restoredAt ? { restoredAt } : {}) });
   }
   const list = Array.from(byId.values());
   list.sort((a, b) => (a.removedAt > b.removedAt ? -1 : a.removedAt < b.removedAt ? 1 : 0));
@@ -33,6 +39,16 @@ export function mergePortfolioTombstoneLists(
   return normalizePortfolioTombstones([...local, ...remote], max);
 }
 
-export function portfolioTombstoneIdSet(tombstones: readonly LabsPortfolioTombstone[]): ReadonlySet<string> {
-  return new Set(tombstones.map((t) => t.id));
+/** The ids that are gone now: removed, and not brought back since. */
+export function portfolioTombstoneIdSet(tombstones: readonly LabsPortfolioTombstone[]): Set<string> {
+  return new Set(tombstones.filter((t) => !t.restoredAt || t.removedAt > t.restoredAt).map((t) => t.id));
+}
+
+/** Mark `ids` as brought back. Ids nobody removed are left out. */
+export function restorePortfolioTombstones(
+  tombstones: readonly LabsPortfolioTombstone[],
+  ids: ReadonlySet<string>,
+  restoredAt = new Date().toISOString(),
+): LabsPortfolioTombstone[] {
+  return tombstones.map((t) => (ids.has(t.id) ? { ...t, restoredAt } : t));
 }

@@ -36,6 +36,7 @@ export type StanzaPracticeOverlayEntry = Pick<
   | 'localOriginalKey'
   | 'skippedBySegmentId'
   | 'deletedMarkerIds'
+  | 'fieldEditedAt'
   | 'stems'
   | 'updatedAt'
 > & {

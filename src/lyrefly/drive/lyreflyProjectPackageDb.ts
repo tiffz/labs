@@ -19,7 +19,8 @@ import {
   mergeLyreflyScriptDocument,
   mergeLyreflyVisualDevAsset,
 } from './lyreflyPackageFieldMerge';
-import { isLyreflyPackagePullPending } from './lyreflyPendingPackagePulls';
+import { mergeFieldEdits } from '../../shared/drive/fieldEditClocks';
+import { LYREFLY_CLOCKED_FIELDS } from '../types/clockedFields';
 import type { LyreflyProjectPackage } from './projectPackage';
 
 export async function buildLyreflyProjectPackageFromDb(
@@ -121,13 +122,12 @@ export async function applyLyreflyProjectPackageToDb(pkg: LyreflyProjectPackage)
           ? existing.updatedAt
           : pkg.project.updatedAt,
     };
+    if (existing) nextProject = mergeFieldEdits(nextProject, existing, pkg.project, LYREFLY_CLOCKED_FIELDS);
   } else {
     // The field policy unions id lists and ORs module flags; layout order comes from the
     // package's layout.json, which owns page order.
     nextProject = {
-      ...mergeLyreflyProjectFields(existing, pkg.project, {
-        clockIsRemotes: isLyreflyPackagePullPending(existing.id),
-      }),
+      ...mergeLyreflyProjectFields(existing, pkg.project),
       layoutOrder: mergedLayoutOrder,
       pageCount: mergedLayoutOrder.length,
     };

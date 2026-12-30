@@ -18085,6 +18085,103 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-fieldeditclocks-ts-clockedfield",
+    "name": "ClockedField",
+    "path": "src/shared/drive/fieldEditClocks.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`field`, or `field.entry` for a map, to the ISO time of its last edit.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-fieldeditclocks-ts-fieldclocks",
+    "name": "FieldClocks",
+    "path": "src/shared/drive/fieldEditClocks.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`field`, or `field.entry` for a map, to the ISO time of its last edit.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-fieldeditclocks-ts-mergefieldedits",
+    "name": "mergeFieldEdits",
+    "path": "src/shared/drive/fieldEditClocks.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`merged` with each clocked field taken from the copy that edited it last.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-fieldeditclocks-ts-pickfieldclocks",
+    "name": "pickFieldClocks",
+    "path": "src/shared/drive/fieldEditClocks.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The clocks of `fields` only, for a copy of the row that carries only those.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-fieldeditclocks-ts-stampfieldedits",
+    "name": "stampFieldEdits",
+    "path": "src/shared/drive/fieldEditClocks.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`after`, with a clock on each field an edit changed. `before` is the row the edit started from.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-fieldeditclocks-ts-stampfieldundo",
+    "name": "stampFieldUndo",
+    "path": "src/shared/drive/fieldEditClocks.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The same stamp for a row an undo or redo puts back. Undoing the first value a field ever had is not a decision to clear it, so it leaves no clock, and a value set on another device survives.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-fieldeditclocks-ts-withfieldclocks",
+    "name": "WithFieldClocks",
+    "path": "src/shared/drive/fieldEditClocks.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "`field`, or `field.entry` for a map, to the ISO time of its last edit.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-importdrivefile-ts-describedrivefileimportrejection",
     "name": "describeDriveFileImportRejection",
     "path": "src/shared/drive/importDriveFile.ts",
@@ -19421,7 +19518,20 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Generic tombstone list helpers for portfolio Drive apps (union by id, cap, newest wins).",
+    "description": "The ids that are gone now: removed, and not brought back since.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-restoreportfoliotombstones",
+    "name": "restorePortfolioTombstones",
+    "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Mark `ids` as brought back. Ids nobody removed are left out.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",

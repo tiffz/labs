@@ -1,7 +1,12 @@
 import type { StanzaMarker, StanzaSong, StanzaStemTrack } from '../stanza/db/stanzaDb';
 import type { StanzaSongDriveRow } from '../stanza/drive/stanzaDriveEnvelope';
 import { mergeDriveRowsIntoLocalLibrary } from '../stanza/drive/stanzaDriveMerge';
-import { type Reasons, type Field, f, req, type Table, table, KEPT, thisDevice, TIE } from './mergeLawKit';
+import { STANZA_CLOCKED_FIELDS } from '../stanza/utils/stanzaSongMetadataMerge';
+import {
+  buildStanzaPracticeOverlayFromRows,
+  mergeStanzaPracticeOverlayIntoRows,
+} from '../stanza/drive/stanzaPracticeOverlaySync';
+import { type Reasons, type Field, f, req, type Table, table, KEPT, thisDevice, EACH_ITS_OWN, ONE_CLOCK, TIE } from './mergeLawKit';
 
 const STANZA_FILES = [
   'stanza/drive/stanzaDriveMerge.ts',
@@ -18,11 +23,18 @@ const chorus: StanzaMarker = { id: 'm2', time: 20, label: 'Chorus' };
 const layer: StanzaStemTrack = { id: 'k', label: 'Bass', driveFileId: 'd1', localBlob: new Blob([]) };
 
 const NEEDS_RECORD: Reasons = { delete: 'An empty list alone may be a bare copy. A real delete leaves a record, checked below.' };
-const SECTION_MAP: Reasons = { delete: 'GAP: maps union per section and nothing records a cleared one, so it comes back.' };
+const STATS: Reasons = { ...EACH_ITS_OWN, delete: 'Practice time: no screen reads it now, and clearing a section keeps it.' };
 const BYTES = thisDevice('Describes the bytes on this device.');
 const STAYS_ON: Reasons = {
   newer: 'On beats off: a stale "off" must not clear a practice toggle (stanzaSongMetadataMerge.ts).',
   ...KEPT,
+};
+
+const sectionStats = (reasons: Reasons) =>
+  f({ m1: { totalMs: 5, lastPracticed: 1 } }, { m1: { totalMs: 9, lastPracticed: 2 } }, reasons, { beside: { m2: { totalMs: 1, lastPracticed: 1 } } });
+const STATS_FROM_NEWER = sectionStats({ order: STATS.order, delete: STATS.delete });
+const DRUM_SECTIONS: Reasons = {
+  order: 'GAP: until both copies have a clock for a section, the newer song brings its whole map, as it did before clocks.',
 };
 
 const stanzaFields: { [K in keyof StanzaSong]-?: Field | string } = {
@@ -36,15 +48,17 @@ const stanzaFields: { [K in keyof StanzaSong]-?: Field | string } = {
   title: req('X', 'Y'),
   markers: f([verse], [{ ...verse, time: 12 }], NEEDS_RECORD, { empty: { value: [] }, beside: [chorus] }),
   deletedMarkerIds: 'delete records: they only grow',
-  stats: f({ m1: { totalMs: 5, lastPracticed: 1 } }, { m1: { totalMs: 9, lastPracticed: 2 } }, SECTION_MAP, { beside: { m2: { totalMs: 1, lastPracticed: 1 } } }),
+  restoredMarkerIds: 'restore records: they only grow',
+  fieldEditedAt: 'the field clocks',
+  stats: sectionStats(STATS),
   driveSourceFileId: f('d1', 'd2', thisDevice('With no bytes here, take the link Drive has so the download can run.')),
-  encoreSongId: f('e1', 'e2', KEPT),
+  encoreSongId: f('e1', 'e2', thisDevice('Set once, when a song is opened from Encore.')),
   driveMainMediaBytesFingerprint: f('1:a', '2:a', BYTES),
   localMediaFingerprint: f('1:a', '2:a', BYTES),
   primaryGain: f(0.2, 0.9, KEPT),
   primaryMuted: f(true, false, KEPT),
-  metronomeBySegmentId: f({ m1: calibration(100) }, { m1: calibration(120) }, SECTION_MAP, { beside: { m2: calibration(90) } }),
-  metronomeSongCalibration: f(calibration(100), calibration(120), KEPT),
+  metronomeBySegmentId: f({ m1: calibration(100) }, { m1: calibration(120) }, {}, { beside: { m2: calibration(90) } }),
+  metronomeSongCalibration: f(calibration(100), calibration(120)),
   localTransposeSemitones: f(1, 2, KEPT),
   practiceSource: f('youtube', 'local', KEPT),
   localOriginalKey: f('C major', 'Am', KEPT),
@@ -55,7 +69,7 @@ const stanzaFields: { [K in keyof StanzaSong]-?: Field | string } = {
   playbackRate: f(0.5, 0.75, KEPT),
   drumsEnabled: f(true, false, STAYS_ON),
   drumPattern: f('D---', 'T---', KEPT),
-  drumPatternBySegmentId: f({ m1: 'D---' }, { m1: 'T---' }, SECTION_MAP, { beside: { m2: 'K---' } }),
+  drumPatternBySegmentId: f({ m1: 'D---' }, { m1: 'T---' }, DRUM_SECTIONS, { beside: { m2: 'K---' } }),
   drumsGain: f(0.2, 0.9, KEPT),
   drumsMuted: f(true, false, KEPT),
   skippedBySegmentId: f({ m1: true }, { m2: true }),
@@ -90,6 +104,8 @@ const sectionComesBack = (left: StanzaMarker[], deleted: string[]) => (deletedOn
 const LONGER_NAME =
   'GAP: names have no clock of their own, so the longer one wins. That saves a rename made on the older copy, ' +
   'and undoes a rename to something shorter.';
+const DRIVE_GAP = 'GAP: layers have no clock, and the copy from Drive wins. The newer song is no better guide: any edit moves its clock.';
+const DRIVE_WINS: Reasons = { order: DRIVE_GAP, newer: DRIVE_GAP };
 const LAYER_FILE = thisDevice('Drive names the file it holds, so its id wins on either device.');
 const layerComesBack = (deletedOnLocal: boolean) => {
   const kept = { ...stanzaBase, stems: [layer], updatedAt: 1 };
@@ -106,6 +122,8 @@ export const STANZA: Table[] = [
     at: (row, clock) => ({ ...row, updatedAt: clock }),
     merge: pullStanza,
     tie: TIE,
+    oneClock: ONE_CLOCK,
+    clocked: STANZA_CLOCKED_FIELDS,
     fields: stanzaFields,
     deletes: [
       { what: 'one of two sections', comesBack: sectionComesBack([chorus], ['m1']) },
@@ -113,6 +131,15 @@ export const STANZA: Table[] = [
       {
         what: 'every section but the unnamed first',
         comesBack: sectionComesBack([{ id: 'm0', time: 0, label: 'A' }], ['m1', 'm2']),
+      },
+      {
+        what: 'a section, when the other device saves something else after it',
+        comesBack: () => {
+          const later = { ...stanzaBase, title: 'Renamed', markers: [verse, chorus], updatedAt: 6 };
+          const deleted = { ...stanzaBase, markers: [chorus], deletedMarkerIds: { m1: 5 }, updatedAt: 5 };
+          return pullStanza(deleted, later).markers.length > 1;
+        },
+        except: 'GAP: a newer song that still holds the section reads as putting it back. An undo from an older build looks the same.',
       },
       { what: 'a mix layer', comesBack: layerComesBack, except: 'GAP: nothing records a removed layer.' },
       {
@@ -131,9 +158,12 @@ export const STANZA: Table[] = [
     at: (row, clock) => ({ ...row, updatedAt: clock }),
     merge: pullStanza,
     tie: TIE,
+    oneClock: ONE_CLOCK,
+    clocked: STANZA_CLOCKED_FIELDS,
     fields: {
       ...stanzaFields,
       driveSourceFileId: 'the "Stanza song" table',
+      stats: STATS_FROM_NEWER,
       metronomeEnabled: f(true, false, UPLOAD_TOGGLE),
       drumsEnabled: f(true, false, UPLOAD_TOGGLE),
     },
@@ -145,6 +175,7 @@ export const STANZA: Table[] = [
     at: songClock,
     merge: inSong<StanzaMarker>('markers'),
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       songClock: 'the clock',
@@ -159,15 +190,29 @@ export const STANZA: Table[] = [
     at: songClock,
     merge: inSong<StanzaStemTrack>('stems'),
     tie: TIE,
+    oneClock: ONE_CLOCK,
     fields: {
       id: 'row key',
       songClock: 'the clock',
       localBlob: 'bytes on this device, never in the backup',
-      label: req('Bass', 'Drums'),
+      label: req('Bass', 'Drums', DRIVE_WINS),
       driveFileId: f('d1', 'd2', LAYER_FILE),
       driveStemBytesFingerprint: f('1:a', '2:a', LAYER_FILE),
-      muted: f(true, false, KEPT),
-      gain: f(0.2, 0.9, KEPT),
+      muted: f(true, false, { ...DRIVE_WINS, ...KEPT }),
+      gain: f(0.2, 0.9, { ...DRIVE_WINS, ...KEPT }),
     },
+  }),
+  table<StanzaSong>({
+    name: 'Stanza practice overlay (the Encore side file)',
+    covers: ['stanza/drive/stanzaPracticeOverlaySync.ts'],
+    base: stanzaBase,
+    at: (row, clock) => ({ ...row, updatedAt: clock }),
+    // The app reads it after the song merge, onto the merged row.
+    merge: (a, b) =>
+      mergeStanzaPracticeOverlayIntoRows([pullStanza(a, b)], buildStanzaPracticeOverlayFromRows([b]))[0],
+    tie: TIE,
+    oneClock: ONE_CLOCK,
+    clocked: STANZA_CLOCKED_FIELDS,
+    fields: { ...stanzaFields, stats: STATS_FROM_NEWER },
   }),
 ];

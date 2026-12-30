@@ -45,7 +45,8 @@ export type LabsPortfolioDriveBackupConfig<
   mergePayload: (
     local: TPayload,
     remote: TPayload,
-    options?: { remoteEnvelope?: TEnvelope },
+    /** `restoring`: `remote` is a snapshot the person asked to bring back, not Drive's copy. */
+    options?: { remoteEnvelope?: TEnvelope; restoring?: boolean },
   ) => { payload: TPayload; report: TMergeReport };
   formatMergeReport: (report: TMergeReport) => string;
   mergeReportHasRemoteChanges: (report: TMergeReport) => boolean;

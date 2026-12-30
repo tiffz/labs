@@ -6,7 +6,7 @@ import type {
   PracticeRecord,
   ScalesProgressData,
 } from '../progress/types';
-import { normalizeScalesProgressPayload } from '../progress/store';
+import { normalizeScalesProgressPayload, REVIEW_ACCURACY_THRESHOLD } from '../progress/store';
 
 const MAX_HISTORY_PER_EXERCISE = 20;
 
@@ -74,6 +74,24 @@ function mergeIntroducedHands(
   return out;
 }
 
+/** True when the last run that counts on the flagged stage passed. History is newest first. */
+function reviewPassed(stageId: string | null, history: readonly PracticeRecord[]): boolean {
+  const last = history.find((run) => run.stageId === stageId && run.purpose !== 'drill');
+  return last !== undefined && last.accuracy >= REVIEW_ACCURACY_THRESHOLD;
+}
+
+/** Tries per stage: the side with more tries knows more, and a tie goes to the later practice. */
+function mergeStageMastery(
+  latest: ExerciseProgress['stageMastery'],
+  older: ExerciseProgress['stageMastery'],
+): ExerciseProgress['stageMastery'] {
+  const merged = { ...latest };
+  for (const [stageId, state] of Object.entries(older ?? {})) {
+    if (state.attemptCount > (merged[stageId]?.attemptCount ?? 0)) merged[stageId] = state;
+  }
+  return merged;
+}
+
 function mergeExerciseProgress(local: ExerciseProgress, remote: ExerciseProgress): ExerciseProgress {
   const exerciseId = local.exerciseId || remote.exerciseId;
   const history = mergeHistory(local.history ?? [], remote.history ?? []);
@@ -86,19 +104,21 @@ function mergeExerciseProgress(local: ExerciseProgress, remote: ExerciseProgress
     furtherStageId(exerciseId, local.currentStageId, remote.currentStageId) ??
     local.currentStageId ??
     remote.currentStageId;
-  // The review flag and the try counters describe the last practice, so they come from the device
-  // that practised last, with its clock.
   const latest = (local.lastPracticedAt ?? '') >= (remote.lastPracticedAt ?? '') ? local : remote;
+  const older = latest === local ? remote : local;
+  // A flag stays until that stage is played well again, on either device. Practice on another stage,
+  // or a drill, says nothing about it.
+  const flagged = [latest, older].find((side) => side.needsReview && !reviewPassed(side.reviewStageId, history));
   const notice = latest.pendingRegressNotice;
   return {
     exerciseId,
     completedStageId,
     currentStageId,
     history,
-    needsReview: latest.needsReview,
-    reviewStageId: latest.reviewStageId,
+    needsReview: flagged !== undefined,
+    reviewStageId: flagged?.reviewStageId ?? null,
     lastPracticedAt: latest.lastPracticedAt,
-    stageMastery: latest.stageMastery,
+    stageMastery: mergeStageMastery(latest.stageMastery, older.stageMastery),
     // "Moved back to stage X" is only true if the furthest stage of the two is still X.
     ...(notice?.toStageId === currentStageId ? { pendingRegressNotice: notice } : {}),
   };

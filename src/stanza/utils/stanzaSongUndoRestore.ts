@@ -1,4 +1,6 @@
+import { stampFieldUndo } from '../../shared/drive/fieldEditClocks';
 import type { StanzaSong } from '../db/stanzaDb';
+import { STANZA_CLOCKED_FIELDS } from './stanzaSongMetadataMerge';
 
 /**
  * The row an undo or redo writes when it puts back a whole-song snapshot.
@@ -9,9 +11,16 @@ import type { StanzaSong } from '../db/stanzaDb';
  * comes back. `mergePracticeMarkers` also assumes an undo bumps `updatedAt`: a restored section
  * only outlives its tombstone when its row was touched after the delete.
  *
+ * `undone` is the other side of the edit: the fields that differ get a new clock too.
+ *
  * Every snapshot restore in Stanza goes through here; `stanzaSongUndoRestore.test.ts` checks
  * that no workspace undo puts a snapshot back by hand.
  */
-export function stanzaSongRestoredByUndo(snapshot: StanzaSong, now: number = Date.now()): StanzaSong {
-  return { ...structuredClone(snapshot), updatedAt: now };
+export function stanzaSongRestoredByUndo(
+  snapshot: StanzaSong,
+  now: number = Date.now(),
+  undone: StanzaSong = snapshot,
+): StanzaSong {
+  const restored = { ...structuredClone(snapshot), updatedAt: now };
+  return stampFieldUndo(undone, restored, STANZA_CLOCKED_FIELDS, new Date(now).toISOString());
 }

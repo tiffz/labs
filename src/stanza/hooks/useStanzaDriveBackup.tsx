@@ -56,6 +56,7 @@ import {
   applyStanzaConflictChoices,
   formatStanzaDriveMergeReport,
   mergeDriveRowsIntoLocalLibrary,
+  restoreStanzaSnapshotRows,
   type StanzaDriveMergeReport,
 } from '../drive/stanzaDriveMerge';
 import {
@@ -620,6 +621,7 @@ export function useStanzaDriveBackup() {
             // Same tombstones the auto-pull merge honours; omitting them resurrected deleted songs.
             tombstoneFileIds: getStanzaDriveTombstoneFileIds(),
             youtubeTombstoneVideoIds: getStanzaYoutubeTombstoneVideoIds(),
+            localSongTombstoneIds: getStanzaLocalSongTombstoneIds(),
           });
           await persistMergedSongs(nextRows, localRows);
           await remapStanzaTakesForConsolidation(remappedIds);
@@ -692,7 +694,7 @@ export function useStanzaDriveBackup() {
         // pass tombstones to the merge here, so previously-removed rows in the snapshot come
         // back. Tombstones for any restored `driveSourceFileId` are then cleared so subsequent
         // pushes don't immediately re-broadcast the deletion.
-        const { nextRows, remappedIds, report } = mergeDriveRowsIntoLocalLibrary(localRows, env.songs);
+        const { nextRows, remappedIds, report } = restoreStanzaSnapshotRows(localRows, env.songs);
         await persistMergedSongs(nextRows, localRows);
         await remapStanzaTakesForConsolidation(remappedIds);
         const restoredDriveFileIds = new Set<string>();

@@ -509,6 +509,7 @@ export function createLabsPortfolioDriveBackup<
             // Pass the envelope so tombstone-aware merges apply on snapshot restores too.
             const { payload: merged, report } = config.mergePayload(local, config.envelopeToPayload(env), {
               remoteEnvelope: env,
+              restoring: true,
             });
             const token = await config.ensureAccess({ interactive: true });
             const snapLabel =

@@ -1,6 +1,8 @@
 import {
   mergePortfolioTombstoneLists,
   normalizePortfolioTombstones,
+  portfolioTombstoneIdSet,
+  restorePortfolioTombstones,
   type LabsPortfolioTombstone,
 } from '../../shared/drive/labsPortfolioDriveTombstones';
 
@@ -72,20 +74,17 @@ export function lyreflyProjectTombstonesForEnvelope(): LyreflyProjectTombstone[]
   return readPersisted();
 }
 
-export function lyreflyTombstoneProjectIdsFromRemote(
-  remote: readonly LyreflyProjectTombstone[] | undefined,
-): Set<string> {
-  return new Set((remote ?? []).map((t) => t.id));
+/**
+ * Comics deleted on any device. Drive's list joins this device's, which is saved, so a comic deleted
+ * here stays deleted when Drive still lists it.
+ */
+export function lyreflyDeletedProjectIds(remote: readonly LyreflyProjectTombstone[] | undefined): Set<string> {
+  const merged = mergePortfolioTombstoneLists(readPersisted(), remote ?? [], MAX_LYREFLY_PROJECT_TOMBSTONES);
+  writePersisted(merged);
+  return portfolioTombstoneIdSet(merged);
 }
 
-export function mergeLyreflyProjectTombstonesFromRemote(
-  remote: readonly LyreflyProjectTombstone[] | undefined,
-): LyreflyProjectTombstone[] {
-  const merged = mergePortfolioTombstoneLists(
-    readPersisted(),
-    remote ?? [],
-    MAX_LYREFLY_PROJECT_TOMBSTONES,
-  );
-  writePersisted(merged);
-  return merged;
+/** The owner restored a snapshot that holds these comics, so earlier deletes no longer count. */
+export function restoreLyreflyProjects(projectIds: readonly string[]): void {
+  writePersisted(restorePortfolioTombstones(readPersisted(), new Set(projectIds)));
 }

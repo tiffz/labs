@@ -168,12 +168,13 @@ describe('sections deleted on purpose', () => {
     lastBackupExportedAt: new Date(at(0)).toISOString(),
     lastCloudModifiedTime: new Date(at(0)).toISOString(),
   };
+  const tempo = (bpm: number) => ({ bpm, anchorMediaTime: 0, source: 'tap' as const });
   const markers = [
     { id: 'm1', time: 10, label: 'Verse' },
     { id: 'm2', time: 20, label: 'Chorus' },
   ];
-  /** Renamed on another device, still listing both sections. */
-  const onDrive = remote({ id: 's', title: 'Renamed', markers, updatedAt: at(1) });
+  /** Practised on another device, still listing both sections. */
+  const onDrive = remote({ id: 's', markers, stats: { x: { totalMs: 5, lastPracticed: 1 } }, updatedAt: at(1) });
 
   it.each([
     { name: 'one section', left: [markers[0]] },
@@ -185,6 +186,19 @@ describe('sections deleted on purpose', () => {
 
     expect(analysis.needsReview).toEqual([]);
     expect(analysis.autoResolved.map((r) => r.id)).toEqual(['s']);
+  });
+
+  it.each([
+    { name: 'a new title', lost: { title: 'Renamed' } },
+    { name: 'a tempo from before tempos had clocks', lost: { metronomeSongCalibration: tempo(133) } },
+  ])('still asks when $name would be lost too', ({ lost }) => {
+    const here = applyStanzaSongPatch(
+      song({ id: 's', markers, metronomeSongCalibration: tempo(120) }),
+      { markers: [] },
+      { now: at(2), touchUpdatedAt: true },
+    );
+    const there = remote({ id: 's', markers, metronomeSongCalibration: tempo(120), updatedAt: at(1), ...lost });
+    expect(analyzeStanzaConflict({ syncMeta, localRows: [here], remoteSongs: [there] }).needsReview).toHaveLength(1);
   });
 
   it('still asks when a section would vanish with no delete record', () => {

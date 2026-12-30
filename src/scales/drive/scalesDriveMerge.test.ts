@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { recordPractice } from '../progress/store';
-import type { ExerciseProgress, ScalesProgressData } from '../progress/types';
+import type { ExerciseProgress, PracticeRecord, ScalesProgressData } from '../progress/types';
 import {
   applyScalesConflictChoices,
   mergeScalesProgress,
@@ -146,7 +146,12 @@ describe('scalesExerciseMergeWouldLoseContent (ADR 0020 dry run)', () => {
 describe('practice state across syncs', () => {
   const exerciseId = 'C-pentascale-major';
   const stageId = `${exerciseId}-p1`;
-  const practice = (from: ScalesProgressData, day: number, accuracy: number) =>
+  const practice = (
+    from: ScalesProgressData,
+    day: number,
+    accuracy: number,
+    run: Partial<PracticeRecord> = {},
+  ) =>
     recordPractice(from, {
       exerciseId,
       stageId,
@@ -154,6 +159,7 @@ describe('practice state across syncs', () => {
       accuracy,
       noteCount: 5,
       correctCount: Math.round(5 * accuracy),
+      ...run,
     });
 
   it('a pull keeps the count of tries on the stage you are working on', () => {
@@ -176,6 +182,40 @@ describe('practice state across syncs', () => {
       expect(progress.exercises[exerciseId].needsReview).toBe(false);
       expect(progress.exercises[exerciseId].reviewStageId).toBeNull();
     }
+  });
+});
+
+describe('a review flag', () => {
+  const exerciseId = 'C-pentascale-major';
+  const run = (day: number, stage: string, accuracy: number, purpose?: PracticeRecord['purpose']) => ({
+    exerciseId,
+    stageId: `${exerciseId}-${stage}`,
+    timestamp: Date.UTC(2026, 0, day),
+    accuracy,
+    noteCount: 5,
+    correctCount: 5,
+    ...(purpose ? { purpose } : {}),
+  });
+  const flagged = recordPractice(baseProgress(), run(2, 'p1', 0.2));
+
+  it.each([
+    ['a clean run on another stage', run(3, 'p2', 1)],
+    ['a clean drill on the same stage', run(3, 'p1', 1, 'drill')],
+  ])('outlives %s on the other device', (_name, later) => {
+    const other = recordPractice(baseProgress(), later);
+    for (const { progress } of [mergeScalesProgress(flagged, other), mergeScalesProgress(other, flagged)]) {
+      expect(progress.exercises[exerciseId]).toMatchObject({ needsReview: true, reviewStageId: `${exerciseId}-p1` });
+    }
+  });
+
+  it('keeps the tries of each stage two devices worked on', () => {
+    let here = baseProgress();
+    for (let day = 1; day < 6; day += 1) here = recordPractice(here, run(day, 'p1', 0.8));
+    const there = recordPractice(baseProgress(), run(9, 'p2', 0.8));
+    const { progress } = mergeScalesProgress(here, there);
+    const tries = progress.exercises[exerciseId].stageMastery;
+    expect(tries?.[`${exerciseId}-p1`]?.attemptCount).toBe(5);
+    expect(tries?.[`${exerciseId}-p2`]?.attemptCount).toBe(1);
   });
 });
 

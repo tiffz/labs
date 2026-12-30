@@ -1,7 +1,7 @@
 import { getTombstonedFileIds } from '../drive/gestureDriveTombstones';
 import type { GesturePackFile, GestureSyncPayload } from '../types';
 import { gestureDb } from './gestureDb';
-import { countDraw } from './gestureDrawCounts';
+import { countDraw, startNewDrawTally } from './gestureDrawCounts';
 import { notifyGestureLocalChange } from './gestureChangeBus';
 
 export async function readGestureLocalPayload(): Promise<GestureSyncPayload> {
@@ -103,6 +103,10 @@ export async function applyGestureMergedPayload(payload: GestureSyncPayload): Pr
     const photoIndexCount = Math.max(pack.photoIndexCount ?? 0, indexedCount);
     return photoIndexCount > (pack.photoIndexCount ?? 0) ? { ...pack, photoIndexCount } : pack;
   });
+
+  const keptDraws = new Set(payload.drawHistory.map((row) => row.driveFileId));
+  const drawnHere = (await gestureDb.drawHistory.toCollection().primaryKeys()) as string[];
+  if (drawnHere.some((id) => !keptDraws.has(id))) startNewDrawTally();
 
   await gestureDb.transaction(
     'rw',

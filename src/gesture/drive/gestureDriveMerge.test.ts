@@ -45,6 +45,26 @@ describe('mergeGestureSyncPayload', () => {
     expect(payload.drawHistory[0]?.lastDrawnAt).toBe('2026-01-03T00:00:00.000Z');
   });
 
+  it('keeps the larger count for records from before devices were told apart', () => {
+    // Shares unknown: 1 and 2 may be the same draws, so adding them could count one twice.
+    const row = (sessionCount: number) => ({
+      packs: [],
+      packFiles: [],
+      drawHistory: [
+        {
+          driveFileId: 'f1',
+          packId: 'p1',
+          firstDrawnAt: '2026-01-01T00:00:00.000Z',
+          lastDrawnAt: '2026-01-02T00:00:00.000Z',
+          totalMs: 60_000 * sessionCount,
+          sessionCount,
+        },
+      ],
+    });
+    const { payload } = mergeGestureSyncPayload(row(1), row(2));
+    expect(payload.drawHistory[0]).toMatchObject({ sessionCount: 2, totalMs: 120_000 });
+  });
+
   it('unions packs by drive folder id', () => {
     const local = {
       packs: [

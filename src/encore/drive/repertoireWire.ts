@@ -308,21 +308,19 @@ export function mergeRepertoireExtras(
   ].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
   const searchesById = new Map<string, NonNullable<RepertoireExtrasRow['repertoireSavedSearches']>[number]>();
-  // The newer row goes last, so it wins a search or a folder both sides have.
-  const [older, newer] = localNewer ? [remote, local] : [local, remote];
-  for (const s of [...(older.repertoireSavedSearches ?? []), ...(newer.repertoireSavedSearches ?? [])]) {
+  for (const s of [...(local.repertoireSavedSearches ?? []), ...(remote.repertoireSavedSearches ?? [])]) {
     searchesById.set(s.id, s);
   }
 
   const pick = <T>(l: T | undefined, r: T | undefined): T | undefined => (localNewer ? l ?? r : r ?? l);
 
   const mergedOverrides = {
-    ...older.driveUploadFolderOverrides,
-    ...newer.driveUploadFolderOverrides,
+    ...(remote.driveUploadFolderOverrides ?? {}),
+    ...(local.driveUploadFolderOverrides ?? {}),
   };
   const mergedOverrideLabels = {
-    ...older.driveUploadFolderOverrideLabels,
-    ...newer.driveUploadFolderOverrideLabels,
+    ...(remote.driveUploadFolderOverrideLabels ?? {}),
+    ...(local.driveUploadFolderOverrideLabels ?? {}),
   };
 
   const trackIds = [

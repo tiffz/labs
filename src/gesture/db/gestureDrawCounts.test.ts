@@ -6,6 +6,7 @@ import {
   parseGestureDriveEnvelope,
   serializeGestureDriveEnvelope,
 } from '../drive/gestureDriveEnvelope';
+import { removePackFromAppWithoutTombstones } from '../drive/gestureDeleteCollection';
 import { gesturePortfolioDriveBackupConfig as backup } from '../drive/gesturePortfolioDriveBackupConfig';
 import type { GestureDrawRecord, GestureSyncPayload } from '../types';
 import { gestureDb } from './gestureDb';
@@ -77,6 +78,17 @@ describe('draw counts across syncs', () => {
 
     expect(photo('laptop').sessionCount).toBe(4);
     expect(photo('tablet')).toEqual(photo('laptop'));
+  });
+
+  it('counts new draws of a photo whose collection was removed and added again', async () => {
+    for (let i = 0; i < 5; i += 1) await drawPhoto('laptop');
+    await push('laptop');
+    await on('laptop', () => removePackFromAppWithoutTombstones('p'));
+    await drawPhoto('laptop');
+    await drawPhoto('laptop');
+    await pull('laptop');
+
+    expect(photo('laptop').sessionCount).toBe(7);
   });
 
   it('keeps a count saved before devices were told apart, and adds to it', async () => {

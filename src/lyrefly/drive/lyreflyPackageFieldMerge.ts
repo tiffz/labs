@@ -16,6 +16,8 @@ import type {
   ScriptDocument,
   VisualDevAsset,
 } from '../types';
+import { mergeFieldEdits } from '../../shared/drive/fieldEditClocks';
+import { LYREFLY_CLOCKED_FIELDS } from '../types/clockedFields';
 import {
   earliest,
   filledRequiredText,
@@ -35,7 +37,7 @@ const PAGE_NODE_MERGE_POLICY = {
   id: lww,
   projectId: lww,
   displayName: filledText,
-  scriptPageSectionId: preferredThenOther,
+  scriptPageSectionId: localThenRemote,
   isSpread: lww,
   activeRevisionId: preferredThenOther,
   revisionIds: unionIds,
@@ -174,7 +176,7 @@ const PROJECT_MERGE_POLICY = {
   title: filledRequiredText,
   status: lww,
   subtitle: filledText,
-  coverRef: preferredThenOther,
+  coverRef: localThenRemote,
   modules: (local, remote) => ({
     milestones: local.milestones || remote.milestones,
     visualDev: local.visualDev || remote.visualDev,
@@ -190,21 +192,21 @@ const PROJECT_MERGE_POLICY = {
   snapshotIds: unionIds,
   // Absent on both sides becomes `[]`, as the package hydrate always wrote it.
   artVersionIds: (local, remote) => unionIds(local ?? [], remote ?? []),
-  finalArtVersionId: preferredThenOther,
+  finalArtVersionId: localThenRemote,
   archiveId: localThenRemote,
   brainstormHtml: filledText,
   stageCompletion: mergeStageCompletion,
   publicSnapshotDriveFileId: localThenRemote,
   distributionPdfDriveFileId: localThenRemote,
   projectFolderId: localThenRemote,
-  printSpec: preferredThenOther,
-  colorPalette: preferredThenOther,
+  printSpec: localThenRemote,
+  colorPalette: localThenRemote,
   // Last writer wins, unlike `stageCompletion`, so "Start developing" can be undone.
   developingAt: lww,
   mergedIntoId: lww,
   sources: lww,
-  pipelineStatus: preferredThenOther,
-  priorityRank: preferredThenOther,
+  pipelineStatus: localThenRemote,
+  priorityRank: localThenRemote,
   // `applyLyreflyProjectPackageToDb` derives this from the merged layout.
   pageCount: lww,
   // Credit and series: the newer side's choice, including a deliberate "none" ([] / null). Only a
@@ -212,26 +214,18 @@ const PROJECT_MERGE_POLICY = {
   personaIds: preferredUnlessUnset,
   seriesId: preferredUnlessUnset,
   importKey: localThenRemote,
+  // `mergeFieldEdits` decides, after the rules above.
+  fieldEditedAt: lww,
   createdAt: lww,
   updatedAt: latest,
 } satisfies LyreflyFieldMergePolicy<ComicProject>;
 
-/**
- * Merge project-level fields after first hydrate (not first-hydrate-only adopt).
- *
- * `clockIsRemotes`: the gallery merge stamped the remote clock on this row before its package
- * arrived, so equal clocks mean the package is newer, not that this device already has it.
- */
-export function mergeLyreflyProjectFields(
-  local: ComicProject,
-  remote: ComicProject,
-  opts?: { clockIsRemotes?: boolean },
-): ComicProject {
-  return mergeLyreflyRowByPolicy(PROJECT_MERGE_POLICY, local, remote, {
-    preferLocal: opts?.clockIsRemotes
-      ? local.updatedAt > remote.updatedAt
-      : local.updatedAt >= remote.updatedAt,
+/** Merge project-level fields after first hydrate (not first-hydrate-only adopt). */
+export function mergeLyreflyProjectFields(local: ComicProject, remote: ComicProject): ComicProject {
+  const merged = mergeLyreflyRowByPolicy(PROJECT_MERGE_POLICY, local, remote, {
+    preferLocal: local.updatedAt >= remote.updatedAt,
   });
+  return mergeFieldEdits(merged, local, remote, LYREFLY_CLOCKED_FIELDS);
 }
 
 type ArchiveRow = { id: string; updatedAt?: string };
