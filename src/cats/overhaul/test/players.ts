@@ -11,7 +11,7 @@ import { BOUGHT_FURNITURE } from '../furniture/room';
 import { newGame } from '../game/newGame';
 import type { GameState } from '../game/types';
 import { useAchievementSystem } from '../hooks/useAchievementSystem';
-import { useCatLife, usePetCat } from '../hooks/useCatLife';
+import { useCatLife, useCaughtFeather, usePetCat } from '../hooks/useCatLife';
 import { useCatSystem } from '../hooks/useCatSystem';
 import { useGameStateManager } from '../hooks/useGameStateManager';
 import { useInitialSpawn } from '../hooks/useInitialSpawn';
@@ -43,13 +43,14 @@ function useGame() {
   const { trackSpecialAction } = useAchievementSystem(game, manager.updateState, quiet);
   const { isSleeping, isDrowsy } = useSleep(useMouseTracking({ enableSmoothTracking: false }));
   const petCat = usePetCat(world);
+  const onPounceComplete = useCaughtFeather(world);
   const love = useStableCallback((amount: number) => {
     petCat();
     manager.currency.addLove(amount);
     manager.updateState(countPet);
   });
   const economy = useMemo(() => GameEconomyService.calculateEconomy(game), [game]);
-  const cat = useCatSystem({ economyData: economy, isSleeping, isDrowsy, onLoveGained: love });
+  const cat = useCatSystem({ economyData: economy, isSleeping, isDrowsy, onLoveGained: manager.currency.addLove, onPounceComplete });
   useInitialSpawn(world, { ...HOME, y: 0 });
   useEffect(() => {
     for (const [id, item] of Object.entries(BOUGHT_FURNITURE))
@@ -82,7 +83,7 @@ function buttons(game: GameState): Button[] {
   return [
     ...[...game.unlockedJobs].reverse().flatMap((id) => {
       const level = game.jobLevels[id] ?? 0;
-      if (level === 0) return [button('interview', id, calculateInterviewCost(id), game.love)];
+      if (level === 0) return [button('interview', id, calculateInterviewCost(id, game.jobInterviews[id]?.rejections), game.love)];
       const price = getPromotionCost(id, level);
       return price === null ? [] : [button('promotion', id, price, game.love)];
     }),
@@ -186,8 +187,7 @@ function secondsToReach(game: GameState, { kind, count }: Goal, player: Player):
     case 'things':
       return things(all.filter((button) => button.kind === 'thing'));
     case 'job':
-      // Two of three interviews go badly.
-      return wait(3 * Math.min(...all.filter((b) => b.kind === 'interview').map((b) => b.price)), game.love, love);
+      return wait(Math.min(...all.filter((b) => b.kind === 'interview').map((b) => b.price)), game.love, love);
     case 'promotions':
       return wait(
         bill(count, all.filter((b) => b.kind === 'promotion'), (id, n) => getPromotionCost(id, game.jobLevels[id] + n)),

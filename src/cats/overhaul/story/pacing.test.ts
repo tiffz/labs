@@ -67,7 +67,7 @@ describe('five people play to the end', () => {
     vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => setTimeout(() => draw(performance.now()), 25));
     vi.stubGlobal('cancelAnimationFrame', clearTimeout);
     window.history.replaceState(null, '', process.env.TRY ? `?try=${process.env.TRY}` : '/');
-    seedLuck(1);
+    seedLuck(Number(process.env.SEED ?? 1));
   });
   afterEach(() => {
     vi.useRealTimers();
