@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import './bpmInput.css';
 import LabsDisclosureChevron from '../LabsDisclosureChevron';
+import { useHoldToRepeat } from '../../hooks/useHoldToRepeat';
 
 export interface NumericStepperFieldProps {
-  /** Committed numeric value (arrow disabled state, hold-repeat baseline). */
+  /** Committed numeric value (arrow disabled state). */
   value: number;
   inputValue: string;
   onInputChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
@@ -27,6 +28,54 @@ export interface NumericStepperFieldProps {
   disabled?: boolean;
   /** When true, press-and-hold on ▲/▼ repeats steps (tempo control). */
   enableHoldToStep?: boolean;
+}
+
+interface StepperArrowProps {
+  label: string;
+  disabled: boolean;
+  hold: boolean;
+  onStep: () => void;
+  children: React.ReactNode;
+}
+
+/**
+ * Steps on press, then repeats. Mouse events on purpose: a touch sends them only once it lifts, so
+ * a tap is one step and a finger resting here while scrolling does nothing.
+ */
+function StepperArrow({ label, disabled, hold, onStep, children }: StepperArrowProps): React.ReactElement {
+  const { start, stop } = useHoldToRepeat(onStep, { delayMs: 260, intervalMs: 70, disabled });
+  const pressSteppedRef = useRef(false);
+  const holdHandlers: React.ButtonHTMLAttributes<HTMLButtonElement> = {
+    onMouseDown: (event) => {
+      event.preventDefault();
+      pressSteppedRef.current = true;
+      onStep();
+      start();
+    },
+    onMouseUp: stop,
+    onMouseLeave: stop,
+    // The menu can swallow the release.
+    onContextMenu: stop,
+  };
+
+  return (
+    <button
+      type="button"
+      className="shared-bpm-arrow"
+      aria-label={label}
+      disabled={disabled}
+      {...(hold ? holdHandlers : {})}
+      onClick={(event) => {
+        // The press already stepped. A keyboard click (detail 0) has no press behind it, whatever an
+        // earlier press that ended off the button left here.
+        const pressStepped = pressSteppedRef.current && event.detail !== 0;
+        pressSteppedRef.current = false;
+        if (!pressStepped) onStep();
+      }}
+    >
+      {children}
+    </button>
+  );
 }
 
 /**
@@ -55,42 +104,6 @@ export function NumericStepperField({
   disabled = false,
   enableHoldToStep = false,
 }: NumericStepperFieldProps): React.ReactElement {
-  const valueRef = useRef(value);
-  const holdTimeoutRef = useRef<number | null>(null);
-  const holdIntervalRef = useRef<number | null>(null);
-  const suppressNextClickRef = useRef(false);
-
-  useEffect(() => {
-    valueRef.current = value;
-  }, [value]);
-
-  const stopHold = (): void => {
-    if (holdTimeoutRef.current !== null) {
-      window.clearTimeout(holdTimeoutRef.current);
-      holdTimeoutRef.current = null;
-    }
-    if (holdIntervalRef.current !== null) {
-      window.clearInterval(holdIntervalRef.current);
-      holdIntervalRef.current = null;
-    }
-  };
-
-  const bump = (delta: number): void => {
-    onBump(delta);
-  };
-
-  const startHold = (delta: number): void => {
-    if (disabled || !enableHoldToStep) return;
-    stopHold();
-    suppressNextClickRef.current = true;
-    bump(delta);
-    holdTimeoutRef.current = window.setTimeout(() => {
-      holdIntervalRef.current = window.setInterval(() => bump(delta), 70);
-    }, 260);
-  };
-
-  useEffect(() => () => stopHold(), []);
-
   const incDisabled = disabled || value >= max;
   const decDisabled = disabled || value <= min;
 
@@ -125,56 +138,22 @@ export function NumericStepperField({
         </span>
       ) : null}
       <div className="shared-bpm-arrows">
-        <button
-          type="button"
-          className="shared-bpm-arrow"
-          aria-label={incrementAriaLabel}
+        <StepperArrow
+          label={incrementAriaLabel}
           disabled={incDisabled}
-          onMouseDown={
-            enableHoldToStep
-              ? (event) => {
-                  event.preventDefault();
-                  startHold(step);
-                }
-              : undefined
-          }
-          onMouseUp={enableHoldToStep ? stopHold : undefined}
-          onMouseLeave={enableHoldToStep ? stopHold : undefined}
-          onClick={() => {
-            if (enableHoldToStep && suppressNextClickRef.current) {
-              suppressNextClickRef.current = false;
-              return;
-            }
-            bump(step);
-          }}
+          hold={enableHoldToStep}
+          onStep={() => onBump(step)}
         >
           <LabsDisclosureChevron open />
-        </button>
-        <button
-          type="button"
-          className="shared-bpm-arrow"
-          aria-label={decrementAriaLabel}
+        </StepperArrow>
+        <StepperArrow
+          label={decrementAriaLabel}
           disabled={decDisabled}
-          onMouseDown={
-            enableHoldToStep
-              ? (event) => {
-                  event.preventDefault();
-                  startHold(-step);
-                }
-              : undefined
-          }
-          onMouseUp={enableHoldToStep ? stopHold : undefined}
-          onMouseLeave={enableHoldToStep ? stopHold : undefined}
-          onClick={() => {
-            if (enableHoldToStep && suppressNextClickRef.current) {
-              suppressNextClickRef.current = false;
-              return;
-            }
-            bump(-step);
-          }}
+          hold={enableHoldToStep}
+          onStep={() => onBump(-step)}
         >
           <LabsDisclosureChevron />
-        </button>
+        </StepperArrow>
       </div>
     </div>
   );

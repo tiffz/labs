@@ -20847,6 +20847,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-hooks-useholdtorepeat-ts-useholdtorepeat",
+    "name": "useHoldToRepeat",
+    "path": "src/shared/hooks/useHoldToRepeat.ts",
+    "kind": "hook",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Repeat an action while a button is held. THE REPEAT MUST NOT OUTLIVE THE GESTURE THAT STARTED IT. The button alone cannot promise that: a browser that takes the gesture over sends `pointercancel`, not `pointerup`, and a page that loses focus may hear nothing at all. Count's tempo once climbed from 120 to 177 in eight seconds with nobody touching it. So while a repeat is live, a release or cancel anywhere, a blurred window, a tab switch or `disabled` ends it.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-hooks-usepopoverscrollanchorsync-ts-collectpopoverscrollparents",
     "name": "collectPopoverScrollParents",
     "path": "src/shared/hooks/usePopoverScrollAnchorSync.ts",
@@ -36185,6 +36198,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "description": "Hostname checks that avoid substring false-positives (`https://evil.com/?q=youtube.com`).",
     "tags": [],
     "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-utils-afterpaint-ts-afterpaint",
+    "name": "afterPaint",
+    "path": "src/shared/utils/afterPaint.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Wait until the browser has painted, so a progress bar shows before heavy work blocks the page. Use this, never `requestAnimationFrame` in a promise: a hidden tab fires no frames, so an export or a save that waits for one stops until someone comes back.",
+    "tags": [
+      "utils"
+    ],
+    "appsUsing": [
+      "drums",
+      "zines"
+    ],
     "exportType": "function",
     "demoId": null
   },
