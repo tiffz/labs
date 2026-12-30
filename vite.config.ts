@@ -291,7 +291,7 @@ export default defineConfig({
     rollupOptions: {
       input: MULTI_APP_INPUTS,
       output: {
-        manualChunks: (id: string) => {
+        manualChunks: (id: string, { getModuleInfo }) => {
           if (id.includes('node_modules')) {
             // Two shared chunks. `vendor` is React, Emotion and what the MUI theme needs: every app
             // loads it. `vendor-ui` is the MUI components, which import `vendor`. An older split broke
@@ -313,6 +313,15 @@ export default defineConfig({
             const isDatePicker = /node_modules[/\\]@mui[/\\]x-/.test(id);
             if (/node_modules[/\\]@mui[/\\]material[/\\]/.test(id) && !MUI_THEME.test(id)) {
               return 'vendor-ui';
+            }
+            // The icons stay out of `vendor` too: they import only `SvgIcon`, and every app waited for all
+            // 200 while most show a few or none. Each now goes with the screens that show it. The few that
+            // three or more folders under src use share one file, or each would be its own request.
+            if (/node_modules[/\\]@mui[/\\]icons-material[/\\]/.test(id)) {
+              const folders = (getModuleInfo(id)?.importers ?? []).map(
+                (path) => /.*[/\\]src[/\\]([^/\\]+)/.exec(path)?.[1],
+              );
+              return new Set(folders.filter(Boolean)).size >= 3 ? 'vendor-icons' : undefined;
             }
             if (isReactCore || (id.includes('@mui/') && !isDatePicker) || id.includes('@emotion/')) {
               return 'vendor';
