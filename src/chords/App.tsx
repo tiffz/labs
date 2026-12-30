@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import SkipToMain from '../shared/components/SkipToMain';
 import AnchoredPopover from '../shared/components/AnchoredPopover';
 import Drawer from '@mui/material/Drawer';
@@ -59,8 +59,7 @@ function chordDurationToBeats(duration: string): number {
 }
 
 const App: React.FC = () => {
-  const { getInitialState, syncToUrl, setupPopStateListener } = useUrlState();
-  const initialStateRef = useRef<ChordProgressionState | null>(null);
+  const { getInitialState, recordOpenedState, syncToUrl, setupPopStateListener } = useUrlState();
   
   const [state, setState] = useState<ChordProgressionState>(() => {
     // Try to get initial state from URL
@@ -69,7 +68,7 @@ const App: React.FC = () => {
     if (urlState) {
       // Use URL state, fill in defaults for missing values
       const timeSignature = urlState.timeSignature || randomTimeSignature();
-      const initialState: ChordProgressionState = {
+      return {
         progression: urlState.progression || randomChordProgression(),
         key: urlState.key || randomKey(),
         tempo: urlState.tempo || randomTempo(),
@@ -83,13 +82,11 @@ const App: React.FC = () => {
         soundType: 'piano',
         measuresPerChord: urlState.measuresPerChord || 1,
       };
-      initialStateRef.current = initialState;
-      return initialState;
     }
     
     // No URL state, use random defaults
     const timeSignature = randomTimeSignature();
-    const initialState: ChordProgressionState = {
+    return {
       progression: randomChordProgression(),
       key: randomKey(),
       tempo: randomTempo(),
@@ -103,9 +100,11 @@ const App: React.FC = () => {
       soundType: 'piano',
       measuresPerChord: 1,
     };
-    initialStateRef.current = initialState;
-    return initialState;
   });
+
+  const openedStateRef = useRef(state);
+  // Layout effects, here and for Back below: Back can come between the first paint and a later effect.
+  useLayoutEffect(() => recordOpenedState(openedStateRef.current), [recordOpenedState]);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [metronomeEnabled, setMetronomeEnabled] = useState(false);
@@ -464,7 +463,11 @@ const App: React.FC = () => {
     }
   };
 
-  const handleStateChange = useCallback((updates: Partial<ChordProgressionState>) => {
+  /** Change the song, and the music if it is playing. */
+  const changeSong = useCallback((
+    updates: Partial<ChordProgressionState>,
+    onChanged?: (newState: ChordProgressionState) => void,
+  ) => {
     const playbackEngine = getPlaybackEngine();
     
     setState(prevState => {
@@ -510,35 +513,22 @@ const App: React.FC = () => {
         }
       }
       
-      // Sync to URL whenever state changes
-      syncToUrl(newState);
+      onChanged?.(newState);
       return newState;
     });
-  }, [syncToUrl, isPlaying, generateExpandedStyledChords]);
+  }, [isPlaying, generateExpandedStyledChords]);
+
+  const handleStateChange = useCallback(
+    (updates: Partial<ChordProgressionState>) => changeSong(updates, syncToUrl),
+    [changeSong, syncToUrl],
+  );
   
   // Set up browser navigation listener
-  useEffect(() => {
+  useLayoutEffect(() => {
     return setupPopStateListener((urlState) => {
-      if (!urlState) {
-        const baseState = initialStateRef.current;
-        if (!baseState) return;
-        setState(prevState => ({
-          ...prevState,
-          ...baseState,
-          voicingOptions: prevState.voicingOptions,
-          soundType: prevState.soundType,
-        }));
-        return;
-      }
-
-      setState(prevState => ({
-        ...prevState,
-        ...urlState,
-        voicingOptions: prevState.voicingOptions,
-        soundType: prevState.soundType,
-      }));
+      if (urlState) changeSong(urlState);
     });
-  }, [setupPopStateListener]);
+  }, [setupPopStateListener, changeSong]);
 
   useEffect(() => {
     if (state.soundType !== 'piano-sampled') return;
@@ -889,6 +879,17 @@ const App: React.FC = () => {
             </AnchoredPopover>
           </div>
           <div className="chords-score">
+            {/* On a desktop the side panel shows it. */}
+            {isResponsiveLayout ? (
+              <h2 className="chords-score-progression">
+                {lockedOptions.progression ? (
+                  <span className="material-symbols-outlined" role="img" aria-label="Locked">
+                    lock
+                  </span>
+                ) : null}
+                {state.progression.progression.join('–')}
+              </h2>
+            ) : null}
             <Suspense fallback={<div className="chords-score-loading" aria-busy="true">Loading score…</div>}>
               <ChordScoreRenderer
                 state={state}

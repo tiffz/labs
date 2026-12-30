@@ -47,8 +47,15 @@ export function syncUrlWithHistory(
   return strategy;
 }
 
+/**
+ * Listen for Back and Forward. A write still waiting belongs to the entry just left: let it land and
+ * the address names one state while the page shows another.
+ */
 export function subscribeToPopState(onPopState: () => void): () => void {
-  const handler = () => onPopState();
+  const handler = () => {
+    cancelPendingHistoryUpdates();
+    onPopState();
+  };
   window.addEventListener('popstate', handler);
   return () => window.removeEventListener('popstate', handler);
 }

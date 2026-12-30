@@ -157,6 +157,8 @@ insert costs two scrolls. Under 900px make the palette a **sticky bottom sheet**
 - Opening it scrolls the edited surface clear of the sheet's top edge.
 - Desktop keeps the sidebar; the toggle is `display: none` there.
 - Pad for `env(safe-area-inset-bottom)`.
+- Pin it with `bottom: var(--labs-cc-height, 0px)`. The cookie banner sets that to its height on a first
+  visit; pinned at 0, the bar lies under the banner and cannot be tapped.
 
 Reference: Darbuka (`src/drums/App.tsx` `palette-sheet-*`, `src/drums/LAYOUT.md`).
 

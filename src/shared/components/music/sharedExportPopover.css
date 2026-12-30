@@ -13,6 +13,7 @@
   flex-direction: column;
   gap: 8px;
   color: var(--theme-text, #111827);
+  accent-color: var(--theme-primary, #7c3aed);
   background: var(--theme-surface-elevated, #ffffff);
 }
 
@@ -88,7 +89,6 @@
 
 .shared-export-format-row input[type='radio'] {
   margin: 0;
-  accent-color: var(--theme-primary, #7c3aed);
 }
 
 .shared-export-format-row.disabled {

@@ -107,6 +107,27 @@ test.describe('Chord progression playback', () => {
     });
   });
 
+  // The page showed the first song while the second one played on.
+  test('Back while playing changes the music, not only the page', async ({ page }) => {
+    await installOscillatorProbe(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/chords/?progression=I%E2%80%93V%E2%80%93vi%E2%80%93IV&key=C&tempo=200&time=4/4&styling=simple');
+    await page.getByRole('button', { name: 'Tempo, 200 bpm' }).click({ timeout: 15_000 });
+    await page.getByRole('button', { name: '100', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/tempo=100/);
+
+    const lastBar = async () => {
+      const chords = chordsFrom(await page.evaluate(() => window.__chordsOscillators!));
+      return chords.length < 2 ? null : chords.at(-1)!.when - chords.at(-2)!.when;
+    };
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect.poll(lastBar, { timeout: 12_000 }).toBeCloseTo(2.4, 2);
+    await page.goBack();
+    await expect(page.getByRole('button', { name: 'Tempo, 200 bpm' })).toBeVisible();
+    await expect.poll(lastBar, { timeout: 12_000 }).toBeCloseTo(1.2, 2);
+  });
+
   test('sounds the metronome with the chords, from beat 1 and across the loop', async ({ page }) => {
     await installHeardSoundsProbe(page);
     const tempo = 180;

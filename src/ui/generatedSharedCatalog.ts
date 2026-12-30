@@ -37702,11 +37702,13 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "No JSDoc summary provided.",
+    "description": "Listen for Back and Forward. A write still waiting belongs to the entry just left: let it land and the address names one state while the page shows another.",
     "tags": [
       "utils"
     ],
     "appsUsing": [
+      "chords",
+      "drums",
       "words"
     ],
     "exportType": "function",
@@ -37724,6 +37726,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "utils"
     ],
     "appsUsing": [
+      "chords",
+      "drums",
       "words"
     ],
     "exportType": "function",
@@ -37742,6 +37746,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api"
     ],
     "appsUsing": [
+      "chords",
+      "drums",
       "words"
     ],
     "exportType": "interface",
@@ -37760,6 +37766,8 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "api"
     ],
     "appsUsing": [
+      "chords",
+      "drums",
       "words"
     ],
     "exportType": "interface",

@@ -12,7 +12,14 @@ import type {
 import { COMMON_CHORD_PROGRESSIONS } from '../data/chordProgressions';
 import { CHORD_STYLING_STRATEGIES } from '../data/chordStylingStrategies';
 import { ALL_KEYS } from '../utils/randomization';
-import { getHistoryUpdateStrategy, throttledReplaceState, throttledPushState } from '../../shared/utils/urlHistory';
+import {
+  cancelPendingHistoryUpdates,
+  flushPendingHistoryUpdates,
+  getHistoryUpdateStrategy,
+  throttledReplaceState,
+  throttledPushState,
+} from '../../shared/utils/urlHistory';
+import { subscribeToPopState } from '../../shared/utils/urlRouting';
 import { parseProgressionText } from '../../shared/music/chordProgressionText';
 
 /**
@@ -105,6 +112,23 @@ function parseUrlParams(): Partial<ChordProgressionState> | null {
 const DEBOUNCE_MS = 800;
 const REPLACE_DEBOUNCE_PARAMS = new Set(['tempo']);
 
+const SONG_PARAMS = [
+  'progression',
+  'progressionText',
+  'key',
+  'tempo',
+  'time',
+  'styling',
+  'measuresPerChord',
+];
+
+/** Whatever else is in the address, such as `debug` or a campaign tag. Not ours to drop. */
+function otherParams(): string {
+  const params = new URLSearchParams(window.location.search);
+  for (const name of SONG_PARAMS) params.delete(name);
+  return params.toString();
+}
+
 function buildUrl(state: ChordProgressionState): string {
   const params: string[] = [];
 
@@ -142,6 +166,9 @@ function buildUrl(state: ChordProgressionState): string {
     params.push(`measuresPerChord=${state.measuresPerChord}`);
   }
 
+  const others = otherParams();
+  if (others) params.push(others);
+
   return params.length > 0
     ? `${window.location.pathname}?${params.join('&')}`
     : window.location.pathname;
@@ -157,6 +184,16 @@ export function useUrlState() {
     useCallback((): Partial<ChordProgressionState> | null => {
       return parseUrlParams();
     }, []);
+
+  /**
+   * Put the song the page opened with in its address. A page opened without a song picks one at
+   * random, and an address without it has nothing for Back to return to. Written at once: after a
+   * reload, Back can come before a delayed write, which would then rename the entry it went to.
+   */
+  const recordOpenedState = useCallback((state: ChordProgressionState): void => {
+    throttledReplaceState(buildUrl(state));
+    flushPendingHistoryUpdates();
+  }, []);
 
   /**
    * Sync current state to URL. Uses pushState to support back/forward navigation,
@@ -175,7 +212,11 @@ export function useUrlState() {
       replaceDebounceParams: REPLACE_DEBOUNCE_PARAMS,
     });
 
-    if (strategy === 'skip') return;
+    if (strategy === 'skip') {
+      // The address is already right. A write still waiting would make it wrong.
+      cancelPendingHistoryUpdates();
+      return;
+    }
     if (strategy === 'replace') {
       throttledReplaceState(newUrl);
     } else {
@@ -191,17 +232,18 @@ export function useUrlState() {
     (onStateChange: (state: Partial<ChordProgressionState> | null) => void) => {
       const handlePopState = () => {
         const newState = parseUrlParams();
-        onStateChange(newState);
+        // The address leaves out one measure per chord, so a missing one means 1.
+        onStateChange(newState && { measuresPerChord: 1, ...newState });
       };
 
-      window.addEventListener('popstate', handlePopState);
-      return () => window.removeEventListener('popstate', handlePopState);
+      return subscribeToPopState(handlePopState);
     },
     []
   );
 
   return {
     getInitialState,
+    recordOpenedState,
     syncToUrl,
     setupPopStateListener,
   };

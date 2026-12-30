@@ -23,8 +23,8 @@ export interface Gap {
   xEnd: number;
   /** Y position (for vertical alignment) */
   y: number;
-  /** Visual line index (0, 1, 2, etc.) */
-  lineIndex: number;
+  /** Top of the stave the gap is on. The renderer picks it, so it is not worked out from a line number. */
+  staveY: number;
 }
 
 /**
@@ -36,9 +36,7 @@ export interface Gap {
  */
 export function calculateInsertionLineFromGap(gap: Gap): InsertionLineBounds {
   const staveHeight = 100;
-  const lineStartY = 40;
-  const staveTop = lineStartY + gap.lineIndex * staveHeight;
-  const staveMiddleLineY = staveTop + (staveHeight / 5) * 2;
+  const staveMiddleLineY = gap.staveY + (staveHeight / 5) * 2;
   
   // X position: midpoint of the gap
   const lineX = (gap.xStart + gap.xEnd) / 2;

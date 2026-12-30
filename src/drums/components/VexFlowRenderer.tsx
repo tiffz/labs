@@ -22,6 +22,7 @@ import { findDropTarget, type NotePosition } from '../utils/dropTargetFinder';
 import { computeDropPreview } from '../utils/dropPreview';
 import { getCurrentDraggedPattern } from './NotePalette';
 import { buildNotationFromSelection } from '../utils/notationHelpers';
+import { FILL_STAFF_MAX_WIDTH_PX, fitStaffLines } from '../utils/fitStaffLines';
 import { scrollPlaybackTarget, type PlaybackAutoScrollState } from '../../shared/utils/playbackAutoScroll';
 import {
   applyDrumsPlaybackHighlights,
@@ -579,7 +580,7 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
       const measureLayout = measureLayoutOf(rhythm);
       const hiddenMeasureIndices = hiddenMeasureIndicesOf(measureLayout);
 
-      const measureWidths = rhythm.measures.map((m, i) => calculateMeasureWidth(m, i));
+      const naturalMeasureWidths = rhythm.measures.map((m, i) => calculateMeasureWidth(m, i));
       const exportLineBudget = exportLayoutWidth - DRUMS_SCORE_EXPORT_LAYOUT.containerPadding;
 
       // Layout measures into lines based on available width
@@ -593,11 +594,19 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
       const availableWidth = exportMode
         ? exportLayoutWidth - containerPadding
         : containerWidth - containerPadding;
+      const fillsBox = !exportMode && !compactMode && containerWidth <= FILL_STAFF_MAX_WIDTH_PX;
       const baseMaxLineWidth = exportMode
         ? Math.max(DRUMS_SCORE_EXPORT_LAYOUT.minLineWidth, availableWidth)
-        : Math.max(420, Math.min(1200, availableWidth));
+        : fillsBox
+          ? containerWidth
+          : Math.max(420, Math.min(1200, availableWidth));
       const lineHeight = exportMode ? DRUMS_SCORE_EXPORT_LAYOUT.lineHeight : 100;
-      const topPadding = exportMode ? DRUMS_SCORE_EXPORT_LAYOUT.topPadding : 40;
+      // A stave comes with room above it for the drum signs. Only a repeat count needs more.
+      const topPadding = exportMode
+        ? DRUMS_SCORE_EXPORT_LAYOUT.topPadding
+        : rhythm.repeats?.some((repeat) => repeat.type === 'section')
+          ? 24
+          : 0;
       const leftMargin = exportMode ? DRUMS_SCORE_EXPORT_LAYOUT.leftMargin : 10;
       const rightMargin = exportMode ? DRUMS_SCORE_EXPORT_LAYOUT.rightMargin : 10;
 
@@ -619,7 +628,7 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
           return;
         }
 
-        const measureWidth = measureWidths[measureIndex];
+        const measureWidth = naturalMeasureWidths[measureIndex];
         const currentMeasureRepeatInfo = getMeasureRepeatInfo(measureIndex, rhythm.repeats);
 
         // For long measures, each one gets its own line
@@ -658,6 +667,15 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
       }
       }
 
+      const measureWidths = fillsBox
+        ? fitStaffLines(
+            naturalMeasureWidths,
+            lines,
+            containerWidth - leftMargin - rightMargin,
+            (index) => Boolean(getMeasureRepeatInfo(index, rhythm.repeats)?.isSimile),
+          )
+        : naturalMeasureWidths;
+
       const exportLineScales = exportMode
         ? (() => {
             const uniformScale = computeDrumsExportUniformScale(
@@ -691,7 +709,7 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
         : numLines * lineHeight + topPadding + (metronomeEnabled ? 15 : 0);
       const totalWidth = exportMode
         ? baseMaxLineWidth
-        : Math.max(baseMaxLineWidth, maxActualLineWidth) + 20;
+        : Math.max(baseMaxLineWidth, maxActualLineWidth) + (fillsBox ? 0 : 20);
 
       // Create SVG renderer
       const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
@@ -1621,8 +1639,9 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
     if (!container || !svg) return;
 
     // Focus the container for keyboard navigation
-    // This ensures keyboard controls work immediately after clicking a note
-    container.focus();
+    // This ensures keyboard controls work immediately after clicking a note.
+    // Without the scroll: a staff taller than the page jumped, and the tap hit another line.
+    container.focus({ preventScroll: true });
 
     e.preventDefault();
 
@@ -1733,7 +1752,7 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
           // Only show preview if target is outside the current selection
           if (exactPos < selection.startCharPosition || exactPos >= selection.endCharPosition) {
             const notePos = dropTarget.notePos;
-            const staveY = notePos.staveY || notePos.y;
+            const staveY = notePos.staveY ?? notePos.y;
 
             // Calculate insertion line X based on exact position within the note
             const offsetWithinNote = exactPos - notePos.charPosition;
@@ -1783,7 +1802,7 @@ const VexFlowRenderer: React.FC<VexFlowRendererProps> = ({
         notePositionsRef.current.forEach((notePos) => {
           const noteLeft = notePos.x;
           const noteRight = notePos.x + notePos.width;
-          const noteTop = notePos.staveY || notePos.y;
+          const noteTop = notePos.staveY ?? notePos.y;
           const noteBottom = noteTop + 80;
 
           if (noteRight >= minX && noteLeft <= maxX && noteBottom >= minY && noteTop <= maxY) {

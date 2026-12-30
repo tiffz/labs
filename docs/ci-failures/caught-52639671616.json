@@ -1,0 +1,5 @@
+{
+  "title": "Chords wrote the opening song into the address 200 ms late, so a Back pressed before then got the wrong song's address (PR 486, fixed on the branch)",
+  "kind": "caught",
+  "runs": [52639671616]
+}

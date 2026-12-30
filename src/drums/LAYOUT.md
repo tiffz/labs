@@ -18,11 +18,20 @@ Note Palette as a full-height 320px sidebar on the right.
 | Notation guide         | Opens across the card on a tap of the "?". The next tap outside, or Escape, closes it.                                                                                                                                       |
 | Note Palette           | Sticky bottom sheet. Collapsed: a 48px "Note palette" bar. Open: 42dvh.                                                                                                                                                      |
 
+**Phone on its side** (641 to 900px wide, 480px tall or less): the notation card and the staff sit side
+by side, so the staff is on the first screen. The sequencer and the rhythm's card follow below.
+
+**Staff:** in a box of 480px or less, each line stretches to fill it (`utils/fitStaffLines.ts`). A line
+that would have to shrink by more than 15% keeps its size and scrolls. Wider boxes keep the natural size.
+
+**Cookie banner:** on a first visit the palette sits on top of it (`--labs-cc-height`).
+
 Keep `overflow` off `.main-content` here. `overflow-x: hidden` makes it a scroll box, and the bar then
 leaves with the page.
 
 Opening the sheet scrolls the staff between the bar and the sheet, so tap a note, tap a cell and Play
-all work on one screen. Moving focus into the palette from the keyboard opens the sheet first.
+all work on one screen. If the staff is taller than that gap, it shows the selected notes, or the last
+line, where a new note lands. Moving focus into the palette from the keyboard opens the sheet first.
 
 ## Degraded on touch
 
@@ -31,6 +40,7 @@ all work on one screen. Moving focus into the palette from the keyboard opens th
 
 ## Guards
 
-- `e2e/smoke/layout-heuristics-drums.spec.ts` — phone sheet, staff clearance, the bar's rows and
-  height, folded tools, the guide, desktop sidebar unchanged.
+- `e2e/smoke/layout-heuristics-drums.spec.ts` — phone sheet, staff clearance, the staff on the first
+  screen sideways, the banner clear of the palette, the bar's rows and height, folded tools, the guide,
+  desktop sidebar unchanged.
 - `e2e/smoke/responsive-all-apps.spec.ts` — the shared 390px floor.

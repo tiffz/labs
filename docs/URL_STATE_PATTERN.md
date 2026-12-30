@@ -20,6 +20,8 @@ Canonical pattern for syncing app state to the URL (shareable links, back/forwar
 1. **Parse on boot** — read URL once into initial state (or defaults).
 2. **Sync on change** — debounce/throttle writes; omit default values from the URL when possible.
 3. **Popstate** — re-parse when the user navigates history. A missing param means its default, because step 2 left it out: skip it and Back keeps part of the page it is leaving.
+   Listen through `subscribeToPopState` (`src/shared/utils/urlRouting.ts`). It drops a throttled write still waiting, which would otherwise land on the entry Back went to.
+   If the app picks its own starting state (Chords picks a random song), write that into the address on boot, or Back has nothing to return to after a reload. Write it at once, in a layout effect, not throttled.
 4. **No secrets** — never put tokens or PII in query/hash.
 5. **Shareable href builders** — UI links use the same serialize logic as the sync hook ([ADR 0017](./adr/0017-spa-native-link-navigation.md)); do not duplicate param strings in components.
 

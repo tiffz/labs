@@ -318,6 +318,35 @@ describe('useUrlState', () => {
       expect(window.location.search).toContain('time=7%2F8');
     });
 
+    it('an edit undone at once leaves the address as it was', () => {
+      const { result } = renderHook(() => useUrlState());
+      const base = { timeSignature: { numerator: 4, denominator: 4 }, bpm: 130 };
+      act(() => {
+        result.current.syncToUrl({ ...base, notation: 'D-K-' });
+        flushPendingHistoryUpdates();
+        result.current.syncToUrl({ ...base, notation: 'D-K-T-' });
+        result.current.syncToUrl({ ...base, notation: 'D-K-' });
+        flushPendingHistoryUpdates();
+      });
+      expect(new URLSearchParams(window.location.search).get('rhythm')).toBe('D-K-');
+    });
+
+    it('Back drops an edit still waiting to reach the address', () => {
+      const { result } = renderHook(() => useUrlState());
+      const stop = result.current.setupPopStateListener(vi.fn());
+      act(() =>
+        result.current.syncToUrl({
+          notation: 'D--KD-T-',
+          timeSignature: { numerator: 2, denominator: 4 },
+          bpm: 160,
+        }),
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      flushPendingHistoryUpdates();
+      expect(window.location.search).toBe('');
+      stop();
+    });
+
     it('should support full back/forward cycle with popstate', () => {
       const { result } = renderHook(() => useUrlState());
       const callback = vi.fn();

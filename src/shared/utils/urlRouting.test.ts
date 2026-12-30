@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { subscribeToPopState, syncUrlWithHistory } from './urlRouting';
-import { flushPendingHistoryUpdates, cancelPendingHistoryUpdates } from './urlHistory';
+import {
+  flushPendingHistoryUpdates,
+  cancelPendingHistoryUpdates,
+  throttledPushState,
+  throttledReplaceState,
+} from './urlHistory';
 
 describe('urlRouting', () => {
   const originalPathname = window.location.pathname;
@@ -66,6 +71,18 @@ describe('urlRouting', () => {
     flushPendingHistoryUpdates();
 
     expect(window.location.search).toBe('?song=abc');
+  });
+
+  it('drops a queued write when Back leaves the entry it was for', () => {
+    window.history.replaceState({}, '', '/words?song=first');
+    const unsubscribe = subscribeToPopState(vi.fn());
+    for (const write of [throttledReplaceState, throttledPushState]) {
+      write('/words?song=second');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      flushPendingHistoryUpdates();
+      expect(window.location.search).toBe('?song=first');
+    }
+    unsubscribe();
   });
 
   it('subscribes to popstate events', () => {
