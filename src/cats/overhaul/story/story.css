@@ -416,6 +416,24 @@
   flex: 1;
 }
 
+/* The last goal, waiting beside the one you have. */
+.review-goal-last {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--story-line);
+  border-radius: 12px;
+  background: none;
+  color: var(--story-purple);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.review-goal-last:hover {
+  background: #f1eafb;
+}
+
 .review-goal-bar {
   height: 8px;
   border-radius: 4px;
@@ -887,6 +905,7 @@
 
 .step-button:focus-visible,
 .job-icon-button:focus-visible,
+.review-goal-last:focus-visible,
 .merits-button:focus-visible {
   outline: 3px solid #b79df0;
   outline-offset: 2px;

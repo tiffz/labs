@@ -8,6 +8,8 @@ interface ThingsPanelProps {
   onPurchaseThing: (thingId: string) => void;
   currentTreats: number;
   economy: EconomyCalculations;
+  /** What one more would add each second, when the card cannot work it out. */
+  loveFrom: (thingId: string) => number | undefined;
 }
 
 const ThingsPanel: React.FC<ThingsPanelProps> = ({
@@ -15,6 +17,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
   onPurchaseThing,
   currentTreats,
   economy: { boosts, isCatFull },
+  loveFrom,
 }) => {
   const hasBowl = (thingQuantities.ceramic_bowl ?? 0) > 0;
   const card = (thing: ThingData) => {
@@ -25,6 +28,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
         thing={thing}
         quantity={thingQuantities[thing.id] || 0}
         currentTreats={currentTreats}
+        adds={loveFrom(thing.id)}
         boost={
           isBowl ? 1 : thing.category === 'feeding' ? boosts.food : boosts.room
         }

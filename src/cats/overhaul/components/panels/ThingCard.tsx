@@ -12,6 +12,8 @@ interface ThingCardProps {
   currentTreats: number;
   /** Multiplies the effect shown, as it does the real one. */
   boost: number;
+  /** The love each second that one more would add, if it is not a fixed number. */
+  adds?: number;
   /** Why buying it would do nothing right now. */
   useless?: string;
   onPurchase: (thingId: string) => void;
@@ -29,6 +31,7 @@ const ThingCard: React.FC<ThingCardProps> = ({
   quantity,
   currentTreats,
   boost,
+  adds,
   useless,
   onPurchase,
 }) => {
@@ -36,8 +39,8 @@ const ThingCard: React.FC<ThingCardProps> = ({
   const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 });
   const price = getThingPrice(thing, quantity);
   const canAfford = currentTreats >= price && !useless;
-  const format = (effect: number) =>
-    (effect * boost).toLocaleString('en-US', { maximumFractionDigits: effect * boost < 10 ? 1 : 0 });
+  const round = (effect: number) => effect.toLocaleString('en-US', { maximumFractionDigits: effect < 10 ? 1 : 0 });
+  const format = (effect: number) => round(effect * boost);
   /** What one more adds, counting what it does for the ones you have. */
   const next = getThingTotalEffect(thing, quantity + 1) - getThingTotalEffect(thing, quantity);
 
@@ -50,13 +53,13 @@ const ThingCard: React.FC<ThingCardProps> = ({
   const renderEffectWithIcons = (effect: string, isTotal: boolean = false) => {
     const prefix = isTotal ? 'Total: ' : '';
     
-    if (thing.effectType === 'love_per_treat') {
+    if (adds === undefined && thing.effectType === 'love_per_treat') {
       return (
         <span className="thing-tooltip-effect">
           {prefix}+{effect} <HeartIcon className="tooltip-breakdown-icon" /> per <FishIcon className="tooltip-breakdown-icon" />
         </span>
       );
-    } else if (thing.effectType === 'treat_consumption_rate') {
+    } else if (adds === undefined && thing.effectType === 'treat_consumption_rate') {
       return (
         <span className="thing-tooltip-effect">
           {prefix}+{effect} <FishIcon className="tooltip-breakdown-icon" /> eaten/sec
@@ -123,7 +126,7 @@ const ThingCard: React.FC<ThingCardProps> = ({
         </div>
         <div className="thing-card-info">
           <div className="thing-card-name">{thing.name}{quantity > 0 && ` ×${quantity}`}</div>
-          <div className="thing-card-quantity">{useless ?? EFFECT_LABELS[thing.effectType](format(next))}</div>
+          <div className="thing-card-quantity">{useless ?? (adds === undefined ? EFFECT_LABELS[thing.effectType](format(next)) : EFFECT_LABELS.auto_love_rate(round(adds)))}</div>
         </div>
         <div className="thing-card-cost">
           <CostDisplay
@@ -150,9 +153,9 @@ const ThingCard: React.FC<ThingCardProps> = ({
           <p className="thing-tooltip-description">{thing.description}</p>
           <div className="thing-tooltip-effects">
             <div className="thing-tooltip-effect">
-              <strong>{quantity > 0 ? 'One more' : 'Effect'}:</strong> {renderEffectWithIcons(format(next))}
+              <strong>{quantity > 0 ? 'One more' : 'Effect'}:</strong> {renderEffectWithIcons(adds === undefined ? format(next) : round(adds))}
             </div>
-            {quantity > 0 && (
+            {quantity > 0 && adds === undefined && (
               <div className="thing-tooltip-effect">
                 {renderEffectWithIcons(format(getThingTotalEffect(thing, quantity)), true)}
               </div>

@@ -11,9 +11,13 @@ import { getPromotionCost } from '../systems/jobTrainingSystem';
 import { performInterview, canAffordInterview } from '../systems/interviewSystem';
 import { getAvailableMeritPoints, getMeritUpgradeCost, meritUpgradeData } from '../data/meritUpgradeData';
 import { buy, newSeed, reroll, sell } from '../game/items';
+import { isTrying } from '../game/tries';
 import { GameEconomyService } from '../services/GameEconomyService';
 
-// Define the order in which jobs unlock (when reaching level 5 in previous job)
+/** The level that opens the next job. */
+const UNLOCK_LEVEL = isTrying('rules') ? 3 : 5;
+
+// Define the order in which jobs unlock (when reaching that level in the previous job)
 const JOB_UNLOCK_ORDER = [
   'box_factory',      // Starting job (always unlocked)
   'software_developer',
@@ -39,8 +43,7 @@ const checkJobUnlocks = (gameState: GameState): string[] => {
     if (currentUnlocked.includes(currentJobId) && !currentUnlocked.includes(nextJobId)) {
       const currentJobLevel = gameState.jobLevels[currentJobId] || 0;
       
-      // Unlock next job when reaching level 5 in current job
-      if (currentJobLevel >= 5) {
+      if (currentJobLevel >= UNLOCK_LEVEL) {
         currentUnlocked.push(nextJobId);
         newUnlocks = true;
       }
@@ -115,10 +118,15 @@ export const useGameStateManager = ({
   const applyPassiveIncome = useCallback((seconds: number) => {
     // Worked out from the latest state, so a purchase in the same moment is never undone
     setGameState(current => {
-      const { finalTreats, loveGained } = GameEconomyService.calculatePassiveIncomeFromState(current, seconds);
+      const { finalTreats, loveGained, treatsGained } = GameEconomyService.calculatePassiveIncomeFromState(current, seconds);
       return finalTreats === current.treats && loveGained === 0
         ? current
-        : { ...current, treats: finalTreats, love: current.love + loveGained };
+        : {
+            ...current,
+            treats: finalTreats,
+            love: current.love + loveGained,
+            ...(current.treatsEarned !== undefined && { treatsEarned: current.treatsEarned + treatsGained }),
+          };
     });
   }, []);
   

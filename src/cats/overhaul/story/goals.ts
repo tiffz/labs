@@ -1,4 +1,5 @@
 import { getMeritUpgradeCost, getAvailableMeritPoints, meritUpgradeData } from '../data/meritUpgradeData';
+import { isTrying } from '../game/tries';
 import type { GameState } from '../game/types';
 import { GameEconomyService } from '../services/GameEconomyService';
 import { getThingPrice, thingsData, type ThingData } from '../data/thingsData';
@@ -38,7 +39,7 @@ const GOALS: Record<GoalKind, GoalRule> = {
     isSpent: (game) => upgradesInReach(game) === 0,
   },
   save: { label: (n) => `Save up ${formatPrice(n)} treats`, now: ({ treats }) => treats },
-  treats: { label: () => 'Own every treat on Earth', now: ({ treats }) => treats },
+  treats: { label: () => 'Own every treat on Earth', now: ({ treats, treatsEarned }) => treatsEarned ?? treats },
 };
 
 export const isGoalKind = (kind: string): kind is GoalKind => Object.hasOwn(GOALS, kind);
@@ -47,6 +48,24 @@ export const isGoalKind = (kind: string): kind is GoalKind => Object.hasOwn(GOAL
 export const REVIEWS_BEFORE_LAST = 14;
 /** Every treat on Earth. */
 const EVERY_TREAT = 1e7;
+
+/**
+ * A proposal, see `TRY.md`: the last goal comes with the ninth job, not after a count of forms. It asks
+ * for three minutes of your own pay, and counts what you earn, so spending never sets it back.
+ */
+const LAST_JOB = isTrying('rules') ? 'entrepreneur' : null;
+const LAST_SECONDS = 3 * 60;
+
+/** No more than one goal is left to choose. */
+export const isLastGoalNext = ({ jobLevels, story }: GameState) =>
+  LAST_JOB ? (jobLevels[LAST_JOB] ?? 0) > 0 : story.reviews + 1 >= REVIEWS_BEFORE_LAST;
+
+/** You reached the last goal, so the next form is the last. */
+export const isLastGoalDone = ({ story }: GameState) =>
+  LAST_JOB ? story.goal.kind === 'treats' && story.goal.done : story.reviews >= REVIEWS_BEFORE_LAST;
+
+/** Every treat on Earth is more than anyone counts. */
+export const isBeyondCounting = ({ kind }: Goal) => LAST_JOB !== null && kind === 'treats';
 
 export const FIRST_GOAL: Goal = { kind: 'first', from: 0, count: 60, reward: 1, done: false };
 
@@ -163,7 +182,11 @@ export function goalChoices(game: GameState): Goal[] {
     reward: Math.ceil((2 + reviews) * effort),
     done: false,
   });
-  if (reviews + 1 >= REVIEWS_BEFORE_LAST) return [start('treats', EVERY_TREAT, 3)];
+  if (isLastGoalNext(game)) {
+    if (!LAST_JOB) return [start('treats', EVERY_TREAT, 3)];
+    const { treatsPerSecond } = GameEconomyService.calculateEconomy(game);
+    return [{ ...start('treats', treatsPerSecond * LAST_SECONDS, 3), from: GOALS.treats.now(game) }];
+  }
 
   const [withCat, count] = WITH_THE_CAT[reviews % WITH_THE_CAT.length];
   const promotions = promotionsInReach(game);

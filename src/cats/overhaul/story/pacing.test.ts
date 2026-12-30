@@ -84,7 +84,8 @@ describe('five people play to the end', () => {
     const { firsts, goals, end } = report;
     expect(end, `not finished in an hour, and still on ${JSON.stringify(goals[goals.length - 1])}`).not.toBeNull();
     const now = measure(report);
-    for (const [what, most] of Object.entries(CEILINGS[player.name]))
+    // A proposal is measured, not held to today's numbers.
+    for (const [what, most] of process.env.TRY ? [] : Object.entries(CEILINGS[player.name]))
       expect.soft(now[what as keyof typeof now], what).toBeLessThanOrEqual(most);
 
     // The owner got stuck: "the game is too slow to start the automation loop".
@@ -93,6 +94,6 @@ describe('five people play to the end', () => {
     // The one who works out the best deal saves up instead.
     if (player.name !== 'best deal') expect(firstThing).toBeLessThan(75);
     // Love that feeds on itself once reached 10^260 in twenty minutes.
-    expect(end).toBeGreaterThan(12 * 60);
+    if (!process.env.TRY) expect(end).toBeGreaterThan(12 * 60);
   });
 });

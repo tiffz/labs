@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { jobData, type JobData } from '../../data/jobData';
 import { getPromotionCost } from '../../systems/jobTrainingSystem';
 import { calculateInterviewCost } from '../../systems/interviewSystem';
+import { isTrying } from '../../game/tries';
 import type { GameState } from '../../game/types';
 import MaterialIcon from '../../icons/MaterialIcon';
 import HeartIcon from '../../icons/HeartIcon';
@@ -20,6 +21,12 @@ const formatRate = (rate: number) =>
   rate < 1e6
     ? rate.toLocaleString('en-US', { maximumFractionDigits: rate < 10 ? 1 : 0 })
     : formatAmount(rate);
+
+/** A proposal, see `TRY.md`: the dot also marks a job you hold, once you can pay for its next step. */
+const isStepReady = ({ jobLevels, love }: GameState, id: string) => {
+  const cost = isTrying('rules') ? getPromotionCost(id, jobLevels[id]) : null;
+  return cost !== null && love >= cost;
+};
 
 /** Long enough for a run of quick clicks to stop. */
 const SETTLE_MS = 700;
@@ -109,8 +116,8 @@ const JobPanel: React.FC<JobPanelProps> = ({
               onClick={() => setChosen(job.id)}
             >
               <MaterialIcon icon={job.icon} />
-              {!game.jobLevels[job.id] && job !== current && (
-                <span className="news-dot" role="img" aria-label="New" />
+              {job !== current && (!game.jobLevels[job.id] || isStepReady(game, job.id)) && (
+                <span className="news-dot" role="img" aria-label={game.jobLevels[job.id] ? 'Promotion ready' : 'New'} />
               )}
             </button>
           ))}

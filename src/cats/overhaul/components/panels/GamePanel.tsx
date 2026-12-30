@@ -6,7 +6,7 @@ import type { Milestone, Award } from '../../data/achievementData';
 import { getAvailableMeritPoints } from '../../data/meritUpgradeData';
 import type { GameState } from '../../game/types';
 import MaterialIcon from '../../icons/MaterialIcon';
-import type { EconomyCalculations } from '../../services/GameEconomyService';
+import { GameEconomyService, type EconomyCalculations } from '../../services/GameEconomyService';
 import { goalChoices } from '../../story/goals';
 import ReviewForm from '../../story/ReviewForm';
 import ReviewGoal from '../../story/ReviewGoal';
@@ -16,6 +16,7 @@ import {
   finish,
   isRevealed,
   openReview,
+  takeLastGoal,
 } from '../../story/progress';
 import type { Review } from '../../story/script';
 import type { Goal } from '../../story/types';
@@ -131,6 +132,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
               onPurchaseThing={onPurchaseThing}
               currentTreats={game.treats}
               economy={economy}
+              loveFrom={(id) => GameEconomyService.loveFromOneMore(game, id)}
             />
           )}
         </div>
@@ -140,6 +142,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
           <ReviewGoal
             game={game}
             onAsk={() => updateGame(askCat)}
+            onTakeLast={() => updateGame(takeLastGoal)}
           />
         )}
       </div>
