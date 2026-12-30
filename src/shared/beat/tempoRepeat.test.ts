@@ -39,4 +39,11 @@ describe('tempo detection repeats', () => {
     expect(await analyzeAll([0, 1]), 'second pass').toEqual(alone);
     expect(await analyzeAll([1, 0]), 'reverse order').toEqual(alone);
   }, 60_000);
+
+  it('gives each analysis an empty heap of its own', async () => {
+    // A shared heap can take 30 runs to double a tempo, too many to wait for here.
+    const { getEssentia } = await import('./essentiaSingleton');
+    const [first, second] = [await getEssentia(), await getEssentia()];
+    expect(second.module.HEAPU8.buffer === first.module.HEAPU8.buffer).toBe(false);
+  });
 });
