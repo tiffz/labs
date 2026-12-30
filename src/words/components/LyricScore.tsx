@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, type ComponentType } from 'react';
+import { runWithHandledChunkImport } from '../../shared/utils/labsCrashLog';
 import { useLyricScoreSpace } from '../hooks/useLyricScoreSpace';
 import type { VexLyricScoreProps } from './VexLyricScore';
 
@@ -13,7 +14,7 @@ function ScoreLoadFailed() {
 // VexFlow is ~185 KB gzipped, so the lyrics and controls paint without it. If it fails, the lyrics
 // stay on screen: a rejected import would reload the page or replace it with the crash screen.
 const VexLyricScore = lazy<ComponentType<VexLyricScoreProps>>(() =>
-  import('./VexLyricScore').then(
+  runWithHandledChunkImport(() => import('./VexLyricScore')).then(
     (module) => module,
     (error: unknown) => {
       console.error('The score failed to load', error);

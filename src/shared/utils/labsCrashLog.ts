@@ -370,8 +370,30 @@ function reloadForStaleChunk(): void {
   window.location.reload();
 }
 
+let inFlightHandledImports = 0;
+
+/**
+ * Run a dynamic `import()` whose caller handles download failure inline (retry UI, fallback
+ * component) and must not lose unsaved work to a full-page reload.
+ *
+ * Vite 8.4.6+ dispatches `vite:preloadError` from `__vitePreload` before a caller's `.catch()` or
+ * `.then(_, onRejected)` runs. While a handled import is in flight, the global preload guard lets
+ * Vite rethrow to the caller instead of calling `event.preventDefault()` and reloading the page.
+ * Unhandled dynamic imports that fail concurrently still reach `window`'s `unhandledrejection`
+ * handler and reload as usual.
+ */
+export async function runWithHandledChunkImport<T>(load: () => Promise<T>): Promise<T> {
+  inFlightHandledImports += 1;
+  try {
+    return await load();
+  } finally {
+    inFlightHandledImports = Math.max(0, inFlightHandledImports - 1);
+  }
+}
+
 function installDynamicImportReloadGuard(appId: string): void {
   window.addEventListener('vite:preloadError', (event) => {
+    if (inFlightHandledImports > 0) return;
     const reloading = staleChunkWillReload();
     void appendLabsCrashLogEntry(
       { appId, message: preloadErrorMessage(event), source: 'window-error' },
