@@ -2146,6 +2146,7 @@ export default function StanzaWorkspace() {
     playUnified,
     pauseUnified,
     pauseAskedRef,
+    onYoutubePlayerReady,
     playUnifiedRef,
     seekUnifiedRef,
     lastUserEnteredSectionIdRef,
@@ -3775,7 +3776,10 @@ export default function StanzaWorkspace() {
                       onControllerReady={(c) => {
                         ytControllerRef.current = c;
                         ytBufferingRef.current = false;
-                        if (!c) return;
+                        if (!c) {
+                          onYoutubePlayerReady(false);
+                          return;
+                        }
                         applyStanzaYoutubeControllerMix(c, {
                           muted: primaryPlaybackMuted(selected),
                           linearGain: heardVideoGain,
@@ -3793,6 +3797,8 @@ export default function StanzaWorkspace() {
                             }));
                           }
                         }
+                        // After the start position and speed, so it starts there.
+                        onYoutubePlayerReady(true);
                       }}
                       onStateChange={(s) => {
                         if (!usesYoutubeTransport) return;
@@ -4320,7 +4326,9 @@ export default function StanzaWorkspace() {
                   </Box>
 
                   {isYoutube && practiceSource === 'youtube' ? (
-                    showListenPanel || checkingBeat ? null : (
+                    // The tempo controls above wait for the song's length. Shown before them, these
+                    // buttons would drop out from under a press.
+                    showListenPanel || checkingBeat || !railCalibSeg ? null : (
                       <Box className="stanza-listen__row stanza-listen-links">
                         {songTempoBpm > 0 ? (
                           <Button

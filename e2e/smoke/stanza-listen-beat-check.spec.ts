@@ -16,8 +16,15 @@ const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
 
 /** Open the seeded song with this whole-song tempo, or none. */
-async function openSong(page: Page, tempo: object | undefined): Promise<void> {
+async function openSong(
+  page: Page,
+  tempo: object | undefined,
+  playerReadyMs = 50
+): Promise<void> {
   await routeFakeYouTube(page, 120);
+  await page.addInitScript((ms) => {
+    window.__fakeYouTubeReadyMs = ms;
+  }, playerReadyMs);
   await page.addInitScript(() => localStorage.setItem('STANZA_E2E_HOOKS', '1'));
   await page.goto('/stanza/');
   await page.waitForFunction(() => window.__stanzaE2e != null);
@@ -57,6 +64,58 @@ const LISTENED = {
   source: 'analysis',
   beatOneUnset: true,
 };
+
+const paused = (page: Page) =>
+  page.evaluate(() => window.__fakeYouTubeMedia!.paused);
+
+/** Where the button is on the page, on every frame from now on. */
+const watchCheckButton = (page: Page) =>
+  page.evaluate(() => {
+    const spots = new Set<number>();
+    Object.assign(window, { checkButtonSpots: spots });
+    const look = () => {
+      const found = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Check the click'
+      );
+      if (found)
+        spots.add(Math.round(found.getBoundingClientRect().y + scrollY));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+const checkButtonSpots = (page: Page) =>
+  page.evaluate(() => [
+    ...(window as unknown as { checkButtonSpots: Set<number> })
+      .checkButtonSpots,
+  ]);
+
+test.describe('Stanza on a slow connection', () => {
+  const SLOW_MS = 2_000;
+
+  test('Check the click appears once, where it stays', async ({ page }) => {
+    await openSong(page, LISTENED, SLOW_MS);
+    // Opened again from here, so the watch covers the whole wait for the player.
+    await page.reload();
+    await watchCheckButton(page);
+    await expect(button(page, 'Check the click')).toBeVisible();
+    await expect(page.locator('.stanza-rail-section--tempo')).toContainText('120');
+    await page.waitForTimeout(500);
+    // It used to show at once, then drop 166px when the player gave the song's length: a press
+    // already on its way hit something else.
+    expect(await checkButtonSpots(page)).toHaveLength(1);
+  });
+
+  test('Play pressed before the video is ready plays it once it is', async ({
+    page,
+  }) => {
+    await openSong(page, LISTENED, SLOW_MS);
+    await page.reload();
+    await page.waitForFunction(() => window.__fakeYouTubeMedia != null);
+    await button(page, 'Play').first().click();
+    expect(await paused(page)).toBe(true);
+    await expect.poll(() => paused(page)).toBe(false);
+  });
+});
 
 test.describe('Stanza listen beta', () => {
   test('checking the click lowers the video, fixes it, and gives the video back', async ({

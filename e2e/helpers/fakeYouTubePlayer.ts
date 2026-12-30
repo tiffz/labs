@@ -32,6 +32,8 @@ declare global {
     __fakeYouTubeStalled?: boolean;
     /** While true, a video that starts to load keeps loading, however slow the machine is. */
     __fakeYouTubeHoldLoading?: boolean;
+    /** How long the player takes to be ready. A slow connection takes seconds. */
+    __fakeYouTubeReadyMs?: number;
     /** Draw no frame for this long after each time the player says it plays, as a slow page does. */
     __fakeYouTubeNoFramesMs?: number;
   }
@@ -113,7 +115,7 @@ function installFakeYouTube(options: {
         window.__fakeYouTubeStalled = true;
         this.playAfter(270, 0.02);
       };
-      this.later(50, () => this.events.onReady?.());
+      this.later(window.__fakeYouTubeReadyMs ?? 50, () => this.events.onReady?.());
     }
 
     private later(ms: number, run: () => void): void {
