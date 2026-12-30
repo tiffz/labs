@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import type { SubdivisionLevel, SubdivisionVolumes } from '../engine/types';
 import {
@@ -45,14 +45,28 @@ interface SongProfilesHook {
 
 export function useSongProfiles(): SongProfilesHook {
   const [profiles, setProfiles] = useState<SongProfile[]>([]);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
-    const list = await listProfiles();
-    setProfiles(list);
+    try {
+      const list = await listProfiles();
+      if (mountedRef.current) {
+        setProfiles(list);
+      }
+    } catch {
+      // IndexedDB unavailable (private mode or broken backing store)
+    }
   }, []);
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [refresh]);
 
   const save = useCallback(
@@ -60,16 +74,24 @@ export function useSongProfiles(): SongProfilesHook {
       name: string,
       data: Omit<SongProfile, 'id' | 'name' | 'createdAt' | 'updatedAt'>,
     ) => {
-      await saveProfile(name, data);
-      await refresh();
+      try {
+        await saveProfile(name, data);
+        await refresh();
+      } catch {
+        // IndexedDB unavailable (private mode or broken backing store)
+      }
     },
     [refresh],
   );
 
   const remove = useCallback(
     async (id: number) => {
-      await deleteProfile(id);
-      await refresh();
+      try {
+        await deleteProfile(id);
+        await refresh();
+      } catch {
+        // IndexedDB unavailable (private mode or broken backing store)
+      }
     },
     [refresh],
   );
