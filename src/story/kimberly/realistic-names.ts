@@ -1,72 +1,40 @@
 /**
  * The Kimberly System - Realistic Name Generation
- *
- * Uses @likemybread/name-generator for realistic full names.
- * v2 API: generate({ fantasy, first, gender }).
  */
 
-// @ts-expect-error - no types available for this package
-import generate from '@likemybread/name-generator';
+import { pick } from './core';
+import { FEMALE_FIRST_NAMES, LAST_NAMES, MALE_FIRST_NAMES } from './common-names';
 
-type NameGender = 'male' | 'female' | 'androgynous' | 'any';
+type NameGender = 'male' | 'female' | 'any';
 
-function generateName(first: boolean, gender: NameGender = 'any'): string {
-  return generate({ fantasy: false, first, gender });
+function firstName(gender: NameGender): string {
+  if (gender === 'female') return pick(FEMALE_FIRST_NAMES);
+  if (gender === 'male') return pick(MALE_FIRST_NAMES);
+  return pick(pick([FEMALE_FIRST_NAMES, MALE_FIRST_NAMES]));
 }
+
+const lastName = (): string => pick(LAST_NAMES);
 
 /**
  * Generates a realistic full name (first + last)
  * Example: "Kimberly Brown", "Michael Chen", "Sarah O'Connor"
  */
 export function fullName(): string {
-  let firstName = generateName(true, 'any');
-  let lastName = generateName(false, 'any');
-
-  // Handle cases where generate returns undefined (fallback to defaults)
-  if (!firstName || typeof firstName !== 'string') {
-    firstName = 'Alex';
-  }
-  if (!lastName || typeof lastName !== 'string') {
-    lastName = 'Smith';
-  }
-
-  return `${firstName} ${lastName}`;
+  return `${firstName('any')} ${lastName()}`;
 }
 
 /**
  * Generates a realistic female full name
  */
 export function femaleFullName(): string {
-  let firstName = generateName(true, 'female');
-  let lastName = generateName(false, 'any');
-
-  // Handle cases where generate returns undefined (fallback to defaults)
-  if (!firstName || typeof firstName !== 'string') {
-    firstName = 'Sarah';
-  }
-  if (!lastName || typeof lastName !== 'string') {
-    lastName = 'Smith';
-  }
-
-  return `${firstName} ${lastName}`;
+  return `${firstName('female')} ${lastName()}`;
 }
 
 /**
  * Generates a realistic male full name
  */
 export function maleFullName(): string {
-  let firstName = generateName(true, 'male');
-  let lastName = generateName(false, 'any');
-
-  // Handle cases where generate returns undefined (fallback to defaults)
-  if (!firstName || typeof firstName !== 'string') {
-    firstName = 'Michael';
-  }
-  if (!lastName || typeof lastName !== 'string') {
-    lastName = 'Smith';
-  }
-
-  return `${firstName} ${lastName}`;
+  return `${firstName('male')} ${lastName()}`;
 }
 
 /**
@@ -154,38 +122,9 @@ const characterNames = new Map<
 export function KimberlySmith(characterId: string = 'default'): string {
   if (!characterNames.has(characterId)) {
     const { pronouns, gender } = generatePronounsAndGender();
-
-    // The @likemybread/name-generator library can throw errors or return undefined
-    // in edge cases, so we wrap in try-catch with fallbacks
-    let firstName: string;
-    let lastName: string;
-
-    try {
-      firstName = generateName(true, gender);
-    } catch {
-      firstName = '';
-    }
-
-    try {
-      lastName = generateName(false, 'any');
-    } catch {
-      lastName = '';
-    }
-
-    // Handle cases where generate returns undefined/empty (fallback to defaults)
-    if (!firstName || typeof firstName !== 'string') {
-      firstName = gender === 'male' ? 'Michael' : gender === 'female' ? 'Sarah' : 'Alex';
-    }
-    if (!lastName || typeof lastName !== 'string') {
-      lastName = 'Smith';
-    }
-
-    characterNames.set(characterId, {
-      first: firstName,
-      last: lastName,
-      full: `${firstName} ${lastName}`,
-      pronouns,
-    });
+    const first = firstName(gender);
+    const last = lastName();
+    characterNames.set(characterId, { first, last, full: `${first} ${last}`, pronouns });
   }
   return characterNames.get(characterId)!.full;
 }

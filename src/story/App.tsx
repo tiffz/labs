@@ -78,7 +78,7 @@ const App: React.FC = () => {
 
   // After first paint of the welcome screen, kick off both downloads in the
   // background so that by the time the user clicks "Generate Story" the
-  // ~2.3 MB of generator data + lazy component code is already cached. This
+  // generator data + lazy component code is already cached. This
   // is the main reason post-lazy loading had felt slower than before: we
   // used to ship everything in the main chunk, but deferring it without
   // warming meant clicking generate always blocked on a cold fetch.
