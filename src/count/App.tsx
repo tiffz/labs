@@ -18,7 +18,11 @@ import type { SubdivisionVolumes, SubdivisionChannel, BeatEvent, VoiceMode, Subd
 import { eighthBaseSlotsPerEighth, slotsPerBeat, VOICE_SUBDIV_MIN_DUR } from './engine/types';
 import { useSongProfiles, loadLastSession, saveLastSession } from './hooks/useSongProfiles';
 import { useSpacebarPlayback } from './hooks/useSpacebarPlayback';
-import { subdivisionLevelFor } from './subdivisionLevel';
+import {
+  ensureAudibleSubdivisionVolumes,
+  subdivisionLevelFor,
+  translateSubdivisionLevel,
+} from './subdivisionLevel';
 import type { SongProfile } from './storage/pulseStorage';
 import { readUrlParams, hasUrlParams, useUrlSync } from './hooks/useUrlParams';
 import { createAppAnalytics } from '../shared/utils/analytics';
@@ -33,24 +37,19 @@ const DEFAULT_VOLUMES: SubdivisionVolumes = {
   eighth: 0.6,
   sixteenth: 0.0,
 };
-const DEFAULT_EIGHTH_VOL = 0.5;
-const DEFAULT_SIXTEENTH_VOL = 0.3;
 
 function getInitialState() {
   const fromUrl = hasUrlParams() ? readUrlParams() : null;
   const saved = fromUrl ? null : loadLastSession();
-  const volumes = fromUrl?.volumes ?? saved?.volumes ?? { ...DEFAULT_VOLUMES };
+  const baseVolumes = fromUrl?.volumes ?? saved?.volumes ?? { ...DEFAULT_VOLUMES };
   const timeSignature = fromUrl?.timeSignature ?? saved?.timeSignature ?? DEFAULT_TIME_SIG;
-  const subdivisionLevel = fromUrl
-    ? fromUrl.subdivisionLevel
-    : subdivisionLevelFor(timeSignature, saved?.subdivisionLevel);
-
-  if (fromUrl && subdivisionLevel) {
-    const needsEighth = (typeof subdivisionLevel === 'number' && subdivisionLevel >= 2) || subdivisionLevel === 'swing8';
-    const needsSixteenth = subdivisionLevel === 4;
-    if (needsEighth && volumes.eighth === 0) volumes.eighth = DEFAULT_EIGHTH_VOL;
-    if (needsSixteenth && volumes.sixteenth === 0) volumes.sixteenth = DEFAULT_SIXTEENTH_VOL;
-  }
+  const subdivisionLevel = subdivisionLevelFor(
+    timeSignature,
+    fromUrl ? fromUrl.subdivisionLevel : saved?.subdivisionLevel,
+  );
+  const volumes = fromUrl
+    ? ensureAudibleSubdivisionVolumes(baseVolumes, subdivisionLevel)
+    : baseVolumes;
 
   return {
     bpm: fromUrl?.bpm ?? saved?.bpm ?? DEFAULT_BPM,
@@ -108,7 +107,9 @@ export default function App() {
   const [bpm, setBpm] = useState(initial.bpm);
   const [timeSignature, setTimeSignature] = useState<TimeSignature>(initial.timeSignature);
   const [volumes, setVolumes] = useState<SubdivisionVolumes>(initial.volumes);
-  const [subdivisionLevel, setSubdivisionLevel] = useState<SubdivisionLevel>(initial.subdivisionLevel ?? 2);
+  const [subdivisionLevel, setSubdivisionLevel] = useState<SubdivisionLevel>(initial.subdivisionLevel);
+  const timeSignatureRef = useRef(timeSignature);
+  const subdivisionLevelRef = useRef(subdivisionLevel);
   /** Default click-only: spoken counting is opt-in via the mixer or a saved profile / URL. */
   const [voiceGain, setVoiceGain] = useState(initial.voiceGain ?? 0);
   const [clickGain, setClickGain] = useState(initial.clickGain ?? 0.5);
@@ -300,16 +301,26 @@ export default function App() {
   }, []);
 
   const handleTimeSignatureChange = useCallback((ts: TimeSignature, grouping?: string) => {
+    const prevTs = timeSignatureRef.current;
+    const prevLevel = subdivisionLevelRef.current;
+    const nextLevel = translateSubdivisionLevel(prevTs, ts, prevLevel);
+    timeSignatureRef.current = ts;
+    subdivisionLevelRef.current = nextLevel;
+
     setTimeSignature(ts);
     setBeatGrouping(ts.denominator === 4 ? undefined : grouping);
     engineRef.current?.setTimeSignature(ts, ts.denominator === 4 ? undefined : grouping);
 
-    setSubdivisionLevel((prev) => {
-      const next = subdivisionLevelFor(ts, prev);
-      if (next === prev) return prev;
-      engineRef.current?.setSubdivisionLevel(next);
-      return next;
-    });
+    if (nextLevel !== prevLevel) {
+      setSubdivisionLevel(nextLevel);
+      engineRef.current?.setSubdivisionLevel(nextLevel);
+      setVolumes((prev) => {
+        const next = ensureAudibleSubdivisionVolumes(prev, nextLevel);
+        if (next === prev) return prev;
+        engineRef.current?.setSubdivisionVolumes(next);
+        return next;
+      });
+    }
   }, []);
 
   const handleVolumesChange = useCallback((v: SubdivisionVolumes) => {
@@ -318,13 +329,10 @@ export default function App() {
   }, []);
 
   const handleSubdivisionLevelChange = useCallback((level: SubdivisionLevel) => {
+    subdivisionLevelRef.current = level;
     setSubdivisionLevel(level);
     setVolumes((prev) => {
-      const next = { ...prev };
-      const needsEighth = (typeof level === 'number' && level >= 2) || level === 'swing8';
-      const needsSixteenth = level === 4;
-      if (needsEighth && next.eighth === 0) next.eighth = DEFAULT_EIGHTH_VOL;
-      if (needsSixteenth && next.sixteenth === 0) next.sixteenth = DEFAULT_SIXTEENTH_VOL;
+      const next = ensureAudibleSubdivisionVolumes(prev, level);
       engineRef.current?.setSubdivisionVolumes(next);
       return next;
     });
@@ -388,11 +396,12 @@ export default function App() {
   }, []);
 
   const handleLoadProfile = useCallback((profile: SongProfile) => {
-    // Profiles saved before subdivisions were stored have none: keep the current one if it fits.
-    const level = subdivisionLevelFor(
-      profile.timeSignature,
-      profile.subdivisionLevel ?? subdivisionLevel,
-    );
+    // Profiles saved before subdivisions were stored have none: translate the current one by meaning.
+    const level = profile.subdivisionLevel !== undefined
+      ? subdivisionLevelFor(profile.timeSignature, profile.subdivisionLevel)
+      : translateSubdivisionLevel(timeSignatureRef.current, profile.timeSignature, subdivisionLevelRef.current);
+    timeSignatureRef.current = profile.timeSignature;
+    subdivisionLevelRef.current = level;
     setBpm(profile.bpm);
     setTimeSignature(profile.timeSignature);
     setVolumes(profile.volumes);
@@ -407,7 +416,7 @@ export default function App() {
       engineRef.current.setSubdivisionLevel(level);
     }
     analytics.trackEvent('profile_load', { bpm: profile.bpm });
-  }, [subdivisionLevel]);
+  }, []);
 
   useSpacebarPlayback(handlePlay);
 
