@@ -1,28 +1,6 @@
 # Cat Clicker: from prototype to a finished story
 
-Status: **the owner picked _Meets Expectations_ on 2026-12-27.** It plays from start to ending in about an hour, and is not published. Contains spoilers.
-
-Sources: a systems designer who simulated the real game code, a producer who played the live site with a script on desktop and an emulated phone, and a narrative designer who read the content.
-
-## Why it feels like a prototype
-
-The cat is finished. The game around it is not.
-
-1. **A refresh loses everything.** There is no saving. (Seen on the live site.)
-2. **Nothing asks a question.** The log only echoes clicks, so there is no reason to wonder what comes next.
-3. **Buying changes nothing in the room.** You buy a bowl and no bowl appears.
-4. **It shows everything at once.** Four tabs, eight items and dozens of goals are visible within a minute.
-5. **The numbers fight each other.** Each pet earns 1% of the love you hold, so spending love hurts you. By minute 10, items make under 2% of your love, so jobs and treats stop mattering. (Simulated.)
-6. **Some of it does not work.** Three of the five Merit upgrades do nothing, two secret awards cannot be earned, four milestones cannot be reached, and the cat's hidden energy only falls. (Read in code.)
-7. **It is unclear who has the job,** you or the cat. It should be you.
-8. **It is silent,** and its purple tabs look like an app template beside a hand-drawn room.
-
-## What to build on
-
-- The cat: it follows you with its eyes, naps, squints when petted and leaps at the wand.
-- The log's voice. "your cat awaits…" is already a first line. Awaits whom?
-- The door, which has never opened.
-- Interviews that cost love, and very funny job titles.
+Status: **the owner picked _Meets Expectations_ on 2026-12-27.** It plays from start to ending in 12 to 42 minutes, simulated, and is not published. Contains spoilers.
 
 ## The premise (the owner's)
 
@@ -66,53 +44,14 @@ The nine careers, in the order the game already has them, are nine worse ideas f
 - **Nine Lives:** too abstract.
 - **Exceeds Expectations** (the cat is promoted for doing nothing): the favourite of its round, but the cat has the job. Its reviews and head bump live on above.
 
-## The shape: a first draft
-
-Written for the first three stories. Rework the acts and the job count once a story is picked.
-
-About **90 minutes** over one to three sittings.
-
-| Act        | Minutes | New thing you do              |
-| ---------- | ------- | ----------------------------- |
-| 1. Meet    | 8       | Pet                           |
-| 2. Provide | 15      | Give                          |
-| 3. Work    | 27      | Leave for a short shift       |
-| 4. Play    | 20      | Use the wand                  |
-| 5. Stay    | 15      | Choose not to leave           |
-| Ending     | 5       | Nothing. The counters go away |
-
-- **Love is trust.** It only rises, and you never spend it.
-- **Treats are money.** You buy each thing once, and it appears in the room.
-- **No wait is longer than 90 seconds.** No daily rewards, no streaks, no neglected cat.
-- **Finishing leaves you the room:** everything you brought home, a sleeping cat, and no goals.
-
-| Keep                           | Change                              | Cut            |
-| ------------------------------ | ----------------------------------- | -------------- |
-| Petting, nose, ears and cheeks | Wand: arrives late, as an event     | Merit upgrades |
-| Sleep                          | Jobs: 2 to 5, one at a time         | Training       |
-| The log, always on screen      | Interviews: scripted jokes, no dice | Hidden energy  |
-|                                | Items: one each, drawn in the room  | Milestone list |
-|                                | Room: the same layout every time    | The four tabs  |
-
 ## The path to finished
 
-1. **Test chapter, about 10 minutes.** The opening, first job, first shift, first item in the room, then a cliffhanger, with saving. Three to five people play while you watch. _Do they ask what happens next? If not, change the story, not the polish._
-2. **Ugly but whole.** Start to ending, with placeholder art. _Does the ending move you?_
-3. **Finished on the web.** Your key drawings, sound with a mute button, a warmer interface, a nose you can boop on a phone. _Do most new players finish without help?_
+1. **Watch three to five people play.** _Do they ask what happens next? If not, change the story, not the polish._
+2. **The owner plays to the ending.** _Does it move you?_
+3. **Finished on the web.** Your key drawings, and sound with a mute button. _Do most new players finish without help?_
 4. **itch.io, free with donations.** _Do strangers finish it and tell others?_
 5. **Steam at about $3, only if step 4 earns it.** Selling needs a decision first: `docs/PRODUCT_VISION.md` says Labs is for one owner, and the repo's MIT license lets others reuse what it covers, which may include the art.
 
-Claude can do the code, draft lines, pacing tests and builds. Only the owner can choose the story, put the lines in their own voice, draw the few key pieces, and watch people play.
+Claude can do the code, draft lines, pacing tests and builds. Only the owner can put the lines in their own voice, draw the few key pieces, and watch people play.
 
 Expect a game that friends finish and some strangers love, not an income.
-
-## Rules that protect the finish
-
-- No new furniture or cat tricks until the whole story plays from start to end.
-- One room, one cat.
-- Nothing repeats forever.
-
-## Where the designers disagreed
-
-- **Length:** 90 minutes or 2 to 3 hours. This plan takes 90, because short is easier to finish and to make good.
-- **What to do first:** save and repair today's game, or test the story. This plan tests the story, because the new shape replaces most of what a repair would fix.

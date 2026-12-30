@@ -106,6 +106,21 @@ describe('what the cat does by itself', () => {
     expect(until(() => seat()?.entity === box, 12)).not.toBeNull();
   });
 
+  it('still goes to see a new thing if you pet it on the way', () => {
+    own('cardboard_box', 2);
+    const [box] = own('cardboard_box', 1);
+    wish({ curious: box, noticed: false });
+    expect(until(() => world.catPlans.get(cat)?.phase === 'walk', 12)).not.toBeNull();
+    wish({ petted: true });
+    pass(0.1);
+    // It stays while you pet it, as it always does.
+    expect(until(() => world.catPlans.get(cat)?.phase === 'walk', 6)).toBeNull();
+    expect(until(() => seat()?.entity === box, 12)).not.toBeNull();
+    // Once is enough.
+    expect(until(() => seat() === undefined && isHome())).not.toBeNull();
+    expect(world.catWishes.get(cat)?.curious).toBeUndefined();
+  });
+
   it('never leaves while you pet it, and stops walking when you touch it', () => {
     own('cardboard_box', 4);
     for (let second = 0; second < 90; second++) {

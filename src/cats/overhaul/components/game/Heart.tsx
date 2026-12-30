@@ -10,7 +10,6 @@ interface HeartProps {
   rotation: number;
   scale: number;
   animationDuration: number;
-  onAnimationEnd: () => void;
 }
 
 const Heart: React.FC<HeartProps> = ({
@@ -21,7 +20,6 @@ const Heart: React.FC<HeartProps> = ({
   rotation,
   scale,
   animationDuration,
-  onAnimationEnd,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -40,7 +38,6 @@ const Heart: React.FC<HeartProps> = ({
           animationDuration: `${animationDuration}s`,
         } as React.CSSProperties
       }
-      onAnimationEnd={onAnimationEnd}
     >
       <HeartIcon stroke="white" strokeWidth="2" />
     </div>

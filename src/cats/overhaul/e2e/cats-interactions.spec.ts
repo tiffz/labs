@@ -16,6 +16,29 @@ test.describe('Cats basic interactions', () => {
     await page.route('**/*fonts.gstatic.com/**', r => r.fulfill({ status: 204 }));
   });
 
+  test('a pet shows a heart that keeps still when you ask for less motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/cats/overhaul/');
+    const { x, y, width, height } = (await page.getByTestId('cat').boundingBox())!;
+    await page.evaluate(() => {
+      const w = window as unknown as { hearts: { at: number; top: number }[] };
+      w.hearts = [];
+      const look = () => {
+        const heart = document.querySelector('.heart');
+        if (heart && getComputedStyle(heart).opacity === '1')
+          w.hearts.push({ at: performance.now(), top: heart.getBoundingClientRect().top });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.mouse.click(x + width / 2, y + height * 0.68);
+    await page.waitForTimeout(1600);
+    const seen = await page.evaluate(() => (window as unknown as { hearts: { at: number; top: number }[] }).hearts);
+    expect(seen.at(-1)!.at - seen[0].at).toBeGreaterThan(700);
+    expect(new Set(seen.map(({ top }) => top)).size).toBe(1);
+    await expect(page.locator('.heart')).toHaveCount(0);
+  });
+
   test('click cat and toggle wand without errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('console', m => m.type() === 'error' && errors.push(m.text()));
