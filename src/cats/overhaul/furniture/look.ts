@@ -41,8 +41,9 @@ export function kitLook(thing: KitThing, traits: Traits): Look {
     spots: kit.spots(traits),
     whole: shapes,
     // Shapes are listed from back to front. The cat is behind the face, and the flaps fold round it.
+    // A bed's ears are at the back, behind its cushion.
     front: [
-      ...shapes.filter(({ part }) => part === 'flap'),
+      ...shapes.filter(({ part }, i) => part === 'flap' && !shapes.slice(i).some((later) => later.part === 'pad')),
       ...shapes.slice(shapes.findIndex(({ part }) => part === 'face')),
     ],
   };

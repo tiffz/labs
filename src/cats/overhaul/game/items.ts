@@ -2,6 +2,7 @@ import { getThingPrice, thingsData, type ThingData } from '../data/thingsData';
 import { roll, type Kit, type Traits } from '../furniture/kit/kit';
 import { ALL_KITS, KITS, isKitThing, type KitThing } from '../furniture/kit/kits';
 import { findPlace, isBuried, isInTheWay, type Place, sizeOf } from '../furniture/placing';
+import { TREE } from '../furniture/room';
 import type { GameState } from './types';
 
 /** One thing you own. The count of each kind is `thingQuantities`; this is how each of them looks. */
@@ -33,11 +34,16 @@ const WIDEST_FIRST = 108;
 const isGoodFirst = (thing: KitThing) => (traits: Traits) =>
   ALL_KITS[thing].spots(traits).some(({ use }) => use === 'in') && sizeOf(thing, traits).width <= WIDEST_FIRST;
 
-function create(items: OwnedItem[], thing: KitThing, seed: number): OwnedItem {
+/** Finds a look and a place for one more. */
+export function create(items: OwnedItem[], thing: KitThing, seed: number): OwnedItem {
   const kit = ALL_KITS[thing];
   // The cat has to fit in the first box, and you have to see it, or it is a disappointment.
   const isFirstBox = thing === 'cardboard_box' && !items.some((item) => item.thing === thing);
-  const traits = isFirstBox ? rollUntil(kit, seed, isGoodFirst(thing)) : roll(kit, seed);
+  // One big tree, in the space kept for it. Later ones are small.
+  const treeSize = items.some((item) => item.thing === 'cat_tree' && item.traits.picks.size === 'big') ? 'small' : 'big';
+  const isRightTree = ({ picks }: Traits) => picks.size === treeSize;
+  const isGood = isFirstBox ? isGoodFirst(thing) : thing === 'cat_tree' ? isRightTree : () => true;
+  const traits = rollUntil(kit, seed, isGood);
   return { id: `${thing}-${seed}`, thing, traits, at: findPlace(thing, traits, items, seed) };
 }
 
@@ -103,7 +109,10 @@ export function reroll(game: GameState, id: string, seed: number): GameState {
   if (!item) return game;
   const price = rerollPrice(game, item.thing);
   if (game.treats < price) return game;
-  const traits = rollUntil(ALL_KITS[item.thing], seed, (next) => !samePicks(next, item.traits));
+  // The big cat tree stays big: it has a space of its own.
+  const isNew = (next: Traits) =>
+    !samePicks(next, item.traits) && (item.thing !== 'cat_tree' || next.picks.size === item.traits.picks.size);
+  const traits = rollUntil(ALL_KITS[item.thing], seed, isNew);
   return change({ ...game, treats: game.treats - price }, item, traits, seed);
 }
 
@@ -140,7 +149,7 @@ function isItem(value: unknown): value is OwnedItem {
   const { traits, at } = value;
   if (at !== null && !(isRecord(at) && isNumber(at.x) && isNumber(at.z) && (at.y === undefined || isNumber(at.y)))) return false;
   if (!isRecord(traits) || !isNumber(traits.w) || !isNumber(traits.h) || !isRecord(traits.picks)) return false;
-  if (traits.w <= 0 || traits.w > 300 || traits.h <= 0 || traits.h > 300) return false;
+  if (traits.w <= 0 || traits.w > TREE.width || traits.h <= 0 || traits.h > 300) return false;
   const { picks } = traits;
   return Object.entries(kit.options).every(
     ([name, options]) => typeof picks[name] === 'string' && (picks[name] as string) in options

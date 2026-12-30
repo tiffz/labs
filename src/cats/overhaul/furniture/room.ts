@@ -1,6 +1,7 @@
 import { perspectiveScale } from '../services/CatCoordinateSystem';
 import { PIECES, type FurnitureKind } from './pieces';
-import { createRng } from './rng';
+import { createRng, type Rng } from './rng';
+import { isTrying } from '../game/tries';
 
 export const ROOM_WIDTH = 1400;
 /** The room every player starts in. */
@@ -9,6 +10,8 @@ export const DEFAULT_ROOM_SEED = 3281;
 const WALL_HEIGHT = 450;
 /** Bare wall between neighbours. The calm comes from the empty space, so keep it generous. */
 const GAP = 56;
+/** The big cat tree, in world units before perspective. It stands under whichever wall piece hangs alone. */
+export const TREE = { width: 320, height: 240, z: 160 };
 
 export interface PlacedFurniture {
   kind: FurnitureKind;
@@ -24,6 +27,8 @@ export interface PlacedFurniture {
 export interface Room {
   seed: number;
   furniture: PlacedFurniture[];
+  /** The middle of the space kept for the big cat tree. Only in the proposal. */
+  treeX?: number;
 }
 
 const sizeAt = (kind: FurnitureKind, z: number) =>
@@ -38,21 +43,27 @@ function sizeOf({ kind, z }: Pick<PlacedFurniture, 'kind' | 'z'>) {
 /** Things stacked around one vertical line: a couch and what hangs above it, a counter and its lamp. */
 type Column = Array<Omit<PlacedFurniture, 'x'> & { dx?: number }>;
 
-const widthOf = (column: Column) =>
-  Math.max(...column.map((item) => sizeOf(item).width));
+/** The window or the painting that hangs over bare floor. */
+const isAlone = (column: Column) => column.length === 1 && column[0].mount === 'wall';
+
+const widthOf = (column: Column, hasTree: boolean) =>
+  Math.max(
+    ...column.map((item) => sizeOf(item).width),
+    hasTree && isAlone(column) ? TREE.width * perspectiveScale(TREE.z) : 0
+  );
 
 /** Where the resting cat is drawn: a little left of the room's middle, because its tail is on the right. */
 export const CAT_X = ROOM_WIDTH / 2 - 18;
 
 /** Sets columns side by side, centred in the room. */
-function pack(columns: Column[]): PlacedFurniture[] {
+function pack(columns: Column[], hasTree: boolean): PlacedFurniture[] {
   const total =
-    columns.reduce((sum, column) => sum + widthOf(column), 0) +
+    columns.reduce((sum, column) => sum + widthOf(column, hasTree), 0) +
     GAP * (columns.length - 1);
   let left = (ROOM_WIDTH - total) / 2;
   return columns.flatMap((column) => {
-    const middle = left + widthOf(column) / 2;
-    left += widthOf(column) + GAP;
+    const middle = left + widthOf(column, hasTree) / 2;
+    left += widthOf(column, hasTree) + GAP;
     return column.map(({ dx = 0, ...item }) => ({ ...item, x: middle + dx }));
   });
 }
@@ -68,11 +79,28 @@ const hidesPost = (furniture: PlacedFurniture[]) =>
       (Math.abs(x - CAT_X) < 190 || Math.abs(x - BED_X) < 175)
   );
 
+const RUG: PlacedFurniture = { kind: 'rug', mount: 'rug', x: CAT_X, y: 0, z: 710 };
+
+/** Moves the tree's column as little as it can, until the resting cat hides under half of the tree. */
+function withTree(order: Column[], layoutsOf: (columns: Column[]) => PlacedFurniture[][], rng: Rng) {
+  const from = order.findIndex(isAlone);
+  const { kind } = order[from][0];
+  const others = order.filter((_, i) => i !== from);
+  const treeXOf = (layout: PlacedFurniture[]) => layout.find((item) => item.kind === kind)!.x;
+  for (const to of order.map((_, i) => i).sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || a - b)) {
+    const layouts = layoutsOf([...others.slice(0, to), order[from], ...others.slice(to)]).filter((layout) => Math.abs(treeXOf(layout) - CAT_X) > 150);
+    if (layouts.length === 0) continue;
+    const furniture = rng.pick(layouts);
+    return { furniture: [...furniture, RUG], treeX: treeXOf(furniture) };
+  }
+  throw new Error('no room for the cat tree');
+}
+
 /**
  * Builds a room by packing columns side by side by their drawn width. Overlap is not checked for
  * and retried: the packing cannot produce it.
  */
-export function createRoom(seed: number): Room {
+export function createRoom(seed: number, hasTree = isTrying('things')): Room {
   const rng = createRng(seed);
   const counter = { kind: 'counter', mount: 'floor', y: 0, z: 40 } as const;
   const window = { kind: 'window', mount: 'wall', y: 180, z: 0 } as const;
@@ -103,16 +131,15 @@ export function createRoom(seed: number): Room {
   ];
 
   const order = rng.shuffle(columns);
-  const layouts = Array.from({ length: order.length + 1 }, (_, i) =>
-    pack([...order.slice(0, i), post, ...order.slice(i)])
-  );
-  const furniture = rng.pick(layouts.filter((layout) => !hidesPost(layout)));
+  const layoutsOf = (columns: Column[]) =>
+    Array.from({ length: columns.length + 1 }, (_, i) =>
+      pack([...columns.slice(0, i), post, ...columns.slice(i)], hasTree)
+    ).filter((layout) => !hidesPost(layout));
+  if (hasTree) return { seed, ...withTree(order, layoutsOf, rng) };
+  const furniture = rng.pick(layoutsOf(order));
   return {
     seed,
-    furniture: [
-      ...furniture,
-      { kind: 'rug', mount: 'rug', x: CAT_X, y: 0, z: 710 },
-    ],
+    furniture: [...furniture, RUG],
   };
 }
 

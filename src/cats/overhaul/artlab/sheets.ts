@@ -20,11 +20,11 @@ export type View = keyof typeof VIEWS;
 const SHAPERS: Record<string, string[]> = {
   box: ['size', 'lid'],
   bowl: ['size', 'food'],
-  'catnip pot': ['size', 'plant'],
+  'catnip pot': ['size', 'leaves'],
   'slow feeder': ['size', 'maze'],
   'treat dispenser': ['size', 'lid', 'window'],
-  'cat tree': ['size', 'top', 'door'],
-  bed: ['size'],
+  'cat tree': ['size', 'shape', 'high', 'top'],
+  bed: ['size', 'back'],
   'window perch': ['size', 'seat'],
 };
 const CLOSEST_PER_RULE = 6;

@@ -18,6 +18,7 @@
  * Never say you did something you did not do. Words come from the cat, the room, or what you just
  * clicked. `script.test.ts` holds the rules a test can hold.
  */
+import { isTrying } from '../game/tries';
 import type { GameState } from '../game/types';
 import { goalLabel } from './goals';
 
@@ -128,7 +129,7 @@ export const BEATS: Beat[] = [
   { id: 'tree', when: owns('cat_tree'), say: ['the cat prefers the box it came in.'] },
   {
     id: 'catnip',
-    when: owns('catnip_garden'),
+    when: isTrying('things') ? has('by catnip_garden') : owns('catnip_garden'),
     say: ['the cat has seen things.'],
   },
   { id: 'bed', when: owns('heated_bed'), say: ['the bed is warm. nobody is in it.'] },

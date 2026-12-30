@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
-import { roll, type Kit, type Traits } from '../furniture/kit/kit';
+import { type Kit, type Traits } from '../furniture/kit/kit';
 import { KitArt } from '../furniture/kit/KitArt';
 import { FLOOR } from '../furniture/kit/palette';
 import { ALL_KITS, KITS, type KitThing } from '../furniture/kit/kits';
 import { PIECES } from '../furniture/pieces';
-import { findPlace, FLOOR_DEPTH, type Place } from '../furniture/placing';
+import { FLOOR_DEPTH } from '../furniture/placing';
 import { createRoom, DEFAULT_ROOM_SEED, ROOM_WIDTH, type PlacedFurniture } from '../furniture/room';
+import { create, type OwnedItem } from '../game/items';
 import { perspectiveScale } from '../services/CatCoordinateSystem';
 
 const WALL = 480;
@@ -30,16 +31,15 @@ function Piece({ kind, x, y: lift, z }: PlacedFurniture) {
  */
 export function RoomView({ kit, seed, count, onPick }: { kit: Kit; seed: number; count: number; onPick: (kit: Kit, traits: Traits) => void }) {
   const crowd = useMemo(() => {
-    const crowd: { thing: KitThing; own: Kit; traits: Traits; at: Place | null }[] = [];
-    const others = Object.values(KITS).filter((other) => other !== kit);
-    for (let i = 0; i < count; i++) {
-      // A late game has about four of a thing among all the others.
-      const own = i % 3 === 0 ? kit : others[i % others.length];
-      const thing = (Object.keys(ALL_KITS) as KitThing[]).find((name) => ALL_KITS[name] === own)!;
-      const traits = roll(own, seed * 1000 + i);
-      crowd.push({ thing, own, traits, at: findPlace(thing, traits, crowd, seed + i) });
-    }
-    return crowd.flatMap(({ own, traits, at }) => (at ? [{ own, traits, ...at }] : [])).sort((a, b) => a.z - b.z);
+    const things = Object.keys(KITS) as KitThing[];
+    const mine = things.find((thing) => ALL_KITS[thing] === kit)!;
+    const others = things.filter((thing) => thing !== mine);
+    let crowd: OwnedItem[] = [];
+    // A late game has about four of a thing among all the others.
+    for (let i = 0; i < count; i++) crowd = [...crowd, create(crowd, i % 3 === 0 ? mine : others[i % others.length], seed * 1000 + i)];
+    return crowd
+      .flatMap(({ thing, traits, at }) => (at ? [{ own: ALL_KITS[thing], traits, ...at }] : []))
+      .sort((a, b) => a.z - b.z);
   }, [kit, seed, count]);
 
   return (

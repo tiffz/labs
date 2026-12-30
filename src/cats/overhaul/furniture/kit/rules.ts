@@ -11,7 +11,10 @@ export const RULES = {
   'on the floor': { min: -0.01, max: 0.01, why: 'It must stand on the floor, and nothing may hang below.' },
   'one fifth tilt': { min: 0.18, max: 0.22, why: 'Every visible top is one fifth as tall as it is wide.' },
   'smaller than the cat': { max: 115, why: 'Nothing you buy may be over 55% of the cat\'s width.' },
-  'no taller than the shelves': { max: 200, why: 'A cat tree may be tall, as cats like, but the bookcase stays the tallest.' },
+  'a cat tree\'s place': { max: 320, why: 'The space kept for it in every room is this wide.' },
+  'a cat tree\'s top': { max: 240, why: 'Any higher, and the cat on it hides the window.' },
+  'wide enough for a cat': { min: 110, max: 170, why: 'The cat should look a little too big for a slab, and no more.' },
+  'headroom': { min: 162, why: 'The cat is 162 tall, so one level never stands above another.' },
   'not a sliver': { min: 14, why: 'Its front must be tall and wide enough to read as a thing.' },
   'few parts': { max: 9, why: 'The less a thing matters, the fewer parts it gets.' },
   'something on it': { min: 1, why: 'A blank rectangle does not say what it is.' },
@@ -28,7 +31,6 @@ export const RULES = {
   'nothing collides': { min: 2, why: 'Marks, holes and tape keep a gap.' },
   'nothing floats': { min: 0, max: 0, why: 'Every post ends on something, and a bump stands in the food.' },
   'a hole, not a mouth': { max: 0.04, why: 'A front that cuts straight across a round hole looks like a lip.' },
-  'a door, not a crown': { min: 0.8, why: 'A low wide door with two points looks like a crown.' },
   'light trim': { max: 15, why: 'A lid or tray much darker than the front looks muddy.' },
   'little brown': { max: 0.17, why: 'A window full of food is a brown slab.' },
   'stands out from the floor': { min: 22, why: 'It was 27, which made everything dark. The pale edge does the rest.' },
@@ -132,21 +134,33 @@ function sortParts(shapes: readonly Shape[]) {
     ...(printed.length > 0 ? [{ what: 'mark', own: printed }] : []),
     ...holes.map((i) => ({ what: 'hole', own: [i] })),
   ];
-  return { boxes, of, face, front, inRim, holes, whole };
+  return { boxes, of, face, front, inRim, whole };
 }
 
 export function measureShape(shapes: readonly Shape[], scale: number): Reading[] {
   const found: Reading[] = [];
   const add = (rule: RuleName, value: number, what: string) => found.push({ rule, value, what });
-  const { boxes, of, face, front, inRim, holes, whole } = sortParts(shapes);
+  const { boxes, of, face, front, inRim, whole: marks } = sortParts(shapes);
   const facePoints = toPoints(shapes[face].outline);
   const tapes = of('tape');
 
   add('on the floor', Math.min(...boxes.map((b) => b.bottom)), 'lowest point');
   add('smaller than the cat', width(front) * scale, 'front width');
-  // A cat tree on the floor. A hanging seat has posts too, but is always low.
-  add(of('post').length > 0 ? 'no taller than the shelves' : 'smaller than the cat', Math.max(...boxes.map((b) => b.top)) * scale, 'height');
-  if (of('pad').length > 0) add('smaller than the cat', width(boxOf(shapes.map(({ outline }) => outline))) * scale, 'whole width');
+  const tall = Math.max(...boxes.map((b) => b.top)) * scale;
+  const whole = width(boxOf(shapes.map(({ outline }) => outline))) * scale;
+  const levels = of('pad').filter((i) => boxes[i].bottom > 1);
+  if (levels.length > 0 && of('opening').length === 0) {
+    add('a cat tree\'s place', whole, 'whole width');
+    add('a cat tree\'s top', tall, 'height');
+    for (const i of levels) add('wide enough for a cat', width(boxes[i]) * scale, 'slab');
+    for (const i of levels)
+      for (const j of levels)
+        if (boxes[j].bottom > boxes[i].top && boxes[i].left < boxes[j].right && boxes[j].left < boxes[i].right)
+          add('headroom', (boxes[j].bottom - boxes[i].top) * scale, 'level');
+  } else {
+    add('smaller than the cat', tall, 'height');
+    if (of('pad').length > 0) add('smaller than the cat', whole, 'whole width');
+  }
   add('not a sliver', Math.min(width(front), height(front)) * scale, 'front');
   const together = (part: Shape['part']) => Math.max(0, of(part).length - 1);
   add('few parts', shapes.length - together('mark') - together('pattern') - together('leaf') - together('bump'), 'parts');
@@ -160,7 +174,7 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
   const held = of('contents');
   const above = of('opening').filter(() => !inRim);
   add('something on it', shapes.length - 1, 'extra parts');
-  add('one or two ideas', [tapes.length, of('pattern').length, whole.length, inRim ? 0 : held.length].filter(Boolean).length, 'ideas');
+  add('one or two ideas', [tapes.length, of('pattern').length, marks.length, inRim ? 0 : held.length].filter(Boolean).length, 'ideas');
   const ears = of('flap').filter((i) => shapes[i].outline.length === 3);
   if (ears.length === 2) {
     const tips = ears.map((i) => toPoints(shapes[i].outline).reduce((a, b) => (b[1] > a[1] ? b : a))[0]);
@@ -188,8 +202,6 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
     const { left, right, bottom } = boxes[i];
     const isHeld = shapes.some(({ part }, j) => j !== i && part !== 'post' && holds(j, (left + right) / 2, bottom + 0.5));
     add('nothing floats', isHeld ? 0 : 1, 'post');
-    for (const j of of('pad'))
-      if (boxes[j].bottom > front.bottom + 1 && boxes[j].top < front.top + 12 && bottom < boxes[j].bottom) add('nothing collides', apart(shapes[i], shapes[j]), 'post and roof');
   }
   for (const i of of('bump')) {
     const { left, right, bottom } = boxes[i];
@@ -203,14 +215,10 @@ export function measureShape(shapes: readonly Shape[], scale: number): Reading[]
       const inside = points.map(([x, y]) => [(left + right) / 2 + (x - (left + right) / 2) * 0.94, (top + bottom) / 2 + (y - (top + bottom) / 2) * 0.94]);
       add('a hole, not a mouth', inside.filter(([x, y]) => contains(facePoints, x, y)).length / points.length, 'hole behind the front');
     }
-  if (of('post').length > 0) for (const i of holes) add('a door, not a crown', height(boxes[i]) / width(boxes[i]), 'door');
-  const roots = [...new Set(of('leaf').map((i) => shapes[i].outline[0][0]))];
-  const [first, second] = roots.map((x) => boxOf(of('leaf').filter((i) => shapes[i].outline[0][0] === x).map((i) => shapes[i].outline)));
-  if (second) add('nothing collides', gap(first, second), 'two plants');
   for (const i of of('food')) add('little brown', area(shapes[i]) / area(shapes[face]), 'window');
   for (const i of tapes) add('big enough to see', Math.min(width(boxes[i]), height(boxes[i])) * scale, 'tape');
 
-  for (const { what, own } of whole) {
+  for (const { what, own } of marks) {
     const box = boxOf(own.map((i) => shapes[i].outline));
     // Stripes and bands run edge to edge on purpose. They can curve, so use their real thickness.
     const edgeToEdge = width(box) > width(front) * 0.8;
@@ -248,7 +256,7 @@ export function measureColour(shapes: readonly Shape[]): Reading[] {
   // Things that touch: shelves and what holds them, a rim and its pot, and a maze and its dinner.
   // A pad in the front's own top colour is one piece with it, as the back of a bed is.
   for (const i of of('rim', 'flap')) add('light trim', lab(colour(face))[0] - lab(colour(i))[0], shapes[i].part);
-  for (const i of of('pad', 'post')) if (shapes[i].fill !== ends(fill)[0]) add('clear edges', distance(colour(i), colour(face)), `${shapes[i].part} and front`);
+  for (const i of of('pad', 'post')) if (shapes[i].fill !== fill && shapes[i].fill !== ends(fill)[0]) add('clear edges', distance(colour(i), colour(face)), `${shapes[i].part} and front`);
   for (const i of of('pad')) for (const j of of('post')) add('clear edges', distance(colour(i), colour(j)), 'pad and post');
   for (const i of of('bump')) for (const j of of('contents', 'inside')) add('food is not bowl', distance(colour(i), colour(j)), 'maze and dinner');
 

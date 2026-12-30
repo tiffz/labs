@@ -9,7 +9,7 @@ const THINGS = ['cardboard_box', 'ceramic_bowl', 'slow_feeder', 'automatic_dispe
 async function open(address: string) {
   window.history.replaceState(null, '', address);
   vi.resetModules();
-  const [items, save, start, placing, kits, spawn, choice, ecs, room] = await Promise.all([
+  const [items, save, start, placing, kits, spawn, choice, ecs, room, pieces] = await Promise.all([
     import('./items'),
     import('./save'),
     import('./newGame'),
@@ -19,8 +19,9 @@ async function open(address: string) {
     import('../engine/systems/CatChoiceSystem'),
     import('../engine/ECS'),
     import('../furniture/room'),
+    import('../furniture/pieces'),
   ]);
-  return { ...items, ...save, ...start, ...placing, ...kits, ...spawn, ...choice, ...ecs, ...room };
+  return { ...items, ...save, ...start, ...placing, ...kits, ...spawn, ...choice, ...ecs, ...room, ...pieces };
 }
 type Game = Awaited<ReturnType<typeof open>>;
 
@@ -38,7 +39,7 @@ function buyAll(game: Game, count: number, seed: number): GameState {
 /** How much of each pair is hidden, for the things on the floor. */
 function covered(game: Game, state: GameState): number[] {
   const floor = state.items
-    .filter(({ thing }) => !game.ALL_KITS[thing].hangs)
+    .filter(({ thing, at }) => at && !game.ALL_KITS[thing].hangs)
     .map(({ thing, traits, at }) => game.standAt(game.sizeOf(thing, traits), at!));
   return floor.flatMap((a, i) => floor.slice(i + 1).map((b) => game.overlap(a, b).covered));
 }
@@ -52,8 +53,11 @@ describe('what you buy shows up in the room (?try=things)', () => {
       const { items } = buyAll(game, 4, seed);
       // The first bed is the round one that has always had its place.
       expect(items).toHaveLength(4 * THINGS.length - 1);
-      for (const { at } of items) expect(at).not.toBeNull();
-      expect(new Set(items.map(({ at }) => JSON.stringify(at))).size).toBe(items.length);
+      // Later cat trees are small, and wait for space in a full room.
+      const seen = items.filter(({ at }) => at !== null);
+      expect(items.filter(({ at, traits }) => at === null && traits.picks.size !== 'small')).toEqual([]);
+      expect(items.filter(({ at, thing }) => at === null && thing !== 'cat_tree')).toEqual([]);
+      expect(new Set(seen.map(({ at }) => JSON.stringify(at))).size).toBe(seen.length);
     }
   });
 
@@ -65,12 +69,43 @@ describe('what you buy shows up in the room (?try=things)', () => {
       const first = few.items.find(({ thing }) => !game.ALL_KITS[thing].hangs);
       for (const item of few.items) {
         const { thing, traits, at } = item;
-        expect(game.isInTheWay(thing, traits, at!)).toBe(false);
+        if (!at) continue;
+        expect(game.isInTheWay(thing, traits, at)).toBe(false);
         // The first thing may stand nearer, as it does today.
-        if (item !== first) expect(at!.z).toBeLessThanOrEqual(960);
+        if (item !== first) expect(at.z).toBeLessThanOrEqual(960);
       }
       // A very full home may crowd, but never hides a thing.
       expect(Math.max(...covered(game, buyAll(game, 4, seed)))).toBeLessThan(0.6);
+    }
+  });
+
+  it('keeps a space for the big cat tree in 5,000 rooms, where the resting cat does not hide it', async () => {
+    const game = await open(PROPOSAL);
+    const { roomProblems, BOUGHT_FURNITURE, TREE } = game;
+    for (let seed = 0; seed < 5000; seed++) {
+      const room = game.createRoom(seed);
+      const half = (TREE.width / 2) * 0.6;
+      const tree = game.standAt({ ...TREE, colour: '#000000' }, { x: room.treeX!, z: TREE.z });
+      expect(tree.right - tree.left).toBeCloseTo(half * 2);
+      expect(Math.abs(room.treeX! - game.CAT_X), `seed ${seed}`).toBeGreaterThan(150);
+      for (const depth of [300, 320, 480, 670])
+        expect(roomProblems({ ...room, furniture: [...room.furniture, ...Object.values(BOUGHT_FURNITURE)] }, depth), `seed ${seed}`).toEqual([]);
+      for (const { kind, mount, x, y, z } of room.furniture) {
+        if (mount === 'rug' || kind === 'scratching post') continue;
+        const { bounds, scale } = game.PIECES[kind];
+        const wide = ((bounds.right - bounds.left) * scale * (0.4 + z / 800)) / 2;
+        const isAbove = mount === 'wall' && y > tree.top;
+        expect(isAbove || x + wide <= tree.left + 0.01 || x - wide >= tree.right - 0.01, `seed ${seed}: ${kind}`).toBe(true);
+      }
+    }
+  });
+
+  it('gives you one big cat tree, in its own space, and small ones after', async () => {
+    const game = await open(PROPOSAL);
+    for (let seed = 0; seed < 20; seed++) {
+      const trees = buyAll(game, 3, seed).items.filter(({ thing }) => thing === 'cat_tree');
+      expect(trees.map(({ traits }) => traits.picks.size)).toEqual(['big', 'small', 'small']);
+      expect(trees[0].at).toEqual({ x: game.createRoom(game.DEFAULT_ROOM_SEED).treeX, z: game.TREE.z });
     }
   });
 
@@ -80,7 +115,7 @@ describe('what you buy shows up in the room (?try=things)', () => {
     let worst = 0;
     for (let seed = 0; seed < 20; seed++) {
       const floor = buyAll(game, 3, seed)
-        .items.filter(({ thing }) => !game.ALL_KITS[thing].hangs)
+        .items.filter(({ thing, at }) => at && !game.ALL_KITS[thing].hangs)
         .map(({ thing, traits, at }) => game.standAt(game.sizeOf(thing, traits), at!));
       const pairs = floor.flatMap((a, i) => floor.slice(i + 1).map((b) => game.overlap(a, b))).filter(({ tangles }) => tangles);
       worst = Math.max(worst, ...pairs.map(({ covered }) => covered));
@@ -97,9 +132,9 @@ describe('what you buy shows up in the room (?try=things)', () => {
     let all = 0;
     for (let seed = 0; seed < 20; seed++)
       for (const { thing, at } of buyAll(game, 3, seed).items)
-        if (!game.ALL_KITS[thing].hangs) {
+        if (at && !game.ALL_KITS[thing].hangs) {
           all++;
-          if (at!.x < game.CAT_X) left++;
+          if (at.x < game.CAT_X) left++;
         }
     // A third of the free floor is left of the cat.
     expect(left / all).toBeGreaterThan(0.28);
@@ -141,6 +176,37 @@ describe('what you buy shows up in the room (?try=things)', () => {
     expect(again.setAside).toBeUndefined();
   });
 
+  it('keeps the ears of a bed behind the cat in it', async () => {
+    const { lookOf } = await import('../furniture/look');
+    const game = await open(PROPOSAL);
+    for (let seed = 0; seed < 40; seed++) {
+      const owned = game.create([], 'heated_bed', seed);
+      const front = lookOf({ kind: 'heated_bed', owned } as Parameters<typeof lookOf>[0])!.front as readonly { part: string }[];
+      expect(front.map(({ part }) => part)).toEqual(['face']);
+    }
+  });
+
+  it('says the catnip line once the cat has been to the plant', async () => {
+    for (const [address, waits] of [[PROPOSAL, true], [TODAY, false]] as const) {
+      const game = await open(address);
+      const { BEATS } = await import('../story/script');
+      const line = BEATS.find(({ id }) => id === 'catnip')!;
+      const owned = { ...game.newGame(), thingQuantities: { catnip_garden: 1 } };
+      expect(line.when(owned)).toBe(!waits);
+      expect(line.when({ ...owned, catHas: ['by catnip_garden'] })).toBe(true);
+    }
+  });
+
+  it('can read back every look a thing can have', async () => {
+    const game = await open(PROPOSAL);
+    for (const thing of THINGS)
+      for (let seed = 0; seed < 300; seed++) {
+        const item = game.create([], thing as Parameters<Game['create']>[1], seed);
+        const count = thing === 'heated_bed' ? 2 : 1;
+        expect(game.settleItems([item], { [thing]: count }), thing).toEqual([item]);
+      }
+  });
+
   it('gives a save from today a look and place for all it owns', async () => {
     const off = await open(TODAY);
     const before = buyAll(off, 2, 3);
@@ -148,7 +214,7 @@ describe('what you buy shows up in the room (?try=things)', () => {
     const on = await open(PROPOSAL);
     const state = on.loadGame()!;
     expect(state.items).toHaveLength(2 * THINGS.length - 1);
-    for (const { at } of state.items) expect(at).not.toBeNull();
+    for (const { thing, at } of state.items) if (thing !== 'cat_tree') expect(at).not.toBeNull();
     // What was there keeps its look and stays put.
     for (const item of before.items) expect(state.items).toContainEqual(item);
   });

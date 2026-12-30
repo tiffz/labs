@@ -110,6 +110,7 @@ describe('every rule can fail', () => {
   const painted = (top: string, bottom: string): Shape[] => [{ ...face, fill: [top, bottom] }];
   const tape = (outline: Shape['outline'], fill = '#a86f3c'): Shape => ({ part: 'tape', outline, fill });
   const bowl = (h: number): Shape[] => [{ ...face, outline: rect(0, 0, 60, h) }, { ...rim, outline: oval(30, h, 30, 6) }];
+  const slab = (x: number, y: number, w: number): Shape => ({ part: 'pad', outline: rect(x, y, w, 14), fill: '#f0b7bb' });
   const bad: Record<RuleName, Shape[]> = {
     'something on it': [face],
     'one or two ideas': [face, good, tape(rect(40, 40, 9, 20)), { part: 'contents', outline: rect(10, 60, 20, 20), fill: '#c48d57' }],
@@ -127,7 +128,10 @@ describe('every rule can fail', () => {
     'on the floor': [{ ...face, outline: rect(0, 4, 60, 60) }],
     'one fifth tilt': [face, { part: 'opening', outline: rect(0, 60, 60, 19), fill: '#673d24' }],
     'smaller than the cat': [{ ...face, outline: rect(0, 0, 170, 60) }],
-    'no taller than the shelves': [face, { part: 'post', outline: rect(24, 50, 12, 300), fill: '#a86f3c' }],
+    'a cat tree\'s place': [face, slab(-150, 60, 480)],
+    'a cat tree\'s top': [face, slab(0, 400, 160)],
+    'wide enough for a cat': [face, slab(0, 60, 60)],
+    'headroom': [face, slab(0, 60, 170), slab(0, 180, 170)],
     'not a sliver': [{ ...face, outline: rect(0, 0, 60, 12) }],
     'few parts': [face, ...Array.from({ length: 10 }, (): Shape => ({ part: 'tape', outline: rect(5, 5, 9, 9), fill: '#a86f3c' }))],
     'big enough to see': [face, mark(rect(10, 10, 14, 5))],
@@ -135,7 +139,6 @@ describe('every rule can fail', () => {
     'nothing collides': [face, good, tape(rect(20, 0, 9, 60))],
     'nothing floats': [face, { part: 'post', outline: rect(-20, 10, 10, 40), fill: '#a86f3c' }],
     'a hole, not a mouth': [{ part: 'opening', outline: oval(30, 50, 20, 4), fill: '#a86f3c' }, { ...face, outline: rect(0, 0, 60, 50) }, { part: 'rim', outline: rect(0, 50, 60, 12), fill: '#dcab76' }],
-    'a door, not a crown': [face, { part: 'inside', outline: rect(15, 10, 30, 16), fill: '#573119' }, { part: 'post', outline: rect(24, 50, 12, 40), fill: '#a86f3c' }],
     'light trim': [face, { part: 'rim', outline: rect(0, 50, 60, 10), fill: '#7d4a2b' }],
     'little brown': [face, { part: 'food', outline: rect(10, 10, 40, 30), fill: FOOD }],
     'stands out from the floor': painted('#ecd3b4', '#e2c29b'),
