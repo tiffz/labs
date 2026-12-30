@@ -13,7 +13,7 @@ When guidance conflicts, resolve in this order:
    - `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`
    - `eslint.config.js` (includes enforced `jsx-a11y` rules)
    - Agent rules — see [`.agents/rules/README.md`](../.agents/rules/README.md) (not a partial list here)
-   - Test-based guardrails: `src/shared/importBoundaries.test.ts`, `src/shared/spaGuardrails.test.ts`
+   - Guardrails: `scripts/check-import-boundaries.mjs`, `src/shared/spaGuardrails.test.ts`
 2. `DEVELOPMENT.md` (repo-level architectural decisions)
    2a. `docs/adr/*.md` — accepted Architecture Decision Records ([`docs/adr/README.md`](adr/README.md)); durable context and alternatives. If an ADR and `DEVELOPMENT.md` diverge on intent, reconcile in one PR; default to the **newer accepted ADR** for architectural intent until `DEVELOPMENT.md` is updated.
 3. `STYLE_GUIDE.md` (TypeScript + UI/A11y conventions for editing code)
@@ -81,7 +81,7 @@ During code review and **quarterly maintenance** (or after major agent-workflow 
 - Each repo skill under [`.agents/skills/`](../.agents/skills/README.md): `name` matches directory; `description` includes trigger keywords for its workflow; task routing table in `AGENTS.md` still points at the skill. Run `npm run check:agent-docs` (and optional `npx skills-ref validate .agents/skills/<name>` per [Agent Skills spec](https://agentskills.io/specification)).
 - CI behavior described in docs matches `.github/workflows/*`.
 - Hook behavior described in docs matches `.husky/*`.
-- Shared boundary documentation matches `src/shared/importBoundaries.test.ts`.
+- Shared boundary documentation matches `scripts/check-import-boundaries.mjs`.
 - App-level docs still match actual entrypoints and dependencies.
 - Micro-app font and responsive UI policy in `DEVELOPMENT.md` (Micro-app UI stability) still matches `src/shared/ui/fonts/appFonts.ts` and `e2e/visual/` practices.
 - SPA shell policy in `DEVELOPMENT.md` ("SPA Shell Hardening", "Accessibility Baseline", "Cross-Platform Viewport", "Bundle Splitting") matches:

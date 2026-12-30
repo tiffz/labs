@@ -63,14 +63,14 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Encore guest share / snapshot publish (P0)** → [`src/encore/README.md`](src/encore/README.md) § Browser API key + BFF, [`src/encore/CUJs.md`](src/encore/CUJs.md) CUJ-006, `e2e/smoke/encore-guest-share.spec.ts` **(B)**
 - **Encore Originals chord paint** → `originals/DEVELOPMENT.md`, `.agents/rules/encore-originals-chord-paint.md`
 - **Stanza viewer layout** → `src/stanza/LAYOUT.md`, `.agents/rules/stanza-viewer-layout.md`
-- **Workbench / multi-panel layout** → `src/shared/layout/README.md`, `app-main.starter.tsx`
+- **Workbench / multi-panel layout** → `src/shared/layout/README.md`, `app-app.starter.tsx`
 - **Tempo analysis / optional Stanza Analyze** → **[`src/shared/beat/eval/README.md`](src/shared/beat/eval/README.md) first** — the measure-then-change loop that took real-audio Accuracy1 from 20% to 80%; synthetic fixtures cannot settle a tempo question. Then `src/stanza/ANALYZE.md`, `src/shared/beat/TEST_MATRIX.md`, `.agents/rules/beat-analysis-scope.md`
 - **User-visible copy** → `docs/USER_COPY_STYLE.md` (+ app `COPY_STYLE.md`)
 - **Pitch visuals** → `src/pitch/DESIGN.md`
 - **Rhythm presets** → `presetIntegrity.test.ts` after editing `RHYTHM_DATABASE` · skill `labs-rhythm-preset`
 - **URL param sync / shareable links** → [`docs/URL_STATE_PATTERN.md`](docs/URL_STATE_PATTERN.md) · skill `labs-url-state`
 - **In-app SPA links (native href, modifier+click)** → [`docs/adr/0017-spa-native-link-navigation.md`](docs/adr/0017-spa-native-link-navigation.md), [`SHARED_UI_CONVENTIONS.md`](src/shared/SHARED_UI_CONVENTIONS.md) § In-app navigation links **(B)**
-- **New micro-app / app shell**, once Tiff says keep going or asks for an empty one → `app-index.starter.html`, `spaGuardrails.test.ts`, `check:app-quality` · skill `labs-new-micro-app`
+- **New micro-app / app shell**, once Tiff says keep going or asks for an empty one → `npm run new:app -- <id> "<name>"` · skill `labs-new-micro-app`
 - **App-level undo (edit / CRUD apps)** → [`src/shared/undo/README.md`](src/shared/undo/README.md) — `LabsUndoProvider`, `useLabsUndo`; keyboard-first (no header buttons) **(B)**
 - **Keyboard shortcuts help (`Ctrl/Cmd + ?`)** → [`src/shared/keyboardShortcuts/index.ts`](src/shared/keyboardShortcuts/index.ts) — `LabsKeyboardShortcutsHost`, app `*KeyboardShortcutSections()` **(B)**
 - **Any file upload / drop / paste intake** → [ADR 0030](docs/adr/0030-every-upload-stages-before-it-saves.md), `src/shared/upload/` **(B)**: picks and pastes stage until confirm; drops save at once through the same code
@@ -205,8 +205,7 @@ See [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) f
 
 - [ ] New shared primitive → `SHARED_UI_CONVENTIONS.md` + `/ui/` demo
 - [ ] New grid-aligned audio, audio export, Drive sync/merge, or app-level undo feature → required tests per [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) § Mandatory feature-test matrix
-- [ ] New app directory → `importBoundaries.test.ts` + `check-import-boundaries.mjs`
-- [ ] New journey smoke → `labs-e2e-smoke` skill + `APP_SMOKE_SPECS` when applicable
+- [ ] New journey smoke → `labs-e2e-smoke` skill; name it `<app>-*.spec.ts` and it needs no `APP_SMOKE_SPECS` entry
 - [ ] Interaction perf / CUJ → `src/<app>/CUJs.md` + smoke when fixing lag (`labs-performance`)
 - [ ] Substantial session → deliver retrospective (`labs-session-retrospective`)
 

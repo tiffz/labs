@@ -32,8 +32,7 @@ Agent UX workflow: [`docs/UX_AGENT_GUIDE.md`](docs/UX_AGENT_GUIDE.md) + skill `l
 
 ### HTML entry points
 
-- Start new apps from `src/shared/templates/app-index.starter.html`.
-- Copy `app-main.starter.tsx` and `app-layout.starter.css` from the same folder when the app uses a column/workbench shell (see `src/shared/layout/README.md`).
+- Start new apps with `npm run new:app`. Its templates are in `src/shared/templates/`.
 - Every `src/*/index.html` must ship:
   - A `<meta name="color-scheme">` declaring light or dark.
   - An inline `<style>html{color-scheme:…;background:#…;color:#…}</style>` block that matches the app's resting body background, to prevent FOUC.

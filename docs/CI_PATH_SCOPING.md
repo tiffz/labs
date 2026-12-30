@@ -188,17 +188,11 @@ one launch with one worker. It used to launch Playwright, a dev server and a bro
 (about 35 times for Encore). A spec or grep that matches no test fails the run before any browser opens.
 Every spec now runs even after one fails, so a single run shows every failure.
 
-## Adding an app to scoped e2e map
+## What a scoped e2e run holds
 
-Edit [`scripts/run-scoped-e2e.mjs`](../scripts/run-scoped-e2e.mjs) `APP_SMOKE_SPECS`:
-
-```javascript
-muscle: [
-  'e2e/smoke/muscle-shell.spec.ts',
-  'e2e/smoke/muscle-study-journey.spec.ts',
-  'e2e/smoke/muscle-boot.spec.ts',
-],
-```
+Every app's run has its boot test, its phone check and its `e2e/smoke/<app>-*.spec.ts` files, with no
+list. Add a row to `APP_SMOKE_SPECS` in [`scripts/run-scoped-e2e.mjs`](../scripts/run-scoped-e2e.mjs)
+only for a spec under another name.
 
 ## Related
 

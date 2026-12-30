@@ -72,7 +72,7 @@ What can lose data is in the list above.
 - P3 `test gap`: no visual test for Muscle (`e2e/routeRegistry.ts`), and `App.test.tsx` in cats and drums is mostly mocks.
 - P3: `encore-library-interaction` broke its time limit once (2026-10-26). If again, measure it on `vite preview`.
 - P3: nobody knows why the `lighthouse-nightly-reports` artifact went missing.
-- P3: guards never built: a render count for Encore's PerformancesScreen during playback, a lint against the combined `useEncoreMediaPlayback()` in lists, a coverage floor for Drive merge code, a hex colour ratchet, one shared `APP_DIRS` list, one shared playback stop token, no blocking frame-time budgets, a tag for prose-only rows in `AGENT_INVARIANTS.md`. CI's Vitest `--retry=1` hides flakes.
+- P3: guards never built: a render count for Encore's PerformancesScreen during playback, a lint against the combined `useEncoreMediaPlayback()` in lists, a coverage floor for Drive merge code, a hex colour ratchet, one shared playback stop token, no blocking frame-time budgets, a tag for prose-only rows in `AGENT_INVARIANTS.md`. CI's Vitest `--retry=1` hides flakes.
 
 ## Tech debt
 

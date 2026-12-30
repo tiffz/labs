@@ -6,11 +6,11 @@ Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas
 
 ## Architecture & boundaries
 
-| Invariant                                              | Enforcement                       |
-| ------------------------------------------------------ | --------------------------------- |
-| No cross-app imports (`src/a` → `src/b`)               | `npm run check:import-boundaries` |
-| Shared code only in `src/shared/**`                    | `importBoundaries.test.ts`        |
-| New app → register in `vite.config`, boundaries script | `labs-new-micro-app` skill        |
+| Invariant                                | Enforcement                       |
+| ---------------------------------------- | --------------------------------- |
+| No cross-app imports (`src/a` → `src/b`) | `npm run check:import-boundaries` |
+| Shared code only in `src/shared/**`      | `npm run check:import-boundaries` |
+| New app → made by `npm run new:app`      | `npm run check:app-quality`       |
 
 ## Data & async
 

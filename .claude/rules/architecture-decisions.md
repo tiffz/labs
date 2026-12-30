@@ -5,7 +5,6 @@ paths:
   - 'playwright.config.ts'
   - 'scripts/check-import-boundaries.mjs'
   - 'src/**/routes/**/*'
-  - 'src/shared/importBoundaries.test.ts'
   - 'workers/**/*'
 ---
 

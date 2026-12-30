@@ -5,10 +5,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { listAppPages, routeOfPage } from './lib/appPages.mjs';
 import { parseRouteRegistry } from './lib/parseRouteRegistry.mjs';
 
 const root = process.cwd();
-const srcRoot = path.join(root, 'src');
 const failures = [];
 
 function routePathname(route) {
@@ -24,46 +24,17 @@ function exists(relPath) {
   return fs.existsSync(path.join(root, relPath));
 }
 
-/** Top-level micro-apps and nested entries (e.g. drums/universal_tom). */
-function listAppEntryPaths() {
-  const entries = [{ rel: 'src/index.html', route: '/', appId: 'labs-home' }];
-
-  for (const dirent of fs.readdirSync(srcRoot, { withFileTypes: true })) {
-    if (!dirent.isDirectory() || dirent.name === 'shared') continue;
-    const topHtml = path.join(srcRoot, dirent.name, 'index.html');
-    if (fs.existsSync(topHtml)) {
-      entries.push({
-        rel: `src/${dirent.name}/index.html`,
-        route: `/${dirent.name}/`,
-        appId: dirent.name,
-      });
-    }
-    const appDir = path.join(srcRoot, dirent.name);
-    for (const inner of fs.readdirSync(appDir, { withFileTypes: true })) {
-      if (!inner.isDirectory()) continue;
-      const nestedHtml = path.join(appDir, inner.name, 'index.html');
-      if (fs.existsSync(nestedHtml)) {
-        entries.push({
-          rel: `src/${dirent.name}/${inner.name}/index.html`,
-          route: `/${dirent.name}/${inner.name}/`,
-          appId: `${dirent.name}/${inner.name}`,
-        });
-      }
-    }
-  }
-  return entries;
-}
-
 const registry = parseRouteRegistry(root);
 const smokeRoutes = new Set(registry.filter((r) => r.smoke).map((r) => routePathname(r.route)));
 const allRoutes = new Set(registry.map((r) => routePathname(r.route)));
-const appEntries = listAppEntryPaths();
+const appPages = listAppPages(root);
 const viteConfig = read('vite.config.ts');
 
-for (const entry of appEntries) {
-  const { rel, route, appId } = entry;
+for (const page of appPages) {
+  const rel = `src/${page}`;
+  const route = routeOfPage(page);
   const isHome = route === '/';
-  const topApp = appId.split('/')[0];
+  const topApp = page.split('/')[0];
 
   if (!allRoutes.has(route)) {
     failures.push(`${rel} (${route}) missing from e2e/routeRegistry.ts`);
@@ -129,4 +100,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`App quality contract check passed (${appEntries.length} entries, ${smokeRoutes.size} smoke routes).`);
+console.log(`App quality contract check passed (${appPages.length} entries, ${smokeRoutes.size} smoke routes).`);

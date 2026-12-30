@@ -19,6 +19,6 @@ Nested **`AGENTS.md`** for `src/shared/`. Root policy: [`../../AGENTS.md`](../..
 
 ## Tests worth knowing
 
-- `importBoundaries.test.ts`, `spaGuardrails.test.ts`
+- `spaGuardrails.test.ts`
 - `playbackFieldSelect.test.ts`, `useChartChordPlayback.test.ts`
 - Rhythm: `presetIntegrity.test.ts`

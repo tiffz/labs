@@ -208,7 +208,7 @@ When you touch layout or CSS on a primary route:
 ## New / refactored apps
 
 1. Import or copy breakpoint comments from `labs-breakpoints.css`.
-2. Start from [`app-layout.starter.css`](../src/shared/templates/app-layout.starter.css) (already steps gutter at 600px — align new apps to **640** when convenient).
+2. Start from [`app-layout.starter.css`](../src/shared/templates/app-layout.starter.css) (steps the gutter at 640px and 900px).
 3. Add `e2e/smoke/layout-heuristics-<app>.spec.ts` covering **desktop and mobile** viewports + horizontal scroll on the main shell.
 4. Document app-specific panes in `src/<app>/LAYOUT.md` when non-trivial.
 

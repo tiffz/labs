@@ -60,7 +60,7 @@ decision, alternatives, consequences. The ADR is the durable record the merge-ti
 
 An architecture review that names an invariant should leave a way to protect it. For
 each load-bearing decision, add the **fitness function** that keeps it from eroding —
-a guardrail test, a ratchet, or a boundary test (`importBoundaries.test.ts`,
+a guardrail test, a ratchet, or a boundary test (`check:import-boundaries`,
 `check:css-important`, and the `*Guardrails.test.ts` family are the models). A
 decision with no automated guard drifts; a decision with a failing gate holds. This
 is how architecture review compounds instead of repeating.

@@ -8,8 +8,8 @@ Column → workbench → scroll → content + footer pattern for micro-apps with
 | ------------------------------------- | --------------------------------------- |
 | `AppShellLayout.tsx`                  | Structural React shell (no layout `sx`) |
 | `app-shell-layout.css`                | Default `.app-shell-*` classes + tokens |
-| `../templates/app-layout.starter.css` | Copy into new apps; set `--app-shell-*` |
-| `../templates/app-main.starter.tsx`   | Copy into new apps; import layout CSS   |
+| `../templates/app-layout.starter.css` | New app's CSS; sets `--app-shell-*`     |
+| `../templates/app-app.starter.tsx`    | New app's `App.tsx`; uses the shell     |
 
 ## Model
 
@@ -28,12 +28,10 @@ Column → workbench → scroll → content + footer pattern for micro-apps with
 
 ## New app checklist
 
-1. Copy `src/shared/templates/app-index.starter.html` → `src/<app>/index.html`
-2. Copy `app-main.starter.tsx` → `src/<app>/main.tsx` (adjust paths)
-3. Copy `app-layout.starter.css` → `src/<app>/<app>-layout.css`; set tokens
-4. Import layout CSS from `main.tsx` or app root CSS
-5. Use `<AppShellLayout>` when the app has header + scroll + optional footer
-6. Document app-specific grid areas in `src/<app>/LAYOUT.md` if non-trivial
+`npm run new:app` makes an app that uses this shell. Then:
+
+1. Set the tokens in `src/<app>/<app>.css`
+2. Document app-specific grid areas in `src/<app>/LAYOUT.md` if non-trivial
 
 ## Responsive defaults
 

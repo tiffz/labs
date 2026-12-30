@@ -20,7 +20,7 @@ Named, citable methods, filtered for a solo-maintained web-app portfolio.
   function is any automated check (test, ratchet, boundary test, metric) that keeps
   an architectural characteristic from eroding. Every load-bearing decision should
   name the fitness function that protects it. Labs guardrail tests
-  (`importBoundaries.test.ts`, `check:css-important`, perf-budget and `*Guardrails`
+  (`check:import-boundaries`, `check:css-important`, perf-budget and `*Guardrails`
   tests) are fitness functions.
 - **YAGNI / KISS / "choose boring technology"** — build for the problem you have,
   not the one you imagine. Every novel dependency or pattern spends an innovation

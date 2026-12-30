@@ -9,6 +9,7 @@
   "scripts": {
     "generate:shared-catalog": "node scripts/generate-shared-catalog.mjs",
     "check:shared-catalog": "node scripts/generate-shared-catalog.mjs --check",
+    "new:app": "node scripts/new-app.mjs",
     "generate:labs-catalog": "node scripts/render-labs-catalog.mjs",
     "generate:words-stress-dictionary": "node scripts/generate-words-stress-dictionary.mjs",
     "check:labs-catalog": "node scripts/render-labs-catalog.mjs --check",

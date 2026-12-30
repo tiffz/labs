@@ -19,7 +19,7 @@ See [`docs/LOCAL_FIRST_SYNC.md`](../../docs/LOCAL_FIRST_SYNC.md) for sync archit
 
 ## Boundary Rule
 
-`src/shared/**` must not import from any app directory (`cats`, `drums`, `encore`, `stanza`, `zinebox`, …). The enforced app list lives in [`scripts/check-import-boundaries.mjs`](../../scripts/check-import-boundaries.mjs) and [`importBoundaries.test.ts`](./importBoundaries.test.ts) — keep them in sync when a new app is added; do not duplicate the list here.
+`src/shared/**` must not import from any app directory (`cats`, `drums`, `encore`, `stanza`, `zinebox`, …). [`check-import-boundaries.mjs`](../../scripts/check-import-boundaries.mjs) enforces it for every other folder under `src`.
 
 ## Server Logger
 

@@ -42,6 +42,4 @@ following invariants in mind when editing.
 
 ## When adding a new app
 
-Copy `src/shared/templates/app-index.starter.html`. Replace `TODO_APP` with
-the app slug and fill the metadata. Then add the page to `MULTI_APP_INPUTS` in
-`vite.config.ts` by hand; skill `labs-new-micro-app` lists the rest.
+`npm run new:app -- <id> "<name>"` makes it from the starter; skill `labs-new-micro-app` lists what is left to do.

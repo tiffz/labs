@@ -58,7 +58,7 @@ Any logic used by more than one app must live in `src/shared/**`. App directorie
 - Promote reusable logic into `src/shared/**` as source-of-truth modules.
 - If migration is needed, keep short-lived app-local adapter/re-export shims, then remove them once imports are updated.
 - New feature work should target shared modules directly when cross-app reuse is expected.
-- Guardrail: `src/shared/importBoundaries.test.ts` enforces a strict no app-to-app import rule.
+- Guardrail: `npm run check:import-boundaries` enforces a strict no app-to-app import rule.
 
 ## Labs debug mode (local development)
 
@@ -197,7 +197,7 @@ Flaky-test patterns and fixes: [`docs/FLAKY_TESTS.md`](docs/FLAKY_TESTS.md).
 
 - `generationQualityInvariants.test.ts` — small generation matrix (~3 combos)
 - Hook tests colocated with extracted modules (`useWordsPlaybackLifecycle.test.ts`, etc.)
-- Guardrails (`spaGuardrails.test.ts`, `importBoundaries.test.ts`)
+- Guardrails (`spaGuardrails.test.ts`)
 
 **Full mode** includes BPM detection benchmarks (~2.5 min). Run manually when touching beat analysis:
 
@@ -315,7 +315,7 @@ Every app entry HTML must paint its resting background before any CSS loads, mus
   2. Attach `addEventListener("beforeinstallprompt", e => e.preventDefault())` and `"appinstalled"` listeners so Chrome never surfaces the install banner.
 - **No manifest, no SW.** Do not add `link rel="manifest"` or register a service worker in any app. The kill-switch worker in `public/sw.js` exists only to unregister old deployments and clear their caches.
 - **Cache headers.** HTML entries only set `<meta http-equiv="Cache-Control" content="no-cache" />`. The triple `no-cache, no-store, must-revalidate` was retired because `build-version.txt` polling already forces a reload on new releases, and aggressive `no-store` defeated useful HTTP caching.
-- **Canonical template.** `src/shared/templates/app-index.starter.html` encodes this contract. Start new apps by copying it verbatim.
+- **Canonical template.** `src/shared/templates/app-index.starter.html` encodes this contract. `npm run new:app` starts from it.
 
 ## Accessibility Baseline
 
@@ -368,7 +368,7 @@ Apps with a fixed content width and an optional footer (library, status) use a s
 ### Implementation
 
 - **Shared:** [`src/shared/layout/AppShellLayout.tsx`](src/shared/layout/AppShellLayout.tsx), [`app-shell-layout.css`](src/shared/layout/app-shell-layout.css), [`src/shared/layout/README.md`](src/shared/layout/README.md)
-- **New app starters:** copy [`app-index.starter.html`](src/shared/templates/app-index.starter.html), [`app-main.starter.tsx`](src/shared/templates/app-main.starter.tsx), [`app-layout.starter.css`](src/shared/templates/app-layout.starter.css) into `src/<app>/`
+- **New app starters:** `npm run new:app` fills in [`app-index.starter.html`](src/shared/templates/app-index.starter.html), [`app-main.starter.tsx`](src/shared/templates/app-main.starter.tsx), [`app-layout.starter.css`](src/shared/templates/app-layout.starter.css)
 - **Reference app:** Stanza — [`StanzaViewerLayout`](src/stanza/components/StanzaViewerLayout.tsx), [`stanza-viewer-layout.css`](src/stanza/stanza-viewer-layout.css), [`src/stanza/LAYOUT.md`](src/stanza/LAYOUT.md)
 - **Layout in CSS only** — width, gutter, and grid template belong in the app layout CSS file, not scattered `sx` on the workspace component
 - **Workbench width** — `width: var(--app-shell-content-width); max-width: 100%`, not `width: 100%` + `max-width` on siblings (prevents footer wider than the grid)
