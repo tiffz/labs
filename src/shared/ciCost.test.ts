@@ -9,7 +9,7 @@ import { resolveCiE2eScope } from '../../scripts/ciE2eScope.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { findGreenRun, testedTreeArtifact } from '../../scripts/ciTestedTree.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
-import { formatReport, jobMinutes, minutesByWorkflow } from '../../scripts/ciMinutes.mjs';
+import { formatReport, jobMinutes, measure, minutesByWorkflow, minutesPerMerge, withJobs } from '../../scripts/ciMinutes.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { workflowJobSteps } from '../../scripts/e2eReach.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
@@ -397,6 +397,84 @@ describe('runner minutes', () => {
       { workflow: 'CI/CD', runs: 1, minutes: 12 },
       { workflow: 'Dependabot updates', runs: 2, minutes: 2 },
     ]);
-    expect(formatReport({ rows, days: 7, budget: 10 })).toContain('**14 runner minutes in 7 days** (budget 10), $0.08');
+    expect(formatReport({ rows, days: 7, merged: 7, limit: 200 })).toContain(
+      '**2 runner minutes per merged pull request** (limit 200): 7 merged in 7 days. 14 minutes in all, $0.08',
+    );
+  });
+
+  it('counts fewer than 5 merges as 5, so a quiet week passes and a runaway schedule does not', () => {
+    expect([0, 2, 5, 10].map((merged) => minutesPerMerge(1000, merged))).toEqual([200, 200, 200, 100]);
+    const rows = [{ workflow: 'Nightly', runs: 7, minutes: 1500 }];
+    expect(formatReport({ rows, days: 7, merged: 0, limit: 200 })).toContain(
+      '**300 runner minutes per merged pull request** (limit 200): 0 merged in 7 days, counted as 5. 1500 minutes in all',
+    );
+  });
+
+  describe('measure', () => {
+    /** One run of 1,500 minutes, and 10 pull requests merged of 40 closed. */
+    const github = (incomplete_results = false) => async (url: string) => {
+      if (url.startsWith('search/issues'))
+        return { incomplete_results, total_count: /is:pr\+merged:2026-12-18T00:00:00Z\.\.2026-12-19T00:00:00Z$/.test(url) ? 10 : 40 };
+      if (url.includes('/actions/runs?'))
+        return {
+          total_count: 1,
+          workflow_runs: [{ id: 1, name: 'CI/CD', head_sha: 'abc', check_suite_id: 5, created_at: '2026-12-18T00:00:00Z' }],
+        };
+      return { total_count: 1, check_runs: [{ ...job(1500 * 60), id: 9, check_suite: { id: 5 } }] };
+    };
+    const over = async (limit: number | null, get = github()) =>
+      measure({ days: 1, until: Date.UTC(2026, 11, 19), limit, get });
+
+    it('judges minutes per merged pull request, not the total and not every closed one', async () => {
+      expect(await over(149)).toMatchObject({ over: true });
+      expect(await over(150)).toMatchObject({ over: false });
+      expect(await over(null)).toMatchObject({ over: false });
+      expect((await over(149)).report).toContain('**150 runner minutes per merged pull request** (limit 149): 10 merged');
+    });
+
+    it('throws when GitHub counted only some of the pull requests', async () => {
+      await expect(over(149, github(true))).rejects.toThrow('only some');
+    });
+  });
+
+  describe('withJobs', () => {
+    const run = (databaseId: number, headSha: string, conclusion = 'success') => ({
+      databaseId,
+      headSha,
+      conclusion,
+      checkSuiteId: databaseId * 10,
+      workflowName: `w${databaseId}`,
+      event: 'push',
+    });
+    const check = (id: number, suite: number) => ({ ...job(60), id, check_suite: { id: suite } });
+    const github = (checks: Record<string, unknown[]>, jobs: Record<string, unknown[]> = {}) => {
+      const asked: string[] = [];
+      const get = async (url: string) => {
+        asked.push(url);
+        const [, sha] = /commits\/(\w+)\/check-runs\?filter=all&/.exec(url) ?? [];
+        if (sha) return { total_count: checks[sha].length, check_runs: checks[sha] };
+        const [, id] = /runs\/(\d+)\/jobs\?filter=all&/.exec(url)!;
+        return { total_count: jobs[id].length, jobs: jobs[id] };
+      };
+      return { get, asked };
+    };
+    const jobIds = (runs: { jobs: { id: number }[] }[]) => runs.map((r) => r.jobs.map((j) => j.id));
+
+    it('asks once per commit, and gives each run its own jobs and nobody else’s', async () => {
+      const { get, asked } = github({ abc: [check(1, 10), check(2, 20), check(3, 10), check(4, 999)] });
+      expect(jobIds(await withJobs([run(1, 'abc'), run(2, 'abc')], { get }))).toEqual([[1, 3], [2]]);
+      expect(asked).toHaveLength(1);
+    });
+
+    it('asks the run itself when its commit lists no checks for it, instead of counting 0', async () => {
+      const { get } = github({ abc: [check(1, 10)] }, { 2: [check(7, 0)] });
+      expect(jobIds(await withJobs([run(1, 'abc'), run(2, 'abc')], { get }))).toEqual([[1], [7]]);
+    });
+
+    it('asks nothing for a skipped run', async () => {
+      const { get, asked } = github({});
+      expect(jobIds(await withJobs([run(1, 'abc', 'skipped')], { get }))).toEqual([[]]);
+      expect(asked).toEqual([]);
+    });
   });
 });
