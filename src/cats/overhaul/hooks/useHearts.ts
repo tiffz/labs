@@ -1,46 +1,34 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { HeartSpawningService, type HeartVisuals } from '../services/HeartSpawningService';
 import { useStableCallback } from './useStableCallback';
 
-interface HeartType {
-  id: number;
-  x: number;
-  y: number;
-  translateX: number;
-  rotation: number;
-  scale: number;
-  animationDuration: number;
-}
-
 /** The hearts that float up when you pet the cat. */
 export function useHearts() {
-  const [hearts, setHearts] = useState<HeartType[]>([]);
+  const [hearts, setHearts] = useState<HeartVisuals[]>([]);
+  /** Gone after its time, and not when its animation ends: without motion that is at once. */
+  const show = useCallback((heart: HeartVisuals) => {
+    setHearts((current) => [...current, heart]);
+    setTimeout(
+      () => setHearts((current) => current.filter(({ id }) => id !== heart.id)),
+      heart.animationDuration * 1000
+    );
+  }, []);
   const [trackableHeartId, setTrackableHeartId] = useState<number | null>(null);
 
   // Heart spawning service
   const heartSpawningService = useMemo(() => {
     return new HeartSpawningService({
       onHeartSpawned: (heart: HeartVisuals) => {
-        const newHeart: HeartType = {
-          id: heart.id,
-          x: heart.x,
-          y: heart.y,
-          translateX: heart.translateX,
-          rotation: heart.rotation,
-          scale: heart.scale,
-          animationDuration: heart.animationDuration,
-        };
-        setHearts((currentHearts) => [...currentHearts, newHeart]);
+        show(heart);
       },
       onTrackableHeartSet: (heartId: number | null) => {
         setTrackableHeartId(heartId);
       }
     });
-  }, []);
+  }, [show]);
 
   const onHeartSpawned = useStableCallback<(position: { x: number; y: number }) => void>((position: { x: number; y: number }) => {
-
-    const newHeart: HeartType = {
+    show({
       id: Date.now(),
       x: position.x,
       y: position.y,
@@ -48,14 +36,7 @@ export function useHearts() {
       rotation: Math.random() * 60 - 30,
       scale: 1.0,
       animationDuration: 1,
-    };
-    setHearts(currentHearts => [...currentHearts, newHeart]);
-    // Remove heart after animation
-    setTimeout(() => {
-      setHearts(currentHearts => 
-        currentHearts.filter(heart => heart.id !== newHeart.id)
-      );
-    }, 1000);
+    });
   });
 
   const onTrackableHeartSet = useStableCallback<(heartId: number | null) => void>((heartId: number | null) => {
@@ -63,11 +44,5 @@ export function useHearts() {
     setTrackableHeartId(heartId);
   });
 
-  const removeHeart = (id: number) => {
-    setHearts((currentHearts) =>
-      currentHearts.filter((heart) => heart.id !== id)
-    );
-  };
-
-  return { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet, removeHeart };
+  return { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet };
 }

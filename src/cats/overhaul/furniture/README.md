@@ -44,4 +44,4 @@ Give the piece or kit `spots`, in the drawing's own units. The cat then finds it
 
 The cat is about twice as wide as the widest box. It squeezes in; it does not shrink.
 
-Draw it in `art/`, list it in `pieces.ts`, then give it a column in `room.ts`. `e2e/cats-furniture.spec.ts` measures the drawing in a browser and fails if its box in `pieces.ts` is wrong. `e2e/cats-contrast.spec.ts` fails if it blends into the room.
+Draw it in `art/`, list it in `pieces.ts`, then give it a column in `room.ts`. `e2e/cats-furniture.spec.ts` measures the drawing in a browser and fails if its box in `pieces.ts` is wrong. `e2e/cats-contrast.spec.ts`, switched off for now, checks that it does not blend into the room.

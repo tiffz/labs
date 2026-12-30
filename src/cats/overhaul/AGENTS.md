@@ -2,12 +2,12 @@
 
 Nested **`AGENTS.md`** for Cat Clicker. Root policy: [`../../../AGENTS.md`](../../../AGENTS.md).
 
-**Shelved behind its own address. Read [`STATUS.md`](STATUS.md) first.** Every path here is inside `src/cats/overhaul/`; the live game one folder up is separate.
+**Unpublished, at its own address. Read [`STATUS.md`](STATUS.md) first.** Every path here is inside `src/cats/overhaul/`; the live game one folder up is separate.
 
 ## Start here
 
 1. [`README.md`](README.md) — game loop, mechanics.
-2. [`DEVELOPMENT.md`](DEVELOPMENT.md) — ECS / simulation ADRs.
+2. [`DEVELOPMENT.md`](DEVELOPMENT.md) — how it is built.
 3. **Furniture and rooms:** [`furniture/README.md`](furniture/README.md) (read before touching furniture or placement).
 4. **Art, colours, shadows, scene controls:** [`DESIGN.md` § Art direction](DESIGN.md#art-direction).
    **Generated boxes and bowls:** [`furniture/kit/`](furniture/kit/), test page `/cats/overhaul/?artlab`, skill [`labs-art-review`](../../../.agents/skills/labs-art-review/SKILL.md).
@@ -48,10 +48,10 @@ Plan: [`cat-clicker-story.md`](../../../docs/design-explorations/cat-clicker-sto
 ## Pitfalls
 
 - **ECS boundaries** — game logic in systems/components; do not bypass the world projection layer (see `WorldProjectionConsistency.test.ts`).
-- **Large shell:** `App.tsx` (~515 lines) — use skill `labs-component-decomposition` before adding major UI blocks.
+- **Large shell:** `App.tsx` — use skill `labs-component-decomposition` before adding major UI blocks.
 - **No cross-app imports** — shared code only via `src/shared/**`.
 
 ## Tests
 
 - Unit: `npm test -- src/cats/overhaul`
-- Integration: `src/cats/overhaul/integration/WorldProjectionConsistency.test.ts`, `noseClickRegression.test.ts`
+- Browser: `npx playwright test src/cats/overhaul/e2e`

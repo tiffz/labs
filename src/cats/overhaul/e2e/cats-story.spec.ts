@@ -137,6 +137,27 @@ test.describe('Story and saving', () => {
     await expect(page.getByRole('progressbar')).toHaveCount(0);
   });
 
+  test('nor do two separate clicks, with motion turned off', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seed(page);
+    await page.goto('/cats/overhaul/?overlay=0');
+    const ask = page.getByRole('button', { name: 'Ask the cat for a review' });
+    const { x, y, width, height } = (await ask.boundingBox())!;
+    // Some browsers count every tap as the first.
+    for (let i = 0; i < 2; i++) await page.mouse.click(x + width / 2, y + height / 2);
+    await page.getByRole('button', { name: /^Pet the cat 100 times/ }).click();
+  });
+
+  test('a phone shows the whole of a long job title', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await seed(page, { jobLevels: { librarian: 5 }, unlockedJobs: ['box_factory', 'librarian'] });
+    await page.goto('/cats/overhaul/?overlay=0');
+    const title = page.getByRole('heading', { name: 'Director of Dewey Decimal Disturbance' });
+    expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const card = (await page.locator('.job-card').boundingBox())!;
+    expect((await page.locator('.job-card-text').boundingBox())!.height).toBeLessThanOrEqual(card.height);
+  });
+
   test('petting with a pointer draws no box around the cat', async ({
     page,
   }) => {
