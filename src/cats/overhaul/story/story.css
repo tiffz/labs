@@ -630,7 +630,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .review-sheet,
-  .review-sheet .story-actions,
   .story-panel .review-goal {
     animation: none;
   }
@@ -781,16 +780,20 @@
 .job-card-text p {
   margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
+/* A long title takes two lines. Both fit the card, so nothing below it moves. */
 .job-card-text h2 {
   font-size: 16px;
   font-weight: 600;
+  line-height: 1.05;
+  text-wrap: balance;
 }
 
 .job-card-text p {
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--story-soft);
   font-size: 13px;
 }

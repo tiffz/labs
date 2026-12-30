@@ -220,7 +220,7 @@ const careerMilestones: Milestone[] = [
 const shoppingMilestones: Milestone[] = [
   {
     id: 'first_food_bowl',
-    title: 'Decorative',
+    title: 'Dinner',
     description: 'Buy a bowl',
     target: {
       thingId: 'ceramic_bowl'

@@ -47,7 +47,7 @@ export const gameAwards: Award[] = [
     id: 'ear_whisperer_achievement',
     title: 'Behind the Ear',
     description: 'Touch the ears 10 times.',
-    hint: 'Up top.',
+    hint: 'The pointy parts.',
     type: 'special_action',
     target: {
       actionType: 'ear_wiggle',
