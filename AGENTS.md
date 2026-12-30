@@ -36,7 +36,7 @@ When instructions conflict, resolve in this order:
 4. **`src/<app>/README.md`** and app `DEVELOPMENT.md` / `LAYOUT.md`.
 5. **`DEVELOPMENT.md`**, **`docs/adr/`**, **`STYLE_GUIDE.md`**.
 
-Enforced config (CI, ESLint, guardrail tests) overrides prose in any doc. See [`docs/SOURCE_OF_TRUTH.md`](docs/SOURCE_OF_TRUTH.md).
+Enforced config (CI, ESLint, guardrail tests) overrides prose in any doc. When a doc says how something works and the code differs, trust the code, say so, and fix or delete the doc in the same change. That never loosens § Never or § Ask first. See [`docs/SOURCE_OF_TRUTH.md`](docs/SOURCE_OF_TRUTH.md).
 
 Presubmit before done: [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) (canonical; do not duplicate steps here).
 
@@ -47,7 +47,8 @@ Presubmit before done: [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-
 Each line: what you are touching → what to read first (cost) · matching skill.
 
 - **Any app feature** → `src/<app>/README.md` (+ app `AGENTS.md` if present) **(A)**
-- **New UI / layout / upload-sync UX** → [`docs/UX_AGENT_GUIDE.md`](docs/UX_AGENT_GUIDE.md), [`docs/RESPONSIVE_DESIGN.md`](docs/RESPONSIVE_DESIGN.md), app `DESIGN.md`, `STYLE_GUIDE.md` **(B)**; `.agents/rules/ux-agent-guide.md`, `.agents/rules/responsive-design.md` · skill `labs-ux-journey`
+- **An idea for a game or app, a pasted spec, or a new look** → [`docs/TASTE.md`](docs/TASTE.md) **(B)** · skill `labs-first-draft`
+- **New UI / layout / upload-sync UX** → [`docs/TASTE.md`](docs/TASTE.md), [`docs/UX_AGENT_GUIDE.md`](docs/UX_AGENT_GUIDE.md), [`docs/RESPONSIVE_DESIGN.md`](docs/RESPONSIVE_DESIGN.md), app `DESIGN.md`, `STYLE_GUIDE.md` **(B)**; `.agents/rules/ux-agent-guide.md`, `.agents/rules/responsive-design.md` · skill `labs-ux-journey`
 - **Looks wrong on mobile / tablet (margins, jumbled toolbars)** → [`docs/RESPONSIVE_DESIGN.md`](docs/RESPONSIVE_DESIGN.md) § Conventions for Labs apps **(B)**; `npm run mobile:ladder -- /<app>/` · skill `labs-mobile-ux`
 - **Selection tiers (toggles, chips, popover interior)** → [`docs/SELECTION_VISUAL_HIERARCHY.md`](docs/SELECTION_VISUAL_HIERARCHY.md), `THEMING_DECISIONS.md` **(B)**; `.agents/rules/selection-visual-hierarchy.md`
 - **Focus ring theming (keyboard a11y + CSS tokens)** → [`docs/FOCUS_THEMING.md`](docs/FOCUS_THEMING.md), [`docs/A11Y_MENU_PATTERNS.md`](docs/A11Y_MENU_PATTERNS.md) **(B)**; `.agents/rules/focus-theming.md`
@@ -69,7 +70,7 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Rhythm presets** → `presetIntegrity.test.ts` after editing `RHYTHM_DATABASE` · skill `labs-rhythm-preset`
 - **URL param sync / shareable links** → [`docs/URL_STATE_PATTERN.md`](docs/URL_STATE_PATTERN.md) · skill `labs-url-state`
 - **In-app SPA links (native href, modifier+click)** → [`docs/adr/0017-spa-native-link-navigation.md`](docs/adr/0017-spa-native-link-navigation.md), [`SHARED_UI_CONVENTIONS.md`](src/shared/SHARED_UI_CONVENTIONS.md) § In-app navigation links **(B)**
-- **New micro-app / app shell** → `app-index.starter.html`, `spaGuardrails.test.ts`, `check:app-quality` · skill `labs-new-micro-app`
+- **New micro-app / app shell**, once Tiff says keep going or asks for an empty one → `app-index.starter.html`, `spaGuardrails.test.ts`, `check:app-quality` · skill `labs-new-micro-app`
 - **App-level undo (edit / CRUD apps)** → [`src/shared/undo/README.md`](src/shared/undo/README.md) — `LabsUndoProvider`, `useLabsUndo`; keyboard-first (no header buttons) **(B)**
 - **Keyboard shortcuts help (`Ctrl/Cmd + ?`)** → [`src/shared/keyboardShortcuts/index.ts`](src/shared/keyboardShortcuts/index.ts) — `LabsKeyboardShortcutsDialog`, `useLabsKeyboardShortcutsHelp`, app `*KeyboardShortcutSections()` **(B)**
 - **Any file upload / drop / paste intake** → [ADR 0030](docs/adr/0030-every-upload-stages-before-it-saves.md), `src/shared/upload/` **(B)**: picks and pastes stage until confirm; drops save at once through the same code
@@ -82,7 +83,6 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Screenshot diff triage (CI visual failure)** → [`docs/VISUAL_JUDGE_RUBRIC.md`](docs/VISUAL_JUDGE_RUBRIC.md) **(B)** · skill `labs-visual-judge`
 - **Interaction perf / CUJ benchmarks** → [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md), [`docs/CRITICAL_USER_JOURNEYS.md`](docs/CRITICAL_USER_JOURNEYS.md), app `CUJs.md` · skill `labs-performance`
 - **Lighthouse / load audits (advisory)** → [`docs/LIGHTHOUSE_AUDIT.md`](docs/LIGHTHOUSE_AUDIT.md) **(B)**
-- **In-app UI design theme iterations / preview picker** → app `README.md` + [`labs-ui-design-variations`](.agents/skills/labs-ui-design-variations/SKILL.md) · skill `labs-ui-design-variations`
 - **The Gesture Room UI / Linen theme** → [`src/gesture/DESIGN.md`](src/gesture/DESIGN.md), `.agents/rules/gesture-linen-design.md`
 - **Gesture media / preview / session cache** → [`docs/GESTURE_MEDIA_STABILITY.md`](docs/GESTURE_MEDIA_STABILITY.md), [`src/gesture/AGENTS.md`](src/gesture/AGENTS.md) § Media tiers, `.agents/rules/gesture-media-tiers.md`
 - **GitHub Actions / CI reliability** → [`docs/CI_RELIABILITY.md`](docs/CI_RELIABILITY.md) · skill `labs-babysit-pr`
@@ -92,8 +92,6 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Large component / App.tsx refactor** → `docs/COMPONENT_DECOMPOSITION_PATTERN.md` · skill `labs-component-decomposition`
 - **PR babysitting / merge-ready** → [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md) · skill `labs-babysit-pr`
 - **Merging a branch to `main` / pre-merge review** → [`.agents/skills/labs-local-review/SKILL.md`](.agents/skills/labs-local-review/SKILL.md) **(B)** · skill `labs-local-review`
-- **Pressure-test a rough plan / half-formed idea** → [`.agents/skills/labs-grill-plan/SKILL.md`](.agents/skills/labs-grill-plan/SKILL.md) **(B)** — interactive one-question-at-a-time grilling before design/build · skill `labs-grill-plan`
-- **Major new product / feature proposal** → [`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md), [ADR 0024](docs/adr/0024-major-change-ux-qa-review-gates.md) **(B)** — audience, scope, portfolio fit · skill `labs-pm-review`
 - **Technical design of a major initiative** → [ADR 0024](docs/adr/0024-major-change-ux-qa-review-gates.md), `DEVELOPMENT.md` **(B)** — decisions, reversibility, data model, failure modes · skill `labs-architecture-review`
 - **Major UX change (pre-merge design audit)** → [`docs/UX_AGENT_GUIDE.md`](docs/UX_AGENT_GUIDE.md), [`docs/VISUAL_JUDGE_RUBRIC.md`](docs/VISUAL_JUDGE_RUBRIC.md) **(B)** — rendered-UI critique · skill `labs-ux-review`
 - **Major feature QA (pre-merge stress test)** → [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) § Mandatory feature-test matrix **(B)** — bugs become regression tests · skill `labs-qa-review`
@@ -146,6 +144,8 @@ work around it. Why: [`major-change-review-gates.md`](.agents/rules/major-change
 - **Bugs in the code you are changing**, review findings included: fix them, then report.
 - **Choices that are easy to undo:** pick one and name the alternative in your report.
 - **A question a rule here answers:** follow the rule.
+- **What matters most on a screen:** decide from the app's `README.md` and `DESIGN.md`,
+  [`TASTE.md`](docs/TASTE.md) and [`PRODUCT_VISION.md`](docs/PRODUCT_VISION.md). Say what you chose and the runner-up.
 - **A library the task needs:** check its license at the source. MIT, BSD, ISC or Apache-2.0: install
   it, and credit it as § Never requires.
 
@@ -198,6 +198,8 @@ When a task matches a skill, **read and follow it first** before improvising a w
 - [ ] App **`DESIGN.md`** + tokens (no ad-hoc hex); see **`docs/UX_AGENT_GUIDE.md`**
 
 ### Before declaring a task done
+
+**After your last edit to a screen, look at it:** same page, same state, menus open. If Tiff sent a picture, put yours next to it. Then write one line: is the reported fault gone, and what would they point at next? Fix that before you say done.
 
 See [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) for the full gate (presubmit, eslint on touched files, `presubmit:push` when shells/e2e change). Also:
 
