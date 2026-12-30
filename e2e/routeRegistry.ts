@@ -60,6 +60,14 @@ export const APP_ROUTE_REGISTRY: RouteSpec[] = [
     visualReadySelector: '.world-viewport-container',
   },
   {
+    route: '/cats/overhaul/',
+    title: /Cat Clicker/i,
+    visibleSelector: '.world-viewport-container',
+    smoke: true,
+    // Shelved (src/cats/overhaul/STATUS.md): no comparison pictures until the owner brings it back.
+    visual: false,
+  },
+  {
     route: '/chords/',
     title: /Chord Progression Generator/i,
     visibleSelector: '#root',

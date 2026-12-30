@@ -25,6 +25,8 @@ This is the source of truth (tool-agnostic). `.cursor/skills/*` and `.claude/ski
 | [`labs-architecture-review`](labs-architecture-review/SKILL.md)         | Design gate — senior architect reviews a major technical design before build                      |
 | [`labs-ux-review`](labs-ux-review/SKILL.md)                             | Pre-merge gate — senior UX designer audits the rendered UI of a major UX change                   |
 | [`labs-qa-review`](labs-qa-review/SKILL.md)                             | Pre-merge gate — QA tester stress-tests a major feature; bugs become regression tests             |
+| [`labs-fresh-player`](labs-fresh-player/SKILL.md)                       | Before the owner sees a screen: blind testers play it from scratch, in rounds                     |
+| [`labs-art-review`](labs-art-review/SKILL.md)                           | Generated art: check every result by machine, then blind art directors in rounds                  |
 | [`labs-weekly-scout`](labs-weekly-scout/SKILL.md)                       | Unattended weekly run: test one app, prove bugs, at most one PR and one proposal                  |
 | [`labs-agentic-review`](labs-agentic-review/SKILL.md)                   | Audit agent guidance (subagents/skills/rules) for agentic best practices                          |
 | [`labs-architecture-audit`](labs-architecture-audit/SKILL.md)           | Proactively hunt fragile subsystems that breed bug clusters; escalate on clustering               |
