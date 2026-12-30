@@ -1,6 +1,6 @@
 ---
-description: Encore practice resource chip DnD — stable DOM during drag, post-drop click suppress
-trigger: glob
+description: Read before you edit practice resource chips in Encore, their links or drag and drop. Keep the DOM still while dragging, and block clicks only after a drop
+trigger: model_decision
 globs: 'src/encore/components/song/PracticeResourceDnD.tsx, src/encore/components/song/practiceResourceDragContext.ts, src/encore/components/song/PracticeResourcesPanel*.tsx, src/encore/components/song/usePracticeResourceDnD.ts, src/encore/ui/EncoreMediaLinkRow.tsx, src/encore/repertoire/practiceResourceOrder.ts, src/encore/repertoire/practiceResourceDragIds.ts, e2e/smoke/encore-practice-resource-dnd.spec.ts'
 ---
 

@@ -10,7 +10,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/visual-regression-agent.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Review every screenshot diff against the rubric before touching a visual baseline
+> Read when a reference screenshot differs or before you update one. Review every picture against the rubric
 
 # Visual regression (agents)
 

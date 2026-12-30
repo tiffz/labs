@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '../labsTest';
+import { installAudioBufferTap } from '../helpers/audioBufferTap';
 import { clickStanzaLibraryCard } from '../helpers/stanzaLibrary';
 import {
   FAKE_YT_FIRST_READING_SEC,
@@ -50,6 +51,7 @@ async function installAudioProbe(
   page: Page,
   { stall }: ProbeOptions = {}
 ): Promise<void> {
+  await installAudioBufferTap(page, { labelCreatedBuffersAs: 'made click' });
   await page.addInitScript((stallOpt) => {
     localStorage.setItem('STANZA_E2E_HOOKS', '1');
     window.__stanzaHits = [];
@@ -84,86 +86,34 @@ async function installAudioProbe(
       };
       requestAnimationFrame(watch);
     }
-    const bytesSource = new WeakMap<ArrayBuffer, string>();
-    const bufferSource = new WeakMap<AudioBuffer, string>();
-    const originalArrayBuffer = Response.prototype.arrayBuffer;
-    Response.prototype.arrayBuffer = async function (this: Response) {
-      const bytes = await originalArrayBuffer.call(this);
-      // A production build serves /assets/<name>-<8-char hash>.<ext> (vite.config.ts
-      // assetFileNames); name the sample by its source file in either build.
-      const path = this.url.split('?')[0].replace(/^[a-z]+:\/\/[^/]+/, '');
-      const file = path.split('/').pop() ?? '';
-      bytesSource.set(
-        bytes,
-        /^\/assets\/[^/]+$/.test(path)
-          ? file.replace(/-[\w-]{8}(\.\w+)$/, '$1')
-          : file
-      );
-      return bytes;
-    };
-    // Stanza makes its clicks rather than loading them. Nothing else it plays here is made.
-    const originalCreate = BaseAudioContext.prototype.createBuffer;
-    BaseAudioContext.prototype.createBuffer = function (
-      this: BaseAudioContext,
-      ...args: Parameters<typeof originalCreate>
-    ) {
-      const made = originalCreate.apply(this, args);
-      bufferSource.set(made, 'made click');
-      return made;
-    };
-    const originalDecode = BaseAudioContext.prototype.decodeAudioData;
-    BaseAudioContext.prototype.decodeAudioData = function (
-      this: BaseAudioContext,
-      bytes: ArrayBuffer,
-      ...rest
-    ) {
-      const name = bytesSource.get(bytes) ?? '';
-      const decoded = originalDecode.call(this, bytes, ...rest);
-      void decoded
-        .then((buffer) => bufferSource.set(buffer, name))
-        .catch(() => undefined);
-      return decoded;
-    } as typeof originalDecode;
     // A hit stopped before its start time never sounds: a pause, seek or retune called it off.
     const queued = new WeakMap<
       AudioBufferSourceNode,
       { hit: ScheduledHit; startAt: number }
     >();
-    const originalStart = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (
-      this: AudioBufferSourceNode,
-      ...args: number[]
-    ) {
+    const tap = window.__labsAudioTap!;
+    tap.onStart((event) => {
       const m = media();
-      const now = this.context.currentTime;
+      const now = event.context.currentTime;
       if (m && !m.paused) {
-        const startAt = Math.max(args[0] ?? 0, now);
+        const startAt = event.when;
         const hit = {
-          sample: (this.buffer && bufferSource.get(this.buffer)) ?? '',
+          sample: event.sample,
           songTime: m.currentTime + (startAt - now) * m.playbackRate,
           soundsAt: performance.now() / 1000 + (startAt - now),
         };
         window.__stanzaHits!.push(hit);
-        queued.set(this, { hit, startAt });
+        queued.set(event.node, { hit, startAt });
       }
-      return originalStart.apply(
-        this,
-        args as Parameters<typeof originalStart>
-      );
-    };
-    const originalStop = AudioBufferSourceNode.prototype.stop;
-    AudioBufferSourceNode.prototype.stop = function (
-      this: AudioBufferSourceNode,
-      when?: number
-    ) {
-      const entry = queued.get(this);
-      if (entry && (when ?? this.context.currentTime) <= entry.startAt) {
+    });
+    tap.onStop((event) => {
+      const entry = queued.get(event.node);
+      if (entry && event.when <= entry.startAt) {
         window.__stanzaHits = window.__stanzaHits!.filter(
           (h) => h !== entry.hit
         );
       }
-      return originalStop.call(this, when);
-    };
+    });
   }, stall ?? null);
 }
 

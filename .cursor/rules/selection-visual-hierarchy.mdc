@@ -1,5 +1,5 @@
 ---
-description: Primary vs secondary selection styling for toggles, chips, and popover interiors
+description: Read before you style toggles, chips or the inside of a popover. Main and secondary selection must look different
 globs:
   - **/*metronome*
   - **/*chip*

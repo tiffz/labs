@@ -1,6 +1,6 @@
 ---
-description: Encore Originals song view scroll and M3 spacing tokens
-trigger: glob
+description: Read before you change layout in Encore Originals, the song page or the library list. What scrolls, which spacing tokens to use, where a pasted chart goes
+trigger: model_decision
 globs: 'src/encore/originals/**'
 ---
 

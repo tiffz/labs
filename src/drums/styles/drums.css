@@ -5217,6 +5217,8 @@
       position: sticky;
       /* On a first visit the cookie banner has the bottom of the screen until it is answered. */
       bottom: var(--labs-cc-height, 0px);
+      /* So the page ends above the banner, and its last card can scroll clear of this sheet. */
+      margin-bottom: var(--labs-cc-height, 0px);
       z-index: 200;
       padding: 0;
       background-color: white;

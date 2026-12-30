@@ -105,18 +105,23 @@ const RULE_FILE_LIMIT_BYTES = 24_000;
 /**
  * A rule's path scope, or `null` when it applies to every session.
  *
- * Throws on anything Antigravity would not load: it drops a rule whose `trigger` is missing or
- * misspelled without a word, which is how all of these went unread there until 2026-12-29.
+ * Throws on anything Antigravity would not load. It drops a rule whose `trigger` is missing or
+ * misspelled without a word. `trigger: glob` is out because Antigravity matches absolute paths and
+ * our globs start at the repo root (docs/AGENT_HARNESS.md). With `model_decision` it lists the path
+ * and description, and the agent decides whether to open the rule. Claude Code and Cursor use `globs`.
  */
 function ruleGlobs(baseName, frontmatter) {
   const trigger = frontmatter.get('trigger');
   if (trigger === 'always_on') return null;
   const raw = frontmatter.get('globs');
   const globs = typeof raw === 'string' ? raw.split(',').map((glob) => glob.trim()).filter(Boolean) : [];
-  if (trigger !== 'glob' || globs.length === 0) {
+  const description = frontmatter.get('description') ?? '';
+  const unsafeYaml = /:(\s|$)|\s#/.test(description);
+  if (trigger !== 'model_decision' || globs.length === 0 || !/^Read (before|when) /.test(description) || unsafeYaml) {
     throw new Error(
-      `.agents/rules/${baseName}.md has no scope. Add \`trigger: glob\` with \`globs: 'a/**, b/**'\` on one line, ` +
-        'or `trigger: always_on` if every session needs it.'
+      `.agents/rules/${baseName}.md would not reach every tool. Add \`trigger: model_decision\`, ` +
+        "`globs: 'a/**, b/**'` on one line, and a description that starts with \"Read before\" or \"Read when\", with no \": \" or \" #\" in it. " +
+        'Or use `trigger: always_on` if every session needs it.'
     );
   }
   return globs;
@@ -406,7 +411,7 @@ if (checkMode) {
   if (total > ALWAYS_ON_BUDGET_CHARS) {
     console.error(`Always-on agent guidance is ${total} characters; the budget is ${ALWAYS_ON_BUDGET_CHARS}. Largest first:`);
     for (const [name, chars] of alwaysOn) console.error(`  ${String(chars).padStart(6)}  ${name}`);
-    console.error('Scope a rule with `trigger: glob`, or move examples to docs/ and link them.');
+    console.error('Scope a rule with `trigger: model_decision` and `globs`, or move examples to docs/ and link them.');
     process.exit(1);
   }
   console.log(`.cursor/ and .claude/ are up to date with .agents/. Always-on guidance: ${total} of ${ALWAYS_ON_BUDGET_CHARS} characters.`);

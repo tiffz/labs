@@ -11,7 +11,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/architecture-decisions.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Record material cross-cutting architecture decisions under docs/adr when changing routing, hosting, or contracts
+> Read before you change routing, hosting, sign-in, storage, sync contracts or import boundaries, or add a server route, proxy, cache or library to get around a limit. Search docs/adr, then record the decision
 
 # Architecture Decision Records
 

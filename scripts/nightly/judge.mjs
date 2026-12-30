@@ -92,12 +92,39 @@ export function rankProblems({ live, phone, tiers }) {
   return found.sort((a, b) => b.cost - a.cost);
 }
 
+const entryCoversProblem = (entry, id) =>
+  entry.problem === id || (Array.isArray(entry.also) && entry.also.includes(id));
+
+const normColor = (value) => String(value ?? '').trim().toLowerCase();
+
+/**
+ * Group contrast faults that share one foreground/background colour pair so the nightly agent
+ * logs one `needs-person` entry per underlying palette decision instead of one per page.
+ *
+ * @param {{ id: string, fg: string, bg: string }[]} faults
+ * @returns {{ pair: string, problem: string, also: string[] }[]}
+ */
+export function groupContrastFaults(faults) {
+  const byPair = new Map();
+  for (const fault of faults) {
+    const pair = `${normColor(fault.fg)} on ${normColor(fault.bg)}`;
+    let group = byPair.get(pair);
+    if (!group) {
+      group = { pair, problem: fault.id, also: [] };
+      byPair.set(pair, group);
+    } else if (fault.id !== group.problem && !group.also.includes(fault.id)) {
+      group.also.push(fault.id);
+    }
+  }
+  return [...byPair.values()];
+}
+
 /**
  * The problems the agent may work on tonight, and why it skips the rest.
  *
  * @param {object} input
  * @param {ReturnType<typeof rankProblems>} input.problems
- * @param {{ problem: string, outcome: string }[]} input.log
+ * @param {{ problem: string, also?: string[], outcome: string }[]} input.log
  * @param {{ match: string, reason: string }[]} input.held  problems that wait for a person
  * @param {Record<string, string>} input.busy               app -> who is changing it now
  */
@@ -107,14 +134,15 @@ export function chooseProblems({ problems, log, held, busy }) {
   for (const problem of problems) {
     const tries = log.filter(
       (entry) =>
-        entry.problem === problem.id &&
+        entryCoversProblem(entry, problem.id) &&
         ['gave-up', 'reverted'].includes(entry.outcome)
     ).length;
     const hold = held.find(({ match }) => problem.id.startsWith(match));
     const why = hold
       ? hold.reason
       : log.some(
-            (e) => e.problem === problem.id && e.outcome === 'needs-person'
+            (e) =>
+              entryCoversProblem(e, problem.id) && e.outcome === 'needs-person'
           )
         ? 'waits for a person: see the log'
         : tries >= TRIES

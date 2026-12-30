@@ -67,6 +67,26 @@ test.describe('Words layout heuristics', () => {
     });
   }
 
+  // The score shrinks to fit a phone, but its box kept the full size and scrolled into blank space.
+  test('390px: a score that fits does not scroll sideways, and one zoomed in does', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/words/');
+    await expect(page.locator('.words-vex-score .vf-stavenote').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    const scrollsBy = () =>
+      page
+        .locator('.words-vex-score')
+        .evaluateAll((boxes) => boxes.map((box) => box.scrollWidth - box.clientWidth));
+    await expect.poll(scrollsBy).toEqual([0, 0]);
+
+    const zoomIn = page.getByRole('button', { name: 'Zoom in' });
+    for (let press = 0; press < 3; press += 1) await zoomIn.click();
+    await expect.poll(async () => Math.min(...(await scrollsBy()))).toBeGreaterThan(0);
+  });
+
   test('phone: the page follows the song, and Stop stays on screen', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/words/');

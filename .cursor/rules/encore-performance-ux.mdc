@@ -1,5 +1,5 @@
 ---
-description: Encore performance log/edit/video UX — gestalt, tokens, shared components
+description: Read before you edit how Encore logs, edits or plays performances. Layout, tokens and shared parts
 globs:
   - src/encore/components/performance/**/*
   - src/encore/components/PerformanceEditorDialog.tsx

@@ -1,6 +1,6 @@
 ---
-description: Fix flaky tests at the root cause — never only retry or widen timeouts
-trigger: glob
+description: Read when a test fails only sometimes, or before you write a browser test or one with waits, timers or lazy imports. Fix the cause, never only retry or raise a timeout
+trigger: model_decision
 globs: '**/*.test.ts, **/*.test.tsx, **/*.spec.ts, **/setupTests.ts, vite.config.ts'
 ---
 

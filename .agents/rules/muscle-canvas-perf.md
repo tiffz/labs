@@ -1,6 +1,6 @@
 ---
-description: Muscle Memory 3D canvas performance guardrails
-trigger: glob
+description: Read before you edit the Muscle Memory 3D view or its store. What keeps it fast
+trigger: model_decision
 globs: 'src/muscle/components/canvas/**/*, src/muscle/store/**, src/muscle/canvasPerfGuardrails.test.ts, src/muscle/muscleAssetPerfBudget.test.ts'
 ---
 

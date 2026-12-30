@@ -1,6 +1,6 @@
 ---
-description: Retrieve runtime debug data from a local dev session through a /__debug_* dev-server pipe you read yourself — never ask the user to forward artifacts
-trigger: glob
+description: Read when you need data from a running app. Read it yourself through a /__debug_* dev endpoint, never ask Tiff to forward it
+trigger: model_decision
 globs: 'vite.config.ts, src/shared/debug/**, src/shared/utils/serverLogger.ts'
 ---
 

@@ -1,5 +1,5 @@
 ---
-description: Shared tempo analysis — Stanza Analyze path and regression harness
+description: Read before you change tempo, beat, key or section detection. Measure on real audio, because synthetic fixtures cannot settle a tempo question
 globs:
   - src/shared/beat/**
   - src/stanza/components/StanzaSectionMetronomeRail.tsx

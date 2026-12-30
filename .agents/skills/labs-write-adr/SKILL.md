@@ -13,7 +13,7 @@ Add when a change is **hard to reverse**, **crosses apps or hosting**, or **will
 
 **Skip** for routine features, one-off UI, or internal refactors unless they establish a pattern others must follow.
 
-Matching paths auto-load [`.agents/rules/architecture-decisions.md`](../../rules/architecture-decisions.md).
+Read [`.agents/rules/architecture-decisions.md`](../../rules/architecture-decisions.md) if it is not already in your context.
 
 ## Format
 

@@ -9,7 +9,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/gesture-media-tiers.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Gesture preview vs session media — resolution order and blob ownership
+> Read before you touch Gesture photos, previews or session media. Which source wins and who owns each blob
 
 # Gesture media tiers
 

@@ -21,6 +21,42 @@
       "watchFrom": "2026-12-27",
       "maxQuietDays": 16,
       "branch": "scout/"
+    },
+    {
+      "id": "program-taste",
+      "job": "Quality program: learns what Tiff likes, tests first drafts against it",
+      "runs": "Claude cloud, hourly",
+      "on": true,
+      "watchFrom": "2026-12-31",
+      "maxQuietDays": 3,
+      "branch": "claude/program-taste/"
+    },
+    {
+      "id": "program-correctness",
+      "job": "Quality program: finds and fixes bugs in rhythm editing, playback and sync with stronger tests",
+      "runs": "Claude cloud, hourly",
+      "on": true,
+      "watchFrom": "2026-12-31",
+      "maxQuietDays": 3,
+      "branch": "claude/program-correctness/"
+    },
+    {
+      "id": "program-less",
+      "job": "Quality program: deletes, merges and speeds things up",
+      "runs": "Claude cloud, hourly",
+      "on": true,
+      "watchFrom": "2026-12-31",
+      "maxQuietDays": 3,
+      "branch": "claude/program-less/"
+    },
+    {
+      "id": "program-cats",
+      "job": "Quality program: Cat Clicker pacing, bugs and design guide",
+      "runs": "Claude cloud, hourly",
+      "on": true,
+      "watchFrom": "2026-12-31",
+      "maxQuietDays": 3,
+      "branch": "claude/program-cats/"
     }
   ],
   "proposals": {

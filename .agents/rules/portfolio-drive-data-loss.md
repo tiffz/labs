@@ -1,6 +1,6 @@
 ---
-description: P0 data-loss guards when editing Drive sync, merge, delete, or backup hooks
-trigger: glob
+description: Read before you touch saving, Drive sync, merging, deleting, undo or backup in any app, or add a field that syncs. Guards against losing songs and journals
+trigger: model_decision
 globs: 'src/**/drive/**, src/**/hooks/use*DriveBackup.ts, src/shared/drive/**, src/encore/drive/**, src/encore/context/EncoreSyncContext.tsx'
 ---
 

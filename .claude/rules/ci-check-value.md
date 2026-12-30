@@ -8,7 +8,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/ci-check-value.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Before adding, keeping, or deleting a CI check — decide its placement deliberately, and give every non-blocking check a way to write itself down
+> Read before you add, keep or delete a CI check, hook or script gate. Where it belongs and how it proves its worth
 
 # Does this check earn its place?
 

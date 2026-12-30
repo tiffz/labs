@@ -285,6 +285,7 @@ const { values, positionals } = parseArgs({
   options: {
     all: { type: 'boolean' },
     build: { type: 'boolean' },
+    also: { type: 'string', multiple: true },
     ...Object.fromEntries(
       [
         ...['out', 'live', 'problem', 'before'],
@@ -316,9 +317,9 @@ function readLoopBlockers(usageRaw) {
     .flat()
     .find((item) => !item.pull_request && isTrusted(item));
   const pulls = gh(
-    'api',
+    ...['api', '--paginate', '--slurp'],
     `repos/${REPO}/pulls?state=all&sort=created&direction=desc&per_page=100`
-  );
+  ).flat();
   const commits = gh(
     ...['api', '--paginate', '--slurp'],
     `repos/${REPO}/commits?sha=main&since=${since}&per_page=100`
@@ -517,7 +518,12 @@ const commands = {
     const { issue } = readState();
     if (!issue) throw new Error('there is no log issue');
     const pr = values.pr && { pr: Number(values.pr) };
-    writeLog(issue, { problem, outcome, ...pr }, say);
+    const also = [...new Set((values.also ?? []).filter((id) => id && id !== problem))];
+    writeLog(
+      issue,
+      { problem, ...(also.length > 0 ? { also } : {}), outcome, ...pr },
+      say
+    );
   },
 };
 

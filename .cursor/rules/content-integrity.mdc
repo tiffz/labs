@@ -1,5 +1,5 @@
 ---
-description: Generative / curriculum content needs an exhaustive validity test and expert review — the accuracy attribute has no compiler
+description: Read before you change lessons, exercises, quizzes, grading, scales or rhythms an app teaches or generates. Test every item, not a sample, then get an expert review
 globs:
   - src/scales/curriculum/**
   - src/scales/progress/**

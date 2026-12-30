@@ -1,6 +1,6 @@
 ---
-description: React a11y baseline — landmarks, labels, MUI imports, menus
-trigger: glob
+description: Read before you write or edit a React component. Landmarks, labels and menus for keyboard and screen reader use, and MUI imports by path
+trigger: model_decision
 globs: 'src/**/*.tsx'
 ---
 

@@ -417,6 +417,29 @@ test.describe('Drums layout heuristics', () => {
     await expect.poll(bottom).toBe(844);
   });
 
+  // The page ended behind the banner, so the palette covered half of the last card for good.
+  test('phone: the last card scrolls clear of the palette above the cookie banner', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/drums/?labs_preview_cookie_banner=1');
+    await expect(
+      page.getByRole('region', { name: 'Cookie consent' })
+    ).toBeVisible({ timeout: 15_000 });
+    const card = page.locator('.rhythm-info-card');
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    const hidden = () =>
+      page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const edge = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect();
+        return (
+          edge('.rhythm-info-card').bottom - edge('.palette-sidebar').top
+        );
+      });
+    await expect.poll(hidden).toBeLessThanOrEqual(0);
+  });
+
   test('phone: tempo and meter open their pickers from the bar', async ({
     page,
   }) => {
