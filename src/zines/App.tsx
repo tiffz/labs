@@ -1374,7 +1374,7 @@ const App: React.FC = () => {
         }
       }}
     >
-      <div className={minimal ? 'text-2xl mb-1' : 'text-4xl mb-2'}>{isDraggingFiles ? '📥' : '🖼️'}</div>
+      <div aria-hidden="true" className={minimal ? 'text-2xl mb-1' : 'text-4xl mb-2'}>{isDraggingFiles ? '📥' : '🖼️'}</div>
       <p className={`font-heading font-bold text-teal-700 ${minimal ? 'text-base' : 'text-lg'}`}>
         {isDraggingFiles ? 'Drop images here!' : 'Click or drag images to upload'}
       </p>

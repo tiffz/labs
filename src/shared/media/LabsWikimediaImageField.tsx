@@ -158,12 +158,16 @@ export function LabsWikimediaImageField({
               <span className="labs-wikimedia-field__placeholder">Search photos</span>
             )}
           </span>
+          {' '}
           <span className="labs-wikimedia-field__meta">
             {value ? (
               <>
                 <span className="labs-wikimedia-field__title">{value.title}</span>
                 {value.license ? (
-                  <span className="labs-wikimedia-field__license">{value.license}</span>
+                  <>
+                    {' '}
+                    <span className="labs-wikimedia-field__license">{value.license}</span>
+                  </>
                 ) : null}
               </>
             ) : (

@@ -54,6 +54,10 @@ describe('zineboxComicOpenAriaLabel', () => {
       'Open Issue 1, 42% read',
     );
     expect(zineboxComicOpenAriaLabel('Issue 1', 'finished', 100)).toBe('Open Issue 1');
+    expect(zineboxComicOpenAriaLabel('Issue 1', 'unread', 0, 'Shortbox')).toBe(
+      'Open Issue 1, Shortbox, unread',
+    );
+    expect(zineboxComicOpenAriaLabel('Issue 1', 'finished', 100, '   ')).toBe('Open Issue 1');
   });
 });
 

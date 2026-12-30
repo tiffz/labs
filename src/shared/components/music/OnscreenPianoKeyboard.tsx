@@ -61,7 +61,7 @@ export interface PianoKeyDecoration {
    * both "third of this maqam" and "bent a quarter tone" at once.
    *
    * Decorative: it is `aria-hidden`, so whatever it says must also be in
-   * `ariaLabel`.
+   * `ariaLabel` or `ariaDescription`.
    */
   mark?: string;
   /** Replaces the default accessible name for the key. */
@@ -271,19 +271,7 @@ export default function OnscreenPianoKeyboard({
         </div>
       ))}
       {descriptions.length > 0 && (
-        <div
-          style={{
-            position: 'absolute',
-            width: 1,
-            height: 1,
-            padding: 0,
-            margin: -1,
-            overflow: 'hidden',
-            clip: 'rect(0, 0, 0, 0)',
-            whiteSpace: 'nowrap',
-            border: 0,
-          }}
-        >
+        <div hidden>
           {descriptions.map(({ id, text }) => (
             <span key={id} id={id}>
               {text}

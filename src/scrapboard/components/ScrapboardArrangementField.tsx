@@ -48,6 +48,7 @@ export function ScrapboardArrangementField({
         <span className="scrapboard-arrangement-field__name">
           {active?.label ?? 'Arrange'}
         </span>
+        {' '}
         <span className="scrapboard-arrangement-field__meta">
           {speakerCount} on panel
         </span>

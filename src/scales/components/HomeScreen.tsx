@@ -151,20 +151,24 @@ function BigStat({
           </Box>
         )}
       </Typography>
+      {' '}
       <Typography sx={{ ...TYPE.bodyMedium, color: 'text.secondary', mt: 1 }}>
         {label}
       </Typography>
       {subLine && (
-        <Typography
-          sx={{
-            ...TYPE.bodyMedium,
-            color: 'text.secondary',
-            mt: 0.25,
-            fontSize: '0.8125rem',
-          }}
-        >
-          {subLine}
-        </Typography>
+        <>
+          {' '}
+          <Typography
+            sx={{
+              ...TYPE.bodyMedium,
+              color: 'text.secondary',
+              mt: 0.25,
+              fontSize: '0.8125rem',
+            }}
+          >
+            {subLine}
+          </Typography>
+        </>
       )}
     </>
   );
@@ -833,6 +837,7 @@ export default function HomeScreen() {
                   <Icon
                     name="chevron_right"
                     size={20}
+                    aria-hidden="true"
                     style={{
                       color: 'var(--mui-palette-text-secondary, #64748b)',
                       flexShrink: 0,

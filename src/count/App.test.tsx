@@ -174,7 +174,7 @@ describe('Count App engine wiring', () => {
     expect(callsFor('setVoiceGain').at(-1)?.args).toEqual([1]);
 
     // Click starts ON (0.5) → toggling mutes it.
-    fireEvent.click(screen.getByRole('button', { name: /mute click/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\bmute click/i }));
     expect(callsFor('setClickGain').at(-1)?.args).toEqual([0]);
 
     fireEvent.click(screen.getByRole('button', { name: /unmute drum/i }));
@@ -209,7 +209,7 @@ describe('Count App engine wiring', () => {
     first.unmount();
 
     render(<App />);
-    expect(screen.getByRole('button', { name: /mute voice/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /\bmute voice/i })).toBeInTheDocument();
   });
 
   it('restores the subdivision from the last session', async () => {
