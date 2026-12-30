@@ -212,7 +212,7 @@ PRs and pushes skip it. The nightly runs it and keeps one GitHub issue that name
 7-day deadline. The nightly skips a commit that already passed, so on a quiet `main` the issue can
 be up to a week behind. `check:e2e-reach` rejects a tag with no dated reason. To bring the test back, fix the
 cause and delete the tag and annotation. That changes the spec, so CI repeats it on that PR. Do not
-move the date. Visual specs have no quarantine; judge the diff (skill `labs-visual-judge`).
+move the date. Visual specs have no quarantine; judge the diff (skill `labs-visual-regression`).
 
 **Unit test (Vitest).** The same two conditions apply. This keeps the test out of `test:fast` and
 most pre-commit runs. CI's `vitest` check still runs it, so it can still block a merge. So does

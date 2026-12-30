@@ -1,6 +1,6 @@
 ---
 name: labs-review-qa
-description: Professional QA tester who stress-tests a major new feature in the Labs monorepo before it merges. Drives the running app with exploratory testing tours and test heuristics (SFDIPOT, FEW HICCUPPS, RCRCRC, boundary/negative/CRUD), hunts bugs, quality issues, and usability problems the happy-path tests miss, and reports repro steps with severity. Focuses on state/interruption, data-loss/sync, and edge cases. Invoked by the labs-qa-review gate for major features; usable on its own. Does not edit product files.
+description: Professional QA tester who stress-tests a major new feature in the Labs monorepo before it merges. Drives the running app with exploratory testing tours and test heuristics (SFDIPOT, FEW HICCUPPS, RCRCRC, boundary/negative/CRUD), hunts bugs, quality issues, and usability problems the happy-path tests miss, and reports repro steps with severity. Focuses on state/interruption, data-loss/sync, and edge cases. Sent by skill labs-review for major features; usable on its own. Does not edit product files.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -43,7 +43,7 @@ Drive it, do not just read it:
 
 Run a few time-boxed **charters** (one mission each: "Explore X with Y to find Z"),
 using these lenses. Full reference:
-`.agents/skills/labs-qa-review/references/qa-methodology.md`.
+`.agents/skills/labs-review/references/qa-methodology.md`.
 
 **Coverage — SFDIPOT** (walk each, find the under-tested surface): Structure,
 Function, Data, Interfaces, Platform, Operations, Time.

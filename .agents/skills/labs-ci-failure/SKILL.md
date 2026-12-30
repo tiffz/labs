@@ -14,7 +14,7 @@ fields mean and why they exist: [`docs/CI_FAILURE_LOOP.md`](../../../docs/CI_FAI
    records on `origin/main` as well as yours. Also check open PRs that touch `docs/ci-failures/`.
    - A record matches: check the error is the same. If its fix has landed, the failure came back and
      the last analysis stopped too early. Extend that record; do not start a second one.
-   - A visual step: skill `labs-visual-judge` decides first. A diff the branch meant to make was caught.
+   - A visual step: skill `labs-visual-regression` decides first. A diff the branch meant to make was caught.
    - The branch broke something and CI said so: add `docs/ci-failures/caught-<run-id>.json` with
      `title`, `"kind": "caught"` and `runs` (one file per run, so parallel branches do not collide),
      and fix the branch. Stop here. A browser test that fails once and passes on the same code was

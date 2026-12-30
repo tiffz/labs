@@ -158,7 +158,7 @@ Import boundaries are always validated via `npm run check:import-boundaries` so 
 GitHub Actions runs lint, app typechecks, tests, e2e smoke checks, and builds on code changes. Docs/assets deploys also run lint and fast tests before build.
 Production rollback is available through `.github/workflows/rollback.yml` (manual dispatch with a known-good commit SHA).
 
-**Pull requests (solo):** There is no human review. PRs exist so CI runs before merge and history stays searchable. Default: squash merge to `main`, delete branch. Full loop: [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md). Agent skills: `labs-babysit-pr`, `labs-split-to-prs`.
+**Pull requests (solo):** There is no human review. PRs exist so CI runs before merge and history stays searchable. Default: squash merge to `main`, delete branch. Full loop: [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md). Agent skill: `labs-babysit-pr`.
 
 **GitHub Actions:** Single merge gate — `CI/CD` **`test`** job. Pages deploy runs only from `ci.yml` after tests pass on `main`. See [`docs/CI_RELIABILITY.md`](docs/CI_RELIABILITY.md). When editing `.github/workflows/`, run `npm run check:workflows`.
 
@@ -385,8 +385,9 @@ When stopping **mid-refactor** or after a multi-attempt bugfix (hand off **state
 1. Update the relevant iteration doc (`src/<app>/LAYOUT.md`, `PRACTICE_RAIL.md`, `DEVELOPMENT.md`) with **current state**, **pitfalls**, and **next step** — not a play-by-play history.
 2. If layout was touched, note whether browser verification and layout e2e were run.
 3. Do not leave duplicate width constants in TS; point to CSS tokens.
+4. Tell the next person: the goal in one sentence, what landed (files, commits), the exact next file or step, what blocks it (failing tests, snapshots, open decisions), and the checks you ran.
 
-Related: **process retrospective** → skill `labs-session-retrospective`. **Bug-fix handoff** → PR template § Bug-fix handoff. **Iteration handoff** → skill `labs-iteration-handoff`.
+Related: **process retrospective** → skill `labs-session-retrospective`. **Bug-fix handoff** → PR template § Bug-fix handoff.
 
 ## Bundle Splitting
 

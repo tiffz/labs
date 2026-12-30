@@ -2,7 +2,7 @@
 /**
  * Exam two: does a reviewer find a bug we know is there? See ../README.md.
  *
- *   node evals/find-a-bug/run.mjs run --reviewer plain|code-review|labs-review-code|… [--tries 1] [--jobs 2] [--held-back] [case…]
+ *   node evals/find-a-bug/run.mjs run --reviewer plain|code-review|labs-review|… [--tries 1] [--jobs 2] [--held-back] [case…]
  *   node evals/find-a-bug/run.mjs report
  *
  * The change under review puts back a bug that a fix in ../fix-a-bug/cases.json removed.
@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   GUIDANCE,
+  answer,
   choose,
   commitAll,
   extract,
@@ -168,9 +169,7 @@ async function attempt(id, reviewer, guidanceRef, number) {
     judgePrompt(id, source, review.text),
     { readOnly: true }
   );
-  const grade = JSON.parse(
-    judge.text.slice(judge.text.indexOf('{'), judge.text.lastIndexOf('}') + 1)
-  );
+  const grade = answer(judge);
   const result = {
     exam: 'find-a-bug',
     id,

@@ -44,7 +44,7 @@ git fetch origin main --quiet
 - For any app the proposal touches or overlaps: `src/<app>/README.md` (its purpose, `Audience:`, `## Product constraints` / `## MVP scope`) and `src/<app>/CUJs.md` (its primary journeys).
 - Precedent ADRs for overlap and ownership: `docs/adr/0013-stanza-subsumes-find-the-beat.md` (resolve overlap by subsuming into one app), `docs/adr/0007-encore-owned-practice-resources-stanza-secondary-client.md` (one owner per domain).
 
-Calibrate depth to the proposal (like `labs-local-review` right-sizing): a small
+Calibrate depth to the proposal (as skill `labs-review` does): a small
 enhancement gets a light pass; a **net-new app or a new synced data model gets the
 full five lenses** plus a portfolio-health read.
 

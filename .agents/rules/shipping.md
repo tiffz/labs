@@ -16,7 +16,7 @@ An unattended loop keeps its own merge limits ([`AGENT_LOOPS.md`](../../docs/AGE
 - Run the claim: a test that fails on the old code, a browser check, or a measurement. Reproduce a
   visible bug in the browser first. Say how you know, and mark what you did not observe as provisional.
 - **Sync, merge, tombstones, delete paths, Drive or Dexie schemas:** write a characterization test and
-  see it fail on the old code. If the change spans more than one of these, run skill `labs-qa-review`.
+  see it fail on the old code. If the change spans more than one of these, have `labs-review-qa` test it (skill `labs-review`).
 - Check that the server you test serves this checkout (`node scripts/labs-dev-port.mjs` prints its
   port). Test caching and concurrency cold. A host is down only if one you know is up still
   answers. Fix a broken dev setup; do not hand the check to the user.

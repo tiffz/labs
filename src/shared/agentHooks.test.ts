@@ -49,7 +49,7 @@ describe('edits to generated files', () => {
     '.claude/rules/ui.md',
     '.claude/skills/labs-e2e-smoke/SKILL.md',
     '.cursor/rules/x.mdc',
-    '.agents/agents/labs-review-code.md',
+    '.agents/agents/labs-review.md',
     '.agents/mcp_config.json',
     'src/ui/generatedSharedCatalog.ts',
   ])('denies %s', (file) => {
@@ -64,7 +64,7 @@ describe('edits to generated files', () => {
   it.each([
     '.agents/rules/ui.md',
     'src/shared/agentHooks.test.ts',
-    '.claude/agents/labs-review-code.md',
+    '.claude/agents/labs-review.md',
     '.claude/settings.json',
   ])('has no opinion on %s', (file) =>
     expect(judgeEdit(path.join(ROOT, file))).toBeNull()

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPO = path.resolve(
+export const REPO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..'
 );
@@ -46,25 +46,33 @@ export function newDir(name) {
 }
 
 /**
- * Run a command in /work/labs, which is `dir/labs` with a throwaway layer over node_modules.
+ * Run a command in /work/labs, which is `dir/labs` with a throwaway layer over node_modules, or
+ * without node_modules if `bare`. No checkout of this repo exists in there.
  */
 function sandbox(
   dir,
   command,
-  { env = process.env, log, timeout = TIMEOUT_MS } = {}
+  { env = process.env, log, timeout = TIMEOUT_MS, bare = false } = {}
 ) {
   const setup = `
     set -e
-    mkdir -p /work "$DIR/labs/node_modules"
+    mkdir -p /work
     mount --bind "$DIR" /work
+    if [ -z "$BARE" ]; then
+    mkdir -p /work/labs/node_modules
     mkdir -p /mnt/labs-exam && mount -t tmpfs tmpfs /mnt/labs-exam
     mkdir /mnt/labs-exam/upper /mnt/labs-exam/tmp
     mount -t overlay overlay -o "lowerdir=$REPO/node_modules,upperdir=/mnt/labs-exam/upper,workdir=/mnt/labs-exam/tmp" /work/labs/node_modules
-    for hidden in "$REPO" "$OUT" /tmp /root/.claude/projects; do
+    fi
+    printf '%s\\n' "$CHECKOUTS" "$OUT" /tmp /root/.claude/projects | while read -r hidden; do
       if [ -d "$hidden" ]; then mount -t tmpfs tmpfs "$hidden"; fi
     done
     cd /work/labs
-    exec "$@"`;
+    exec env -u DIR -u REPO -u OUT -u CHECKOUTS -u BARE "$@"`;
+  const checkouts = git('worktree', 'list', '--porcelain')
+    .split('\n')
+    .filter((line) => line.startsWith('worktree '))
+    .map((line) => line.slice('worktree '.length));
   return new Promise((resolve) => {
     const child = spawn(
       'unshare',
@@ -81,7 +89,14 @@ function sandbox(
         ...command,
       ],
       {
-        env: { ...env, DIR: dir, REPO, OUT },
+        env: {
+          ...env,
+          DIR: dir,
+          REPO,
+          OUT,
+          CHECKOUTS: checkouts.join('\n'),
+          BARE: bare ? '1' : '',
+        },
         cwd: '/',
         stdio: ['ignore', 'pipe', 'pipe'],
       }
@@ -170,7 +185,12 @@ export function commitAll(work, message) {
 }
 
 /** Start a new agent in `dir/labs`. It gets the prompt and the files there, and nothing else. */
-export async function freshAgent(dir, name, prompt, { readOnly = false } = {}) {
+export async function freshAgent(
+  dir,
+  name,
+  prompt,
+  { readOnly = false, bare = false } = {}
+) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
     if (/^(GH_|GITHUB_)|SESSION_ID$|MESSAGING/.test(key)) delete env[key];
@@ -206,7 +226,7 @@ export async function freshAgent(dir, name, prompt, { readOnly = false } = {}) {
       '--disallowedTools',
       ...denied,
     ],
-    { env, log }
+    { env, log, bare }
   );
   const lines = fs
     .readFileSync(log, 'utf8')
@@ -219,20 +239,20 @@ export async function freshAgent(dir, name, prompt, { readOnly = false } = {}) {
       }
     });
   const end = lines.findLast((line) => line.type === 'result');
-  const leaks = lines
+  const calls = lines
     .filter((line) => line.type === 'assistant')
     .flatMap((line) =>
       line.message.content.filter((part) => part.type === 'tool_use')
     )
-    .map((call) => JSON.stringify(call.input))
-    .filter((input) => LEAK.test(input));
+    .map((call) => JSON.stringify(call.input));
   const usage = Object.values(end?.modelUsage ?? {});
   const total = (key) => usage.reduce((sum, model) => sum + model[key], 0);
   return {
     code,
     finished: end?.subtype === 'success' && !end.is_error,
     text: end?.result ?? '',
-    leaks,
+    calls,
+    leaks: calls.filter((input) => LEAK.test(input)),
     cost: {
       models: Object.keys(end?.modelUsage ?? {}),
       turns: end?.num_turns,
@@ -247,6 +267,10 @@ export async function freshAgent(dir, name, prompt, { readOnly = false } = {}) {
     },
   };
 }
+
+/** The JSON object in an agent's answer. */
+export const answer = ({ text }) =>
+  JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 
 /** Run jobs (functions) `size` at a time. One that throws is reported and does not stop the rest. */
 export async function pool(jobs, size) {

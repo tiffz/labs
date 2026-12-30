@@ -61,7 +61,7 @@ box stays inside its card). Revert the fix, watch it fail, restore it
 
 ## 5. Get a second eye on big changes
 
-For a layout restructure, run [`labs-ux-review`](../labs-ux-review/SKILL.md) and hand the reviewer
+For a layout restructure, send `labs-review-ux-design` (skill [`labs-review`](../labs-review/SKILL.md)) and hand it
 the contact sheets, not your diff, so it judges what a user sees.
 
 ## 6. Codify what was new

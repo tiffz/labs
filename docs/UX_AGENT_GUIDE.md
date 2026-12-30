@@ -28,7 +28,7 @@ nothing left to add, but when there is nothing left to remove.
 9. **Break a rule only when removing the element genuinely costs the user clarity or a task** — and say why.
 
 Scoped rule: [`.agents/rules/ui.md`](../.agents/rules/ui.md). The
-`labs-ux-review` gate and `labs-review-ux-design` reviewer check designs against
+`labs-review-ux-design` reviewer (skill `labs-review`) checks designs against
 these before they reach a human. The sections below elaborate rules 2, 4, and 5.
 
 ## Before you layout (mandatory for new screens / major UX)

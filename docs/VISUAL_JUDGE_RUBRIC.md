@@ -6,7 +6,7 @@ same call every time. Distilled from [`UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md),
 [`RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md), [`STYLE_GUIDE.md`](../STYLE_GUIDE.md),
 and per-app `DESIGN.md`.
 
-**Workflow home:** skill [`labs-visual-judge`](../.cursor/skills/labs-visual-judge/SKILL.md)
+**Workflow home:** skill [`labs-visual-regression`](../.cursor/skills/labs-visual-regression/SKILL.md)
 (obtain diffs → view PNGs → classify here → act). Baseline mechanics:
 [`VISUAL_REGRESSION_AGENT.md`](VISUAL_REGRESSION_AGENT.md).
 

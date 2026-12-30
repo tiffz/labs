@@ -13,7 +13,7 @@ pattern reveals "three clocks that must stay in manual lockstep," and nothing wa
 listening for **bug clustering**. This process closes that gap: it hunts the fragile
 subsystems that _breed_ bugs, before the bugs are reported.
 
-Complements — does not replace — the tournament (static patterns), `labs-qa-review`
+Complements — does not replace — the tournament (static patterns), `labs-review-qa`
 (runtime bug hunting), and `labs-launch-review` (whole-app). This one targets
 **structural fragility in load-bearing subsystems**.
 
@@ -71,4 +71,4 @@ new faces.
 
 - Reviewer: [`.claude/agents/labs-review-architecture.md`](../../../.claude/agents/labs-review-architecture.md). Fragility lens: `references/fragility-signals.md`.
 - Case study (why the tournament missed the playback bug): `docs/PLAYBACK_ARCHITECTURE_REVIEW_2026-07.md` (lands with the playback fix).
-- Cadence: run alongside the standing regression-pattern review (`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`); the tournament finds static patterns, this finds structural fragility, `labs-qa-review` finds the runtime bugs.
+- Cadence: run alongside the standing regression-pattern review (`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`); the tournament finds static patterns, this finds structural fragility, `labs-review-qa` finds the runtime bugs.

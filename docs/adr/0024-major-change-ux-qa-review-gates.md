@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (July 2026); **amended December 2026** — under [`shipping.md`](../../.agents/rules/shipping.md), specialist reviewers are advisory input for large or unfamiliar changes (with `labs-qa-review` required only on multi-surface durability/sync changes), not approval gates for routine verified work. **Amended 30 December 2026** — the proposal gate is now skill [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md): Tiff judges pictures and a toy before any repo code. The reviewer `labs-review-pm` stays, for proposals from [`labs-weekly-scout`](../../.agents/skills/labs-weekly-scout/SKILL.md).
+Accepted (July 2026); **amended December 2026** — under [`shipping.md`](../../.agents/rules/shipping.md), specialist reviewers are advisory input for large or unfamiliar changes (with `labs-review-qa` required only on multi-surface durability/sync changes), not approval gates for routine verified work. **Amended 30 December 2026** — the proposal gate is now skill [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md): Tiff judges pictures and a toy before any repo code. The reviewer `labs-review-pm` stays, for proposals from [`labs-weekly-scout`](../../.agents/skills/labs-weekly-scout/SKILL.md). **Also 30 December 2026** — skill [`labs-review`](../../.agents/skills/labs-review/SKILL.md) now sends every reviewer, and replaces the skills `labs-architecture-review`, `labs-ux-review`, `labs-qa-review` and `labs-agentic-review`. The reviewers for architecture, UX and QA stay: one judges a design before code, one judges rendered screens, one drives the running app, and a reviewer of a diff can do none of these. `labs-review-agentic` is gone: guidance is reviewed as a diff, by `labs-review` against [`agent-guidance.md`](../../.agents/rules/agent-guidance.md). The Decision below is the original one.
 
 ## Context
 
@@ -37,12 +37,12 @@ ADR-0023 trio (which still runs at every merge). Each is a read-only subagent th
 **finds**; the orchestrator verifies and fixes. They run only for **major** changes,
 right-sized by the touched app's **quality tier**.
 
-| Stage                      | Gate                                                                                 | Reviewer                   |
-| -------------------------- | ------------------------------------------------------------------------------------ | -------------------------- |
-| Proposal                   | [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md)                 | Tiff                       |
-| Technical design           | [`labs-architecture-review`](../../.agents/skills/labs-architecture-review/SKILL.md) | `labs-review-architecture` |
-| Pre-merge, major UX change | [`labs-ux-review`](../../.agents/skills/labs-ux-review/SKILL.md)                     | `labs-review-ux-design`    |
-| Pre-merge, major feature   | [`labs-qa-review`](../../.agents/skills/labs-qa-review/SKILL.md)                     | `labs-review-qa`           |
+| Stage                      | Gate                                                                 | Reviewer                   |
+| -------------------------- | -------------------------------------------------------------------- | -------------------------- |
+| Proposal                   | [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md) | Tiff                       |
+| Technical design           | `labs-architecture-review`                                           | `labs-review-architecture` |
+| Pre-merge, major UX change | `labs-ux-review`                                                     | `labs-review-ux-design`    |
+| Pre-merge, major feature   | `labs-qa-review`                                                     | `labs-review-qa`           |
 
 The always-apply rule [`shipping.md`](../../.agents/rules/shipping.md)
 defines when each fires. The **app quality tier**
@@ -57,7 +57,7 @@ Two supporting reviewers keep the system honest:
 
 - `labs-review-code` gains explicit **tech-debt** and **unintended/out-of-scope
   change** lenses (the senior-engineer eye), staying the per-PR trio's code lens.
-- `labs-review-agentic` ([`labs-agentic-review`](../../.agents/skills/labs-agentic-review/SKILL.md))
+- `labs-review-agentic` (`labs-agentic-review`)
   audits the agent guidance itself against agentic best practices, so this growing
   reviewer surface stays focused and drift-free.
 

@@ -36,7 +36,7 @@ mechanical and takes a minute; a permanently noisy history does not go away.
 | Situation                              | Prefer                                                                |
 | -------------------------------------- | --------------------------------------------------------------------- |
 | Feature, refactor, multi-file, full CI | **PR**                                                                |
-| Agent batch / roadmap slices           | **PR per slice** — skill `labs-split-to-prs`                          |
+| Agent batch / roadmap slices           | **PR per slice** — § Splitting large work                             |
 | Visual/audio baseline updates          | **PR**, reviewed per skill `labs-visual-regression` § Approval policy |
 | Hotfix for broken `main`               | Branch + PR; [ROLLBACK.md](ROLLBACK.md) if already deployed           |
 
@@ -44,7 +44,7 @@ Default for agents: **branch → PR → merge**. GitHub refuses a direct push to
 
 ## Branch naming
 
-`refactor/|fix/|feat/|docs/|chore/<short-topic>` — one logical change; prefer ≤ ~400 lines when splitting is easy (`labs-split-to-prs`).
+`refactor/|fix/|feat/|docs/|chore/<short-topic>` — one logical change; prefer ≤ ~400 lines when splitting is easy (§ Splitting large work).
 
 ## End-to-end loop
 
@@ -142,7 +142,21 @@ Stacked PRs: merge foundation first; rebase/merge `main` into downstream before 
 
 ## Splitting large work
 
-Skill **`labs-split-to-prs`**. Feature trains that touch CI + multiple apps + e2e: infra slice → app slice(s) → baselines slice. Merge sequentially (green CI each). Set `LABS_FULL_E2E_PUSH=1` to run the full cross-app e2e smoke on push via Husky.
+Post the split in one message (a title each, a diagram when there are several), then do it. Base each
+pull request on `main`; stack only when one truly needs another. Before you move anything, save the
+uncommitted work. Stage new files first: `git stash create` leaves out untracked ones.
+
+```bash
+SHA=$(git stash create "pre-split")
+[ -n "$SHA" ] && git update-ref "refs/backup/pre-split-$(date +%s)" "$SHA"
+```
+
+- Stage named files or hunks, never `git add .` or `-A`. Never throw away work: no `reset --hard`,
+  `clean`, branch deletion or history rewrite without a clear yes.
+- Run `npm run presubmit` on each slice that has code.
+- At the end, list the pull requests and what is left on the first branch. Keep the backup ref.
+
+Feature trains that touch CI + multiple apps + e2e: infra slice → app slice(s) → baselines slice. Merge sequentially (green CI each). Set `LABS_FULL_E2E_PUSH=1` to run the full cross-app e2e smoke on push via Husky.
 
 ## Agent + user conventions
 
@@ -154,4 +168,4 @@ Skill **`labs-split-to-prs`**. Feature trains that touch CI + multiple apps + e2
 ## Related
 
 - [`CI_RELIABILITY.md`](CI_RELIABILITY.md) · [`REGRESSION_WORKFLOW.md`](REGRESSION_WORKFLOW.md) · [`ROLLBACK.md`](ROLLBACK.md)
-- Skills: `labs-babysit-pr`, `labs-split-to-prs`
+- Skill: `labs-babysit-pr`

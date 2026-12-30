@@ -340,7 +340,7 @@ jobs:
               '',
               `Triage: \`npm run report:ci-failure -- ${context.runId}\`.`,
               `A failing **visual** step is a judging task, not a baseline refresh — see`,
-              `\`.agents/skills/labs-visual-judge/SKILL.md\`.`,
+              `\`.agents/skills/labs-visual-regression/SKILL.md\`.`,
               '',
               `**Three-strike rule** (docs/CI_CHECK_VALUE.md): red for three consecutive nights`,
               `means the offending job gets demoted to advisory and repaired on a deadline, or`,

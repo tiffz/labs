@@ -50,6 +50,10 @@ differs, trust the code, say so, and fix or delete the doc in the same change. T
 - **Audio timing, audio export, Drive sync or merge, or app-level undo:** the tests in
   [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) § Mandatory feature-test matrix are required.
 - **Where a new doc goes:** [`docs/DOCUMENTATION_STRATEGY.md`](docs/DOCUMENTATION_STRATEGY.md).
+- **Big jobs:** [package upgrades](docs/DEPENDENCY_UPGRADE_PLAN.md),
+  [splitting a component](docs/COMPONENT_DECOMPOSITION_PATTERN.md), splitting work into pull requests
+  ([`PR_WORKFLOW.md`](docs/PR_WORKFLOW.md) § Splitting), stopping mid-refactor
+  ([`DEVELOPMENT.md`](DEVELOPMENT.md) § Iteration handoff).
 - **Page load audits:** [`docs/LIGHTHOUSE_AUDIT.md`](docs/LIGHTHOUSE_AUDIT.md).
 - **Changing the guidance or a reviewer:** measure it with [`evals/`](evals/README.md).
 - **Agents that run unattended:** [`docs/AGENT_LOOPS.md`](docs/AGENT_LOOPS.md), `npm run loops`.

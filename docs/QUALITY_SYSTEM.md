@@ -29,7 +29,7 @@ way.
 
 The keystone that closes both loops on every change: **presubmit + CI +
 self-verification** ([`shipping.md`](../.agents/rules/shipping.md)),
-backed by advisory fresh-context reviewers ([`labs-local-review`](../.agents/skills/labs-local-review/SKILL.md),
+backed by advisory fresh-context reviewers ([`labs-review`](../.agents/skills/labs-review/SKILL.md),
 [ADR 0023](adr/0023-local-review-merge-gate.md)) on large, unfamiliar, or
 multi-surface durability changes.
 
@@ -54,7 +54,7 @@ in this table are where quality can silently decay — fill them.
 | **Accessibility**      | `eslint-plugin-jsx-a11y`; `check:menu-a11y`; `runA11yAudit`; axe on every app at 390px                                                            | lint gate; `spaGuardrails.test.ts`; `phoneFloorBaseline.json` (only falls)                                                                | `ui.md`, [`A11Y_MENU_PATTERNS.md`](A11Y_MENU_PATTERNS.md)                                                  | a11y guardrail                              |
 | **Responsive**         | 390px floor; layout heuristics                                                                                                                    | `responsive-all-apps.spec.ts`; per-app `layout-heuristics-*`                                                                              | [`RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md)                                                             | floor override + smoke                      |
 | **Security**           | secret hygiene; OAuth-scope discipline; debug-mode gating                                                                                         | no-token-log rules; boundary tests                                                                                                        | `AGENTS.md` § Security                                                                                     | ADR + guardrail                             |
-| **Visual correctness** | Linux CI screenshot baselines                                                                                                                     | `apps.visual.spec.ts` (blocking scoped, advisory cross-cutting)                                                                           | `testing.md`, `labs-visual-judge`                                                                          | baseline update with audit trail            |
+| **Visual correctness** | Linux CI screenshot baselines                                                                                                                     | `apps.visual.spec.ts` (blocking scoped, advisory cross-cutting)                                                                           | `testing.md`, `labs-visual-regression`                                                                     | baseline update with audit trail            |
 
 The two weakest columns are the leverage points: **accuracy** (a content bug
 teaches a user something wrong and no code gate catches it — see below) and the
@@ -116,5 +116,5 @@ gate defends every future cycle. That difference is the whole system.
 
 - [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md) — root-cause classes, retrospective policy, codify-on-second-occurrence.
 - [`CONTENT_ACCURACY.md`](CONTENT_ACCURACY.md) — the accuracy attribute in detail.
-- [ADR 0023](adr/0023-local-review-merge-gate.md) — the merge gate.
+- [ADR 0023](adr/0023-local-review-merge-gate.md) — the second opinion before a merge.
 - [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) — deferred improvements (open only).

@@ -65,4 +65,4 @@ MUI and Material Symbols load **unlayered**, so they beat anything in `@layer`, 
 
 ## Look last
 
-After your last edit, open the screen in the state that was reported, with its menus open, at phone and laptop width. Fix what someone would point at next. If a reference picture changed, judge it with skill `labs-visual-judge`; never update it unseen.
+After your last edit, open the screen in the state that was reported, with its menus open, at phone and laptop width. Fix what someone would point at next. If a reference picture changed, judge it with skill `labs-visual-regression`; never update it unseen.

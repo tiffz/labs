@@ -18,8 +18,10 @@ globs:
 - **Scope it:** `trigger: model_decision`, `globs: 'a/**, b/**'` on one line, and a description that starts "Read before" or "Read when" and says when to open the rule: one tool shows only that line. Use `trigger: always_on` only if every session needs it. That has a size budget, so take something out.
 - **No unquoted `": "` in a description:** it breaks the frontmatter.
 - **A new rule or skill needs a row** in [the rules index](README.md) or [the skills index](../skills/README.md).
-- **A reviewer is read-only:** no `Write` or `Edit` in its `tools`.
-- **Run the `labs-agentic-review` gate** on the change, then:
+- **One job each.** Fold a skill or reviewer into its nearest sibling unless it does something the sibling cannot, and use words in its description that no sibling shares.
+- **Link to a policy; do not repeat it.** Two copies drift.
+- **A reviewer is read-only:** no `Write` or `Edit` in its `tools`, and only the tools its job needs. It gives file and line, the failure and how sure it is, and may find nothing.
+- **Measure** a change to a reviewer or to always-loaded text ([`evals/`](../../evals/README.md)). Have `labs-review` read the change (skill `labs-review`), then:
 
 ```bash
 npm run generate:agent-guidance

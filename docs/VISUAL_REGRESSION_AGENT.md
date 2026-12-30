@@ -63,7 +63,7 @@ Or locally after `npm run test:e2e:visual`:
 
 ### 2. Review each failure (human or vision)
 
-Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) (skill [`labs-visual-judge`](../.cursor/skills/labs-visual-judge/SKILL.md)) — Tier 1 must-fix rows are never baselined over. Summary verdicts:
+Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) — Tier 1 must-fix rows are never baselined over. Summary verdicts:
 
 | Verdict            | Signals                                                                                                                                | Action                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
