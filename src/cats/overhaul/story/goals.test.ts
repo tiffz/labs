@@ -82,15 +82,25 @@ function pressAnything(play: Play, rng: ReturnType<typeof createRng>) {
 const WITH_THE_CAT = ['pets', 'feather', 'nose', 'cheeks'];
 
 describe('every goal on offer', () => {
-  it('can be reached at every form, whatever you buy and in whatever order', () => {
-    const seen = new Set<string>();
-    for (let seed = 0; seed < 5 * (REVIEWS_BEFORE_LAST - 1); seed++) {
-      const game = anyGame(seed, seed % (REVIEWS_BEFORE_LAST - 1));
+  const forms = Array.from({ length: REVIEWS_BEFORE_LAST - 1 }, (_, form) => form);
+  /** Five games at each form. */
+  const gamesAt = (form: number) =>
+    [0, 1, 2, 3, 4].map((turn) => {
+      const seed = turn * forms.length + form;
+      return { seed, game: anyGame(seed, form) };
+    });
+
+  it('covers every kind of goal', () => {
+    const seen = new Set(forms.flatMap(gamesAt).flatMap(({ game }) => goalChoices(game).map(({ kind }) => kind)));
+    expect([...seen].sort()).toEqual([...WITH_THE_CAT, 'promotions', 'job', 'things', 'boxes'].sort());
+  });
+
+  it.each(forms)('can be reached after %i reviews, whatever you buy and in whatever order', (form) => {
+    for (const { seed, game } of gamesAt(form)) {
       // Love and treats always come in, so any price is only a matter of time.
       const { treatsPerSecond, treatsEaten } = GameEconomyService.calculateEconomy(game);
       expect(treatsPerSecond - treatsEaten).toBeGreaterThan(0);
       for (const goal of goalChoices(game)) {
-        seen.add(goal.kind);
         if (WITH_THE_CAT.includes(goal.kind)) continue;
         const play = start(game);
         choose(play, goal);
@@ -99,7 +109,6 @@ describe('every goal on offer', () => {
         expect(canAskCat(play.current.gameState), `game ${seed}: ${JSON.stringify(goal)}`).toBe(true);
       }
     }
-    expect([...seen].sort()).toEqual([...WITH_THE_CAT, 'promotions', 'job', 'things', 'boxes'].sort());
   });
 
   it('is about the cat or the home once every job is at the top', () => {
