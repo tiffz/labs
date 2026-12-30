@@ -153,6 +153,8 @@ Read this before you propose anything. Do not offer a turned-down idea again unl
 
 "Next level", "gravitas" and "less like shovelware" mean better **colour choices inside the flat style**. They do not mean more depth, texture, detail or a new typeface.
 
+**Open again:** beds and trees. The owner wants many shapes of both, so the round bed is one of them, not the only one.
+
 ### How to change the art
 
 1. Say what is wrong in one sentence, and point to it in a screenshot.

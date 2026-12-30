@@ -29,4 +29,4 @@ There is also a wand, and a cat with opinions about its nose.
 
 ## Development
 
-[`AGENTS.md`](AGENTS.md) for the rules, [`DEVELOPMENT.md`](DEVELOPMENT.md) for how it is built.
+[`GAME_DESIGN.md`](GAME_DESIGN.md) before you change how it plays, [`AGENTS.md`](AGENTS.md) for the rules, [`DEVELOPMENT.md`](DEVELOPMENT.md) for how it is built.

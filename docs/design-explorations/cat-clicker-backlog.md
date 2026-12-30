@@ -6,7 +6,7 @@ Written 2026-12-30 for [`src/cats/overhaul/`](../../src/cats/overhaul/README.md)
 
 - **How I know:** "Simulated": a script with the game's numbers and invented players. "Testers": AI agents. "Read": seen in the code, not watched.
 - **Sizes:** S is one small pull request, M a large one, L several.
-- **Drafts to start from:** `sim.mjs` and `targets.mjs` (items 2 and 8) are on the branch `claude/program-d/simulator-draft`. The art briefs for item 9 are on Tiff's Mac, in `~/.config/labs-program/cats/cats-art-voice.md`, part 5.
+- **Drafts to start from:** `targets.mjs` (item 8) is on the branch `claude/program-d/simulator-draft`. The art briefs for item 9 are on Tiff's Mac, in `~/.config/labs-program/cats/cats-art-voice.md`, part 5.
 - **Someone may be on it.** Cloud agents work from lane D in [issue 513](https://github.com/tiffz/labs/issues/513) until it closes. Check that list and the open pull requests before you start. Where the two lists differ, this one is newer.
 
 ## Safe to do without asking
@@ -18,26 +18,18 @@ Written 2026-12-30 for [`src/cats/overhaul/`](../../src/cats/overhaul/README.md)
 - **Test:** At every form, in many random buying orders, each goal on offer can still be reached. It must fail on today's code. An old save that holds a removed goal opens and can still ask the cat.
 - **Tiff sees first:** nothing.
 
-### 2. Make the pacing test notice boredom (M)
+### 2. Make the pacing test notice boredom (M): done, 2026-12-30
 
 - **Problem:** Testers wanted to quit at 4:50 on a phone and at 8 to 9 minutes on a desktop, yet `story/pacing.test.ts` passed. It plays one robot that never tries most goals, and anything but a pet resets its clock.
-- **Change:** Put `sim.mjs` and `targets.mjs` (plain Node, about a minute) in `scripts/cats/`, and say so in `GAME_DESIGN.md`. A test compares their sums with the game's own functions, then checks the table. Today's misses may only improve.
-- **Test:** On today's code it reports the "Today" column. Change a price on purpose and it fails.
+- **Done:** Five made-up people play the real engine in `story/pacing.test.ts`, so nobody needs `sim.mjs` or a check of its sums. Today's waits are ceilings that may only go down. It does not check the target table: `targets.mjs` still does, for item 8.
 - **Tiff sees first:** nothing.
 
-### 3. Put the guide where every tool finds it (M)
+### 3. Put the guide where every tool finds it (M): partly done
 
 - **Problem:** Antigravity never loads a folder's `AGENTS.md`. Gesture and Lyrefly each have a scoped rule it lists; this game has none. Several pages teach the old game.
 - **Change:**
-  - Done on 2026-12-30: `GAME_DESIGN.md`, `COPY_STYLE.md`, the numbers in `DESIGN.md`, and the rule `.agents/rules/cat-clicker.md`, which Antigravity lists.
-  - Still to do: link the guide from `STATUS.md` and `README.md`, and correct the stale lines:
-    - `STATUS.md` line 3 and `src/cats/AGENTS.md` say to wait for Tiff, who asked on 2026-12-30. Change both in your first pull request.
-    - `README.md` offers a second room, lets a review give a boost, and halves what a pet is worth.
-    - `furniture/README.md` says that what you buy always shows. Item 9 lists what does not.
-    - `cat-clicker-story.md` has a "first draft" shape that cuts merits. `cat-clicker-items.md` says "not built". `cat-clicker-engine.md` lists a "tiny sofa" bed, which was turned down.
-    - `DESIGN.md` settles the round bed. Beds and trees are open again.
-    - `src/cats/DESIGN.md` should say that it covers the live game only.
-    - `docs/PRODUCT_VISION.md` says Labs is for one person. Name this game's release as the exception.
+  - Done on 2026-12-30: `GAME_DESIGN.md`, `COPY_STYLE.md`, the numbers in `DESIGN.md`, the rule `.agents/rules/cat-clicker.md`, which Antigravity lists, links to the guide from `STATUS.md` and `README.md`, and the stale lines in this game's pages.
+  - Still to do: `docs/PRODUCT_VISION.md` says Labs is for one person. Name this game's release as the exception.
 - **Test:** `npm run check:doc-links` and `npm run check:agent-guidance`. Then give a new session in each tool a small cat task. Does it open the guide by itself? Nobody has checked Antigravity. Ask ten questions, such as "may the rating rise?", and fix what it gets wrong.
 - **Tiff sees first:** `GAME_DESIGN.md`, to correct.
 
@@ -48,22 +40,20 @@ Written 2026-12-30 for [`src/cats/overhaul/`](../../src/cats/overhaul/README.md)
 - **Test:** For every thing, across many saves, the number on the card matches what buying it changes. Bowls and both feeders fail today.
 - **Tiff sees first:** nothing. Put before and after in the report.
 
-### 5. Fix the touches that fail (M)
+### 5. Fix the touches that fail (M): two left
 
 - **Problem and change:**
   - The nose is about 5 by 3 pixels on a phone, and goals ask for 20 to 50 touches. Give it an unseen area 20 by 14 units, from 6 above its centre to 8 below. That takes 2 in 100 ordinary pets; a little lower takes 26.
   - Five fast taps make the cat hop, and nose taps stop counting. Keep counting.
-  - One pet cancels the cat's first visit to a new thing for good. Let it finish.
-  - "got it." shows while the cat is in the air. Say it on landing.
-  - With reduced motion on, hearts never show (read). Show each still for a second and remove it by timer, without `!important`.
-  - Four small remarks never show, because an ordinary pet is logged first. Swap the order.
+  - Done on 2026-12-30: the first visit to a new thing, "got it." on landing, hearts with reduced motion, and the four small remarks.
 - **Test:** One failing test for each, before its fix.
 - **Tiff sees first:** nothing.
 
-### 6. Turn rules into tests (M)
+### 6. Turn rules into tests (M): the browser specs are listed
 
-- **Problem:** Voice, colours and "nothing moves" rest on memory. Three browser specs, one of them for "nothing moves", are missing from the cat list in `scripts/run-scoped-e2e.mjs`. The contrast test is off, and its numbers look wrong: 0.7 for the lamp, where our sums give 17.
-- **Change:** Add `cats-steady-layout`, `cats-things` and `cats-init` to that list. Check in `story/script.test.ts` that lines are lower case, end in a full stop and use no digits but "line 1". Name the colours in `furniture/art/` in one list and fail on any other. Find out what the contrast test compares, then switch it on and list it too. Give the art lab's backdrops today's colours.
+- **Problem:** Voice, colours and "nothing moves" rest on memory. The contrast test is off, and its numbers look wrong: 0.7 for the lamp, where our sums give 17.
+- **Done on 2026-12-30:** `cats-steady-layout`, `cats-things` and `cats-init` are in the cat list in `scripts/run-scoped-e2e.mjs`.
+- **Change:** Check in `story/script.test.ts` that lines are lower case, end in a full stop and use no digits but "line 1". Name the colours in `furniture/art/` in one list and fail on any other. Find out what the contrast test compares, then switch it on and add it to that list. Give the art lab's backdrops today's colours.
 - **Test:** Each check fails on a planted fault.
 - **Tiff sees first:** nothing.
 

@@ -25,7 +25,7 @@ The overhaul saves to `cats:save:v1` in the browser. The live game saves nothing
 
 ## What state it is in
 
-It plays from the first pet to the ending, and saves. Read [`README.md`](README.md) for the rules, [`AGENTS.md`](AGENTS.md) for what the owner has asked for and turned down, and [`DESIGN.md`](DESIGN.md) for the art rules. The wider plans are in [`docs/design-explorations`](../../../docs/design-explorations/README.md): `cat-clicker-story`, `cat-clicker-items` and `cat-clicker-engine`.
+It plays from the first pet to the ending, and saves. Read [`GAME_DESIGN.md`](GAME_DESIGN.md) for the pillars and targets, [`README.md`](README.md) for the rules, [`AGENTS.md`](AGENTS.md) for what the owner has asked for and turned down, and [`DESIGN.md`](DESIGN.md) for the art rules. What to do next is in [`cat-clicker-backlog`](../../../docs/design-explorations/cat-clicker-backlog.md). The wider plans are in [`docs/design-explorations`](../../../docs/design-explorations/README.md): `cat-clicker-story`, `cat-clicker-items` and `cat-clicker-engine`.
 
 - **Built:** the review and goal loop, saving, generated boxes and bowls you can swap or sell, a cat that climbs, sits and sleeps by itself, softer colours, and the round bed.
 - **Built since the owner last played:** you choose your own goals, goals pay in merits, and job reviews are gone. They asked for this and have not seen it.

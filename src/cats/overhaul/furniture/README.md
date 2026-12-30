@@ -32,7 +32,7 @@ Boxes and bowls are different. Each is a saved item (`game/items.ts`) with its o
 
 **Traits are saved, never a seed.** Better art must not change a box someone loves.
 
-**A thing you paid for always shows.** `findPlace` keeps clear of the cat and the bed, and in a full room it takes the least crowded spot. An early version gave up instead, and 7% of a full home was invisible.
+**A box or bowl you paid for always shows.** The window perch, cat tree, catnip, slow feeder, dispenser and a second bed do not: nobody has drawn them yet. `findPlace` keeps clear of the cat and the bed, and in a full room it takes the least crowded spot. An early version gave up instead, and 7% of a full home was invisible.
 
 ## Letting the cat use it
 
