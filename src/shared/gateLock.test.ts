@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** `scripts/with-gate-lock.mjs`: one heavy gate at a time across every checkout on a machine. */
 
@@ -17,7 +17,8 @@ const root = resolve(__dirname, '../..');
 const WRAPPER = join(root, 'scripts/with-gate-lock.mjs');
 
 // Runs on macOS (`lockf`) and Linux (`flock`), including CI.
-const hasLockTool = existsSync('/usr/bin/lockf') || existsSync('/usr/bin/flock');
+const hasLockTool =
+  existsSync('/usr/bin/lockf') || existsSync('/usr/bin/flock');
 describe.skipIf(!hasLockTool)('with-gate-lock', () => {
   let dir: string;
   let log: string;
@@ -117,7 +118,11 @@ describe.skipIf(!hasLockTool)('with-gate-lock', () => {
     expect(() => process.kill(grandchild, 0)).not.toThrow();
     first.child.kill('SIGTERM');
     await first.done;
-    expect(() => process.kill(grandchild, 0)).toThrow();
+    // Linux keeps a killed orphan's pid until init collects it, a moment after the gate exits.
+    await vi.waitFor(
+      () => expect(() => process.kill(grandchild, 0)).toThrow(),
+      { timeout: 5_000 }
+    );
     expect((await start('echo b-start >> "$LOG"').done).code).toBe(0);
   }, 20_000);
 });
