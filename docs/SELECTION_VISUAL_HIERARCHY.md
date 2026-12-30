@@ -10,7 +10,7 @@ Users should instantly see **three tiers** without reading labels:
 
 | Tier                    | Role                                                           | Typical surfaces                                                                                          | Visual weight                               |
 | ----------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| **Primary selection**   | The main on-state or committed choice for the **current task** | Metronome **on**, play/transport active, one contained CTA, primary tab underline                         | Solid brand fill or strong contained button |
+| **Primary selection**   | The main on-state or committed choice for the **current task** | Play/transport active, one contained CTA, primary tab underline                                           | Solid brand fill or strong contained button |
 | **Secondary selection** | A chosen **option inside** a panel, popover, or chip row       | Metronome settings toggles, BPM/key/style preset chips, filter chips, MUI `ToggleButtonGroup` in settings | Tinted wash + brand text (no solid fill)    |
 | **Tertiary / idle**     | Available but not selected                                     | Unselected chips, ghost buttons, menu rows                                                                | Neutral border/surface; hover wash only     |
 

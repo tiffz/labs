@@ -48,7 +48,7 @@ Work the layers top to bottom. Anchor each finding to a path or a named route/su
 **0. UX restraint (check this first — the most common LLM design failure).** Agent-built
 UI over-builds. Default to subtraction; flag anything that fails "if it can be removed
 and the design still works, remove it" (`docs/UX_AGENT_GUIDE.md` § The UX restraint rules,
-`.agents/rules/ux-restraint.md`):
+`.agents/rules/ui.md`):
 
 - Help text or a label that explains what the UI already shows (`ux-redundancy`).
 - The same button/control in two places, or a near-duplicate (`ux-redundancy`).

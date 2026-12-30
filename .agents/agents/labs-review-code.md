@@ -47,14 +47,14 @@ changed code, and whether new behavior has any.
   a swallowed error (`catch {}`), or a guardrail weakened rather than satisfied.
   Say what it will cost later and the cheaper shape now.
 - **Correctness** — edge cases (empty, loading vs. empty per
-  `dexie-live-query-empty-states`, first render, error paths), off-by-one,
+  `no-failure-as-valid-value`, first render, error paths), off-by-one,
   unhandled rejects, `await`-after-state races, effect dependency arrays.
 - **Architecture** — no cross-app imports (`src/<a>/` → `src/<b>/`); shared code
   only under `src/shared/**`; shared UI primitives used before app-local copies
-  (`shared-ui-first`); large containers not growing unbounded.
+  (`ui`); large containers not growing unbounded.
 - **Layout stability & perf** — new content-sized chrome that reflows on font or
   data load; lazy surfaces without reserved space; O(n) work on a click path in
-  a grid (`react-interaction-perf`). This repo has paid real CLS for these.
+  a grid (`react`). This repo has paid real CLS for these.
 - **Tests** — does the change carry the coverage its risk warrants
   (`docs/TEST_STRATEGY.md` § mandatory matrix for audio/Drive/undo)? Are guards
   weakened or skipped to make something pass?

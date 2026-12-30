@@ -27,7 +27,7 @@ At most about 12 bullets in all. Always-on reminder: [`.agents/rules/shipping.md
 1. Structure findings as **symptom → root cause class → durable fix**
 2. Reuse labels from [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](../../../docs/CONTINUOUS_PROCESS_IMPROVEMENT.md) and [`docs/AGENT_INVARIANTS.md`](../../../docs/AGENT_INVARIANTS.md)
 3. **Propose** artifacts in priority order: regression test → Cursor rule → doc checklist → skill → PR template → ADR (material only)
-4. **Show the cause** before you codify anything: answer "Is the cause true?" in [`guardrails-must-be-falsifiable.mdc`](../../rules/guardrails-must-be-falsifiable.mdc)
+4. **Show the cause** before you codify anything: answer "Is the cause true?" in [`testing.mdc`](../../rules/testing.mdc)
 5. **Codify on second occurrence** — same root cause class twice, cause shown → **implement** in the same PR. Cause not shown → backlog the open question
 6. If user asked to codify process improvements, **implement** and run `npm run presubmit`
 7. Record landed items in PR **Process improvements**; deferred items in [`docs/PROCESS_BACKLOG.md`](../../../docs/PROCESS_BACKLOG.md)

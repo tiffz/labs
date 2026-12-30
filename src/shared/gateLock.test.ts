@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** `scripts/with-gate-lock.mjs`: one heavy gate at a time across every checkout on a machine. */
 
@@ -117,7 +117,8 @@ describe.skipIf(!hasLockTool)('with-gate-lock', () => {
     expect(() => process.kill(grandchild, 0)).not.toThrow();
     first.child.kill('SIGTERM');
     await first.done;
-    expect(() => process.kill(grandchild, 0)).toThrow();
+    // A dead process answers until its parent collects it, and a cloud container's process 1 is slow to.
+    await vi.waitFor(() => expect(() => process.kill(grandchild, 0)).toThrow(), 10_000);
     expect((await start('echo b-start >> "$LOG"').done).code).toBe(0);
   }, 20_000);
 });

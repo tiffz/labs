@@ -238,7 +238,7 @@ retries (`playwright.config.ts` uses `retries: 0`).
 
 ## Related
 
-- [`.cursor/rules/flaky-tests.mdc`](../.cursor/rules/flaky-tests.mdc) — agent rule on test files
+- [`.cursor/rules/testing.mdc`](../.cursor/rules/testing.mdc) — agent rule on test files
 - [`docs/CI_PATH_SCOPING.md`](CI_PATH_SCOPING.md) — scoped pre-commit / presubmit
 - [`docs/CI_RELIABILITY.md`](CI_RELIABILITY.md) — CI retries (last resort)
 - [`src/shared/test/setupTests.ts`](../src/shared/test/setupTests.ts) — global mocks

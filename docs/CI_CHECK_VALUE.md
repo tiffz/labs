@@ -82,7 +82,7 @@ red when the thing it guards breaks. A check nobody can make fail is deleted or 
 cheap it is. Cheap insurance is only insurance if it pays out.
 
 This is the same rule as
-[`guardrails-must-be-falsifiable.md`](../.agents/rules/guardrails-must-be-falsifiable.md), applied
+[`testing.md`](../.agents/rules/testing.md), applied
 to CI jobs instead of test files, and for the same reason: this repo has shipped four guardrails
 that could not fail and two whose coverage excluded the code they governed.
 

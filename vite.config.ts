@@ -718,7 +718,7 @@ export default defineConfig({
            *
            * Crashes are recorded to IndexedDB by `LabsErrorBoundary` (`shared/utils/labsCrashLog.ts`),
            * but there was no way to get them off the machine without asking the owner to open a dock
-           * and copy a bundle — which `.agents/rules/dev-debug-artifact-pipe.md` says not to do, and
+           * and copy a bundle — which `.agents/rules/platform.md` says not to do, and
            * which in practice meant the evidence never arrived. Stanza's repeat crashes were
            * diagnosed from source instead of from the actual entry.
            *

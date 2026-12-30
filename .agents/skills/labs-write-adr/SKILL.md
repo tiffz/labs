@@ -13,7 +13,7 @@ Add when a change is **hard to reverse**, **crosses apps or hosting**, or **will
 
 **Skip** for routine features, one-off UI, or internal refactors unless they establish a pattern others must follow.
 
-Read [`.agents/rules/architecture-decisions.md`](../../rules/architecture-decisions.md) if it is not already in your context.
+Read [`.agents/rules/platform.md`](../../rules/platform.md) if it is not already in your context.
 
 ## Format
 

@@ -18,7 +18,7 @@
  * on `.maqam`, every `var(--m3-*)` inside those surfaces resolved to nothing:
  * the help dialog's "lit" comparison chip lost its highlight entirely, which is
  * the one thing that example exists to show. Not `:root` — per
- * .agents/rules/focus-theming.md, portal tokens go on a portal class so two
+ * .agents/rules/ui.md, portal tokens go on a portal class so two
  * apps on one page cannot fight over the same names.
  */
 .maqam,
@@ -691,7 +691,7 @@
 /*
  * The one surface allowed to scroll sideways: 3 octaves of fingertip-sized keys
  * will not fit 390px, and shrinking them below a fingertip is worse than
- * scrolling. Tagged at source per .agents/rules/layout-no-horizontal-scroll.md.
+ * scrolling. Tagged at source per .agents/rules/ui.md.
  *
  * It wraps the switch rail AND the keys, because the rail is positioned by
  * mirroring the keyboard's geometry: scrolling one without the other slides

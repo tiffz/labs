@@ -26,7 +26,7 @@ so you review against that app's spec, not a generic one.
 
 - **Journey & hierarchy** — is the primary action clear and singular? Are there
   stacked equal-weight CTAs, or three loud contained buttons above the fold?
-  (`docs/UX_AGENT_GUIDE.md`, `ux-agent-guide`.)
+  (`docs/UX_AGENT_GUIDE.md`, `ui`.)
 - **Redundancy** — N near-identical banners/progress bars/cards in one viewport
   where one aggregate would do; the same status repeated on every card;
   card-nested-in-card for one grouping. This repo has a named `ux-redundancy`

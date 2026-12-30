@@ -1,0 +1,14 @@
+---
+description: Read before you change how Lyrefly looks. White Cube gallery with Riso Alley fluoro
+trigger: model_decision
+globs: 'src/lyrefly/**/*'
+---
+
+# Lyrefly
+
+Read [`DESIGN.md`](../../src/lyrefly/DESIGN.md) before you change the look.
+
+- Riso Cube only: canvas `#fafafa`, pink `#ff2d95` for the main action. No theme picker.
+- White Cube bones: 2px corners, light Helvetica Neue titles, hairline borders, editorial spacing. The workbench is flat, with no bordered card inside a card.
+- Riso play on shelf covers only: fluoro washes, misregistered offset shadows, a slight tilt. The cover carries the weight; add status pills and one add-card slot.
+- Use `--lyrefly-*` from [`risoCubeTheme.ts`](../../src/lyrefly/design/risoCubeTheme.ts), and `getAppTheme('lyrefly')` for MUI. Style in [`lyrefly.css`](../../src/lyrefly/styles/lyrefly.css) under `.lyrefly-app`, not hex in components.

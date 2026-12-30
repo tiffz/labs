@@ -32,7 +32,7 @@ What Antigravity does differently ([its docs](https://antigravity.google/docs/ru
 - It drops a rule without a valid `trigger:`, and cuts a rule file or `AGENTS.md` off at 24,000 bytes,
   both without a message. The generator fails on either.
 - It matches `trigger: glob` against absolute paths, so `src/**` would have to be `**/src/**` (its bundled
-  migration guide, app 2.43.1). 36 of our 42 scoped rules could not match any file. Others could, and two
+  migration guide, app 2.43.1). 36 of the 42 scoped rules we had then could not match any file. Others could, and two
   recorded sessions read files they cover without loading them; the cause is unknown. So scoped rules use
   `model_decision`. Still untested: `glob` with the prefix, and whether an agent really opens a listed rule.
 - It does not load `src/<app>/AGENTS.md` by itself. Open the one for the app you are editing.

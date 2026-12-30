@@ -133,5 +133,5 @@ merges anything that saves, syncs, deletes or signs in.
   `isLabsDebugFull()` and read-only readouts on `isLabsDebugVisible()`. Never expose the dev server's
   `/__debug_*` endpoints, tokens or PII in any tier.
 - **Getting debug data:** in local dev, use a `/__debug_*` pipe and read the file yourself; do not ask
-  the user to forward it ([`dev-debug-artifact-pipe.md`](.agents/rules/dev-debug-artifact-pipe.md)). In
+  the user to forward it ([`platform.md`](.agents/rules/platform.md)). In
   production, use **Copy bundle** in LabsDebugDock; nothing sends it to you automatically.

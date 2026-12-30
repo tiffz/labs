@@ -34,7 +34,7 @@ An unattended loop keeps its own merge limits ([`AGENT_LOOPS.md`](../../docs/AGE
 - Run one heavy gate at a time, in the background, and leave the checkout alone while a hook runs. Then
   check that `HEAD` or the remote sha moved: an exit code can lie.
 - Read a failure before you rerun. The same failure twice needs a cause, and so does a test that passes
-  on retry ([`flaky-tests.md`](flaky-tests.md)).
+  on retry ([`testing.md`](testing.md)).
 - Never skip a git hook unless the owner says so in chat.
 
 ## Merge

@@ -2,7 +2,7 @@
 
 How AI agents review screenshot diffs, decide update vs bug, and keep baselines aligned with **Linux CI** (canonical).
 
-Related: [`REGRESSION_WORKFLOW.md`](REGRESSION_WORKFLOW.md) · skill [`labs-visual-regression`](../.cursor/skills/labs-visual-regression/SKILL.md) · rule [`.cursor/rules/visual-regression-agent.mdc`](../.cursor/rules/visual-regression-agent.mdc)
+Related: [`REGRESSION_WORKFLOW.md`](REGRESSION_WORKFLOW.md) · skill [`labs-visual-regression`](../.cursor/skills/labs-visual-regression/SKILL.md) · rule [`.cursor/rules/testing.mdc`](../.cursor/rules/testing.mdc)
 
 ## Why agents care
 

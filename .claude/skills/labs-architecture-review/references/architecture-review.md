@@ -7,7 +7,7 @@ Named, citable methods, filtered for a solo-maintained web-app portfolio.
 
 - **Architecture Decision Records (ADR)** — one decision per record: context,
   decision, alternatives, consequences. A material cross-cutting decision with no
-  ADR is a gap. Labs: `docs/adr/`, `labs-write-adr`, `.agents/rules/architecture-decisions.md`.
+  ADR is a gap. Labs: `docs/adr/`, `labs-write-adr`, `.agents/rules/platform.md`.
 - **One-way vs two-way door decisions** (Amazon/Bezos) — classify reversibility
   first. Irreversible (one-way: a data model, a sync contract, a shared interface,
   a public URL/state shape) demands scrutiny and an ADR; reversible (two-way: most

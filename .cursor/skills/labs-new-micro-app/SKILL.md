@@ -13,7 +13,7 @@ description: Wires a new app into Labs once Tiff says keep going or asks for an 
 
 ## Day one: live at its address, listed nowhere
 
-1. **Page.** Copy [`app-index.starter.html`](../../../src/shared/templates/app-index.starter.html) to `src/<app>/index.html`. Fill in the title, description, colours and cookie lines, and add `public/icons/favicon-<app>.svg`. Put `<meta name="robots" content="noindex" />` in the head to keep it out of search. Rules: [`app-entry-html.mdc`](../../rules/app-entry-html.mdc).
+1. **Page.** Copy [`app-index.starter.html`](../../../src/shared/templates/app-index.starter.html) to `src/<app>/index.html`. Fill in the title, description, colours and cookie lines, and add `public/icons/favicon-<app>.svg`. Put `<meta name="robots" content="noindex" />` in the head to keep it out of search. Rules: [`platform.mdc`](../../rules/platform.mdc).
 2. **Code.** Copy [`app-main.starter.tsx`](../../../src/shared/templates/app-main.starter.tsx) to `main.tsx` and [`app-layout.starter.css`](../../../src/shared/templates/app-layout.starter.css) to `<app>-layout.css`, replace every `TODO_APP`, and write `App.tsx` and `<app>.css`. The starter brings the error screen, the crash log and the shortcuts help. Move the whole `<main>` block, header and shell included, into `App.tsx`, as in [`src/lyrefly/App.tsx`](../../../src/lyrefly/App.tsx). `spaGuardrails.test.ts` looks for it there, and the layout file reaches the shell only from inside it.
 3. **Docs.** `README.md`, `CUJs.md` and `DESIGN.md`. Start them from the card and what Tiff chose, in your own words: the card quotes Tiff, and this repo is public.
 4. **Theme.** Add the app to [`appTheme.ts`](../../../src/shared/ui/theme/appTheme.ts). The starter reads it with `getAppTheme('<app>')`.

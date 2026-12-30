@@ -11,7 +11,7 @@ Inset bars, stacked gutters and a toolbar that strands its last button on a row 
 pass it. This skill covers that gap.
 
 Standards: [`docs/RESPONSIVE_DESIGN.md`](../../../docs/RESPONSIVE_DESIGN.md) § Conventions for Labs
-apps. Rule: [`responsive-design.md`](../../rules/responsive-design.md).
+apps. Rule: [`ui.md`](../../rules/ui.md).
 
 ## 1. Shoot the ladder
 
@@ -55,7 +55,7 @@ sheet or panel) is new UI: post the [`labs-ux-journey`](../labs-ux-journey/SKILL
 Re-run the ladder and read the sheets again. Then add a test that fails on the old code — the
 drums specs in `e2e/smoke/layout-heuristics-drums.spec.ts` show the shapes (rows share a top, a
 box stays inside its card). Revert the fix, watch it fail, restore it
-([`guardrails-must-be-falsifiable.md`](../../rules/guardrails-must-be-falsifiable.md)).
+([`testing.md`](../../rules/testing.md)).
 
 ## 5. Get a second eye on big changes
 

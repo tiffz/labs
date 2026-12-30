@@ -66,6 +66,6 @@ During code review and **quarterly maintenance** (or after major agent-workflow 
 - SPA shell policy in `DEVELOPMENT.md` ("SPA Shell Hardening", "Accessibility Baseline", "Cross-Platform Viewport", "Bundle Splitting") matches:
   - `src/shared/spaGuardrails.test.ts` (asserts every `src/*/index.html` and `App.tsx` follows the policy)
   - `src/shared/templates/app-index.starter.html` (canonical HTML starter)
-  - `.cursor/rules/app-entry-html.mdc`, `.cursor/rules/spa-css-conventions.mdc`, `.cursor/rules/react-a11y.mdc`
+  - `.cursor/rules/platform.mdc`, `.cursor/rules/ui.mdc`
   - `eslint.config.js` enforced `jsx-a11y` rule set
   - `vite.config.ts` `manualChunks` map and `transformIndexHtml` install-block script

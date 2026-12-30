@@ -7,7 +7,7 @@ description: Fix playback, notation and VexFlow bugs. Use for wrong drum highlig
 
 ## Before editing
 
-1. Read [`.agents/rules/playback-ui-regressions.md`](../../rules/playback-ui-regressions.md) if it is not already in your context.
+1. Read [`.agents/rules/playback.md`](../../rules/playback.md) if it is not already in your context.
 2. Deep context (load on demand):
    - [references/playback-hook-pattern.md](references/playback-hook-pattern.md)
    - [references/playback-rendering-audit.md](references/playback-rendering-audit.md)

@@ -9,7 +9,7 @@ Nested **`AGENTS.md`** for `src/muscle/`. Root policy: [`../../AGENTS.md`](../..
 3. [`COPY_STYLE.md`](COPY_STYLE.md) — reps/warmup vocabulary.
 4. [`CUJs.md`](CUJs.md) — orbit perf budgets + verification map.
 5. Asset pipeline: [`tools/muscle-anatomy/README.md`](../../tools/muscle-anatomy/README.md) — skill **`labs-muscle-anatomy-export`** for export → validate → visual checklist. **Coverage ledger:** `npm run muscle:coverage`, [`tools/muscle-anatomy/ANATOMY_COVERAGE.md`](../../tools/muscle-anatomy/ANATOMY_COVERAGE.md).
-6. Canvas perf rule: [`.cursor/rules/muscle-canvas-perf.mdc`](../../.cursor/rules/muscle-canvas-perf.mdc).
+6. Canvas perf rule: [`.cursor/rules/muscle.mdc`](../../.cursor/rules/muscle.mdc).
 
 ## Pitfalls
 

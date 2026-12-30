@@ -1,0 +1,29 @@
+---
+paths:
+  - '.agents/rules/**'
+  - '.agents/skills/**'
+  - '.claude/agents/**'
+  - '.claude/settings.json'
+  - 'scripts/agent-hooks/**'
+---
+
+<!-- AUTO-GENERATED from .agents/rules/agent-guidance.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
+
+> Read before you add or edit a rule, skill, reviewer or hook. Where it belongs, how it loads, and how to check it
+
+# Agent guidance
+
+[`AGENT_HARNESS.md`](../../docs/AGENT_HARNESS.md) says where each kind of instruction belongs. If a test or script can enforce it, write that instead.
+
+- **Add to a rule that covers the files** before you make a new one. A rule holds what an agent must do on some files, in short lines. Reasons and stories go to `docs/`.
+- **Scope it:** `trigger: model_decision`, `globs: 'a/**, b/**'` on one line, and a description that starts "Read before" or "Read when" and says when to open the rule: one tool shows only that line. Use `trigger: always_on` only if every session needs it. That has a size budget, so take something out.
+- **No unquoted `": "` in a description:** it breaks the frontmatter.
+- **A new rule or skill needs a row** in [the rules index](README.md) or [the skills index](../skills/README.md).
+- **A reviewer is read-only:** no `Write` or `Edit` in its `tools`.
+- **Run the `labs-agentic-review` gate** on the change, then:
+
+```bash
+npm run generate:agent-guidance
+npm run check:agent-docs
+npm run check:agent-guidance
+```

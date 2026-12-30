@@ -6,7 +6,7 @@ How agents should design and implement UI so humans spend less time on gestalt, 
 **Workflow skill:** [`labs-ux-journey`](../.cursor/skills/labs-ux-journey/SKILL.md).  
 **Durable journeys:** [`docs/CRITICAL_USER_JOURNEYS.md`](CRITICAL_USER_JOURNEYS.md) → `src/<app>/CUJs.md` after the flow stabilizes.  
 **Performance:** [`docs/PERFORMANCE.md`](PERFORMANCE.md), skill [`labs-performance`](../.cursor/skills/labs-performance/SKILL.md).  
-**Scoped rule:** [`.cursor/rules/ux-agent-guide.mdc`](../.cursor/rules/ux-agent-guide.mdc).
+**Scoped rule:** [`.cursor/rules/ui.mdc`](../.cursor/rules/ui.mdc).
 
 **Hard gate:** [`AGENTS.md`](../AGENTS.md) § Always — post journey sketch in chat **before UI code**.
 
@@ -27,7 +27,7 @@ nothing left to add, but when there is nothing left to remove.
 8. **Fewest steps, fewest choices, fewest words.** Every added option spends the user's attention.
 9. **Break a rule only when removing the element genuinely costs the user clarity or a task** — and say why.
 
-Scoped rule: [`.agents/rules/ux-restraint.md`](../.agents/rules/ux-restraint.md). The
+Scoped rule: [`.agents/rules/ui.md`](../.agents/rules/ui.md). The
 `labs-ux-review` gate and `labs-review-ux-design` reviewer check designs against
 these before they reach a human. The sections below elaborate rules 2, 4, and 5.
 

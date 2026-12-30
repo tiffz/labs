@@ -46,7 +46,7 @@ const settings = JSON.parse(
 
 describe('edits to generated files', () => {
   it.each([
-    '.claude/rules/react-a11y.md',
+    '.claude/rules/ui.md',
     '.claude/skills/labs-e2e-smoke/SKILL.md',
     '.cursor/rules/x.mdc',
     '.agents/agents/labs-review-code.md',
@@ -62,7 +62,7 @@ describe('edits to generated files', () => {
   // An agent worktree sits under `.claude/worktrees/`, so a path match that ignores the checkout
   // root would deny every edit there. The last two are hand-written files in the same directory.
   it.each([
-    '.agents/rules/react-a11y.md',
+    '.agents/rules/ui.md',
     'src/shared/agentHooks.test.ts',
     '.claude/agents/labs-review-code.md',
     '.claude/settings.json',
@@ -444,7 +444,7 @@ describe('the hook as Antigravity runs it (.agents/hooks.json)', () => {
       toolCall: {
         id: 't1',
         name,
-        args: { [arg]: path.join(ROOT, '.claude/rules/react-a11y.md') },
+        args: { [arg]: path.join(ROOT, '.claude/rules/ui.md') },
       },
     });
     expect(out.status).toBe(0);
