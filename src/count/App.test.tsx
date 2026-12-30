@@ -170,14 +170,14 @@ describe('Count App engine wiring', () => {
     render(<App />);
     await startPlayback();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unmute voice' }));
+    fireEvent.click(screen.getByRole('button', { name: /unmute voice/i }));
     expect(callsFor('setVoiceGain').at(-1)?.args).toEqual([1]);
 
     // Click starts ON (0.5) → toggling mutes it.
-    fireEvent.click(screen.getByRole('button', { name: 'Mute click' }));
+    fireEvent.click(screen.getByRole('button', { name: /mute click/i }));
     expect(callsFor('setClickGain').at(-1)?.args).toEqual([0]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unmute drum' }));
+    fireEvent.click(screen.getByRole('button', { name: /unmute drum/i }));
     expect(callsFor('setDrumGain').at(-1)?.args).toEqual([0.7]);
   });
 
@@ -204,12 +204,12 @@ describe('Count App engine wiring', () => {
 
   it('keeps VOICE on after a reload', async () => {
     const first = render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Unmute voice' }));
+    fireEvent.click(screen.getByRole('button', { name: /unmute voice/i }));
     await waitFor(() => expect(window.location.hash).toContain('g100-50-0'));
     first.unmount();
 
     render(<App />);
-    expect(screen.getByRole('button', { name: 'Mute voice' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /mute voice/i })).toBeInTheDocument();
   });
 
   it('restores the subdivision from the last session', async () => {
@@ -322,7 +322,7 @@ describe('Count App engine wiring', () => {
 
   it('Space works a control reached with Tab, and still plays after a mouse click', async () => {
     render(<App />);
-    const voice = screen.getByRole('button', { name: 'Unmute voice' });
+    const voice = screen.getByRole('button', { name: /unmute voice/i });
 
     fireEvent.keyDown(document.body, { key: 'Tab', code: 'Tab' });
     voice.focus();

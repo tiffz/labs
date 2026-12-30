@@ -99,7 +99,7 @@ export default function MaqamKeyboard({
         // The numeral IS the membership mark. It is legible on Rast, where
         // every white key belongs and a relative tint therefore says nothing.
         mark: tuning.degree ? String(tuning.degree) : undefined,
-        ariaLabel: `${tuning.ariaLabel}, octave ${octave}`,
+        ariaDescription: `${tuning.ariaLabel}, octave ${octave}`,
       };
     },
     [keyTunings, playingMidiNote, inJinsPitchClasses],

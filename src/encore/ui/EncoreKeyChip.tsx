@@ -56,7 +56,7 @@ export function EncoreKeyChip({
           clickable
           disabled={disabled}
           label={label}
-          aria-label={hasValue ? 'Change key' : placeholder}
+          aria-label={hasValue ? `Change key: ${label}` : placeholder}
           variant="outlined"
           onClick={() => !disabled && setOpen(true)}
           sx={{

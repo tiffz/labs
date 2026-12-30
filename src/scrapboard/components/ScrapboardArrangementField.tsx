@@ -32,13 +32,14 @@ export function ScrapboardArrangementField({
       <button
         ref={triggerRef}
         type="button"
+        id={`${panelId}-trigger`}
         className={[
           'scrapboard-arrangement-field__trigger',
           open ? 'scrapboard-arrangement-field__trigger--open' : '',
         ]
           .filter(Boolean)
           .join(' ')}
-        aria-labelledby={`${panelId}-label`}
+        aria-labelledby={`${panelId}-label ${panelId}-trigger`}
         aria-haspopup="dialog"
         aria-expanded={open}
         data-testid="scrapboard-arrangement-trigger"

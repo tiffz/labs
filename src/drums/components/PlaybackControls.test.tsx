@@ -176,7 +176,7 @@ describe('PlaybackControls', () => {
   it('should show time signature dropdown when trigger is clicked', () => {
     render(<PlaybackControls {...defaultProps} />);
 
-    fireEvent.click(screen.getByLabelText('Change time signature'));
+    fireEvent.click(screen.getByLabelText(/Change time signature/));
 
     expect(screen.getByText('Common meters')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '3/4' })).toBeInTheDocument();
@@ -186,7 +186,7 @@ describe('PlaybackControls', () => {
     const onTimeSignatureChange = vi.fn();
     render(<PlaybackControls {...defaultProps} onTimeSignatureChange={onTimeSignatureChange} />);
 
-    fireEvent.click(screen.getByLabelText('Change time signature'));
+    fireEvent.click(screen.getByLabelText(/Change time signature/));
 
     fireEvent.click(screen.getByRole('button', { name: '3/4' }));
 

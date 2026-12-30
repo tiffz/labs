@@ -41,7 +41,7 @@ export function DragExportChip() {
       onDragStart={onDragStart}
       onClick={onClick}
       className="midi-export-chip"
-      aria-label="Drag MIDI file to your DAW, or click to download"
+      aria-label="Drag to Logic, drag MIDI file to your DAW, or click to download"
     />
   );
 }

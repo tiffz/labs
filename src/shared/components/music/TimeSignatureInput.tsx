@@ -289,7 +289,7 @@ export default function TimeSignatureInput({
           type="button"
           className="shared-time-sig-trigger"
           disabled={disabled}
-          aria-label="Change time signature"
+          aria-label={`Change time signature: ${formatTimeSignatureDisplay(value)}`}
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => !disabled && setOpen(true)}

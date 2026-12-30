@@ -7,7 +7,7 @@ describe('KeyInput', () => {
   it('fires onChange when selecting a key from grid', () => {
     const onChange = vi.fn();
     render(<KeyInput value="C" onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Change key' }));
+    fireEvent.click(screen.getByRole('button', { name: /Change key/ }));
     fireEvent.click(screen.getByRole('button', { name: 'D' }));
 
     expect(onChange).toHaveBeenCalledWith('D');
@@ -16,7 +16,7 @@ describe('KeyInput', () => {
   it('includes major/minor quality in onChange', () => {
     const onChange = vi.fn();
     render(<KeyInput value="D" onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Change key' }));
+    fireEvent.click(screen.getByRole('button', { name: /Change key/ }));
     fireEvent.click(screen.getByRole('button', { name: 'minor' }));
 
     expect(onChange).toHaveBeenCalledWith('Dm');
@@ -39,7 +39,7 @@ describe('KeyInput', () => {
     const onChange = vi.fn();
     render(<KeyInput placeholder="Unknown" onChange={onChange} showMode={false} />);
     expect(screen.getByText('Unknown')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Set key (Unknown)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set key: Unknown' }));
     fireEvent.click(screen.getByRole('button', { name: 'F' }));
     expect(onChange).toHaveBeenCalledWith('F');
   });
@@ -59,7 +59,7 @@ describe('KeyInput', () => {
   it('offers relative major/minor switch distinct from mode toggle', () => {
     const onChange = vi.fn();
     render(<KeyInput value="F minor" onChange={onChange} modeFormat="long" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Change key' }));
+    fireEvent.click(screen.getByRole('button', { name: /Change key/ }));
     fireEvent.click(screen.getByRole('button', { name: /Use relative major: Ab major/i }));
 
     expect(onChange).toHaveBeenCalledWith('Ab major');

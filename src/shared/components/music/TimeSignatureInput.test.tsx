@@ -13,8 +13,8 @@ describe('TimeSignatureInput', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Change time signature' })).toHaveTextContent('4 / 4');
-    fireEvent.click(screen.getByRole('button', { name: 'Change time signature' }));
+    expect(screen.getByRole('button', { name: /Change time signature/ })).toHaveTextContent('4 / 4');
+    fireEvent.click(screen.getByRole('button', { name: /Change time signature/ }));
     expect(document.querySelector('.shared-time-sig-preview')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '3/4' }));
 
@@ -29,7 +29,7 @@ describe('TimeSignatureInput', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change time signature' }));
+    fireEvent.click(screen.getByRole('button', { name: /Change time signature/ }));
     expect(screen.getByRole('button', { name: '16', pressed: false })).toBeInTheDocument();
   });
 
@@ -43,6 +43,6 @@ describe('TimeSignatureInput', () => {
     );
 
     expect(screen.getByLabelText('Time signature')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Change time signature' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Change time signature/ })).not.toBeInTheDocument();
   });
 });

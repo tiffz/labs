@@ -96,7 +96,7 @@ test('an imported PDF shows its pages and reopens where you stopped', async ({
     .click();
   // Wait on the card, not the "Added" notice: the notice hides itself and a slow run can miss it.
   const card = page.getByRole('link', {
-    name: /^Open Colour Test Zine, unread$/,
+    name: /^Open Colour Test Zine, Local, unread$/,
   });
   await expect(card).toBeVisible({ timeout: 15_000 });
 
@@ -120,7 +120,7 @@ test('an imported PDF shows its pages and reopens where you stopped', async ({
   // Progress is saved on a debounce; the card reports it once it lands.
   await page.getByRole('button', { name: 'Back to library' }).click();
   const inProgress = page.getByRole('link', {
-    name: /^Open Colour Test Zine, 50% read$/,
+    name: /^Open Colour Test Zine, Local, 50% read$/,
   });
   await expect(inProgress).toBeVisible({ timeout: 10_000 });
   await page.reload();

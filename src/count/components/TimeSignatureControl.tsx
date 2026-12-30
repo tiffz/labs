@@ -112,7 +112,7 @@ export function TimeSignatureControl({
           className="pulse-time-sig-num"
           onClick={() => { setNumAnchor(numAnchor ? null : numBtnRef.current); setDenAnchor(null); }}
           type="button"
-          aria-label="Edit numerator"
+          aria-label={`Edit numerator: ${timeSignature.numerator}`}
           aria-haspopup="true"
           aria-expanded={Boolean(numAnchor)}
         >
@@ -124,7 +124,7 @@ export function TimeSignatureControl({
           className="pulse-time-sig-den"
           onClick={() => { setDenAnchor(denAnchor ? null : denBtnRef.current); setNumAnchor(null); }}
           type="button"
-          aria-label="Edit denominator"
+          aria-label={`Edit denominator: ${timeSignature.denominator}`}
           aria-haspopup="true"
           aria-expanded={Boolean(denAnchor)}
         >

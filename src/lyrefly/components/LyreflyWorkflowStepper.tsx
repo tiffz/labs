@@ -115,13 +115,16 @@ function StepButton({
       ? theme.palette.text.secondary
       : alpha(theme.palette.text.secondary, 0.88);
 
+  const showCheck = completed && !active;
+  const stepPrefix = showCheck ? '' : `${stepNumber} `;
+
   return (
     <Box
       component="button"
       type="button"
       onClick={onClick}
       aria-current={active ? 'step' : undefined}
-      aria-label={active ? `${label} (current step)` : label}
+      aria-label={active ? `${stepPrefix}${label} (current step)` : `${stepPrefix}${label}`}
       className={[
         'lyrefly-workflow-stepper__step',
         active ? 'lyrefly-workflow-stepper__step--current' : '',
@@ -151,6 +154,7 @@ function StepButton({
       }}
     >
       <StepCircle stepNumber={stepNumber} active={active} completed={completed} iconSize={iconSize} />
+      {' '}
       <Typography
         variant="caption"
         component="span"

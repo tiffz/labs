@@ -66,6 +66,8 @@ export interface PianoKeyDecoration {
   mark?: string;
   /** Replaces the default accessible name for the key. */
   ariaLabel?: string;
+  /** Supplemental spoken context when the visible keycap stays as the button's name. */
+  ariaDescription?: string;
 }
 
 interface OnscreenPianoKeyboardProps {
@@ -97,6 +99,8 @@ export default function OnscreenPianoKeyboard({
   decorateKey,
 }: OnscreenPianoKeyboardProps): React.ReactElement {
   const classes: KeyboardClassNames = { ...DEFAULT_CLASS_NAMES, ...classNames };
+  const descPrefix = React.useId();
+  const descriptions: Array<{ id: string; text: string }> = [];
 
   /**
    * Which keys the KEYBOARD is holding down. Held separately from `activeNotes`
@@ -194,6 +198,10 @@ export default function OnscreenPianoKeyboard({
             const active = activeNotes?.has(midi) ?? false;
             const isBass = typeof highlightBassBelowMidi === 'number' && midi < highlightBassBelowMidi;
             const decoration = decorateKey?.(midi);
+            const descId = decoration?.ariaDescription ? `${descPrefix}-k-${midi}` : undefined;
+            if (descId && decoration?.ariaDescription) {
+              descriptions.push({ id: descId, text: decoration.ariaDescription });
+            }
             return (
               <button
                 key={midi}
@@ -204,6 +212,7 @@ export default function OnscreenPianoKeyboard({
                   decoration?.className ?? '',
                 ].filter(Boolean).join(' ')}
                 aria-label={decoration?.ariaLabel}
+                aria-describedby={descId}
                 aria-pressed={active}
                 {...pressProps(midi)}
               >
@@ -227,6 +236,10 @@ export default function OnscreenPianoKeyboard({
             const active = activeNotes?.has(midi) ?? false;
             const leftPct = ((key.afterWhite + 1) / 7) * 100;
             const decoration = decorateKey?.(midi);
+            const descId = decoration?.ariaDescription ? `${descPrefix}-k-${midi}` : undefined;
+            if (descId && decoration?.ariaDescription) {
+              descriptions.push({ id: descId, text: decoration.ariaDescription });
+            }
             return (
               <button
                 key={midi}
@@ -236,6 +249,7 @@ export default function OnscreenPianoKeyboard({
                   decoration?.className ?? '',
                 ].filter(Boolean).join(' ')}
                 aria-label={decoration?.ariaLabel}
+                aria-describedby={descId}
                 aria-pressed={active}
                 style={{ left: `${leftPct}%` }}
                 {...pressProps(midi)}
@@ -256,6 +270,27 @@ export default function OnscreenPianoKeyboard({
           })}
         </div>
       ))}
+      {descriptions.length > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            width: 1,
+            height: 1,
+            padding: 0,
+            margin: -1,
+            overflow: 'hidden',
+            clip: 'rect(0, 0, 0, 0)',
+            whiteSpace: 'nowrap',
+            border: 0,
+          }}
+        >
+          {descriptions.map(({ id, text }) => (
+            <span key={id} id={id}>
+              {text}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

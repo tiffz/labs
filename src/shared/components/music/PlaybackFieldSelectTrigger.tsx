@@ -35,6 +35,10 @@ export function PlaybackFieldSelectTrigger({
   'aria-controls': ariaControls,
   onClick,
 }: PlaybackFieldSelectTriggerProps): ReactElement {
+  const valueText =
+    typeof valueLabel === 'string' && valueLabel.trim().length > 0 ? valueLabel.trim() : null;
+  const resolvedAriaLabel = ariaLabel && valueText ? `${ariaLabel}: ${valueText}` : ariaLabel;
+
   return (
     <div className={playbackFieldSelectRootClass(appearance, className)}>
       <button
@@ -45,7 +49,7 @@ export function PlaybackFieldSelectTrigger({
           .join(' ')}
         onClick={onClick}
         disabled={disabled}
-        aria-label={ariaLabel}
+        aria-label={resolvedAriaLabel}
         aria-expanded={ariaExpanded}
         aria-controls={ariaControls}
         aria-haspopup="listbox"

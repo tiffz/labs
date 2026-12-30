@@ -351,7 +351,7 @@ const BpmInput: React.FC<BpmInputProps> = ({
                   type="button"
                   className="shared-bpm-rate-btn inline"
                   onClick={() => onChange(clamp(roundTo(value / 2, fractionDigits), min, max))}
-                  aria-label="Halve BPM"
+                  aria-label="Halve BPM, ½×"
                   disabled={disabled}
                 >
                   ½×
@@ -360,7 +360,7 @@ const BpmInput: React.FC<BpmInputProps> = ({
                   type="button"
                   className="shared-bpm-rate-btn inline"
                   onClick={() => onChange(clamp(roundTo(value * 2, fractionDigits), min, max))}
-                  aria-label="Double BPM"
+                  aria-label="Double BPM, 2×"
                   disabled={disabled}
                 >
                   2×
