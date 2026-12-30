@@ -6,6 +6,9 @@
  *
  * Fail-closed note: user/workspace hooks in Antigravity fail open if they exit non-zero or print
  * invalid JSON, so any unexpected internal error emits an explicit `deny` decision and exits `0`.
+ *
+ * In Claude's cloud an `ask` becomes a `deny`: a scheduled run has nobody to answer, and one helper
+ * stood at the prompt for an hour. A refusal comes back with its reason, so the agent can go on.
  */
 import { judgeAntigravityToolCall, judgeToolCall } from './preToolUsePolicy.mjs';
 
@@ -25,6 +28,7 @@ try {
   process.exit(0);
 }
 
+const nobodyAnswers = process.env.CLAUDE_CODE_REMOTE === 'true';
 const isAntigravity = Boolean(payload && typeof payload === 'object' && 'toolCall' in payload);
 
 try {
@@ -36,12 +40,15 @@ try {
   } else {
     const verdict = judgeToolCall(payload);
     if (verdict) {
+      const refuse = nobodyAnswers && verdict.decision === 'ask';
       console.log(
         JSON.stringify({
           hookSpecificOutput: {
             hookEventName: 'PreToolUse',
-            permissionDecision: verdict.decision,
-            permissionDecisionReason: verdict.reason,
+            permissionDecision: refuse ? 'deny' : verdict.decision,
+            permissionDecisionReason: refuse
+              ? `${verdict.reason} Nobody can answer here: do it another way that keeps the check, or leave it for the owner.`
+              : verdict.reason,
           },
         }),
       );
