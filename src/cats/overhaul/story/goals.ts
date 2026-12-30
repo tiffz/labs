@@ -13,6 +13,8 @@ interface GoalRule {
   label: (count: number) => string;
   /** Where the game stands. A goal counts from where it stood when you chose it. */
   now: (game: GameState) => number;
+  /** You can go no further, so the goal counts as reached. Without this it could never end. */
+  isSpent?: (game: GameState) => boolean;
 }
 
 /**
@@ -29,7 +31,12 @@ const GOALS: Record<GoalKind, GoalRule> = {
   cheeks: { label: (n) => `Pet its cheeks ${times(n)}`, now: ({ specialActions }) => specialActions.cheekPets },
   things: { label: (n) => n === 1 ? 'Get something for the cat' : `Get ${n} things for the cat`, now: ({ thingQuantities }) => sum(thingQuantities) },
   boxes: { label: (n) => n === 1 ? 'Get another box' : `Get ${n} boxes`, now: ({ thingQuantities }) => thingQuantities.cardboard_box ?? 0 },
-  upgrades: { label: (n) => `Buy ${n} merit upgrades`, now: ({ spentMerits }) => sum(spentMerits) },
+  upgrades: {
+    label: (n) => `Buy ${n} merit upgrades`,
+    now: ({ spentMerits }) => sum(spentMerits),
+    // Only goals pay merits in the end, and one level of a favourite can cost as much as three others.
+    isSpent: (game) => upgradesInReach(game) === 0,
+  },
   save: { label: (n) => `Save up ${formatPrice(n)} treats`, now: ({ treats }) => treats },
   treats: { label: () => 'Own every treat on Earth', now: ({ treats }) => treats },
 };
@@ -50,7 +57,7 @@ export const goalUnit = ({ kind }: Goal) => (kind === 'first' ? 'pets' : '');
 
 /** How far along, never past the end. Selling a box can put it back a little. */
 export const goalProgress = (game: GameState, { kind, from, count, done }: Goal = game.story.goal) =>
-  done ? count : Math.max(0, Math.min(count, GOALS[kind].now(game) - from));
+  done || GOALS[kind].isSpent?.(game) ? count : Math.max(0, Math.min(count, GOALS[kind].now(game) - from));
 
 /** How long a goal should take, at what you make when you choose it. Each asks a little more. */
 const secondsFor = ({ story }: GameState) => 60 + 40 * story.reviews;

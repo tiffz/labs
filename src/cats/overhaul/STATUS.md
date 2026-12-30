@@ -52,7 +52,7 @@ Round 1 (three players) and round 2 (two finished; the genre expert was stopped 
 
 - About 4:50 on a phone: promotions jump to 15,000, then 65,000, then 200,000 love, with nothing but tapping between.
 - About 8:00 to 9:00 on a desktop: no new lines, and nothing new in the room.
-- "Own every treat on Earth" is the only choice when it comes, looks hours away, and stops the reviews, which are the best part. Real players reached it at 10:13. The pacing test says about 30 minutes, so the test does not play like a person.
+- "Own every treat on Earth" is the only choice when it comes, looks hours away, and stops the reviews, which are the best part. Real players reached it at 10:13. In `story/pacing.test.ts` the player who always takes the quickest goal gets there at about 6 minutes, and a slow one at 37.
 
 **Both players**
 
