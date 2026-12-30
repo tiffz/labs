@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KeySignature } from 'vexflow/core';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DISPLAY_KEYS_12 } from '../../shared/music/musicInputConstants';
 import type { ChordProgressionState } from '../types';
 import ChordScoreRenderer from './ChordScoreRenderer';
@@ -46,10 +45,13 @@ const cases = (['major', 'minor'] as const).flatMap((mode) =>
   DISPLAY_KEYS_12.map((tonic) => [`${tonic} ${mode}`, signatureFor(tonic, mode)] as const),
 ).filter(([key]) => !HAS_NO_SIGNATURE.has(key));
 
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-});
+afterEach(cleanup);
+
+/** The music font's flat and sharp: https://w3c.github.io/smufl/latest/tables/standard-accidentals-12-edo.html */
+const MARKS: Record<string, string> = {
+  [String.fromCodePoint(0xe260)]: 'b',
+  [String.fromCodePoint(0xe262)]: '#',
+};
 
 describe('the staff shows the right key signature', () => {
   it('covers 12 keys in 2 modes, less the one that has no signature', () => {
@@ -57,13 +59,12 @@ describe('the staff shows the right key signature', () => {
   });
 
   it.each(cases)('%s', async (key, want) => {
-    const drawn: string[] = [];
-    vi.spyOn(KeySignature.prototype, 'draw').mockImplementation(function (this: KeySignature) {
-      drawn.push((this as unknown as { accList: { type: string }[] }).accList.map((a) => a.type).join(''));
-    });
     const { container } = render(<ChordScoreRenderer state={{ ...baseState, key }} />);
     await waitFor(() => expect(container.querySelector('.vf-stavenote')).toBeInTheDocument());
 
+    const drawn = [...container.querySelectorAll('.vf-keysignature')].map((group) =>
+      [...(group.textContent ?? '')].map((glyph) => MARKS[glyph] ?? `unknown ${glyph}`).join(''),
+    );
     // One on the treble staff and one on the bass, or none at all when the key has no marks.
     expect(drawn).toEqual(want === '' ? [] : [want, want]);
   });

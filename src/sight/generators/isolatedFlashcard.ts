@@ -1,7 +1,7 @@
 import { getLevelConfig } from '../levels';
 import type { PracticeGenConstraints } from '../progress/types';
 import { displayedColor } from '../scoring/displayedColor';
-import { clampColorState } from '../scoring/perceptualScore';
+import { clampColorState, colorStateToHex } from '../scoring/perceptualScore';
 import { coolerSide, warmerSide } from '../scoring/temperature';
 import type {
   ColorState,
@@ -160,10 +160,20 @@ function axesForProfile(profile: IsolatedProfile): IsolatedAxis[] {
   }
 }
 
-function generateForProfile(
-  rng: () => number,
-  profile: IsolatedProfile,
-): { left: ColorState; right: ColorState; correct: 'left' | 'right'; axis: IsolatedAxis } {
+type IsolatedPair = { left: ColorState; right: ColorState; correct: 'left' | 'right'; axis: IsolatedAxis };
+
+const MAX_PAIR_ATTEMPTS = 48;
+
+/** Clipping can turn both swatches into the same hex, which leaves nothing to answer. Roll again. */
+function generateForProfile(rng: () => number, profile: IsolatedProfile): IsolatedPair {
+  for (let attempt = 1; ; attempt++) {
+    const pair = rollPair(rng, profile);
+    if (colorStateToHex(pair.left) !== colorStateToHex(pair.right)) return pair;
+    if (attempt === MAX_PAIR_ATTEMPTS) throw new Error(`Sight ${profile}: every pair looked identical`);
+  }
+}
+
+function rollPair(rng: () => number, profile: IsolatedProfile): IsolatedPair {
   const axes = axesForProfile(profile);
   const axis = axes[Math.floor(rng() * axes.length)]!;
 
