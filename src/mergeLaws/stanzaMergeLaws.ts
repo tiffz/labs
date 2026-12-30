@@ -95,8 +95,6 @@ const layerComesBack = (deletedOnLocal: boolean) => {
   return (merged.stems ?? []).length > 0;
 };
 
-const ALL_SECTIONS = 'BUG: a song left with no sections reads as a bare copy, so its delete records are skipped.';
-
 export const STANZA: Table[] = [
   table<StanzaSong>({
     name: 'Stanza song',
@@ -108,11 +106,10 @@ export const STANZA: Table[] = [
     fields: stanzaFields,
     deletes: [
       { what: 'one of two sections', comesBack: sectionComesBack([chorus], ['m1']) },
-      { what: 'every section', comesBack: sectionComesBack([], ['m1', 'm2']), except: ALL_SECTIONS },
+      { what: 'every section', comesBack: sectionComesBack([], ['m1', 'm2']) },
       {
         what: 'every section but the unnamed first',
         comesBack: sectionComesBack([{ id: 'm0', time: 0, label: 'A' }], ['m1', 'm2']),
-        except: ALL_SECTIONS,
       },
       { what: 'a mix layer', comesBack: layerComesBack, except: 'GAP: nothing records a removed layer.' },
       {

@@ -123,16 +123,6 @@ export function mergePracticeMarkers(local: StanzaSong, remote: MergeSide): Stan
   const lMarkers = local.markers ?? [];
   const rMarkers = remote.markers ?? [];
 
-  if (lMarkers.length === 0 && rMarkers.length === 0) return [];
-
-  const localScore = stanzaSongPracticeCustomizationScore(local);
-  const remoteScore = stanzaSongPracticeCustomizationScore(remote);
-  // A side with no practice customization at all is a bare/placeholder row, not a deletion.
-  if (lMarkers.length === 0 && localScore === 0) return [...rMarkers];
-  if (rMarkers.length === 0 && remoteScore === 0) return [...lMarkers];
-  if (localScore > 0 && remoteScore === 0) return [...lMarkers];
-  if (remoteScore > 0 && localScore === 0) return [...rMarkers];
-
   /*
    * Always union, then subtract explicit deletions.
    *
@@ -143,7 +133,16 @@ export function mergePracticeMarkers(local: StanzaSong, remote: MergeSide): Stan
    * concurrent edits on BOTH sides survive. See `stanzaMarkerTombstones.ts`.
    */
   const preferRemote = remote.updatedAt > local.updatedAt;
-  const union = mergeStanzaMarkers(lMarkers, rMarkers, { preferRemote });
+  const localScore = stanzaSongPracticeCustomizationScore(local);
+  const remoteScore = stanzaSongPracticeCustomizationScore(remote);
+  // A side with no practice customization is a bare row, so its default marker adds nothing. Its
+  // deletions still count: a song with every section deleted looks bare too.
+  const union =
+    localScore > 0 && remoteScore === 0
+      ? [...lMarkers]
+      : remoteScore > 0 && localScore === 0
+        ? [...rMarkers]
+        : mergeStanzaMarkers(lMarkers, rMarkers, { preferRemote });
 
   const tombstones = mergeMarkerTombstones(
     local.deletedMarkerIds,

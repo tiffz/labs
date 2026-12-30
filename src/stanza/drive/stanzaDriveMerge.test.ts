@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StanzaSong } from '../db/stanzaDb';
+import { applyStanzaSongPatch } from '../db/stanzaPendingEdits';
 import type { StanzaSongDriveRow } from './stanzaDriveEnvelope';
 import {
   applyStanzaConflictChoices,
@@ -155,6 +156,7 @@ describe('mergeDriveRowsIntoLocalLibrary', () => {
   describe('section deletes made on another device (marker tombstones)', () => {
     const intro = { id: 'm-intro', time: 0, label: 'Intro' };
     const verse = { id: 'm-verse', time: 10, label: 'Verse' };
+    const chorus = { id: 'm-chorus', time: 20, label: 'Chorus' };
 
     // One per path through `mergeOneSong`: YouTube and Drive-linked rows go through
     // `stanzaSongFromDriveRow`; a keyless upload takes the fallback branch.
@@ -181,6 +183,20 @@ describe('mergeDriveRowsIntoLocalLibrary', () => {
       expect(nextRows[0].markers.map((m) => m.id)).toEqual(['m-intro']);
       // Without the tombstone this device would push a row that lets a third device undo the delete.
       expect(nextRows[0].deletedMarkerIds).toEqual({ 'm-verse': 2000 });
+    });
+
+    it.each([
+      { name: 'every section', left: [] },
+      { name: 'every section but the unnamed first', left: [{ id: 'm-start', time: 0, label: 'A' }] },
+    ])('deleting $name sticks, on this device and on the other', ({ left }) => {
+      const before = song({ id: 's', ytId: 'yt', title: 'Song', updatedAt: 1000, markers: [...left, verse, chorus] });
+      const after = applyStanzaSongPatch(before, { markers: left }, { now: 2000, touchUpdatedAt: true });
+
+      const here = mergeDriveRowsIntoLocalLibrary([after], [before as StanzaSongDriveRow]).nextRows[0];
+      const there = mergeDriveRowsIntoLocalLibrary([before], [after as StanzaSongDriveRow]).nextRows[0];
+
+      expect(here.markers).toEqual(left);
+      expect(there.markers).toEqual(left);
     });
 
     it('keeps the tombstone when the row first arrives from Drive', () => {
