@@ -318,6 +318,22 @@ describe('useUrlState', () => {
       expect(window.location.search).toContain('time=7%2F8');
     });
 
+    it('Back drops an edit still waiting to reach the address', () => {
+      const { result } = renderHook(() => useUrlState());
+      const stop = result.current.setupPopStateListener(vi.fn());
+      act(() =>
+        result.current.syncToUrl({
+          notation: 'D--KD-T-',
+          timeSignature: { numerator: 2, denominator: 4 },
+          bpm: 160,
+        }),
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      flushPendingHistoryUpdates();
+      expect(window.location.search).toBe('');
+      stop();
+    });
+
     it('should support full back/forward cycle with popstate', () => {
       const { result } = renderHook(() => useUrlState());
       const callback = vi.fn();

@@ -12,7 +12,13 @@ import type {
 import { COMMON_CHORD_PROGRESSIONS } from '../data/chordProgressions';
 import { CHORD_STYLING_STRATEGIES } from '../data/chordStylingStrategies';
 import { ALL_KEYS } from '../utils/randomization';
-import { getHistoryUpdateStrategy, throttledReplaceState, throttledPushState } from '../../shared/utils/urlHistory';
+import {
+  flushPendingHistoryUpdates,
+  getHistoryUpdateStrategy,
+  throttledReplaceState,
+  throttledPushState,
+} from '../../shared/utils/urlHistory';
+import { subscribeToPopState } from '../../shared/utils/urlRouting';
 import { parseProgressionText } from '../../shared/music/chordProgressionText';
 
 /**
@@ -180,10 +186,12 @@ export function useUrlState() {
 
   /**
    * Put the song the page opened with in its address. A page opened without a song picks one at
-   * random, and an address without it has nothing for Back to return to.
+   * random, and an address without it has nothing for Back to return to. Written at once: after a
+   * reload, Back can come before a delayed write, which would then rename the entry it went to.
    */
   const recordOpenedState = useCallback((state: ChordProgressionState): void => {
     throttledReplaceState(buildUrl(state));
+    flushPendingHistoryUpdates();
   }, []);
 
   /**
@@ -223,8 +231,7 @@ export function useUrlState() {
         onStateChange(newState && { measuresPerChord: 1, ...newState });
       };
 
-      window.addEventListener('popstate', handlePopState);
-      return () => window.removeEventListener('popstate', handlePopState);
+      return subscribeToPopState(handlePopState);
     },
     []
   );

@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import type { DrumsUrlState } from '../routes/drumsAppUrl';
 import { buildDrumsAppUrl, parseDrumsUrlParams } from '../routes/drumsAppUrl';
 import { getHistoryUpdateStrategy, throttledReplaceState, throttledPushState } from '../../shared/utils/urlHistory';
+import { subscribeToPopState } from '../../shared/utils/urlRouting';
 
 const URL_PARAM_RHYTHM = 'rhythm';
 const DEBOUNCE_MS = 800;
@@ -52,8 +53,7 @@ export function useUrlState() {
       onStateChange(newState);
     };
 
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    return subscribeToPopState(handlePopState);
   }, []);
 
   return {

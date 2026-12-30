@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import SkipToMain from '../shared/components/SkipToMain';
 import AnchoredPopover from '../shared/components/AnchoredPopover';
 import Drawer from '@mui/material/Drawer';
@@ -103,7 +103,8 @@ const App: React.FC = () => {
   });
 
   const openedStateRef = useRef(state);
-  useEffect(() => recordOpenedState(openedStateRef.current), [recordOpenedState]);
+  // Layout effects, here and for Back below: Back can come between the first paint and a later effect.
+  useLayoutEffect(() => recordOpenedState(openedStateRef.current), [recordOpenedState]);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [metronomeEnabled, setMetronomeEnabled] = useState(false);
@@ -523,7 +524,7 @@ const App: React.FC = () => {
   );
   
   // Set up browser navigation listener
-  useEffect(() => {
+  useLayoutEffect(() => {
     return setupPopStateListener((urlState) => {
       if (urlState) changeSong(urlState);
     });

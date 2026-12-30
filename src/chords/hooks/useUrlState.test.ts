@@ -143,8 +143,8 @@ describe('useUrlState (chords)', () => {
       const { result } = renderHook(() => useUrlState());
       act(() => {
         result.current.recordOpenedState(makeState({ key: 'G', tempo: 90 }));
-        flushPendingHistoryUpdates();
       });
+      // Not after a delay, or Back could come first.
       expect(result.current.getInitialState()).toMatchObject({ key: 'G', tempo: 90 });
       expect(window.history.length).toBe(entries);
     });
@@ -154,12 +154,22 @@ describe('useUrlState (chords)', () => {
       const { result } = renderHook(() => useUrlState());
       act(() => {
         result.current.recordOpenedState(makeState({ key: 'G' }));
-        flushPendingHistoryUpdates();
       });
       const params = new URLSearchParams(window.location.search);
       expect(params.getAll('key')).toEqual(['G']);
       expect(params.has('debug')).toBe(true);
       expect(params.get('utm_source')).toBe('mail');
+    });
+
+    it('Back drops a change still waiting to reach the address', () => {
+      window.history.replaceState({}, '', '/chords/?key=D');
+      const { result } = renderHook(() => useUrlState());
+      const stop = result.current.setupPopStateListener(vi.fn());
+      act(() => result.current.syncToUrl(makeState({ key: 'G' })));
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      flushPendingHistoryUpdates();
+      expect(window.location.search).toBe('?key=D');
+      stop();
     });
 
     it('reads one measure per chord from an address that leaves it out', () => {

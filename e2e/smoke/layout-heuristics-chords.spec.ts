@@ -69,10 +69,24 @@ test.describe('Chords layout heuristics', () => {
     await button(page, 'Randomize').click();
     await expect(page).not.toHaveURL(address);
     await expect.poll(song).not.toEqual(first);
+    // Go back as soon as the reloaded page draws. Its own address was still waiting to be written
+    // then, and landed on the entry Back had gone to.
+    await page.addInitScript(() => {
+      const [load] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+      if (load.type !== 'reload') return;
+      const drawn = new MutationObserver(() => {
+        if (!document.querySelector('.play-button')) return;
+        drawn.disconnect();
+        window.history.back();
+      });
+      drawn.observe(document, { subtree: true, childList: true });
+    });
     await page.reload();
-    await page.goBack();
     await expect(page).toHaveURL(address);
     await expect.poll(song).toEqual(first);
+    // Past the 200 ms that address writes wait.
+    await page.waitForTimeout(500);
+    expect(page.url()).toBe(address);
   });
 
   test('the progression heads the score on a phone, and says when it is locked', async ({
