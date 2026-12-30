@@ -244,3 +244,35 @@ describe('Global scroll lock guardrails', () => {
     ).toEqual([]);
   });
 });
+
+describe('Lighthouse baseline matches noindex meta tags', () => {
+  const baselinePath = path.join(REPO_ROOT, 'docs', 'lighthouse-baseline.json');
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8')) as Record<
+    string,
+    { seo?: number }
+  >;
+
+  const noindexRoutes = listAppEntryHtml()
+    .map((file) => {
+      const html = fs.readFileSync(file, 'utf8');
+      if (!/<meta\s+name="robots"\s+content="[^"]*\bnoindex\b/i.test(html)) return null;
+      const rel = path.relative(SRC_ROOT, file).split(path.sep).join('/');
+      const route = rel === 'index.html' ? '/' : `/${rel.replace(/\/index\.html$/, '/')}`;
+      return { route, file: path.relative(REPO_ROOT, file) };
+    })
+    .filter((entry): entry is { route: string; file: string } => entry !== null);
+
+  it('finds at least one noindex route in lighthouse-baseline.json', () => {
+    expect(noindexRoutes.some(({ route }) => route in baseline)).toBe(true);
+  });
+
+  // Lighthouse's is-crawlable audit caps any page with `robots: noindex` around 63–69.
+  // Leaving seo: 100 in lighthouse-baseline.json turns Nightly Portfolio Audit red (#471).
+  it('caps committed seo baselines at <= 70 for routes marked noindex', () => {
+    const mismatched = noindexRoutes
+      .filter(({ route }) => (baseline[route]?.seo ?? 0) > 70)
+      .map(({ route, file }) => `${route} (${file}): baseline seo=${baseline[route]?.seo}`);
+    expect(mismatched).toEqual([]);
+  });
+});
+

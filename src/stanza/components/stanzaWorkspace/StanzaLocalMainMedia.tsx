@@ -30,6 +30,8 @@ type StanzaLocalMainMediaProps = {
   onRequestPause: () => void;
   /** Fires on media `play`: cue the click and drums, snap stems, schedule alignment, sync transpose mirror. */
   onMainPlay: () => void;
+  /** Fires on media `playing` / active `timeupdate`: tick click and drums now instead of waiting for the next frame. */
+  onMainPlaying?: () => void;
   /** Fires on media `pause`: drop the cue, stop transpose mirrors, pause stems. */
   onMainPause: () => void;
   /** Fires on media `ended`: stop transpose mirrors, then loop or report the stop. */
@@ -54,12 +56,14 @@ export default function StanzaLocalMainMedia({
   onRequestPlay,
   onRequestPause,
   onMainPlay,
+  onMainPlaying,
   onMainPause,
   onMainEnded,
 }: StanzaLocalMainMediaProps) {
   const handleTimeUpdate = (el: HTMLMediaElement) => {
     // Read now: a transition can run the updater after the song has stopped or wrapped.
     const { currentTime, playbackRate, paused, ended } = el;
+    if (!paused && !ended) onMainPlaying?.();
     const elementDurationSec = readBestKnownMediaDurationSec(el);
     const knownHorizonSec = knownHorizonSecRef.current;
     const update = () => {
@@ -119,6 +123,10 @@ export default function StanzaLocalMainMedia({
     });
   };
 
+  const handlePlaying = () => {
+    onMainPlaying?.();
+  };
+
   const handlePause = () => {
     // At the media end `ended` follows in the same task and decides: a looping song never stops.
     // Reporting a stop here re-rendered the workspace twice just as the next pass began, and on a
@@ -160,6 +168,7 @@ export default function StanzaLocalMainMedia({
           if (el) handleDurationChange(el);
         }}
         onPlay={handlePlay}
+        onPlaying={handlePlaying}
         onPause={handlePause}
         onEnded={onMainEnded}
       />
@@ -188,6 +197,7 @@ export default function StanzaLocalMainMedia({
         if (el) handleDurationChange(el);
       }}
       onPlay={handlePlay}
+      onPlaying={handlePlaying}
       onPause={handlePause}
       onEnded={onMainEnded}
     />

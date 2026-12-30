@@ -88,3 +88,39 @@ it('at the song end, leaves it to `ended` to say whether the song stopped', asyn
   await tickPlayhead({ paused: true, ended: true, currentTime: 0 });
   expect(screen.getByText('playing')).toBeTruthy();
 });
+
+it('ticks accompaniment on media playing and active timeupdate without waiting for rAF', () => {
+  const onMainPlaying = vi.fn();
+  const ref: { current: HTMLAudioElement | null } = { current: null };
+  render(
+    <StanzaLocalMainMedia
+      songId="s"
+      remountKey={0}
+      localUrl="blob:x"
+      isLocalVideo={false}
+      videoRef={{ current: null }}
+      audioRef={ref}
+      knownHorizonSecRef={{ current: 0 }}
+      setPlayback={vi.fn()}
+      onRequestPlay={vi.fn()}
+      onRequestPause={vi.fn()}
+      onMainPlay={vi.fn()}
+      onMainPlaying={onMainPlaying}
+      onMainPause={vi.fn()}
+      onMainEnded={vi.fn()}
+    />
+  );
+  const el = ref.current!;
+  fireEvent.playing(el);
+  expect(onMainPlaying).toHaveBeenCalledTimes(1);
+
+  Object.defineProperty(el, 'paused', { value: false, configurable: true });
+  Object.defineProperty(el, 'ended', { value: false, configurable: true });
+  fireEvent.timeUpdate(el);
+  expect(onMainPlaying).toHaveBeenCalledTimes(2);
+
+  Object.defineProperty(el, 'paused', { value: true, configurable: true });
+  fireEvent.timeUpdate(el);
+  expect(onMainPlaying).toHaveBeenCalledTimes(2);
+});
+
