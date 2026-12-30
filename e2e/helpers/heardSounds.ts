@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { installAudioBufferTap } from './audioBufferTap';
 
 /** One sound the page scheduled, timed by when it is heard rather than when its source starts. */
 export interface HeardSound {
@@ -18,63 +19,24 @@ declare global {
 
 /** Record every sound the page schedules, from before app code runs. Read it with `heardSounds`. */
 export async function installHeardSoundsProbe(page: Page): Promise<void> {
+  await installAudioBufferTap(page);
   await page.addInitScript(() => {
     window.__heardSounds = [];
-    const clocks: BaseAudioContext[] = [];
-    const clockOf = (ctx: BaseAudioContext) => {
-      if (!clocks.includes(ctx)) clocks.push(ctx);
-      return clocks.indexOf(ctx);
-    };
-    // Name each decoded buffer after its file: fetch, then arrayBuffer, then decodeAudioData.
-    const fileOf = new WeakMap<ArrayBuffer, string>();
-    const nameOf = new WeakMap<AudioBuffer, string>();
-    const arrayBuffer = Response.prototype.arrayBuffer;
-    Response.prototype.arrayBuffer = async function (this: Response) {
-      const bytes = await arrayBuffer.call(this);
-      // A production build serves <name>-<8-char hash>.<ext>.
-      const file = this.url.split('?')[0].split('/').pop() ?? '';
-      fileOf.set(bytes, file.replace(/-[\w-]{8}(\.\w+)$/, '$1'));
-      return bytes;
-    };
-    const decode = BaseAudioContext.prototype.decodeAudioData;
-    BaseAudioContext.prototype.decodeAudioData = function (this: BaseAudioContext, bytes: ArrayBuffer, ...rest) {
-      const name = fileOf.get(bytes) ?? '';
-      const decoded = decode.call(this, bytes, ...rest);
-      void decoded.then((buffer) => nameOf.set(buffer, name)).catch(() => undefined);
-      return decoded;
-    } as typeof decode;
-
-    const onsets = new WeakMap<AudioBuffer, number>();
-    const onsetOf = (buffer: AudioBuffer) => {
-      const known = onsets.get(buffer);
-      if (known !== undefined) return known;
-      const samples = buffer.getChannelData(0);
-      let peak = 0;
-      for (const s of samples) peak = Math.max(peak, Math.abs(s));
-      const onset = samples.findIndex((s) => Math.abs(s) >= peak * 0.05) / buffer.sampleRate;
-      onsets.set(buffer, onset);
-      return onset;
-    };
-    const bufferStart = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: number[]) {
-      const [when = 0, offset = 0] = args;
-      if (this.buffer) {
-        window.__heardSounds!.push({
-          name: nameOf.get(this.buffer) ?? '',
-          heard:
-            Math.max(when, this.context.currentTime) +
-            (onsetOf(this.buffer) - offset) / this.playbackRate.value,
-          clock: clockOf(this.context),
-        });
-      }
-      return bufferStart.apply(this, args as Parameters<typeof bufferStart>);
-    };
+    const tap = window.__labsAudioTap!;
+    tap.onStart((event) => {
+      if (!event.buffer) return;
+      window.__heardSounds!.push({
+        name: event.sample,
+        heard: event.heard,
+        clock: event.clock,
+      });
+    });
     const oscillatorStart = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (this: OscillatorNode, when = 0) {
       window.__heardSounds!.push({
         name: 'synth',
         heard: Math.max(when, this.context.currentTime),
-        clock: clockOf(this.context),
+        clock: tap.clockOf(this.context),
       });
       return oscillatorStart.call(this, when);
     };

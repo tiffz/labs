@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '../labsTest';
+import { installAudioBufferTap } from '../helpers/audioBufferTap';
 
 /**
  * CUJ-001 step 2 (src/count/CUJs.md): start the metronome and the clicks land on tempo, with the
@@ -31,6 +32,7 @@ declare global {
 
 /** Record every scheduled buffer start and every beat cell that lights, from before app code runs. */
 async function installProbes(page: Page): Promise<void> {
+  await installAudioBufferTap(page);
   await page.addInitScript(() => {
     window.__countStarts = [];
     window.__countActiveCells = [];
@@ -40,42 +42,15 @@ async function installProbes(page: Page): Promise<void> {
     const originalRaf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb) => window.setTimeout(() => originalRaf(cb), 100);
     window.cancelAnimationFrame = (id) => window.clearTimeout(id);
-    // Label each decoded buffer with the file it came from: fetch → arrayBuffer → decodeAudioData.
-    const bytesSource = new WeakMap<ArrayBuffer, string>();
-    const bufferSource = new WeakMap<AudioBuffer, string>();
-    const originalArrayBuffer = Response.prototype.arrayBuffer;
-    Response.prototype.arrayBuffer = async function (this: Response) {
-      const bytes = await originalArrayBuffer.call(this);
-      // A production build serves /assets/<name>-<8-char hash>.<ext> (vite.config.ts
-      // assetFileNames); name the sample by its source file in either build.
-      const path = this.url.split('?')[0].replace(/^[a-z]+:\/\/[^/]+/, '');
-      const file = path.split('/').pop() ?? '';
-      bytesSource.set(bytes, /^\/assets\/[^/]+$/.test(path) ? file.replace(/-[\w-]{8}(\.\w+)$/, '$1') : file);
-      return bytes;
-    };
-    const originalDecode = BaseAudioContext.prototype.decodeAudioData;
-    BaseAudioContext.prototype.decodeAudioData = function (this: BaseAudioContext, bytes: ArrayBuffer, ...rest) {
-      const name = bytesSource.get(bytes) ?? '';
-      const decoded = originalDecode.call(this, bytes, ...rest);
-      void decoded.then((buffer) => bufferSource.set(buffer, name)).catch(() => undefined);
-      return decoded;
-    } as typeof originalDecode;
 
-    const originalStart = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: number[]) {
-      const [when = 0, offset = 0] = args;
-      const samples = this.buffer!.getChannelData(0);
-      let peak = 0;
-      for (const s of samples) peak = Math.max(peak, Math.abs(s));
-      const onset = samples.findIndex((s) => Math.abs(s) >= peak * 0.05) / this.buffer!.sampleRate;
+    window.__labsAudioTap!.onStart((event) => {
       window.__countStarts!.push({
-        when: Math.max(when, this.context.currentTime),
-        delaySec: (onset - offset) / this.playbackRate.value,
-        rate: this.playbackRate.value,
-        sample: (this.buffer && bufferSource.get(this.buffer)) ?? '',
+        when: event.when,
+        delaySec: event.delaySec,
+        rate: event.rate,
+        sample: event.sample,
       });
-      return originalStart.apply(this, args as Parameters<typeof originalStart>);
-    };
+    });
 
     const observer = new MutationObserver((records) => {
       for (const record of records) {
