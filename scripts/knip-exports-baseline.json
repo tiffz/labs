@@ -36,7 +36,6 @@
     "src/gesture/media/gesturePreviewImageUrl.ts": 4,
     "src/lyrefly/db/lyreflyProjectMutations.ts": 1,
     "src/lyrefly/drive/constants.ts": 3,
-    "src/lyrefly/drive/lyreflyDriveTombstones.ts": 1,
     "src/lyrefly/drive/lyreflyLocalData.ts": 2,
     "src/lyrefly/drive/projectPackageWire.ts": 1,
     "src/lyrefly/e2e/lyreflyE2eSeed.ts": 2,
