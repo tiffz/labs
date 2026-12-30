@@ -18,6 +18,7 @@ describe('mergeGestureSyncPayload', () => {
           lastDrawnAt: '2026-01-02T00:00:00.000Z',
           totalMs: 60_000,
           sessionCount: 1,
+          byDevice: { laptop: { totalMs: 60_000, sessionCount: 1 } },
         },
       ],
     };
@@ -32,6 +33,7 @@ describe('mergeGestureSyncPayload', () => {
           lastDrawnAt: '2026-01-03T00:00:00.000Z',
           totalMs: 120_000,
           sessionCount: 2,
+          byDevice: { tablet: { totalMs: 120_000, sessionCount: 2 } },
         },
       ],
     };

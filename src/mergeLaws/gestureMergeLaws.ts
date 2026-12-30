@@ -1,6 +1,6 @@
 import { mergeGestureSyncPayload } from '../gesture/drive/gestureDriveMerge';
 import type { GestureDrawRecord, GesturePack, GesturePackFile } from '../gesture/types';
-import { FIXED, f, req, type Table, table, KEPT, UNION, TIE, iso, T0 } from './mergeLawKit';
+import { FIXED, f, req, type Reasons, type Table, table, KEPT, UNION, TIE, iso, T0 } from './mergeLawKit';
 
 const pack: GesturePack = { id: 'p', driveFolderId: 'folder', name: 'Hands', linkedAt: T0, lastIndexedAt: T0 };
 const photo: GesturePackFile = { driveFileId: 'x', packId: 'p', name: 'a.jpg', mimeType: 'image/jpeg' };
@@ -21,7 +21,7 @@ const gestureDeleteReturns = (options: Parameters<typeof mergeGestureSyncPayload
   return payload.packs.length > gone.packs.length || payload.packFiles.length > 0;
 };
 
-const DRAW_SUM = 'BUG: each pull adds the copy on Drive to the same draws here, so counts grow with every sync.';
+const DRAWS: Reasons = { newer: 'The larger count wins: draws only add up, and each device counts its own.' };
 
 export const GESTURE: Table[] = [
   table<GesturePack>({
@@ -90,8 +90,9 @@ export const GESTURE: Table[] = [
       packId: 'mapped to the collection on this device',
       firstDrawnAt: 'the earliest wins',
       lastDrawnAt: 'the clock',
-      totalMs: req(60_000, 90_000, { same: DRAW_SUM, newer: DRAW_SUM }),
-      sessionCount: req(1, 2, { same: DRAW_SUM, newer: DRAW_SUM }),
+      totalMs: req(60_000, 90_000, DRAWS),
+      sessionCount: req(1, 2, DRAWS),
+      byDevice: 'the shares behind the totals, checked by gestureDrawCounts.test.ts',
     },
   }),
 ];

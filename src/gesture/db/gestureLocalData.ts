@@ -1,6 +1,7 @@
 import { getTombstonedFileIds } from '../drive/gestureDriveTombstones';
 import type { GesturePackFile, GestureSyncPayload } from '../types';
 import { gestureDb } from './gestureDb';
+import { countDraw } from './gestureDrawCounts';
 import { notifyGestureLocalChange } from './gestureChangeBus';
 
 export async function readGestureLocalPayload(): Promise<GestureSyncPayload> {
@@ -153,23 +154,13 @@ export async function recordGestureDraw(params: {
 }): Promise<void> {
   const now = new Date().toISOString();
   const existing = await gestureDb.drawHistory.get(params.driveFileId);
-  if (existing) {
-    await gestureDb.drawHistory.put({
-      ...existing,
-      lastDrawnAt: now,
-      totalMs: existing.totalMs + params.durationMs,
-      sessionCount: existing.sessionCount + 1,
-    });
-  } else {
-    await gestureDb.drawHistory.put({
-      driveFileId: params.driveFileId,
-      packId: params.packId,
-      firstDrawnAt: now,
-      lastDrawnAt: now,
-      totalMs: params.durationMs,
-      sessionCount: 1,
-    });
-  }
+  await gestureDb.drawHistory.put({
+    driveFileId: params.driveFileId,
+    packId: existing?.packId ?? params.packId,
+    firstDrawnAt: existing?.firstDrawnAt ?? now,
+    lastDrawnAt: now,
+    ...countDraw(existing, params.durationMs),
+  });
   notifyGestureLocalChange();
 }
 
