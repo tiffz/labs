@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
+import { resolveCiE2eScope } from '../../scripts/ciE2eScope.mjs';
+// @ts-expect-error -- plain .mjs script module, no types
 import { findGreenRun, testedTreeArtifact } from '../../scripts/ciTestedTree.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { formatReport, jobMinutes, minutesByWorkflow } from '../../scripts/ciMinutes.mjs';
@@ -161,30 +163,27 @@ describe('ci.yml skips steps, never jobs', () => {
     const steps: Step[] = workflowJobSteps(CI, 'scope');
     const script = steps.find((s) => s.name === 'Detect e2e smoke scope')?.run ?? '';
 
-    const modeFor = (changed: string[]) => {
-      const out = path.join(mkdtempSync(path.join(tmpdir(), 'ci-scope-')), 'output');
-      const stub = `git() { printf '%s\\n' "$FAKE_DIFF"; }\n`;
-      // `bash -e` is what GitHub runs when a step names no shell.
-      execFileSync('bash', ['-e', '-c', stub + script.replace(/\$\{\{.*?\}\}/g, 'x')], {
-        env: { ...process.env, GITHUB_OUTPUT: out, FAKE_DIFF: changed.join('\n') },
-      });
-      return readFileSync(out, 'utf8').trim();
-    };
+    it('delegates to scripts/ciE2eScope.mjs', () => {
+      expect(script).toContain('node scripts/ciE2eScope.mjs');
+      expect(script).toContain('--event');
+      expect(script).toContain('--base-ref');
+      expect(script).toContain('--tested');
+    });
 
     it.each([
-      ['only Markdown', ['docs/a.md', 'src/shared/README.md'], 'mode=skip'],
-      ['only CI failure records', ['docs/ci-failures/foo.json'], 'mode=skip'],
-      ['agent guidance and git hooks', ['.agents/rules/x.md', '.cursor/rules/x.mdc', '.claude/rules/x.md', '.husky/pre-commit'], 'mode=skip'],
-      ['only unit tests', ['src/shared/agentHooks.test.ts', 'src/drums/foo.test.tsx'], 'mode=skip'],
-      ['Markdown and one app', ['docs/a.md', 'src/drums/App.tsx'], 'mode=scoped'],
-      ['one app plus shared unit test and CI failure record', ['src/stanza/App.tsx', 'src/shared/foo.test.ts', 'docs/ci-failures/foo.json'], 'mode=scoped'],
-      ['Markdown and shared code', ['docs/a.md', 'src/shared/x.ts'], 'mode=full'],
-      ['a docs file that is data', ['docs/app-quality-tiers.json'], 'mode=full'],
-      ['one app plus non-test data file', ['src/drums/App.tsx', 'docs/app-quality-tiers.json'], 'mode=full'],
-      ['a workflow', ['.github/workflows/ci.yml'], 'mode=full'],
-      ['an unreadable diff', [], 'mode=full'],
+      ['only Markdown', ['docs/a.md', 'src/shared/README.md'], 'skip'],
+      ['only CI failure records', ['docs/ci-failures/foo.json'], 'skip'],
+      ['agent guidance and git hooks', ['.agents/rules/x.md', '.cursor/rules/x.mdc', '.claude/rules/x.md', '.husky/pre-commit'], 'skip'],
+      ['only unit tests', ['src/shared/agentHooks.test.ts', 'src/drums/foo.test.tsx'], 'skip'],
+      ['Markdown and one app', ['docs/a.md', 'src/drums/App.tsx'], 'scoped'],
+      ['one app plus shared unit test and CI failure record', ['src/stanza/App.tsx', 'src/shared/foo.test.ts', 'docs/ci-failures/foo.json'], 'scoped'],
+      ['Markdown and shared code', ['docs/a.md', 'src/shared/x.ts'], 'full'],
+      ['a docs file that is data', ['docs/app-quality-tiers.json'], 'full'],
+      ['one app plus non-test data file', ['src/drums/App.tsx', 'docs/app-quality-tiers.json'], 'full'],
+      ['a workflow', ['.github/workflows/ci.yml'], 'full'],
+      ['an unreadable diff', [], 'full'],
     ])('%s', (_what, changed, mode) => {
-      expect(modeFor(changed)).toBe(mode);
+      expect(resolveCiE2eScope({ event: 'pull_request', changedFiles: changed }).mode).toBe(mode);
     });
   });
 
@@ -193,28 +192,19 @@ describe('ci.yml skips steps, never jobs', () => {
     const CODEQL = readFileSync(path.join(WORKFLOWS, 'codeql.yml'), 'utf8');
     const LIVE_SITE = readFileSync(path.join(WORKFLOWS, 'live-site.yml'), 'utf8');
 
-    it('e2e-prod-build skips exact-tree main pushes and scopes <=3-app PRs', () => {
+    it('e2e-prod-build uses shared ciE2eScope.mjs with --push-full and skips exact-tree main pushes', () => {
       expect(PROD_E2E).toContain('ciTestedTree.mjs --workflow .github/workflows/e2e-prod-build.yml --prefix tested-prod-tree-');
       const steps: Step[] = workflowJobSteps(PROD_E2E, 'e2e-prod-build');
       const scope = steps.find((s) => s.name === 'Check whether prod build e2e is needed')?.run ?? '';
-      const runScope = (eventName: string, tested: string, changed: string[]) => {
-        const out = path.join(mkdtempSync(path.join(tmpdir(), 'prod-scope-')), 'output');
-        const stub = `git() { printf '%s\\n' "$FAKE_DIFF"; }\n`;
-        const resolved = scope
-          .replace(/\$\{\{\s*github\.event_name\s*\}\}/g, eventName)
-          .replace(/\$\{\{\s*steps\.tested\.outputs\.tested\s*\}\}/g, tested)
-          .replace(/\$\{\{.*?\}\}/g, 'main');
-        execFileSync('bash', ['-e', '-c', stub + resolved], {
-          env: { ...process.env, GITHUB_OUTPUT: out, FAKE_DIFF: changed.join('\n') },
-        });
-        return readFileSync(out, 'utf8').trim();
-      };
-      expect(runScope('push', 'true', [])).toBe('run=false\nmode=skip');
-      expect(runScope('push', 'false', [])).toBe('run=true\nmode=full');
-      expect(runScope('pull_request', 'false', ['docs/ci-failures/foo.json'])).toBe('run=false\nmode=skip');
-      expect(runScope('pull_request', 'false', ['src/stanza/App.tsx', 'src/shared/foo.test.ts'])).toBe('run=true\nmode=scoped');
-      expect(runScope('pull_request', 'false', ['src/shared/x.ts'])).toBe('run=true\nmode=full');
-      expect(runScope('pull_request', 'false', ['docs/app-quality-tiers.json'])).toBe('run=true\nmode=full');
+      expect(scope).toContain('node scripts/ciE2eScope.mjs');
+      expect(scope).toContain('--push-full');
+      expect(scope).toContain('--tested');
+      expect(resolveCiE2eScope({ event: 'push', tested: true, pushFull: true })).toMatchObject({ run: false, mode: 'skip' });
+      expect(resolveCiE2eScope({ event: 'push', tested: false, pushFull: true })).toMatchObject({ run: true, mode: 'full' });
+      expect(resolveCiE2eScope({ event: 'pull_request', pushFull: true, changedFiles: ['docs/ci-failures/foo.json'] })).toMatchObject({ run: false, mode: 'skip' });
+      expect(resolveCiE2eScope({ event: 'pull_request', pushFull: true, changedFiles: ['src/stanza/App.tsx', 'src/shared/foo.test.ts'] })).toMatchObject({ run: true, mode: 'scoped' });
+      expect(resolveCiE2eScope({ event: 'pull_request', pushFull: true, changedFiles: ['src/shared/x.ts'] })).toMatchObject({ run: true, mode: 'full' });
+      expect(resolveCiE2eScope({ event: 'pull_request', pushFull: true, changedFiles: ['docs/app-quality-tiers.json'] })).toMatchObject({ run: true, mode: 'full' });
     });
 
     it('CodeQL scans PRs and weekly schedule without re-scanning every push to main', () => {

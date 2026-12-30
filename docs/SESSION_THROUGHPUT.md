@@ -27,7 +27,10 @@ For **multi-bug / upgrade / spot-check** sessions, optimize for wall-clock and t
    That includes running Playwright (it shares the hook's dev server and CPU: a side e2e run made
    a drums smoke fail mid-push) and `git checkout` of another branch (refused only because the
    hook had already modified a file). Background the commit/push, read code if you must, and wait
-   for the notification.
+   for the notification. When pushing a `.github/workflows/**` or cross-cutting change from a
+   remote agent tool with a 10-minute command timeout (where pre-push full smoke takes ~11–13 min),
+   run `git push` inside a detached `tmux` session so the hook finishes uninterrupted instead of
+   killing the parent `git push` at 10 minutes.
 8. **Verify a commit landed by checking `HEAD` moved**, not by the exit code of a backgrounded
    `git commit`. A rejected pre-commit hook still leaves files staged and can look like success.
 9. **Scoped tests first** — touched-file Vitest/e2e, then one `presubmit`. Do not babysit unrelated dirty-tree failures.

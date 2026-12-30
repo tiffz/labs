@@ -8,7 +8,7 @@
     52273995609, 52273995650, 52319009412, 52319009427, 52319686469,
     52321729175, 52341652350, 52351784416, 52351784514, 52360622586,
     52374315647, 52608279955, 52609959468, 52612953182, 52631336677,
-    52637069147, 52639671616, 52645342763, 52664440785
+    52637069147, 52639671616, 52645342763, 52664440785, 52676837960, 52680419294
   ],
   "notes": {
     "45785665975": "Forms: intersection lines, fixed on the branch",
@@ -44,6 +44,8 @@
     "52637069147": "PR 484 (feat/melodia-rebuild): lessonAudio.test.ts + un-refreshed home/melodia baselines, fixed on branch",
     "52639671616": "PR 486 (claude/darbuka-chords-leftovers): new Chords Back-button test failing on open PR",
     "52645342763": "PR 484 (feat/melodia-rebuild): new lessonAudio.test.ts needed #464 click-offset adjustment, fixed on branch",
-    "52664440785": "PR 499 (fix/stanza-check-click): new stanza-listen-beat-check test failed in e2e(repeat) on open PR"
+    "52664440785": "PR 499 (fix/stanza-check-click): new stanza-listen-beat-check test failed in e2e(repeat) on open PR",
+    "52676837960": "PR 455 (dependabot axe-core+vite): Vite 8.4.6 preloadError reloaded Words before inline catch; fixed via runWithHandledChunkImport before merge",
+    "52680419294": "PR 455 (dependabot axe-core+vite): same Vite 8.4.6 Words reload before runWithHandledChunkImport landed and passed 52687378350"
   }
 }

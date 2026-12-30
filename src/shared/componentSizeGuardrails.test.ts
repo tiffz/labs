@@ -1,7 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import baseline from './componentSizeBaseline.json';
+// @ts-expect-error -- plain .mjs script module, no types
+import { COMPONENT_SIZE_THRESHOLD, findNewOversizedFiles, scanComponentSizes } from '../../scripts/check-component-size.mjs';
 
 /**
  * Per-file size guard. The 600-line decomposition standard
@@ -18,41 +19,16 @@ import baseline from './componentSizeBaseline.json';
  *   the follow-up is complexity/function-length lint rules — see PROCESS_BACKLOG.)
  * Generated data files are exempt.
  */
-const THRESHOLD = 600;
+const THRESHOLD = COMPONENT_SIZE_THRESHOLD;
 const REPO_ROOT = resolve(__dirname, '../..');
-const SRC = join(REPO_ROOT, 'src');
-// Group the unanchored substring matches so the `$` clearly binds to `.d.ts` only
-// (js/regex/missing-regexp-anchor): exempt any path containing one of the substrings,
-// or ending in `.d.ts`.
-const EXEMPT = /(?:\.test\.|\.stories\.|generatedSharedCatalog|atlasMeshRegistry)|\.d\.ts$/;
-
-function walk(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walk(full));
-    else if (/\.tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
-function lineCount(file: string): number {
-  return readFileSync(file, 'utf8').split('\n').length;
-}
-
-const sizes = new Map<string, number>();
-for (const abs of walk(SRC)) {
-  const rel = abs.slice(REPO_ROOT.length + 1);
-  if (EXEMPT.test(rel)) continue;
-  sizes.set(rel, lineCount(abs));
-}
-const base = baseline as Record<string, number>;
+const sizes: Map<string, number> = scanComponentSizes(REPO_ROOT);
+const base = JSON.parse(
+  readFileSync(join(REPO_ROOT, 'src/shared/componentSizeBaseline.json'), 'utf8'),
+) as Record<string, number>;
 
 describe('per-file size ratchet', () => {
   it('no NEW source file exceeds the 600-line decomposition threshold', () => {
-    const offenders = [...sizes.entries()]
-      .filter(([rel, n]) => n > THRESHOLD && !(rel in base))
-      .map(([rel, n]) => `${rel} (${n} lines)`);
+    const offenders: string[] = findNewOversizedFiles(sizes, base, THRESHOLD);
     expect(
       offenders,
       `New file(s) over ${THRESHOLD} lines. Decompose (COMPONENT_DECOMPOSITION_PATTERN.md), ` +

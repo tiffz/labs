@@ -176,12 +176,24 @@ function runEntries(entries) {
   const dir = mkdtempSync(join(tmpdir(), 'labs-scoped-e2e-'));
   const list = join(dir, 'tests.txt');
   writeFileSync(list, `${lines.join('\n')}\n`);
-  console.log(`run-scoped-e2e: ${count} tests in one launch`);
+  const countsBySpec = new Map();
+  for (const line of lines) {
+    const spec = line.split(' › ')[0];
+    countsBySpec.set(spec, (countsBySpec.get(spec) ?? 0) + 1);
+  }
+  const specSummary = [...countsBySpec.entries()]
+    .map(([spec, n]) => `  - ${spec} (${n})`)
+    .join('\n');
+  console.log(`run-scoped-e2e: ${count} tests across ${countsBySpec.size} spec file(s) in one launch:\n${specSummary}`);
   // Quarantined tests run nightly only (docs/FLAKY_TESTS.md § Quarantine policy).
   const flags = ['--project=e2e', `--grep-invert=${QUARANTINE_TAG}`, `--workers=${process.env.LABS_E2E_WORKERS || 1}`];
   const { status } = spawnSync('npx', ['playwright', 'test', ...flags, `--test-list=${list}`], { stdio: 'inherit' });
   rmSync(dir, { recursive: true, force: true });
-  if (status !== 0) process.exit(status ?? 1);
+  if (status !== 0) {
+    console.error(`run-scoped-e2e: FAILED (${count} tests across ${countsBySpec.size} spec file(s), exit ${status ?? 1})`);
+    process.exit(status ?? 1);
+  }
+  console.log(`run-scoped-e2e: passed ${count} tests across ${countsBySpec.size} spec file(s)`);
 }
 
 function changedApps(files) {

@@ -49,16 +49,21 @@ describe('risky dependencies are covered by behaviour tests', () => {
     expect(problems).toEqual([]);
   });
 
-  it('runs every Vitest and e2e test in full when package.json or the lockfile changes', () => {
-    // CI picks full mode by grepping the changed paths. Apply its own patterns to the two files a
-    // Dependabot PR touches, rather than trusting the comment that says so.
+  it('runs every Vitest and e2e test in full when package.json or the lockfile changes', async () => {
+    // CI picks Vitest full mode via grep and e2e full mode via scripts/ciE2eScope.mjs. Apply both
+    // directly to the two files a Dependabot PR touches, rather than trusting a comment.
     const ci = read('.github/workflows/ci.yml');
     const patterns = [...ci.matchAll(/grep -qE '(\^\(src\/shared\/[^']+)'/g)].map((m) => new RegExp(m[1]));
-    expect(patterns).toHaveLength(2); // e2e scope and Vitest scope
+    expect(patterns).toHaveLength(1); // Vitest scope
     for (const re of patterns) {
       expect(re.test('package.json')).toBe(true);
       expect(re.test('package-lock.json')).toBe(true);
     }
+    expect(ci).toContain('node scripts/ciE2eScope.mjs');
+    // @ts-expect-error -- plain .mjs script module, no types
+    const { resolveCiE2eScope } = await import('../../scripts/ciE2eScope.mjs');
+    expect(resolveCiE2eScope({ event: 'pull_request', changedFiles: ['package.json'] }).mode).toBe('full');
+    expect(resolveCiE2eScope({ event: 'pull_request', changedFiles: ['package-lock.json'] }).mode).toBe('full');
     // Full-mode Vitest runs `npm test` with no exclusions beyond e2e folders and one benchmark.
     // A registered Vitest file must not be one the default config skips.
     for (const entry of Object.values(REGISTRY)) {
