@@ -143,8 +143,17 @@ test.describe('Story and saving', () => {
     await page.goto('/cats/overhaul/?overlay=0');
     const ask = page.getByRole('button', { name: 'Ask the cat for a review' });
     const { x, y, width, height } = (await ask.boundingBox())!;
-    // Some browsers count every tap as the first.
-    for (let i = 0; i < 2; i++) await page.mouse.click(x + width / 2, y + height / 2);
+    // Some browsers count every tap as the first. The page does both clicks, so a slow machine cannot
+    // turn the second into a real choice.
+    await page.evaluate(
+      async ({ x, y }) => {
+        for (let i = 0; i < 2; i++) {
+          (document.elementFromPoint(x, y) as HTMLElement).click();
+          await new Promise((done) => setTimeout(done, 150));
+        }
+      },
+      { x: x + width / 2, y: y + height / 2 }
+    );
     await page.getByRole('button', { name: /^Pet the cat 100 times/ }).click();
   });
 
@@ -153,7 +162,7 @@ test.describe('Story and saving', () => {
     await seed(page, { jobLevels: { librarian: 5 }, unlockedJobs: ['box_factory', 'librarian'] });
     await page.goto('/cats/overhaul/?overlay=0');
     const title = page.getByRole('heading', { name: 'Director of Dewey Decimal Disturbance' });
-    expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
     const card = (await page.locator('.job-card').boundingBox())!;
     expect((await page.locator('.job-card-text').boundingBox())!.height).toBeLessThanOrEqual(card.height);
   });
