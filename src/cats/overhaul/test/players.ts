@@ -38,7 +38,7 @@ const quiet = () => {};
 /** `App` without the picture. */
 function useGame() {
   const world = useWorld();
-  const { gameState: game, ...manager } = useGameStateManager({ initialState: useMemo(newGame, []) });
+  const { gameState: game, ...manager } = useGameStateManager({ initialState: useMemo(() => newGame(), []) });
   const notice = useStory(game, manager.updateState);
   const { trackSpecialAction } = useAchievementSystem(game, manager.updateState, quiet);
   const { isSleeping, isDrowsy } = useSleep(useMouseTracking({ enableSmoothTracking: false }));
@@ -178,9 +178,6 @@ function secondsToReach(game: GameState, { kind, count }: Goal, player: Player):
       return count / (taps * HITS);
     case 'feather':
       return count * LEAP_SECONDS;
-    case 'upgrades':
-      return count * every;
-    case 'save':
     case 'treats':
       return (count - game.treats) / treats;
     case 'boxes':
@@ -213,7 +210,7 @@ const least = <T,>(items: T[], by: (item: T) => number): T | undefined =>
 
 /** With `treatsEarned` the last goal counts what comes in, and spending does it no harm. */
 const isSaving = ({ story: { goal }, treatsEarned }: GameState) =>
-  !goal.done && (goal.kind === 'save' || (goal.kind === 'treats' && treatsEarned === undefined));
+  !goal.done && goal.kind === 'treats' && treatsEarned === undefined;
 /** Someone saving up only buys what barely dents it. */
 const isFine = (game: GameState) => (button: Button) =>
   button.isPaid && (button.kind !== 'thing' || !isSaving(game) || button.price * 10 <= game.treats);

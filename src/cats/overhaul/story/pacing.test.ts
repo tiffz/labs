@@ -14,11 +14,11 @@ vi.hoisted(() => window.history.replaceState(null, '', process.env.TRY ? `?try=$
  * whole story. `goal`: one goal, except the last. `end`: the whole story.
  */
 const CEILINGS: Record<string, { early: number; dull: number; goal: number; end: number }> = {
-  'fast tapper': { early: 74, dull: 205, goal: 58, end: 1850 },
-  'slow explorer': { early: 75, dull: 277, goal: 638, end: 2960 },
-  'comes and goes': { early: 75, dull: 211, goal: 251, end: 1107 },
-  'best deal': { early: 125, dull: 125, goal: 77, end: 1294 },
-  'first-timer': { early: 205, dull: 307, goal: 490, end: 2220 },
+  'fast tapper': { early: 74, dull: 205, goal: 43, end: 1832 },
+  'slow explorer': { early: 75, dull: 216, goal: 427, end: 2702 },
+  'comes and goes': { early: 75, dull: 77, goal: 77, end: 797 },
+  'best deal': { early: 99, dull: 117, goal: 157, end: 1213 },
+  'first-timer': { early: 123, dull: 413, goal: 928, end: 2739 },
 };
 
 const EARLY = 10 * 60;

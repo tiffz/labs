@@ -153,6 +153,8 @@ Read this before you propose anything. Do not offer a turned-down idea again unl
 
 "Next level", "gravitas" and "less like shovelware" mean better **colour choices inside the flat style**. They do not mean more depth, texture, detail or a new typeface.
 
+**Open again:** beds and trees. The owner wants many shapes of both, so the round bed is one of them, not the only one.
+
 ### How to change the art
 
 1. Say what is wrong in one sentence, and point to it in a screenshot.
@@ -168,5 +170,3 @@ Read this before you propose anything. Do not offer a turned-down idea again unl
 4. Open `/cats/overhaul/?debug`, press Randomize Furniture ten times, and look at 390 and 1440 wide, with the cat on it, in it and beside it.
 5. Shrink the picture to a quarter. The cat is still the first thing you see, and you can name the new thing.
 6. Run `npm run pictures -- /cats/overhaul/`. Send Tiff the numbered picture and say which you would pick. A no goes in the table above, with the reason.
-
-Gameplay systems and engine notes: [`DEVELOPMENT.md`](DEVELOPMENT.md) · [`AGENTS.md`](AGENTS.md).

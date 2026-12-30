@@ -57,10 +57,13 @@ it('is the same game as ever without the address', async () => {
       GameEconomyService.calculateEconomy(midway(game, { thingQuantities: { ceramic_bowl, slow_feeder: 2, cardboard_box: 4 } }))
     ),
     Array.from({ length: 15 }, (_, reviews) => goalChoices(midway(game, { story: { ...story, reviews } }))),
+    Array.from({ length: 6 }, (_, reviews) =>
+      goalChoices(midway(game, { unlockedJobs: ['box_factory', 'software_developer'], story: { ...story, reviews } }))
+    ),
     goalChoices(midway(game, { jobLevels: { entrepreneur: 1 } })),
   ]);
   // Taken from the game as it was before the proposal. Change it only when the game itself changes.
-  expect(createHash('sha256').update(all).digest('hex').slice(0, 16)).toBe('3c2e19c394b21f72');
+  expect(createHash('sha256').update(all).digest('hex').slice(0, 16)).toBe('179f1faf205755ef');
 });
 
 const levelThatOpensTheNextJob = async (address: string) => {

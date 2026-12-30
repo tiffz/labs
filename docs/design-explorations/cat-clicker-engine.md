@@ -29,18 +29,18 @@ The loop stays: work, treats, things, love. Toys make it worth looking up from t
 - **The cat gets bored of the same toy.** Five kinds of toy beat five of one. That gives a reason to widen the home without watching numbers.
 - **Toys differ by kind, never by roll.** A mouse is chased, a plush is carried and slept on, a crinkle toy is sat on, a feather is leapt at. How each one looks is luck, and only looks.
 
-| Thing                                     | What the cat does                     | What varies                                                                          | What stays fixed                                 |
-| ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| Box                                       | Hides, sits, very rarely bites        | Everything (built)                                                                   | Front-on, one or two ideas                       |
-| Bowl                                      | Eats                                  | Glaze, print, food (built)                                                           | Low and round                                    |
-| Bed                                       | Curls up with its chin on the lip     | Family: ring, cushion, cave, basket, hammock, tiny sofa. Then colour, cushion, print | Each family's curves, drawn by hand and approved |
-| Cat tree                                  | Climbs, sits, bats the toy, scratches | Number, height and side of platforms, posts, cushions, a cave, toys                  | Every platform edge-on, reachable and steady     |
-| Mouse, ball, feather, crinkle, plush      | Chases, bats, leaps, sits on, carries | Shape, colour, tail, face                                                            | One plain silhouette each                        |
-| Maze, moving toy                          | Pokes a paw in, stalks                | Holes, track, cover                                                                  |                                                  |
-| Cat plant                                 | Nibbles, then naps                    | Pot, leaves                                                                          | The one green thing                              |
-| Rug, wallpaper, carpet                    | Rolls on the rug                      | Pattern, colours, border                                                             | Quiet, so furniture still stands out             |
-| Painting                                  | Made by your cat                      | Paw prints, tail swipes, blobs, drawn from the room's colours                        | The frame                                        |
-| Lamp, chair, table, shelf, couch, counter | Sits on top, knocks one thing off     | A few approved outlines, colours, legs, trim                                         | Your drawings remain the first of each           |
+| Thing                                     | What the cat does                     | What varies                                                               | What stays fixed                                 |
+| ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------ |
+| Box                                       | Hides, sits, very rarely bites        | Everything (built)                                                        | Front-on, one or two ideas                       |
+| Bowl                                      | Eats                                  | Glaze, print, food (built)                                                | Low and round                                    |
+| Bed                                       | Curls up with its chin on the lip     | Family: ring, cushion, cave, basket, hammock. Then colour, cushion, print | Each family's curves, drawn by hand and approved |
+| Cat tree                                  | Climbs, sits, bats the toy, scratches | Number, height and side of platforms, posts, cushions, a cave, toys       | Every platform edge-on, reachable and steady     |
+| Mouse, ball, feather, crinkle, plush      | Chases, bats, leaps, sits on, carries | Shape, colour, tail, face                                                 | One plain silhouette each                        |
+| Maze, moving toy                          | Pokes a paw in, stalks                | Holes, track, cover                                                       |                                                  |
+| Cat plant                                 | Nibbles, then naps                    | Pot, leaves                                                               | The one green thing                              |
+| Rug, wallpaper, carpet                    | Rolls on the rug                      | Pattern, colours, border                                                  | Quiet, so furniture still stands out             |
+| Painting                                  | Made by your cat                      | Paw prints, tail swipes, blobs, drawn from the room's colours             | The frame                                        |
+| Lamp, chair, table, shelf, couch, counter | Sits on top, knocks one thing off     | A few approved outlines, colours, legs, trim                              | Your drawings remain the first of each           |
 
 **Paintings** are the cat's own, made when it has walked through something it should not have. They are never sold and never a job: the cat does not work.
 

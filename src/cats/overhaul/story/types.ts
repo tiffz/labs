@@ -9,8 +9,6 @@ export type GoalKind =
   | 'cheeks'
   | 'things'
   | 'boxes'
-  | 'upgrades'
-  | 'save'
   | 'treats';
 
 export interface Goal {
