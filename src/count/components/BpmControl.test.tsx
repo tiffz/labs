@@ -59,6 +59,13 @@ describe('holding a BPM button', () => {
     expect(onChange.mock.calls.length).toBeGreaterThanOrEqual(4);
   });
 
+  it('ignores a held right button', () => {
+    const { onChange, plus } = renderControl();
+    fireEvent.pointerDown(plus, { button: 2 });
+    holdFor(REPEAT_DELAY + REPEAT_INTERVAL * 5);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('stops when the browser CANCELS the pointer', () => {
     /*
      * The reported bug. `pointercancel` is what a touch device sends when a

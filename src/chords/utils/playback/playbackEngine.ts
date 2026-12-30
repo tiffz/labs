@@ -78,8 +78,6 @@ export class PlaybackEngine {
   private scheduler: PlaybackScheduler | null = null;
   /** Calls `uiTick` every frame, or from a timer in a hidden tab, where no frames fire. */
   private readonly uiLoop = new PreciseScheduler();
-  /** Audio time the notes are queued up to. */
-  private queuedUntil = 0;
   
   // Configuration
   private styledChords: StyledChordNotes[] = [];
@@ -92,13 +90,10 @@ export class PlaybackEngine {
   // Pending changes for measure boundary application
   private pendingChanges: PendingChanges | null = null;
   
-  // Set when the notes are queued again after an edit
-  private needsRecoveryScheduling: boolean = false;
   
   // Constants
   private readonly LOOKAHEAD_MS = 200;      // Schedule 200ms ahead (increased for stability)
   private readonly SCHEDULE_INTERVAL_MS = 50;  // Check every 50ms
-  private readonly RECOVERY_LOOKBACK_BEATS = 0.5;  // Look back half a beat during recovery
   /**
    * Schedules the first chord, and the metronome click with it, ahead of the clock. At 50 ms the click
    * came up to 42 ms late on a slow CI machine.
@@ -382,24 +377,14 @@ export class PlaybackEngine {
     const currentBeat = beatsElapsed - currentLoop * totalBeats;
     // A hidden tab ticks about once a second, so it queues further ahead.
     const lookaheadSec = document.hidden ? CHART_BACKGROUND_LOOK_AHEAD_SEC : this.LOOKAHEAD_MS / 1000;
-    this.queuedUntil = Math.max(this.queuedUntil, ctx.currentTime + lookaheadSec);
     const lookaheadBeats = lookaheadSec * (this.transport.tempo / 60);
     
-    // Calculate scheduling range
-    // During recovery, look back slightly to catch any notes we might have missed
-    const lookback = this.needsRecoveryScheduling ? this.RECOVERY_LOOKBACK_BEATS : 0;
-    const fromBeat = Math.max(0, currentBeat - lookback);
     const toBeat = currentBeat + lookaheadBeats;
-    
-    // Clear recovery flag after using it
-    if (this.needsRecoveryScheduling) {
-      this.needsRecoveryScheduling = false;
-    }
     
     // A short progression can come round more than once inside the look-ahead
     for (let pass = 0; pass * totalBeats < toBeat; pass += 1) {
       const passStart = pass * totalBeats;
-      const from = Math.max(0, fromBeat - passStart);
+      const from = Math.max(0, currentBeat - passStart);
       const to = Math.min(toBeat - passStart, totalBeats);
       this.trebleTrack?.scheduleNotesInRange(from, to, this.transport, currentLoop + pass);
       this.bassTrack?.scheduleNotesInRange(from, to, this.transport, currentLoop + pass);
@@ -484,16 +469,9 @@ export class PlaybackEngine {
   private forceReschedule(): void {
     if (!this.transport?.isPlaying()) return;
     
-    // Enable recovery mode for extended scheduling window
-    this.needsRecoveryScheduling = true;
-    
-    // A hidden tab queued seconds of the old music: call it off, or both versions sound
-    const now = this.getAudioContext().currentTime;
-    if (this.queuedUntil > now + this.LOOKAHEAD_MS / 1000) {
-      this.trebleTrack?.stopAll(50);
-      this.bassTrack?.stopAll(50);
-    }
-    this.queuedUntil = 0;
+    // The notes queued ahead are the old music. Call them off, or both versions sound
+    this.trebleTrack?.cancelPending();
+    this.bassTrack?.cancelPending();
     
     // Reset track scheduling state
     this.trebleTrack?.resetScheduling();
@@ -604,10 +582,8 @@ export class PlaybackEngine {
     this.trebleTrack?.stopAll(50);
     this.bassTrack?.stopAll(50);
     
-    // Clear pending changes and recovery state
+    // Clear pending changes
     this.pendingChanges = null;
-    this.needsRecoveryScheduling = false;
-    this.queuedUntil = 0;
     
     // Final UI update to clear highlights
     if (this.onUpdate) {
@@ -709,7 +685,7 @@ export class PlaybackEngine {
       this.bassTrack.setInstrument(newInstrument);
     }
     
-    // Force immediate rescheduling with recovery mode
+    // Force immediate rescheduling
     this.forceReschedule();
   }
   

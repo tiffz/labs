@@ -148,6 +148,28 @@ export default [
     },
   },
 
+  // Frames stop in a hidden tab, and sound driven by them stops too. Audio code loops through
+  // PreciseScheduler, which swaps to a timer there. Exempt a line, with the reason, if it has its
+  // own timer or only draws.
+  {
+    files: [
+      'src/shared/{audio,rhythm,hooks,playback}/**/*.{ts,tsx}',
+      'src/chords/utils/playback/**/*.ts',
+    ],
+    ignores: ['**/*.test.{ts,tsx}', '**/__test__/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ":matches(Identifier[name='requestAnimationFrame'], Literal[value='requestAnimationFrame'])",
+          message:
+            'Frames stop in a hidden tab, so sound driven by them stops. Loop through PreciseScheduler.startLoop.',
+        },
+      ],
+    },
+  },
+
   // Known fault, not an exception: a hidden tab stalls Encore's sync here. Another change owns the
   // file. Delete this block when it calls afterPaint.
   {

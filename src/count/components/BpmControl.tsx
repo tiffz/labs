@@ -16,7 +16,10 @@ const REPEAT_INTERVAL = 80;
 /** Pointer events, so holding works by touch too. The click that ends a press makes the first step. */
 function useRepeatPress(callback: () => void) {
   const { start, stop } = useHoldToRepeat(callback, { delayMs: REPEAT_DELAY, intervalMs: REPEAT_INTERVAL });
-  return { onPointerDown: start, onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop };
+  const onPointerDown = (event: React.PointerEvent) => {
+    if (event.button === 0) start();
+  };
+  return { onPointerDown, onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop };
 }
 
 const TEMPO_MARKINGS: Array<{ min: number; max: number; italian: string; english: string }> = [

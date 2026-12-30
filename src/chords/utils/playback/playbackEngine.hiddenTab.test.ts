@@ -50,6 +50,9 @@ vi.mock('../../../shared/playback/instrumentFactory', () => ({
     playNote: ({ startTime, frequency }: PlayNoteParams) =>
       audio.notes.push({ startTime, frequency, at: audio.ctx.currentTime }),
     stopAll: () => audio.stops.push(audio.ctx.currentTime),
+    cancelPending: () => {
+      audio.notes = audio.notes.filter((n) => n.startTime <= audio.ctx.currentTime);
+    },
     connect: () => undefined,
     disconnect: () => undefined,
   }),
@@ -170,19 +173,22 @@ describe('PlaybackEngine in a hidden tab', () => {
     expectOneNotePerBeat(120, audio.ctx.currentTime);
   });
 
-  it('calls off the old notes when an edit lands while seconds of them are queued', async () => {
-    await start([bar(60), bar(62)], 120);
+  it('lets the ringing chord ring when the tempo changes with seconds queued', async () => {
+    const whole = { trebleNotes: [{ notes: [60], duration: 'w' }], bassNotes: [{ notes: [], duration: 'wr' }] };
+    await start([whole, whole] as unknown as StyledChordNotes[], 60);
     setHidden(true);
-    await seconds(1);
+    await seconds(4);
     setHidden(false);
-    audio.stops.length = 0;
-    engine.setTempo(90);
-    expect(audio.stops.length).toBeGreaterThan(0);
+    await seconds(0.5);
+    const changedAt = audio.ctx.currentTime;
+    engine.setTempo(61);
+    await seconds(9);
 
-    // On screen only 200 ms is queued, and a tempo drag must not cut the chord that is ringing.
-    await seconds(5);
-    audio.stops.length = 0;
-    engine.setTempo(100);
     expect(audio.stops).toEqual([]);
+    // The old bars 1 and 2 have started; bar 3 comes once, at the new tempo.
+    const starts = audio.notes.map((n) => n.startTime).filter((at) => at < 11);
+    expect(starts).toHaveLength(3);
+    expect(starts[1]).toBeCloseTo(4.12, 2);
+    expect(starts[2]).toBeCloseTo(changedAt + ((8.12 - changedAt) * 60) / 61, 2);
   });
 });

@@ -111,6 +111,13 @@ describe('NumericStepperField arrows', () => {
     expect(shown()).toBe(at);
   });
 
+  it('ignores the right button', () => {
+    render(<Stepper />);
+    fireEvent.mouseDown(up(), { button: 2 });
+    wait(1000);
+    expect(shown()).toBe(100);
+  });
+
   it('stops when the field is disabled, and does not start again when it comes back', () => {
     const { rerender } = render(<Stepper />);
     press();

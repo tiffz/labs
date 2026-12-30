@@ -41,7 +41,7 @@ thing that breaks. Three in one week:
 | Guard                          | Governed                 | Actually looked at                                         |
 | ------------------------------ | ------------------------ | ---------------------------------------------------------- |
 | `check:ui-copy`                | all user-facing copy     | `.tsx` only — the rhythm copy lives in `.ts`               |
-| `backgroundPlaybackGuardrails` | every rAF audio driver   | a hardcoded list of 2 files, neither the shared one        |
+| `backgroundPlaybackGuardrails` | every rAF audio driver   | 2 hardcoded files, not the shared one (now a lint rule)    |
 | `verify:quick`                 | "is this safe to commit" | `typecheck` (app), not `typecheck:full` (tests, e2e)       |
 | `check:ui-copy` (again)        | the em dash ban          | `U+2014` only — `&mdash;` renders one and sailed past      |
 | maqam staff-clip e2e           | every maqam × pattern    | one hardcoded URL, the one that happened to pass           |

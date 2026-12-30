@@ -161,7 +161,14 @@ const noDraftResetInEffect = {
   },
 };
 
-const isNamed = (n, name) => n.name === name || n.property?.name === name;
+const isIdentifier = (n, name) => n?.type === 'Identifier' && n.name === name;
+
+/** `name`, or `window.name`. Another object's method of that name is its own business. */
+const isGlobal = (n, name) =>
+  isIdentifier(n, name) ||
+  (n?.type === 'MemberExpression' &&
+    ['window', 'globalThis', 'self'].includes(n.object.name) &&
+    (n.property.name === name || n.property.value === name));
 
 const noFrameInPromise = {
   meta: {
@@ -172,15 +179,39 @@ const noFrameInPromise = {
     },
   },
   create(context) {
+    /** Does this callback, or the local function it names, settle the promise? */
+    const settles = (callback, settlers) => {
+      let node = callback;
+      if (node?.type === 'Identifier' && !settlers.includes(node.name)) {
+        let scope = context.sourceCode.getScope(node);
+        while (scope && !scope.set.has(node.name)) scope = scope.upper;
+        const def = scope?.set.get(node.name).defs[0];
+        node = def?.type === 'Parameter' ? null : def?.node;
+      }
+      let found = false;
+      walk(node, (n) => {
+        if (n.type === 'Identifier' && settlers.includes(n.name)) found = true;
+        return !found;
+      });
+      return found;
+    };
     return {
-      CallExpression(call) {
-        if (!isNamed(call.callee, 'requestAnimationFrame')) return;
-        for (let n = call.parent; n; n = n.parent) {
-          if (n.type === 'NewExpression' && isNamed(n.callee, 'Promise')) {
-            context.report({ node: call, messageId: 'frame' });
-            return;
+      NewExpression(promise) {
+        if (!isGlobal(promise.callee, 'Promise')) return;
+        const [executor] = promise.arguments;
+        if (isGlobal(executor, 'requestAnimationFrame')) context.report({ node: executor, messageId: 'frame' });
+        if (!executor || !isFunction(executor)) return;
+        const settlers = executor.params.map((p) => p.name);
+        walk(executor.body, (n) => {
+          if (
+            n.type === 'CallExpression' &&
+            isGlobal(n.callee, 'requestAnimationFrame') &&
+            settles(n.arguments[0], settlers)
+          ) {
+            context.report({ node: n, messageId: 'frame' });
           }
-        }
+          return true;
+        });
       },
     };
   },

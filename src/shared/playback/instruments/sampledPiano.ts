@@ -264,7 +264,7 @@ export class SampledPiano extends BaseInstrument {
       } catch {
         /* already stopped */
       }
-    });
+    }, clampedStartTime);
 
     source.start(clampedStartTime);
     source.stop(clampedStartTime + effectiveDuration + 0.15);

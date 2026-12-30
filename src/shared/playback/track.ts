@@ -155,6 +155,11 @@ export class Track {
     return this.gainNode.gain.value;
   }
   
+  /** Call off the queued notes that have not started */
+  cancelPending(): void {
+    this.instrument.cancelPending?.();
+  }
+  
   /**
    * Stop all sounds on this track
    */

@@ -47,6 +47,7 @@ function StepperArrow({ label, disabled, hold, onStep, children }: StepperArrowP
   const pressSteppedRef = useRef(false);
   const holdHandlers: React.ButtonHTMLAttributes<HTMLButtonElement> = {
     onMouseDown: (event) => {
+      if (event.button !== 0) return;
       event.preventDefault();
       pressSteppedRef.current = true;
       onStep();

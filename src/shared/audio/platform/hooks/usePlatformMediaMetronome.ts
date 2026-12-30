@@ -301,6 +301,7 @@ export function usePlatformMediaMetronome(
         try {
           await poll();
         } finally {
+          // eslint-disable-next-line no-restricted-syntax -- backgroundTimer polls when hidden
           if (!disposed) raf = window.requestAnimationFrame(tick);
         }
       });

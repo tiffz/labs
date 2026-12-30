@@ -288,6 +288,7 @@ export function createMediaTimelineDrumScheduler(
       return;
     }
     runTick();
+    // eslint-disable-next-line no-restricted-syntax -- backgroundTimer ticks when hidden
     raf = window.requestAnimationFrame(rafTick);
   };
 
@@ -297,6 +298,7 @@ export function createMediaTimelineDrumScheduler(
       // Tick now, as the metronome does, rather than a promise and a frame from now: by then the
       // playhead was 120-160 ms past a section start (measured), and its beat 1 was gone.
       runTick();
+      // eslint-disable-next-line no-restricted-syntax -- backgroundTimer ticks when hidden
       raf = window.requestAnimationFrame(rafTick);
     };
     if (assetsDecoded) begin();

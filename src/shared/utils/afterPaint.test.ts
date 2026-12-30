@@ -54,8 +54,9 @@ describe('afterPaint', () => {
     waitForPaint();
     await Promise.resolve();
     expect(settled).toBe(false);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(settled).toBe(true);
+    expect(vi.getTimerCount(), 'Chrome slows hidden timers to one a minute').toBe(0);
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(settled).toBe(true));
     expect(frames).toHaveLength(0);
   });
 });
