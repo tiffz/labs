@@ -2023,22 +2023,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-index-ts-mediaclocktiming",
-    "name": "MediaClockTiming",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-index-ts-mediaclockupdate",
     "name": "MediaClockUpdate",
     "path": "src/shared/audio/platform/clocks/index.ts",

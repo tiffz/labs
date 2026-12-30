@@ -11,7 +11,6 @@ export { MediaHitQueue } from './mediaHitQueue';
 export {
   type MediaLoopBounds,
   MEDIA_SLAVED_LOOK_AHEAD_SEC,
-  MediaClockTiming,
   type MediaClockReading,
   type MediaClockUpdate,
 } from './mediaClockStep';
