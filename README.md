@@ -74,7 +74,7 @@ npm run generate:labs-catalog
 npm run check:labs-catalog
 ```
 
-Within each column, apps are ordered **stable → experimental → unlisted**, with ties broken by manifest order. Per-app shells (`src/<app>/index.html`) stay hand-authored for critical CSS, theme-color, and cookie consent.
+Within each column, apps are ordered **stable → experimental → private → in-development**, with ties broken by manifest order. Per-app shells (`src/<app>/index.html`) stay hand-authored for critical CSS, theme-color, and cookie consent.
 
 Notes:
 

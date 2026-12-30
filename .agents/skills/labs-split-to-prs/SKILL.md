@@ -24,7 +24,7 @@ Compare current work to the default branch (committed + uncommitted). Summarize 
 - Mermaid diagram when multiple slices
 - Optimize for reviewer-aligned PRs with minimal unrelated diff
 - Default independent PRs off default branch; stack only when dependency is real
-- **Ask for approval before executing**
+- Post the split in one message, then do it. It is easy to undo from the snapshot below
 
 ## 3. Execute
 

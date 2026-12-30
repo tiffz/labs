@@ -35,8 +35,11 @@ export function labsDriveBaselineAt(modifiedTime: string | undefined): LabsDrive
 export class LabsDriveRemoteChangedError extends Error {
   readonly appFolderName: string;
 
-  constructor(appFolderName: string) {
-    super('Drive changed again while this device was saving. It will try again after your next edit.');
+  constructor(appFolderName: string, message?: string) {
+    super(
+      message ??
+        'Drive changed again while this device was saving. It will try again after your next edit.',
+    );
     this.name = 'LabsDriveRemoteChangedError';
     this.appFolderName = appFolderName;
   }

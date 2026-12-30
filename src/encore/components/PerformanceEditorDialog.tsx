@@ -674,9 +674,14 @@ export function PerformanceEditorDialog(props: {
                   [parent.trim()],
                   desiredName,
                   {
-                    onProgress: ({ bytesSent, bytesTotal }) => {
+                    onProgress: ({ bytesSent, bytesTotal, phase }) => {
                       const fileFrac = bytesTotal > 0 ? bytesSent / bytesTotal : 0;
                       setProgress((fileIndex + fileFrac) / fileCount);
+                      if (phase === 'waiting') {
+                        setShortcutMsg('Waiting on Google Drive to resume upload…');
+                      } else if (phase === 'uploading') {
+                        setShortcutMsg(null);
+                      }
                     },
                   },
                 );

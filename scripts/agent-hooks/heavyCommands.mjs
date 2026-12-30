@@ -50,6 +50,7 @@ const INLINE_BROWSER = [
 const LIGHT_RUNS = [
   /^icon-font\.mjs$/, // opens a browser only when given an option
   /^check-react-hooks-ratchet\.mjs --changed$/, // lints only the files this branch touched
+  /^fresh-player\.mjs (?!serve\b)/, // one step in the browser that `serve` already opened
 ];
 
 /** `< /dev/null` and `2> log` are files the shell opens, not arguments. */
@@ -88,6 +89,11 @@ function toolIsHeavy(tool, args) {
       return files[0] === 'build';
     case 'tsc':
       return true;
+    case 'cp':
+    case 'rsync':
+    case 'ditto':
+      // Tens of thousands of files. On 2026-12-30 one copy froze the test run it was copying from.
+      return files.some((word) => /(?:^|\/)node_modules\/?$/.test(word));
     default:
       return false;
   }

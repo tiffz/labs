@@ -1,12 +1,12 @@
 ---
 name: labs-architecture-review
-description: Senior-architect design gate for major technical initiatives — spawn the read-only labs-review-architecture subagent to review the technical design before build, judging requirements fit, decisions and alternatives, reversibility, interfaces, data model, failure modes, the -ilities, and simplicity, then capture accepted decisions as an ADR. Use after the product proposal is agreed and before build, for a net-new app, a new subsystem or synced data model, a shared-layer change, or a significant refactor.
+description: Senior-architect design gate for major technical initiatives — spawn the read-only labs-review-architecture subagent to review the technical design before build, judging requirements fit, decisions and alternatives, reversibility, interfaces, data model, failure modes, the -ilities, and simplicity, then capture accepted decisions as an ADR. Use after the product proposal is agreed and before build, for a new subsystem or synced data model, a shared-layer change, or a significant refactor.
 ---
 
 # Labs architecture review
 
 A design-time gate for **major technical initiatives**. After the product is
-agreed (`labs-pm-review`) and before code, a senior architect
+agreed (`labs-first-draft`) and before code, a senior architect
 (`labs-review-architecture`) reviews the **design and its decisions** — not a diff.
 The point is to get the one-way-door decisions right while they are still cheap to
 change, and to protect the data model and the shared layer from churn.
@@ -20,7 +20,7 @@ design before code starts.
 Run it after the proposal is agreed and before build, for a **major initiative** —
 any of:
 
-- A net-new micro-app or a new subsystem.
+- A new subsystem, or a new app that will sync data.
 - A new synced data model, a new sync/merge path, or a change to a data-loss defense (highest scrutiny — `docs/DRIVE_SYNC_DATA_LOSS_PREVENTION.md`).
 - A `src/shared/**` interface many apps will import, or a new cross-cutting pattern.
 - A significant refactor of an existing architecture.

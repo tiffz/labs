@@ -17618,7 +17618,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Drive requires non-final chunks to be multiples of 256 KiB.",
+    "description": "No JSDoc summary provided.",
     "tags": [
       "api"
     ],
@@ -17633,7 +17633,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Drive requires non-final chunks to be multiples of 256 KiB.",
+    "description": "No JSDoc summary provided.",
     "tags": [
       "api"
     ],
@@ -17648,7 +17648,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Drive requires non-final chunks to be multiples of 256 KiB.",
+    "description": "No JSDoc summary provided.",
     "tags": [
       "api"
     ],
@@ -17663,10 +17663,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Wait before retry `attempt`. The fixed table rides out network blips and tab suspends. A 429 or 5xx also waits at least Drive's `Retry-After`, with jitter, like every request that goes through `driveFetch`, so a throttled upload never retries early or in step with others.",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
-    "exportType": "function",
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -17676,10 +17676,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "PUT via XHR — required because browser `fetch()` treats HTTP 308 as a redirect. Drive's resumable protocol uses 308 Resume Incomplete (often with no Location), which makes `fetch` fail the request even when the chunk was accepted.",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
-    "exportType": "function",
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -17689,10 +17689,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Drive requires non-final chunks to be multiples of 256 KiB.",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
-    "exportType": "function",
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -17702,10 +17702,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Next byte offset to upload after a Range header (0 when nothing received yet).",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
-    "exportType": "function",
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -17715,10 +17715,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Parse `Range: bytes=0-N` from a 308 response; returns last received byte index, or -1 if none.",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
-    "exportType": "function",
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -17767,10 +17767,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Wait until the document is visible (Chrome suspends network when the tab is hidden).",
+    "description": "No JSDoc summary provided.",
     "tags": [],
     "appsUsing": [],
-    "exportType": "function",
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -17780,7 +17780,182 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Drive requires non-final chunks to be multiples of 256 KiB.",
+    "description": "No JSDoc summary provided.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "named",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-chunk-retry-delays-ms",
+    "name": "CHUNK_RETRY_DELAYS_MS",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "More attempts than before — each attempt waits for the tab to be visible after suspend.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-driveuploadhttpresult",
+    "name": "DriveUploadHttpResult",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "More attempts than before — each attempt waits for the tab to be visible after suspend.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-driveuploadretrydelayms",
+    "name": "driveUploadRetryDelayMs",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Wait before retry `attempt`. The fixed table rides out network blips and tab suspends. A 429 or 5xx also waits at least Drive's `Retry-After`, with jitter, like every request that goes through `driveFetch`, so a throttled upload never retries early or in step with others.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-driveuploadxhrput",
+    "name": "driveUploadXhrPut",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "PUT via XHR — required because browser `fetch()` treats HTTP 308 as a redirect. Drive's resumable protocol uses 308 Resume Incomplete (often with no Location), which makes `fetch` fail the request even when the chunk was accepted.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-isretryabledriveuploadnetworkerror",
+    "name": "isRetryableDriveUploadNetworkError",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "More attempts than before — each attempt waits for the tab to be visible after suspend.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-nextbyteafterdriverange",
+    "name": "nextByteAfterDriveRange",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Next byte offset to upload after a Range header (0 when nothing received yet).",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-parsedriveresumablerangeheader",
+    "name": "parseDriveResumableRangeHeader",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Parse `Range: bytes=0-N` from a 308 response; returns last received byte index, or -1 if none.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-throwifbrowseroffline",
+    "name": "throwIfBrowserOffline",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "When offline, bubble up immediately so outer `driveUploadFileWithNetworkRetry` can show waiting UI.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-throwifdrivekeepsrefusing",
+    "name": "throwIfDriveKeepsRefusing",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Give up once Drive has refused the same request with a 429 or 5xx more than `DRIVE_MAX_RETRY_ATTEMPTS` times, as `driveFetch` does. Each of those retries waits out `Retry-After` (up to two minutes), so the longer fixed table would stall an upload for many minutes. Network blips keep the fixed table: they say nothing about load on Drive.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-uploadretrycause",
+    "name": "UploadRetryCause",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Why the last attempt failed. A 429 or 5xx carries Drive's `Retry-After`; a dropped connection carries nothing.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-waitbeforeuploadretry",
+    "name": "waitBeforeUploadRetry",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "After a network failure: wait for the tab to be foreground, then a short backoff.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-waitfordocumentvisible",
+    "name": "waitForDocumentVisible",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Wait until the document is visible (Chrome suspends network when the tab is hidden).",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-driveresumableuploadtransport-ts-xhrtimeoutmsforbytes",
+    "name": "xhrTimeoutMsForBytes",
+    "path": "src/shared/drive/driveResumableUploadTransport.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "More attempts than before — each attempt waits for the tab to be visible after suspend.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -19497,6 +19672,64 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-createinmemorydrivefake",
+    "name": "createInMemoryDriveFake",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Faithful in-memory Google Drive fake shared across write-baseline tests (Lyrefly, Originals, etc.). Mirrors real Drive v3 behavior: - Moves `modifiedTime` and increments `etag` on every write. - Enforces HTTP `If-Match` (throws 412 when the etag no longer matches). - Serves trashed files by id with `trashed: true` (real Drive only hides trashed files from `trashed=false` listings — it does NOT 404 them on `files.get` or `files.update`).",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-drive-folder-mime",
+    "name": "DRIVE_FOLDER_MIME",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-inmemorydrivebeforepatchhook",
+    "name": "InMemoryDriveBeforePatchHook",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-inmemorydrivefile",
+    "name": "InMemoryDriveFile",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-uselabsdriveportfolioautosync-ts-labsdriveportfoliolocalchangeevent",
     "name": "LabsDrivePortfolioLocalChangeEvent",
     "path": "src/shared/drive/useLabsDrivePortfolioAutoSync.ts",
@@ -19565,6 +19798,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-verifyuploadedsidecarsize-ts-verifyuploadedsidecarsize",
+    "name": "verifyUploadedSidecarSize",
+    "path": "src/shared/drive/verifyUploadedSidecarSize.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Verify an uploaded Drive sidecar file has the byte size we sent (red-team #14/#26). Throws before the caller persists `driveFileId` or writes the referencing envelope/package JSON.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {

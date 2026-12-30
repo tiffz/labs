@@ -6,8 +6,21 @@
  * compares them with the WAV; that is the test scripts/riskyDependencies.mjs registers.
  */
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audioBufferToMp3, audioBufferToWav } from './audioCodecs';
+
+const loadCore = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('@ffmpeg/ffmpeg', () => ({
+  FFmpeg: class {
+    load = loadCore;
+    writeFile = async () => true;
+    exec = async () => 0;
+    readFile = async () => new Uint8Array([1, 2, 3]);
+    deleteFile = async () => true;
+  },
+}));
 
 const SAMPLE_RATE = 44100;
 const LENGTH = 4410; // 100ms
@@ -64,5 +77,45 @@ describe('audioCodecs render hashes', () => {
     const sine = await audioBufferToMp3(makeSineBuffer(), 128);
     const silence = await audioBufferToMp3(silent, 128);
     expect(await sha256(silence)).not.toBe(await sha256(sine));
+  });
+});
+
+describe('the downloaded ffmpeg core', () => {
+  const coreDir = path.resolve(import.meta.dirname, '../../../node_modules/@ffmpeg/core/dist/esm');
+
+  /** Answers the app's download from the installed package, with `changed` one byte longer. */
+  function serveCore(changed?: string) {
+    vi.stubGlobal('fetch', async (url: string) => {
+      const file = path.basename(url);
+      const bytes = readFileSync(path.join(coreDir, file));
+      return new Response(file === changed ? Buffer.concat([bytes, Buffer.from(' ')]) : bytes);
+    });
+  }
+
+  async function exportOgg() {
+    const { encodeAudioBuffer } = await import('./audioCodecs');
+    return encodeAudioBuffer(makeSineBuffer(), 'ogg');
+  }
+
+  beforeEach(() => {
+    vi.resetModules(); // the loaded encoder is kept for the session
+    loadCore.mockClear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Fails after an @ffmpeg/core update until audioCodecs.ts has the new version's hashes.
+  it('runs when both files are the ones we chose', async () => {
+    serveCore();
+    expect((await exportOgg()).type).toBe('audio/ogg');
+    expect(loadCore).toHaveBeenCalledOnce();
+  });
+
+  it.each(['ffmpeg-core.js', 'ffmpeg-core.wasm'])('does not run when %s is another file', async (file) => {
+    serveCore(file);
+    await expect(exportOgg()).rejects.toThrow(/Try again, or export WAV or MP3/);
+    expect(loadCore).not.toHaveBeenCalled();
+
+    serveCore();
+    await expect(exportOgg(), 'trying again downloads again').resolves.toBeInstanceOf(Blob);
   });
 });

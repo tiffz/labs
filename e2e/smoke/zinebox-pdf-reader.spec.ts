@@ -131,3 +131,34 @@ test('an imported PDF shows its pages and reopens where you stopped', async ({
     'reader reopens on page 2'
   );
 });
+
+/**
+ * pdf.js calls the Map method on every page and the Math one for embedded fonts. The first browsers
+ * with both are Safari 26.2, Firefox 144 and Chrome 147; only pdf.js's legacy build brings its own.
+ */
+const REMOVE_NEWEST_METHODS =
+  'delete Map.prototype.getOrInsertComputed; delete Math.sumPrecise;';
+
+test('the bundled sample opens in a browser without the newest methods', async ({
+  page,
+}) => {
+  await page.addInitScript(REMOVE_NEWEST_METHODS);
+  // The PDF worker has built-ins of its own.
+  let workerChanged = false;
+  await page.route(/\/pdf\.worker[^/]*\.mjs/, async (route) => {
+    const response = await route.fetch();
+    const body = `${REMOVE_NEWEST_METHODS}\n${await response.text()}`;
+    workerChanged = true;
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/zinebox/?e2eSeed=1');
+  await page.getByRole('button', { name: /Open a random unread zine/i }).click();
+  await page.getByRole('button', { name: /Single/i }).click();
+  // The sample's pages are white in the middle; an unpainted canvas reads as black.
+  await expectColour(
+    page.locator('.zinebox-reader__single canvas'),
+    [255, 255, 255],
+    'reader shows page 1'
+  );
+  expect(workerChanged).toBe(true);
+});
