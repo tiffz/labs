@@ -15,14 +15,16 @@
  */
 import {
   driveCreateFolder,
-  driveGetFileMetadata,
   driveGetMedia,
   driveGetMediaArrayBuffer,
   driveListFiles,
   driveUploadFileResumable,
   type DriveFileListRow,
 } from '../../shared/drive/driveFetch';
+import { LABS_DRIVE_APP_FOLDER_LYREFLY } from '../../shared/drive/labsDrivePortfolioLayout';
+import { LabsDriveRemoteChangedError } from '../../shared/drive/labsDriveWriteBaseline';
 import type { LabsDriveSidecarUploadOptions } from '../../shared/drive/labsPortfolioDriveBackupTypes';
+import { verifyUploadedSidecarSize } from '../../shared/drive/verifyUploadedSidecarSize';
 import { lyreflyDb, listLyreflyDirtyRows, clearLyreflyDirtyRow } from '../db/lyreflyDb';
 import type { ComicProjectSummary } from '../types';
 import {
@@ -59,8 +61,16 @@ import {
   markLyreflyPackagePullPending,
 } from './lyreflyPendingPackagePulls';
 import { projectPackageFromFiles, projectPackageToFiles, type LyreflyProjectPackageFiles } from './projectPackage';
+import { parseLayoutWire } from './projectPackageWire';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
 import { formatMissingSidecarsMessage, runSidecarBatch } from '../../shared/drive/sidecarBatchTolerance';
+
+/**
+ * Comics whose Drive folder had no `project.json` on the last pull attempt. Kept in memory so the
+ * reconcile retry can name the comic and point the user to confirmed replace instead of looping on
+ * a generic "Drive changed again" message.
+ */
+const missingProjectJsonIds = new Set<string>();
 
 type FolderCache = Map<string, Promise<string>>;
 
@@ -108,22 +118,6 @@ async function resolveFolderPath(
     currentId = await ensureChildFolder(accessToken, cache, currentId, segment);
   }
   return currentId;
-}
-
-/** Verify the uploaded Drive file has the byte size we sent (cheap checksum). */
-async function verifyUploadedSidecarSize(
-  accessToken: string,
-  fileId: string,
-  expectedBytes: number,
-  label: string,
-): Promise<void> {
-  const meta = await driveGetFileMetadata(accessToken, fileId, 'id,size');
-  const actual = Number(meta.size ?? -1);
-  if (actual !== expectedBytes) {
-    throw new Error(
-      `Upload verification failed for ${label}: Drive has ${actual} bytes, expected ${expectedBytes}. The project was not marked synced — it will retry.`,
-    );
-  }
 }
 
 async function uploadOneLyreflyProjectPackage(
@@ -283,10 +277,19 @@ export async function uploadLyreflyProjectSidecars(
       // The pull that follows must download this package even when its gallery clock looks
       // current, or the retry would be refused again.
       markLyreflyPackagePullPending(project.id);
-      refused ??= e;
+      if (missingProjectJsonIds.has(project.id)) {
+        const label = project.title?.trim() || project.id;
+        refused ??= new LabsDriveRemoteChangedError(
+          LABS_DRIVE_APP_FOLDER_LYREFLY,
+          `Cannot sync “${label}”: its Drive package is missing project.json. Open your account menu and choose “Replace Drive with this device” to rewrite it from this device.`,
+        );
+      } else {
+        refused ??= e;
+      }
       continue;
     }
     if (uploaded) {
+      missingProjectJsonIds.delete(project.id);
       for (const row of dirtyForProject) await clearLyreflyDirtyRow(row.kind, row.rowId);
     }
   }
@@ -357,6 +360,15 @@ async function fetchLyreflyProjectPackageFiles(
     { name: LYREFLY_LAYOUT_FILE, path: 'layout.json' },
   ]);
 
+  let listedPageIds: Set<string> | null = null;
+  if (files.files['layout.json']) {
+    try {
+      listedPageIds = new Set(parseLayoutWire(files.files['layout.json']).order);
+    } catch {
+      listedPageIds = null;
+    }
+  }
+
   const scriptFolder = rootByName.get(LYREFLY_SCRIPT_FOLDER);
   if (scriptFolder?.id) {
     const scriptChildren = await listChildren(accessToken, scriptFolder.id);
@@ -372,6 +384,8 @@ async function fetchLyreflyProjectPackageFiles(
     const pageNodeFolders = await listChildren(accessToken, pagesFolder.id);
     for (const nodeFolder of pageNodeFolders) {
       if (!nodeFolder.id || !nodeFolder.name) continue;
+      // Deleted pages leave their old folder on Drive; skip folders that layout.json no longer lists.
+      if (listedPageIds && !listedPageIds.has(nodeFolder.name)) continue;
       const nodeChildren = await listChildren(accessToken, nodeFolder.id);
       const nodeByName = new Map(nodeChildren.filter((r) => r.name).map((r) => [r.name as string, r]));
       await readTextFilesInto(accessToken, files, nodeByName, [
@@ -421,7 +435,11 @@ async function downloadOneLyreflyProjectPackage(
   const { files, versions } = await fetchLyreflyProjectPackageFiles(accessToken, projectFolderId);
   // Stays pending: an empty listing can be transient, and a comic cleared here would let the next
   // push adopt, and overwrite, a package this device never merged.
-  if (!files['project.json']) return;
+  if (!files['project.json']) {
+    missingProjectJsonIds.add(summary.id);
+    return;
+  }
+  missingProjectJsonIds.delete(summary.id);
 
   const pkg = projectPackageFromFiles(files);
   await applyLyreflyProjectPackageToDb(pkg);

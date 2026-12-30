@@ -100,11 +100,14 @@ export function projectPackageFromFiles(files: LyreflyProjectPackageFiles): Lyre
   }
 
   const pageNodes = new Map<string, { node: PageNode; revisions: PageRevision[] }>();
+  const listedPageIds = layoutJson ? new Set(layoutOrder) : null;
   const nodeIdPattern = /^pages\/([^/]+)\/node\.json$/;
   for (const [path, content] of Object.entries(files)) {
     const match = path.match(nodeIdPattern);
     if (!match) continue;
     const nodeId = match[1]!;
+    // Deleted pages leave their old folder on Drive; skip any node.json that layout.json no longer lists.
+    if (listedPageIds && !listedPageIds.has(nodeId)) continue;
     const node = parsePageNodeJson(content);
     const revisionsJson = files[`pages/${nodeId}/revisions.json`];
     const revisions = revisionsJson

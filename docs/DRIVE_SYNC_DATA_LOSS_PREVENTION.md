@@ -99,8 +99,14 @@ recorded version (`lyreflyPackageFileBaselines.ts`, red-team #26). A file with n
 is adopted only for a comic this device holds with no pending pull, after progress.json checks out:
 forcing a merge there would union Drive back in and restore deleted pages. So the factory checks
 progress.json **before** uploading sidecars. Encore Originals records, per song, the manifest
-`updatedAt` it last merged (`originalsSyncedClocks`) and pins the manifest write with If-Match.
-Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBaseline.test.ts`.
+`updatedAt` it last merged (`originalsSyncedClocks`) and pins the manifest and each shard write with
+If-Match. Encore repertoire intentionally keeps its persisted `lastRemoteEtag` + `lastRemoteModified`
+in Dexie `syncMeta` (`repertoireSync.ts`) rather than the session-only in-memory baseline: persisting
+both across reloads lets `runInitialSyncIfPossible` compute row-level conflict diffs after a reload
+and lets `pushRepertoireToDrive` pass `lastRemoteEtag` directly as HTTP `If-Match` without an extra
+pre-write `files.get` (a stale etag returns 412 and reconciles, upholding the same invariant).
+Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBaseline.test.ts`,
+`repertoireSync.test.ts`.
 
 § Gesture pack upload/link is Drive-first; tags/source edit Dexie-first. Empty states say Google is required for new collections.
 

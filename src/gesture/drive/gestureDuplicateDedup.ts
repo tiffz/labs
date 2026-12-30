@@ -2,10 +2,7 @@ import { filterDriveFileIdsUnderAncestors } from '../../shared/drive/driveAncest
 import { driveTrashFile } from '../../shared/drive/driveFetch';
 import { gestureDb } from '../db/gestureDb';
 import { notifyGestureLocalChange } from '../db/gestureChangeBus';
-import {
-  ensureGestureReferencePacksLayout,
-  listAllGestureReferencePacksRootIds,
-} from './gestureDriveLayout';
+import { listGestureTrashableRootIds } from './gestureDriveLayout';
 import { addGestureDriveFileTombstones } from './gestureDriveTombstones';
 import type { GestureDuplicateGroup } from './gestureDuplicateDetection';
 
@@ -74,11 +71,7 @@ export async function applyGestureDuplicateDedup(
     }
   }
 
-  const layout = await ensureGestureReferencePacksLayout(accessToken);
-  const rootIds = new Set(await listAllGestureReferencePacksRootIds(accessToken, layout.appFolderId));
-  if (rootIds.size === 0) rootIds.add(layout.referencePacksFolderId);
-  // Also allow Gesture app folder (packs nested under Reference Packs walk through it).
-  rootIds.add(layout.appFolderId);
+  const rootIds = await listGestureTrashableRootIds(accessToken);
 
   const { allowed: trashableIds } = await filterDriveFileIdsUnderAncestors(
     accessToken,
