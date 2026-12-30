@@ -16,8 +16,13 @@ vi.mock('../shared/playback/instruments/pianoSynth', () => ({
   },
 }));
 
-let clicks: { at: number; rate: number; buffer: unknown }[] = [];
+/** `heard` is when the sound itself begins: the click file opens with silence. */
+let clicks: { heard: number; rate: number }[] = [];
 let state = 'running';
+
+function silenceBefore(buffer: AudioBuffer): number {
+  return buffer.getChannelData(0).findIndex((s) => Math.abs(s) > 0.05) / buffer.sampleRate;
+}
 
 class FakeContext {
   currentTime = 5;
@@ -28,22 +33,30 @@ class FakeContext {
   }
   resume = () => new Promise<void>(() => {});
   close = async () => {};
-  createBuffer = (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
+  createBuffer = (_channels: number, length: number, sampleRate: number) => {
+    const data = new Float32Array(length);
+    return { sampleRate, getChannelData: () => data };
+  };
   createGain = () => ({ gain: { setValueAtTime() {} }, connect() {}, disconnect() {} });
   createBufferSource = () => {
     const source = {
-      buffer: null as unknown,
+      buffer: null as AudioBuffer | null,
       playbackRate: { value: 1 },
       connect() {},
       disconnect() {},
       stop() {},
-      start: (at: number) => clicks.push({ at, rate: source.playbackRate.value, buffer: source.buffer }),
+      start: (at: number, offset = 0) => {
+        const rate = source.playbackRate.value;
+        clicks.push({ heard: at + (silenceBefore(source.buffer!) - offset) / rate, rate });
+      },
     };
     return source;
   };
 }
 
-const sample = { buffer: { name: 'click' } as unknown as AudioBuffer };
+/** 46 silent samples at 1 kHz: 46 ms, as the real click file opens. */
+const clickData = new Float32Array(100).fill(0.8, 46);
+const sample = { buffer: { sampleRate: 1000, getChannelData: () => clickData } as unknown as AudioBuffer };
 
 beforeEach(() => {
   clicks = [];
@@ -65,13 +78,13 @@ describe('LessonAudio.startRun', () => {
     const bar = beatsPerBar === 4 ? 'd4 r4 m2' : 'd4 r2';
     const run = await new LessonAudio().startRun(parseTune('t', `${bar} | ${bar}`, { bpm, beatsPerBar }));
     expect(clicks).toHaveLength(beatsPerBar * 3);
-    const first = clicks[0]!.at;
+    const first = clicks[0]!.heard;
     clicks.forEach((click, i) => {
-      expect(click.at).toBeCloseTo(first + (i * 60) / bpm, 6);
+      expect(click.heard).toBeCloseTo(first + (i * 60) / bpm, 6);
       expect(click.rate > 1, `click ${i} accent`).toBe(i % beatsPerBar === 0);
     });
     // The position reads 0 on the first beat after the count-in.
-    expect(run!.position()).toBeCloseTo(5 - clicks[beatsPerBar]!.at, 6);
+    expect(run!.position()).toBeCloseTo(5 - clicks[beatsPerBar]!.heard, 6);
   });
 
   it('still clicks when the sample fails or never arrives', async () => {
