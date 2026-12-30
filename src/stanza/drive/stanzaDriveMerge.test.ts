@@ -638,6 +638,46 @@ describe('mergeDriveRowsIntoLocalLibrary', () => {
   });
 });
 
+describe('the later edit reaches both devices', () => {
+  const tempo = (bpm: number) => ({ bpm, anchorMediaTime: 0, source: 'tap' as const });
+  const sources = [
+    { from: 'YouTube song', source: { ytId: 'yt' } },
+    { from: 'upload', source: { ytId: null, localMediaFingerprint: '10:20' } },
+  ];
+  /** The row both devices end up with: one still holds `older`, the other saved `newer` later. */
+  function settle(older: Partial<StanzaSong>, newer: Partial<StanzaSong>, source: Partial<StanzaSong>): StanzaSong {
+    const before = song({ id: 's', title: 'Song', updatedAt: 1000, ...source, ...older });
+    const after = song({ id: 's', title: 'Song', updatedAt: 2000, ...source, ...newer });
+    const there = mergeDriveRowsIntoLocalLibrary([before], [after as StanzaSongDriveRow]).nextRows[0];
+    const here = mergeDriveRowsIntoLocalLibrary([after], [before as StanzaSongDriveRow]).nextRows[0];
+    expect(there).toEqual(here);
+    return here;
+  }
+
+  it.each(sources)('a corrected tempo ($from)', ({ source }) => {
+    const settled = settle({ metronomeSongCalibration: tempo(60) }, { metronomeSongCalibration: tempo(120) }, source);
+    expect(settled.metronomeSongCalibration?.bpm).toBe(120);
+  });
+
+  it.each(sources)('a corrected section tempo, next to a tempo set on the other device ($from)', ({ source }) => {
+    const settled = settle(
+      { metronomeBySegmentId: { verse: tempo(60), chorus: tempo(90) } },
+      { metronomeBySegmentId: { verse: tempo(120) } },
+      source,
+    );
+    expect(settled.metronomeBySegmentId).toEqual({ verse: tempo(120), chorus: tempo(90) });
+  });
+
+  it.each(sources)('drum patterns set for different sections on two devices ($from)', ({ source }) => {
+    const settled = settle(
+      { drumPatternBySegmentId: { verse: 'D---' } },
+      { drumPatternBySegmentId: { chorus: 'T---' } },
+      source,
+    );
+    expect(settled.drumPatternBySegmentId).toEqual({ verse: 'D---', chorus: 'T---' });
+  });
+});
+
 describe('applyStanzaConflictChoices', () => {
   it('keeps local song when choice is local and remote when choice is remote', () => {
     const local = [

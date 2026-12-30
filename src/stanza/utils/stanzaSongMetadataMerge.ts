@@ -33,42 +33,16 @@ export function mergePracticeSource(
   return local.practiceSource ?? remote.practiceSource;
 }
 
-function mergePracticeStats(local: StanzaSong, remote: MergeSide): StanzaSong['stats'] {
-  const localScore = stanzaSongPracticeCustomizationScore(local);
-  const remoteScore = stanzaSongPracticeCustomizationScore(remote);
-  if (localScore > 0 && remoteScore === 0) return local.stats ?? {};
-  if (remoteScore > 0 && localScore === 0) return remote.stats ?? {};
-  return remote.stats || local.stats ? { ...remote.stats, ...local.stats } : local.stats;
-}
-
-function mergePracticeDrumPatternBySegmentId(
-  local: StanzaSong,
-  remote: MergeSide,
-): StanzaSong['drumPatternBySegmentId'] {
-  const localScore = stanzaSongPracticeCustomizationScore(local);
-  const remoteScore = stanzaSongPracticeCustomizationScore(remote);
-  if (localScore > 0 && remoteScore === 0) return local.drumPatternBySegmentId;
-  if (remoteScore > 0 && localScore === 0) return remote.drumPatternBySegmentId;
-  const merged =
-    remote.drumPatternBySegmentId || local.drumPatternBySegmentId
-      ? { ...remote.drumPatternBySegmentId, ...local.drumPatternBySegmentId }
-      : undefined;
-  return merged && Object.keys(merged).length > 0 ? merged : undefined;
-}
-
-function mergePracticeMetronomeBySegmentId(
-  local: StanzaSong,
-  remote: MergeSide,
-): StanzaSong['metronomeBySegmentId'] {
-  const localScore = stanzaSongPracticeCustomizationScore(local);
-  const remoteScore = stanzaSongPracticeCustomizationScore(remote);
-  if (localScore > 0 && remoteScore === 0) return local.metronomeBySegmentId;
-  if (remoteScore > 0 && localScore === 0) return remote.metronomeBySegmentId;
-  const merged =
-    remote.metronomeBySegmentId || local.metronomeBySegmentId
-      ? { ...remote.metronomeBySegmentId, ...local.metronomeBySegmentId }
-      : undefined;
-  return merged && Object.keys(merged).length > 0 ? merged : undefined;
+/**
+ * Union two per-section maps; `top` wins a section both sides set. Nothing records a cleared section,
+ * so an older copy brings it back rather than risk losing one set on another device.
+ */
+function mergeSectionMaps<V>(
+  top: Record<string, V> | undefined,
+  under: Record<string, V> | undefined,
+): Record<string, V> | undefined {
+  const merged = { ...under, ...top };
+  return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
 /**
@@ -91,17 +65,6 @@ function normalizeSkippedMap(
 ): StanzaSong['skippedBySegmentId'] {
   if (!map) return undefined;
   return Object.keys(map).length > 0 ? map : undefined;
-}
-
-function mergePracticeMetronomeSongCalibration(
-  local: StanzaSong,
-  remote: MergeSide,
-): StanzaSong['metronomeSongCalibration'] {
-  const localScore = stanzaSongPracticeCustomizationScore(local);
-  const remoteScore = stanzaSongPracticeCustomizationScore(remote);
-  if (localScore > 0 && remoteScore === 0) return local.metronomeSongCalibration;
-  if (remoteScore > 0 && localScore === 0) return remote.metronomeSongCalibration;
-  return local.metronomeSongCalibration ?? remote.metronomeSongCalibration;
 }
 
 /** Once enabled on either side, stay enabled — stale remote `false` must not clear local practice toggles. */
@@ -172,65 +135,70 @@ export interface StanzaRicherMergeResult {
   markersRecoveredFromLocal: boolean;
 }
 
-/** Prefer richer section/metronome metadata when one side is sparse (e.g. thumbnail-only local bump). */
+interface StanzaRicherMergeOptions {
+  /** Keep this row's settings whatever the clocks say (Organize: the owner chose the survivor). */
+  keepLocal?: boolean;
+}
+
+/** Merge two copies of a song. Each setting comes from the newer copy that has one. */
 export function mergeStanzaRicherSongMetadata(
   local: StanzaSong,
   remote: StanzaSongDriveRow | StanzaSong,
+  opts?: StanzaRicherMergeOptions,
 ): StanzaSong {
-  return mergeStanzaRicherSongMetadataWithReport(local, remote).song;
+  return mergeStanzaRicherSongMetadataWithReport(local, remote, opts).song;
 }
 
 export function mergeStanzaRicherSongMetadataWithReport(
   local: StanzaSong,
   remote: StanzaSongDriveRow | StanzaSong,
+  opts?: StanzaRicherMergeOptions,
 ): StanzaRicherMergeResult {
   const remoteWouldWin = remote.updatedAt > local.updatedAt;
+  const [top, under] =
+    remoteWouldWin && !opts?.keepLocal ? [remote, local] : [local, remote];
+  const newer = <K extends keyof StanzaSong & keyof StanzaSongDriveRow>(key: K) =>
+    (top[key] ?? under[key]) as StanzaSong[K];
+
   const markers = mergePracticeMarkers(local, remote);
   const localMarkerCount = stanzaMarkerCount(local);
-  const remoteMarkerCount = stanzaMarkerCount(remote);
-  const mergedMarkerCount = markers.length;
   const markersRecoveredFromLocal =
-    remoteWouldWin && localMarkerCount > remoteMarkerCount && mergedMarkerCount >= localMarkerCount;
-
-  const metronomeBySegmentId = mergePracticeMetronomeBySegmentId(local, remote);
-  const drumPatternBySegmentId = mergePracticeDrumPatternBySegmentId(local, remote);
-  const skippedBySegmentId = mergePracticeSkippedBySegmentId(local, remote);
-  const stats = mergePracticeStats(local, remote);
-  const metronomeSongCalibration = mergePracticeMetronomeSongCalibration(local, remote);
-
-  const title = local.updatedAt >= remote.updatedAt ? local.title : remote.title;
-  const driveSourceFileId = resolveDriveSourceFileIdForMerge(local, remote);
-  const practiceSource = mergePracticeSource(local, remote);
+    remoteWouldWin &&
+    localMarkerCount > stanzaMarkerCount(remote) &&
+    markers.length >= localMarkerCount;
 
   return {
     song: {
       ...local,
-      title,
-      driveSourceFileId,
-      practiceSource,
+      title: remoteWouldWin ? remote.title : local.title,
+      driveSourceFileId: resolveDriveSourceFileIdForMerge(local, remote),
+      practiceSource: mergePracticeSource(local, remote),
       markers,
-      stats,
-      metronomeBySegmentId,
-      metronomeSongCalibration,
+      stats: mergeSectionMaps(top.stats, under.stats) ?? {},
+      metronomeBySegmentId: mergeSectionMaps(top.metronomeBySegmentId, under.metronomeBySegmentId),
+      metronomeSongCalibration: newer('metronomeSongCalibration'),
       deletedMarkerIds: mergeMarkerTombstones(
         local.deletedMarkerIds,
         (remote as Partial<StanzaSong>).deletedMarkerIds,
       ),
-      metronomeTimingScope: local.metronomeTimingScope ?? remote.metronomeTimingScope,
+      metronomeTimingScope: newer('metronomeTimingScope'),
       metronomeEnabled: mergePracticePlaybackToggle(local.metronomeEnabled, remote.metronomeEnabled),
-      metronomeGain: local.metronomeGain ?? remote.metronomeGain,
-      metronomeMuted: local.metronomeMuted ?? remote.metronomeMuted,
+      metronomeGain: newer('metronomeGain'),
+      metronomeMuted: newer('metronomeMuted'),
       drumsEnabled: mergePracticePlaybackToggle(local.drumsEnabled, remote.drumsEnabled),
-      drumPattern: local.drumPattern ?? remote.drumPattern,
-      drumPatternBySegmentId,
-      drumsGain: local.drumsGain ?? remote.drumsGain,
-      drumsMuted: local.drumsMuted ?? remote.drumsMuted,
-      localTransposeSemitones: local.localTransposeSemitones ?? remote.localTransposeSemitones,
-      localOriginalKey: local.localOriginalKey ?? remote.localOriginalKey,
-      playbackRate: local.playbackRate ?? remote.playbackRate,
-      primaryGain: local.primaryGain ?? remote.primaryGain,
-      primaryMuted: local.primaryMuted ?? remote.primaryMuted,
-      skippedBySegmentId,
+      drumPattern: newer('drumPattern'),
+      drumPatternBySegmentId: mergeSectionMaps(
+        top.drumPatternBySegmentId,
+        under.drumPatternBySegmentId,
+      ),
+      drumsGain: newer('drumsGain'),
+      drumsMuted: newer('drumsMuted'),
+      localTransposeSemitones: newer('localTransposeSemitones'),
+      localOriginalKey: newer('localOriginalKey'),
+      playbackRate: newer('playbackRate'),
+      primaryGain: newer('primaryGain'),
+      primaryMuted: newer('primaryMuted'),
+      skippedBySegmentId: mergePracticeSkippedBySegmentId(local, remote),
       analysisCache: local.analysisCache ?? remote.analysisCache,
       localMediaFingerprint: local.localMediaFingerprint ?? remote.localMediaFingerprint,
       /**
@@ -243,51 +211,10 @@ export function mergeStanzaRicherSongMetadataWithReport(
       driveMainMediaBytesFingerprint:
         local.driveMainMediaBytesFingerprint ?? remote.driveMainMediaBytesFingerprint,
       /** Encore federation link (ADR 0007) — otherwise it never reaches a second device. */
-      encoreSongId: local.encoreSongId ?? remote.encoreSongId,
+      encoreSongId: newer('encoreSongId'),
       stems: mergeStanzaStemTracks(local.stems, remote.stems) ?? local.stems,
       updatedAt: Math.max(local.updatedAt, remote.updatedAt),
     },
     markersRecoveredFromLocal,
-  };
-}
-
-/** Apply remote-wins sync fields while keeping practice metadata sticky via richer merge. */
-export function mergeStanzaSongWithRemotePreference(
-  local: StanzaSong,
-  remote: StanzaSongDriveRow,
-  remoteBase: StanzaSong | null,
-): StanzaRicherMergeResult {
-  const practice = mergeStanzaRicherSongMetadataWithReport(local, remoteBase ?? remote);
-  const remoteWins = remote.updatedAt > local.updatedAt;
-
-  if (!remoteWins) {
-    return practice;
-  }
-
-  const merged = practice.song;
-  return {
-    song: {
-      ...merged,
-      title: remote.title,
-      primaryGain: remote.primaryGain ?? local.primaryGain,
-      primaryMuted: remote.primaryMuted ?? local.primaryMuted,
-      metronomeTimingScope: remote.metronomeTimingScope ?? local.metronomeTimingScope,
-      metronomeEnabled: mergePracticePlaybackToggle(local.metronomeEnabled, remote.metronomeEnabled),
-      metronomeGain: remote.metronomeGain ?? local.metronomeGain,
-      metronomeMuted: remote.metronomeMuted ?? local.metronomeMuted,
-      drumsEnabled: mergePracticePlaybackToggle(local.drumsEnabled, remote.drumsEnabled),
-      drumPattern: remote.drumPattern ?? local.drumPattern,
-      drumPatternBySegmentId:
-        remote.drumPatternBySegmentId ?? local.drumPatternBySegmentId,
-      drumsGain: remote.drumsGain ?? local.drumsGain,
-      drumsMuted: remote.drumsMuted ?? local.drumsMuted,
-      localTransposeSemitones: remote.localTransposeSemitones ?? local.localTransposeSemitones,
-      localOriginalKey: remote.localOriginalKey ?? local.localOriginalKey,
-      playbackRate: remote.playbackRate ?? local.playbackRate,
-      driveSourceFileId: resolveDriveSourceFileIdForMerge(local, remote),
-      practiceSource: mergePracticeSource(local, remote),
-      updatedAt: Math.max(local.updatedAt, remote.updatedAt),
-    },
-    markersRecoveredFromLocal: practice.markersRecoveredFromLocal,
   };
 }

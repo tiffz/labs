@@ -1,7 +1,7 @@
 import type { StanzaMarker, StanzaSong, StanzaStemTrack } from '../stanza/db/stanzaDb';
 import type { StanzaSongDriveRow } from '../stanza/drive/stanzaDriveEnvelope';
 import { mergeDriveRowsIntoLocalLibrary } from '../stanza/drive/stanzaDriveMerge';
-import { type Reasons, type Field, f, req, type Table, table, KEPT, thisDevice, STUCK, TIE } from './mergeLawKit';
+import { type Reasons, type Field, f, req, type Table, table, KEPT, thisDevice, TIE } from './mergeLawKit';
 
 const STANZA_FILES = [
   'stanza/drive/stanzaDriveMerge.ts',
@@ -36,15 +36,15 @@ const stanzaFields: { [K in keyof StanzaSong]-?: Field | string } = {
   title: req('X', 'Y'),
   markers: f([verse], [{ ...verse, time: 12 }], NEEDS_RECORD, { empty: { value: [] }, beside: [chorus] }),
   deletedMarkerIds: 'delete records: they only grow',
-  stats: f({ m1: { totalMs: 5, lastPracticed: 1 } }, { m1: { totalMs: 9, lastPracticed: 2 } }, { ...STUCK, ...SECTION_MAP }, { beside: { m2: { totalMs: 1, lastPracticed: 1 } } }),
+  stats: f({ m1: { totalMs: 5, lastPracticed: 1 } }, { m1: { totalMs: 9, lastPracticed: 2 } }, SECTION_MAP, { beside: { m2: { totalMs: 1, lastPracticed: 1 } } }),
   driveSourceFileId: f('d1', 'd2', thisDevice('With no bytes here, take the link Drive has so the download can run.')),
-  encoreSongId: f('e1', 'e2', STUCK),
+  encoreSongId: f('e1', 'e2', KEPT),
   driveMainMediaBytesFingerprint: f('1:a', '2:a', BYTES),
   localMediaFingerprint: f('1:a', '2:a', BYTES),
   primaryGain: f(0.2, 0.9, KEPT),
   primaryMuted: f(true, false, KEPT),
-  metronomeBySegmentId: f({ m1: calibration(100) }, { m1: calibration(120) }, { ...STUCK, ...SECTION_MAP }, { beside: { m2: calibration(90) } }),
-  metronomeSongCalibration: f(calibration(100), calibration(120), STUCK),
+  metronomeBySegmentId: f({ m1: calibration(100) }, { m1: calibration(120) }, SECTION_MAP, { beside: { m2: calibration(90) } }),
+  metronomeSongCalibration: f(calibration(100), calibration(120), KEPT),
   localTransposeSemitones: f(1, 2, KEPT),
   practiceSource: f('youtube', 'local', KEPT),
   localOriginalKey: f('C major', 'Am', KEPT),
@@ -55,7 +55,7 @@ const stanzaFields: { [K in keyof StanzaSong]-?: Field | string } = {
   playbackRate: f(0.5, 0.75, KEPT),
   drumsEnabled: f(true, false, STAYS_ON),
   drumPattern: f('D---', 'T---', KEPT),
-  drumPatternBySegmentId: f({ m1: 'D---' }, { m1: 'T---' }, { order: 'BUG: a newer copy from Drive replaces the whole map, so sections set here are lost.', ...SECTION_MAP }, { beside: { m2: 'K---' } }),
+  drumPatternBySegmentId: f({ m1: 'D---' }, { m1: 'T---' }, SECTION_MAP, { beside: { m2: 'K---' } }),
   drumsGain: f(0.2, 0.9, KEPT),
   drumsMuted: f(true, false, KEPT),
   skippedBySegmentId: f({ m1: true }, { m2: true }),
@@ -131,7 +131,6 @@ export const STANZA: Table[] = [
     fields: {
       ...stanzaFields,
       driveSourceFileId: 'the "Stanza song" table',
-      stats: f({ m1: 1 }, { m1: 2 }, { order: STUCK.order, ...SECTION_MAP }, { beside: { m2: 1 } }),
       metronomeEnabled: f(true, false, UPLOAD_TOGGLE),
       drumsEnabled: f(true, false, UPLOAD_TOGGLE),
     },

@@ -7,7 +7,7 @@ import {
 import {
   mergeStanzaRicherSongMetadata,
   mergeStanzaRicherSongMetadataWithReport,
-  mergeStanzaSongWithRemotePreference,
+  type StanzaRicherMergeResult,
 } from '../utils/stanzaSongMetadataMerge';
 import { consolidateStanzaSongDuplicates } from '../utils/stanzaSongDeduplication';
 import { STANZA_SONG_MERGED_FIELDS } from '../utils/stanzaSongMergePolicy';
@@ -58,13 +58,6 @@ export interface StanzaDriveMergeOptions {
    * [ADR 0028](../../../docs/adr/0028-stanza-organize-cross-source-merge-contract.md).
    */
   localSongTombstoneIds?: ReadonlySet<string>;
-}
-
-function stemMetaFromRemote(
-  localStems: StanzaStemTrack[] | undefined,
-  remoteStems: StanzaStemDriveRow[] | undefined,
-): StanzaStemTrack[] | undefined {
-  return mergeStanzaStemTracks(localStems, remoteStems);
 }
 
 function stemsFromDriveRowMetadata(
@@ -122,56 +115,14 @@ export function stanzaSongFromDriveRow(row: StanzaSongDriveRow): StanzaSong | nu
   return songFieldsFromDriveRow(row);
 }
 
-function mergeOneSong(
-  local: StanzaSong,
-  remote: StanzaSongDriveRow,
-): { song: StanzaSong; markersRecoveredFromLocal: boolean } {
-  if (local.updatedAt >= remote.updatedAt) {
-    const r = mergeStanzaRicherSongMetadataWithReport(local, remote);
-    return { song: r.song, markersRecoveredFromLocal: r.markersRecoveredFromLocal };
+function mergeOneSong(local: StanzaSong, remote: StanzaSongDriveRow): StanzaRicherMergeResult {
+  const merged = mergeStanzaRicherSongMetadataWithReport(local, remote);
+  // An upload Drive cannot play takes a newer "off" for these, not only a newer "on".
+  if (remote.updatedAt > local.updatedAt && !stanzaSongFromDriveRow(remote)) {
+    merged.song.metronomeEnabled = remote.metronomeEnabled ?? local.metronomeEnabled;
+    merged.song.drumsEnabled = remote.drumsEnabled ?? local.drumsEnabled;
   }
-  const base = stanzaSongFromDriveRow(remote);
-  if (!base) {
-    const practice = mergeStanzaRicherSongMetadataWithReport(local, remote);
-    return {
-      song: {
-        ...practice.song,
-        title: remote.title,
-        stats: remote.stats && Object.keys(remote.stats).length > 0 ? remote.stats : practice.song.stats,
-        driveSourceFileId: remote.driveSourceFileId ?? local.driveSourceFileId,
-        primaryGain: remote.primaryGain ?? local.primaryGain,
-        primaryMuted: remote.primaryMuted ?? local.primaryMuted,
-        metronomeTimingScope: remote.metronomeTimingScope ?? local.metronomeTimingScope,
-        metronomeEnabled: remote.metronomeEnabled ?? local.metronomeEnabled,
-        metronomeGain: remote.metronomeGain ?? local.metronomeGain,
-        metronomeMuted: remote.metronomeMuted ?? local.metronomeMuted,
-        drumsEnabled: remote.drumsEnabled ?? local.drumsEnabled,
-        drumPattern: remote.drumPattern ?? local.drumPattern,
-        drumPatternBySegmentId:
-          remote.drumPatternBySegmentId ?? local.drumPatternBySegmentId,
-        drumsGain: remote.drumsGain ?? local.drumsGain,
-        drumsMuted: remote.drumsMuted ?? local.drumsMuted,
-        localTransposeSemitones: remote.localTransposeSemitones ?? local.localTransposeSemitones,
-        localOriginalKey: remote.localOriginalKey ?? local.localOriginalKey,
-        playbackRate: remote.playbackRate ?? local.playbackRate,
-        stems: stemMetaFromRemote(local.stems, remote.stems),
-        localAudioBlob: local.localAudioBlob,
-        localVideoThumbnailBlob: local.localVideoThumbnailBlob,
-      },
-      markersRecoveredFromLocal: practice.markersRecoveredFromLocal,
-    };
-  }
-  const r = mergeStanzaSongWithRemotePreference(local, remote, base);
-  return {
-    song: {
-      ...r.song,
-      localAudioBlob: local.localAudioBlob,
-      localVideoThumbnailBlob: local.localVideoThumbnailBlob,
-      stems: stemMetaFromRemote(local.stems, remote.stems),
-      localMediaFingerprint: local.localMediaFingerprint ?? remote.localMediaFingerprint,
-    },
-    markersRecoveredFromLocal: r.markersRecoveredFromLocal,
-  };
+  return merged;
 }
 
 function findLocalRowForRemoteFingerprint(
@@ -278,17 +229,11 @@ export function mergeDriveRowsIntoLocalLibrary(
       continue;
     }
     if (L && R) {
-      if (L.updatedAt >= R.updatedAt) {
-        const r = mergeStanzaRicherSongMetadataWithReport(L, R);
-        mergedRows.push(r.song);
-        if (r.markersRecoveredFromLocal) report.markersRecoveredFromLocal += 1;
-        report.mergedPreferLocal += 1;
-      } else {
-        const r = mergeOneSong(L, R);
-        mergedRows.push(r.song);
-        if (r.markersRecoveredFromLocal) report.markersRecoveredFromLocal += 1;
-        report.mergedPreferRemote += 1;
-      }
+      const r = mergeOneSong(L, R);
+      mergedRows.push(r.song);
+      if (r.markersRecoveredFromLocal) report.markersRecoveredFromLocal += 1;
+      if (L.updatedAt >= R.updatedAt) report.mergedPreferLocal += 1;
+      else report.mergedPreferRemote += 1;
     }
   }
 
