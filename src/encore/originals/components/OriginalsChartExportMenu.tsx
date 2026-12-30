@@ -15,7 +15,7 @@ import { copyTextToClipboard } from '../../../shared/music/chordChartAsciiExport
 import { buildChartPrintExportOptions, openMonospaceChartPrintWindow } from '../../../shared/music/chordChartPrintExport';
 import { useEncoreAuth } from '../../context/EncoreAuthContext';
 import { useEncoreBlockingJobs } from '../../context/EncoreBlockingJobContext';
-import { originalChartExportSubtitle } from '../originalsChartGoogleDocExport';
+import { originalChartExportSubtitle } from '../originalChartExportSubtitle';
 import type { EncoreOriginalSong } from '../types';
 import type { ChartLayout } from '../../../shared/music/chordPro/chordChartLayout';
 

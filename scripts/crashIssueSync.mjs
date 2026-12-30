@@ -32,6 +32,7 @@
  * and never printed.
  * Unit tests: src/shared/crashIssueSync.test.ts. End to end: scripts/crashBeaconE2e.mjs.
  */
+import { createHash } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -54,6 +55,20 @@ export const OVERFLOW_RECENT_MS = 3 * HOUR_MS;
 // count, never whichever comes first.
 const SIGNATURE_MARKER = /<!-- labs-crash-signature: ([0-9a-f]{16}) -->/;
 const COUNT_MARKER = /<!-- labs-crash-count: (\d+) -->/g;
+const PIPELINE_PROBLEMS_MARKER =
+  /<!-- labs-crash-pipeline-problems: ([0-9a-f]{16}) -->/g;
+
+function pipelineProblemsHash(problems) {
+  return createHash('sha256')
+    .update(problems.join('\n'))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+function readPipelineProblemsMarker(body) {
+  const matches = [...(body ?? '').matchAll(PIPELINE_PROBLEMS_MARKER)];
+  return matches.at(-1)?.[1] ?? null;
+}
 
 /** Format a time for an issue: `2026-12-13 01:45 UTC`. */
 function when(ms) {
@@ -266,6 +281,7 @@ export function planCrashIssueSync({
   }
 
   if (pipelineProblems.length > 0) {
+    const hash = pipelineProblemsHash(pipelineProblems);
     const text = [
       ...pipelineProblems.map((p) => `- ${p}`),
       '',
@@ -275,15 +291,17 @@ export function planCrashIssueSync({
     ]
       .filter((line, i, all) => line !== '' || all[i - 1] !== '')
       .join('\n');
-    actions.push(
-      pipelineIssue
-        ? {
-            type: 'pipeline-comment',
-            number: pipelineIssue.number,
-            comment: text,
-          }
-        : { type: 'pipeline-create', title: PIPELINE_TITLE, body: text }
-    );
+    const body = `${text}\n\n<!-- labs-crash-pipeline-problems: ${hash} -->`;
+    if (!pipelineIssue) {
+      actions.push({ type: 'pipeline-create', title: PIPELINE_TITLE, body });
+    } else if (readPipelineProblemsMarker(pipelineIssue.body) !== hash) {
+      actions.push({
+        type: 'pipeline-comment',
+        number: pipelineIssue.number,
+        comment: text,
+        body,
+      });
+    }
     notes.push(...pipelineProblems);
   } else if (pipelineIssue) {
     actions.push({
@@ -482,7 +500,9 @@ export async function runCrashIssueSync({
         await gh.createIssue(action.title, action.body, [PIPELINE_LABEL]);
         break;
       case 'pipeline-comment':
+        // Comment first: if it fails, the problem-set marker stays old and the next run retries.
         await gh.comment(action.number, action.comment);
+        if (action.body) await gh.updateIssue(action.number, { body: action.body });
         break;
       case 'pipeline-close':
         await gh.comment(action.number, action.comment);

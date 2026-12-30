@@ -277,6 +277,61 @@ describe('planCrashIssueSync', () => {
     ).toEqual(['pipeline-close']);
   });
 
+  it('comments on an open pipeline issue only when the set of problems changes, while keeping the run unhealthy', () => {
+    const first = planCrashIssueSync({
+      digest: null,
+      digestError: 'HTTP 502',
+      issues: [],
+      now: NOW,
+      runUrl: 'https://example.test/runs/1',
+    });
+    expect(types(first)).toEqual(['pipeline-create']);
+    expect(first.healthy).toBe(false);
+
+    const openPipeline = {
+      number: 99,
+      state: 'open',
+      body: first.actions[0].body,
+      labels: [{ name: PIPELINE_LABEL }],
+    };
+
+    // Next hourly run hits the exact same problem (different runUrl/time): stay red, do not spam comments.
+    const sameProblem = planCrashIssueSync({
+      digest: null,
+      digestError: 'HTTP 502',
+      issues: [openPipeline],
+      now: NOW + HOUR,
+      runUrl: 'https://example.test/runs/2',
+    });
+    expect(sameProblem.healthy).toBe(false);
+    expect(sameProblem.notes.join()).toContain('HTTP 502');
+    expect(sameProblem.actions).toEqual([]);
+
+    // When the problem changes, comment once and refresh the body marker so subsequent runs stay quiet.
+    const changed = planCrashIssueSync({
+      digest: null,
+      digestError: 'HTTP 503',
+      issues: [openPipeline],
+      now: NOW + 2 * HOUR,
+      runUrl: 'https://example.test/runs/3',
+    });
+    expect(changed.healthy).toBe(false);
+    expect(types(changed)).toEqual(['pipeline-comment']);
+    expect(changed.actions[0].comment).toContain('HTTP 503');
+    expect(changed.actions[0].body).toContain('HTTP 503');
+
+    const afterUpdate = { ...openPipeline, body: changed.actions[0].body };
+    const quietAgain = planCrashIssueSync({
+      digest: null,
+      digestError: 'HTTP 503',
+      issues: [afterUpdate],
+      now: NOW + 3 * HOUR,
+      runUrl: 'https://example.test/runs/4',
+    });
+    expect(quietAgain.healthy).toBe(false);
+    expect(quietAgain.actions).toEqual([]);
+  });
+
   it('reports a recent drop as a pipeline problem, and an old one as healthy', () => {
     const plan = planCrashIssueSync({
       digest: { ...digest(), overflow: 12, lastOverflowAt: NOW - HOUR },

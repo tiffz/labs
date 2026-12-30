@@ -10,7 +10,6 @@ import GestureAppShell from './components/GestureAppShell';
 import { GestureDriveBackupProvider } from './context/GestureDriveBackupContext';
 import GesturePackStatsProvider from './context/GesturePackStatsProvider';
 import { LabsBlockingJobProvider } from '../shared/jobs/LabsBlockingJobContext';
-import { seedGestureE2ePreviewFixtures } from './e2e/gestureE2eSeed';
 import { applyGestureLinenCssVars } from './design/linenTheme';
 import { gestureGoogleClientConfigured } from './hooks/useGestureDriveBackup';
 import { useGestureAutoReindex } from './hooks/useGestureAutoReindex';
@@ -58,9 +57,9 @@ function GestureAppContent(): React.ReactElement {
     }
     if (!params.has('e2eSeed')) return;
     const seedScroll = params.has('e2eScrollGrid');
-    const run = seedScroll
-      ? import('./e2e/gestureE2eSeed').then((m) => m.seedGestureE2eScrollGridFixtures())
-      : seedGestureE2ePreviewFixtures();
+    const run = import('./e2e/gestureE2eSeed').then((m) =>
+      seedScroll ? m.seedGestureE2eScrollGridFixtures() : m.seedGestureE2ePreviewFixtures(),
+    );
     void run.finally(() => setE2eSeedReady(true));
   }, []);
 
