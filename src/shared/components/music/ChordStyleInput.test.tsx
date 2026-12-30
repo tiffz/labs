@@ -32,7 +32,7 @@ describe('ChordStyleInput', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Choose chord style' }));
+    fireEvent.click(screen.getByRole('button', { name: /Choose chord style/ }));
     expect(document.querySelector('.test-style-dropdown')).toBeTruthy();
   });
 });

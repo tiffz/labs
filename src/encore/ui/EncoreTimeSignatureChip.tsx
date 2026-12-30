@@ -41,7 +41,7 @@ export function EncoreTimeSignatureChip({
           clickable
           disabled={disabled}
           label={formatTimeSignatureDisplay(value)}
-          aria-label="Change time signature"
+          aria-label={`Change time signature: ${formatTimeSignatureDisplay(value)}`}
           variant="outlined"
           onClick={() => !disabled && setOpen(true)}
           sx={{

@@ -16,7 +16,11 @@
  * time a deploy lands while a tab is open, which on this repo is several times a day.
  */
 import { describe, expect, it } from 'vitest';
-import { isStaleChunkLoadMessage, shouldReloadForPreloadError } from './labsCrashLog';
+import {
+  isStaleChunkLoadMessage,
+  runWithHandledChunkImport,
+  shouldReloadForPreloadError,
+} from './labsCrashLog';
 
 describe('isStaleChunkLoadMessage', () => {
   it('matches the exact message from the owner’s crash log', () => {
@@ -68,5 +72,16 @@ describe('reload loop guard', () => {
 
   it('allows another attempt after the cooldown — a later deploy is a new event', () => {
     expect(shouldReloadForPreloadError(1_000_000 + 60_000, 1_000_000)).toBe(true);
+  });
+});
+
+describe('runWithHandledChunkImport', () => {
+  it('resolves and rethrows transparently while balancing its in-flight guard', async () => {
+    await expect(runWithHandledChunkImport(async () => 'ok')).resolves.toBe('ok');
+    await expect(
+      runWithHandledChunkImport(async () => {
+        throw new Error('offline');
+      }),
+    ).rejects.toThrow('offline');
   });
 });

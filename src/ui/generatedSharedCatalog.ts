@@ -36639,6 +36639,31 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-utils-labscrashlog-ts-runwithhandledchunkimport",
+    "name": "runWithHandledChunkImport",
+    "path": "src/shared/utils/labsCrashLog.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Run a dynamic `import()` whose caller handles download failure inline (retry UI, fallback component) and must not lose unsaved work to a full-page reload. Vite 8.4.6+ dispatches `vite:preloadError` from `__vitePreload` before a caller's `.catch()` or `.then(_, onRejected)` runs. While a handled import is in flight, the global preload guard lets Vite rethrow to the caller instead of calling `event.preventDefault()` and reloading the page. Unhandled dynamic imports that fail concurrently still reach `window`'s `unhandledrejection` handler and reload as usual.",
+    "tags": [
+      "utils"
+    ],
+    "appsUsing": [
+      "cats",
+      "chords",
+      "corp",
+      "drums",
+      "forms",
+      "story",
+      "ui",
+      "words",
+      "zines"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-utils-labscrashlog-ts-shouldrecordcrashentry",
     "name": "shouldRecordCrashEntry",
     "path": "src/shared/utils/labsCrashLog.ts",

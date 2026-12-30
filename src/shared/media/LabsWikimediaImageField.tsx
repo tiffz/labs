@@ -60,9 +60,6 @@ export function LabsWikimediaImageField({
   };
 
   const thumbSrc = value?.thumbUrl || value?.url || null;
-  const triggerLabel = value
-    ? `${label}: ${value.title}. Change photo.`
-    : `${label}: none. Search Wikimedia Commons.`;
 
   const rootClassName = [
     'labs-wikimedia-field',
@@ -134,6 +131,7 @@ export function LabsWikimediaImageField({
         <button
           ref={triggerRef}
           type="button"
+          id={`${panelId}-trigger`}
           className={[
             'labs-wikimedia-field__trigger',
             open ? 'labs-wikimedia-field__trigger--open' : '',
@@ -141,15 +139,14 @@ export function LabsWikimediaImageField({
           ]
             .filter(Boolean)
             .join(' ')}
-          aria-labelledby={`${panelId}-label`}
-          aria-label={triggerLabel}
+          aria-labelledby={`${panelId}-label ${panelId}-trigger`}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           data-testid="labs-wikimedia-field-trigger"
           onClick={() => setOpen((wasOpen) => !wasOpen)}
         >
-          <span className="labs-wikimedia-field__preview" aria-hidden>
+          <span className="labs-wikimedia-field__preview">
             {thumbSrc ? (
               <img
                 src={thumbSrc}
@@ -161,12 +158,16 @@ export function LabsWikimediaImageField({
               <span className="labs-wikimedia-field__placeholder">Search photos</span>
             )}
           </span>
-          <span className="labs-wikimedia-field__meta" aria-hidden>
+          {' '}
+          <span className="labs-wikimedia-field__meta">
             {value ? (
               <>
                 <span className="labs-wikimedia-field__title">{value.title}</span>
                 {value.license ? (
-                  <span className="labs-wikimedia-field__license">{value.license}</span>
+                  <>
+                    {' '}
+                    <span className="labs-wikimedia-field__license">{value.license}</span>
+                  </>
                 ) : null}
               </>
             ) : (

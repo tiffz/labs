@@ -111,7 +111,7 @@ describe('App', () => {
 
   it('displays the default time signature in controls', () => {
     render(<App />);
-    expect(screen.getByRole('button', { name: 'Change time signature' })).toHaveTextContent('4 / 4');
+    expect(screen.getByRole('button', { name: /Change time signature/ })).toHaveTextContent('4 / 4');
   });
 
   it('has a default rhythm notation', () => {

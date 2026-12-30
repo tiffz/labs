@@ -610,7 +610,8 @@ export default function App() {
                   type="button"
                   className={`pulse-sound-toggle ${voiceGain > 0 ? 'is-active' : ''}`}
                   onClick={() => handleVoiceGain(voiceGain > 0 ? 0 : 1)}
-                  aria-label={voiceGain > 0 ? 'Mute voice' : 'Unmute voice'}
+                  aria-label={`VOICE: ${voiceGain > 0 ? 'ON, mute voice' : 'OFF, unmute voice'}`}
+                  aria-pressed={voiceGain > 0}
                 >
                   {voiceSubdivMuted && (
                     <PulseTooltip title="Subdivision syllables auto-muted at this tempo. only beat numbers are voiced" placement="top">
@@ -623,7 +624,8 @@ export default function App() {
                   type="button"
                   className={`pulse-sound-toggle ${clickGain > 0 ? 'is-active' : ''}`}
                   onClick={() => handleClickGain(clickGain > 0 ? 0 : 0.5)}
-                  aria-label={clickGain > 0 ? 'Mute click' : 'Unmute click'}
+                  aria-label={`CLICK: ${clickGain > 0 ? 'ON, mute click' : 'OFF, unmute click'}`}
+                  aria-pressed={clickGain > 0}
                 >
                   CLICK: {clickGain > 0 ? 'ON' : 'OFF'}
                 </button>
@@ -631,7 +633,8 @@ export default function App() {
                   type="button"
                   className={`pulse-sound-toggle ${drumGain > 0 ? 'is-active' : ''}`}
                   onClick={() => handleDrumGain(drumGain > 0 ? 0 : 0.7)}
-                  aria-label={drumGain > 0 ? 'Mute drum' : 'Unmute drum'}
+                  aria-label={`DRUM: ${drumGain > 0 ? 'ON, mute drum' : 'OFF, unmute drum'}`}
+                  aria-pressed={drumGain > 0}
                 >
                   DRUM: {drumGain > 0 ? 'ON' : 'OFF'}
                 </button>

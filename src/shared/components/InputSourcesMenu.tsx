@@ -274,7 +274,7 @@ export default function InputSourcesMenu({
         onClick={(e: MouseEvent<HTMLElement>) =>
           setAnchorEl(open ? null : e.currentTarget)
         }
-        aria-label="Input sources"
+        aria-label={`Input sources: ${summaryLabel}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         sx={{

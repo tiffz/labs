@@ -132,7 +132,13 @@ const KeyInput: React.FC<KeyInputProps> = ({
             type="button"
             className="shared-key-value-btn"
             onClick={() => !disabled && setIsOpen((previous) => !previous)}
-            aria-label={hasValue ? 'Change key' : placeholder ? `Set key (${placeholder})` : 'Set key'}
+            aria-label={
+              hasValue
+                ? `Change key: ${buttonLabel}`
+                : placeholder
+                  ? `Set key: ${placeholder}`
+                  : 'Set key'
+            }
             aria-haspopup="dialog"
             aria-expanded={isOpen}
             disabled={disabled}

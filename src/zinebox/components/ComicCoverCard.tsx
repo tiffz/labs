@@ -62,6 +62,7 @@ export default memo(function ComicCoverCard({
           comic.title,
           comic.readStatus,
           comic.progressPercentage,
+          comic.source,
         )}
       >
         <div className="zinebox-cover-card__cover">
@@ -77,6 +78,7 @@ export default memo(function ComicCoverCard({
         <p className="zinebox-cover-card__title">
           <ZineboxSearchHighlight text={comic.title} query={searchQuery} />
         </p>
+        {' '}
         <p className="zinebox-cover-card__source">
           <ZineboxSearchHighlight text={comic.source} query={searchQuery} />
         </p>

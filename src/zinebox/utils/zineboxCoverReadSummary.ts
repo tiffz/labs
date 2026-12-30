@@ -36,8 +36,10 @@ export function zineboxComicOpenAriaLabel(
   title: string,
   readStatus: ZineboxReadStatus,
   progressPercentage: number,
+  source?: string,
 ): string {
-  const base = `Open ${title}`;
+  const trimmedSource = source?.trim();
+  const base = trimmedSource ? `Open ${title}, ${trimmedSource}` : `Open ${title}`;
   if (readStatus === 'unread') return `${base}, unread`;
   if (readStatus === 'in_progress') {
     return `${base}, ${Math.round(progressPercentage)}% read`;

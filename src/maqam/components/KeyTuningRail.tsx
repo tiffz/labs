@@ -72,7 +72,7 @@ export default function KeyTuningRail({ matrix, onToggle }: KeyTuningRailProps) 
              left to disambiguate, which is the only reason the 36-chip version
              had to say "E3, E4, E5". That it applies to every octave is stated
              once, on the group. */
-          aria-label={`${name}, ${bent ? formatCents(cents) : 'equal temperament'}`}
+          aria-label={bent ? `${name}, ½♭, ${formatCents(cents)}` : `${name}, equal temperament`}
         >
           <span aria-hidden="true">{bent ? '½♭' : ''}</span>
         </button>

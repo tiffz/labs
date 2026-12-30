@@ -151,20 +151,24 @@ function BigStat({
           </Box>
         )}
       </Typography>
+      {' '}
       <Typography sx={{ ...TYPE.bodyMedium, color: 'text.secondary', mt: 1 }}>
         {label}
       </Typography>
       {subLine && (
-        <Typography
-          sx={{
-            ...TYPE.bodyMedium,
-            color: 'text.secondary',
-            mt: 0.25,
-            fontSize: '0.8125rem',
-          }}
-        >
-          {subLine}
-        </Typography>
+        <>
+          {' '}
+          <Typography
+            sx={{
+              ...TYPE.bodyMedium,
+              color: 'text.secondary',
+              mt: 0.25,
+              fontSize: '0.8125rem',
+            }}
+          >
+            {subLine}
+          </Typography>
+        </>
       )}
     </>
   );
@@ -732,9 +736,9 @@ export default function HomeScreen() {
                 accent={scalesFluent > 0}
                 onClick={() => setMasteryDialog('scale')}
                 ariaLabel={
-                  `Scales fluent: ${scalesFluent} of ${scalesTotal}. ` +
+                  `${scalesFluent} / ${scalesTotal} Scales fluent. ` +
                   (scalesMastered > 0
-                    ? `${scalesMastered} of ${scalesTotal} mastered. `
+                    ? `${scalesMastered} / ${scalesTotal} mastered. `
                     : '') +
                   'Open details.'
                 }
@@ -750,9 +754,9 @@ export default function HomeScreen() {
                   accent={arpeggiosFluent > 0}
                   onClick={() => setMasteryDialog('arpeggio')}
                   ariaLabel={
-                    `Arpeggios fluent: ${arpeggiosFluent} of ${arpeggiosTotal}. ` +
+                    `${arpeggiosFluent} / ${arpeggiosTotal} Arpeggios fluent. ` +
                     (arpeggiosMastered > 0
-                      ? `${arpeggiosMastered} of ${arpeggiosTotal} mastered. `
+                      ? `${arpeggiosMastered} / ${arpeggiosTotal} mastered. `
                       : '') +
                     'Open details.'
                   }
@@ -780,7 +784,6 @@ export default function HomeScreen() {
                 <ButtonBase
                   onClick={() => setReviewDialogOpen(true)}
                   focusRipple
-                  aria-label={`${dueForReview === 1 ? '1 exercise' : `${dueForReview} exercises`} due for review. Open list.`}
                   sx={{
                     display: 'flex',
                     width: '100%',
@@ -834,6 +837,7 @@ export default function HomeScreen() {
                   <Icon
                     name="chevron_right"
                     size={20}
+                    aria-hidden="true"
                     style={{
                       color: 'var(--mui-palette-text-secondary, #64748b)',
                       flexShrink: 0,

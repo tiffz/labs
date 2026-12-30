@@ -237,7 +237,7 @@ test.describe('Maqam Playground', () => {
 
     // E IS in Rast, and it is the note that makes Rast Rast. Changing it
     // alters the maqam, and the app has to say so.
-    await page.getByRole('button', { name: /^E, 50 cents flat$/ }).click();
+    await page.getByRole('button', { name: /^E, ½♭, 50 cents flat$/ }).click();
     await expect(page.locator('.maqam-badge')).toHaveCount(1);
     await expect(page.locator('.maqam-eyebrow[data-stale="true"]')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Reset$/ })).toBeVisible();
@@ -248,7 +248,7 @@ test.describe('Maqam Playground', () => {
     await expect(page.locator('#main')).toBeVisible({ timeout: 15_000 });
 
     // A corrupt tuning falls back to the maqam's own, so bend a degree by hand.
-    await page.getByRole('button', { name: /^E, 50 cents flat$/ }).click();
+    await page.getByRole('button', { name: /^E, ½♭, 50 cents flat$/ }).click();
     await expect(page.getByRole('button', { name: /^Reset$/ })).toBeVisible();
 
     await page.getByRole('button', { name: /^Reset$/ }).click();
@@ -982,7 +982,7 @@ test.describe('Maqam Playground', () => {
     await expect(page.locator('.maqam-eyebrow[data-stale="true"]')).toHaveCount(0);
 
     // Bend the maqam's own third away from what it is written as.
-    await page.getByRole('button', { name: /^E, 50 cents flat$/ }).click();
+    await page.getByRole('button', { name: /^E, ½♭, 50 cents flat$/ }).click();
 
     // The board must now say so, in the panel making the claims.
     await expect(page.locator('.maqam-eyebrow[data-stale="true"]')).toBeVisible();
@@ -1165,9 +1165,13 @@ test.describe('Maqam Playground', () => {
        */
       const pairUp = (leverSelector: string, keySelector: string) => {
         const levers = [...document.querySelectorAll(leverSelector)];
-        const keys = [...document.querySelectorAll(keySelector)].filter((el) =>
-          /octave 3$/.test(el.getAttribute('aria-label') ?? ''),
-        );
+        const keys = [...document.querySelectorAll(keySelector)].filter((el) => {
+          const describedBy = el.getAttribute('aria-describedby');
+          const description = describedBy
+            ? (document.getElementById(describedBy)?.textContent ?? '')
+            : (el.getAttribute('aria-label') ?? '');
+          return /octave 3$/.test(description);
+        });
         return levers.map((lever, index) => ({
           note: (lever.getAttribute('aria-label') ?? '').split(',')[0].trim(),
           key: keys[index] ?? null,
@@ -1307,7 +1311,7 @@ test.describe('Maqam Playground', () => {
     await expect(page.locator('.maqam-key--retuned')).toHaveCount(6);
 
     // One lever, three keys.
-    await page.getByRole('button', { name: /^E, 50 cents flat$/ }).click();
+    await page.getByRole('button', { name: /^E, ½♭, 50 cents flat$/ }).click();
     await expect(page.locator('.maqam-lever.is-bent')).toHaveCount(1);
     await expect(page.locator('.maqam-key--retuned')).toHaveCount(3);
   });

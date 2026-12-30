@@ -5,6 +5,7 @@
  * `lyricsAwaitDictionary` (prosodyEngine.ts) before generating a rhythm: a word the engine does not
  * know yet looks the same to it as a word no dictionary has, and gets a guessed rhythm.
  */
+import { runWithHandledChunkImport } from '../../shared/utils/labsCrashLog';
 import { DEFAULT_SONG_STRESS } from './defaultSongStress';
 import { readStressDictionary, type StressDictionary } from './stressDictionary';
 
@@ -52,7 +53,9 @@ export function isPronunciationSettled(word: string): boolean {
 export function loadProsodyDictionary(): Promise<void> {
   if (loadPromise) return loadPromise;
   if (status === 'failed') setStatus('loading');
-  loadPromise = import('../data/stressDictionary.txt?raw').then(
+  loadPromise = runWithHandledChunkImport(
+    () => import('../data/stressDictionary.txt?raw')
+  ).then(
     (mod) => {
       stressDictionary = readStressDictionary(mod.default);
       setStatus('ready');
