@@ -212,7 +212,9 @@ export function mergeStanzaRicherSongMetadataWithReport(
         local.driveMainMediaBytesFingerprint ?? remote.driveMainMediaBytesFingerprint,
       /** Encore federation link (ADR 0007) — otherwise it never reaches a second device. */
       encoreSongId: newer('encoreSongId'),
-      stems: mergeStanzaStemTracks(local.stems, remote.stems) ?? local.stems,
+      stems:
+        mergeStanzaStemTracks(local.stems, remote.stems, { preferLocal: top === local }) ??
+        local.stems,
       updatedAt: Math.max(local.updatedAt, remote.updatedAt),
     },
     markersRecoveredFromLocal,

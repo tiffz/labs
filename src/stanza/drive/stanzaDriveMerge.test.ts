@@ -676,6 +676,26 @@ describe('the later edit reaches both devices', () => {
     );
     expect(settled.drumPatternBySegmentId).toEqual({ verse: 'D---', chorus: 'T---' });
   });
+
+  it('a mix layer renamed, turned down, muted and moved', () => {
+    const layer = (id: string, label: string, gain: number, muted: boolean) => ({
+      id,
+      label,
+      gain,
+      muted,
+      driveFileId: `file-${id}`,
+      localBlob: new Blob([]),
+    });
+    const settled = settle(
+      { stems: [layer('a', 'Track 1', 1, false), layer('b', 'Drums', 1, false)] },
+      { stems: [layer('b', 'Drums', 1, false), layer('a', 'Bass', 0.4, true)] },
+      { ytId: 'yt' },
+    );
+    expect(settled.stems?.map((s) => [s.label, s.gain, s.muted])).toEqual([
+      ['Drums', 1, false],
+      ['Bass', 0.4, true],
+    ]);
+  });
 });
 
 describe('applyStanzaConflictChoices', () => {

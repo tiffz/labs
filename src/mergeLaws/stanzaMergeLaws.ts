@@ -87,7 +87,10 @@ const sectionComesBack = (left: StanzaMarker[], deleted: string[]) => (deletedOn
   const merged = deletedOnLocal ? pullStanza(edited, kept) : pullStanza(kept, edited);
   return merged.markers.some((m) => deleted.includes(m.id!));
 };
-const DRIVE_WINS = 'BUG: the copy from Drive always wins, so a name or level just set here is undone.';
+const LONGER_NAME =
+  'GAP: names have no clock of their own, so the longer one wins. That saves a rename made on the older copy, ' +
+  'and undoes a rename to something shorter.';
+const LAYER_FILE = thisDevice('Drive names the file it holds, so its id wins on either device.');
 const layerComesBack = (deletedOnLocal: boolean) => {
   const kept = { ...stanzaBase, stems: [layer], updatedAt: 1 };
   const removed = { ...stanzaBase, stems: [], updatedAt: 5 };
@@ -146,7 +149,7 @@ export const STANZA: Table[] = [
       id: 'row key',
       songClock: 'the clock',
       time: req(10, 12),
-      label: req('Verse', 'Chorus', { newer: 'BUG: the longer name wins, so a section renamed to something shorter gets its old name back.' }),
+      label: req('Verse', 'Chorus', { newer: LONGER_NAME }),
     },
   }),
   table<InSong<StanzaStemTrack>>({
@@ -160,11 +163,11 @@ export const STANZA: Table[] = [
       id: 'row key',
       songClock: 'the clock',
       localBlob: 'bytes on this device, never in the backup',
-      label: req('Bass', 'Drums', { order: DRIVE_WINS, newer: DRIVE_WINS }),
-      driveFileId: f('d1', 'd2', { order: DRIVE_WINS, newer: DRIVE_WINS, ...KEPT }),
-      driveStemBytesFingerprint: f('1:a', '2:a', { order: DRIVE_WINS, newer: DRIVE_WINS, ...KEPT }),
-      muted: f(true, false, { order: DRIVE_WINS, newer: DRIVE_WINS, ...KEPT }),
-      gain: f(0.2, 0.9, { order: DRIVE_WINS, newer: DRIVE_WINS, ...KEPT }),
+      label: req('Bass', 'Drums'),
+      driveFileId: f('d1', 'd2', LAYER_FILE),
+      driveStemBytesFingerprint: f('1:a', '2:a', LAYER_FILE),
+      muted: f(true, false, KEPT),
+      gain: f(0.2, 0.9, KEPT),
     },
   }),
 ];

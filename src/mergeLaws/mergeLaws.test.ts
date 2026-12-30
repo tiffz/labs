@@ -8,8 +8,8 @@
  *
  * Each field gets two values (plus "empty") and three clocks, and every pair is merged both ways.
  * A field that breaks a law needs a reason in `except`. A reason the field no longer needs fails the
- * test, so the table cannot go stale. `BUG:` marks a fault to fix. `GAP:` marks a delete that no merge
- * can honour yet, because nothing records it.
+ * test, so the table cannot go stale. `BUG:` marks a fault to fix. `GAP:` marks an edit no merge can
+ * honour yet, because the saved data does not record it (most often a delete).
  *
  * The tables are next to this file, one per app.
  */

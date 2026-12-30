@@ -66,7 +66,7 @@ function mergeStems(
   winnerStems: StanzaStemTrack[] | undefined,
   loserStems: StanzaStemTrack[] | undefined,
 ): StanzaStemTrack[] | undefined {
-  return mergeStanzaStemTracks(winnerStems, loserStems);
+  return mergeStanzaStemTracks(winnerStems, loserStems, { preferLocal: true });
 }
 
 /**
