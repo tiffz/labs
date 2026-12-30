@@ -8,6 +8,7 @@ import {
   stanzaMergeWouldLoseContent,
 } from './stanzaDriveConflict';
 import type { StanzaSong } from '../db/stanzaDb';
+import { applyStanzaSongPatch } from '../db/stanzaPendingEdits';
 import type { StanzaSongDriveRow } from './stanzaDriveEnvelope';
 
 function song(partial: Partial<StanzaSong> & Pick<StanzaSong, 'id'>): StanzaSong {
@@ -158,6 +159,47 @@ describe('analyzeStanzaConflict', () => {
     });
     expect(analysis.autoResolved.map((r) => r.id)).toEqual(['shared']);
     expect(analysis.needsReview).toEqual([]);
+  });
+});
+
+describe('sections deleted on purpose', () => {
+  const at = (hours: number) => Date.UTC(2026, 5, 1, hours);
+  const syncMeta = {
+    lastBackupExportedAt: new Date(at(0)).toISOString(),
+    lastCloudModifiedTime: new Date(at(0)).toISOString(),
+  };
+  const markers = [
+    { id: 'm1', time: 10, label: 'Verse' },
+    { id: 'm2', time: 20, label: 'Chorus' },
+  ];
+  /** Renamed on another device, still listing both sections. */
+  const onDrive = remote({ id: 's', title: 'Renamed', markers, updatedAt: at(1) });
+
+  it.each([
+    { name: 'one section', left: [markers[0]] },
+    { name: 'every section', left: [] },
+  ])('does not ask about $name deleted here', ({ left }) => {
+    const here = applyStanzaSongPatch(song({ id: 's', markers }), { markers: left }, { now: at(2), touchUpdatedAt: true });
+
+    const analysis = analyzeStanzaConflict({ syncMeta, localRows: [here], remoteSongs: [onDrive] });
+
+    expect(analysis.needsReview).toEqual([]);
+    expect(analysis.autoResolved.map((r) => r.id)).toEqual(['s']);
+  });
+
+  it('still asks when a section would vanish with no delete record', () => {
+    // A row with no practice data on Drive's side adds nothing to the union, so its extra section is lost.
+    const here = song({ id: 's', markers: [markers[0]], updatedAt: at(2) });
+    const bare = remote({
+      id: 's',
+      markers: [
+        { id: 'x', time: 0, label: 'A' },
+        { id: 'y', time: 0.01, label: 'B' },
+      ],
+      updatedAt: at(1),
+    });
+
+    expect(analyzeStanzaConflict({ syncMeta, localRows: [here], remoteSongs: [bare] }).needsReview).toHaveLength(1);
   });
 });
 

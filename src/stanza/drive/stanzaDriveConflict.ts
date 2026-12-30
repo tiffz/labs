@@ -84,8 +84,11 @@ export function stanzaMergeWouldLoseContent(
   remote: StanzaSongDriveRow,
 ): boolean {
   const merged = mergeStanzaRicherSongMetadata(local, remote);
-  const maxMarkers = Math.max(stanzaMarkerCount(local), stanzaMarkerCount(remote));
-  if ((merged.markers?.length ?? 0) < maxMarkers) return true;
+  // A section someone deleted is not lost content, so only count the ones with no delete record.
+  const deleted = merged.deletedMarkerIds ?? {};
+  const kept = (row: StanzaSong | StanzaSongDriveRow) =>
+    (row.markers ?? []).filter((m) => !m.id || deleted[m.id] == null).length;
+  if (merged.markers.length < Math.max(kept(local), kept(remote))) return true;
 
   const maxMet = Math.max(
     mapKeyCount(local.metronomeBySegmentId as Record<string, unknown> | undefined),
