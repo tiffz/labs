@@ -5734,7 +5734,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Single Essentia.js WASM instance for Find-the-Beat analysis, Stanza segment tempo, Piano chroma, and other shared audio ML entry points.",
+    "description": "Essentia.js (WASM) for Find-the-Beat analysis, Stanza segment tempo, key and section detection.",
     "tags": [
       "api"
     ],
@@ -5749,7 +5749,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Initialize Essentia.js WASM module (cached singleton).",
+    "description": "A new Essentia with its own empty heap. Ask for one per analysis and do not keep it. Its answers depend on what earlier runs left in the heap (`percival` can double), and it seeds noise from the clock. A new heap and a stopped clock make the same audio read the same each time.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
