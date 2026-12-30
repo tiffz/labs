@@ -1,6 +1,6 @@
 # Cat Clicker: a home the cat really uses
 
-Status: **ideas 1 to 4 are built for boxes, bowls and the bed** ([how](../../src/cats/overhaul/furniture/README.md)). A cat tree waits for the owner to choose its shapes. The rest is a plan.
+Status: **ideas 1 to 4 are built for boxes and bowls** ([how](../../src/cats/overhaul/furniture/README.md)). The bed is drawn and slept in, but has one fixed place and is not a saved item. Counts still come from `thingQuantities`. A cat tree waits for the owner to choose its shapes. The rest is a plan.
 
 The owner wants many kinds of furniture and toys, endlessly varied, that the cat sleeps in, climbs and plays with, in a game that stays simple to play. This is how the engine carries that without a special case for each thing.
 

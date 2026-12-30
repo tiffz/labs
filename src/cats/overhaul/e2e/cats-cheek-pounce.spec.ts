@@ -34,16 +34,32 @@ test.describe('Cats cheek pet and pounce flow', () => {
     });
     const lift = () => page.evaluate(() => (window as unknown as { liftWhenCaught?: number }).liftWhenCaught);
     await page.locator('.wand-button').click();
-    await expect(async () => {
-      for (const side of [-160, 160]) await page.mouse.move(x + width / 2 + side, y + height / 2, { steps: 2 });
-      await page.mouse.down();
-      await page.mouse.up();
-      expect(await lift()).toBeDefined();
-    }).toPass({ timeout: 20_000, intervals: [40] });
+    // The page waves the feather beside the cat and taps: moves sent one by one from here arrive too
+    // slowly on a busy machine, and the cat loses interest.
+    await page.evaluate(
+      ({ x, y, reach }) => {
+        let side = reach;
+        const wave = setInterval(() => {
+          side = -side;
+          const at = { clientX: x + side, clientY: y, bubbles: true };
+          const under = document.elementFromPoint(at.clientX, at.clientY) ?? document.body;
+          under.dispatchEvent(new MouseEvent('mousemove', at));
+          // A tap that lands on the leaping cat would be a pet.
+          if (under.matches('.wand-click-area')) under.dispatchEvent(new MouseEvent('click', at));
+        }, 100);
+        document.addEventListener('cat-pounce-complete', () => clearInterval(wave));
+      },
+      { x: x + width / 2, y: y + height / 2, reach: width / 2 + 40 }
+    );
+    await expect.poll(lift, { timeout: 20_000 }).toBeDefined();
     expect(Math.abs((await lift())!)).toBeLessThan(10);
-    // The first pet has a line, and nobody has petted the cat.
-    await expect(page.getByText('soft.', { exact: true })).toHaveCount(0);
     await expect(page.locator('.currency-chip').first()).not.toHaveText('0');
+    const saved = () =>
+      page.evaluate(() => {
+        const { love, story } = JSON.parse(localStorage.getItem('cats:save:v1') ?? '{}');
+        return love > 0 ? story.pets : 'the love is not saved yet';
+      });
+    await expect.poll(saved).toBe(0);
   });
 
   test('rapid cheek pets do not error and can trigger jump', async ({ page }) => {

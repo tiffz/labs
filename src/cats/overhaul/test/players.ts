@@ -299,6 +299,7 @@ export const PLAYERS: Player[] = [
     next: (all, game) => {
       const { kind: goal } = game.story.goal;
       const now = all.filter(isFine(game));
+      // At the top of one ladder, presses the icon of the next job that can still go up.
       const onCard = all.find(({ kind }) => kind === 'promotion');
       return (
         now.find((button) => button === onCard || (button.kind === 'interview' && (goal === 'job' || goal === 'first'))) ??
