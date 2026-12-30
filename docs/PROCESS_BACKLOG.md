@@ -88,7 +88,6 @@ What can lose data is in the list above.
 Dropped ideas go here, each with the trigger that would reopen it: `- Idea: trigger.`
 
 - PR preview deploys: a second regular contributor.
-- License checks in CI: commercial use.
 - Commit lint: a need for automatic changelogs.
 - A blocking duplication gate: two bugs caused by duplicate code.
 - Shrinking the knip ignore list: it hides a real find.

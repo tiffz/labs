@@ -51,12 +51,25 @@ Why:
   `open-pull-requests-limit` went from 5 to 10 so they cannot starve the catch-all.
 
 Packages that peer on each other stay in one group. Splitting `three` from `three-bvh-csg` would
-propose versions that `npm ci` rejects on the peer range, the failure the React ignore rules below
-exist for. Dependabot puts a package in the first group it matches, so the stacks sit above the
+propose versions that `npm ci` rejects on the peer range, the failure the React hold exists for
+(§ Version holds). Dependabot puts a package in the first group it matches, so the stacks sit above the
 catch-all; the guard fails if a 0.x package has no group.
 
 Rejected: one group per package. Within a peer-coupled stack it fails `npm ci`; elsewhere the
 stacks above already are single packages.
+
+## Version holds
+
+A hold keeps a package below a version that something we use does not accept yet.
+`src/shared/riskyDependencies.test.ts` fails when no peer range in the lockfile accepts the installed
+version and refuses the held one. Then move the hold to the new limit, or delete it. A Dependabot
+group PR that widens such a peer range goes red until someone moves the hold, which is intended.
+
+| Hold                         | Where            | Reason (2026-12-30)                                        |
+| ---------------------------- | ---------------- | ---------------------------------------------------------- |
+| `react`, `react-dom` `<19.4` | `dependabot.yml` | `@react-three/fiber` 9.8.2 accepts `>=19 <19.4`            |
+| `typescript` `~6.0.0`        | `package.json`   | `typescript-eslint` 8.77 accepts `<6.1.0`                  |
+| `@ffmpeg/core` `0.13.0`      | `package.json`   | `audioCodecs.ts` checks the hash of the files it downloads |
 
 ## Baseline Commands
 
@@ -127,6 +140,7 @@ Update this table whenever a phase PR lands or a non-trivial in-range bump occur
 | 2026-07-19 | 5     | `@mui/material`/`icons-material`/`system` 7→9.2; `@mui/x-date-pickers` 7→9.10. `material-react-table@3.2.1` peers allow MUI ≥6.                                                                                                                                                                            | Codemods: `deprecations/all` + `v9.0.0/system-props` (Stack `alignItems`→`sx`). Manual: `*Outline`→`*Outlined` icons; `MenuProps.PaperProps`→`slotProps.paper`; TextField `InputProps`→`slotProps.input` (EncoreBrandTextField); Typography `sx` arrays; typed styleOverride `theme`. Visual baselines may need Linux CI re-import if screenshots drift. **Post-upgrade spot-check (required):** drums icons FOUC + Playback Settings slider geometry; zines `AppSlider` host tokens; words section field heights + chord `showInputInPopover` — classes `cascade-layer-token-override` / `focus-open-popover-loop` / `parallel-control-geometry`. |
 | 2026-07-19 | 6     | TipTap 3.28, `pdfjs-dist` 5.7.284, `three` 0.185.1, `@likemybread/name-generator` 2.0.                                                                                                                                                                                                                     | TipTap: `setContent` options object, `shouldRerenderOnTransaction`, StarterKit `link: false`. pdfjs: `render({ canvas, … })` required. name-generator: object args `{ fantasy, first, gender }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 2026-12-30 | —     | `pdfjs-dist` 5.7.284→6.5.438. In range: `cross-spawn` 7.0.6→7.1.2 and the `fflate` under `three-stdlib` 0.6.10→0.6.11.                                                                                                                                                                                     | `getDocument` takes only an object: `{ url }` or `{ data }`. Zine Box now loads the **legacy** build, main file and worker, because the normal one leaves pages blank before Safari 26.2, Chrome 145 and Firefox 144. `npm audit --omit=dev`: 3 → 0. Lockfile written with `npx npm@11.21.3`; npm 10.9 strips its `libc` fields.                                                                                                                                                                                                                                                                                                                   |
+| 2026-12-30 | —     | `react` and `react-dom` 19.2.9→19.3.1, `@types/react` 19.3.0→19.3.4, and with them `scheduler` 0.27→0.28.                                                                                                                                                                                                  | Held below 19.3 for `@react-three/fiber`, which has accepted 19.3 since 9.8. Dropped the holds on `@types/react*`: nothing caps them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ## Deferred Majors (Snapshot at 2026-04-18)
 
@@ -139,5 +153,15 @@ For reference, the current known outstanding majors at the time of the Phase 1 s
 - ~~TipTap 2 → 3, `pdfjs-dist` 4 → 5, `three` 0.185, name-generator 2~~ (Phase 6 — landed 2026-07-19)
 - ~~`pdfjs-dist` 5 → 6~~ (landed 2026-12-30)
 - Still open: react-hooks Compiler rule ratchet
+
+Open majors on 2026-12-30, and what each needs:
+
+- `eslint` 9 → 10, with `@eslint/js`: `eslint-plugin-jsx-a11y` 6.10.2 and `eslint-plugin-react` 7.37.5, both the latest, stop at ESLint 9.
+- `typescript` 6 → 7: `typescript-eslint` stops below 6.1.
+- `vitest` 4 → 5, with `@vitest/coverage-v8`: no peer blocks it.
+- `@testing-library/jest-dom` 6 → 8: Vitest 5 first, and `@testing-library/dom` 10.
+- `jsdom` 28 → 31: Node 22.22.2, so raise `engines` (now 22.13).
+- `lint-staged` 16 → 17: Node 22.22.1, so raise `engines`.
+- `@fontsource/*` 5 → 6: no peer blocks it; check the visual baselines.
 
 Refresh this snapshot each time a phase PR is opened.
