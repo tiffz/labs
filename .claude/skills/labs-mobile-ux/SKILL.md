@@ -1,6 +1,6 @@
 ---
 name: labs-mobile-ux
-description: Find and fix what looks wrong on phones and tablets in a Labs app — screenshot it at seven widths, read the contact sheets, check each against a named smell list, fix, re-shoot. Use when a user says an app "looks weird on mobile", "jumbled", "cramped", has "weird margins on phone", or asks to make an app responsive or check it on a narrow screen.
+description: Find and fix what looks wrong on phones and tablets in a Labs app — picture it at seven widths with every menu open, read the contact sheets, check each against a named smell list, fix, re-shoot. Use when a user says an app "looks weird on mobile", "jumbled", "cramped", has "weird margins on phone", or asks to make an app responsive or check it on a narrow screen.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-mobile-ux/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
@@ -15,24 +15,25 @@ pass it. This skill covers that gap.
 Standards: [`docs/RESPONSIVE_DESIGN.md`](../../../docs/RESPONSIVE_DESIGN.md) § Conventions for Labs
 apps. Rule: [`responsive-design.md`](../../rules/responsive-design.md).
 
-## 1. Shoot the ladder
-
-Run the dev server (`node scripts/labs-dev-port.mjs` prints this checkout's port), then:
+## 1. Look at every width
 
 ```bash
-npm run mobile:ladder -- /<app>/
+npm run look -- /<app>/ --widths 360,390,430,550,700,820,1024
 ```
 
-It shoots 360, 390, 430, 550, 700, 820 and 1024px (touch below 900), prints measured smells per
-width, and writes `test-results/mobile-ladder/<app>-phone.png` and `<app>-tablet.png`. Flags:
-`--widths 360,700`, `--full` (whole page, not one screen), `--base <url>` (e.g. the live site).
+It uses this checkout's dev server, or starts one. It opens menus and panels (by touch below 900px),
+lists the faults it measured, worst first, says what it did not reach, and writes one contact sheet
+per width to `.cache/look/`. Without `--widths` it looks at 390, 768 and 1440. Flags:
+`--press "Button name"` (press this first), `--seconds 90` (press more of a big app), `--full` (the
+whole page, not one screen), `--out <folder>` (put the sheets there), `--base <url>` (e.g. the live
+site).
 
 The in-between widths matter most. Apps get tested at 390 and 1280; 550 and 820 are where layouts
 nobody looked at live.
 
 ## 2. Read every contact sheet
 
-**Open both PNGs and look.** The measured smells are a floor, not a verdict. For each width, walk
+**Open each PNG and look.** The measured faults are a floor, not a verdict. For each width, walk
 [`references/smells.md`](references/smells.md) top to bottom and note every hit with its width.
 
 Read the measured list with judgment: a lone control on its own row is a smell only when it
@@ -54,7 +55,7 @@ sheet or panel) is new UI: post the [`labs-ux-journey`](../labs-ux-journey/SKILL
 
 ## 4. Re-shoot and prove it
 
-Re-run the ladder and read the sheets again. Then add a test that fails on the old code — the
+Look again and read the new sheets. Then add a test that fails on the old code — the
 drums specs in `e2e/smoke/layout-heuristics-drums.spec.ts` show the shapes (rows share a top, a
 box stays inside its card). Revert the fix, watch it fail, restore it
 ([`guardrails-must-be-falsifiable.md`](../../rules/guardrails-must-be-falsifiable.md)).
@@ -66,8 +67,9 @@ the contact sheets, not your diff, so it judges what a user sees.
 
 ## 6. Codify what was new
 
-A smell you found by eye that the ladder missed: add it to `references/smells.md`. If you can
-measure it, add the check to `scripts/mobile-width-ladder.mjs` too.
+A smell you found by eye that `npm run look` missed: add it to `references/smells.md`. If you can
+measure it, add the check to `e2e/helpers/lookInPage.ts`, and to
+`e2e/smoke/look-checks.spec.ts` a page it must flag and one it must pass.
 
 ## Output
 

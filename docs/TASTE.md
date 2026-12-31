@@ -1,8 +1,8 @@
 # What Tiff likes
 
-Decisions, taken from what Tiff has corrected and praised in Labs. In each part the costliest comes first. Read it before you draw or build a new screen. An app's own `DESIGN.md` wins where they differ, and what Tiff says today wins over both.
+Decisions, taken from what Tiff has corrected and praised in Labs. Read it before you draw or build a new screen. An app's own `DESIGN.md` wins where they differ, and what Tiff says today wins over both.
 
-Use this page to throw drafts out, never to choose between two good ones. Tiff picks the look.
+Follow this page when you draw. Never use it to hold back a finished screen, or to choose between two good ones. Tiff picks the look.
 
 ## The first screen
 
@@ -13,15 +13,21 @@ Use this page to throw drafts out, never to choose between two good ones. Tiff p
 - **Nothing moves** when a state changes, a result shows or a value loads. Hold the space for it.
 - **The phone gets its own arrangement,** not the laptop page squeezed.
 - **Dense by rows and columns,** never by smaller text or tighter gaps.
+- **Text keeps clear of every border,** and things in a group sit closer than the groups do.
+- **Sort things into named groups,** most used first.
 - **A library opens on its real empty state,** with the one button that fills it. A generator opens on one simple, strong result.
 - **Pin only what is used while working,** such as playback. Titles and settings scroll away.
 
 ## The look
 
-- **Build from the app's own parts.** Every control matches its neighbours in height, corners, border, font and colour. Nothing has cost more corrections than this.
+- **Build from the app's own parts.** Every control matches its neighbours in height, corners, border, font and colour.
+- **One thing has one name, one icon, one look and the same actions** wherever it appears.
 - **Take boxes away first.** No card in a card. One border per element. Space or a hairline between groups.
+- **Secondary actions are icons without a box, not text buttons,** at the end of the row and as tall as the rest of it. Past three, put them in a ⋯ menu with their names.
+- **What can be clicked looks like it,** and what is selected stands out at a glance.
+- **Text and icons stand out from what is behind them,** in every theme and over pictures.
 - **Material icons and official logos,** never drawn by hand. Judge an app's logo at 16px.
-- **A new app has a look of its own from the first picture:** rich, colourful, taken from its subject. Linen suits the drawing studio. Riso print suits the playful ones. A bland default page is a no.
+- **A new app has a look of its own from the first picture,** in rich colours taken from its subject: soft and light for a cosy one, loud for a playful one. Linen suits the drawing studio. Riso print suits the playful ones. A bland default page is a no.
 - **An app Tiff already likes gets the one fix they name,** not a restyle.
 - **One accent,** for the main action and what is selected. Red means something went wrong.
 - **No coloured stripe on one edge of a card, and no gradient as filler.**
@@ -36,7 +42,7 @@ Use this page to throw drafts out, never to choose between two good ones. Tiff p
 
 ## Controls
 
-- **Every control works on first use, with real data.** Press each one before you hand it over. Only an off-style control has cost more corrections than a dead one.
+- **Every control works on first use, with real data.** Press each one before you hand it over.
 - **The state is true.** Loading, empty, failed and done never look alike.
 - **Edit in place.** No dialog, mode or form for a small change.
 - **Whatever people make, they can rename, change, delete and undo,** from the first version. An input takes a pick, a drop, a paste and a link.
@@ -49,7 +55,7 @@ Use this page to throw drafts out, never to choose between two good ones. Tiff p
 
 ## What to build
 
-- **A new idea starts as one small, complete loop.** No extras until that is good. Once Tiff has listed what they want, build the whole list in one go.
+- **A new idea starts as one small, complete loop.** What a short request names is part of that loop. Everything else waits until the loop is good. Once Tiff has listed what they want, build the whole list in one go.
 - **A pasted spec says what the thing does.** Its look, sample data, daily sessions and extra modes are guesses.
 - **A new app goes live at once, but unlisted.** Only Tiff makes it public.
 - **After two misses, stop tuning.** Show versions that differ in structure, then delete the losers.
