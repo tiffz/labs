@@ -213,6 +213,14 @@ export function mergeLibraries(input: {
       [here, there].every((row) => latest(updatedAt) <= latest(row.updatedAt)),
     );
 
+  /** The start of a row that both sides have. Where the versions differ, none is sure, and the merge asks. */
+  const startOfBoth = <T extends Row>(kind: Kind, here: T, there: T): T | undefined =>
+    startsOf(kind, here, there).reduce<T | undefined>((start, version) => {
+      if (!start) return version;
+      const { clashes } = mergeRow(kind, undefined, start, version, { stands: 'mine' });
+      return clashes.reduce((row, { path }) => replaceAt(row, path, undefined), start);
+    }, undefined);
+
   // Whoever wrote `theirs` has seen what it wrote before.
   const writer = writerOf(theirs, copies.at(-1));
   const byWriter = copies.filter((copy, i) => writer && writerOf(copy, copies[i - 1]) === writer);
@@ -243,7 +251,7 @@ export function mergeLibraries(input: {
       const [m, t] = [rowIn(here), rowIn(there)];
       const onRow = input.questions.filter((question) => question.kind === kind && question.rowId === id);
       const deletedAt = latest(here.deleted[id], there.deleted[id]);
-      if (m && t) return [mergeBoth(kind, before ?? startsOf(kind, m, t)[0], m, t, onRow, deletedAt)];
+      if (m && t) return [mergeBoth(kind, before ?? startOfBoth(kind, m, t), m, t, onRow, deletedAt)];
       const row = m ?? t;
       if (!row) return [];
       const wasDeleted = (m ? there : here).deleted[id] !== undefined;

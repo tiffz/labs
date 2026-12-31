@@ -507,14 +507,42 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       expect(performances.map(({ notes }) => notes)).toEqual(['First show', 'Tonight']);
     });
 
-    it.each(['before', 'after'])('undo %s the next sync loses nothing and asks nothing', async (when) => {
+    it('undo after the next sync loses nothing and asks nothing', async () => {
       const undo = await deleteWhatThePhoneChanges();
-      if (when === 'after') await sync(laptop);
+      await sync(laptop);
       expect(await undo()).toEqual([]);
 
       const { songs } = await everywhere();
       expect(songs[0]).toMatchObject({ journalMarkdown: 'An hour of notes', performanceKey: 'Eb' });
       expect([await asked(laptop), await asked(phone)]).toEqual([[], []]);
+    });
+
+    it('undo before the next sync cannot tell whether the phone put the old notes back, so it asks', async () => {
+      const undo = await deleteWhatThePhoneChanges();
+      expect(await undo()).toEqual([]);
+      await sync(laptop);
+
+      expect(await asked(laptop)).toEqual([['journalMarkdown', 'An hour of notes', 'Old notes']]);
+      await choose(laptop, 'here');
+      const { songs } = await everywhere();
+      expect(songs[0]).toMatchObject({ journalMarkdown: 'An hour of notes', performanceKey: 'Eb' });
+    });
+
+    it('undo does not let words return in silence that were taken back before', async () => {
+      const typed = await laptop.editSong('s1', { journalMarkdown: 'Typed by mistake' });
+      await save(laptop);
+      await save(phone);
+      await phone.editSong('s1', { performanceKey: 'Eb' });
+      await typed.undo();
+      await save(laptop);
+      const { undo } = await laptop.deleteLibraryRows({ songIds: ['s1'] });
+      await save(laptop);
+      await save(phone);
+      await undo();
+      await sync(laptop);
+
+      expect(await laptop.encoreDb.songs.get('s1')).toMatchObject({ journalMarkdown: 'Old notes', performanceKey: 'Eb' });
+      expect(await asked(laptop)).toEqual([['journalMarkdown', 'Old notes', 'Typed by mistake']]);
     });
 
     it('undo brings back words that were never sent', async () => {
