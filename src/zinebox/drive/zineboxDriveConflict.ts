@@ -11,6 +11,7 @@ import {
   labsPortfolioClockFromIso,
   type LabsPortfolioConflictAnalysis,
 } from '../../shared/drive/labsPortfolioConflictAnalysis';
+import type { ZineboxComic } from '../types';
 import type { ZineboxDriveEnvelopeV1 } from './zineboxDriveEnvelope';
 import type { ZineboxDriveSyncMeta } from './zineboxDriveSyncMeta';
 import type { ZineboxSyncPayload } from './zineboxDriveEnvelope';
@@ -74,22 +75,27 @@ export function analyzeZineboxConflict(params: {
   const lastRemoteSeen = labsPortfolioClockFromIso(params.syncMeta.lastCloudModifiedTime);
   const remoteUpdatedAt = labsPortfolioClockFromIso(params.remoteEnvelope.exportedAt);
   /** Comics lack per-row clocks; use progress as a weak signal plus envelope baselines. */
-  const localClock = (progress: number) => lastSyncedLocalMax + Math.round(progress * 1000);
-  const remoteClock = (progress: number) => remoteUpdatedAt + Math.round(progress * 1000);
   const localById = new Map(params.local.comics.map((c) => [c.id, c] as const));
   const remoteById = new Map(params.remoteEnvelope.comics.map((c) => [c.id, c] as const));
+  /** Titles are the only disputed field, so once either copy has a title clock, that decides. */
+  const clock = (c: ZineboxComic, baseline: number) =>
+    localById.get(c.id)?.titleUpdatedAt || remoteById.get(c.id)?.titleUpdatedAt
+      ? labsPortfolioClockFromIso(c.titleUpdatedAt)
+      : baseline + Math.round((c.progressPercentage ?? 0) * 1000);
   return analyzePortfolioRows({
     lastSyncedLocalMax,
     lastRemoteSeen,
     localRows: params.local.comics.map((c) => ({
       id: c.id,
-      updatedAt: localClock(c.progressPercentage ?? 0),
+      updatedAt: clock(c, lastSyncedLocalMax),
+      decides: c.title,
       label: c.title ?? c.id,
       kind: 'comic',
     })),
     remoteRows: params.remoteEnvelope.comics.map((c) => ({
       id: c.id,
-      updatedAt: remoteClock(c.progressPercentage ?? 0),
+      updatedAt: clock(c, remoteUpdatedAt),
+      decides: c.title,
       label: c.title ?? c.id,
       kind: 'comic',
     })),

@@ -301,8 +301,12 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
       return { local: local as L, remote: remote as R };
     },
 
-    /** Local now includes the file `json`. `saved` is the library after that merge, as it would save. */
-    pulled(json: string, modifiedTime: string | undefined, saved: unknown): void {
+    /**
+     * Local now includes the file `json`. `saved` is the library after that merge, as it would save.
+     * The person chose between the two copies of each row in `picked`, so those rows are sure: the
+     * next save carries the choice to every other device.
+     */
+    pulled(json: string, modifiedTime: string | undefined, saved: unknown, picked?: ReadonlySet<string>): void {
       const { sure, ...mark } = markOf(json, modifiedTime);
       const { base, sent } = load(appFolderName);
       const prior = (sent ?? base)?.rows ?? {};
@@ -313,6 +317,7 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
       );
       const rows = stampRows(JSON.parse(json) as Envelope, lists, sure, (key, field, r, theirs) => {
         const row = local.get(key) as Record<string, unknown> | undefined;
+        if (picked?.has(theirs.id)) return toStamp(r, true);
         const l = hashOf(row?.[field]);
         const known = prior[key]?.[field];
         // Still different, and nobody is known to have set ours: it must not pass for an edit.

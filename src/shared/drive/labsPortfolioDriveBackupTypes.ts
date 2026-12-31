@@ -1,6 +1,5 @@
 import type { LabsDriveRowBaseConfig } from './labsDriveRowBase';
-import type { LabsPortfolioConflictAnalysis } from './labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../google/LabsPortfolioConflictReviewDialog';
+import type { LabsPortfolioConflictAnalysis, LabsPortfolioConflictChoices } from './labsPortfolioConflictAnalysis';
 import type { LabsDrivePortfolioLocalChangeEvent } from './useLabsDrivePortfolioAutoSync';
 
 export type LabsPortfolioDriveSyncMeta = {
@@ -84,7 +83,7 @@ export type LabsPortfolioDriveBackupConfig<
   resolveConflictChoices?: (args: {
     local: TPayload;
     remoteEnvelope: TEnvelope;
-    choices: Map<string, LabsPortfolioConflictChoice>;
+    choices: LabsPortfolioConflictChoices;
   }) => { payload: TPayload; report: TMergeReport };
   readSyncMeta: () => LabsPortfolioDriveSyncMeta;
   writeSyncMeta: (meta: LabsPortfolioDriveSyncMeta) => void;

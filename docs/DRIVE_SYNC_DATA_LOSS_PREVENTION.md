@@ -138,6 +138,13 @@ Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBa
 - [ ] Undo snapshot before destructive merge (`snapshotBeforeMerge` / factory)
 - [ ] Never offer blind “Use Drive / Keep device” for rows with rich embedded content
 
+### A pick in the review dialog
+
+- [ ] The app's test file runs `describeConflictPicks` (`src/shared/drive/test/conflictPickSuite.tsx`): real dialog, real hook, two devices
+- [ ] Read a pick with `labsPortfolioConflictKey(kind, id)`, never a bare id
+- [ ] A pick decides only what the two copies dispute. Make the picked copy the newest (`stampPickedRows`), then run the normal merge, so everything else still unions
+- [ ] A pick counts only while the values it chose between are the same (`conflictPicksStillHold`). Give each analysis row those values in `decides`; clocks also move with other edits
+
 ### Push / auto-sync lifecycle
 
 - [ ] `labsDriveAutoPushAllowed` not bypassed on fresh devices

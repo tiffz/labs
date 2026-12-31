@@ -1,4 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { labsPortfolioConflictKey } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import { recordPractice } from '../progress/store';
 import type { ExerciseProgress, PracticeRecord, ScalesProgressData } from '../progress/types';
 import {
@@ -219,6 +221,9 @@ describe('a review flag', () => {
   });
 });
 
+const pick = (id: string, choice: 'local' | 'remote') =>
+  new Map([[labsPortfolioConflictKey('exercise', id), choice]]);
+
 describe('applyScalesConflictChoices', () => {
   const exerciseId = 'C-pentascale-major';
   const stageEarly = `${exerciseId}-p1`;
@@ -231,12 +236,63 @@ describe('applyScalesConflictChoices', () => {
   });
 
   it('keeps this device’s progress for choice=local', () => {
-    const { progress } = applyScalesConflictChoices(local, remote, new Map([[exerciseId, 'local']]));
+    const { progress } = applyScalesConflictChoices(local, remote, pick(exerciseId, 'local'));
     expect(progress.exercises[exerciseId]?.currentStageId).toBe(stageEarly);
   });
 
   it('takes Drive’s progress for choice=remote', () => {
-    const { progress } = applyScalesConflictChoices(local, remote, new Map([[exerciseId, 'remote']]));
+    const { progress } = applyScalesConflictChoices(local, remote, pick(exerciseId, 'remote'));
     expect(progress.exercises[exerciseId]?.currentStageId).toBe(stageLate);
+  });
+
+  const run = (timestamp: number) => ({
+    exerciseId,
+    stageId: stageEarly,
+    timestamp,
+    accuracy: 1,
+    noteCount: 5,
+    correctCount: 5,
+  });
+
+  it.each(['local', 'remote'] as const)('keeps the practice runs of both devices for choice=%s', (choice) => {
+    const { progress } = applyScalesConflictChoices(
+      baseProgress({ exercises: { [exerciseId]: exercise(exerciseId, { history: [run(1)] }) } }),
+      baseProgress({ exercises: { [exerciseId]: exercise(exerciseId, { history: [run(2)] }) } }),
+      pick(exerciseId, choice),
+    );
+    expect(progress.exercises[exerciseId]?.history.map((r) => r.timestamp)).toEqual([2, 1]);
+  });
+
+  it('does not reset the learner when Drive’s stages come from another build', () => {
+    const { progress } = applyScalesConflictChoices(
+      baseProgress({
+        exercises: { [exerciseId]: exercise(exerciseId, { completedStageId: stageEarly, currentStageId: stageLate }) },
+      }),
+      baseProgress({
+        exercises: {
+          [exerciseId]: exercise(exerciseId, { completedStageId: 'gone-1', currentStageId: 'gone-2' }),
+        },
+      }),
+      pick(exerciseId, 'remote'),
+    );
+    expect(progress.exercises[exerciseId]).toMatchObject({ completedStageId: stageEarly, currentStageId: stageLate });
+  });
+
+  it('takes the stage it knows when only one of Drive’s two stages is from another build', () => {
+    const { progress } = applyScalesConflictChoices(
+      baseProgress({
+        exercises: {
+          [exerciseId]: exercise(exerciseId, { completedStageId: `${exerciseId}-p4`, currentStageId: stageLate }),
+        },
+      }),
+      baseProgress({
+        exercises: { [exerciseId]: exercise(exerciseId, { completedStageId: stageEarly, currentStageId: 'gone' }) },
+      }),
+      pick(exerciseId, 'remote'),
+    );
+    expect(progress.exercises[exerciseId]).toMatchObject({
+      completedStageId: stageEarly,
+      currentStageId: `${exerciseId}-p2`,
+    });
   });
 });

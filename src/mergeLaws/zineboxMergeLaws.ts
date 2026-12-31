@@ -27,6 +27,7 @@ export const ZINEBOX: Table[] = [
     fields: {
       id: 'row key',
       title: req('a', 'b', NO_CLOCK),
+      titleUpdatedAt: f('2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z'),
       source: req('a', 'b', NO_CLOCK),
       fileId: req('a', 'b', NO_CLOCK),
       filename: f('a.pdf', 'b.pdf', NO_CLOCK),

@@ -35,8 +35,12 @@ import type {
   LabsPortfolioDriveBackupConfig,
   LabsPortfolioDriveBackupConflictBase,
 } from './labsPortfolioDriveBackupTypes';
-import { shouldBlockSyncForConflict } from './labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../google/LabsPortfolioConflictReviewDialog';
+import {
+  conflictPicksStillHold,
+  labsPortfolioConflictKey,
+  type LabsPortfolioConflictChoices,
+  type LabsPortfolioConflictRow,
+} from './labsPortfolioConflictAnalysis';
 import { useLabsDrivePortfolioAutoSync } from './useLabsDrivePortfolioAutoSync';
 import {
   assessPortfolioHistoryRecovery,
@@ -126,18 +130,16 @@ export function createLabsPortfolioDriveBackup<
      * also after "Decide later": a push would only pull again and reopen the dialog.
      */
     const questionWaitsRef = useRef(false);
-    /** The file the open question is about. */
-    const questionPullRef = useRef<Pulled | null>(null);
+    /** The last answer, until Drive has it: the same dispute, met again, needs no second question. */
+    const answerRef = useRef<{ choices: LabsPortfolioConflictChoices; seen: LabsPortfolioConflictRow[] } | null>(null);
     const pullFromDriveAndMergeRef = useRef<
-      (opts?: { silent?: boolean }) => Promise<void>
-    >(async () => {});
+      (opts?: { silent?: boolean }) => Promise<boolean>
+    >(async () => false);
     const historySnapshotsRef = useRef<PortfolioProgressRevisionSnapshot<TEnvelope>[]>([]);
     /** The Drive version local state includes; a write over any other version pulls first. */
     const writeBaselineRef = useRef<LabsDriveWriteBaseline>(null);
     /** `progress.json` as of `writeBaselineRef`; null when unknown, and the next push then writes. */
     const baselineJsonRef = useRef<string | null>(null);
-    /** Counts pulls that merged Drive into local, so a write can tell one happened. */
-    const reconciledPullCountRef = useRef(0);
 
     const allowAutoPush = useCallback(
       () => labsDriveAutoPushAllowed(sessionPullSucceededRef.current, manualBackupSucceededRef.current),
@@ -214,7 +216,7 @@ export function createLabsPortfolioDriveBackup<
     );
 
     const mergeIntoLocal = useCallback(
-      (merge: (local: TPayload) => { payload: TPayload; report: TMergeReport }) =>
+      <R extends { payload: TPayload } | null>(merge: (local: TPayload) => R) =>
         mergeLabsDriveIntoLocal({ read: config.readLocalPayload, merge, write: onMergePayload }),
       [onMergePayload],
     );
@@ -275,6 +277,7 @@ export function createLabsPortfolioDriveBackup<
             !opts.intentionalReplace &&
             labsDriveAlreadyHolds(baselineJsonRef.current, body, config.selfMovingFields)
           ) {
+            answerRef.current = null;
             return;
           }
           // If-Match pins the write to the version just checked.
@@ -285,6 +288,7 @@ export function createLabsPortfolioDriveBackup<
             metaBefore.etag,
           );
           rowBase.written();
+          answerRef.current = null;
           // The PATCH response names the version this device wrote. Record it at once: a page that
           // closes first would ask about its own save. A metadata read could already see another
           // device's save, which local has never seen.
@@ -305,11 +309,10 @@ export function createLabsPortfolioDriveBackup<
           appFolderName: config.appFolderName,
           writeOnce,
           reconcile: async () => {
-            const before = reconciledPullCountRef.current;
-            await pullFromDriveAndMergeRef.current({ silent: true });
+            const merged = await pullFromDriveAndMergeRef.current({ silent: true });
             // A confirmed replace writes whatever the pull found. Every other write
             // needs the pull to have merged, not stopped for a conflict.
-            return opts?.intentionalReplace === true || reconciledPullCountRef.current > before;
+            return opts?.intentionalReplace === true || merged;
           },
         });
         });
@@ -317,6 +320,7 @@ export function createLabsPortfolioDriveBackup<
       [allowAutoPush],
     );
 
+    /** Resolves true when it merged Drive into local, false when it stopped to ask. */
     const pullFromDriveAndMerge = useCallback(
       async (opts?: { silent?: boolean }) =>
         withLabsDriveSyncLock(config.appFolderName, async () => {
@@ -335,79 +339,103 @@ export function createLabsPortfolioDriveBackup<
             throw new LabsDriveProgressUnreadableError(config.appFolderName, cause);
           }
         }
-        const local = await config.readLocalPayload();
         const syncMetaBefore = config.readSyncMeta();
-        const pulled = remoteEnvelope && { json, modifiedTime: meta.modifiedTime, envelope: remoteEnvelope };
-        if (pulled && remoteEnvelope && config.analyzeConflict) {
+        const recordSeen = () => {
+          config.writeSyncMeta({
+            ...syncMetaBefore,
+            driveAppFolderId: refs.appFolderId,
+            lastCloudModifiedTime: meta.modifiedTime,
+            lastBackupExportedAt: remoteEnvelope?.exportedAt,
+          });
+          setSyncMetaTick((n) => n + 1);
+        };
+        // `meta` was read before the content, so if Drive moved in between, this baseline
+        // is older than what merged and the next write pulls again. Never the reverse.
+        const pulledBaseline: LabsDriveWriteBaseline = { modifiedTime: meta.modifiedTime };
+        if (!remoteEnvelope) {
+          recordSeen();
+          writeBaselineRef.current = pulledBaseline;
+          baselineJsonRef.current = null;
+          markPullSucceeded();
+          if (!opts?.silent) setMessage(config.messages.emptyPull);
+          return true;
+        }
+        const pulled: Pulled = { json, modifiedTime: meta.modifiedTime, envelope: remoteEnvelope };
+        const compare = (local: TPayload) => {
           const settled = settle(local, pulled);
-          const analysis = config.analyzeConflict({
+          const analysis = config.analyzeConflict?.({
             syncMeta: syncMetaBefore,
             local: settled.local,
             remoteEnvelope: settled.remote,
           });
-          if (shouldBlockSyncForConflict(analysis)) {
-            questionWaitsRef.current = true;
-            questionPullRef.current = pulled;
-            const assessment = config.assessConflict({
-              syncMeta: syncMetaBefore,
-              cloudModifiedTime: meta.modifiedTime,
-              remoteEnvelope,
-            });
-            setLatestRemoteEnvelope(remoteEnvelope);
-            setConflict(
-              config.buildConflictState({
-                meta,
-                refs,
-                remoteEnvelope,
-                local,
-                reasons: assessment.reasons,
-                analysis,
-              }),
-            );
-            if (opts?.silent) {
-              const n = analysis.needsReview.length;
-              setMessage(
-                `Drive has changes that need a choice (${n} item${n === 1 ? '' : 's'}). Open your account menu to resolve.`,
-              );
+          const disputed = analysis?.needsReview ?? [];
+          const answer = answerRef.current;
+          const picks: LabsPortfolioConflictChoices = new Map();
+          if (answer && conflictPicksStillHold(answer.choices, answer.seen, disputed)) {
+            for (const row of disputed) {
+              const key = labsPortfolioConflictKey(row.kind, row.id);
+              picks.set(key, answer.choices.get(key)!);
             }
-            return;
           }
-        }
-        config.writeSyncMeta({
-          ...syncMetaBefore,
-          driveAppFolderId: refs.appFolderId,
-          lastCloudModifiedTime: meta.modifiedTime,
-          lastBackupExportedAt: remoteEnvelope?.exportedAt,
-        });
-        setSyncMetaTick((n) => n + 1);
-        // `meta` was read before the content, so if Drive moved in between, this baseline
-        // is older than what merged and the next write pulls again. Never the reverse.
-        const pulledBaseline: LabsDriveWriteBaseline = { modifiedTime: meta.modifiedTime };
-        if (!remoteEnvelope || !pulled) {
-          writeBaselineRef.current = pulledBaseline;
-          baselineJsonRef.current = null;
-          reconciledPullCountRef.current += 1;
-          markPullSucceeded();
-          if (!opts?.silent) setMessage(config.messages.emptyPull);
-          return;
-        }
+          return { local, settled, disputed, picks, question: picks.size < disputed.length ? analysis : undefined };
+        };
+        const ask = ({ local, disputed, question }: ReturnType<typeof compare>) => {
+          questionWaitsRef.current = true;
+          answerRef.current = null;
+          setLatestRemoteEnvelope(pulled.envelope);
+          setConflict(
+            config.buildConflictState({
+              meta,
+              refs,
+              remoteEnvelope: pulled.envelope,
+              local,
+              reasons: config.assessConflict({
+                syncMeta: syncMetaBefore,
+                cloudModifiedTime: meta.modifiedTime,
+                remoteEnvelope: pulled.envelope,
+              }).reasons,
+              analysis: question,
+            }),
+          );
+          if (opts?.silent) {
+            const n = disputed.length;
+            setMessage(
+              `Drive has changes that need a choice (${n} item${n === 1 ? '' : 's'}). Open your account menu to resolve.`,
+            );
+          }
+          return false;
+        };
+        let look = compare(await config.readLocalPayload());
+        if (look.question) return ask(look);
         setLatestRemoteEnvelope(remoteEnvelope);
-        await snapshotBeforeMerge('pre-pull');
-        const { payload: merged, report } = await mergeIntoLocal((current) => {
-          const settled = settle(current, pulled);
-          return config.mergePayload(settled.local, config.envelopeToPayload(settled.remote), {
-            remoteEnvelope: settled.remote,
-          });
+        await snapshotBeforeMerge(look.picks.size > 0 ? 'pre-merge' : 'pre-pull');
+        const result = await mergeIntoLocal((current) => {
+          // An edit may have landed since, and may need a question of its own.
+          look = compare(current);
+          if (look.question) return null;
+          const { local, remote } = look.settled;
+          return look.picks.size > 0 && config.resolveConflictChoices
+            ? config.resolveConflictChoices({ local, remoteEnvelope: remote, choices: look.picks })
+            : config.mergePayload(local, config.envelopeToPayload(remote), { remoteEnvelope: remote });
         });
-        rowBase.pulled(json, meta.modifiedTime, config.buildEnvelope(merged));
+        if (!result) return ask(look);
+        const { payload: merged, report } = result;
+        const pickedIds = new Set(look.disputed.map((row) => row.id));
+        rowBase.pulled(json, meta.modifiedTime, config.buildEnvelope(merged), pickedIds);
+        // After a pick, the save records it. If that save never happens, an app without a row base
+        // has to ask again, or its merge would undo the pick.
+        if (pickedIds.size === 0) recordSeen();
         const reportText = config.formatMergeReport(report);
-        const userMessage = opts?.silent
-          ? config.mergeReportHasRemoteChanges(report)
-            ? `${config.messages.silentSyncedPrefix} (${reportText}).`
-            : null
-          : reportText
-            ? `Synced from Drive (${reportText}).`
-            : config.messages.alreadyInSync;
+        const userMessage =
+          pickedIds.size > 0
+            ? `Merged library (${reportText}), then saved to Drive.`
+            : opts?.silent
+              ? config.mergeReportHasRemoteChanges(report)
+                ? `${config.messages.silentSyncedPrefix} (${reportText}).`
+                : null
+              : reportText
+                ? `Synced from Drive (${reportText}).`
+                : config.messages.alreadyInSync;
 
         const needsDownload = config.needsSidecarDownload?.(merged) ?? false;
         const job =
@@ -424,8 +452,8 @@ export function createLabsPortfolioDriveBackup<
         if (userMessage) setMessage(userMessage);
         writeBaselineRef.current = pulledBaseline;
         baselineJsonRef.current = json;
-        reconciledPullCountRef.current += 1;
         markPullSucceeded();
+        return true;
         }),
       [markPullSucceeded, mergeIntoLocal, snapshotBeforeMerge, startBlockingJob],
     );
@@ -505,38 +533,16 @@ export function createLabsPortfolioDriveBackup<
     }, [conflict, flushDriveWrite, markManualBackupSucceeded, startBlockingJob]);
 
     const resolveConflictWithChoices = useCallback(
-      async (choices: Map<string, LabsPortfolioConflictChoice>) => {
+      async (choices: LabsPortfolioConflictChoices) => {
         if (!conflict) return;
         const job = startBlockingJob('Applying sync choices…');
         try {
-          await snapshotBeforeMerge('pre-merge');
-          const { remoteEnvelope } = conflict;
-          const token = await config.ensureAccess({ interactive: true });
-          const asked = questionPullRef.current;
-          const { payload: merged, report } = await mergeIntoLocal((current) => {
-            const { local, remote } =
-              asked?.envelope === remoteEnvelope
-                ? settle(current, asked)
-                : { local: current, remote: remoteEnvelope };
-            return config.resolveConflictChoices
-              ? config.resolveConflictChoices({ local, remoteEnvelope: remote, choices })
-              : config.mergePayload(local, config.envelopeToPayload(remote), { remoteEnvelope: remote });
-          });
-          if (asked?.envelope === remoteEnvelope) {
-            rowBase.pulled(asked.json, asked.modifiedTime, config.buildEnvelope(merged));
-          }
-          await config.downloadSidecars?.(token, merged, (label) => job.updateLabel(label));
-          setMessage(`Merged library (${config.formatMergeReport(report)}), then saved to Drive.`);
+          await config.ensureAccess({ interactive: true });
+          // Pull again: Drive or this device may have moved while the dialog was open. The answer
+          // counts if the disputed rows still say the same; if not, the pull asks about the new ones.
+          answerRef.current = { choices, seen: conflict.analysis?.needsReview ?? [] };
+          if (!(await pullFromDriveAndMerge({ silent: true }))) return;
           setConflict(null);
-          // Local now includes the version this dialog showed, and only that one: a pull
-          // during the resolve may have found a newer conflict. If Drive moved since, the
-          // flush below pulls first.
-          writeBaselineRef.current = labsDriveBaselineAt(conflict.driveModifiedTime);
-          baselineJsonRef.current = null;
-          // The merge above already reconciled the remote envelope into local, so
-          // this session is caught up — mark BEFORE the flush so the choke-point gate
-          // permits it (no replace token: this path merged remote, it does not replace it).
-          markManualBackupSucceeded();
           // If the flush below fails, the merged library still has to reach Drive.
           scheduleAutoPush();
           await flushDriveWrite({ silent: true, onUploadLabel: (label) => job.updateLabel(label) });
@@ -550,19 +556,12 @@ export function createLabsPortfolioDriveBackup<
       [
         conflict,
         flushDriveWrite,
-        markManualBackupSucceeded,
-        mergeIntoLocal,
+        pullFromDriveAndMerge,
         resumeAutoPush,
         scheduleAutoPush,
-        snapshotBeforeMerge,
         startBlockingJob,
       ],
     );
-
-    /** @deprecated Prefer resolveConflictWithChoices (ADR 0020). */
-    const confirmMergeThenUpload = useCallback(async () => {
-      await resolveConflictWithChoices(new Map());
-    }, [resolveConflictWithChoices]);
 
     const applyUndoSnapshot = useCallback(
       async (snap: TUndoSnapshot) => {
@@ -710,7 +709,6 @@ export function createLabsPortfolioDriveBackup<
       conflict,
       cancelConflict,
       resolveConflictWithChoices,
-      confirmMergeThenUpload,
       confirmReplaceDriveOnly,
       restoreOpen,
       openRestorePicker: () => setRestoreOpen(true),

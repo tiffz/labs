@@ -24,6 +24,8 @@ export interface LabsPortfolioConflictRow {
   remoteUpdatedAt?: LabsPortfolioClock;
   /** Human-readable stakes, e.g. "12 sections here · 8 on Drive". */
   stakesSummary?: string;
+  /** What a pick chooses between: `decides` of this device's row and of Drive's. */
+  disputed?: [unknown, unknown];
 }
 
 export interface LabsPortfolioConflictAnalysis {
@@ -35,11 +37,72 @@ export interface LabsPortfolioConflictAnalysis {
   needsReview: LabsPortfolioConflictRow[];
 }
 
+export type LabsPortfolioConflictChoice = 'local' | 'remote';
+
+declare const conflictKeyBrand: unique symbol;
+
+/**
+ * Names one row in the review dialog. Kind and id together, so two kinds that share an id never share
+ * a pick. Branded, so reading a pick with a bare row id does not compile: four apps did that, and the
+ * newer copy won whatever the person picked.
+ */
+export type LabsPortfolioConflictKey = string & { readonly [conflictKeyBrand]: true };
+
+export function labsPortfolioConflictKey(kind: string, id: string): LabsPortfolioConflictKey {
+  return `${kind}:${id}` as LabsPortfolioConflictKey;
+}
+
+/** What the review dialog hands back. Read it with {@link labsPortfolioConflictKey}. */
+export type LabsPortfolioConflictChoices = Map<LabsPortfolioConflictKey, LabsPortfolioConflictChoice>;
+
+/**
+ * Honour picks by making each picked copy the newest, then let the app's normal merge run: it takes
+ * the picked side where the two disagree and still unions the rest. `clockField` is the ISO clock the
+ * merge compares.
+ */
+export function stampPickedRows<K extends string, T extends { id: string } & { [P in K]?: string }>(params: {
+  kind: string;
+  local: readonly T[];
+  remote: readonly T[];
+  choices: LabsPortfolioConflictChoices;
+  clockField: K;
+}): { local: T[]; remote: T[] } {
+  const { kind, local, remote, choices, clockField } = params;
+  const stamp = (rows: readonly T[], others: readonly T[], side: LabsPortfolioConflictChoice): T[] => {
+    const otherById = new Map(others.map((r) => [r.id, r] as const));
+    return rows.map((row) => {
+      if (choices.get(labsPortfolioConflictKey(kind, row.id)) !== side) return row;
+      const clocks = [row, otherById.get(row.id)].map((r) => labsPortfolioClockFromIso(r?.[clockField]) + 1);
+      return { ...row, [clockField]: new Date(Math.max(Date.now(), ...clocks)).toISOString() };
+    });
+  };
+  return { local: stamp(local, remote, 'local'), remote: stamp(remote, local, 'remote') };
+}
+
+/**
+ * True while the picks cover every disputed row, on the values the person saw. `seen` is the dialog's
+ * rows; `current` is the same analysis run on the copies about to be merged. Clocks count only for an
+ * app that does not say what a pick decides: they also move with edits elsewhere in the library, and
+ * the question would then come back for as long as anyone kept editing.
+ */
+export function conflictPicksStillHold(
+  choices: LabsPortfolioConflictChoices,
+  seen: readonly LabsPortfolioConflictRow[],
+  current: readonly LabsPortfolioConflictRow[],
+): boolean {
+  const shown = (r: LabsPortfolioConflictRow) =>
+    JSON.stringify([r.kind, r.id, r.disputed ?? [r.localUpdatedAt, r.remoteUpdatedAt, r.stakesSummary]]);
+  const seenRows = new Set(seen.map(shown));
+  return current.every((r) => seenRows.has(shown(r)) && choices.has(labsPortfolioConflictKey(r.kind, r.id)));
+}
+
 export type LabsPortfolioRowClock = {
   id: string;
   updatedAt: LabsPortfolioClock;
   label?: string;
   kind?: string;
+  /** The values a pick on this row chooses between. */
+  decides?: unknown;
 };
 
 /**
@@ -95,6 +158,7 @@ function toConflictRow(
     localUpdatedAt: local?.updatedAt,
     remoteUpdatedAt: remote?.updatedAt,
     stakesSummary,
+    ...(local?.decides !== undefined && { disputed: [local.decides, remote?.decides] }),
   };
 }
 

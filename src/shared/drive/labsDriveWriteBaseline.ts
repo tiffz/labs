@@ -151,8 +151,8 @@ export function assertLabsDriveLocalUnchanged(live: unknown, basedOn: unknown): 
 
 const MERGE_ATTEMPTS = 5;
 
-/** Read, merge and write back. When an edit lands in between, merge again with it. */
-export async function mergeLabsDriveIntoLocal<P, R extends { payload: P }>(opts: {
+/** Read, merge and write back. When an edit lands in between, merge again with it. A null merge writes nothing. */
+export async function mergeLabsDriveIntoLocal<P, R extends { payload: P } | null>(opts: {
   read: () => Promise<P>;
   merge: (local: P) => R;
   write: (merged: P, basedOn: P) => Promise<void>;
@@ -160,6 +160,7 @@ export async function mergeLabsDriveIntoLocal<P, R extends { payload: P }>(opts:
   for (let attempt = 1; ; attempt += 1) {
     const local = await opts.read();
     const result = opts.merge(local);
+    if (!result) return result;
     try {
       await opts.write(result.payload, local);
       return result;

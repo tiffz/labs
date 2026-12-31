@@ -13,6 +13,7 @@ import {
   labsDriveAutoSyncBackoffMs,
 } from './labsDrivePortfolioBackupConstants';
 import { DriveHttpError } from './driveFetchErrors';
+import { labsPortfolioConflictKey, type LabsPortfolioConflictAnalysis } from './labsPortfolioConflictAnalysis';
 import { LabsDriveAutoPushBlockedError } from './labsDriveSyncGuard';
 import { assertLabsDriveLocalUnchanged, LabsDriveRemoteNeedsReviewError } from './labsDriveWriteBaseline';
 import type { LabsPortfolioDriveBackupConfig } from './labsPortfolioDriveBackupTypes';
@@ -145,6 +146,7 @@ type FlushConflictState = {
   remoteEnvelope: FlushEnvelope;
   etag: string | undefined;
   progressFileId: string;
+  analysis?: LabsPortfolioConflictAnalysis;
 };
 
 /** Full config for exercising the real flush/pull code path (only I/O primitives are mocked). */
@@ -172,7 +174,8 @@ function makeFlushConfig(): LabsPortfolioDriveBackupConfig<
     mergeReportHasRemoteChanges: () => false,
     shouldPromptMerge: () => false,
     assessConflict: () => ({ reasons: [] }),
-    buildConflictState: ({ meta, refs, remoteEnvelope }) => ({
+    buildConflictState: ({ meta, refs, remoteEnvelope, analysis }) => ({
+      analysis,
       driveModifiedTime: meta.modifiedTime ?? '',
       remoteExportedAt: remoteEnvelope.exportedAt,
       remoteEnvelope,
@@ -315,6 +318,8 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
     };
   }
 
+  const rowPick = new Map([[labsPortfolioConflictKey('item', 'row'), 'local' as const]]);
+
   /** A pull that finds 'needs-choice' on Drive raises the conflict dialog instead of merging. */
   function makeConflictingFlushConfig() {
     const config = makeFlushConfig();
@@ -323,7 +328,7 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
       remoteOnly: [],
       autoResolved: [],
       needsReview: remoteEnvelope.items.includes('needs-choice')
-        ? [{ id: 'row', label: 'Row', kind: 'item' }]
+        ? [{ id: 'row', label: 'Row', kind: 'item', disputed: ['here', remoteEnvelope.items.join()] }]
         : [],
     });
     return config;
@@ -465,11 +470,35 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
     });
     expect(result.current.conflict).not.toBeNull();
     await act(async () => {
-      await result.current.resolveConflictWithChoices(new Map());
+      await result.current.resolveConflictWithChoices(rowPick);
     });
 
     expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(1);
-    expect(layoutMocks.readLabsDriveProgressJson).toHaveBeenCalledTimes(1);
+    // Once to ask, once to check that Drive still says what the person saw.
+    expect(layoutMocks.readLabsDriveProgressJson).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks about a row that became disputed while the dialog was open', async () => {
+    fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['needs-choice'] });
+    const config = makeConflictingFlushConfig();
+    const rows = [{ id: 'row', label: 'Row', kind: 'item' }];
+    config.analyzeConflict = () => ({ localOnly: [], remoteOnly: [], autoResolved: [], needsReview: [...rows] });
+    const onMergePayload = vi.fn(async () => {});
+    const useBackup = createLabsPortfolioDriveBackup(config);
+    const { result } = renderHook(() => useBackup({ onMergePayload }));
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+
+    // A second tab edits another row that Drive also changed.
+    rows.push({ id: 'second', label: 'Second', kind: 'item' });
+    await act(async () => {
+      await result.current.resolveConflictWithChoices(rowPick);
+    });
+
+    expect(onMergePayload).not.toHaveBeenCalled();
+    expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+    expect(result.current.conflict?.analysis?.needsReview.map((r) => r.id)).toEqual(['row', 'second']);
   });
 
   it('does not write over a newer conflict that a pull found while the user was resolving the old one', async () => {
@@ -495,7 +524,7 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
     holdMerge = true;
     let resolving: Promise<void> = Promise.resolve();
     await act(async () => {
-      resolving = result.current.resolveConflictWithChoices(new Map());
+      resolving = result.current.resolveConflictWithChoices(rowPick);
     });
     // ...while the phone saves again and an auto-pull finds that version still needs a choice.
     cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['needs-choice', 'from-phone'] });
@@ -637,7 +666,7 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
       expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
 
       await act(async () => {
-        await app.result.current.resolveConflictWithChoices(new Map());
+        await app.result.current.resolveConflictWithChoices(rowPick);
       });
       expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledOnce();
     });

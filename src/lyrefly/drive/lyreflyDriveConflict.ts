@@ -81,12 +81,14 @@ export function analyzeLyreflyConflict(params: {
     localRows: params.local.projects.map((p) => ({
       id: p.id,
       updatedAt: localClock(p.updatedAt),
+      decides: [p.title, p.subtitle],
       label: p.title ?? p.id,
       kind: 'project',
     })),
     remoteRows: params.remoteEnvelope.projects.map((p) => ({
       id: p.id,
       updatedAt: remoteClock(p.updatedAt),
+      decides: [p.title, p.subtitle],
       label: p.title ?? p.id,
       kind: 'project',
     })),

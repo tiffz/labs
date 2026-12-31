@@ -716,7 +716,7 @@ export function useStanzaDriveBackup() {
           });
           await persistMergedSongs(nextRows, localRows);
           if (asked) {
-            stanzaRowBase.pulled(asked.json, asked.modifiedTime, { songs: stanzaSongsForDrive(nextRows) });
+            stanzaRowBase.pulled(asked.json, asked.modifiedTime, { songs: stanzaSongsForDrive(nextRows) }, new Set(bySongId.keys()));
           }
           await remapStanzaTakesForConsolidation(remappedIds);
           patchStanzaDriveSyncMeta({
