@@ -78,6 +78,8 @@ export class PlaybackEngine {
   private scheduler: PlaybackScheduler | null = null;
   /** Calls `uiTick` every frame, or from a timer in a hidden tab, where no frames fire. */
   private readonly uiLoop = new PreciseScheduler();
+  /** Audio time the clock last started. A slow start moves it, and beat 1 with it. */
+  private clockStartedAt = 0;
   
   // Configuration
   private styledChords: StyledChordNotes[] = [];
@@ -543,7 +545,12 @@ export class PlaybackEngine {
     
     // Build and initialize tracks before the clock starts, so the work does not use up the lead-in
     this.rebuildTracks();
-    this.transport.start(config.tempo, totalBeats, config.timeSignature, this.START_LEAD_IN_SEC);
+    const transport = this.transport;
+    const startClock = () => {
+      this.clockStartedAt = ctx.currentTime;
+      transport.start(config.tempo, totalBeats, config.timeSignature, this.START_LEAD_IN_SEC);
+    };
+    startClock();
     
     // Start scheduler loop
     this.scheduler = new PlaybackScheduler(this.schedulerTick, {
@@ -554,6 +561,11 @@ export class PlaybackEngine {
     // Start UI loop. The first tick runs now and before the notes: it queues beat 1's metronome click,
     // and on a slow device building the first chord outlasts the lead-in.
     this.uiLoop.startLoop(this.uiTick);
+    if (transport.getSignedBeatsElapsed() > 0) {
+      // The page froze past the lead-in, too late for the first chord. Move beat 1 for both
+      startClock();
+      this.uiTick();
+    }
     
     // Do an immediate scheduler tick to start audio
     this.schedulerTick();
@@ -592,13 +604,14 @@ export class PlaybackEngine {
    * The clock the notes play on, one reading of it, and the beat at that reading (see `getSignedBeatsElapsed`). The
    * metronome plays on this clock, so its clicks land with the notes. Null when stopped.
    */
-  getMetronomeClock(): { context: AudioContext; audioTime: number; beats: number } | null {
+  getMetronomeClock(): { context: AudioContext; audioTime: number; beats: number; startedAt: number } | null {
     if (!this.audioContext || !this.transport?.isPlaying()) return null;
     const audioTime = this.audioContext.currentTime;
     return {
       context: this.audioContext,
       audioTime,
       beats: this.transport.getSignedBeatsElapsed(audioTime),
+      startedAt: this.clockStartedAt,
     };
   }
 

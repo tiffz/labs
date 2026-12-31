@@ -239,7 +239,7 @@ export function useChartChordPlayback({
     [],
   );
 
-  /** Hot path: schedule one measure with already-warmed instruments (no awaits). */
+  /** Hot path: schedule one measure with already-warmed instruments (no awaits). False when it came too late to play. */
   const scheduleMeasureSync = useCallback(
     (
       step: ChartPlaybackStep,
@@ -248,12 +248,12 @@ export function useChartChordPlayback({
       instrument: Instrument,
       chordCtx: AudioContext,
       drumPlayer: AudioPlayer | null,
-    ) => {
-      if (generation !== playbackGenerationRef.current) return;
+    ): boolean => {
+      if (generation !== playbackGenerationRef.current) return true;
       // A suspended context (state !== 'running') is skipped; on resume the epoch is
       // re-anchored so we never map onto a frozen clock. Hidden alone no longer stops
       // scheduling — background playback keeps going (ADR 0025).
-      if (chordCtx.state !== 'running') return;
+      if (chordCtx.state !== 'running') return true;
 
       const currentSettings = settingsRef.current;
       const measureSettings = resolveSectionPlaybackSettings(
@@ -273,7 +273,7 @@ export function useChartChordPlayback({
       // Metronome no longer rides the per-measure chord path — the shared grid
       // scheduler polls the same AudioContext in the rAF tick (see the beat-UI effect),
       // so subdivisions between measure boundaries schedule correctly.
-      scheduleChartMeasure({
+      const result = scheduleChartMeasure({
         ctx: chordCtx,
         measureStartTime,
         instrument,
@@ -288,6 +288,7 @@ export function useChartChordPlayback({
         tempo,
         shouldContinue: () => generation === playbackGenerationRef.current,
       });
+      return result === 'scheduled';
     },
     [audioTimeAt, tempo],
   );
@@ -355,20 +356,32 @@ export function useChartChordPlayback({
           return;
         }
 
-        playbackEpochPerfRef.current = performance.now() + CHART_SCHEDULE_LEAD_MS;
         const measureMs = chartPlaybackMeasureDurationMs(tempo);
-        // Anchor the metronome grid to beat 0 (the first measure's start) on the shared
-        // clock, then reset the scheduler so it counts from that anchor.
-        steadyClockRef.current.sync(ready.ctx);
-        metronomeAnchorAudioTimeRef.current = audioTimeAt(ready.ctx, playbackEpochPerfRef.current);
-        metronomeSchedulerRef.current.reset();
-        pollMetronome(ready.ctx, performance.now());
+        /** Put beat 1 one lead from now, for chords, drums and clicks alike, and queue the clicks. */
+        const startClock = () => {
+          playbackEpochPerfRef.current = performance.now() + CHART_SCHEDULE_LEAD_MS;
+          steadyClockRef.current.sync(ready.ctx);
+          metronomeAnchorAudioTimeRef.current = audioTimeAt(ready.ctx, playbackEpochPerfRef.current);
+          metronomeSchedulerRef.current?.reset();
+          pollMetronome(ready.ctx, performance.now());
+        };
+        startClock();
+        let firstMeasureQueued = false;
         if (!transportRef.current) transportRef.current = new LookAheadAudioScheduler();
         const transport = transportRef.current;
 
         const runStep = (idx: number) => {
           const step = activeStepsRef.current[idx];
           if (!step) return;
+          const inTime = scheduleMeasureSync(step, idx, generation, ready.instrument, ready.ctx, drumPlayer);
+          if (!inTime && !firstMeasureQueued) {
+            // The page froze for longer than the lead. Move beat 1, or the song clicks through a
+            // silent first bar. The next pass of the loop below tries this measure again.
+            startClock();
+            return;
+          }
+          firstMeasureQueued = true;
+          stepIndexRef.current = idx + 1;
           const stepStartPerfMs = playbackEpochPerfRef.current + idx * measureMs;
           transport.scheduleCallback(Math.max(0, stepStartPerfMs - performance.now()), () => {
             if (generation !== playbackGenerationRef.current) return;
@@ -376,7 +389,6 @@ export function useChartChordPlayback({
             setPlaybackBeatTime(0);
             onActiveStepChange?.(step);
           });
-          scheduleMeasureSync(step, idx, generation, ready.instrument, ready.ctx, drumPlayer);
         };
 
         // Continuous look-ahead: schedule every measure whose start falls inside
@@ -430,7 +442,6 @@ export function useChartChordPlayback({
               }
 
               runStep(idx);
-              stepIndexRef.current = idx + 1;
               scheduledThisTick += 1;
             }
           },

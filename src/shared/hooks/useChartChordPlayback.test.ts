@@ -559,6 +559,44 @@ describe('useChartChordPlayback stop', () => {
     }
   });
 
+  // A busy machine froze the page for longer than the 180 ms lead between queueing the clicks and
+  // the first chord: the late gate dropped the bar, and the song clicked for 3 s with no chord.
+  it.each([100, 300, 900])('starts chords and clicks on one beat 1 when queueing them stalls %i ms', async (stallMs) => {
+    const now = performance.now.bind(performance);
+    let stalledMs = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now() + stalledMs);
+    const ctx = {
+      state: 'running' as const,
+      get currentTime() {
+        return performance.now() / 1000;
+      },
+    };
+    ensureInstrument.mockResolvedValue({ ctx, instrument: { stopAll: vi.fn() } });
+    const beatOnes: number[] = [];
+    gridPollTimeline.mockImplementation(async (_ctx: unknown, timelineSec: number, ...rest: unknown[]) => {
+      const { audioTime } = rest[4] as { audioTime: number };
+      beatOnes.push(audioTime - timelineSec);
+      if (stalledMs === 0) stalledMs = stallMs;
+    });
+    try {
+      const { result } = renderHook(() =>
+        useChartChordPlayback({ layout, tempo: 80, storageKey: 'test-chart-playback-stalled-start' }),
+      );
+      act(() => result.current.updateSettings({ metronomeEnabled: true }));
+      await act(async () => {
+        result.current.startSectionLoop('verse-1');
+        for (let i = 0; i < 12; i += 1) await Promise.resolve();
+      });
+      const firstChord = scheduleStyledChordMeasure.mock.calls[0]?.[0] as { measureStartTime: number };
+      expect(stalledMs).toBe(stallMs);
+      expect(firstChord.measureStartTime).toBeCloseTo(beatOnes.at(-1)!, 3);
+      act(() => result.current.stop());
+    } finally {
+      gridPollTimeline.mockReset().mockResolvedValue(undefined);
+      clock.mockRestore();
+    }
+  });
+
   it('does not drive the metronome scheduler when metronome is off', async () => {
     vi.useFakeTimers();
     const { result } = renderHook(() =>

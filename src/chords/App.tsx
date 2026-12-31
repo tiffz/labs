@@ -332,6 +332,7 @@ const App: React.FC = () => {
 
   // Create playback update callback
   const createPlaybackCallback = useCallback((timeSignature: ChordProgressionState['timeSignature']) => {
+    let startedAt = -1;
     return (positionInBeats: number, activeNotes: Map<number, ActiveNotes>, playing: boolean) => {
       if (!playing) {
         setIsPlaying(false);
@@ -360,6 +361,9 @@ const App: React.FC = () => {
       if (metronomeEnabledRef.current) {
         const clock = getPlaybackEngine().getMetronomeClock();
         if (clock) {
+          // Beat 1 moved after a slow start: its click plays again, with the chord.
+          if (clock.startedAt !== startedAt) metronomeSchedulerRef.current.reset();
+          startedAt = clock.startedAt;
           void metronomeSchedulerRef.current.pollTimeline(
             clock.context,
             clock.beats * (60 / tempoRef.current),

@@ -102,10 +102,15 @@ const bar = (duration: 'q' | 'w' = 'q') =>
     trebleNotes: Array.from({ length: duration === 'q' ? 4 : 1 }, () => ({ notes: [60], duration })),
     bassNotes: [{ notes: [], duration: 'wr' }],
   }) as unknown as StyledChordNotes;
-const play = (bars: StyledChordNotes[], tempo: number, soundType: 'piano' | 'sine') =>
+const play = (
+  bars: StyledChordNotes[],
+  tempo: number,
+  soundType: 'piano' | 'sine',
+  onUpdate: () => void = () => undefined,
+) =>
   engine.start(
     { styledChords: bars, tempo, timeSignature: { numerator: 4, denominator: 4 }, soundType },
-    () => undefined,
+    onUpdate,
   );
 /** When each note that sounds starts. The synths also make harmonics, at other pitches. */
 const heard = () =>
@@ -177,4 +182,21 @@ it('gives each beat one note through runs of random edits', async () => {
       engine.stop();
     }
   }
+});
+
+// The clicks are queued first, from the update callback. When that outlasted the lead-in, the first
+// chord was too late to play and its bar was silent.
+it.each([50, 200, 600])('plays the first chord when queueing the clicks stalls %i ms', async (stallMs) => {
+  let stalled = false;
+  /** Where the clicks were last told beat 1 is. */
+  let beatOne = 0;
+  await play([bar('w')], 120, 'piano', () => {
+    const clock = engine.getMetronomeClock();
+    if (clock) beatOne = clock.audioTime - clock.beats * 0.5;
+    if (!stalled) audio.clock += stallMs / 1000;
+    stalled = true;
+  });
+  run(100);
+  expect(heard()).toHaveLength(1);
+  expect(heard()[0]).toBeCloseTo(beatOne, 6);
 });

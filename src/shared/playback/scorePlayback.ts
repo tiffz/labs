@@ -548,11 +548,11 @@ export class ScorePlaybackEngine {
     }
     this.totalBeats = maxBeat;
 
+    // Notes first: they are dropped when late, and queueing a song's clicks can take that long.
+    this.tick();
     if (this.metronomeEnabled && !this.smartBeatMap) {
       this.preScheduleMetronomeClicks();
     }
-
-    this.tick();
   }
 
   /** Convert elapsed seconds to beat position (variable or fixed tempo). */

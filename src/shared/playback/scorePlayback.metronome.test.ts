@@ -140,6 +140,21 @@ describe('ScorePlaybackEngine subdivision metronome', () => {
     vi.spyOn(global, 'cancelAnimationFrame').mockImplementation(() => {});
   });
 
+  it('plays the first note when queueing the clicks takes 100 ms', async () => {
+    hoisted.playNote.mockClear();
+    hoisted.playClickSampleAt.mockImplementationOnce(() => {
+      hoisted.fakeAudioContext.currentTime += 0.1;
+    });
+    const engine = new ScorePlaybackEngine();
+    engine.setTempo(72);
+    engine.setMetronome(true);
+    await engine.start(pentascaleScore, 'piano', () => {});
+    expect(hoisted.playClickSampleAt).toHaveBeenCalled();
+    // Both hands play beat 1.
+    expect(hoisted.playNote.mock.calls.filter(([note]) => note.startTime === 0)).toHaveLength(2);
+    engine.stop();
+  });
+
   it('pre-schedules every quarter click at start for fixed tempo beat mode', async () => {
     const engine = new ScorePlaybackEngine();
     engine.setTempo(72);
