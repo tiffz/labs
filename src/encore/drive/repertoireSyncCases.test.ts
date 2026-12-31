@@ -1761,6 +1761,19 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
         expect(performances).toEqual([]);
       });
 
+      it('from a page that had not read it: a new device lets go of none of it, and asks', async () => {
+        const page = drive.readLibrary();
+        await phone.editSong('s1', { title: 'New title', journalMarkdown: 'An hour of notes' });
+        await save(phone);
+        await tablet.forgetEverything();
+        await sync(tablet);
+        saveWithOlderFile(({ songs }) => ({ songs: change(songs, 's1', { performanceKey: 'Eb' }) }), page);
+        await sync(tablet);
+
+        expect(await tablet.song('s1')).toMatchObject({ title: 'New title', journalMarkdown: 'An hour of notes', performanceKey: 'Eb' });
+        expect(await asked(tablet)).toEqual([['title', 'New title', 'Start']]);
+      });
+
       it('takes what this device changed after older code had read it, and asks nothing', async () => {
         await phone.editSong('s1', { journalMarkdown: 'First words', tags: ['Wrong'] });
         await phone.addSong(testSong('s4', 'Added by mistake'));
@@ -2129,6 +2142,23 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       await save(phone);
 
       expect(await everywhere()).toMatchObject({ settings: { ownerDisplayName: 'New name' } });
+    });
+
+    it('does not bring back a name that older code had only read, and that somebody has put right here', async () => {
+      await sync(laptop);
+      await phone.saveRepertoireSettings({ ownerDisplayName: 'Old name' }, { ownerDisplayName: 'Typo' });
+      await save(phone);
+      await sync(laptop);
+      await laptop.saveRepertoireSettings({ ownerDisplayName: 'Typo' }, { ownerDisplayName: 'Old name' });
+      await save(laptop);
+      wait(HOUR);
+      await saveInOldTab(async (older) => {
+        const at = new Date().toISOString();
+        await older.table('repertoireExtras').update('default', { ownerDisplayName: 'Typo', updatedAt: at });
+        await older.table('syncMeta').update('default', { lastSyncedLocalMaxUpdatedAt: at, lastSuccessfulPullAt: at });
+      });
+
+      expect(await everywhere()).toMatchObject({ settings: { ownerDisplayName: 'Old name' } });
     });
 
     it('goes together with what this code had changed in the same performance before a rollback', async () => {

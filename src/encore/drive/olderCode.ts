@@ -47,10 +47,11 @@ export const isByOlderCode = (saves: Saves) => Object.keys(saves).join() === OLD
 /**
  * `copies` in the order in which an old page may have started from them. It reads Drive only when it starts
  * and at "Retry sync", so most likely it knows the last file that older code wrote. If not, the oldest is safe.
+ * A device that has never read a file by older code cannot tell what such a page knows: it has no start.
  */
 export function startsOfOlderCode(copies: readonly Library[]): Library[] {
   const last = copies.filter(({ saves = {} }) => isByOlderCode(saves)).at(-1);
-  return last ? [last, ...copies] : [...copies];
+  return last ? [last, ...copies] : [];
 }
 
 /**
@@ -151,7 +152,9 @@ function lookAtOlderCode(isInStep: boolean): Promise<{ isChange: boolean; putBac
     const onDrive = { song: songsOf(known), performance: performancesOf(known) };
     const isLaterThanDrive = (kind: Kind, id: string, clock: string) =>
       clock > (kind === 'song' ? clockIn(onDrive.song, id) : clockIn(onDrive.performance, id));
-    const areSettingsNews = isInStep || isUnsent('extras', 'default', settings?.updatedAt);
+    const areSettingsNews =
+      isUnsent('extras', 'default', settings?.updatedAt) ||
+      (isInStep && !copies.some((copy) => sameJson(settingsOf(copy), settingsOf(now))));
     const news = {
       ...(areSettingsNews ? now : was),
       ...sinceLastLook(was, now, (kind, id, clock) => isUnsent(kind, id, clock) || (isInStep && isLaterThanDrive(kind, id, clock))),

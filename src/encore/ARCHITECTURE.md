@@ -74,7 +74,7 @@ Nobody has to notice a lost answer, a late upload, or two uploads that cross. Th
 
 If the file contains none of the copies, there is no base. That is so at the first sync, and for a new library file. Then `uniteWithFile` works out what Drive should hold: the newer copy of a row stands, and the exercises, answers and videos of both stay.
 
-A file that older code wrote does not say what it contains. For each row the likely base is the last version that older code wrote, or else one of the other copies. Where nobody can tell a change from words that somebody took back, the app asks.
+A file that older code wrote does not say what it contains. For each row the likely base is the last version that older code wrote, or else the oldest copy with that row. A device that has read no file by older code has no such base. Where nobody can tell a change from words that somebody took back, the app asks.
 
 In another Google account this device starts as a new one. What it deleted before does not count there.
 

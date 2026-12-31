@@ -109,7 +109,7 @@ const unsureOf = <T extends Row>(row: T, clashes: readonly Clash[]): T =>
  * A row gets what each side has changed since `start`, a version that both have grown from. Without one it is
  * the first of `guesses` that is older than both sides: the versions that this device kept, the likeliest
  * first. Then the row also keeps each exercise, answer and video that this device knows of. Without any start
- * the later row stands whole.
+ * every field that differs counts as changed on both sides.
  *
  * Where both sides changed the same thing, `base` has no value for it. So the merge asks.
  */
@@ -147,7 +147,6 @@ export function uniteWithFile(
         // This device has read this very row before, so it is no news.
         if (!sure && guessedRows.some((rows) => sameJson(rows.get(id), t))) return m;
         const isLaterThere = latest(t.updatedAt) > latest(m.updatedAt);
-        if (!from && (isLaterThere || t.updatedAt === m.updatedAt)) return withAll(t, m);
         // Later, and as it was at the start: somebody took a change back, or saved it again without one. Nobody
         // can tell, so every field counts as changed.
         const isAsAtStart = from !== undefined && !sure && isLaterThere && sameContent(t, from);

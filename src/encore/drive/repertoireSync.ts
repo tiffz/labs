@@ -178,7 +178,10 @@ async function findBase(state: LibraryStateRow, mine: Library, file: Library, mo
   const shared = file.saves && (await sharedLibrary(copies, file.saves));
   if (olderCodeWrote(state, file)) {
     const known = { ...held, deletedSongIds: mine.deletedSongIds, deletedPerformanceIds: mine.deletedPerformanceIds };
-    return uniteWithFile(known, file, shared, startsOfOlderCode(await readCopies(state)));
+    // Before the first sync, `held` has the rows that older code here last knew of Drive.
+    const { songs, performances } = held;
+    const starts = copies.length === 0 ? [{ ...NOTHING, songs, performances }] : startsOfOlderCode(await readCopies(state));
+    return uniteWithFile(known, file, shared, starts);
   }
   if (shared) return { base: shared, theirs: file };
   // Three devices can cross in such a way that this one never saw what the others started from. Then it

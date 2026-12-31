@@ -373,12 +373,16 @@ describe('devices that get this code one after the other', () => {
     }
 
     await on(2, 'older code syncs', () => older.sync());
-    for (const device of [0, 1] as const) {
-      await installed[device]!.tab.encoreDb.open();
-      await sync(device);
-    }
+    await installed[0]!.tab.encoreDb.open();
+    await sync(0);
+    // The tablet comes later. The first file that it reads can be one that the new code has written.
+    const tabletComes = Math.floor(random() * 15);
     for (let i = 0; i < 30; i++) {
-      const device = random() < 0.5 ? 0 : 1;
+      if (i === tabletComes) {
+        await installed[1]!.tab.encoreDb.open();
+        await sync(1);
+      }
+      const device = i < tabletComes || random() < 0.5 ? 0 : 1;
       const [name, field] = newer[device];
       const what = random();
       if (what < 0.35) {
