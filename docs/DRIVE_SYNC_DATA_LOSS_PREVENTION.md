@@ -112,7 +112,8 @@ sends an ETag to a web page, and an answer can get lost anyway. Instead the file
   Drive keeps its own. Everything else goes on syncing.
 - A file without `saves` comes from older code. Then the last version that older code wrote is the likely base
   of each row. Exercises, answers and videos of both stay, and Encore asks where nobody can tell. When an
-  old page has put an earlier version of a row back, the later one stands without a question.
+  old page has put an earlier version of a row back, the later one stands without a question, and so does a
+  delete.
 - No clock decides who changed what. Clocks only order what nobody is asked about, and what older code reads.
 
 `repertoireSyncHistories.test.ts` plays random histories of several devices and tabs through the real sync
@@ -129,6 +130,9 @@ Further limits:
   whole, and did so before.
 - Encore asks more than it must. After an old page has saved twice, a second device with the new code is asked
   about each field that changed since its last sync. Both values are in the question.
+- A device that holds an unsent change when it updates, while another one has saved since, asks about it once.
+  What somebody had removed there can come back.
+- When an old page puts a value back to what it was before the update, that is taken for an old value.
 - A device that visits a second Google account and comes back brings back what another device deleted meanwhile.
   To let the delete stand would drop words typed here before it and not sent yet.
 - Undo on one device leaves a question open on the other, though only one of them still has a change.

@@ -1961,6 +1961,53 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
         expect(await asked(laptop)).toEqual([]);
       });
 
+      it('brings nothing back that was changed here and then deleted', async () => {
+        await laptop.editSong('s2', { performanceKey: 'Eb' });
+        await laptop.editPerformance('s1:show', { venueTag: 'The Cellar' });
+        await save(laptop);
+        const page = drive.readLibrary();
+        wait(MINUTE);
+        await laptop.deleteLibraryRows({ songIds: ['s2'], performanceIds: ['s1:show'] });
+        await save(laptop);
+        saveOldPage(page, { title: 'From the old page' });
+
+        const { songs, performances } = await everywhere();
+        expect(titles(songs)).toEqual(['From the old page']);
+        expect(performances).toEqual([]);
+      });
+
+      it.each(['here', 'in the old page'])('leaves an exercise cleared that was made here and cleared %s', async (where) => {
+        await laptop.editSong('s2', { practiceExerciseRuns: [exercise('r2', 'Answer')] });
+        await save(laptop);
+        const page = drive.readLibrary();
+        if (where === 'here') {
+          await laptop.editSong('s2', { practiceExerciseRuns: [] });
+          await save(laptop);
+          // So many saves that this device keeps no version with the exercise in it.
+          for (let n = 1; n <= 12; n += 1) {
+            await laptop.editSong('s1', { title: `Start ${n}` });
+            await save(laptop);
+          }
+          saveOldPage(page, { performanceKey: 'Eb' });
+        } else {
+          saveOldPage({ ...page, deletedExerciseRunIds: ['r2'] }, { practiceExerciseRuns: [] }, 's2');
+        }
+
+        expect((await everywhere()).songs[1]!.practiceExerciseRuns).toEqual([]);
+      });
+
+      it('takes no exercise away that was cleared and brought back here', async () => {
+        const { undo } = await laptop.editSong('s1', { practiceExerciseRuns: [] });
+        await save(laptop);
+        const page = drive.readLibrary();
+        await undo();
+        await save(laptop);
+        saveOldPage(page, { performanceKey: 'Eb' });
+
+        const practiceExerciseRuns = [{ id: 'r1', answers: ['My answer'] }];
+        expect((await everywhere()).songs[0]).toMatchObject({ performanceKey: 'Eb', practiceExerciseRuns });
+      });
+
       it('does not bring back words that somebody has put right here since', async () => {
         const page = drive.readLibrary();
         saveOldPage(page, { title: 'Typo' });
@@ -2236,6 +2283,46 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       const { songs } = await everywhere();
       expect(titles(songs)).toEqual(['New title', 'Typed on the old page']);
       expect(songs.find(({ id }) => id === 's1')).toMatchObject({ journalMarkdown: 'An hour of notes' });
+    });
+
+    it('asks about an exercise answer that is later on Drive than here, though its song is not', async () => {
+      const start = testSong('s1', 'Start', { practiceExerciseRuns: [exercise('r1', 'Draft')] });
+      wait(HOUR);
+      const updatedAt = new Date().toISOString();
+      const onPhone = { ...start, practiceExerciseRuns: [exercise('r1', 'Better words')], updatedAt };
+      wait(HOUR);
+      const syncedAt = new Date().toISOString();
+      const sent = { ...start, title: 'New title', updatedAt: syncedAt };
+      wait(HOUR);
+      drive.writeLibrary([onPhone, testSong('s2', 'From the phone')]);
+      await updateLaptop({ songs: [sent], syncedAt });
+      await sync(laptop);
+
+      expect(await asked(laptop)).toContainEqual(['#1', 'Draft', 'Better words']);
+      expect((await laptop.song('s1'))!.title).toBe('New title');
+      expect(drive.readLibrary().songs[0]!.practiceExerciseRuns).toMatchObject([{ answers: ['Better words'] }]);
+    });
+
+    it.each([
+      ['takes a clear', false],
+      ['takes the undo of a clear', true],
+    ])('%s from a device that updated first, though the song has the same clock there', async (_, isUndone) => {
+      const withRun = testSong('s1', 'Start', { practiceExerciseRuns: [exercise('r1', 'My answer')] });
+      const without = { ...withRun, practiceExerciseRuns: [] };
+      const syncedAt = new Date().toISOString();
+      wait(HOUR);
+      const saves = { phone: 1 };
+      // Older code here left the exercise out by its own record, and never heard of the undo.
+      if (isUndone) drive.writeLibrary([withRun], [], { saves });
+      else drive.writeLibrary([without], [], { saves, deletedExerciseRunIds: ['r1'] });
+      await updateLaptop({
+        songs: [isUndone ? without : withRun],
+        settings: isUndone ? { deletedExerciseRunIds: ['r1'], updatedAt: syncedAt } : {},
+        syncedAt,
+      });
+
+      const { songs } = await everywhere();
+      expect(songs[0]!.practiceExerciseRuns?.map(({ id }) => id)).toEqual(isUndone ? ['r1'] : []);
     });
 
     it('sends a song that the older code had left behind', async () => {
