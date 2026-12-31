@@ -1,6 +1,6 @@
 name: Deploy session BFF worker
 
-# Autodeploy the Cloudflare Worker (labs-session-bff) when its code lands on main.
+# Test, deploy and check the Cloudflare Worker (labs-session-bff) when its code lands on main.
 # Secrets (GOOGLE_CLIENT_SECRET, SESSION_SIGNING_KEY, …) are set once via `wrangler secret put`
 # and persist in Cloudflare — `wrangler deploy` never touches them, so CI only ships code.
 # Enable by adding the CLOUDFLARE_API_TOKEN secret (see workers/labs-session-bff/README.md).
@@ -22,8 +22,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    name: verify (unit, typecheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      # Root deps: the worker tests import vitest from the root.
+      - name: Setup project
+        uses: ./.github/actions/setup-project
+
+      - name: Install worker dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: workers/labs-session-bff
+
+      - name: Worker unit tests
+        run: npm run test:session-bff
+
+      - name: Worker typecheck
+        run: npm run typecheck:session-bff
+
   deploy:
     name: wrangler deploy
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -53,16 +77,30 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
+      - name: Install worker dependencies
+        if: steps.guard.outputs.skip != 'true'
+        run: npm ci --no-audit --no-fund
+        working-directory: workers/labs-session-bff
+
       - name: Deploy to Cloudflare
         if: steps.guard.outputs.skip != 'true'
-        # The worker has no runtime dependencies, so wrangler bundles src/index.ts standalone — no
-        # `npm ci` (which tripped on wrangler's @cloudflare/workers-types peerOptional) and no
-        # typecheck (the worker's *.test.ts import vitest from the ROOT node_modules, absent in this
-        # subpackage-only job; merge-time CI already typechecks the worker). Pin the wrangler major
-        # to the worker's ^4.112. wrangler reads the token from the env; account id is optional when
-        # the token is scoped to one account.
-        run: npx --yes wrangler@4 deploy
+        # Runs the wrangler that the lockfile names. It reads the token from the env; account id is
+        # optional when the token is scoped to one account.
+        run: npm run deploy
         working-directory: workers/labs-session-bff
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Check that the worker answers
+        if: steps.guard.outputs.skip != 'true'
+        # The address the apps call, as in src/.env.production; if the worker moves, change it here too.
+        # Each try waits first, so that the new version answers and not the one it replaces.
+        run: |
+          url=https://labs-session-bff.tiffz.workers.dev/health
+          for attempt in 1 2 3 4 5 6; do
+            sleep 10
+            if curl -fsS --max-time 10 "$url"; then echo; exit 0; fi
+          done
+          echo "::error title=Session worker is not answering::$url failed 6 times after the deploy. To undo it: workers/labs-session-bff/README.md § Rollback."
+          exit 1
