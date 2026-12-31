@@ -13,7 +13,9 @@ export type SyncUiState = 'idle' | 'syncing' | 'error' | 'conflict' | 'deferred'
 /** One line at the bottom of the screen. */
 export interface EncoreNotice {
   text: string;
-  severity: 'success' | 'info';
+  severity: 'success' | 'info' | 'warning';
+  /** It says what to do before the app can go on, so it does not leave by itself. */
+  stays?: boolean;
 }
 
 /** Drive sync state, what only a person can decide, and the debounced background push. */

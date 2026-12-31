@@ -824,9 +824,11 @@ export function EncoreMainShell(): React.ReactElement {
       <Snackbar
         key={notice?.text}
         open={notice !== null}
-        autoHideDuration={4500}
+        autoHideDuration={notice?.stays ? null : 4500}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        onClose={() => showNotice(null)}
+        onClose={(_, reason) => {
+          if (reason !== 'clickaway' || !notice?.stays) showNotice(null);
+        }}
         sx={{ bottom: { xs: 96, sm: 104 } }}
       >
         <Alert

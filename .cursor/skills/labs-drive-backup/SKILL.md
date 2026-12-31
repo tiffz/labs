@@ -19,14 +19,14 @@ Shared: [`labsDriveBackupTypes.ts`](../../../src/shared/drive/labsDriveBackupTyp
 
 Row analysis: [`labsPortfolioConflictAnalysis.ts`](../../../src/shared/drive/labsPortfolioConflictAnalysis.ts) — `shouldBlockSyncForConflict(analysis)` when `needsReview.length > 0`.
 
-| App      | Constant                                | Policy                                                   |
-| -------- | --------------------------------------- | -------------------------------------------------------- |
-| Gesture  | `GESTURE_PORTFOLIO_MERGE_PROMPT_POLICY` | `silent_union`                                           |
-| Scales   | `SCALES_PORTFOLIO_MERGE_PROMPT_POLICY`  | `silent_union`                                           |
-| Zine Box | `ZINEBOX_PORTFOLIO_MERGE_PROMPT_POLICY` | `silent_union`                                           |
-| Stanza   | `STANZA_PORTFOLIO_MERGE_PROMPT_POLICY`  | `silent_union`                                           |
-| Lyrefly  | `LYREFLY_PORTFOLIO_MERGE_PROMPT_POLICY` | `silent_union`                                           |
-| Encore   | —                                       | row-level review + content-aware merge (ADR 0019 / 0020) |
+| App      | Constant                                | Policy                                     |
+| -------- | --------------------------------------- | ------------------------------------------ |
+| Gesture  | `GESTURE_PORTFOLIO_MERGE_PROMPT_POLICY` | `silent_union`                             |
+| Scales   | `SCALES_PORTFOLIO_MERGE_PROMPT_POLICY`  | `silent_union`                             |
+| Zine Box | `ZINEBOX_PORTFOLIO_MERGE_PROMPT_POLICY` | `silent_union`                             |
+| Stanza   | `STANZA_PORTFOLIO_MERGE_PROMPT_POLICY`  | `silent_union`                             |
+| Lyrefly  | `LYREFLY_PORTFOLIO_MERGE_PROMPT_POLICY` | `silent_union`                             |
+| Encore   | —                                       | three-way merge, asks per field (ADR 0020) |
 
 **Deprecated:** `prompt_when_both_edited` (coarse Merge / Replace dialog). Do not use for new apps.
 

@@ -7,7 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { getLibraryState, type OpenQuestion } from '../db/encoreDb';
+import { encoreDb, getLibraryState, type OpenQuestion } from '../db/encoreDb';
 import { answerQuestions as answerInLibrary, type QuestionAnswer } from '../db/libraryWrites';
 import { syncRepertoire, type RepertoireSyncOptions, type RepertoireSyncResult } from '../drive/repertoireSync';
 import {
@@ -95,6 +95,16 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
   /** What the dialog was opened for: the places of questions, or the `ask`. */
   const [asking, setAsking] = useState(NOT_ASKING);
   const [notice, showNotice] = useState<EncoreNotice | null>(null);
+  // An old tab closes the database for an update by itself, unless the browser has put that tab to sleep.
+  useEffect(() => {
+    const onBlocked = () => {
+      const text = 'Encore was updated. Close its other tabs on this device to open your library.';
+      showNotice({ text, severity: 'warning', stays: true });
+      void encoreDb.open().then(() => showNotice(null));
+    };
+    encoreDb.on('blocked', onBlocked);
+    return () => encoreDb.on('blocked').unsubscribe(onBlocked);
+  }, []);
 
   const authRef = useRef({ token: googleAccessToken, email: googleEmail });
   authRef.current = { token: googleAccessToken, email: googleEmail };

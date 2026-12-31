@@ -76,7 +76,7 @@ New sync work must use `createLabsPortfolioDriveBackup`; custom hooks require an
 | Merge/delete regression tests        | ✅ unit      | ✅ unit                | ✅ unit            | ✅ unit          | ✅ unit        | ✅ unit    |
 | E2e merge/tombstone smoke            | ✅ shared    | ✅ shared              | ✅ shared          | ✅ shared        | ✅ shared      | ✅ shared  |
 
-† Encore: every change to a song, a performance or the settings goes through
+† Encore: every change to a song or a performance goes through
 `src/encore/db/libraryWrites.ts`, which saves the row and its delete record in one transaction. A record
 counts against a row that nobody has changed since the version that both devices know. If somebody has, the
 row stays and the record goes, whatever the clocks say. Undo of a delete takes the record away, and other

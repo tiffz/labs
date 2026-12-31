@@ -111,9 +111,9 @@ The first sync waits for **`libraryReady`**, and then until the page has painted
 
 Schema v8. The library has tables of its own since then: `librarySongs`, `libraryPerformances`, `librarySettings` (in code still `encoreDb.songs`, `.performances`, `.repertoireExtras`), `libraryState` and `driveCopies`. Older code keeps the old tables `songs`, `performances` and `repertoireExtras`. A higher version does not shut an open old tab out, and with one set of tables that tab would write old rows over newer ones. So an old tab, or the app after a rollback, is one more device that syncs through Drive.
 
-Also here: `originals`, `originalTakeBlobs`, `syncMeta`, and `dirtySync` (`<kind>:<rowId>`), the push marks of originals and of the opt-in shards. A sync of the library must not touch the marks of kind `original`: the originals pull deletes a row that is neither marked nor on Drive (P0). The library itself needs no marks.
+Also here: `originals`, `originalTakeBlobs`, `syncMeta`, and `dirtySync` (`<kind>:<rowId>`), the push marks of originals and of the opt-in shards. A sync of the library must not touch the marks of kind `original`: an original without its mark is never sent. The originals pull removes a row only when it has a delete record (P0). The library itself needs no marks.
 
-Every change goes through [`db/libraryWrites.ts`](db/libraryWrites.ts) as `from` (the row as the screen showed it) and `to`. One transaction merges the difference into the stored row and saves it with its clock and delete record. Undo takes the difference back the same way, and leaves what somebody has changed since.
+Every change to a song or a performance goes through [`db/libraryWrites.ts`](db/libraryWrites.ts) as `from` (the row as the screen showed it) and `to`. Only the sync itself and the opt-in shards write those rows another way. One transaction merges the difference into the stored row and saves it with its clock and delete record. Undo takes the difference back the same way, and leaves what somebody has changed since.
 
 ## Drive modules
 
