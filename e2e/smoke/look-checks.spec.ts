@@ -439,7 +439,8 @@ test('the command names the dead button, no live one, and what it could not tell
 test('the command opens a draft at the moment its address names', async () => {
   test.setTimeout(60_000);
   const out = test.info().outputPath();
-  const file = path.join(out, 'draft.html');
+  const file = path.join(out, 'idea', 'draft.html');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(
     file,
     `<!DOCTYPE html>${STYLE}<h1></h1><script>document.querySelector('h1').textContent = location.hash || 'Sing'</script>`
@@ -449,19 +450,18 @@ test('the command opens a draft at the moment its address names', async () => {
     ...[file, `${file}#wrong`, '--widths', '390', '--seconds', '4']
   );
   expect(ran.stderr).toBe('');
-  const [sing, wrong, ...more] = fs
+  const pictures = fs
     .readdirSync(out)
     .filter((name) => name.endsWith('.plain.png'))
     .sort();
-  expect([sing.slice(-19), wrong.slice(-25), more]).toEqual([
-    'draft-390.plain.png',
-    'draft_wrong-390.plain.png',
-    [],
+  expect(pictures).toEqual([
+    'idea_draft-390.plain.png',
+    'idea_draft_wrong-390.plain.png',
   ]);
-  const [one, other] = [sing, wrong].map((name) =>
+  const [sing, wrong] = pictures.map((name) =>
     fs.readFileSync(path.join(out, name), 'base64')
   );
-  expect(one).not.toBe(other);
+  expect(sing).not.toBe(wrong);
 });
 
 test('the command says when a page is not there, and gives up on one that freezes', async ({
