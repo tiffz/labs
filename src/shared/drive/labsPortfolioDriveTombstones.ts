@@ -41,6 +41,8 @@ export function createLabsTombstoneStore<K extends string = 'id'>(options: {
   const { storageKey, savedAs = 'tombstones', driveList, idKey, max } = options;
   const broughtBackKey = `${storageKey}:${savedAs}:broughtBack`;
   type Entry = LabsTombstone<K>;
+  /** What the last save could not store. Until the page closes, it still counts. */
+  let unsaved: Entry[] = [];
 
   /** One valid entry for each id. */
   function clean(entries: readonly unknown[]): Entry[] {
@@ -76,7 +78,11 @@ export function createLabsTombstoneStore<K extends string = 'id'>(options: {
 
   function list(): Entry[] {
     return newestFirst(
-      clean([...asList(readSaved(storageKey)[savedAs]), ...asList(readSaved(broughtBackKey)[savedAs])]),
+      clean([
+        ...asList(readSaved(storageKey)[savedAs]),
+        ...asList(readSaved(broughtBackKey)[savedAs]),
+        ...unsaved,
+      ]),
     );
   }
 
@@ -87,8 +93,9 @@ export function createLabsTombstoneStore<K extends string = 'id'>(options: {
         localStorage.setItem(key, JSON.stringify({ ...readSaved(key), schemaVersion: 1, [savedAs]: kept }));
       write(broughtBackKey, entries.filter((t) => !isGone(t)));
       write(storageKey, entries.filter(isGone));
+      unsaved = [];
     } catch {
-      /* storage is full or blocked */
+      unsaved = entries; // Storage is full or blocked.
     }
   }
 

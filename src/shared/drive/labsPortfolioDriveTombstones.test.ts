@@ -51,6 +51,25 @@ describe('labs tombstone store', () => {
     expect(store.list()).toEqual([]);
   });
 
+  it('counts a removal from another device while storage is full, and saves it later', () => {
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => {
+      throw new Error('full');
+    };
+    try {
+      store.mergeEnvelope({ deletedIds: [{ id: 'x', removedAt: at(1) }] });
+      expect(store.goneIds()).toEqual(new Set(['x']));
+      expect(labsTombstoneFields([store])).toEqual({ deletedIds: [{ id: 'x', removedAt: at(1) }] });
+      store.restore(['x'], at(2));
+      expect(store.goneIds()).toEqual(new Set());
+    } finally {
+      Storage.prototype.setItem = real;
+    }
+    store.record(['y'], at(3));
+    expect(JSON.parse(localStorage.getItem('removed')!).tombstones).toEqual([{ id: 'y', removedAt: at(3) }]);
+    expect(store.list().map((t) => t.id)).toEqual(['y', 'x']);
+  });
+
   it('drops the entry that changed longest ago when it is full', () => {
     store.record(['old'], at(1));
     store.record(['b'], at(2));
