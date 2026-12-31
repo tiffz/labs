@@ -111,6 +111,15 @@ describe('PracticeScreen unsaved edits', () => {
     expect(saved().at(-1)).toMatchObject({ id: 'a', practicing: false, performanceKey: 'Eb' });
   });
 
+  it('keeps a typed note when Stop practicing follows at once', async () => {
+    render(at('a'));
+    fireEvent.change(screen.getByLabelText('Practice journal for a'), { target: { value: 'Mine' } });
+    edit();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop practicing' }));
+    await wait(2000);
+    expect(saved().at(-1)).toMatchObject({ id: 'a', practicing: false, journalMarkdown: 'Mine' });
+  });
+
   it('says a save failed and tries again', async () => {
     saveSong.mockRejectedValueOnce(new Error('refused'));
     render(at('a'));

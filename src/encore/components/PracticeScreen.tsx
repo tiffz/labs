@@ -384,9 +384,10 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
       //
       // This save carries any edit still waiting, whose own save would turn practicing back on.
       saves.cancel(song.id);
-      await saveSong(withPracticingToggle(practiceMediaDraft?.id === song.id ? practiceMediaDraft : song, false));
+      const latest = practiceMediaDraft?.id === song.id ? practiceMediaDraft : song;
+      await saveSong(withPracticingToggle(mergeJournalForPracticeSave(latest), false));
     },
-    [effectiveFocusId, practiceHashActive, practiceMediaDraft, practicingSongs, saveSong, saves],
+    [effectiveFocusId, mergeJournalForPracticeSave, practiceHashActive, practiceMediaDraft, practicingSongs, saveSong, saves],
   );
 
   const persistPracticeSongBundle = useCallback(
