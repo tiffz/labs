@@ -278,17 +278,23 @@ export function syncSongLegacyMediaIds(s: EncoreSong): EncoreSong {
   };
 }
 
+/** An import fills in only what is missing. The title and the artist that somebody wrote stay. */
+function fillFromImport(existing: EncoreSong, incoming: EncoreSong): EncoreSong {
+  const hasArtist = !['', 'Unknown artist'].includes(existing.artist.trim());
+  return {
+    ...existing,
+    spotifyTrackId: normSpotify(existing.spotifyTrackId)
+      ? existing.spotifyTrackId
+      : incoming.spotifyTrackId ?? existing.spotifyTrackId,
+    title: existing.title.trim() ? existing.title : incoming.title,
+    artist: hasArtist ? existing.artist : incoming.artist || existing.artist,
+    albumArtUrl: existing.albumArtUrl || incoming.albumArtUrl,
+  };
+}
+
 /** Merge import `incoming` media onto `existing`, appending alternate Spotify/YouTube as extra reference links. */
 export function appendIncomingMediaLinks(existing: EncoreSong, incoming: EncoreSong): EncoreSong {
-  const existingHasDataSpotify = normSpotify(existing.spotifyTrackId);
-
-  const base = ensureSongHasDerivedMediaLinks({
-    ...existing,
-    spotifyTrackId: existingHasDataSpotify ? existing.spotifyTrackId : incoming.spotifyTrackId ?? existing.spotifyTrackId,
-    title: incoming.title.trim() || existing.title,
-    artist: incoming.artist.trim() || existing.artist,
-    albumArtUrl: incoming.albumArtUrl ?? existing.albumArtUrl,
-  });
+  const base = ensureSongHasDerivedMediaLinks(fillFromImport(existing, incoming));
   const referenceLinks = [...(base.referenceLinks ?? [])];
   const knownSp = new Set(collectSpotifyTrackIdsFromSong(base));
   const knownYt = new Set(collectYoutubeVideoIdsFromSong(base));
@@ -326,16 +332,7 @@ export function appendIncomingMediaLinks(existing: EncoreSong, incoming: EncoreS
 
 /** Like {@link appendIncomingMediaLinks} but adds Spotify/YouTube to backing links. */
 export function appendIncomingBackingMediaLinks(existing: EncoreSong, incoming: EncoreSong): EncoreSong {
-  const existingHasDataSpotify = normSpotify(existing.spotifyTrackId);
-
-  const mergedMeta = {
-    ...existing,
-    spotifyTrackId: existingHasDataSpotify ? existing.spotifyTrackId : incoming.spotifyTrackId ?? existing.spotifyTrackId,
-    title: incoming.title.trim() || existing.title,
-    artist: incoming.artist.trim() || existing.artist,
-    albumArtUrl: incoming.albumArtUrl ?? existing.albumArtUrl,
-  };
-
+  const mergedMeta = fillFromImport(existing, incoming);
   const backingLinks = [...(mergedMeta.backingLinks ?? [])];
   const knownSp = new Set(collectSpotifyTrackIdsFromSong({ ...mergedMeta, backingLinks }));
   const knownYt = new Set(collectYoutubeVideoIdsFromSong({ ...mergedMeta, backingLinks }));

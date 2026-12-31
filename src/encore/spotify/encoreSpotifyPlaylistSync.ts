@@ -167,7 +167,7 @@ export async function runEncoreSpotifyPlaylistSync(
       // Honor the local "I stopped practicing this" tombstone. Without this gate, every sync
       // would force `practicing: true` back on via `onMergedSong` (which the Practice caller
       // uses to flip the flag), undoing the user's deliberate removal. We still want the
-      // merge so corrected metadata (album art, title) flows in — just not the practicing flip.
+      // merge so new links and missing details flow in — just not the practicing flip.
       const next = current.practiceRemovedAt ? merged : onMergedSong(merged, now);
       saved.set(match.id, await saveSong(current, next));
     } else if (score >= IMPORT_MATCH_SUGGEST_MIN && score < autoMergeMin && match) {
