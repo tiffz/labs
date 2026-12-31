@@ -462,17 +462,25 @@ export async function pullChangedOriginalsShards(
       if (localRow) syncedClocks[id] = entry.updatedAt;
       continue;
     }
-    // Content-aware: newer sparse shard must not wipe richer local compound fields (ADR 0019).
-    const merged = localRow ? mergeOriginalSongPreservingContent(localRow, remoteRow) : remoteRow;
-    // The merge kept content Drive's copy lacks, so push it. It needs a clock after the shard's:
-    // at the shard's own clock, the device that saved that clock would judge it unchanged and
-    // skip it, then write over it with its next edit.
-    const addsToDrive = !originalSongContentEquals(merged, remoteRow);
-    const row = addsToDrive
-      ? { ...merged, updatedAt: originalsClockAfter(merged.updatedAt, remoteRow.updatedAt) }
-      : merged;
-    await encoreDb.originals.put(row);
-    if (addsToDrive) await markDirtyRow('original', row.id, 'upsert');
+    const isMerged = await encoreDb.transaction('rw', encoreDb.originals, encoreDb.dirtySync, async () => {
+      // As it is now: while the shard was on its way, somebody may have typed a line here.
+      const current = await encoreDb.originals.get(id);
+      // Deleted meanwhile. The next pull judges that delete against this shard.
+      if (localRow && !current) return false;
+      // Content-aware: newer sparse shard must not wipe richer local compound fields (ADR 0019).
+      const merged = current ? mergeOriginalSongPreservingContent(current, remoteRow) : remoteRow;
+      // The merge kept content Drive's copy lacks, so push it. It needs a clock after the shard's:
+      // at the shard's own clock, the device that saved that clock would judge it unchanged and
+      // skip it, then write over it with its next edit.
+      const addsToDrive = !originalSongContentEquals(merged, remoteRow);
+      const row = addsToDrive
+        ? { ...merged, updatedAt: originalsClockAfter(merged.updatedAt, remoteRow.updatedAt) }
+        : merged;
+      await encoreDb.originals.put(row);
+      if (addsToDrive) await markDirtyRow('original', row.id, 'upsert');
+      return true;
+    });
+    if (!isMerged) continue;
     syncedClocks[id] = entry.updatedAt;
     pulled += 1;
   }

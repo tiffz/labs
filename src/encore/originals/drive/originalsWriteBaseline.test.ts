@@ -87,6 +87,7 @@ function putFile(id: string, content: string): InMemoryDriveFile {
 
 vi.mock('../../db/encoreDb', () => ({
   encoreDb: {
+    transaction: async (_mode: string, ...rest: unknown[]) => (rest.at(-1) as () => unknown)(),
     get originals() {
       return state.originals;
     },

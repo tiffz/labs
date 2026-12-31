@@ -15,6 +15,7 @@ import {
   migrateMonolithicToShardedIfNeeded,
   pushDirtyShards,
 } from '../drive/repertoireSharded';
+import { withinTime } from '../drive/withinTime';
 import {
   pullChangedOriginalsShards,
   pushOriginalsDirtyShards,
@@ -34,8 +35,19 @@ import { placeOf, useOpenQuestions } from './useOpenQuestions';
 /** Coming back to the app syncs again, unless the last sync ended just now. */
 const FRESH_MS = 60_000;
 
+/** For one call that sends or reads originals. A new device reads all of them. */
+const ORIGINALS_TIME_LIMIT_MS = 120_000;
+
 /** `isFull` is the sync that a person can see: it shows "Syncing…", and it asks what is open. */
-type Run = { isFull: boolean } & Pick<RepertoireSyncOptions, 'answer'>;
+type Run = {
+  isFull: boolean;
+  sendsOriginals?: boolean;
+  readsOriginals?: boolean;
+} & Pick<RepertoireSyncOptions, 'answer'>;
+const FULL: Run = { isFull: true, sendsOriginals: true, readsOriginals: true };
+const SMALL_SAVE: Run = { isFull: false, sendsOriginals: true };
+/** Without originals: an open page of an original does not follow what a sync brings in. */
+const LOOK_AGAIN: Run = { isFull: true };
 
 function waitForIdle(timeoutMs = 1200): Promise<void> {
   return new Promise((resolve) => {
@@ -54,6 +66,13 @@ function mergeText({ localOnlyCount, remoteOnlyCount }: NonNullable<RepertoireSy
 /** How the last sync went, and the token that it used. */
 type Outcome = { token: string | null; isSyncing?: boolean } & Pick<RepertoireSyncResult, 'error' | 'ask'>;
 const NO_OUTCOME: Outcome = { token: null };
+const NOT_ASKING: readonly string[] = [];
+
+/** A dialog takes the focus. Whatever somebody types on would go nowhere. */
+const isSomebodyTyping = () =>
+  document.activeElement?.matches(
+    'textarea, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"])',
+  );
 
 /** Drive's value belongs to what somebody put off: when that changes, it is a new question. */
 const keyOf = (question: OpenQuestion) => placeOf(question) + JSON.stringify(question.others[0]);
@@ -68,7 +87,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
   // What the last sign-in left behind is not about this one.
   const { isSyncing, error, ask } = outcome.token === googleAccessToken ? outcome : NO_OUTCOME;
   /** What the dialog was opened for: the places of questions, or the `ask`. */
-  const [asking, setAsking] = useState<readonly string[]>([]);
+  const [asking, setAsking] = useState(NOT_ASKING);
   const [notice, showNotice] = useState<EncoreNotice | null>(null);
 
   const authRef = useRef({ token: googleAccessToken, email: googleEmail });
@@ -78,11 +97,12 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
   const queueRef = useRef<{ token: string; last: Promise<void>; waiting?: Run }>({ token: '', last: Promise.resolve() });
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const run = useCallback(async (token: string, { isFull, answer }: Run): Promise<void> => {
+  const run = useCallback(async (token: string, { isFull, sendsOriginals, readsOriginals, answer }: Run): Promise<void> => {
     const isCurrent = () => authRef.current.token === token;
     if (!isCurrent()) return;
     if (isFull) setOutcome((last) => ({ ...(last.token === token ? last : {}), token, isSyncing: true }));
     let result: RepertoireSyncResult;
+    let open: OpenQuestion[] = [];
     try {
       if (isShardedSyncEnabled()) {
         // A safety net beside the one file: a bad shard write does not strand an edit here.
@@ -90,24 +110,27 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
         await pushDirtyShards(token);
       }
       result = await syncRepertoire(token, { isCurrent, account: authRef.current.email, isSmallSave: !isFull, answer });
-      if (result.ok && isCurrent()) {
-        // Push before pull. A locally-created original must reach the manifest before the pull can judge
-        // it; the reverse order was half of the P0 that deleted unpushed originals.
-        await pushOriginalsDirtyShards(token);
-        if (isFull && isCurrent()) await pullChangedOriginalsShards(token);
+      if (isFull) open = (await getLibraryState()).questions;
+      // Push before pull. A locally-created original must reach the manifest before the pull can judge it;
+      // the reverse order was half of the P0 that deleted unpushed originals.
+      if (result.ok && sendsOriginals && isCurrent()) {
+        await withinTime(ORIGINALS_TIME_LIMIT_MS, () => pushOriginalsDirtyShards(token));
+      }
+      if (result.ok && readsOriginals && isCurrent()) {
+        await withinTime(ORIGINALS_TIME_LIMIT_MS, () => pullChangedOriginalsShards(token));
       }
     } catch (e) {
       result = { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
-    const open = isFull ? (await getLibraryState()).questions : [];
     if (!isCurrent()) return;
     lastEndRef.current = Date.now();
     setOutcome({ token, error: result.error, ask: result.ask });
-    // A small save does not ask in the middle of an edit. The next full sync does.
+    // Nobody is asked in the middle of an edit. The menu says that something waits, and the next full sync asks.
     if (!isFull) return;
     const putOff = putOffRef.current;
     const toAsk = open.filter((question) => !putOff.has(keyOf(question))).map(placeOf);
-    setAsking(result.ask && !putOff.has(result.ask) ? [result.ask, ...toAsk] : toAsk);
+    if (isSomebodyTyping()) setAsking(NOT_ASKING);
+    else setAsking(result.ask && !putOff.has(result.ask) ? [result.ask, ...toAsk] : toAsk);
     if (result.autoMerged) showNotice({ text: mergeText(result.autoMerged), severity: 'success' });
   }, []);
 
@@ -121,12 +144,15 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
       const queue = queueRef.current;
       if (queue.waiting) {
         queue.waiting.isFull ||= wanted.isFull;
+        queue.waiting.sendsOriginals ||= wanted.sendsOriginals;
+        queue.waiting.readsOriginals ||= wanted.readsOriginals;
         queue.waiting.answer ??= wanted.answer;
         return queue.last;
       }
       const next = { ...wanted };
       queue.waiting = next;
-      queue.last = queue.last.then(() => {
+      // One sync that fails does not stop those after it.
+      queue.last = queue.last.catch(() => {}).then(() => {
         queue.waiting = undefined;
         return withBlockingJob('Syncing with Google Drive…', () => run(token, next), { silent: true });
       });
@@ -137,7 +163,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
 
   const retryDriveSync = useCallback(() => {
     putOffRef.current.clear();
-    return requestSync({ isFull: true });
+    return requestSync(FULL);
   }, [requestSync]);
 
   const scheduleBackgroundSync = useCallback(() => {
@@ -145,7 +171,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       debounceRef.current = undefined;
-      void requestSync({ isFull: false });
+      void requestSync(SMALL_SAVE);
     }, 500);
   }, [requestSync]);
 
@@ -155,7 +181,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     void (async () => {
       await afterPaint();
       await waitForIdle();
-      if (!isLeft) await requestSync({ isFull: true });
+      if (!isLeft) await requestSync(FULL);
     })();
     return () => {
       isLeft = true;
@@ -173,9 +199,9 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
       if (debounceRef.current === undefined) return;
       clearTimeout(debounceRef.current);
       debounceRef.current = undefined;
-      void requestSync({ isFull: false });
+      void requestSync(SMALL_SAVE);
     };
-    const syncAgain = () => void requestSync({ isFull: true });
+    const syncAgain = () => void requestSync(LOOK_AGAIN);
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flush();
       else if (Date.now() - lastEndRef.current > FRESH_MS) syncAgain();
@@ -193,24 +219,28 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
   const answerQuestions = useCallback(
     async (answers: QuestionAnswer[]) => {
       await answerInLibrary(answers);
-      await requestSync({ isFull: false });
+      await requestSync(SMALL_SAVE);
     },
     [requestSync],
   );
 
   const agree = useCallback(() => {
-    setAsking([]);
-    void requestSync({ isFull: true, answer: ask === 'another account' ? 'add to this account' : 'replace the file' });
+    setAsking(NOT_ASKING);
+    void requestSync({ ...FULL, answer: ask === 'another account' ? 'add to this account' : 'replace the file' });
   }, [ask, requestSync]);
 
   const decideLater = useCallback(() => {
     for (const { question } of questions) putOffRef.current.add(keyOf(question));
     if (ask) putOffRef.current.add(ask);
-    setAsking([]);
+    setAsking(NOT_ASKING);
   }, [ask, questions]);
 
   const isAsking =
     (ask !== undefined && asking.includes(ask)) || questions.some(({ question }) => asking.includes(placeOf(question)));
+  // All is answered. What comes up later at the same place, in the middle of an edit, is a new question.
+  useEffect(() => {
+    if (!isAsking) setAsking(NOT_ASKING);
+  }, [isAsking]);
   const syncState: SyncUiState = isSyncing
     ? 'syncing'
     : error

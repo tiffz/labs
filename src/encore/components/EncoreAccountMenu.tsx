@@ -211,7 +211,7 @@ export function EncoreAccountMenu(props: {
         ? { tone: 'error' as const, label: 'Sync error' }
         : syncState === 'conflict'
           ? { tone: 'warning' as const, label: 'Conflict' }
-          : backup.isBackedUp
+          : backup.isBackedUp && syncState !== 'deferred'
             ? { tone: 'ok' as const, label: 'Backed up' }
             : syncState === 'deferred' || backup.lastSyncAt
               ? { tone: 'warning' as const, label: 'Not backed up' }

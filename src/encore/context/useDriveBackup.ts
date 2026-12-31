@@ -3,7 +3,10 @@ import { encoreDb } from '../db/encoreDb';
 
 export interface DriveBackup {
   rootFolderId?: string;
-  /** True when Drive holds all that is here, and no question is open. */
+  /**
+   * True when the last account got all that is here, and no field waits for an answer. Whether Encore
+   * waits to ask about the account or the file on Drive, only `syncState` knows.
+   */
   isBackedUp: boolean;
   /** When Drive last held all that this device had to send. Undefined before the first sync. */
   lastSyncAt?: string;

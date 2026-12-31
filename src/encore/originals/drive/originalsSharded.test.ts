@@ -69,6 +69,7 @@ const { markDirtyRowMock } = vi.hoisted(() => ({ markDirtyRowMock: vi.fn(async (
 
 vi.mock('../../db/encoreDb', () => ({
   encoreDb: {
+    transaction: async (_mode: string, ...rest: unknown[]) => (rest.at(-1) as () => unknown)(),
     get originals() {
       return originalsTable;
     },
@@ -296,5 +297,42 @@ describe('pullChangedOriginalsShards — take blob reclamation', () => {
     await pullChangedOriginalsShards('token');
 
     expect(blobsTable.rows.map((r) => r.id)).toEqual(['o1:t1']);
+  });
+});
+
+describe('pullChangedOriginalsShards — an edit here while a shard is on its way', () => {
+  /** The phone has saved "o1" since. `edit` happens on this device while it fetches that. */
+  async function pullDuring(edit: () => void): Promise<void> {
+    originalsTable.rows = [original('o1', '2026-05-01T00:00:00.000Z')];
+    const fromPhone = { ...original('o1', '2026-05-02T00:00:00.000Z'), tempo: 120 };
+    remoteManifestJson = JSON.stringify({
+      version: 1,
+      originals: { o1: { fileId: 'shard-o1', updatedAt: fromPhone.updatedAt } },
+    });
+    (driveGetMedia as any).mockImplementation(async (_t: string, fileId: string) => {
+      if (fileId !== 'shard-o1') return remoteManifestJson;
+      edit();
+      return JSON.stringify(fromPhone);
+    });
+    await pullChangedOriginalsShards('token');
+  }
+
+  it('keeps a line typed meanwhile, and sends it', async () => {
+    const lyricsAndChords = 'verse\nand a second line';
+    await pullDuring(() => {
+      originalsTable.rows = [{ ...original('o1', '2026-05-03T00:00:00.000Z'), lyricsAndChords }];
+    });
+
+    expect(originalsTable.rows).toMatchObject([{ id: 'o1', lyricsAndChords }]);
+    expect(markDirtyRowMock).toHaveBeenCalledWith('original', 'o1', 'upsert');
+  });
+
+  it('does not bring back an original deleted meanwhile, and leaves it to the next sync', async () => {
+    await pullDuring(() => {
+      originalsTable.rows = [];
+    });
+
+    expect(originalsTable.rows).toEqual([]);
+    expect(syncMetaState.originalsSyncedClocks).toEqual({});
   });
 });
