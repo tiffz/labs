@@ -246,6 +246,19 @@ describe('the app syncs', () => {
     await waitFor(() => expect(mocks.pullOriginals).toHaveBeenCalledOnce());
   });
 
+  it('says why a song that was deleted here is back, also after a small save', async () => {
+    await openApp();
+    await editOnPhone('s1', 'From the phone');
+    await tab.deleteLibraryRows({ songIds: ['s1'] });
+    act(() => {
+      sync.scheduleBackgroundSync();
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    await waitFor(() => expect(sync.notice?.text).toBe('Kept From the phone: changed on another device.'));
+    expect(await titlesHere()).toContain('From the phone');
+  });
+
   it('originals after a merge too', async () => {
     await openApp();
     await editOnPhone('s2', 'From the phone');
@@ -363,11 +376,11 @@ describe('a sync that does not end well', () => {
 
   it('holds no later save back: the database fails for a moment', async () => {
     await openApp();
-    const reads = vi.spyOn(tab.encoreDb.libraryState, 'get').mockRejectedValue(new Error('The database is gone.'));
+    const writes = vi.spyOn(tab.encoreDb, 'transaction').mockRejectedValue(new Error('The database is gone.'));
     await act(() => sync.retryDriveSync().catch(() => {}));
     expect(sync).toMatchObject({ syncState: 'error', syncMessage: 'The database is gone.' });
 
-    reads.mockRestore();
+    writes.mockRestore();
     await tab.editSong('s1', { title: 'Edited' });
     await isAtRest();
     expect(titlesOnDrive()).toEqual(['Edited', 'Other']);

@@ -59,6 +59,11 @@ function mergeText({ localOnlyCount, remoteOnlyCount }: NonNullable<RepertoireSy
   return `Merged ${localOnlyCount} from this device + ${remoteOnlyCount} from Drive.`;
 }
 
+/** Something was deleted here, and is back. */
+function keptText([first, ...others]: string[]): string {
+  return `Kept ${first}${others.length > 0 ? ` and ${others.length} more` : ''}: changed on another device.`;
+}
+
 /** What a browser or Drive says about a failure tells nobody what to do. */
 function plainWords(error: string): string {
   if (/failed to fetch|load failed|networkerror/i.test(error)) return 'No connection. Encore will sync when you are back online.';
@@ -125,7 +130,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
         await migrateMonolithicToShardedIfNeeded(token);
         await pushDirtyShards(token);
       }
-      result = await syncRepertoire(token, { isCurrent, account: authRef.current.email, isSmallSave: !isFull, answer });
+      result = await syncRepertoire(token, { isCurrent, account: authRef.current.email, answer });
       if (isFull) open = (await getLibraryState()).questions;
       // Push before pull. A locally-created original must reach the manifest before the pull can judge it;
       // the reverse order was half of the P0 that deleted unpushed originals.
@@ -141,13 +146,14 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     if (!isCurrent()) return;
     lastEndRef.current = Date.now();
     setOutcome({ token, error: result.error, ask: result.ask });
+    if (result.kept) showNotice({ text: keptText(result.kept), severity: 'info' });
     // Nobody is asked in the middle of an edit. The menu says that something waits, and the next full sync asks.
     if (!isFull) return;
     const putOff = putOffRef.current;
     const toAsk = open.filter((question) => !putOff.has(keyOf(question))).map(placeOf);
     if (!isAskingRef.current && isSomebodyBusy()) setAsking(NOT_ASKING);
     else setAsking(result.ask && !putOff.has(result.ask) ? [result.ask, ...toAsk] : toAsk);
-    if (result.autoMerged) showNotice({ text: mergeText(result.autoMerged), severity: 'success' });
+    if (result.autoMerged && !result.kept) showNotice({ text: mergeText(result.autoMerged), severity: 'success' });
   }, []);
 
   /** Sync after whatever is under way. Requests that wait for the same moment share one sync. */

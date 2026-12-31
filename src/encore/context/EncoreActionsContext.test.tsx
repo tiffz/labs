@@ -138,7 +138,7 @@ it.each<[string, () => Promise<void>]>([
     expect({ step, ...(await contentOf(laptop)) }).toEqual({ step, ...expected });
     expect(mocks.scheduleBackgroundSync, step).toHaveBeenCalledOnce();
     mocks.scheduleBackgroundSync.mockClear();
-    expect(await laptop.syncRepertoire(TOKEN, { isSmallSave: true })).toMatchObject({ ok: true });
+    expect(await laptop.syncRepertoire(TOKEN)).toMatchObject({ ok: true });
     expect(await phone.syncRepertoire(TOKEN)).toMatchObject({ ok: true });
     expect(await phone.questions()).toEqual([]);
     expect({ step, ...(await contentOf(phone)) }).toEqual({ step, ...expected });

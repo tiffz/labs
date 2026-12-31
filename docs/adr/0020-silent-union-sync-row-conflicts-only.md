@@ -30,7 +30,7 @@ equal clocks.
    and videos of both stay (ADR 0019).
 5. **Older code is one more device.** Since version 8 of the database the library has tables of its own, so a
    tab that still runs older code cannot write over it. Such a tab, or the app after a rollback, keeps the old
-   tables and syncs through Drive.
+   tables and syncs through Drive. What it could not send comes over when the new code starts (`olderCode.ts`).
 
 **What else we looked at.** A higher database version alone does not shut out an old tab: Dexie closes the
 database under it and opens it again at the version that it finds. Correcting clocks helps against wrong

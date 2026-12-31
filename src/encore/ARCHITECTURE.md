@@ -71,6 +71,8 @@ Nobody has to notice a lost answer, a late upload, or two uploads that cross. Th
 
 If the file contains none of the copies, there is no base. That is so at the first sync, for a new library file, and after a device with older code has written. Then `uniteWithFile` works out what Drive should hold: the newer copy of a row stands, and the exercises, answers and videos of both stay.
 
+In another Google account this device starts as a new one. What it deleted before does not count there.
+
 ### What happens to a row
 
 | One device          | Another device                                | Result                                                                                          |
@@ -112,7 +114,7 @@ The first sync waits for **`libraryReady`**, and then until the page has painted
 
 ## Dexie (`db/encoreDb.ts`)
 
-Schema v8. The library has tables of its own since then: `librarySongs`, `libraryPerformances`, `librarySettings` (in code still `encoreDb.songs`, `.performances`, `.repertoireExtras`), `libraryState` and `driveCopies`. Older code keeps the old tables `songs`, `performances` and `repertoireExtras`. A higher version does not shut an open old tab out, and with one set of tables that tab would write old rows over newer ones. So an old tab, or the app after a rollback, is one more device that syncs through Drive.
+Schema v8. The library has tables of its own since then: `librarySongs`, `libraryPerformances`, `librarySettings` (in code still `encoreDb.songs`, `.performances`, `.repertoireExtras`), `libraryState` and `driveCopies`. Older code keeps the old tables `songs`, `performances` and `repertoireExtras`. A higher version does not shut an open old tab out, and with one set of tables that tab would write old rows over newer ones. So an old tab, or the app after a rollback, is one more device that syncs through Drive. What it could not send comes over at the next start (`drive/olderCode.ts`).
 
 Also here: `originals`, `originalTakeBlobs`, `syncMeta`, and `dirtySync` (`<kind>:<rowId>`), the push marks of originals and of the opt-in shards. A sync of the library must not touch the marks of kind `original`: an original without its mark is never sent. The originals pull removes a row only when it has a delete record (P0). The library itself needs no marks.
 

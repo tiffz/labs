@@ -193,7 +193,7 @@ export function asDeviceTab(tab: EncoreTab, options: { accessToken: string }): D
         settings: await tab.settings(),
       }),
     open,
-    sync: async (kind) => (await tab.syncRepertoire(options.accessToken, { isSmallSave: kind === 'save' })).error,
+    sync: async () => (await tab.syncRepertoire(options.accessToken)).error,
     async questions() {
       return (await tab.questions()).map((open) => {
         const [onDrive, ...waiting] = open.question.others.map(String);

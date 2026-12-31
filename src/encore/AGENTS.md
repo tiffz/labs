@@ -28,7 +28,7 @@ Losing or silently changing one saved thing is the worst that can happen here. H
 - **A new field of a song or a performance does not compile until `drive/askable.ts` names it.** Give it a name if a person fills it: then the app asks when two devices differ. Else `null`.
 - **A row leaves only with its delete record.** Use `deleteLibraryRows`, or a step with `to: null`. A row that is gone without one counts as lost and comes back.
 - **Changed the sync or a merge?** Write a story in `drive/repertoireSyncCases.test.ts` that fails first. Then run `ENCORE_SYNC_SOAK=1 npx vitest run src/encore/drive/repertoireSyncHistories.test.ts` under the gate lock: random histories with two tabs, wrong clocks, lost and late uploads, and a device on older code.
-- **Older code must still read the file and open the database.** A tab can stay open for weeks, and a release can be rolled back. Only add to the file.
+- **Older code must still read the file and open the database.** A tab can stay open for weeks, and a release can be rolled back. Only add to the file. This code writes back every field that it does not know, and so must yours.
 
 ## High-churn pitfalls
 

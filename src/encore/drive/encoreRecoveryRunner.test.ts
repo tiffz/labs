@@ -33,7 +33,7 @@ beforeAll(async () => {
   recover = async (found, ticked) => {
     const selection = Object.fromEntries(found.map((e) => [e.songId, ticked ?? e.deltas.map((d) => d.category)]));
     const result = await applyDataRecovery(TOKEN, found, selection);
-    await laptop.syncRepertoire(TOKEN, { isSmallSave: true });
+    await laptop.syncRepertoire(TOKEN);
     return result;
   };
   phone = await openEncoreTab();

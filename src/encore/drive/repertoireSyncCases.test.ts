@@ -59,8 +59,8 @@ function sync(tab: EncoreTab, options?: Parameters<EncoreTab['syncRepertoire']>[
   wait(SECOND);
   return on(tab, () => tab.syncRepertoire(TOKEN, options));
 }
-/** The small one after an edit. */
-const save = (tab: EncoreTab) => sync(tab, { isSmallSave: true });
+/** The one after an edit. */
+const save = (tab: EncoreTab) => sync(tab);
 
 /** What the app asks: the field, the value here, and the value on Drive. */
 const asked = async (tab: EncoreTab) =>

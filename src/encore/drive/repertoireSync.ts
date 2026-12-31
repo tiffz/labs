@@ -56,8 +56,6 @@ export interface RepertoireSyncOptions {
   isCurrent?: () => boolean;
   /** The address of the signed-in Google account. */
   account?: string | null;
-  /** The small save after an edit. */
-  isSmallSave?: boolean;
   /** What the person said to {@link RepertoireSyncResult.ask}. */
   answer?: 'replace the file' | 'add to this account';
 }
@@ -245,7 +243,7 @@ async function readFile(accessToken: string, fileId: string, size: string | unde
 
 async function bringInStep(
   accessToken: string,
-  { isCurrent = () => true, account, isSmallSave = false, answer }: RepertoireSyncOptions,
+  { isCurrent = () => true, account, answer }: RepertoireSyncOptions,
 ): Promise<RepertoireSyncResult> {
   let autoMerged: RepertoireSyncResult['autoMerged'];
   let kept: string[] | undefined;
@@ -289,7 +287,7 @@ async function bringInStep(
       if (merge.kept.length > 0) kept = [...new Set([...(kept ?? []), ...merge.kept])];
       const remoteOnlyCount = countChangedRows(merge.mine, merge.library);
       if (remoteOnlyCount > 0) {
-        await keepSafetyCopy(merge.mine, isSmallSave);
+        await keepSafetyCopy(merge.mine);
         const localOnlyCount = countChangedRows(file.library, merge.library);
         if (localOnlyCount > 0) autoMerged = { localOnlyCount, remoteOnlyCount };
       }

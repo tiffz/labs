@@ -20,8 +20,9 @@ export type SyncAskDialogProps = {
 
 /** Asks before a sync does what nobody could take back. So far nothing has changed, here or on Drive. */
 export function SyncAskDialog({ open, ask, account, onAgree, onDismiss }: SyncAskDialogProps): ReactElement {
-  // Right after the update to version 8 of the database, no account is on record.
-  const last = useLiveQuery(async () => (await encoreDb.libraryState.get('default'))?.account);
+  // Right after the update to version 8 of the database, no account is on record. It looks only while it is
+  // open, because a live query that fails takes the whole screen down.
+  const last = useLiveQuery(async () => (open ? (await encoreDb.libraryState.get('default'))?.account : undefined), [open]);
   const words =
     ask === 'another account'
       ? {

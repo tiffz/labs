@@ -45,9 +45,8 @@ export async function readEncoreDriveUndoSnapshots(): Promise<EncoreDriveUndoSna
 
 /**
  * Keep this device's library as it was before a merge changed it. Merges run many times in an evening, so
- * one only adds a copy when there is none from the last 24 hours. Small saves are no exception any more.
+ * one only adds a copy when there is none from the last 24 hours.
  */
-export async function keepSafetyCopy(library: RepertoireWirePayload, isSmallSave?: boolean): Promise<void>;
 export async function keepSafetyCopy(library: RepertoireWirePayload): Promise<void> {
   try {
     await ensureMigrated();
