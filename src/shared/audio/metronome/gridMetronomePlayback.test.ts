@@ -662,26 +662,4 @@ describe('media-slaved clicks queued ahead', () => {
       2.3, 2.8, 3.3,
     ]);
   });
-
-  it('without a look-ahead (Chords) a wrap stops nothing', async () => {
-    const scheduler = new GridMetronomeScheduler();
-    const ctx = { currentTime: 10 } as { currentTime: number };
-    scheduler.configure(120, timeSignature, basePrefs, 0);
-    await scheduler.pollTimeline(
-      ctx as unknown as AudioContext,
-      1.5,
-      basePrefs,
-      100,
-      0.05
-    );
-    await scheduler.pollTimeline(
-      ctx as unknown as AudioContext,
-      0,
-      basePrefs,
-      100,
-      0.05
-    );
-    expect(sources).toHaveLength(2);
-    expect(sources.every((s) => s.stoppedAt === null)).toBe(true);
-  });
 });

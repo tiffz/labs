@@ -51,6 +51,7 @@ vi.mock('../audio/clickService', () => ({
   playClickSampleAt: hoisted.playClickSampleAt,
 }));
 
+import { loadClickSample } from '../audio/clickService';
 import { ScorePlaybackEngine } from './scorePlayback';
 
 const tripletMeasureScore: PianoScore = {
@@ -250,6 +251,57 @@ describe('ScorePlaybackEngine subdivision metronome', () => {
     expect(earliestClick).toBeLessThan(internal.startTime + 0.9);
 
     engine.stop();
+  });
+
+  it('calls off the clicks still queued when stopped', async () => {
+    const context = hoisted.fakeAudioContext;
+    const sources: { at: number; stop: ReturnType<typeof vi.fn> }[] = [];
+    hoisted.playClickSampleAt.mockImplementation((_ctx, _sample, at: number) => {
+      const source = { context, at, stop: vi.fn() };
+      sources.push(source);
+      return source;
+    });
+    const engine = new ScorePlaybackEngine();
+    engine.setTempo(60);
+    engine.setMetronome(true);
+    await engine.start(pentascaleScore, 'piano', () => {});
+    context.currentTime = 1.5;
+    engine.stop();
+    hoisted.playClickSampleAt.mockReset();
+
+    const calledOff = sources.filter((s) => s.stop.mock.calls.length > 0);
+    expect(calledOff.length).toBeGreaterThan(3);
+    expect(calledOff).toEqual(sources.filter((s) => s.at > 1.5));
+  });
+
+  it('calls off its own plain clicks too, when the sample did not load', async () => {
+    const context = hoisted.fakeAudioContext;
+    const param = { value: 0, setTargetAtTime: vi.fn() };
+    const clicks: { at: number; calledOff: boolean }[] = [];
+    vi.mocked(loadClickSample).mockResolvedValueOnce(null);
+    Object.assign(context, {
+      createGain: () => ({ gain: param, connect: vi.fn() }),
+      createOscillator: () => {
+        const click = { at: 0, calledOff: false };
+        clicks.push(click);
+        return {
+          context,
+          frequency: param,
+          connect: vi.fn(),
+          start: (at: number) => (click.at = at),
+          stop: (at?: number) => (click.calledOff ||= at === undefined),
+        };
+      },
+    });
+    const engine = new ScorePlaybackEngine();
+    engine.setTempo(60);
+    engine.setMetronome(true);
+    await engine.start(pentascaleScore, 'piano', () => {});
+    context.currentTime = 1.5;
+    engine.stop();
+
+    expect(clicks.filter((c) => c.calledOff).length).toBeGreaterThan(3);
+    expect(clicks.filter((c) => c.calledOff)).toEqual(clicks.filter((c) => c.at > 1.5));
   });
 
   it('aborts an in-flight count-in when stop() is called', async () => {

@@ -7,8 +7,8 @@ class TestInstrument extends BaseInstrument {
     // no-op
   }
 
-  registerVoice(stop: () => void): () => void {
-    return this.trackVoice(stop);
+  registerVoice(stop: () => void, startAt = 0): () => void {
+    return this.trackVoice(stop, startAt);
   }
 }
 
@@ -36,6 +36,25 @@ function createMockAudioContext(): AudioContext {
     createGain,
   } as unknown as AudioContext;
 }
+
+describe('BaseInstrument.cancelPending', () => {
+  it('stops the notes that have not started and leaves the ringing ones', () => {
+    const ctx = createMockAudioContext();
+    const instrument = new TestInstrument(ctx);
+    const output = instrument.getOutput();
+    const ringing = vi.fn();
+    const queued = vi.fn();
+    instrument.registerVoice(ringing, 1);
+    instrument.registerVoice(queued, 1.001);
+
+    instrument.cancelPending(1);
+
+    expect(queued).toHaveBeenCalledOnce();
+    expect(ringing).not.toHaveBeenCalled();
+    expect(instrument.activeVoiceCount).toBe(1);
+    expect(instrument.getOutput()).toBe(output);
+  });
+});
 
 describe('BaseInstrument.stopAll', () => {
   it('swaps to a fresh output bus so scheduled notes stay muted after stop', () => {

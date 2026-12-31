@@ -19,6 +19,9 @@ interface SimpleVexFlowNoteProps {
   timeSignature?: TimeSignature;
 }
 
+/** One object for every render: a new one redrew the notes, and a redraw between press and release loses the click. */
+const COMMON_TIME: TimeSignature = { numerator: 4, denominator: 4 };
+
 /**
  * Simple VexFlow renderer for palette buttons
  * Uses shared notation parsing and symbol drawing utilities
@@ -27,7 +30,7 @@ const SimpleVexFlowNote: React.FC<SimpleVexFlowNoteProps> = ({
   pattern,
   width = 100,
   height = 60,
-  timeSignature = { numerator: 4, denominator: 4 },
+  timeSignature = COMMON_TIME,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   // Wait for the Bravura music font so noteheads never paint in a fallback glyph

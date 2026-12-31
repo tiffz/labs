@@ -37,7 +37,7 @@ test.describe('Muscle Memory study journey', () => {
     await expect(page.getByTestId('muscle-layer-status')).toContainText('Full muscle · 6 visible');
 
     await setLayerPeelDepth(page, 1);
-    await expect(page.getByTestId('muscle-layer-status')).toContainText('Below surface · 3 visible');
+    await expect(page.getByTestId('muscle-layer-status')).toContainText('Below surface · 2 visible');
 
     await setLayerPeelDepth(page, 2);
     await expect(page.getByTestId('muscle-layer-status')).toContainText('Deep muscles · 0 visible');

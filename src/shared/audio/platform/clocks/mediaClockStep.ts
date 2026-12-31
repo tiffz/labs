@@ -182,7 +182,7 @@ export class MediaClockTiming {
     const previous = this.last;
     const ref = this.ref;
     this.last = next;
-    if (landed) return this.land(next);
+    if (landed && !trustFrozen) return this.land(next);
     if (loading && !trustFrozen) return this.load(previous, next);
     if (!previous || (!ref && !this.landing)) {
       const stoppedAt = this.stoppedAt;
@@ -224,8 +224,7 @@ export class MediaClockTiming {
       return { kind: 'jumped' };
     }
     if (this.landing || !ref) return this.observeLanding(next);
-    const predicted =
-      ref.mediaTime + (next.audioTime - ref.audioTime) * ref.rate;
+    const predicted = this.mediaTimeAt(next.audioTime);
     if (
       next.rate !== ref.rate ||
       Math.abs(next.mediaTime - predicted) > MEDIA_CLOCK_DRIFT_TOLERANCE_SEC
@@ -257,6 +256,12 @@ export class MediaClockTiming {
         reached(next.audioTime),
         reached(previous.audioTime) + MEDIA_SLAVED_LOOK_AHEAD_SEC * rate
       );
+      // A short seek ahead: too small a leap to be a jump, but nothing there has sounded.
+      if (
+        next.mediaTime - reached(next.audioTime) >
+        MEDIA_CLOCK_LANDING_REACH_SEC * rate
+      )
+        soundedUpTo = null;
     }
     this.land(next, START_MOTION_SEC);
     this.soundedUpTo = soundedUpTo;
@@ -297,6 +302,13 @@ export class MediaClockTiming {
     const ref = this.ref;
     if (!ref) return Number.NaN;
     return ref.audioTime + (mediaTime - ref.mediaTime) / ref.rate;
+  }
+
+  /** The media time `audioTimeAt` puts at `audioTime`; NaN while `held`. */
+  mediaTimeAt(audioTime: number): number {
+    const ref = this.ref;
+    if (!ref) return Number.NaN;
+    return ref.mediaTime + (audioTime - ref.audioTime) * ref.rate;
   }
 
   /** Playback stopped: the next reading starts from scratch, or is held if it is further back. */

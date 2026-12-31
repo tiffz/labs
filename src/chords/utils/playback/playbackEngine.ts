@@ -15,7 +15,7 @@ import type { SoundType } from '../../types/soundOptions';
 import type { StyledChordNotes } from '../chordStyling';
 import { durationToBeats } from '../durationValidation';
 import { Transport } from '../../../shared/playback/transport';
-import { Track } from '../../../shared/playback/track';
+import { LATE_NOTE_SEC, Track } from '../../../shared/playback/track';
 import { 
   SampledPiano,
   type Instrument,
@@ -24,6 +24,8 @@ import type { NoteEvent, NoteParams, ActiveNotes, PendingChanges, PlaybackConfig
 import { createReverb, type ReverbNodes } from '../../../shared/audio/reverb';
 import { createManagedAudioContext, ensureAudioContextRunning } from '../../../shared/playback/audioContextLifecycle';
 import { createInstrumentForSoundType } from '../../../shared/playback/instrumentFactory';
+import { PreciseScheduler } from '../../../shared/audio/preciseScheduler';
+import { CHART_BACKGROUND_LOOK_AHEAD_SEC } from '../../../shared/audio/platform/scheduling';
 import { PlaybackScheduler } from '../../../shared/playback/scheduler';
 
 /**
@@ -74,7 +76,8 @@ export class PlaybackEngine {
   
   // Scheduler state
   private scheduler: PlaybackScheduler | null = null;
-  private uiAnimationFrame: number | null = null;
+  /** Calls `uiTick` every frame, or from a timer in a hidden tab, where no frames fire. */
+  private readonly uiLoop = new PreciseScheduler();
   
   // Configuration
   private styledChords: StyledChordNotes[] = [];
@@ -87,14 +90,10 @@ export class PlaybackEngine {
   // Pending changes for measure boundary application
   private pendingChanges: PendingChanges | null = null;
   
-  // Recovery state for handling AudioContext suspension and rebuilds
-  private needsRecoveryScheduling: boolean = false;
-  private wasSuspended: boolean = false;
   
   // Constants
   private readonly LOOKAHEAD_MS = 200;      // Schedule 200ms ahead (increased for stability)
   private readonly SCHEDULE_INTERVAL_MS = 50;  // Check every 50ms
-  private readonly RECOVERY_LOOKBACK_BEATS = 0.5;  // Look back half a beat during recovery
   /**
    * Schedules the first chord, and the metronome click with it, ahead of the clock. At 50 ms the click
    * came up to 42 ms late on a slow CI machine.
@@ -362,62 +361,33 @@ export class PlaybackEngine {
     
     const ctx = this.getAudioContext();
     
-    // Handle AudioContext suspension (common when tab loses focus)
-    // Don't return early - mark for recovery and try to resume
+    // Suspension stops the audio clock, so the notes already queued stay right: only resume it.
     if (ctx.state === 'suspended') {
-      this.wasSuspended = true;
       ctx.resume().catch(err => console.warn('Failed to resume AudioContext:', err));
-      // Continue anyway - we'll schedule notes that will play once resumed
     }
-    
-    // Check if we just recovered from suspension
-    if (this.wasSuspended && ctx.state === 'running') {
-      this.wasSuspended = false;
-      this.needsRecoveryScheduling = true;
-      // Reset track scheduling to allow immediate rescheduling
-      this.trebleTrack?.resetScheduling();
-      this.bassTrack?.resetScheduling();
-    }
-    
-    const currentBeat = this.transport.getPositionInBeats();
-    const currentLoop = this.transport.getLoopCount();
-    const tempo = this.transport.tempo;
-    const lookaheadBeats = (this.LOOKAHEAD_MS / 1000) * (tempo / 60);
     
     // Check for pending changes at measure boundary
-    this.applyPendingChangesIfReady(currentBeat);
+    this.applyPendingChangesIfReady(this.transport.getPositionInBeats());
     
-    // Calculate scheduling range
-    // During recovery, look back slightly to catch any notes we might have missed
-    const lookback = this.needsRecoveryScheduling ? this.RECOVERY_LOOKBACK_BEATS : 0;
-    const fromBeat = Math.max(0, currentBeat - lookback);
-    const toBeat = currentBeat + lookaheadBeats;
     const totalBeats = this.transport.loopDurationBeats;
+    if (!(totalBeats > 0)) return;
+    // One reading of the clock gives both, or a tick on the loop boundary could mix two passes.
+    const beatsElapsed = this.transport.getTotalBeatsElapsed();
+    const currentLoop = Math.floor(beatsElapsed / totalBeats);
+    const currentBeat = beatsElapsed - currentLoop * totalBeats;
+    // A hidden tab ticks about once a second, so it queues further ahead.
+    const lookaheadSec = document.hidden ? CHART_BACKGROUND_LOOK_AHEAD_SEC : this.LOOKAHEAD_MS / 1000;
+    const beatsPerSec = this.transport.tempo / 60;
+    const fromBeat = currentBeat - LATE_NOTE_SEC * beatsPerSec;
+    const toBeat = currentBeat + lookaheadSec * beatsPerSec;
     
-    // Clear recovery flag after using it
-    if (this.needsRecoveryScheduling) {
-      this.needsRecoveryScheduling = false;
-    }
-    
-    // Schedule notes for each track
-    if (this.trebleTrack) {
-      this.trebleTrack.scheduleNotesInRange(fromBeat, Math.min(toBeat, totalBeats), this.transport, currentLoop);
-    }
-    if (this.bassTrack) {
-      this.bassTrack.scheduleNotesInRange(fromBeat, Math.min(toBeat, totalBeats), this.transport, currentLoop);
-    }
-    
-    // Handle loop boundary - schedule start of next loop
-    if (toBeat >= totalBeats) {
-      const overflow = toBeat - totalBeats;
-      const nextLoop = currentLoop + 1;
-      
-      if (this.trebleTrack) {
-        this.trebleTrack.scheduleNotesInRange(0, overflow, this.transport, nextLoop);
-      }
-      if (this.bassTrack) {
-        this.bassTrack.scheduleNotesInRange(0, overflow, this.transport, nextLoop);
-      }
+    // A short progression can come round more than once inside the look-ahead
+    for (let pass = 0; pass * totalBeats < toBeat; pass += 1) {
+      const passStart = pass * totalBeats;
+      const from = Math.max(0, fromBeat - passStart);
+      const to = Math.min(toBeat - passStart, totalBeats);
+      this.trebleTrack?.scheduleNotesInRange(from, to, this.transport, currentLoop + pass);
+      this.bassTrack?.scheduleNotesInRange(from, to, this.transport, currentLoop + pass);
     }
   };
   
@@ -499,23 +469,21 @@ export class PlaybackEngine {
   private forceReschedule(): void {
     if (!this.transport?.isPlaying()) return;
     
-    // Enable recovery mode for extended scheduling window
-    this.needsRecoveryScheduling = true;
-    
-    // Reset track scheduling state
-    this.trebleTrack?.resetScheduling();
-    this.bassTrack?.resetScheduling();
+    // The notes queued ahead are the old music. Call them off, or both versions sound
+    const now = this.getAudioContext().currentTime;
+    this.trebleTrack?.cancelPending(now);
+    this.bassTrack?.cancelPending(now);
     
     // Immediately trigger a scheduler tick to schedule notes
     this.schedulerTick();
   }
   
   /**
-   * UI update loop - called via requestAnimationFrame for smooth highlighting
+   * UI update loop - runs every frame for smooth highlighting. The callback also queues the metronome.
    */
   private uiTick = (): void => {
     if (!this.transport) {
-      this.uiAnimationFrame = null;
+      this.uiLoop.stopLoop();
       return;
     }
     
@@ -530,12 +498,9 @@ export class PlaybackEngine {
       this.onUpdate(currentBeat, activeNotes, isPlaying);
     }
     
-    // Continue loop if playing
-    if (isPlaying) {
-      this.uiAnimationFrame = requestAnimationFrame(this.uiTick);
-    } else {
-      this.uiAnimationFrame = null;
-    }
+    if (!isPlaying) this.uiLoop.stopLoop();
+    // The loop ticks as the tab hides: queue the longer look-ahead before the timers slow down
+    else if (document.hidden) this.schedulerTick();
   };
   
   /**
@@ -576,13 +541,6 @@ export class PlaybackEngine {
     const totalBeats = this.styledChords.length * this.timeSignature.numerator;
     this.transport = new Transport(ctx);
     
-    // Set up loop callback
-    this.transport.onLoop(() => {
-      // Reset track scheduling on loop
-      this.trebleTrack?.resetScheduling();
-      this.bassTrack?.resetScheduling();
-    });
-    
     // Build and initialize tracks before the clock starts, so the work does not use up the lead-in
     this.rebuildTracks();
     this.transport.start(config.tempo, totalBeats, config.timeSignature, this.START_LEAD_IN_SEC);
@@ -595,7 +553,7 @@ export class PlaybackEngine {
     
     // Start UI loop. The first tick runs now and before the notes: it queues beat 1's metronome click,
     // and on a slow device building the first chord outlasts the lead-in.
-    this.uiTick();
+    this.uiLoop.startLoop(this.uiTick);
     
     // Do an immediate scheduler tick to start audio
     this.schedulerTick();
@@ -610,10 +568,7 @@ export class PlaybackEngine {
     this.scheduler = null;
     
     // Stop UI loop
-    if (this.uiAnimationFrame !== null) {
-      cancelAnimationFrame(this.uiAnimationFrame);
-      this.uiAnimationFrame = null;
-    }
+    this.uiLoop.stopLoop();
     
     // Stop transport
     if (this.transport) {
@@ -624,10 +579,8 @@ export class PlaybackEngine {
     this.trebleTrack?.stopAll(50);
     this.bassTrack?.stopAll(50);
     
-    // Clear pending changes and recovery state
+    // Clear pending changes
     this.pendingChanges = null;
-    this.needsRecoveryScheduling = false;
-    this.wasSuspended = false;
     
     // Final UI update to clear highlights
     if (this.onUpdate) {
@@ -729,7 +682,7 @@ export class PlaybackEngine {
       this.bassTrack.setInstrument(newInstrument);
     }
     
-    // Force immediate rescheduling with recovery mode
+    // Force immediate rescheduling
     this.forceReschedule();
   }
   

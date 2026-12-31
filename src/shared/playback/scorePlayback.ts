@@ -6,6 +6,7 @@ import type { Instrument } from './instruments';
 import type { SoundType } from '../music/soundOptions';
 import { recordNoteExpectedTime, clearExpectedTimes, refreshHeldNotes } from '../practice/practiceTimingStore';
 import { CLICK_SAMPLE_URL } from '../audio/drumSampleUrls';
+import { QueuedSounds } from '../audio/queuedSounds';
 import { createManagedAudioContext, ensureAudioContextRunning, primeAudioContext } from './audioContextLifecycle';
 import { createInstrumentForSoundType } from './instrumentFactory';
 import { loadClickSample, playClickSampleAt, type LoadedClickSample } from '../audio/clickService';
@@ -166,6 +167,7 @@ export class ScorePlaybackEngine {
   private clickLoadingPromise: Promise<void> | null = null;
   /** Beat-position keys for clicks already sent to Web Audio (avoids time-collision dedup). */
   private scheduledClickBeatKeys = new Set<number>();
+  private readonly queuedClicks = new QueuedSounds();
   /** Metronome look-ahead cursor — separate from note `scheduledUpTo` so tab-gap catch-up does not skip subdivisions. */
   private metronomeScheduledUpTo = -1;
   private countInGeneration = 0;
@@ -471,13 +473,14 @@ export class ScorePlaybackEngine {
     const at = Math.max(time, ctx.currentTime + 0.002);
 
     if (this.clickSample) {
-      playClickSampleAt(
+      const source = playClickSampleAt(
         ctx,
         this.clickSample,
         at,
         (isDownbeat ? 0.8 : 0.4) * volumeScale * this.metronomeVolume * this.masterVolume,
         playbackRate,
       );
+      this.queuedClicks.add(source, at);
     } else {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -486,6 +489,7 @@ export class ScorePlaybackEngine {
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(at);
+      this.queuedClicks.add(osc, at);
       gain.gain.setTargetAtTime(0, at + 0.03, 0.01);
       osc.stop(at + 0.08);
     }
@@ -724,6 +728,8 @@ export class ScorePlaybackEngine {
     this.generation++;
     this.countInGeneration++;
     this.playing = false;
+    // The whole score's clicks are queued at the start.
+    this.queuedClicks.cancel();
     this.onEndCallback = null;
     this.onLoopCallback = null;
     if (this.animFrameId) {

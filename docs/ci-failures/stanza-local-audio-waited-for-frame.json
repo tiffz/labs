@@ -49,6 +49,6 @@
     "prs": ["this"],
     "scope": "class",
     "change": "Wired onMainPlaying -> tickAccompaniment on StanzaLocalMainMedia (<audio> and <video> onPlaying + active timeupdate) and added a class-level contract test covering all Stanza media hosts, sample preload, and chart/media look-ahead horizons.",
-    "guard": "src/shared/audio/platform/reactiveAudioContract.test.ts"
+    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
   }
 }

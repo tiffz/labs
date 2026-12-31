@@ -1,4 +1,9 @@
 import { SOUND_OPTIONS, type SoundType } from '../../shared/music/soundOptions';
+import {
+  NUMERALS_MARK,
+  NUMERALS_PARAM,
+  readUnmarkedNumerals,
+} from '../../shared/music/chordProgressionText';
 import { isValidSongKey, type SongKey } from '../../shared/music/songKeyFormat';
 import type { SongSection } from '../../shared/music/songSections';
 import type { TimeSignature } from '../../shared/rhythm/types';
@@ -171,6 +176,12 @@ export function readWordsLink(search: string): WordsLink {
   const style = readStyle(params);
 
   let sections = song.sections;
+  if (sections && params.get(NUMERALS_PARAM) !== NUMERALS_MARK) {
+    sections = sections.map((section) => {
+      const text = section.chordProgressionInput;
+      return text ? { ...section, chordProgressionInput: readUnmarkedNumerals(text) } : section;
+    });
+  }
   if (!sections) {
     sections =
       lyrics === null

@@ -4,7 +4,6 @@ import {
   progressionToChords,
   songKeyToTonic,
 } from '../../../../shared/music/chordTheory';
-import { transposeSongKey } from '../../../../shared/music/songKeyFormat';
 import { parseChordSymbolToken } from '../../../../shared/music/chordProgressionText';
 import { spellRootForKey } from '../../../../shared/music/theory/pitchClass';
 import type { Key as KeyType } from '../../../../shared/music/chordTypes';
@@ -37,19 +36,9 @@ function spellKey(key: string): KeyType {
 export function keyChordPalette(songKey: string): string[] {
   // Split the mode off first: `Am` is not a pitch name, and looking it up gave C's chords.
   const tonic = songKeyToTonic(songKey);
-  if (harmonicModeFromSongKey(songKey) === 'major') {
-    return [...new Set(progressionToChords(MAJOR_PALETTE_ROMANS, tonic, 'major').map(chordToSymbol))];
-  }
-  // A minor key is spelled like its relative major (C minor has Eb, not D#).
-  const relativeMajor = transposeSongKey(tonic, 3) as KeyType;
-  const symbols = progressionToChords(MINOR_PALETTE_ROMANS, tonic, 'minor').map((chord, i) =>
-    chordToSymbol({
-      root: spellRootForKey(chord.root, relativeMajor),
-      // The shared helper reads `VII` as the major key's diminished seventh degree.
-      quality: MINOR_PALETTE_ROMANS[i] === 'VII' ? 'major' : chord.quality,
-    }),
-  );
-  return [...new Set(symbols)];
+  const mode = harmonicModeFromSongKey(songKey);
+  const romans = mode === 'major' ? MAJOR_PALETTE_ROMANS : MINOR_PALETTE_ROMANS;
+  return progressionToChords(romans, tonic, mode).map(chordToSymbol);
 }
 
 /** Diatonic chords with common 7th extensions for quick palette access. */

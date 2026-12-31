@@ -4,10 +4,14 @@ declare module 'essentia.js/dist/essentia.js-core.es.js' {
   export default Essentia;
 }
 
-declare module 'essentia.js/dist/essentia-wasm.es.js' {
-  export const EssentiaWASM: any;
-  const wasmDefault: any;
-  export default wasmDefault;
+declare module 'essentia.js/dist/essentia-wasm.web.js' {
+  const createBackend: (options: {
+    instantiateWasm?: (
+      imports: WebAssembly.Imports,
+      onReady: (instance: WebAssembly.Instance) => void,
+    ) => WebAssembly.Exports;
+  }) => Promise<unknown>;
+  export default createBackend;
 }
 
 declare module '@fontsource/noto-music';

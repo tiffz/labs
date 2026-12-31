@@ -1,4 +1,5 @@
 import { CLICK_SAMPLE_URL } from '../drumSampleUrls';
+import { QueuedSounds } from '../queuedSounds';
 import {
   loadClickSample,
   playClickSampleAt,
@@ -12,11 +13,10 @@ import {
 } from '../../rhythm/timeSignatureUtils';
 import { createBrightClicks } from './brightClick';
 import { buildSubdivisionGrid, type SubdivGridEntry } from './gridBuilder';
+import { MEDIA_HIT_LATE_SEC, MediaHitQueue } from '../platform/clocks/mediaHitQueue';
 import {
-  MEDIA_CLOCK_LANDING_REACH_SEC,
-  MediaClockTiming,
   mediaClockLandingLateBudgetSec,
-  type MediaLoopBounds,
+  type MediaClockObserveOptions,
 } from '../platform/clocks/mediaClockStep';
 import {
   resolveRhythmMetronomeClick,
@@ -99,7 +99,10 @@ function buildGrid(
   });
 }
 
-export type MediaPollOptions = {
+/** What the player says about its clock; see `MediaClockObserveOptions`. */
+export type MediaPollOptions = MediaClockObserveOptions & {
+  /** Where the song stops, when the player knows. */
+  songEndSec?: number;
   /**
    * `ctx.currentTime` when `timelineSec` was worked out from it. The clock can move between two
    * reads in one task (measured: 5.3 ms), which shifts every click by that much.
@@ -107,16 +110,6 @@ export type MediaPollOptions = {
   audioTime?: number;
   /** Timeline seconds per audio-clock second (`playbackRate`). Omitted or invalid means 1. */
   rate?: number;
-  /**
-   * The loop playback is in, or null when it does not loop. A click at or past its end belongs to the next pass, whose beat 1 is queued after the wrap lands.
-   */
-  loop?: MediaLoopBounds | null;
-  /** See `MediaClockObserveOptions.trustFrozen`: set for a hidden tab. */
-  trustFrozen?: boolean;
-  /** See `MediaClockObserveOptions.starting`: set while the layer is cued. */
-  starting?: boolean;
-  /** See `MediaClockObserveOptions.loading`. */
-  loading?: boolean;
 };
 
 /** How clicks sound. Omitted means `click.mp3`, with beat 1 accented. */
@@ -133,10 +126,6 @@ const BRIGHT_CLICK_GAIN = 1.4;
 export class GridMetronomeScheduler {
   private clickStyle: GridClickStyle = { bright: false, accentBeatOne: true };
   private brightClicks: ReturnType<typeof createBrightClicks> | null = null;
-  /** Highest slot already scheduled. With look-ahead this runs AHEAD of the playhead. */
-  private lastGlobalSlot = -1;
-  /** Slot the playhead was in on the previous poll; used to spot a real backwards seek. */
-  private lastSeenSlot = -1;
   private voicePack = new VoicePackLoader();
   private voiceLoaded = false;
   private clickSample: LoadedClickSample | null = null;
@@ -153,13 +142,12 @@ export class GridMetronomeScheduler {
   private configuredKey = '';
   private pollInFlight = false;
   /** Sounds scheduled on the context, so the ones still in the future can be called off. */
-  private pending: { source: AudioScheduledSourceNode; startAt: number; slot: number }[] = [];
+  private readonly pending = new QueuedSounds();
   /** What the queued sounds were made from; their level is fixed once queued. */
   private queuedPrefs: GridMetronomePlaybackPrefs | null = null;
   private queuedVolume = 0;
-  private tempoChanged = false;
-  /** The timeline reading every queued click is timed from; tells a seek or drift from playback. */
-  private readonly timing = new MediaClockTiming();
+  /** What to queue next, by the same rules as the drums. */
+  private readonly queue = new MediaHitQueue();
 
   configure(
     bpm: number,
@@ -186,15 +174,14 @@ export class GridMetronomeScheduler {
 
     if (configuredKey !== this.configuredKey) {
       this.configuredKey = configuredKey;
-      this.lastGlobalSlot = -1;
       // Clicks queued on the old grid must not sound on the new one.
-      this.cancelPending();
+      this.pending.cancel();
+      this.queue.replace();
     }
 
     this.grid = grid;
     this.slotsPerMeasure = slotsPerMeasure;
     this.slotDurationSec = slotDurationSec;
-    if (this.beatSec !== 60 / bpm) this.tempoChanged = true;
     this.beatSec = 60 / bpm;
     this.anchorSec = anchorSec;
   }
@@ -204,50 +191,19 @@ export class GridMetronomeScheduler {
   }
 
   reset(): void {
-    this.lastGlobalSlot = -1;
-    this.lastSeenSlot = -1;
-    this.timing.reset();
-    this.cancelPending();
-  }
-
-  /**
-   * Stop every scheduled sound that has not started yet, so it never sounds. Sounds already playing
-   * ring out. Called on pause, mute, a grid change, a seek and a speed change: with a look-ahead,
-   * each leaves clicks queued for a moment that no longer exists.
-   */
-  cancelPending(): void {
-    for (const { source, startAt } of this.pending) {
-      if (startAt <= source.context.currentTime) continue;
-      try {
-        source.stop();
-      } catch {
-        // Already stopped
-      }
-    }
-    this.pending = [];
-  }
-
-  private track(
-    source: AudioScheduledSourceNode | undefined,
-    startAt: number,
-    slot: number
-  ): void {
-    if (source) this.pending.push({ source, startAt, slot });
+    this.queue.reset();
+    this.pending.cancel();
   }
 
   /** Muting or turning down a sound reaches the ones already queued: call them off and queue again. */
   private requeueOnChange(
-    ctx: AudioContext,
     prefs: GridMetronomePlaybackPrefs,
     volume: number
   ): void {
     if (this.queuedPrefs === prefs && this.queuedVolume === volume) return;
     this.queuedPrefs = prefs;
     this.queuedVolume = volume;
-    const waiting = this.pending.filter((p) => p.startAt > ctx.currentTime);
-    if (waiting.length === 0) return;
-    this.cancelPending();
-    this.lastGlobalSlot = Math.min(...waiting.map((p) => p.slot)) - 1;
+    this.queue.replace();
   }
 
   private async ensureAudio(
@@ -307,18 +263,8 @@ export class GridMetronomeScheduler {
   }
 
   /**
-   * Schedule clicks/voice for grid slots up to `timelineSec + lookAheadSec`.
-   *
-   * This used to schedule only slots ALREADY CROSSED, so every click landed at or before
-   * `ctx.currentTime` and the 50ms late-gate below discarded the rest — an effective horizon of
-   * zero. Invisible at 60Hz, fatal at the ~1Hz a browser clamps a hidden tab to: a whole second of
-   * slots collapsed to whichever fell in the last 50ms, so the click dropped to about one tick a
-   * second and returned on an arbitrary beat, while the drum layer (which schedules 4s ahead) kept
-   * perfect time.
-   *
-   * `lookAheadSec` defaults to 0 to preserve the exact previous behaviour for callers that have not
-   * opted in; pass the gap between polls, doubled. `media` describes a media-slaved timeline; see
-   * `MediaPollOptions`.
+   * Schedule clicks/voice for grid slots up to `timelineSec + lookAheadSec`; `MediaHitQueue` picks
+   * them. The look-ahead must outlast the gap between polls: a hidden tab polls about once a second.
    */
   async pollTimeline(
     ctx: AudioContext,
@@ -327,7 +273,7 @@ export class GridMetronomeScheduler {
     legacyMetVolume: number,
     audioLeadSec: number,
     lookAheadSec = 0,
-    media: MediaPollOptions = {}
+    { audioTime: givenAudioTime, rate: givenRate, ...observe }: MediaPollOptions = {}
   ): Promise<void> {
     if (this.pollInFlight) return;
     if (this.slotsPerMeasure <= 0 || this.slotDurationSec <= 0) return;
@@ -336,155 +282,48 @@ export class GridMetronomeScheduler {
     // The audio time that goes with `timelineSec`. Read it now: the first poll awaits sample loads
     // below, and reading `ctx.currentTime` after that wait shifted every click of the poll late by
     // the load time.
-    const pollAudioTime = media.audioTime ?? ctx.currentTime;
+    const audioTime = givenAudioTime ?? ctx.currentTime;
     // Timeline seconds per audio-clock second: at 0.5x a second of song takes two of audio clock.
     const rate =
-      media.rate != null && Number.isFinite(media.rate) && media.rate > 0
-        ? media.rate
+      givenRate != null && Number.isFinite(givenRate) && givenRate > 0
+        ? givenRate
         : 1;
     try {
-      const adjusted = timelineSec - this.anchorSec;
-      const globalSlot = Math.floor(adjusted / this.slotDurationSec + 1e-9);
-
-      this.pending = this.pending.filter((p) => p.startAt > pollAudioTime);
-      this.requeueOnChange(ctx, prefs, legacyMetVolume);
-      /*
-       * With a look-ahead, clicks sit queued long enough for the timeline to move under them: a
-       * seek, a speed change, or a media clock that wanders (see `MediaClockTiming`). Every click is
-       * timed from one reference reading and re-queued when the timeline leaves it. With no
-       * look-ahead none of this runs, and each poll times its clicks from itself.
-       */
-      const mediaSlaved = lookAheadSec > 0;
-      // Chords and charts work their position out from the tempo, so changing it moves them. A small
-      // move passes for clock jitter, which would keep the old timing.
-      if (this.tempoChanged && media.trustFrozen) this.timing.reset();
-      this.tempoChanged = false;
-      /** The slot a jump back landed on is owed from here: it may sound later than the rest. */
-      let owedFromSec: number | null = null;
-      if (mediaSlaved) {
-        const update = this.timing.observe(
-          { mediaTime: timelineSec, audioTime: pollAudioTime, rate },
-          {
-            trustFrozen: media.trustFrozen,
-            starting: media.starting,
-            loading: media.loading,
-            loop: media.loop,
-          }
-        );
-        if (update.kind === 'held') {
-          // Not playing yet after a jump back: nothing can be timed.
-          this.cancelPending();
-          this.lastGlobalSlot = Math.max(-1, globalSlot - 1);
-          this.lastSeenSlot = globalSlot;
-          return;
-        }
-        if (update.kind === 'resumed') {
-          this.cancelPending();
-          owedFromSec = update.owedFrom;
-          this.lastGlobalSlot = Math.max(
-            -1,
-            Math.ceil(
-              (owedFromSec - this.anchorSec) / this.slotDurationSec - 1e-9
-            ) - 1
-          );
-        } else if (update.kind === 'jumped') {
-          this.cancelPending();
-          this.lastGlobalSlot = Math.max(-1, globalSlot - 1);
-        } else if (update.kind === 'drifted') {
-          this.cancelPending();
-          // Slots up to `soundedUpTo` started by the old timing; re-queue the ones after. A slot
-          // the timeline has since passed is re-queued in the past, and the late gate below drops
-          // it unless it is within 50 ms.
-          const soundedSlot = Math.floor(
-            (update.soundedUpTo - this.anchorSec) / this.slotDurationSec + 1e-9
-          );
-          this.lastGlobalSlot = Math.min(
-            this.lastGlobalSlot,
-            Math.max(-1, soundedSlot)
-          );
-        }
-      }
-      /** Audio time of a timeline moment: by the reference reading when media-slaved. */
-      const audioTimeOf = (slotTimelineSec: number): number =>
-        mediaSlaved
-          ? this.timing.audioTimeAt(slotTimelineSec) + audioLeadSec
-          : pollAudioTime + audioLeadSec + (slotTimelineSec - timelineSec);
-
-      // The horizon is audio-clock time; at 0.5x it covers half as much timeline.
-      let horizonSlot = Math.floor(
-        (adjusted + Math.max(0, lookAheadSec) * rate) / this.slotDurationSec +
-          1e-9
+      this.requeueOnChange(prefs, legacyMetVolume);
+      const { anchorSec, beatSec, slotDurationSec } = this;
+      const { stale, owed, due } = this.queue.next(
+        { mediaTime: timelineSec, audioTime, rate },
+        { anchorSec, beatSec },
+        { ...observe, lookAheadSec }
       );
-      // Stop short of the loop end: a slot exactly on it is the next pass's.
-      if (media.loop && Number.isFinite(media.loop.end)) {
-        const lastBeforeEnd =
-          Math.ceil(
-            (media.loop.end - this.anchorSec) / this.slotDurationSec - 1e-9
-          ) - 1;
-        horizonSlot = Math.min(horizonSlot, lastBeforeEnd);
+      if (stale) this.pending.cancel();
+
+      const slots: { slot: number; lateSec: number }[] = [];
+      const slotAt = (songSec: number) =>
+        Math.max(0, Math.ceil((songSec - anchorSec) / slotDurationSec));
+      if (owed) {
+        const lateSec = mediaClockLandingLateBudgetSec(beatSec / rate);
+        for (let slot = slotAt(owed.from); slot < slotAt(owed.to); slot++)
+          slots.push({ slot, lateSec });
       }
-
-      /*
-       * Before the anchor this used to `return` on a negative slot, which skipped the look-ahead
-       * as well — so slot 0 was never scheduled IN ADVANCE. It was first considered on the poll
-       * after the anchor had already passed, by which point its audio time is in the past and the
-       * late-drop below discards it.
-       *
-       * That is why the first click "sometimes doesn't play", and why a first-beat offset does not
-       * help you line up a song that starts off the beat: setting an offset puts the playhead
-       * before the anchor at start, which is exactly the condition that loses beat 1 — the one
-       * beat the offset exists to place.
-       *
-       * Keep scheduling while the horizon can still reach slot 0; only the slots themselves are
-       * clamped to >= 0 below.
-       */
-      if (horizonSlot < 0) return;
-
-      if (this.lastGlobalSlot < 0 && owedFromSec === null) {
-        this.lastGlobalSlot = Math.max(-1, globalSlot - 1);
-      }
-
-      /*
-       * Backwards seek or loop wrap. Compare against where the PLAYHEAD was, not against what we
-       * have scheduled — with a look-ahead horizon `lastGlobalSlot` is legitimately ahead of the
-       * playhead, so the old `globalSlot < lastGlobalSlot` test would fire on every poll.
-       */
-      if (this.lastSeenSlot >= 0 && globalSlot < this.lastSeenSlot) {
-        this.lastGlobalSlot = Math.max(-1, globalSlot - 1);
-        if (lookAheadSec > 0) this.cancelPending();
-      }
-      this.lastSeenSlot = globalSlot;
-
-      if (horizonSlot <= this.lastGlobalSlot) return;
+      if (due)
+        for (let slot = slotAt(due.from); slot < slotAt(due.to); slot++)
+          slots.push({ slot, lateSec: MEDIA_HIT_LATE_SEC });
+      if (slots.length === 0) return;
 
       // With everything loaded, queue now: even a settled await lets the caller's own work run first,
       // and building a chord takes 260 ms on a slow device.
       if (ctx.state !== 'running' || !this.isWarm(prefs)) await this.ensureAudio(ctx, prefs);
 
-      // Never emit a negative slot: those are before beat 1 and are not part of the grid.
-      for (
-        let slot = Math.max(0, this.lastGlobalSlot + 1);
-        slot <= horizonSlot;
-        slot++
-      ) {
+      for (const { slot, lateSec } of slots) {
         const entry = this.grid[slot % this.slotsPerMeasure];
         if (!entry) continue;
 
-        const slotTimelineSec = this.anchorSec + slot * this.slotDurationSec;
-        const audioTime = audioTimeOf(slotTimelineSec);
+        const startAt =
+          this.queue.audioTimeAt(anchorSec + slot * slotDurationSec) + audioLeadSec;
         // Reset while the samples loaded: playback stopped, so there is no time to play at.
-        // Leave the slot count alone, or the next play loses its first beats.
-        if (!Number.isFinite(audioTime)) return;
-        // Only the landing's own slot: everything since would fire on the same sample.
-        const owed =
-          owedFromSec !== null &&
-          slotTimelineSec >= owedFromSec - 1e-6 &&
-          slotTimelineSec <
-            owedFromSec + 2 * MEDIA_CLOCK_LANDING_REACH_SEC * rate;
-        const lateBudget = owed
-          ? mediaClockLandingLateBudgetSec(this.beatSec / rate)
-          : 0.05;
-        if (audioTime < ctx.currentTime - lateBudget) continue;
+        if (!Number.isFinite(startAt)) return;
+        if (startAt < ctx.currentTime - lateSec) continue;
 
         const dot = dotFromGridEntry(entry, slot % this.slotsPerMeasure);
 
@@ -501,27 +340,25 @@ export class GridMetronomeScheduler {
           bright && legacyMetVolume > 0 ? 100 : legacyMetVolume
         );
         if (click && bright && this.brightClicks) {
-          this.track(
+          this.pending.add(
             playClickSampleAt(
               ctx,
               { buffer: this.brightClicks[tier] },
-              audioTime,
+              startAt,
               click.volume * BRIGHT_CLICK_GAIN
             ),
-            audioTime,
-            slot
+            startAt
           );
         } else if (click && this.clickSample) {
-          this.track(
+          this.pending.add(
             playClickSampleAt(
               ctx,
               this.clickSample,
-              audioTime,
+              startAt,
               click.volume,
               click.playbackRate
             ),
-            audioTime,
-            slot
+            startAt
           );
         }
 
@@ -529,7 +366,7 @@ export class GridMetronomeScheduler {
           dot,
           prefs,
           legacyMetVolume,
-          this.slotDurationSec,
+          slotDurationSec,
           VOICE_SUBDIV_MIN_DUR
         );
         if (voice?.sampleId) {
@@ -537,33 +374,28 @@ export class GridMetronomeScheduler {
             ctx,
             this.voicePack,
             voice.sampleId,
-            audioTime,
+            startAt,
             voice.volume,
-            this.slotDurationSec / rate,
-            (source) => this.track(source, audioTime, slot)
+            slotDurationSec / rate,
+            (source) => this.pending.add(source, startAt)
           );
         }
 
         const drum = resolveRhythmMetronomeDrum(dot, prefs, legacyMetVolume);
         if (drum && this.drumSamples.size > 0) {
-          this.track(
+          this.pending.add(
             playMetronomeDrumSampleAt(
               ctx,
               this.drumSamples,
               drum.sound,
-              audioTime,
+              startAt,
               drum.volume,
-              this.slotDurationSec / rate
+              slotDurationSec / rate
             ),
-            audioTime,
-            slot
+            startAt
           );
         }
       }
-
-      // Advance to what we SCHEDULED, not to where the playhead is, or the next poll re-emits
-      // every slot inside the horizon.
-      this.lastGlobalSlot = horizonSlot;
     } finally {
       this.pollInFlight = false;
     }
