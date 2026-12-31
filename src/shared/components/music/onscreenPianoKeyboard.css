@@ -41,7 +41,7 @@
 }
 
 .shared-pk-white-label {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   color: #64748b;
   user-select: none;
   pointer-events: none;
@@ -76,8 +76,8 @@
 }
 
 .shared-pk-black-label {
-  font-size: 0.5rem;
-  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.625rem;
+  color: #ffffff;
   user-select: none;
   pointer-events: none;
   position: absolute;

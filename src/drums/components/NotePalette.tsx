@@ -5,6 +5,7 @@ import { COMMON_PATTERNS } from '../data/commonPatterns';
 import { getPatternDuration } from '../utils/dragAndDrop';
 import type { TimeSignature } from '../types';
 import AppTooltip from '../../shared/components/AppTooltip';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 
 const SimpleVexFlowNote = lazy(() => import('./SimpleVexFlowNote'));
 
@@ -113,6 +114,7 @@ const NotePalette = forwardRef<NotePaletteHandle, NotePaletteProps>(({
   onReplaceSelection,
   onRequestNotationFocus,
 }, ref) => {
+  const touch = useIsTouchPointer();
   const [soundPreviewEnabled, setSoundPreviewEnabled] = useState(false);
   const [vexMiniReady, setVexMiniReady] = useState(false);
 
@@ -449,8 +451,8 @@ const NotePalette = forwardRef<NotePaletteHandle, NotePaletteProps>(({
           <h3>Note Palette</h3>
           <p className="palette-subtitle">
             {hasSelection 
-              ? `Click to replace selection (${selectionDuration} sixteenths)`
-              : 'Click or drag and drop to insert patterns'}
+              ? `${touch ? 'Tap' : 'Click'} to replace selection (${selectionDuration} sixteenths)`
+              : `${touch ? 'Tap' : 'Click or drag and drop'} to insert patterns`}
           </p>
         </div>
         <div className="palette-controls">

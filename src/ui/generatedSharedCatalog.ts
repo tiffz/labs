@@ -22159,6 +22159,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-layout-fadescrolledge-ts-fadescrolledge",
+    "name": "fadeScrollEdge",
+    "path": "src/shared/layout/fadeScrollEdge.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Ref for a row that scrolls sideways: fades its right edge while more of the row lies there. A phone shows no scroll bar, so a row cut flat at the edge looks broken, or complete. CSS cannot ask whether an element overflows, so this measures it. ```tsx <div className=\"filters\" ref={fadeScrollEdge}> ``` In a row of bare words the edge can fall between two of them, where a short fade has nothing to fade. Set `--fade-scroll-edge` on the row to a width that always reaches into a word.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-layout-useviewportmatch-ts-useisnarrowviewport",
     "name": "useIsNarrowViewport",
     "path": "src/shared/layout/useViewportMatch.ts",
@@ -22169,7 +22182,27 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [
       "drums",
-      "words"
+      "story",
+      "words",
+      "zines"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-layout-useviewportmatch-ts-useistouchpointer",
+    "name": "useIsTouchPointer",
+    "path": "src/shared/layout/useViewportMatch.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True when the main pointer is a finger. For the words of a hint: \"tap\" and \"pinch\" in place of \"click\", \"scroll\" and \"drop\". Do not use the width for that. A narrow window on a laptop still has a mouse, and a tablet is wide.",
+    "tags": [],
+    "appsUsing": [
+      "drums",
+      "story",
+      "words",
+      "zines"
     ],
     "exportType": "function",
     "demoId": null
@@ -22185,7 +22218,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [
       "drums",
-      "words"
+      "story",
+      "words",
+      "zines"
     ],
     "exportType": "function",
     "demoId": null

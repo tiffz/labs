@@ -2598,6 +2598,11 @@ body,
   padding: 0.2rem 0.35rem;
 }
 
+.words-notation-bar {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .words-edit-link {
   display: inline-flex;
   align-items: center;

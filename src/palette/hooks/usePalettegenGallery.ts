@@ -40,6 +40,9 @@ type GallerySnapshot = {
 
 const MAX_GALLERY_HISTORY = 24;
 
+/** How many colors a generated palette can have: the ends of the Colors slider. */
+export const PALETTEGEN_SWATCH_RANGE = { min: 3, max: 8 };
+
 function paletteSourceForProposal(proposal: PaletteProposal): ComicPalette['source'] {
   if (proposal.method === 'random') return 'manual';
   if (proposal.method === 'seed') return 'manual';
@@ -216,6 +219,9 @@ export function usePalettegenGallery(): {
       const entry = entryFromSharedHexes(hexes);
       setEntries([entry]);
       setActiveId(entry.id);
+      setSwatchCount(
+        Math.min(PALETTEGEN_SWATCH_RANGE.max, Math.max(PALETTEGEN_SWATCH_RANGE.min, hexes.length)),
+      );
       setStatus('Loaded shared palette.');
       hasGeneratedRef.current = true;
       settingsRefreshReadyRef.current = true;

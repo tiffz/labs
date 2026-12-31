@@ -185,8 +185,8 @@ export function SignInLanding(props: {
             mb: 3,
             lineHeight: 1.55
           }}>
-          Songs, performances, and milestones in one place. Saves locally first; sign in to back up to Google Drive
-          and import from YouTube.
+          Songs, performances, and milestones in one place. Works without an account. Sign in to back up to Google
+          Drive and import from YouTube.
         </Typography>
         {!clientConfigured ? (
           <Typography color="error" variant="body2" sx={{ mb: 2, lineHeight: 1.55 }}>

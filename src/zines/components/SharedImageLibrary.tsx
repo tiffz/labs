@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import React, { memo, useCallback } from 'react';
 import { useLabsConfirm } from '../../shared/components/useLabsConfirm';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 
 interface UploadedImage {
   file?: File; // Optional - may be undefined for synthetic images (split/combined)
@@ -33,6 +34,7 @@ const SharedImageLibrary: React.FC<SharedImageLibraryProps> = memo(({
   totalSlots,
   compact = false,
 }) => {
+  const touch = useIsTouchPointer();
   const { confirm: confirmClearAll, dialog: confirmClearAllDialog } = useLabsConfirm();
   const handleClearAll = useCallback(async () => {
     if (
@@ -128,7 +130,7 @@ const SharedImageLibrary: React.FC<SharedImageLibraryProps> = memo(({
         
         {onSelectForSlot && (
           <p className="text-xs text-amber-700 mt-2 font-handwriting">
-            Click an image to add it to an empty slot
+            {touch ? 'Tap' : 'Click'} an image to add it to an empty slot
           </p>
         )}
       </div>
