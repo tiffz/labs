@@ -17,7 +17,11 @@ jobs:
       issues: write
       pull-requests: read
     steps:
+      # The fix-cluster list reads weeks of commits, and which files each touched, but no contents.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
 
       # The runner's default Node may be older than the scripts need (Map.groupBy).
       - uses: actions/setup-node@v7
@@ -41,7 +45,7 @@ jobs:
       # Reported, not gated. It used to fail the job below 90%, but a pass rate cannot tell a branch
       # CI rightly stopped from a flaky test, so it kept the issue open with nothing to do. The step
       # above flags every red run that was not the change's own fault.
-      - name: Success rate, last 7 days
+      - name: Success rate and fix clusters, last 7 days
         id: ci_health
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,7 +53,7 @@ jobs:
           set +e
           node scripts/ci-health-report.mjs --days 7 > ci-health.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
-          cat ci-health.md
+          tee -a "$GITHUB_STEP_SUMMARY" < ci-health.md
           { cat ci-causes.md; echo; echo '---'; echo; cat ci-health.md; } > report.md
 
       # This used to emit only `::warning`, which meant the CI health monitor was warning into a
@@ -170,16 +174,18 @@ jobs:
           echo "::error title=npm audit found high/critical advisories::See the filed security-audit issue. Patch via npm audit fix or docs/DEPENDENCY_UPGRADE_PLAN.md."
           exit 1
 
-  # Runner time is free on a public repo, so nothing else says when it balloons. Budget and how to
+  # Runner time is free on a public repo, so nothing else says when it balloons. Limit and how to
   # change it: docs/CI_PATH_SCOPING.md § Runner budget.
   runner-minutes:
-    name: Runner minutes (weekly budget)
+    name: Runner minutes per merged pull request
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: read
+      checks: read
       contents: read
       issues: write
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -188,43 +194,43 @@ jobs:
           fetch-depth: 1
           sparse-checkout: scripts
 
-      # Exit 1 = over budget; exit 2 = could not measure. Only 1 files the issue, only 0 closes it.
+      # Exit 1 = over the limit; exit 2 = could not measure. Only 1 files the issue, only 0 closes it.
       - name: Measure the last 7 days
         id: minutes
         run: |
           set +e
-          node scripts/ciMinutes.mjs --days 7 --fail-over 3500 > ci-minutes.md
+          node scripts/ciMinutes.mjs --days 7 --fail-over 200 > ci-minutes.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
           tee -a "$GITHUB_STEP_SUMMARY" < ci-minutes.md
 
-      - name: File or update the issue when over budget
+      - name: File or update the issue when over the limit
         if: steps.minutes.outputs.code == '1'
         run: |
           gh label create ci-cost --force \
             --color FBCA04 \
-            --description "CI used more runner minutes than the weekly budget"
+            --description "CI used too many runner minutes per merged pull request"
           {
             cat ci-minutes.md
             printf '\nStart with the top row: what started running more often, or got slower? See docs/CI_PATH_SCOPING.md § Runner budget.\n\nRun: %s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > issue.md
           existing=$(gh issue list --label ci-cost --state open --json number --jq '.[0].number // empty')
           if [ -z "$existing" ]; then
-            gh issue create --title "CI is over its weekly runner budget" --label ci-cost --body-file issue.md
+            gh issue create --title "CI uses too many runner minutes per pull request" --label ci-cost --body-file issue.md
           else
             gh issue comment "$existing" --body-file issue.md
           fi
 
-      - name: Close the issue when back under budget
+      - name: Close the issue when no longer over the limit
         if: steps.minutes.outputs.code == '0'
         run: |
           for n in $(gh issue list --label ci-cost --state open --json number --jq '.[].number'); do
-            gh issue close "$n" --comment "Back under budget. $(head -1 ci-minutes.md)"
+            gh issue close "$n" --comment "No longer over the limit. $(head -1 ci-minutes.md)"
           done
 
       - name: Fail the job so the result is visible
         if: steps.minutes.outputs.code != '0'
         run: |
-          echo "::error title=CI runner minutes::Over the weekly budget (exit 1) or not measured (exit 2). Exit was ${{ steps.minutes.outputs.code }}."
+          echo "::error title=CI runner minutes::Over the limit (exit 1) or not measured (exit 2). Exit was ${{ steps.minutes.outputs.code }}."
           exit 1
 
   # Agents that run unattended report their own success, so something without an agent in it checks

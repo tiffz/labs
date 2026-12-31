@@ -16,7 +16,7 @@ Full merge bar unchanged for cross-cutting changes: presubmit + full CI on `src/
 | `npm run presubmit:push`                    | Before **push** — presubmit + full e2e smoke                                    |
 | `node scripts/run-scoped-e2e.mjs`           | Faster e2e when only one app changed                                            |
 | `npm run report:ci-health`                  | Weekly CI success rate baseline                                                 |
-| `npm run report:ci-minutes`                 | Runner minutes by workflow (last 7 days)                                        |
+| `npm run report:ci-minutes`                 | Runner minutes by workflow and per merged pull request (last 7 days)            |
 | `npm run report:test-duration`              | Quarterly test ROI audit                                                        |
 | `node scripts/diff-change-class.mjs --json` | Inspect presubmit scope (docs-only / e2e-only / default)                        |
 
@@ -162,7 +162,12 @@ it out with a reason in `SCOPED_SMOKE_EXCLUDE`; `scopedE2eSpecs.test.ts` fails o
 ## Runner budget
 
 This repo is public, so GitHub's standard runners are free and the billing page shows $0 billable.
-The budget exists to notice waste, not to save money. Budget: **3,500 runner minutes in 7 days**.
+The budget exists to notice waste, not to save money. Limit: **200 runner minutes per merged pull
+request, over 7 days**. Fewer than 5 merges count as 5, since nightly runs cost the same in
+a quiet week.
+
+A flat weekly total only said the week was busy. In the five weeks to 2026-12-30, minutes went from
+454 to 12,488 while this figure stayed between 91 and 147 (104 in the busiest week).
 
 Over the 30 days to 2026-12-18 CI used 5,583 minutes. Two thirds was pull request and nightly work
 that found things. The rest repeated work already done:
@@ -208,9 +213,7 @@ a job without `timeout-minutes` (a hung job runs 6 hours by default), an artifac
 `retention-days`, a pull request workflow that does not cancel superseded runs, and a schedule that
 fires more than once an hour.
 
-**Alarm.** `weekly-engineering-health.yml` adds up the last 7 days and opens a `ci-cost` issue when
-they pass the budget, then closes it when they do not. The busiest 7 days in the sample used 3,709
-minutes before these rules and would use about 3,200 after. Raise the number only for work you chose to add.
+**Alarm.** The weekly workflow opens a `ci-cost` issue above that limit, and closes it once back under.
 
 ### One launch per scoped run
 

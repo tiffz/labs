@@ -757,9 +757,10 @@
     color: #dc2626;
   }
 
+  /* The cards in the main column share one heading: 1rem, semibold, in normal letters. */
   .input-label {
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: 1rem;
     margin: 0;
     color: var(--text-color);
   }
@@ -3395,12 +3396,15 @@
     border: none;
     cursor: pointer;
     transition: var(--transition-fast);
-    font-size: 0.875rem;
+    font-size: 1rem;
     font-weight: 600;
     color: var(--text-color);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
     margin-bottom: 0.75rem;
+  }
+
+  /* Closed, nothing follows the heading, so it needs no space under it. */
+  .collapsible-section.collapsed .collapsible-section-header {
+    margin-bottom: 0;
   }
 
   .collapsible-section-header:hover {
@@ -4034,7 +4038,7 @@
   }
 
   .rhythm-info-title {
-    font-size: 1.125rem;
+    font-size: 1rem;
     font-weight: 600;
     color: var(--text-color);
     margin: 0;
@@ -4222,8 +4226,12 @@
     cursor: default;
   }
 
-  .rhythm-variation-current:disabled {
-    opacity: 1;
+  /* Disabled because it is already chosen, so undo the fade of a button that is switched off. */
+  .rhythm-variation-current:disabled,
+  .rhythm-variation-current:disabled:hover {
+    background-color: #faf5ff;
+    border-color: var(--primary-purple);
+    filter: none;
   }
 
   .rhythm-variation-note {
@@ -4236,10 +4244,6 @@
   @media (max-width: 640px) {
     .rhythm-info-card {
       padding: 0.875rem;
-    }
-
-    .rhythm-info-title {
-      font-size: 1rem;
     }
 
     .rhythm-info-description {

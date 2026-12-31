@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdtempSync,
@@ -16,8 +17,21 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 const root = resolve(__dirname, '../..');
 const WRAPPER = join(root, 'scripts/with-gate-lock.mjs');
 
+/** On Linux a dead process stays listed (state Z) until its parent collects it. That one is gone. */
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    if (process.platform !== 'linux') return true;
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return !stat.slice(stat.lastIndexOf(')')).startsWith(') Z');
+  } catch {
+    return false;
+  }
+}
+
 // Runs on macOS (`lockf`) and Linux (`flock`), including CI.
-const hasLockTool = existsSync('/usr/bin/lockf') || existsSync('/usr/bin/flock');
+const hasLockTool =
+  existsSync('/usr/bin/lockf') || existsSync('/usr/bin/flock');
 describe.skipIf(!hasLockTool)('with-gate-lock', () => {
   let dir: string;
   let log: string;
@@ -115,10 +129,11 @@ describe.skipIf(!hasLockTool)('with-gate-lock', () => {
     await expect.poll(lines, { timeout: 10_000 }).toHaveLength(1);
     const grandchild = Number(lines()[0]);
     expect(isRunning(grandchild)).toBe(true);
+    // `done` also waits for the survivor to close its output, so a late death would pass.
+    const exited = once(first.child, 'exit');
     first.child.kill('SIGTERM');
-    await first.done;
-    // The system lists a killed process until its parent collects it, which can lag under load.
-    await expect.poll(() => isRunning(grandchild), { timeout: 5_000 }).toBe(false);
+    await exited;
+    expect(isRunning(grandchild)).toBe(false);
     expect((await start('echo b-start >> "$LOG"').done).code).toBe(0);
   }, 20_000);
 });
@@ -164,14 +179,6 @@ it.skipIf(!existsSync('/usr/bin/lockf'))(
     }
   }
 );
-
-function isRunning(pid: number): boolean {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-}
 
 describe('heavy gates go through the lock', () => {
   const { scripts } = JSON.parse(

@@ -4,7 +4,7 @@ Quarterly snapshot of development-system quality. Update after each audit.
 
 **Commands:** `npm run report:ci-health` · `npm run ci:causes` · `npm run report:test-duration` · `npm run report:bundle-size` · `npm run audit:lighthouse -- --smoke-all --production` · **Nightly Portfolio Audit** workflow (Vitest + Playwright + Lighthouse)
 
-Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml) (Mondays 09:00 UTC). Fails, and files or updates the `ci-health` issue, when `npm run ci:causes` has something to do; closes the issue when it has nothing. The success rate is in the issue, but no longer gates it.
+Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml) (Mondays 09:00 UTC). Fails, and files or updates the `ci-health` issue, when `npm run ci:causes` has something to do; closes the issue when it has nothing. The success rate and the files with three or more fixes in 14 days are in the issue, but do not gate it.
 
 ## Response protocol: the weekly health job is red
 

@@ -46,7 +46,7 @@ export function MidiIntStepper({
       >
         {label}
       </Typography>
-      <div className="shared-bpm-input">
+      <div className="shared-bpm-input shared-bpm-input--inline">
         <div className="shared-bpm-shell is-idle">
           <NumericStepperField
             value={value}

@@ -556,6 +556,8 @@
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.25rem;
+  /* The dice and the lock stand in one column down the panel, 5px in from the fields' right edge. */
+  padding-right: 5px;
 }
 
 .control-section-label {
@@ -569,7 +571,9 @@
   background: none;
   border: none;
   cursor: pointer;
-  padding: 0.25rem;
+  width: 26px;
+  height: 24px;
+  padding: 0;
   border-radius: 0.25rem;
   display: flex;
   align-items: center;
@@ -602,7 +606,9 @@
   background: none;
   border: none;
   cursor: pointer;
-  padding: 0.25rem;
+  width: 26px;
+  height: 24px;
+  padding: 0;
   border-radius: 0.25rem;
   display: flex;
   align-items: center;
@@ -677,7 +683,9 @@
   font-weight: 500;
   color: var(--text-color);
   font-size: 0.875rem;
-  min-width: 100px;
+  /* One width, so the fields share a left edge. "Measures per chord:" takes two lines. */
+  width: 100px;
+  line-height: 1.3;
   flex-shrink: 0;
 }
 
@@ -690,7 +698,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 4px 0.5rem 0.75rem;
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 0.375rem;
@@ -786,19 +794,19 @@
   background: none;
   border: none;
   cursor: pointer;
-  padding: 0.25rem;
+  width: 26px;
+  height: 24px;
+  padding: 0;
   border-radius: 0.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all 0.2s;
   color: var(--text-secondary);
-  opacity: 0.7;
 }
 
 .option-chip-dice:hover {
   background-color: var(--border-color);
-  opacity: 1;
   color: var(--primary);
 }
 
@@ -806,7 +814,9 @@
   background: none;
   border: none;
   cursor: pointer;
-  padding: 0.25rem;
+  width: 26px;
+  height: 24px;
+  padding: 0;
   border-radius: 0.25rem;
   display: flex;
   align-items: center;
@@ -877,26 +887,9 @@
   font-size: 1rem;
 }
 
-.chords-key-input .option-chip-dice,
-.chords-key-input .option-chip-lock {
-  width: 26px;
-  min-width: 26px;
-  height: 100%;
-  padding: 0;
-  border-radius: 0;
-}
-
-.chords-key-input .option-chip-lock {
-  /* height:100% above has no explicit ancestor height to resolve against here,
-     so it collapses to content size — pin a floor so the icon below can't
-     shrink the box in lockstep and keep failing the FOUC-clip ratio check. */
-  min-height: 16px;
-}
-
-.chords-key-input .option-chip-lock .material-symbols-outlined {
-  /* This row's chrome height can shrink to ~16px; the FOUC-clip guard
-     (e2e/visual/visualTestUtils.ts) requires button height >= 1.5x font-size. */
-  font-size: 0.625rem;
+.chords-key-input .shared-key-shell {
+  gap: 0.25rem;
+  padding-right: 4px;
 }
 
 .chords-key-dropdown {
@@ -961,7 +954,7 @@
   border-width: 1px;
   border-color: var(--border-color);
   border-radius: 0.375rem;
-  padding: 0 0.14rem;
+  padding: 0 4px 0 0.14rem;
   box-shadow: none;
 }
 
@@ -988,16 +981,8 @@
 }
 
 .chords-bpm-input .shared-bpm-trailing-actions {
-  padding-left: 0.2rem;
-}
-
-.chords-bpm-input .shared-bpm-trailing-actions .option-chip-dice,
-.chords-bpm-input .shared-bpm-trailing-actions .option-chip-lock {
-  width: 26px;
-  min-width: 26px;
-  height: 100%;
-  padding: 0;
-  border-radius: 0;
+  gap: 0.25rem;
+  padding: 0 0 0 0.2rem;
 }
 
 .chords-bpm-dropdown {
@@ -1704,6 +1689,14 @@
   flex-direction: column;
   align-items: stretch;
   gap: 0.25rem;
+}
+
+.chords-sidebar-drawer-content .option-chip-label {
+  width: auto;
+}
+
+.chords-sidebar-drawer-content .control-section-header {
+  padding-right: 0;
 }
 
 .chords-sidebar-drawer-content .option-chip {

@@ -239,6 +239,8 @@
 }
 
 .zinebox-filter-pills {
+  /* Two words stand 34px apart, so this reaches into one wherever the edge falls. */
+  --fade-scroll-edge: 72px;
   display: flex;
   gap: 6px;
   overflow-x: auto;
