@@ -65,7 +65,7 @@ export function runTouchTargetHeuristicInBrowser(
   const interactive = root.querySelectorAll(
     'button, a[href], input, select, textarea, [role="button"], [role="tab"], [role="menuitem"]',
   );
-  const offenders: Array<{ tag: string; label: string; width: number; height: number }> = [];
+  const offenders: Array<{ tag: string; label: string; width: number; height: number; box: number[] }> = [];
 
   for (const el of interactive) {
     let rect = el.getBoundingClientRect();
@@ -98,10 +98,11 @@ export function runTouchTargetHeuristicInBrowser(
     offenders.push({
       tag: el.tagName.toLowerCase(),
       label:
-        (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 60) ||
+        (el.getAttribute('aria-label') ?? (wrappingLabel ?? el).textContent ?? '').trim().slice(0, 60) ||
         `.${el.className?.toString?.().slice(0, 60) ?? ''}`,
       width: Math.round(rect.width),
       height: Math.round(rect.height),
+      box: [rect.left, rect.top, rect.width, rect.height].map(Math.round),
     });
     if (offenders.length >= maxReported) break;
   }

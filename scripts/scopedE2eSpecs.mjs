@@ -19,6 +19,7 @@ export const SCOPED_SMOKE_EXCLUDE = {
   'e2e/smoke/external-hosts-blocked.spec.ts': 'tests the e2e helpers, not an app',
   'e2e/smoke/interaction-blocking-instrument.spec.ts': 'tests the e2e helpers, not an app',
   'e2e/smoke/late-test.spec.ts': 'tests the e2e helpers, not an app',
+  'e2e/smoke/look-checks.spec.ts': 'tests the look command, not an app',
   'e2e/smoke/polish-heuristic.spec.ts': 'tests the e2e helpers, not an app',
   'e2e/labs-cookie-consent.spec.ts': 'tests shared code on the home page',
   'e2e/smoke/icon-font-layout-shift.spec.ts': 'tests a shared style on six apps',

@@ -27,22 +27,23 @@ Post it before any question, picture or code. Read [`docs/TASTE.md`](../../../do
 | I assumed         | what you decided instead of asking                                                    |
 
 - A long spec is input, not a to-do list. Most of it goes under Later.
-- Ask only what would change the pictures and is not in the request, the repo or the taste page. At most three questions, in one message, with choices and your default marked. No answer? Go on with your defaults.
+- **Ask nothing before the pictures. Decide, write it under "I assumed", and show them.** In a test on 18 past requests, agents asked 108 questions, and the answers would have corrected 2 of 36 drafts, both on the same point. Ask only when the request can mean two different things to build, or when it touches sign-in, spending, copyright or the loss of a feature ([`AGENTS.md`](../../../AGENTS.md) § Ask first).
 - The card is the journey sketch that [`ux-journey-mandatory.md`](../../rules/ux-journey-mandatory.md) asks for.
 
 ## 2. Show three pictures
 
-1. **Make three, apart.** Three helpers each get the card, the taste page and a different layout to try: where you look from, what fills the screen, what you touch, how you move on. **A is the plainest reading of the request.** B and C are bold. New colours on one layout count as one picture.
+1. **Make three, apart.** Each of three helpers gets a different layout to try: where you look from, what fills the screen, what you touch, how you move on. **A is the plainest reading of the request.** B and C are bold. New colours on one layout count as one picture. A and B also get the card and the taste page. C is a blind helper that gets only Tiff's words and its layout, and returns the file as its answer. In one test, three drafts together met 85% of Tiff's past wishes when one had not seen the page, and 81% when all three had. We found that afterwards, so treat it as a hint.
 2. **Use real words and data.** Fake the machinery, never the content.
 3. **Photograph each** at laptop and phone size:
 
    ```bash
    D="file://$HOME/labs-drafts/<idea>"
-   node scripts/with-gate-lock.mjs npm run mobile:ladder -- $D/a.html $D/b.html $D/c.html --widths 390,1440 --out ~/labs-drafts/<idea>/shots
+   npm run look -- $D/a.html $D/b.html $D/c.html --widths 390,1440 --out ~/labs-drafts/<idea>/shots
    ```
 
-4. **Let a critic throw out, never pick.** A blind helper sees only the pictures and says what each one is. Then send it the card and the taste page. Out goes any picture that reads as the wrong thing, repeats another, goes against the taste page, hides the main action below the first screen, or needs a paragraph to explain itself. Make a new one in its place. The critic names no winner: on past choices, agents' favourites did no better than chance.
-5. **Send A, B and C together**, one line each and no favourite marked, with the pages so Tiff can click around. Ask one question: A, B, C, a mix, or none?
+4. **Fix the faults `npm run look` lists,** then look again.
+5. **Let a critic throw out, never pick or polish.** A blind helper sees only the pictures and says what each one is. Then send it the card, not the taste page. Out goes any picture that reads as the wrong thing, repeats another, hides the main action below the first screen, or needs a paragraph to explain itself. Make a new one in its place. The critic names no winner: on past choices, agents' favourites did no better than chance. With the taste page, critics held back 57 of 64 finished screens, and a round of complaints and repairs made drafts slightly worse.
+6. **Send A, B and C together**, one line each and no favourite marked, with the pages so Tiff can click around. Ask one question: A, B, C, a mix, or none?
 
 **A mix is the usual answer.** Make a second set that mixes what they liked and pushes it further.
 
@@ -52,7 +53,7 @@ Post it before any question, picture or code. Read [`docs/TASTE.md`](../../../do
 
 ## 3. Build the toy
 
-Grow the chosen file into the smallest loop. The verb comes first: no score, menus, saving or settings until it is good to repeat. Then run both proof inputs: one must pass, one must fail.
+Grow the chosen file into the smallest loop. The verb comes first: no score, menus, saving or settings until it is good to repeat, unless the request names them. Then run both proof inputs: one must pass, one must fail.
 
 A page shown in the chat may not reach the microphone, MIDI or sound. If the toy needs them, Tiff opens the file itself: `open ~/labs-drafts/<idea>/toy.html`.
 
@@ -88,4 +89,4 @@ When Tiff corrects the same thing twice, find the step that should have caught i
 | Show a page to click | private artifact                | `.html` artifact       |
 | Ask with choices     | `AskUserQuestion`, four at most | `ask_question`         |
 
-No helpers? Make the three yourself, one at a time, from the card alone, and use a new conversation for the critic. A helper that cannot open pictures can open the pages in its browser.
+No helpers? Make A and B yourself, one at a time. Give C and the critic a new conversation each, opened outside this repo. A helper that cannot open pictures can open the pages in its browser.
