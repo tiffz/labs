@@ -470,11 +470,12 @@
     z-index: 50;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
-    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
   }
 
+  /* The shadow reaches past the edge, so a closed menu would leave a grey stripe on the page. */
   .forms-sidebar.open {
     transform: translateX(0);
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
   }
 
   .forms-sidebar-header {

@@ -4,6 +4,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import type { ReactElement } from 'react';
 
+import { contrastRatio } from '../../shared/color';
 import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import type { PalettegenGalleryEntry } from '../hooks/usePalettegenGallery';
 
@@ -13,13 +14,12 @@ export type PalettegenBleedCanvasProps = {
   onUseAsSeed?: (hex: string) => void;
 };
 
+const DARK_INK = '#111827';
+const LIGHT_INK = '#f8fafc';
+
+/** Whichever ink stands out more. A fixed brightness limit put white on bright green, at 1.3 to 1. */
 function textColorForHex(hex: string): string {
-  const value = hex.replace('#', '');
-  const r = Number.parseInt(value.slice(0, 2), 16);
-  const g = Number.parseInt(value.slice(2, 4), 16);
-  const b = Number.parseInt(value.slice(4, 6), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? '#111827' : '#f8fafc';
+  return contrastRatio(DARK_INK, hex) >= contrastRatio(LIGHT_INK, hex) ? DARK_INK : LIGHT_INK;
 }
 
 export function PalettegenBleedCanvas({ entry, onCopied, onUseAsSeed }: PalettegenBleedCanvasProps): ReactElement {

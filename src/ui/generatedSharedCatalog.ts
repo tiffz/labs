@@ -22180,6 +22180,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [
       "drums",
+      "forms",
       "story",
       "words",
       "zines"
@@ -22198,6 +22199,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [
       "drums",
+      "forms",
       "story",
       "words",
       "zines"
@@ -22216,6 +22218,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [
       "drums",
+      "forms",
       "story",
       "words",
       "zines"

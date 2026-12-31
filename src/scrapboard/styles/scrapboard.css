@@ -86,30 +86,6 @@
   padding: 0.35rem 0.85rem;
 }
 
-@media (max-width: 960px) {
-  .scrapboard-main {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(48dvh, 1fr) auto auto;
-  }
-
-  .scrapboard-controls {
-    border-right: 0;
-    border-top: 1px solid var(--scrapboard-line);
-  }
-
-  .scrapboard-layout-rail {
-    border-left: 0;
-    border-top: 1px solid var(--scrapboard-line);
-  }
-
-  .scrapboard-layout-gallery__strip {
-    flex-direction: row;
-    overflow-x: auto;
-    overflow-y: hidden;
-    max-height: none;
-  }
-}
-
 .scrapboard-controls {
   overflow: auto;
   min-height: 0;
@@ -420,6 +396,34 @@
   align-items: center;
   justify-content: center;
   padding: 0.35rem;
+}
+
+/* One column: the comic page first and tall, and one scroll for the whole screen. Kept below the
+   rules it overrides, which weigh the same. */
+@media (max-width: 960px) {
+  .scrapboard-app {
+    max-height: none;
+    grid-template-rows: auto auto auto;
+  }
+
+  .scrapboard-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max(60dvh, 24rem) auto auto;
+  }
+
+  .scrapboard-stage {
+    order: -1;
+  }
+
+  .scrapboard-controls {
+    border-right: 0;
+    border-top: 1px solid var(--scrapboard-line);
+  }
+
+  .scrapboard-layout-rail {
+    border-left: 0;
+    border-top: 1px solid var(--scrapboard-line);
+  }
 }
 
 .scrapboard-board,

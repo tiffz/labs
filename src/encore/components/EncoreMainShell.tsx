@@ -28,6 +28,7 @@ import {
 } from 'react';
 import type { EncoreAppRoute } from '../routes/encoreAppHash';
 import { encoreAppHref, handleSpaLinkClick, navigateEncore, parseEncoreAppHash } from '../routes/encoreAppHash';
+import { fadeScrollEdge } from '../../shared/layout/fadeScrollEdge';
 import { useEncoreSync } from '../context/EncoreContext';
 import { encoreScreenPaddingX } from '../theme/encoreM3Layout';
 import { encoreHairline, encoreRadius } from '../theme/encoreUiTokens';
@@ -135,6 +136,10 @@ function initialListSectionVisited(route: EncoreAppRoute): Record<EncoreMainList
   if (s) next[s] = true;
   return next;
 }
+
+/** On a phone the last tabs lie past the edge. MUI scrolls an element inside the one it gives a ref to. */
+const fadeTabRowEdge = (tabs: HTMLElement | null): (() => void) | undefined =>
+  fadeScrollEdge(tabs?.querySelector<HTMLElement>('.MuiTabs-scroller') ?? null);
 
 function encorePrimaryTabNavigate(e: ReactMouseEvent, route: EncoreAppRoute): void {
   handleSpaLinkClick(e, () => startTransition(() => navigateEncore(route)));
@@ -492,6 +497,7 @@ export function EncoreMainShell(): React.ReactElement {
             }}
           >
             <Tabs
+              ref={fadeTabRowEdge}
               value={librarySectionTab}
               aria-label="Encore library sections"
               // Six tabs do not fit a phone: the last ones are a swipe away.
@@ -502,6 +508,8 @@ export function EncoreMainShell(): React.ReactElement {
                 width: { md: 'auto' },
                 maxWidth: { md: 720 },
                 overflowX: 'auto',
+                // The chosen tab scrolls clear of the faded edge.
+                '& .MuiTabs-scroller': { scrollPaddingRight: '32px' },
                 '& .MuiTabs-indicator': {
                   height: 2,
                   borderRadius: 1,
@@ -511,7 +519,8 @@ export function EncoreMainShell(): React.ReactElement {
                   }),
                 },
                 '& .MuiTab-root': {
-                  flex: { xs: '1 0 0', sm: '0 1 auto' },
+                  // As wide as the word: an equal share is narrower than "Performances" and cuts it.
+                  flex: { xs: '1 0 auto', sm: '0 1 auto' },
                   minHeight: 44,
                   px: { xs: 0, sm: 2 },
                   textTransform: 'none',
