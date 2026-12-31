@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import { DragDropFileUpload } from '../../shared/components/DragDropFileUpload';
 import AppTooltip from '../../shared/components/AppTooltip';
 import { LabsDriveFolderPasteOrBrowseBlock } from '../../shared/drive/LabsDriveFolderPasteOrBrowseBlock';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import { ensureZineboxGoogleDriveAccess } from '../drive/zineboxGoogleDriveAccess';
 import { LabsGoogleInteractiveAuthRequiredError } from '../../shared/google/labsGoogleDriveAccess';
 import { useZineboxGoogleAccessToken } from '../hooks/useZineboxGoogleAccessToken';
@@ -31,6 +32,7 @@ export default function ZineboxLibraryAddPanel({
   onError,
   onOpenDriveReview,
 }: ZineboxLibraryAddPanelProps): React.ReactElement {
+  const touch = useIsTouchPointer();
   const googleAccessToken = useZineboxGoogleAccessToken();
   const [folderInput, setFolderInput] = useState('');
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -69,7 +71,7 @@ export default function ZineboxLibraryAddPanel({
         disabled={interactionDisabled}
         tone="neutral"
         label="Add PDF zines"
-        helperText="Drop PDFs here or click to browse. Files stay on this device after import."
+        helperText={`${touch ? 'Tap' : 'Drop PDFs here or click'} to browse. Files stay on this device after import.`}
         ariaLabel="Add PDF zines from your device"
         onFiles={onLocalFiles}
         onDropFiles={onDroppedFiles}

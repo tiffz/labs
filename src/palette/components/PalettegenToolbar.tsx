@@ -18,7 +18,11 @@ import {
   exportPaletteAsHexRow,
   exportPaletteAsJson,
 } from '../../shared/palette';
-import type { PalettegenSourceImage, usePalettegenGallery } from '../hooks/usePalettegenGallery';
+import {
+  PALETTEGEN_SWATCH_RANGE,
+  type PalettegenSourceImage,
+  type usePalettegenGallery,
+} from '../hooks/usePalettegenGallery';
 import { buildPalettegenShareUrl } from '../utils/palettegenUrlParams';
 import { PalettegenImageLightbox } from './PalettegenImageLightbox';
 import { PalettegenLogo } from './PalettegenLogo';
@@ -229,8 +233,8 @@ export function PalettegenToolbar({ gallery, onCopied }: PalettegenToolbarProps)
             <AppSlider
               size="small"
               value={swatchCount}
-              min={3}
-              max={8}
+              min={PALETTEGEN_SWATCH_RANGE.min}
+              max={PALETTEGEN_SWATCH_RANGE.max}
               step={1}
               valueLabelDisplay="auto"
               onChange={(event) => setSwatchCount(Number(event.target.value))}

@@ -1,5 +1,6 @@
 import React, { useEffect, useCallback, useMemo, useRef } from 'react';
 import type { TimeSignature, ParsedRhythm, RepeatMarker } from '../types';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import { hiddenMeasureIndices as hiddenMeasureIndicesOf } from '../../shared/rhythm/measureLayout';
 import { measureLayoutOf } from '../../shared/rhythm/rhythmParser';
 import { notationToGrid, type SequencerCell } from '../utils/sequencerUtils';
@@ -63,6 +64,7 @@ const RhythmSequencer: React.FC<RhythmSequencerProps> = ({
   currentNote,
   currentMetronomeBeat,
 }) => {
+  const touch = useIsTouchPointer();
   const sixteenthsPerMeasure = getSixteenthsPerMeasure(timeSignature);
 
   // Calculate grid from notation - show actual measures + one ghost measure
@@ -217,7 +219,7 @@ const RhythmSequencer: React.FC<RhythmSequencerProps> = ({
     <div className="rhythm-sequencer">
       <div className="sequencer-header">
         <div className="sequencer-help-text">
-          Click cells to add sounds. Drag to paint multiple cells. Each box represents a 16th note. Empty cells after a sound extend the note.
+          {touch ? 'Tap cells to add sounds.' : 'Click cells to add sounds. Drag to paint multiple cells.'} Each box represents a 16th note. Empty cells after a sound extend the note.
         </div>
         <button
           className="sequencer-add-measure-button"

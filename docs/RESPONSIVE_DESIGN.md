@@ -143,7 +143,8 @@ something, list what it does and confirm each job still has a path at 390px. Two
 
 - **Hover-only and drag-only input.** HTML5 drag-and-drop does not fire on touch, and there is no
   hover. Every drag needs a tap path (Darbuka: tap a palette cell to insert) and every hover reveal
-  needs a tap or focus path.
+  needs a tap or focus path. The words follow: where `useIsTouchPointer()` is true, write "tap" and
+  leave out click, drop, hover, scroll and right-drag.
 - **Keyboard shortcuts.** Fine as accelerators; never the only way to an action.
 
 ### Tool palettes become bottom sheets under `md`
