@@ -87,7 +87,7 @@ export function registerFingerprintInEncoreDriveContentIndex(
   if (!key) return index;
   const next = { ...index };
   const existing = next[key];
-  const labels = existing?.sampleLabels ?? [];
+  const labels = [...(existing?.sampleLabels ?? [])];
   if (!labels.includes(label)) labels.push(label);
   next[key] = {
     driveFileId: fp.id,

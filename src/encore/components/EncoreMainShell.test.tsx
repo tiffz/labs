@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The real app on a laptop, with its screens open, while a phone changes the same songs. Only Google is
- * not real: sign-in is a fixed token, and Drive is in memory.
+ * The real app on a laptop, with its screens open, while a phone changes the same songs. Only Google and
+ * Spotify are not real: sign-in is a fixed token, Drive is in memory, and so is the one playlist.
  */
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -16,7 +16,10 @@ import {
   TOKEN,
   type EncoreTab,
 } from '../drive/test/encoreSyncTab';
+import type { SpotifyPlaylistTrackRow } from '../spotify/spotifyApi';
 import type { EncoreSong } from '../types';
+
+const spotify = vi.hoisted(() => ({ playlist: [] as SpotifyPlaylistTrackRow[] }));
 
 vi.mock('../context/EncoreAuthContext', () => {
   const auth = {
@@ -24,10 +27,18 @@ vi.mock('../context/EncoreAuthContext', () => {
     googleAccessToken: 'test-token',
     googleEmail: 'one@example.com',
     displayName: 'Test Person',
-    spotifyLinked: false,
+    spotifyLinked: true,
   };
   return { useEncoreAuth: () => auth, EncoreAuthProvider: ({ children }: { children: ReactNode }) => children };
 });
+vi.mock('../spotify/spotifyApi', async (original) => ({
+  ...(await original<typeof import('../spotify/spotifyApi')>()),
+  fetchSpotifyPlaylistTracks: async () => spotify.playlist,
+}));
+// The Drive in memory does not say what kind of file something is.
+vi.mock('../drive/resolveDriveFolderFromUserInput', () => ({
+  resolveDriveFolderFromUserInput: async (_token: string, id: string) => ({ ok: true, id, name: id }),
+}));
 
 // jsdom takes seconds to draw these screens.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
@@ -88,6 +99,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  vi.stubEnv('VITE_SPOTIFY_CLIENT_ID', 'client');
   vi.stubGlobal('requestIdleCallback', (run: () => void) => setTimeout(run, 0));
   vi.stubGlobal('cancelIdleCallback', clearTimeout);
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: /min-width/.test(query), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
@@ -105,6 +117,7 @@ afterEach(async () => {
   await appSyncs();
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function startWith(song: Partial<EncoreSong> = {}): void {
@@ -170,6 +183,40 @@ describe('the Practice screen', () => {
   });
 });
 
+describe('a possible match from the Spotify playlist', () => {
+  async function syncPlaylist(song: Partial<EncoreSong>, trackIds: string[]): Promise<void> {
+    spotify.playlist = trackIds.map((trackId) => ({ trackId, title: `Valerie ${trackId} session`, artist: 'Amy' }));
+    drive.writeLibrary([testSong('s1', 'Valerie', { artist: 'Amy Winehouse', ...song })], [], {
+      currentlyLearningSpotifyPlaylistId: 'playlist',
+      lastSyncedLearningPlaylistTrackIds: ['studio'],
+    });
+    await openApp('#/practice');
+    fireEvent.click(await field('Cancel editing playlist'));
+    fireEvent.click(await field('Sync playlist'));
+  }
+  const merge = async () => fireEvent.click((await screen.findAllByText('Merge into library song'))[0]!);
+
+  it('goes back into Practice, after its other version has left the playlist', async () => {
+    await syncPlaylist({ spotifyTrackId: 'studio', practicing: true }, ['jazz']);
+    await waitFor(async () => expect(await laptop.song('s1')).toMatchObject({ practicing: false }));
+    await merge();
+    await waitFor(async () => expect(await laptop.song('s1')).toMatchObject({ practicing: true }));
+  });
+
+  it('is merged into the song as the match before it has left it', async () => {
+    await syncPlaylist({}, ['jazz', 'radio']);
+    await merge();
+    await waitFor(async () => expect(await laptop.song('s1')).toMatchObject({ spotifyTrackId: 'jazz' }));
+    await merge();
+    await waitFor(async () => expect((await laptop.song('s1'))?.referenceLinks).toHaveLength(2));
+
+    const { spotifyTrackId, referenceLinks = [] } = (await laptop.song('s1'))!;
+    expect(spotifyTrackId).toBe('jazz');
+    expect(referenceLinks.filter((link) => link.isPrimaryReference)).toHaveLength(1);
+    expect(await laptop.questions()).toEqual([]);
+  });
+});
+
 describe('the performance editor', () => {
   it('saves the date that the person changes, and leaves alone the notes that the phone has saved since', async () => {
     startWith();
@@ -198,5 +245,26 @@ describe('the table of performances', () => {
     await appSyncs();
 
     expect(drive.libraryVersion()).toBe(before);
+  });
+});
+
+describe('the import of a folder with videos', () => {
+  it('makes one change of a video and the shortcut to it, which belong to one performance', async () => {
+    drive.writeLibrary(
+      [testSong('s1', 'Start')],
+      [testPerformance('s1', 'First show', { videoTargetDriveFileId: 'video', videoShortcutDriveFileId: 'shortcut' })],
+    );
+    drive.files.addFile('Start.mp4', 'folder', 'video/mp4', '', 0, 'video');
+    drive.files.addFile('2026-01-01 Start.mp4', 'folder', 'application/vnd.google-apps.shortcut', '', 0, 'shortcut');
+    await openApp('#/performances');
+    fireEvent.click(await screen.findByText('Import'));
+    fireEvent.click(await screen.findByText('Bulk import videos'));
+    type(await field('Drive folder URL or id'), 'folder');
+    fireEvent.click(await screen.findByText('Scan folder'));
+    fireEvent.click(await screen.findByText('Save 2 rows'));
+
+    const notes = 'First show\nImported: Start.mp4\nImported: 2026-01-01 Start.mp4';
+    await waitFor(async () => expect(await laptop.performance('s1:show')).toMatchObject({ notes }));
+    expect(await laptop.questions()).toEqual([]);
   });
 });

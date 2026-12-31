@@ -81,7 +81,8 @@ export type RunEncoreSpotifyPlaylistSyncOptions = {
   clientId: string;
   playlistId: string;
   songs: EncoreSong[];
-  saveSong: (from: EncoreSong, to: EncoreSong) => Promise<unknown>;
+  /** Resolves to the song as it is stored now. */
+  saveSong: (from: EncoreSong, to: EncoreSong) => Promise<EncoreSong>;
   setProgress: (fraction: number) => void;
   /** Built for scoring / merge; typically matches playlist import semantics (`practicing` flag only). */
   stubPracticing: boolean;
@@ -150,12 +151,40 @@ export async function runEncoreSpotifyPlaylistSync(
   const fresh: SpotifyPlaylistTrackRow[] = [];
   const suggestions: EncorePlaylistImportSuggestRow[] = [];
   const now = new Date().toISOString();
+  // What this run has saved. The next save of the same song starts from here: from the row in
+  // `songs`, it would not see its own first change, and leave it as it is.
+  const saved = new Map<string, EncoreSong>();
+
+  const total = rows.length;
+  let i = 0;
+  for (const row of rows) {
+    const base = encoreSongStubFromSpotifyPlaylistRow(row, { practicing: stubPracticing });
+    const incoming = encoreStubWithPlaylistImportTags(base, playlistImportTags);
+    const { song: match, score } = bestImportMatch(songs, incoming);
+    if (score >= autoMergeMin && match) {
+      const current = saved.get(match.id) ?? match;
+      const merged = mergeSongWithImport(current, incoming);
+      // Honor the local "I stopped practicing this" tombstone. Without this gate, every sync
+      // would force `practicing: true` back on via `onMergedSong` (which the Practice caller
+      // uses to flip the flag), undoing the user's deliberate removal. We still want the
+      // merge so corrected metadata (album art, title) flows in — just not the practicing flip.
+      const next = current.practiceRemovedAt ? merged : onMergedSong(merged, now);
+      saved.set(match.id, await saveSong(current, next));
+    } else if (score >= IMPORT_MATCH_SUGGEST_MIN && score < autoMergeMin && match) {
+      suggestions.push({ row, match, score });
+    } else {
+      fresh.push(row);
+    }
+    i += 1;
+    setProgress(total ? (i / total) * 0.55 : 0);
+  }
 
   // Spotify-side removal detection. Any track id we saw last sync that's no longer present is
   // treated as the user (or a collaborator) intentionally dropping the song from the playlist.
   // We mirror that decision locally by tombstoning the matching `practicing: true` song; the
   // tombstone in turn keeps the song from bouncing back if it ever reappears in the playlist
-  // without an affirmative re-add through the UI.
+  // without an affirmative re-add through the UI. This comes after the import: a song of which the
+  // playlist holds another version now has not left it.
   if (previousTrackIds && previousTrackIds.length > 0) {
     const currentIdSet = new Set(rows.map((r) => r.trackId));
     const songBySpotifyId = new Map<string, EncoreSong>();
@@ -168,32 +197,10 @@ export async function runEncoreSpotifyPlaylistSync(
       // Only act when the local song is currently practicing. If it's already off, there's
       // nothing to do (and we'd be bumping `updatedAt` for no reason, which would muddy sync
       // ordering on other devices).
-      if (localSong?.practicing) {
-        await saveSong(localSong, withPracticingToggle(localSong, false, now));
+      if (localSong?.practicing && !saved.has(localSong.id)) {
+        saved.set(localSong.id, await saveSong(localSong, withPracticingToggle(localSong, false, now)));
       }
     }
-  }
-
-  const total = rows.length;
-  let i = 0;
-  for (const row of rows) {
-    const base = encoreSongStubFromSpotifyPlaylistRow(row, { practicing: stubPracticing });
-    const incoming = encoreStubWithPlaylistImportTags(base, playlistImportTags);
-    const { song: match, score } = bestImportMatch(songs, incoming);
-    if (score >= autoMergeMin && match) {
-      const merged = mergeSongWithImport(match, incoming);
-      // Honor the local "I stopped practicing this" tombstone. Without this gate, every sync
-      // would force `practicing: true` back on via `onMergedSong` (which the Practice caller
-      // uses to flip the flag), undoing the user's deliberate removal. We still want the
-      // merge so corrected metadata (album art, title) flows in — just not the practicing flip.
-      await saveSong(match, match.practiceRemovedAt ? merged : onMergedSong(merged, now));
-    } else if (score >= IMPORT_MATCH_SUGGEST_MIN && score < autoMergeMin && match) {
-      suggestions.push({ row, match, score });
-    } else {
-      fresh.push(row);
-    }
-    i += 1;
-    setProgress(total ? (i / total) * 0.55 : 0);
   }
 
   // Persist the playlist snapshot for next sync's removal diff. Runs on BOTH outcomes — if the
@@ -207,7 +214,7 @@ export async function runEncoreSpotifyPlaylistSync(
   if (suggestions.length > 0 || fresh.length > 0) {
     return {
       outcome: 'review',
-      suggestions,
+      suggestions: suggestions.map((item) => ({ ...item, match: saved.get(item.match.id) ?? item.match })),
       fresh,
       playlistImportTags: playlistImportTags?.length ? playlistImportTags : undefined,
     };

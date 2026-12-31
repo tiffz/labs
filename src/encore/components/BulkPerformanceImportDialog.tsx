@@ -729,7 +729,9 @@ export function BulkPerformanceImportDialog(props: {
                 }
 
                 if (r.linkedPerformanceId) {
-                  const prev = performances.find((p) => p.id === r.linkedPerformanceId);
+                  // A video and the shortcut to it belong to one performance, and make one change of it.
+                  const change = perf.find(({ to }) => to.id === r.linkedPerformanceId);
+                  const prev = change?.to ?? performances.find((p) => p.id === r.linkedPerformanceId);
                   if (!prev) {
                     rowStep += 1;
                     setBlockingProgress(totalRows ? rowStep / totalRows : null);
@@ -739,20 +741,19 @@ export function BulkPerformanceImportDialog(props: {
                   const nextNotes = prev.notes?.includes(importLine)
                     ? prev.notes
                     : [prev.notes?.trim(), importLine].filter(Boolean).join('\n');
-                  perf.push({
-                    from: prev,
-                    to: {
-                      ...prev,
-                      songId,
-                      date: r.date,
-                      venueTag: r.venue.trim() || 'Venue',
-                      notes: nextNotes,
-                      videoTargetDriveFileId: videoFileId || prev.videoTargetDriveFileId,
-                      ...(r.folderAccompanimentTags?.length
-                        ? { accompanimentTags: r.folderAccompanimentTags }
-                        : {}),
-                    },
-                  });
+                  const to = {
+                    ...prev,
+                    songId,
+                    date: r.date,
+                    venueTag: r.venue.trim() || 'Venue',
+                    notes: nextNotes,
+                    videoTargetDriveFileId: videoFileId || prev.videoTargetDriveFileId,
+                    ...(r.folderAccompanimentTags?.length
+                      ? { accompanimentTags: r.folderAccompanimentTags }
+                      : {}),
+                  };
+                  if (change) change.to = to;
+                  else perf.push({ from: prev, to });
                   rowStep += 1;
                   setBlockingProgress(totalRows ? rowStep / totalRows : null);
                   continue;

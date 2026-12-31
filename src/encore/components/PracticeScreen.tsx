@@ -599,17 +599,19 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
     async (item: EncorePlaylistImportSuggestRow) => {
       const now = new Date().toISOString();
       const incoming = encoreSongStubFromSpotifyPlaylistRow(item.row, { practicing: true });
-      const merged = mergeSongWithImport(item.match, incoming);
+      // The song as it is now: a merge before this one can have changed it.
+      const match = songs.find((song) => song.id === item.match.id) ?? item.match;
+      const merged = mergeSongWithImport(match, incoming);
       // Affirmative re-add: clearing any tombstone via `withPracticingToggle` is what keeps the
       // song from being silently dropped again by the next sync's removal diff.
-      await saveSong(item.match, withPracticingToggle(merged, true, now));
+      await saveSong(match, withPracticingToggle(merged, true, now));
       setImportSuggestions((cur) => {
         if (!cur) return null;
         const next = cur.filter((x) => x.row.trackId !== item.row.trackId);
         return next.length > 0 ? next : null;
       });
     },
-    [saveSong],
+    [saveSong, songs],
   );
 
   const importSuggestionAsNew = useCallback(

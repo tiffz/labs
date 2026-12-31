@@ -129,14 +129,16 @@ export function EncoreRepertoirePlaylistProvider(props: { children: ReactNode })
         encoreSongStubFromSpotifyPlaylistRow(item.row, { practicing: false }),
         pendingPlaylistImportTags,
       );
-      await saveSong(item.match, mergeSongWithImport(item.match, incoming));
+      // The song as it is now: a merge before this one can have changed it.
+      const match = songs.find((song) => song.id === item.match.id) ?? item.match;
+      await saveSong(match, mergeSongWithImport(match, incoming));
       setImportSuggestions((cur) => {
         if (!cur) return null;
         const next = cur.filter((x) => x.row.trackId !== item.row.trackId);
         return next.length > 0 ? next : null;
       });
     },
-    [pendingPlaylistImportTags, saveSong],
+    [pendingPlaylistImportTags, saveSong, songs],
   );
 
   const importSuggestionAsNew = useCallback(
