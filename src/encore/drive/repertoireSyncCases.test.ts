@@ -1719,6 +1719,21 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       expect(performances[0]!.videos?.map(({ id }) => id).sort()).toEqual(['v1', 'v2']);
     });
 
+    it('does not bring back an exercise that a device cleared which joined after the update', async () => {
+      const { songs, performances } = drive.readLibrary();
+      await laptop.addSong(testSong('s3', 'New'));
+      await save(laptop);
+      // So the phone has never read a file by older code, and cannot tell what an old page started from.
+      await phone.forgetEverything();
+      await sync(phone);
+      await phone.editSong('s1', { practiceExerciseRuns: [] });
+      await save(phone);
+      drive.writeLibrary(songs, performances);
+      await sync(phone);
+
+      expect((await everywhere()).songs[0]!.practiceExerciseRuns).toEqual([]);
+    });
+
     describe('and that another device has saved on top of', () => {
       let tablet: EncoreTab;
       beforeAll(async () => void (tablet = await openEncoreTab()));

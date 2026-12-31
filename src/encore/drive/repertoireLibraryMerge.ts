@@ -122,6 +122,7 @@ export function uniteWithFile(
   const unsure = new Map<Row, Row>();
   const clearedHere = new Set(known.deletedExerciseRunIds);
   const cleared = new Set([...clearedHere, ...(file.deletedExerciseRunIds ?? [])]);
+  const lessCleared = (song: EncoreSong) => withoutRuns(song, cleared);
   const all = <T>(first: T[] | undefined, second: T[] | undefined) =>
     mergeThreeWay(undefined, first, second, { stands: 'mine' }).merged;
   const [songsHere, songsThere] = [songsOf(known), songsOf(file)];
@@ -132,6 +133,7 @@ export function uniteWithFile(
     kind: Kind,
     sideOf: (library: Library) => Side<T>,
     [here, there]: [Side<T>, Side<T>],
+    lessCleared: (row: T) => T,
     withAll: (row: T, other: T) => T,
     isBackWithSong: (row: T, deletedAt: string, songs: Side<EncoreSong>) => boolean,
   ): T[] {
@@ -149,16 +151,20 @@ export function uniteWithFile(
         const isLaterThere = latest(t.updatedAt) > latest(m.updatedAt);
         // An old page has saved a row over a later one that this device knows from older code. The later one
         // stands, as it does there: a question about every field would nearly always be about an old value.
-        if (!from && !isLaterThere && guessedRows.some((rows) => rows.has(id))) return withAll(m, t);
+        if (!from && !isLaterThere && guessedRows.some((rows) => rows.has(id))) return withAll(m, lessCleared(t));
         // Later, and as it was at the start: somebody took a change back, or saved it again without one. Nobody
         // can tell, so every field counts as changed.
         const isAsAtStart = from !== undefined && !sure && isLaterThere && sameContent(t, from);
-        const { merged, clashes } = mergeRow(kind, isAsAtStart ? undefined : from, t, m, { stands: 'mine' });
+        const base = isAsAtStart ? undefined : from;
+        // Without a start, what somebody has cleared does not come back with the earlier row. The later one may
+        // have it because of an undo.
+        const [mine, theirs]: [T, T] = base ? [m, t] : isLaterThere ? [lessCleared(m), t] : [m, lessCleared(t)];
+        const { merged, clashes } = mergeRow(kind, base, theirs, mine, { stands: 'mine' });
         // Two uploads crossed, or the row is a version that this device never read. Nobody can tell a change
         // in it from words that somebody has taken back since.
         const isOpen = !sure && !isLaterThere;
         unsure.set(m, unsureOf(m, isOpen ? mergeRow(kind, undefined, merged, m, { stands: 'mine' }).clashes : clashes));
-        return sure ? merged : withAll(merged, m);
+        return sure ? merged : withAll(merged, lessCleared(m));
       }
 
       const row = (m ?? t)!;
@@ -172,12 +178,12 @@ export function uniteWithFile(
     });
   }
 
-  const songs = unite('song', songsOf, [songsHere, songsThere], (row, other) => ({
+  const songs = unite('song', songsOf, [songsHere, songsThere], lessCleared, (row, other) => ({
     ...row,
-    practiceExerciseRuns: all(row.practiceExerciseRuns, withoutRuns(other, cleared).practiceExerciseRuns),
+    practiceExerciseRuns: all(row.practiceExerciseRuns, other.practiceExerciseRuns),
   }), () => false);
   const stays = byId(songs);
-  const performances = unite('performance', performancesOf, [performancesOf(known), performancesOf(file)], (row, other) => ({
+  const performances = unite('performance', performancesOf, [performancesOf(known), performancesOf(file)], (row) => row, (row, other) => ({
     ...row,
     videos: all(row.videos, other.videos),
   }), ({ songId }, deletedAt, { rows, deleted }) => {
