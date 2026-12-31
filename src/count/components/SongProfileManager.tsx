@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import type { SubdivisionLevel, SubdivisionVolumes } from '../engine/types';
 import type { SongProfile } from '../storage/pulseStorage';
@@ -10,7 +10,7 @@ interface SongProfileManagerProps {
   currentBeatGrouping?: string;
   currentSubdivisionLevel: SubdivisionLevel;
   profiles: SongProfile[];
-  onSave: (name: string, profile: Omit<SongProfile, 'id' | 'name' | 'createdAt' | 'updatedAt'>) => void;
+  onSave: (name: string, profile: Omit<SongProfile, 'id' | 'name' | 'createdAt' | 'updatedAt'>) => Promise<boolean>;
   onLoad: (profile: SongProfile) => void;
   onDelete: (id: number) => void;
 }
@@ -27,18 +27,24 @@ export function SongProfileManager({
   onDelete,
 }: SongProfileManagerProps) {
   const [name, setName] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
+  const savingRef = useRef(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    onSave(trimmed, {
+    if (!trimmed || savingRef.current) return;
+    savingRef.current = true;
+    const saved = await onSave(trimmed, {
       bpm: currentBpm,
       timeSignature: currentTimeSignature,
       volumes: currentVolumes,
       beatGrouping: currentBeatGrouping,
       subdivisionLevel: currentSubdivisionLevel,
     });
-    setName('');
+    savingRef.current = false;
+    setSaveFailed(!saved);
+    // Keep the name after a failed save, and any new name typed while this one was saving.
+    if (saved) setName((current) => (current === name ? '' : current));
   };
 
   return (
@@ -50,13 +56,18 @@ export function SongProfileManager({
           placeholder="Profile name…"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+          onKeyDown={(e) => e.key === 'Enter' && void handleSave()}
           aria-label="Profile name"
         />
-        <button className="pulse-save-btn" onClick={handleSave} type="button">
+        <button className="pulse-save-btn" onClick={() => void handleSave()} type="button">
           SAVE
         </button>
       </div>
+      {saveFailed && (
+        <p className="pulse-save-error" role="alert">
+          Couldn&apos;t save this profile. Try again, or open Count in a normal window.
+        </p>
+      )}
 
       <div className="pulse-profile-list">
         {profiles.length === 0 && (
