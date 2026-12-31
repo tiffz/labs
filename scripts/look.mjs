@@ -7,6 +7,7 @@
  *
  *   npm run look -- /words/ "/drums/?rhythm=D-T-"      at 390, 768 and 1440px
  *   npm run look -- ~/drafts/a.html ~/drafts/b.html    pages in files, which need no server
+ *   npm run look -- "a.html#wrong"                     a page that opens at that moment, if it reads location.hash
  *   npm run look -- /words/ --widths 360,700,750x342   a width, or a width x height
  *   npm run look -- /words/ --seconds 90               press for so long at each width. 40 leaves much of a big app
  *   npm run look -- /words/ --press "More for Verse"   press this first, then look (repeat it for a path)
@@ -61,13 +62,14 @@ const OUT = options.out ? typed(options.out) : path.resolve('.cache/look');
 const SECONDS = Number(options.seconds) || 40;
 const names = new Set();
 const targets = positionals.map((given, i) => {
-  const file = given.startsWith('file:') ? fileURLToPath(given) : typed(given);
-  const found = given.endsWith('.html') && fs.existsSync(file);
+  const [address, hash = ''] = given.split(/(?=#)/);
+  const file = address.startsWith('file:') ? fileURLToPath(address) : typed(address);
+  const found = address.endsWith('.html') && fs.existsSync(file);
   // Its name stands in the list and names its sheets, so it has to be short and its own.
-  const name = found ? file.split(path.sep).slice(-2).join('/').slice(-60) : given.slice(0, 60);
+  const name = found ? (file.split(path.sep).slice(-2).join('/') + hash).slice(-60) : given.slice(0, 60);
   const page = names.has(name) ? `${name} (${i + 1})` : name;
   names.add(page);
-  return { page, url: found ? pathToFileURL(file).href : given };
+  return { page, url: found ? pathToFileURL(file).href + hash : given };
 });
 
 const started = Date.now();
