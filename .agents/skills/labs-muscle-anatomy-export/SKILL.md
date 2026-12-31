@@ -1,6 +1,6 @@
 ---
 name: labs-muscle-anatomy-export
-description: Z-Anatomy Blender export pipeline for Muscle Memory — audit coverage, export GLBs, validate budgets, sync bridge/registry, visual checklist. Use when exporting or fixing muscle 3D assets, atlas GLBs, or zAnatomyBridge.
+description: 'Z-Anatomy Blender export for Muscle Memory: coverage, GLBs, budgets, registry. Use when exporting or fixing muscle 3D assets, atlas GLBs, skin gaps or zAnatomyBridge.'
 ---
 
 # Labs muscle anatomy export

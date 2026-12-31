@@ -501,7 +501,7 @@ jobs:
     - name: Run visual regression screenshots (scoped, blocking)
       # Scoped diffs get BLOCKING visual regression for the changed apps' routes.
       # Unexpected diffs must be judged per docs/VISUAL_JUDGE_RUBRIC.md (skill
-      # labs-visual-judge) — fix must-fix regressions, or import intentional
+      # labs-visual-regression) — fix must-fix regressions, or import intentional
       # baselines from this run's artifacts before merge.
       if: needs.scope.outputs.e2e_mode == 'scoped' && matrix.leg == 'visual'
       env:

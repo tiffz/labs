@@ -9,16 +9,21 @@ description: Mandatory before non-trivial Labs UI — journey sketch in chat, th
 
 **Do not create or edit UI files until you post the journey sketch in chat.**
 
-Read [`docs/UX_AGENT_GUIDE.md`](../../../docs/UX_AGENT_GUIDE.md). Always-on rule: [`.agents/rules/ux-journey-mandatory.md`](../../rules/ux-journey-mandatory.md).
+Read [`docs/UX_AGENT_GUIDE.md`](../../../docs/UX_AGENT_GUIDE.md). For a new app, game or look, start with [`labs-first-draft`](../labs-first-draft/SKILL.md): its card is the sketch. An empty app needs neither.
 
 If the user waived the sketch explicitly, note that in chat and proceed.
 
 ## When to activate
 
-- New screen, tab, panel, or multi-step flow
+- New screen, tab, panel, dialog, or multi-step flow
+- Layout restructure, dock or toolbar change
 - Upload/sync/progress UI
-- User reports gestalt, redundancy, heavy chrome, or cramped layout
+- User reports gestalt, redundancy, heavy chrome, journey, or cramped layout
+- Adding a second instance of a control type already on the page
 - Agent is unsure which action should be primary
+
+Optional for a copy-only or single-label tweak with no layout change, a bug fix that restores documented
+behavior, and question-only or review-only work.
 
 ## Workflow
 
@@ -61,7 +66,7 @@ Answer before coding:
 
 - [ ] **`npm run verify:layout`** when layout/CSS changed on primary surfaces (mandatory before done)
 - [ ] Responsive floor for the app: `npx playwright test e2e/smoke/responsive-all-apps.spec.ts --grep "/<app>/"`
-- [ ] All five steps in [`AGENTS.md`](../../../AGENTS.md) § Before declaring a task done
+- [ ] All five steps in [`AGENTS.md`](../../../AGENTS.md) § Before you call it done
 - [ ] Add or extend e2e smoke if invariant is testable (see [`docs/E2E_SMOKE_CONVENTIONS.md`](../../../docs/E2E_SMOKE_CONVENTIONS.md))
 - [ ] If grid + controls on same screen → read [`docs/PERFORMANCE.md`](../../../docs/PERFORMANCE.md); consider CUJ row + interaction smoke
 - [ ] `npx eslint` zero warnings on touched files

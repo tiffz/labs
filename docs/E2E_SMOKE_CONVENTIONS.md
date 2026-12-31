@@ -44,7 +44,7 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 1. **Fixture** — dev-only seed (`?e2eSeed=1` + `src/<app>/e2e/*Seed.ts`) or route stubs for external URLs.
 2. **Spec** — `e2e/smoke/<app>-<surface>.spec.ts`; assert user-visible invariants (not implementation).
 3. **Registry note** — comment in `routeRegistry.ts` or app `AGENTS.md` Tests section.
-4. **Presubmit** — run `npm run test:e2e:smoke` when touching shells (see `pre-commit-checks.mdc`).
+4. **Presubmit** runs the browser tests your change can reach. CI does the same, and runs them all for cross-app changes.
 
 ### Example: Gesture preview strip
 
@@ -58,7 +58,7 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 - Helper: `e2e/helpers/encorePracticeResourceDnD.ts` — pointer mouse drag (not HTML5 `dragTo`) for dnd-kit
 - Spec: `e2e/smoke/encore-practice-resource-dnd.spec.ts` — paste YouTube link under Listen, drag chip to Play
 - Drop targets: `data-testid="encore-practice-section-drop-<slot>"` on `PracticeResourceSectionDropZone`
-- Rule: `.cursor/rules/encore-practice-resource-dnd.mdc`
+- Rule: `.cursor/rules/encore.mdc`
 
 ### Example: Encore guest share preview (P0)
 
@@ -112,7 +112,7 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 - Core math: `src/shared/test/horizontalScrollHeuristicCore.ts` (Vitest)
 - Browser check: `e2e/helpers/horizontalScrollHeuristic.ts` → `runHorizontalScrollHeuristicInBrowser`
 - Specs: extend `layout-heuristics-encore.spec.ts` (Originals song dashboard + `main#main`)
-- Agent rule: `.cursor/rules/layout-no-horizontal-scroll.mdc` — fix page/panel horizontal scroll on sight; use `data-labs-allow-horizontal-scroll` only for intentional wide regions (tables, notation strips)
+- Agent rule: `.cursor/rules/ui.mdc` — fix page/panel horizontal scroll on sight; use `data-labs-allow-horizontal-scroll` only for intentional wide regions (tables, notation strips)
 
 ### Example: Interaction latency (CUJ step)
 

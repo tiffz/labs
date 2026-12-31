@@ -381,7 +381,7 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
 
   /*
    * eslint-disable react-hooks/refs -- deliberate, and mandated by
-   * `.agents/rules/encore-list-tab-performance.md`.
+   * `.agents/rules/encore.md`.
    *
    * Performances is a keep-alive tab. Rebuilding these maps while it is hidden regresses CUJ-001,
    * so each memo returns a cached ref when `heavyListTabActive` is false. That necessarily reads

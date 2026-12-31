@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
  * song, and scope change — created a context per mount and never closed one. Fixing leak sites one
  * at a time does not converge; nothing was watching for the next one.
  *
- * Derived, not enumerated, for the reason in `.agents/rules/guardrails-must-be-falsifiable.md`:
+ * Derived, not enumerated, for the reason in `.agents/rules/testing.md`:
  * a hand-maintained list of audio files stops covering the code that matters. A new file is
  * enrolled by constructing a context, not by someone remembering to add it here.
  *

@@ -1,7 +1,7 @@
 # Session throughput: background
 
 Recipes and incidents behind the always-on rule
-[`session-throughput.md`](../.agents/rules/session-throughput.md). Numbering differs from the rule. For
+[`shipping.md`](../.agents/rules/shipping.md). For
 "resolve a control", see [`no-failure-as-valid-value.md`](../.agents/rules/no-failure-as-valid-value.md).
 
 For **multi-bug / upgrade / spot-check** sessions, optimize for wall-clock and tokens:
@@ -11,7 +11,7 @@ For **multi-bug / upgrade / spot-check** sessions, optimize for wall-clock and t
    - **CLS recipe:** `PerformanceObserver` on `layout-shift` with `buffered: true`, then read `entry.sources[].node` plus `previousRect`/`currentRect` for the element and delta. Polling after load misses it — the shift usually lands in the first few frames.
    - Measure on `vite preview`, not the dev server: unbundled module loading distorts timing. CLS values themselves are geometry ratios and hold across both.
 2. **Check `cascade-layer-token-override` early** after Tailwind `@layer` or MUI shared-CSS work (unlayered shared CSS beats layered app tokens).
-3. **Timebox upgrade spot-checks** — smoke a small app set, then stop and split remaining bugs into follow-ups (`labs-split-to-prs`).
+3. **Timebox upgrade spot-checks** — smoke a small app set, then stop and split remaining bugs into follow-ups ([`PR_WORKFLOW.md`](PR_WORKFLOW.md) § Splitting large work).
 4. **Validating a concurrency or caching change means reproducing the COLD path.** Your machine is warm — caches populated, packages already fetched, dev server already built. CI never is. Parallelising a step that shares a cache passed locally and failed CI's first run because 27 `npx --yes` processes raced an empty npx cache. Point the tool at an empty cache (`npm_config_cache=<tmpdir>`), or a clean clone, before believing it. Root cause class: `warm-state-optimisation`.
 5. **Run the cheap gates before you commit, not by failing the expensive ones.**
    `npm run verify:quick` (~7s: ui-copy, knip-exports ratchet, react-hooks ratchet, agent-guidance,
