@@ -13,7 +13,14 @@ const CHORD_SUSPENSION = 'sus(?:2|4|7)?';
 const CHORD_ALTERATION = '(?:b|#)(?:5|9|11|13)|add(?:2|4|6|9|11|13)|no(?:3|5)';
 const CHORD_SYMBOL_QUALITY = `(?:${CHORD_TRIAD})?(?:${CHORD_EXTENSION})?(?:${CHORD_SUSPENSION})?(?:${CHORD_ALTERATION})*`;
 
-const CHORD_SYMBOL_BODY = `[A-G](?:#|b)?${CHORD_SYMBOL_QUALITY}(?:\\([^)]+\\))?(?:\\/[A-G](?:#|b)?)?`;
+/**
+ * Up to two accidentals after a root letter. `Bbb5` stays B♭ with a flat fifth, as charts write it; `Bbb` is
+ * B double flat, the sixth of D♭ minor.
+ */
+export const CHORD_ACCIDENTAL = '(?:(?:##|bb)(?!5|9|11|13)|#|b)?';
+export const CHORD_ROOT = `[A-G]${CHORD_ACCIDENTAL}`;
+
+const CHORD_SYMBOL_BODY = `${CHORD_ROOT}${CHORD_SYMBOL_QUALITY}(?:\\([^)]+\\))?(?:\\/${CHORD_ROOT})?`;
 
 /** Anchored — validates a single chord token. */
 export const CHORD_SYMBOL_TOKEN_RE = new RegExp(`^${CHORD_SYMBOL_BODY}$`);

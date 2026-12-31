@@ -30,7 +30,7 @@ const ATLAS_ONLY_LEG = [
   ['muscle_quadratus_femoris', 'Quadratus femoris', 2, 'pelvis'],
   ['muscle_obturator_internus', 'Obturator internus', 2, 'pelvis'],
   ['muscle_soleus', 'Soleus', 1, 'leg'],
-  ['muscle_gracilis', 'Gracilis', 1, 'leg'],
+  ['muscle_gracilis', 'Gracilis', 0, 'leg'],
   ['muscle_sartorius', 'Sartorius', 0, 'leg'],
 ] as const;
 

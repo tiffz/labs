@@ -2133,6 +2133,11 @@ export default function StanzaWorkspace() {
     [selectedId, isReplayingRef, pushUndo]
   );
 
+  /** `tickAccompaniment` and `haltAccompaniment`, which need the transport first. */
+  const accompanimentRef = useRef({
+    seeking: (): void => undefined,
+    pausing: (): void => undefined,
+  });
   const {
     syncTransposeMirrorFromMain,
     applyPlaybackRate,
@@ -2181,6 +2186,7 @@ export default function StanzaWorkspace() {
     transposeStemBusPlaybackActive,
     primaryMixKey,
     stemMixKey,
+    accompanimentRef,
   });
 
   /*
@@ -2362,10 +2368,24 @@ export default function StanzaWorkspace() {
   pauseStemAudiosRef.current = pauseStemAudios;
 
   const ytBufferingRef = useRef(false);
+  /** What YouTube last said, ahead of the render that shows it. */
+  const ytPlayingRef = useRef(false);
   const isMediaLoading = useCallback(
     () =>
       usesYoutubeTransport && (ytControllerRef.current?.isLoading() ?? false),
     [usesYoutubeTransport]
+  );
+  const isMediaSeeking = useCallback(
+    () => !usesYoutubeTransport && (getLocalMainMedia()?.seeking ?? false),
+    [getLocalMainMedia, usesYoutubeTransport]
+  );
+  /** The element's own length: `durationRef` can grow with the playhead, and would then end it here. */
+  const readSongEnd = useCallback(
+    () =>
+      usesYoutubeTransport
+        ? durationRef.current
+        : getLocalMainMedia()?.duration,
+    [getLocalMainMedia, usesYoutubeTransport]
   );
 
   const transportLoopRefsRef = useRef<UseStanzaTransportLoopRefs>(null!);
@@ -3110,6 +3130,8 @@ export default function StanzaWorkspace() {
     getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
     isMediaLoading,
+    isMediaSeeking,
+    getSongEnd: readSongEnd,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: playback.isPlaying,
     audioEnabled: true,
@@ -3208,6 +3230,8 @@ export default function StanzaWorkspace() {
     getMediaTime: readLiveTransportTime,
     getPlaybackRate: readLivePlaybackRate,
     isMediaLoading,
+    isMediaSeeking,
+    getSongEnd: readSongEnd,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: drumsActuallyPlaying,
   });
@@ -3216,6 +3240,8 @@ export default function StanzaWorkspace() {
   drumSchedulerOptsRef.current.getMediaTime = readLiveTransportTime;
   drumSchedulerOptsRef.current.getPlaybackRate = readLivePlaybackRate;
   drumSchedulerOptsRef.current.isMediaLoading = isMediaLoading;
+  drumSchedulerOptsRef.current.isMediaSeeking = isMediaSeeking;
+  drumSchedulerOptsRef.current.getSongEnd = readSongEnd;
   drumSchedulerOptsRef.current.isPlaying = drumsActuallyPlaying;
 
   const stanzaDrumScheduler = useMemo(
@@ -3244,9 +3270,11 @@ export default function StanzaWorkspace() {
     if (selected?.drumsEnabled) void stanzaDrumScheduler.whenReady();
   }, [selected?.drumsEnabled, stanzaDrumScheduler]);
 
-  /** Start both layers at the media `play` event, ahead of the render that says it is playing. */
+  /**
+   * Start both layers at the media `play` event, ahead of the render that says it is playing. Does
+   * nothing for a layer that is already playing.
+   */
   const cueAccompaniment = useCallback(() => {
-    if (playingRef.current) return;
     stanzaMetronomeReadiness.cue();
     if (
       selected?.drumsEnabled &&
@@ -3265,15 +3293,20 @@ export default function StanzaWorkspace() {
     stanzaDrumScheduler,
     stanzaMetronomeReadiness,
   ]);
-  const uncueAccompaniment = useCallback(() => {
-    stanzaMetronomeReadiness.uncue();
-    stanzaDrumScheduler.uncue();
+  /** Stop both layers with the music, ahead of the render that says it stopped. */
+  const haltAccompaniment = useCallback(() => {
+    stanzaMetronomeReadiness.halt();
+    stanzaDrumScheduler.halt();
   }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
   /** Sound the beat a player's report brings, ahead of the render and the frame it leads to. */
   const tickAccompaniment = useCallback(() => {
     stanzaMetronomeReadiness.tickNow();
     stanzaDrumScheduler.tickNow();
   }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
+  accompanimentRef.current = {
+    seeking: tickAccompaniment,
+    pausing: haltAccompaniment,
+  };
 
   /**
    * Play once the click and drum samples are decoded, waiting at most
@@ -3452,18 +3485,39 @@ export default function StanzaWorkspace() {
   }, [playUnified, playback.duration, readLiveTransportTime, userSeekUnified]);
 
   // Space / K play-pause and M split — see `stanzaTransportHotkeyFor` for who keeps their keys.
+  const togglePlay = useCallback(() => {
+    // The page can show the last press half a second late, so ask the player. A looping song at its end
+    // is stopped for a moment and still counts as playing: only a pause we asked for ends it.
+    const media = getLocalMainMedia();
+    const playerPlays = usesYoutubeTransport
+      ? ytPlayingRef.current
+      : media != null && !media.paused;
+    const waiting = accompanimentWaitRef.current !== 0;
+    if (
+      waiting ||
+      playerPlays ||
+      (playingRef.current && !pauseAskedRef.current)
+    ) {
+      accompanimentWaitRef.current = 0;
+      pauseUnified();
+    } else playWhenAccompanimentReady();
+  }, [
+    getLocalMainMedia,
+    pauseAskedRef,
+    pauseUnified,
+    playWhenAccompanimentReady,
+    usesYoutubeTransport,
+  ]);
   const transportHotkeyHandlersRef = useRef({
-    play: playWhenAccompanimentReady,
-    pause: pauseUnified,
+    togglePlay,
     split: addMarkerAtCurrentTime,
   });
   useEffect(() => {
     transportHotkeyHandlersRef.current = {
-      play: playWhenAccompanimentReady,
-      pause: pauseUnified,
+      togglePlay,
       split: addMarkerAtCurrentTime,
     };
-  }, [addMarkerAtCurrentTime, pauseUnified, playWhenAccompanimentReady]);
+  }, [addMarkerAtCurrentTime, togglePlay]);
   const hasSelectedSong = selected != null;
   useEffect(() => {
     if (!hasSelectedSong) return;
@@ -3483,9 +3537,7 @@ export default function StanzaWorkspace() {
         // A clicked button would otherwise also fire on Space's keyup.
         swallowSpaceKeyUp = e.code === 'Space';
         if (e.repeat) return;
-        const h = transportHotkeyHandlersRef.current;
-        if (playingRef.current) h.pause();
-        else h.play();
+        transportHotkeyHandlersRef.current.togglePlay();
         return;
       }
       if (e.repeat) return;
@@ -3776,6 +3828,7 @@ export default function StanzaWorkspace() {
                       onControllerReady={(c) => {
                         ytControllerRef.current = c;
                         ytBufferingRef.current = false;
+                        ytPlayingRef.current = false;
                         if (!c) {
                           onYoutubePlayerReady(false);
                           return;
@@ -3808,8 +3861,9 @@ export default function StanzaWorkspace() {
                           // Loading counts as playing. Taken for a stop, it hid the start position
                           // from the drums and the click, and beat 1 of every play and pass was lost.
                           const isPlaying = s.isPlaying || isBuffering;
+                          ytPlayingRef.current = isPlaying;
                           if (isPlaying) cueAccompaniment();
-                          else uncueAccompaniment();
+                          else haltAccompaniment();
                           tickAccompaniment();
                           showStanzaYoutubePlayback(setPlayback, {
                             ...snapshot,
@@ -3844,7 +3898,7 @@ export default function StanzaWorkspace() {
                       }}
                       onMainPlaying={tickAccompaniment}
                       onMainPause={() => {
-                        uncueAccompaniment();
+                        haltAccompaniment();
                         transposeMirrorRef.current?.stop();
                         transposeStemBusRef.current?.stop();
                         pauseStemAudios();

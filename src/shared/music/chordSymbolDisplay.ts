@@ -6,7 +6,7 @@ import {
   type HarmonicMode,
 } from './chordTheory';
 import type { ChordQuality, Key } from './chordTypes';
-import { NOTE_TO_PITCH_CLASS } from './theory/pitchClass';
+import { pitchClassForNote } from './theory/pitchClass';
 
 type QualityBucket = 'major' | 'minor' | 'diminished';
 
@@ -67,8 +67,8 @@ function degreeForPitchClass(pitchClass: number, key: Key, mode: HarmonicMode): 
 
 function chordTokenToRomanDisplay(token: ReturnType<typeof parseChordSymbolToken>, key: Key, mode: HarmonicMode): string | null {
   if (!token) return null;
-  const rootPc = NOTE_TO_PITCH_CLASS[token.root];
-  if (rootPc === undefined) return null;
+  const rootPc = pitchClassForNote(token.root);
+  if (rootPc === null) return null;
   const degree = degreeForPitchClass(rootPc, key, mode);
   if (!degree) return null;
   const roman = romanNumeralBase(degree, mode, qualityBucket(token.quality));
@@ -76,8 +76,8 @@ function chordTokenToRomanDisplay(token: ReturnType<typeof parseChordSymbolToken
   const qualitySuffix = qualityToRomanSuffix(token.quality);
   if (!token.bassRoot) return `${roman}${qualitySuffix}`;
 
-  const bassPc = NOTE_TO_PITCH_CLASS[token.bassRoot];
-  if (bassPc === undefined) return `${roman}${qualitySuffix}/${token.bassRoot}`;
+  const bassPc = pitchClassForNote(token.bassRoot);
+  if (bassPc === null) return `${roman}${qualitySuffix}/${token.bassRoot}`;
   const bassDegree = degreeForPitchClass(bassPc, key, mode);
   if (!bassDegree) return `${roman}${qualitySuffix}/${token.bassRoot}`;
   const bassRoman = romanNumeralBase(bassDegree, mode, 'major') ?? String(bassDegree);

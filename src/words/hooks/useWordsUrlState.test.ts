@@ -15,6 +15,7 @@ import {
   DEFAULT_TIME_SIGNATURE,
   DEFAULT_WORD_RESULT,
 } from '../utils/wordsAppDefaults';
+import { readWordsLink } from '../utils/wordsLink';
 import { useWordsUrlState } from './useWordsUrlState';
 
 const SHARED_SECTIONS = [{ ...DEFAULT_SECTIONS[0], lyrics: 'Tomorrow the guitar' }];
@@ -118,5 +119,38 @@ describe('the link of a shared song', () => {
     rerender({ rhythm: SHARED_RHYTHM, lyrics });
     expect(addressBar()).toContain(`pat64=${encodeBase64UrlUtf8(SHARED_RHYTHM)}`);
     expect(window.history.length).toBe(entries);
+  });
+
+  describe('with VII, which was diminished before a capital meant major', () => {
+    const withChords = (chordProgressionInput: string) => [
+      { ...SHARED_SECTIONS[0], chordProgressionInput },
+    ];
+    const chordsIn = (link: string) =>
+      readWordsLink(new URL(link, 'http://labs').search).sections[0]!.chordProgressionInput;
+
+    it('opens as vii°, keeps no new history entry, and still does once re-shared', () => {
+      const old = `/words/?song=${song(withChords('I, VII | IV'))}`;
+      expect(chordsIn(old)).toBe('I, vii° | IV');
+      const entries = window.history.length;
+      openWords(old, SHARED_RHYTHM);
+      const saved = addressBar();
+      expect(saved).not.toContain('numerals');
+      expect(chordsIn(saved)).toBe('I, vii° | IV');
+      expect(window.history.length).toBe(entries);
+    });
+
+    it('marks its own link, which opens as major and stays as it was', () => {
+      const marked = `/words/?song=${song(withChords('I–VII–IV'))}&numerals=2&pat64=${encodeBase64UrlUtf8(SHARED_RHYTHM)}`;
+      expect(chordsIn(marked)).toBe('I–VII–IV');
+      openWords(marked, SHARED_RHYTHM);
+      expect(addressBar()).toBe(marked);
+    });
+
+    it('leaves chord names alone', () => {
+      const link = `/words/?song=${song(withChords('Bdim-Cb-E#'))}&pat64=${encodeBase64UrlUtf8(SHARED_RHYTHM)}`;
+      expect(chordsIn(link)).toBe('Bdim-Cb-E#');
+      openWords(link, SHARED_RHYTHM);
+      expect(addressBar()).toBe(link);
+    });
   });
 });

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { generateSyntheticAudio } from './regression/syntheticAudioGenerator';
 import { detectTempoEnsemble } from './tempoEnsemble';

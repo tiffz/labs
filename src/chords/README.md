@@ -31,6 +31,8 @@ src/chords/
 
 A page opened without a song picks one at random and writes it into the address at once (`recordOpenedState`), so a copied link, a reload and Back all find that song. Back changes the music too when it is playing.
 
+`VII` was a diminished chord until 2026-12-30 and is major now. A link with a `VII` carries `numerals=2`; one without it opens `VII` as `vii°`, so an old link sounds as it did.
+
 ## Shared Boundary Notes
 
 Canonical theory/typing lives in `src/shared/music/**`. Import **`chordTheory`**, **`chordVoicing`**, and **`scoreTypes`** from shared directly; app adapter shims were removed.

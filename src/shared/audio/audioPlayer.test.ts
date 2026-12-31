@@ -97,6 +97,19 @@ describe('AudioPlayer', () => {
     }
   });
 
+  it('stopAll calls off queued clicks and lets one already heard ring out', async () => {
+    const player = await makePlayer();
+    player.playClickNowIfReady(1, 0);
+    player.playClickNowIfReady(1, 2);
+    const [heard, queued] = mockCtx._sources.slice(-2);
+    mockCtx._time = 1;
+    player.stopAllSounds(); // a drum choke leaves the click alone
+    expect(queued!.stop).not.toHaveBeenCalled();
+    player.stopAll();
+    expect(queued!.stop).toHaveBeenCalled();
+    expect(heard!.stop).not.toHaveBeenCalled();
+  });
+
   it('stopAllSounds(atTime) schedules a future choke instead of an immediate cut', async () => {
     const player = await makePlayer();
     mockCtx._time = 1;
