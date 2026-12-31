@@ -41,7 +41,7 @@ What Antigravity does differently ([its docs](https://antigravity.google/docs/ru
 
 ## What runs, in order
 
-1. **When a conversation starts, in Antigravity only:** [`session-start.mjs`](../scripts/agent-hooks/session-start.mjs)
+1. **When a conversation starts (Antigravity `.agents/hooks.json` and Claude Code `.claude/settings.json`):** [`session-start.mjs`](../scripts/agent-hooks/session-start.mjs)
    moves a clean `main` to the latest commit. In any other state it only says how far behind the folder is.
 2. **Before a tool call:** [`scripts/agent-hooks/`](../scripts/agent-hooks/pre-tool-use.mjs), wired in
    `.claude/settings.json`. It denies hand edits to generated files, denies heavy commands
