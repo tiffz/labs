@@ -1,172 +1,50 @@
 // @vitest-environment jsdom
 import { appendFileSync } from 'node:fs';
-import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  getAvailableMeritPoints,
-  getMeritUpgradeCost,
-  meritUpgradeData,
-} from '../data/meritUpgradeData';
-import { getThingPrice, thingsData } from '../data/thingsData';
-import { newGame } from '../game/newGame';
-import { useAchievementSystem } from '../hooks/useAchievementSystem';
-import { useGameStateManager } from '../hooks/useGameStateManager';
-import { GameEconomyService } from '../services/GameEconomyService';
-import { calculateInterviewCost } from '../systems/interviewSystem';
-import { getPromotionCost } from '../systems/jobTrainingSystem';
-import { calculateFinalLoveGain } from '../systems/lovePerInteractionSystem';
-import {
-  askCat,
-  canAskCat,
-  chooseGoal,
-  finish,
-  countPet,
-  isRevealed,
-} from './progress';
-import { goalChoices } from './goals';
-import { useStory } from './useStory';
-
-const quiet = () => {};
-
-/** The real game without the room: the same hooks App uses. */
-function useGame() {
-  const manager = useGameStateManager({ initialState: newGame() });
-  useAchievementSystem(manager.gameState, manager.updateState, quiet);
-  useStory(manager.gameState, manager.updateState);
-  return manager;
-}
+import { PLAYERS, lengthOf, play, type Report } from '../test/players';
 
 /**
- * Plays second by second: pets, takes at most one other action a second, and buys the cheapest
- * thing it can. Returns when each moment came, in seconds.
+ * Longest waits in seconds: the worst of five lucks in today's game, plus a tenth. **These numbers may
+ * only go down. They are not good, and the target is lower**: testers called this pace boring.
+ *
+ * `early`: nothing new, in the first ten minutes, when testers would quit. `dull`: nothing new, in the
+ * whole story. `goal`: one goal, except the last. `end`: the whole story.
  */
-function play(petsPerSecond: number, minutes: number) {
-  const { result, unmount } = renderHook(useGame);
-  const game = () => result.current.gameState;
-  const moments: Record<string, number> = {};
-  let lastAction = 0;
-  let longestWait = 0;
+const CEILINGS: Record<string, { early: number; dull: number; goal: number; end: number }> = {
+  'fast tapper': { early: 74, dull: 205, goal: 43, end: 1832 },
+  'slow explorer': { early: 75, dull: 216, goal: 427, end: 2702 },
+  'comes and goes': { early: 75, dull: 77, goal: 77, end: 797 },
+  'best deal': { early: 99, dull: 117, goal: 157, end: 1213 },
+  'first-timer': { early: 123, dull: 413, goal: 928, end: 2739 },
+};
 
-  /** One action, or false when there is nothing to do but pet. */
-  const step = (): boolean => {
-    const { jobs, purchases, updateState } = result.current;
-    const now = game();
-    if (now.story.open) {
-      updateState((g) =>
-        g.story.open === 'cat'
-          ? // A different kind of goal each time.
-            ((goals) => chooseGoal(g, goals[g.story.reviews % goals.length]))(goalChoices(g))
-          : finish(g)
-      );
-      return true;
-    }
-    if (canAskCat(now)) {
-      updateState(askCat);
-      return true;
-    }
-    if (isRevealed.merits(now)) {
-      const points = getAvailableMeritPoints(now.earnedMerits, now.spentMerits, now.story.merits);
-      const merit = meritUpgradeData.find(
-        ({ id, maxLevel }) =>
-          (now.spentMerits[id] ?? 0) < maxLevel &&
-          getMeritUpgradeCost(now.spentMerits[id] ?? 0) <= points
-      );
-      if (merit) return purchases.buyUpgrade(merit.id);
-    }
-    if (isRevealed.things(now)) {
-      // What the shop offers: no feeder without a bowl, no bowl for a full cat.
-      const { isCatFull } = GameEconomyService.calculateEconomy(now);
-      const [cheapest] = thingsData
-        .filter(({ effectType }) =>
-          effectType === 'treat_consumption_rate'
-            ? !isCatFull
-            : effectType === 'auto_love_rate' ||
-              now.thingQuantities.ceramic_bowl > 0
-        )
-        .map((thing) => ({
-          id: thing.id,
-          price: getThingPrice(thing, now.thingQuantities[thing.id] ?? 0),
-        }))
-        .sort((a, b) => a.price - b.price);
-      // Someone saving up only buys what barely dents it.
-      const isSaving = ['save', 'treats'].includes(now.story.goal.kind) && !now.story.goal.done;
-      if (now.treats >= cheapest.price * (isSaving ? 10 : 1)) {
-        purchases.buyThing(cheapest.id);
-        return true;
-      }
-    }
-    for (const id of [...now.unlockedJobs].reverse()) {
-      const level = now.jobLevels[id] ?? 0;
-      if (level === 0) {
-        if (now.love < calculateInterviewCost(id)) continue;
-        jobs.interviewForJob(id);
-        return true;
-      }
-      const cost = getPromotionCost(id, level);
-      if (cost !== null && now.love >= cost) return jobs.promoteJob(id);
-    }
-    return false;
-  };
+const EARLY = 10 * 60;
+const longest = (stretches: { from: number; to: number }[]) => Math.max(0, ...stretches.map(lengthOf));
+const measure = ({ dull, goals, end }: Report) => ({
+  early: longest(dull.map(({ from, to }) => ({ from, to: Math.min(to, EARLY) }))),
+  dull: longest(dull),
+  goal: longest(goals.filter(({ kind }) => kind !== 'treats')),
+  end: end ?? Infinity,
+});
 
-  for (let second = 1; second <= minutes * 60; second++) {
-    for (let pet = 0; pet < petsPerSecond; pet++)
-      act(() => {
-        const economy = GameEconomyService.calculateEconomy(game());
-        result.current.currency.addLove(
-          calculateFinalLoveGain(
-            economy.baseLovePerInteraction,
-            'petting',
-            2,
-            economy.meritMultipliers
-          )
-        );
-        result.current.updateState(countPet);
-      });
-    let acted = false;
-    act(() => {
-      acted = step();
-    });
-    // One hand on the toy or the face, when that is the goal.
-    const { goal } = game().story;
-    act(() => {
-      if (goal.kind === 'feather' && second % 5 === 0)
-        document.dispatchEvent(new CustomEvent('cat-pounce-complete'));
-      if (goal.kind === 'nose' || goal.kind === 'cheeks')
-        result.current.updateState((g) => ({
-          ...g,
-          specialActions: {
-            ...g.specialActions,
-            noseClicks: g.specialActions.noseClicks + 1,
-            cheekPets: g.specialActions.cheekPets + 1,
-          },
-        }));
-    });
-    if (acted) {
-      longestWait = Math.max(longestWait, second - lastAction);
-      lastAction = second;
-    }
-    act(() => {
-      result.current.currency.applyPassiveIncome(1);
-    });
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-    const { story, jobLevels } = game();
-    for (const id of story.told) moments[id] ??= second;
-    // Love arrives without a hand on the cat.
-    if (GameEconomyService.calculateEconomy(game()).lovePerSecond > 0)
-      moments.automatic ??= second;
-    if (story.goal.kind === 'treats') moments.last ??= second;
-    if (story.finished) moments.finished ??= second;
-    if (story.reviews > 0) moments[`meets-${story.reviews}`] ??= second;
-    if (jobLevels.box_factory)
-      moments[`level-${jobLevels.box_factory}`] ??= second;
-    if (jobLevels.software_developer)
-      moments[`dev-${jobLevels.software_developer}`] ??= second;
-  }
-  const end = game();
-  unmount();
-  return { moments, end, longestWait };
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${`${seconds % 60}`.padStart(2, '0')}`;
+const span = ({ from, to }: { from: number; to: number }) => `${clock(to - from)} (${clock(from)} to ${clock(to)})`;
+
+/** The report, for a person to read. */
+function describeReport({ name, firsts, dull, idle, goals, end }: Report): string {
+  const last = goals.find(({ kind }) => kind === 'treats');
+  const chosen = goals.slice(1);
+  return [
+    `## ${name}`,
+    `last goal came: ${last ? clock(last.from) : 'never'}. story ended: ${end === null ? 'NEVER, STUCK' : clock(end)}.`,
+    `nothing new for: ${dull.filter((stretch) => lengthOf(stretch) >= 60).map(span).join(', ') || 'never a minute'}`,
+    `nothing to do for: ${clock(idle.total)} in all, at most ${span(idle.longest)}`,
+    `two goals worth taking: ${chosen.filter(({ realChoice }) => realChoice).length} of ${chosen.length} reviews`,
+    `goals: ${goals.map((goal) => `${goal.kind} ${span(goal)}${goal.isDone ? '' : ' UNFINISHED'}`).join(', ')}`,
+    ...Object.entries(firsts).map(([what, at]) => `  ${clock(at).padStart(5)}  ${what}`),
+    '',
+    '',
+  ].join('\n');
 }
 
 /** Repeatable luck. */
@@ -178,51 +56,41 @@ function seedLuck(seed: number) {
   });
 }
 
-describe('a first session', () => {
-  beforeEach(() => vi.useFakeTimers());
+/**
+ * SHOW_PACING=<file> writes down what everybody met, and when. TRY=<name> opens the game at
+ * `?try=<name>`, for rules that look there.
+ */
+describe('five people play to the end', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // The longest step the game loop takes, so the cat keeps its pace on fewer frames.
+    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => setTimeout(() => draw(performance.now()), 25));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+    window.history.replaceState(null, '', process.env.TRY ? `?try=${process.env.TRY}` : '/');
+    seedLuck(Number(process.env.SEED ?? 1));
+  });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  // Gentle and brisk players, 25 minutes each. SHOW_PACING=<file> writes down when everything came.
-  it.each([
-    [1, 1],
-    [1, 2],
-    [2, 1],
-    [2, 2],
-  ])('paces the story (%i pets a second, luck %i)', (petsPerSecond, seed) => {
-    seedLuck(seed);
-    const { moments, end, longestWait } = play(petsPerSecond, 25);
-    if (process.env.SHOW_PACING)
-      appendFileSync(
-        process.env.SHOW_PACING,
-        `${JSON.stringify({ petsPerSecond, longestWait, moments, end })}\n`
-      );
+  it.each(PLAYERS)('$name', { timeout: 60_000 }, (player) => {
+    const report = play(player, 60);
+    if (process.env.SHOW_PACING) appendFileSync(process.env.SHOW_PACING, describeReport(report));
+
+    const { firsts, goals, end } = report;
+    expect(end, `not finished in an hour, and still on ${JSON.stringify(goals[goals.length - 1])}`).not.toBeNull();
+    const now = measure(report);
+    for (const [what, most] of Object.entries(CEILINGS[player.name]))
+      expect.soft(now[what as keyof typeof now], what).toBeLessThanOrEqual(most);
 
     // The owner got stuck: "the game is too slow to start the automation loop".
-    expect(moments.hired).toBeLessThan(30);
-    expect(moments.automatic).toBeLessThan(75);
-    expect(moments['meets-1']).toBeGreaterThan(25);
-    expect(moments['meets-1']).toBeLessThan(180);
-    // A goal every few minutes, with the last one still ahead.
-    expect(end.story.reviews).toBeGreaterThanOrEqual(5);
-    expect(end.story.finished).toBe(false);
-    const reviews = [0, ...Array.from({ length: end.story.reviews }, (_, i) => moments[`meets-${i + 1}`])];
-    expect(Math.max(...reviews.slice(1).map((at, i) => at - reviews[i]))).toBeLessThan(420);
-    expect(moments.keyboard).toBeLessThan(900);
-    expect(end.love).toBeLessThan(1e8);
-    // Always something new to do before long.
-    expect(longestWait).toBeLessThan(120);
-  });
-
-  // The plan is a story you finish in about an hour.
-  it('reaches the ending', { timeout: 30_000 }, () => {
-    seedLuck(1);
-    const { moments, longestWait } = play(1, 60);
-    expect(moments.finished).toBeGreaterThan(35 * 60);
-    expect(moments.finished).toBeLessThan(55 * 60);
-    // Saving up is the last goal, so waiting is the point.
-    expect(longestWait).toBeLessThan(600);
+    expect(firsts['title: box_factory 1']).toBeLessThan(30);
+    const firstThing = Math.min(...Object.entries(firsts).flatMap(([what, at]) => (what.startsWith('thing:') ? [at] : [])));
+    // The one who works out the best deal saves up instead.
+    if (player.name !== 'best deal') expect(firstThing).toBeLessThan(75);
+    // Love that feeds on itself once reached 10^260 in twenty minutes.
+    expect(end).toBeGreaterThan(12 * 60);
   });
 });

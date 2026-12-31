@@ -39,6 +39,8 @@ interface CatSystemProps {
   onHeartSpawned?: (position: { x: number; y: number }) => void;
   onTrackableHeartSet?: (heartId: number | null) => void;
   
+  onPounceComplete?: () => void;
+  
   // Cat movement callback
   pounceToPosition?: (
     targetWorldX: number,
@@ -60,6 +62,7 @@ export const useCatSystem = ({
   onTreatsGained,
   onHeartSpawned,
   onTrackableHeartSet,
+  onPounceComplete,
   pounceToPosition,
 }: CatSystemProps = {}) => {
   
@@ -206,8 +209,7 @@ export const useCatSystem = ({
         onTrackableHeartSet?.(heartId);
       },
       onPounceComplete: () => {
-        const evt = new CustomEvent('cat-pounce-complete');
-        document.dispatchEvent(evt);
+        onPounceComplete?.();
       }
     };
 
@@ -238,7 +240,7 @@ export const useCatSystem = ({
   // Clean initialization effect - we intentionally avoid isSleeping/isDrowsy/pounceToPosition
   // to prevent re-creating the entire system on prop changes; those are handled via refs/logic inside
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onHeartSpawned, onLoveGained, onTrackableHeartSet, onTreatsGained]);
+  }, [onHeartSpawned, onLoveGained, onPounceComplete, onTrackableHeartSet, onTreatsGained]);
 
   // Separate effect: Sync energy when it changes
   useEffect(() => {

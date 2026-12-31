@@ -82,14 +82,13 @@ export function getInterviewConfig(jobId: string): InterviewConfig {
   return interviewConfigs[jobId] || defaultInterviewConfig;
 }
 
-export function calculateInterviewCost(jobId: string): number {
-  const config = getInterviewConfig(jobId);
-  return config.baseLoveCost;
+/** You pay once for each job, so the price on the button is all it costs. Asking again is free. */
+export function calculateInterviewCost(jobId: string, rejections = 0): number {
+  return rejections > 0 ? 0 : getInterviewConfig(jobId).baseLoveCost;
 }
 
-export function canAffordInterview(currentLove: number, jobId: string): boolean {
-  const cost = calculateInterviewCost(jobId);
-  return currentLove >= cost;
+export function canAffordInterview(currentLove: number, jobId: string, rejections = 0): boolean {
+  return currentLove >= calculateInterviewCost(jobId, rejections);
 }
 
 /** Everyone gets the first job on the third try, and nobody fails forever. */
@@ -108,7 +107,7 @@ export function performInterview(
   lastReason?: string
 ): InterviewResult {
   const config = getInterviewConfig(jobId);
-  const loveCost = config.baseLoveCost;
+  const loveCost = calculateInterviewCost(jobId, rejections);
   
   // Roll for success
   const success = isHired(jobId, rejections, config.successRate);

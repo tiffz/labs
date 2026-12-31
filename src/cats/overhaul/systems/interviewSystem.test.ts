@@ -5,6 +5,7 @@ import {
   performInterview,
   getInterviewConfig
 } from './interviewSystem';
+import { jobData } from '../data/jobData';
 
 describe('Interview System', () => {
   beforeEach(() => {
@@ -91,6 +92,20 @@ describe('Interview System', () => {
       const canAfford = canAffordInterview(cost, 'box_factory');
       expect(canAfford).toBe(true);
     });
+  });
+
+  it('costs what the button says, however often they turn you down', () => {
+    for (const { id } of jobData)
+      for (let run = 0; run < 50; run++) {
+        let paid = 0;
+        for (let rejections = 0; ; rejections++) {
+          const { success, loveCost } = performInterview(id, rejections);
+          paid += loveCost;
+          if (success) break;
+        }
+        expect(paid, id).toBe(calculateInterviewCost(id));
+      }
+    expect(canAffordInterview(0, 'chef', 1)).toBe(true);
   });
 
   it('gives a reason short enough for one line of the card, and none when you are hired', () => {
