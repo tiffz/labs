@@ -2,10 +2,10 @@ import { sortComicIdsNatural } from './naturalSortComics';
 import { notifyZineboxLocalChange } from '../db/zineboxChangeBus';
 import { zineboxDb } from '../db/zineboxDb';
 import {
-  clearZineboxStackMembershipRemoval,
-  recordZineboxStackDeletion,
-  recordZineboxStackMembershipRemoval,
-} from '../drive/zineboxDriveStackTombstones';
+  removedStackMemberships,
+  removedStacks,
+  stackMembershipTombstoneId,
+} from '../drive/zineboxDriveTombstones';
 import type { ZineboxCollection, ZineboxComic } from '../types';
 
 function newCollectionId(): string {
@@ -36,7 +36,7 @@ export async function appendComicToStack(
   comicsById: ReadonlyMap<string, ZineboxComic>,
 ): Promise<void> {
   if (collection.itemIds.includes(comicId)) return;
-  clearZineboxStackMembershipRemoval(collection.id, comicId);
+  removedStackMemberships.restore([stackMembershipTombstoneId(collection.id, comicId)]);
   const itemIds = [...collection.itemIds, comicId];
   const customSortOrder = sortComicIdsNatural(comicsById, itemIds, collection.customSortOrder);
   await zineboxDb.collections.update(collection.id, { itemIds, customSortOrder });
@@ -53,9 +53,9 @@ export async function removeComicFromStack(
   if (!collection) return;
 
   const itemIds = collection.itemIds.filter((id) => id !== comicId);
-  recordZineboxStackMembershipRemoval(collectionId, comicId);
+  removedStackMemberships.record([stackMembershipTombstoneId(collectionId, comicId)]);
   if (itemIds.length <= 1) {
-    recordZineboxStackDeletion(collectionId);
+    removedStacks.record([collectionId]);
     await zineboxDb.collections.delete(collectionId);
     notifyZineboxLocalChange({ immediate: true });
     return;
@@ -67,15 +67,4 @@ export async function removeComicFromStack(
     customSortOrder,
   });
   notifyZineboxLocalChange({ immediate: true });
-}
-
-export async function removeComicFromAllStacks(comicId: string): Promise<void> {
-  const collections = await zineboxDb.collections.toArray();
-  const comics = await zineboxDb.comics.toArray();
-  const comicsById = new Map(comics.map((comic) => [comic.id, comic]));
-
-  for (const collection of collections) {
-    if (!collection.itemIds.includes(comicId)) continue;
-    await removeComicFromStack(collection.id, comicId, comicsById);
-  }
 }

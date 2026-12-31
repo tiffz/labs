@@ -18810,6 +18810,49 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsdriverowbase-ts-createlabsdriverowbase",
+    "name": "createLabsDriveRowBase",
+    "path": "src/shared/drive/labsDriveRowBase.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Names one save of `progress.json` and the saves merged into it, newest first.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdriverowbase-ts-labsdriverowbase",
+    "name": "LabsDriveRowBase",
+    "path": "src/shared/drive/labsDriveRowBase.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Names one save of `progress.json` and the saves merged into it, newest first.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdriverowbase-ts-labsdriverowbaseconfig",
+    "name": "LabsDriveRowBaseConfig",
+    "path": "src/shared/drive/labsDriveRowBase.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Names one save of `progress.json` and the saves merged into it, newest first.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsdrivesyncguard-ts-assertlabsdrivewriteallowed",
     "name": "assertLabsDriveWriteAllowed",
     "path": "src/shared/drive/labsDriveSyncGuard.ts",
@@ -18848,6 +18891,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivesynclock-ts-labsdrivesyncrunshere",
+    "name": "labsDriveSyncRunsHere",
+    "path": "src/shared/drive/labsDriveSyncLock.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True while this tab pulls or pushes `appKey`.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -19071,6 +19127,32 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-assertlabsdrivelocalunchanged",
+    "name": "assertLabsDriveLocalUnchanged",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Call first inside the transaction that writes a merge back. A row saved after the merge read the library is not in the merge, so writing it back would erase that row. `basedOn` is what the merge read. Sync always passes it; only a caller that knows no edit can land in between (a test) may leave it out.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivealreadyholds",
+    "name": "labsDriveAlreadyHolds",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True when Drive already holds what `body` would save. Skip that write: it would only give Drive a new version and export time, and the next edit on another device would then look like a clash. `baselineJson` is the file as of the write baseline, or null when that is unknown.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivebaselineat",
     "name": "labsDriveBaselineAt",
     "path": "src/shared/drive/labsDriveWriteBaseline.ts",
@@ -19081,6 +19163,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivelocalchangederror",
+    "name": "LabsDriveLocalChangedError",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The library changed between the read a merge used and its write-back. Nothing was written.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
     "demoId": null
   },
   {
@@ -19142,6 +19239,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-mergelabsdriveintolocal",
+    "name": "mergeLabsDriveIntoLocal",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Read, merge and write back. When an edit lands in between, merge again with it. A null merge writes nothing.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsdrivewritebaseline-ts-runlabsdrivewritewithreconcile",
     "name": "runLabsDriveWriteWithReconcile",
     "path": "src/shared/drive/labsDriveWriteBaseline.ts",
@@ -19196,6 +19306,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-conflictpicksstillhold",
+    "name": "conflictPicksStillHold",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True while the picks cover every disputed row, on the values the person saw. `seen` is the dialog's rows; `current` is the same analysis run on the copies about to be merged. Clocks count only for an app that does not say what a pick decides: they also move with edits elsewhere in the library, and the question would then come back for as long as anyone kept editing.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioclock",
     "name": "LabsPortfolioClock",
     "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
@@ -19236,6 +19359,64 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioconflictchoice",
+    "name": "LabsPortfolioConflictChoice",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Milliseconds since epoch (portfolio apps) or comparable numeric clocks.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioconflictchoices",
+    "name": "LabsPortfolioConflictChoices",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What the review dialog hands back. Read it with .",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioconflictkey",
+    "name": "labsPortfolioConflictKey",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Milliseconds since epoch (portfolio apps) or comparable numeric clocks.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioconflictkey",
+    "name": "LabsPortfolioConflictKey",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Names one row in the review dialog. Kind and id together, so two kinds that share an id never share a pick. Branded, so reading a pick with a bare row id does not compile: four apps did that, and the newer copy won whatever the person picked.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -19291,6 +19472,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "shared-core",
     "description": "True when the user must resolve at least one row before sync continues.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-stamppickedrows",
+    "name": "stampPickedRows",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Honour picks by making each picked copy the newest, then let the app's normal merge run: it takes the picked side where the two disagree and still unions the rest. `clockField` is the ISO clock the merge compares.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -19441,13 +19635,26 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-labsportfoliotombstone",
-    "name": "LabsPortfolioTombstone",
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-createlabstombstonestore",
+    "name": "createLabsTombstoneStore",
+    "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What someone removed from a portfolio app, so no sync brings it back, and when they last brought it back themselves, so no sync removes it again. A removal is never erased. Another device still holds its copy of the removal, and would only send it back. Bringing the item back sets `restoredAt` next to `removedAt`, a merge keeps the newest of each, and the item is gone only while `removedAt` is the later one. Builds from before `restoredAt` drop that field and read every entry as gone. So an entry that is not gone never sits in the list they read: on Drive it goes under `broughtBack`, on this device under a second storage key.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-labsbroughtback",
+    "name": "LabsBroughtBack",
     "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Generic tombstone list helpers for portfolio Drive apps (union by id, cap, newest wins).",
+    "description": "Envelope field for entries that are not gone, keyed by the name of the list they came from.",
     "tags": [
       "api"
     ],
@@ -19456,39 +19663,28 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-mergeportfoliotombstonelists",
-    "name": "mergePortfolioTombstoneLists",
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-labstombstone",
+    "name": "LabsTombstone",
     "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
-    "kind": "utility",
+    "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Generic tombstone list helpers for portfolio Drive apps (union by id, cap, newest wins).",
-    "tags": [],
+    "description": "What someone removed from a portfolio app, so no sync brings it back, and when they last brought it back themselves, so no sync removes it again. A removal is never erased. Another device still holds its copy of the removal, and would only send it back. Bringing the item back sets `restoredAt` next to `removedAt`, a merge keeps the newest of each, and the item is gone only while `removedAt` is the later one. Builds from before `restoredAt` drop that field and read every entry as gone. So an entry that is not gone never sits in the list they read: on Drive it goes under `broughtBack`, on this device under a second storage key.",
+    "tags": [
+      "api"
+    ],
     "appsUsing": [],
-    "exportType": "function",
+    "exportType": "type",
     "demoId": null
   },
   {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-normalizeportfoliotombstones",
-    "name": "normalizePortfolioTombstones",
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-labstombstonefields",
+    "name": "labsTombstoneFields",
     "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Generic tombstone list helpers for portfolio Drive apps (union by id, cap, newest wins).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-portfoliotombstoneidset",
-    "name": "portfolioTombstoneIdSet",
-    "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Generic tombstone list helpers for portfolio Drive apps (union by id, cap, newest wins).",
+    "description": "The envelope fields for these stores: from this device, or cleaned up from `envelope`.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -19739,6 +19935,151 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-test-conflictpickfakes-ts-conflictpickautosyncfake",
+    "name": "conflictPickAutoSyncFake",
+    "path": "src/shared/drive/test/conflictPickFakes.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module fakes for the conflict-pick suite (`conflictPickSuite.tsx`): one `progress.json` on Drive, a signed-in token, and a hold on auto-sync so a test decides when each device pulls and pushes. `vi.mock` only hoists inside a test file, so each app's test mocks the real modules with these.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpickfakes-ts-conflictpickdrive",
+    "name": "conflictPickDrive",
+    "path": "src/shared/drive/test/conflictPickFakes.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module fakes for the conflict-pick suite (`conflictPickSuite.tsx`): one `progress.json` on Drive, a signed-in token, and a hold on auto-sync so a test decides when each device pulls and pushes. `vi.mock` only hoists inside a test file, so each app's test mocks the real modules with these.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpickfakes-ts-conflictpicklayoutfake",
+    "name": "conflictPickLayoutFake",
+    "path": "src/shared/drive/test/conflictPickFakes.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module fakes for the conflict-pick suite (`conflictPickSuite.tsx`): one `progress.json` on Drive, a signed-in token, and a hold on auto-sync so a test decides when each device pulls and pushes. `vi.mock` only hoists inside a test file, so each app's test mocks the real modules with these.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpickfakes-ts-conflictpicktoken",
+    "name": "conflictPickToken",
+    "path": "src/shared/drive/test/conflictPickFakes.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module fakes for the conflict-pick suite (`conflictPickSuite.tsx`): one `progress.json` on Drive, a signed-in token, and a hold on auto-sync so a test decides when each device pulls and pushes. `vi.mock` only hoists inside a test file, so each app's test mocks the real modules with these.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-advanceminutes",
+    "name": "advanceMinutes",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-conflictpickapp",
+    "name": "ConflictPickApp",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "api",
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-conflictpickdevice",
+    "name": "ConflictPickDevice",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "api",
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-conflictpickkit",
+    "name": "conflictPickKit",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-conflictpickside",
+    "name": "ConflictPickSide",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "api",
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-describeconflictpicks",
+    "name": "describeConflictPicks",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-test-inmemorydrivefake-ts-createinmemorydrivefake",
     "name": "createInMemoryDriveFake",
     "path": "src/shared/drive/test/inMemoryDriveFake.ts",
@@ -19809,6 +20150,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-uselabsdriveportfolioautosync-ts-readpersistedneedspush",
+    "name": "readPersistedNeedsPush",
+    "path": "src/shared/drive/useLabsDrivePortfolioAutoSync.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True while this browser holds an edit that no push has sent.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -20887,7 +21241,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "id": "src-shared-google-labsportfolioconflictreviewdialog-tsx-labsportfolioconflictchoice",
     "name": "LabsPortfolioConflictChoice",
     "path": "src/shared/google/LabsPortfolioConflictReviewDialog.tsx",
-    "kind": "model",
+    "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
     "description": "No JSDoc summary provided.",
@@ -20896,7 +21250,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [],
-    "exportType": "type",
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -21112,6 +21466,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-hooks-usedelayedsave-ts-usedelayedsave",
+    "name": "useDelayedSave",
+    "path": "src/shared/hooks/useDelayedSave.ts",
+    "kind": "hook",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Saves that wait for a pause in typing, and are not dropped when the page changes. - Leaving the page or hiding the tab starts the waiting saves at once. So does closing or reloading it, but there Chromium often stops the write before it lands (measured). Stanza's `stanzaPendingEdits` shows how to survive that. - A save that rejects runs again until it works. `failed` is true meanwhile, so the page can say so. - `cancel` before you delete the row, or the waiting save brings it back. - A save may end after the page is gone. Check `isMounted()` before you navigate or add an undo step. `key` names the row, so a waiting save for one row survives an edit to another.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {

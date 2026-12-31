@@ -1,3 +1,5 @@
+import { stampPickedRows, type LabsPortfolioConflictChoices } from '../../shared/drive/labsPortfolioConflictAnalysis';
+import { mergeDrawCounts } from '../db/gestureDrawCounts';
 import type { GestureDrawRecord, GesturePack, GesturePackFile, GestureSyncPayload } from '../types';
 import { stripEphemeralUploadFields } from './gestureUploadEphemeral';
 
@@ -67,8 +69,7 @@ function mergeDrawRecord(local: GestureDrawRecord, remote: GestureDrawRecord): G
     packId: local.packId || remote.packId,
     firstDrawnAt: local.firstDrawnAt <= remote.firstDrawnAt ? local.firstDrawnAt : remote.firstDrawnAt,
     lastDrawnAt: local.lastDrawnAt >= remote.lastDrawnAt ? local.lastDrawnAt : remote.lastDrawnAt,
-    totalMs: local.totalMs + remote.totalMs,
-    sessionCount: local.sessionCount + remote.sessionCount,
+    ...mergeDrawCounts(local, remote),
   };
 }
 
@@ -194,28 +195,23 @@ export function gesturePackMergeWouldLoseContent(local: GesturePack, remote: Ges
 }
 
 /**
- * Apply per-pack conflict choices (ADR 0020) then run the normal union merge.
- * - `local`: drop the remote pack (and its index rows) so this device's copy is kept.
- * - `remote`: take Drive's pack metadata wholesale.
+ * Apply per-pack picks (ADR 0020). The picked copy's name, source and notes stand; photos, tags and
+ * draw history still union, because the dialog does not say a pick drops them.
  */
 export function applyGestureConflictChoices(
   local: GestureSyncPayload,
   remote: GestureSyncPayload,
-  choices: ReadonlyMap<string, 'local' | 'remote'>,
+  choices: LabsPortfolioConflictChoices,
   options?: GestureDriveMergeOptions,
 ): { payload: GestureSyncPayload; report: GestureDriveMergeReport } {
-  const remoteFiltered: GestureSyncPayload = {
-    ...remote,
-    packs: remote.packs.filter((p) => choices.get(p.id) !== 'local'),
-  };
-  const { payload, report } = mergeGestureSyncPayload(local, remoteFiltered, options);
-  const remoteById = new Map(remote.packs.map((p) => [p.id, p] as const));
-  const packs = payload.packs.map((pack) => {
-    if (choices.get(pack.id) !== 'remote') return pack;
-    const remotePack = remoteById.get(pack.id);
-    return remotePack ? stripEphemeralUploadFields(remotePack) : pack;
+  const packs = stampPickedRows({
+    kind: 'pack',
+    local: local.packs,
+    remote: remote.packs,
+    choices,
+    clockField: 'lastIndexedAt',
   });
-  return { payload: { ...payload, packs }, report };
+  return mergeGestureSyncPayload({ ...local, packs: packs.local }, { ...remote, packs: packs.remote }, options);
 }
 
 export function mergeGestureSyncPayload(

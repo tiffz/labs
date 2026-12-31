@@ -12,6 +12,12 @@ describe('songAutosaveDirty', () => {
     expect(songAutosaveDirty(withMisc, withMisc)).toBe(false);
   });
 
+  it('detects Instrumental turned on', () => {
+    const base = newSong();
+    expect(songAutosaveDirty(base, { ...base, instrumental: true })).toBe(true);
+    expect(songAutosaveDirty(base, { ...base, instrumental: false })).toBe(false);
+  });
+
   it('detects miscResources nickname edits', () => {
     const base = newSong();
     const resource = createResourceFromUrl('https://example.com/ref', 'Before')!;

@@ -13,7 +13,7 @@ export function lyreflyGoogleClientConfigured(): boolean {
 export type { LyreflyDriveBackupConflictState };
 
 export type UseLyreflyDriveBackupOptions = {
-  onMergePayload: (payload: LyreflySyncPayload) => Promise<void>;
+  onMergePayload: (payload: LyreflySyncPayload, basedOn: LyreflySyncPayload) => Promise<void>;
 };
 
 const useLyreflyPortfolioDriveBackup = createLabsPortfolioDriveBackup(lyreflyPortfolioDriveBackupConfig);

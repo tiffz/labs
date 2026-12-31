@@ -1,3 +1,7 @@
+import {
+  labsPortfolioConflictKey,
+  type LabsPortfolioConflictChoices,
+} from '../../shared/drive/labsPortfolioConflictAnalysis';
 import { TIERS, findExercise } from '../curriculum/tiers';
 import type {
   ExerciseProgress,
@@ -6,7 +10,7 @@ import type {
   PracticeRecord,
   ScalesProgressData,
 } from '../progress/types';
-import { normalizeScalesProgressPayload } from '../progress/store';
+import { normalizeScalesProgressPayload, REVIEW_ACCURACY_THRESHOLD } from '../progress/store';
 
 const MAX_HISTORY_PER_EXERCISE = 20;
 
@@ -74,6 +78,24 @@ function mergeIntroducedHands(
   return out;
 }
 
+/** True when the last run that counts on the flagged stage passed. History is newest first. */
+function reviewPassed(stageId: string | null, history: readonly PracticeRecord[]): boolean {
+  const last = history.find((run) => run.stageId === stageId && run.purpose !== 'drill');
+  return last !== undefined && last.accuracy >= REVIEW_ACCURACY_THRESHOLD;
+}
+
+/** Tries per stage: the side with more tries knows more, and a tie goes to the later practice. */
+function mergeStageMastery(
+  latest: ExerciseProgress['stageMastery'],
+  older: ExerciseProgress['stageMastery'],
+): ExerciseProgress['stageMastery'] {
+  const merged = { ...latest };
+  for (const [stageId, state] of Object.entries(older ?? {})) {
+    if (state.attemptCount > (merged[stageId]?.attemptCount ?? 0)) merged[stageId] = state;
+  }
+  return merged;
+}
+
 function mergeExerciseProgress(local: ExerciseProgress, remote: ExerciseProgress): ExerciseProgress {
   const exerciseId = local.exerciseId || remote.exerciseId;
   const history = mergeHistory(local.history ?? [], remote.history ?? []);
@@ -86,28 +108,23 @@ function mergeExerciseProgress(local: ExerciseProgress, remote: ExerciseProgress
     furtherStageId(exerciseId, local.currentStageId, remote.currentStageId) ??
     local.currentStageId ??
     remote.currentStageId;
-  const needsReview = local.needsReview || remote.needsReview;
-  let reviewStageId: string | null = null;
-  if (needsReview) {
-    if (local.needsReview && remote.needsReview) {
-      reviewStageId = furtherStageId(exerciseId, local.reviewStageId, remote.reviewStageId);
-    } else if (local.needsReview) {
-      reviewStageId = local.reviewStageId;
-    } else {
-      reviewStageId = remote.reviewStageId;
-    }
-  }
-  const lastLocal = local.lastPracticedAt ?? '';
-  const lastRemote = remote.lastPracticedAt ?? '';
-  const lastPracticedAt = lastLocal >= lastRemote ? local.lastPracticedAt : remote.lastPracticedAt;
+  const latest = (local.lastPracticedAt ?? '') >= (remote.lastPracticedAt ?? '') ? local : remote;
+  const older = latest === local ? remote : local;
+  // A flag stays until that stage is played well again, on either device. Practice on another stage,
+  // or a drill, says nothing about it.
+  const flagged = [latest, older].find((side) => side.needsReview && !reviewPassed(side.reviewStageId, history));
+  const notice = latest.pendingRegressNotice;
   return {
     exerciseId,
     completedStageId,
     currentStageId,
     history,
-    needsReview,
-    reviewStageId,
-    lastPracticedAt,
+    needsReview: flagged !== undefined,
+    reviewStageId: flagged?.reviewStageId ?? null,
+    lastPracticedAt: latest.lastPracticedAt,
+    stageMastery: mergeStageMastery(latest.stageMastery, older.stageMastery),
+    // "Moved back to stage X" is only true if the furthest stage of the two is still X.
+    ...(notice?.toStageId === currentStageId ? { pendingRegressNotice: notice } : {}),
   };
 }
 
@@ -147,31 +164,44 @@ export function scalesExerciseMergeWouldLoseContent(
 }
 
 /**
- * Apply per-exercise conflict choices (ADR 0020) then run the normal union merge.
- * - `local`: drop the remote exercise so this device's progress is kept.
- * - `remote`: take Drive's exercise row wholesale.
+ * The picked copy's stages on top of the merged row, so runs from both devices stay. A stage this
+ * build does not know keeps the merged value: taking it would send the learner back to stage one.
  */
+function withPickedStages(picked: ExerciseProgress, merged: ExerciseProgress): ExerciseProgress {
+  const { completedStageId, currentStageId } = picked;
+  const known = (id: string | null) => !findExercise(merged.exerciseId) || stageIndex(merged.exerciseId, id) >= 0;
+  const out = { ...picked, ...merged };
+  if (!known(currentStageId) && !known(completedStageId)) return out;
+  return {
+    ...out,
+    completedStageId: completedStageId == null || known(completedStageId) ? completedStageId : merged.completedStageId,
+    // Normalizing moves `current === completed` on to the next stage.
+    currentStageId: known(currentStageId) ? currentStageId : (completedStageId ?? merged.currentStageId),
+  };
+}
+
+/** False when both picks would leave the same stages, so there is nothing to ask. */
+export function scalesPicksDiffer(local: ExerciseProgress, remote: ExerciseProgress): boolean {
+  const merged = mergeExerciseProgress(local, remote);
+  const [a, b] = [withPickedStages(local, merged), withPickedStages(remote, merged)];
+  return a.completedStageId !== b.completedStageId || a.currentStageId !== b.currentStageId;
+}
+
+/** Apply per-exercise picks (ADR 0020): the picked copy's stages stand, everything else merges. */
 export function applyScalesConflictChoices(
   localRaw: ScalesProgressData,
-  remoteRaw: unknown,
-  choices: ReadonlyMap<string, 'local' | 'remote'>,
+  remoteRaw: ScalesProgressData,
+  choices: LabsPortfolioConflictChoices,
 ): { progress: ScalesProgressData; report: ScalesDriveMergeReport } {
-  const remote = normalizeScalesProgressPayload(remoteRaw);
-  if (!remote) return mergeScalesProgress(localRaw, remoteRaw);
-  const remoteFiltered = {
-    ...remote,
-    exercises: Object.fromEntries(
-      Object.entries(remote.exercises).filter(([id]) => choices.get(id) !== 'local'),
-    ),
-  };
-  const { progress, report } = mergeScalesProgress(localRaw, remoteFiltered);
+  const { progress, report } = mergeScalesProgress(localRaw, remoteRaw);
   const exercises = { ...progress.exercises };
-  for (const [id, choice] of choices) {
-    if (choice !== 'remote') continue;
-    const remoteExercise = remote.exercises[id];
-    if (remoteExercise) exercises[id] = remoteExercise;
+  for (const [id, merged] of Object.entries(exercises)) {
+    const choice = choices.get(labsPortfolioConflictKey('exercise', id));
+    // The raw copies: normalizing has already replaced a stage id this build does not know.
+    const picked = choice && (choice === 'local' ? localRaw : remoteRaw).exercises?.[id];
+    if (picked) exercises[id] = withPickedStages(picked, merged);
   }
-  return { progress: normalizeScalesProgressPayload({ ...progress, exercises })!, report };
+  return { progress: normalizeScalesProgressPayload({ ...progress, exercises }), report };
 }
 
 /**

@@ -271,15 +271,17 @@ export function PracticeExerciseFocusDialog({
     [flushDraftToDb],
   );
 
-  // Cancel any pending autosave on unmount (e.g. user closes the dialog before the debounce fires).
+  // Browser Back removes the dialog without closing it. Save what is still waiting.
+  const flushRef = useRef(flushDraftToDb);
   useEffect(() => {
-    return () => {
-      if (autosaveTimerRef.current != null) {
-        window.clearTimeout(autosaveTimerRef.current);
-        autosaveTimerRef.current = null;
-      }
-    };
-  }, []);
+    flushRef.current = flushDraftToDb;
+  }, [flushDraftToDb]);
+  useEffect(
+    () => () => {
+      if (autosaveTimerRef.current != null) void flushRef.current();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!open || readOnly) return;

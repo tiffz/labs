@@ -19,7 +19,7 @@ export function gestureGoogleClientConfigured(): boolean {
 export type { GestureDriveBackupConflictState };
 
 export type UseGestureDriveBackupOptions = {
-  onMergePayload: (payload: GestureSyncPayload) => Promise<void>;
+  onMergePayload: (payload: GestureSyncPayload, basedOn: GestureSyncPayload) => Promise<void>;
 };
 
 const useGesturePortfolioDriveBackup = createLabsPortfolioDriveBackup(

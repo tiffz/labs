@@ -8,6 +8,7 @@ import {
   stanzaMergeWouldLoseContent,
 } from './stanzaDriveConflict';
 import type { StanzaSong } from '../db/stanzaDb';
+import { applyStanzaSongPatch } from '../db/stanzaPendingEdits';
 import type { StanzaSongDriveRow } from './stanzaDriveEnvelope';
 
 function song(partial: Partial<StanzaSong> & Pick<StanzaSong, 'id'>): StanzaSong {
@@ -157,6 +158,49 @@ describe('analyzeStanzaConflict', () => {
       ],
     });
     expect(analysis.autoResolved.map((r) => r.id)).toEqual(['shared']);
+    expect(analysis.needsReview).toEqual([]);
+  });
+});
+
+describe('a section deleted on one device while the song changed on the other', () => {
+  const at = (hours: number) => Date.UTC(2026, 5, 1, hours);
+  const syncMeta = {
+    lastBackupExportedAt: new Date(at(0)).toISOString(),
+    lastCloudModifiedTime: new Date(at(0)).toISOString(),
+  };
+  const markers = [
+    { id: 'm1', time: 10, label: 'Verse' },
+    { id: 'm2', time: 20, label: 'Chorus' },
+  ];
+  const deletedHere = applyStanzaSongPatch(
+    song({ id: 's', markers }),
+    { markers: [markers[0]] },
+    { now: at(2), touchUpdatedAt: true },
+  );
+
+  // The delete record does not say what the section held, so nothing shows whether an edit goes with it.
+  it.each([
+    { name: 'renamed and moved it', there: { markers: [markers[0], { id: 'm2', time: 25, label: 'Big chorus' }] } },
+    { name: 'renamed the song', there: { markers, title: 'Renamed' } },
+  ])('asks when the other device $name', ({ there }) => {
+    const onDrive = remote({ id: 's', updatedAt: at(1), ...there });
+    expect(analyzeStanzaConflict({ syncMeta, localRows: [deletedHere], remoteSongs: [onDrive] }).needsReview).toHaveLength(1);
+  });
+
+  it('does not ask about the default section of a song nobody has worked on', () => {
+    const start = [{ id: 'm0', time: 0, label: 'A' }];
+    const here = applyStanzaSongPatch(song({ id: 's', markers: start }), { markers: [] }, { now: at(2), touchUpdatedAt: true });
+    const onDrive = remote({ id: 's', markers: start, drumPattern: 'D---', drumsEnabled: true, updatedAt: at(1) });
+    expect(analyzeStanzaConflict({ syncMeta, localRows: [here], remoteSongs: [onDrive] }).needsReview).toEqual([]);
+  });
+
+  it('does not ask when the other device changed nothing', () => {
+    const onDrive = remote({ id: 's', markers, updatedAt: at(-1) });
+    const analysis = analyzeStanzaConflict({
+      syncMeta,
+      localRows: [deletedHere],
+      remoteSongs: [onDrive],
+    });
     expect(analysis.needsReview).toEqual([]);
   });
 });

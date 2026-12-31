@@ -72,15 +72,12 @@ vi.mock('../drive/stanzaPracticeOverlaySync', async (importOriginal) => ({
 const autoSync = vi.hoisted(() => ({
   flushDriveWrite: null as null | ((opts?: { silent?: boolean }) => Promise<unknown>),
 }));
-vi.mock('../../shared/drive/useLabsDrivePortfolioAutoSync', () => ({
+vi.mock('../../shared/drive/useLabsDrivePortfolioAutoSync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../shared/drive/useLabsDrivePortfolioAutoSync')>()),
   useLabsDrivePortfolioAutoSync: (opts: { flushDriveWrite: (o?: { silent?: boolean }) => Promise<unknown> }) => {
     autoSync.flushDriveWrite = opts.flushDriveWrite;
-    return { notifyAutoPushCompleted: () => {} };
+    return { scheduleAutoPush: () => {}, resumeAutoPush: () => {} };
   },
-}));
-// Run the lock body inline: Web Locks are not deterministic in jsdom and not under test here.
-vi.mock('../../shared/drive/labsDriveSyncLock', () => ({
-  withLabsDriveSyncLock: (_name: string, fn: () => unknown) => fn(),
 }));
 /** Holds a blocking job before it starts, so a test can land a pull in the middle of a resolve. */
 const blockingJob = vi.hoisted(() => ({ hold: null as Promise<void> | null }));
@@ -175,12 +172,14 @@ describe('useStanzaDriveBackup flushDriveWrite', () => {
       etag: 'etag-5',
       json: envelope([song('laptop-song', 'Laptop'), song('phone-song', 'Phone')]),
     };
+    // This device has something of its own to send.
+    await stanzaDb.songs.put(song('laptop-new-song', 'Laptop new'));
     await act(async () => {
       await flushDriveWrite({ silent: true });
     });
 
     expect(cloud.write).toHaveBeenCalledTimes(1);
-    expect(writtenSongIds().sort()).toEqual(['laptop-song', 'phone-song']);
+    expect(writtenSongIds().sort()).toEqual(['laptop-new-song', 'laptop-song', 'phone-song']);
   });
 
   it('does not write over a newer conflict that a pull found while the user was resolving the old one', async () => {

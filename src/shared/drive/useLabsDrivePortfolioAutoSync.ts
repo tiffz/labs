@@ -7,12 +7,14 @@ import {
   labsDriveAutoSyncBackoffMs,
 } from './labsDrivePortfolioBackupConstants';
 import { formatLabsDriveSyncError } from './labsDriveSyncMessages';
+import { LabsDriveRemoteNeedsReviewError } from './labsDriveWriteBaseline';
 
 function needsPushStorageKey(persistKey: string): string {
   return `labs_drive_needs_push_${persistKey}`;
 }
 
-function readPersistedNeedsPush(persistKey: string | undefined): boolean {
+/** True while this browser holds an edit that no push has sent. */
+export function readPersistedNeedsPush(persistKey: string | undefined): boolean {
   if (!persistKey) return false;
   try {
     return localStorage.getItem(needsPushStorageKey(persistKey)) === '1';
@@ -35,24 +37,29 @@ function writePersistedNeedsPush(persistKey: string | undefined, needsPush: bool
 }
 
 export type LabsDrivePortfolioLocalChangeEvent = {
-  /** Bypass the one-time priming skip (first import / bulk edit should push). */
+  /** The change bus reported this without its own debounce (bulk import, delete, undo). */
   immediate?: boolean;
 };
 
 export type UseLabsDrivePortfolioAutoSyncOptions = {
   enabled: boolean;
+  /** False before the first pull, and while a sync question waits for an answer. */
   allowAutoPush: () => boolean;
   pullFromDriveAndMerge: (opts?: { silent?: boolean }) => Promise<unknown>;
+  /** Send what Drive lacks. Must write nothing when it lacks nothing: this runs after every pull. */
   flushDriveWrite: (opts?: { silent?: boolean }) => Promise<unknown>;
-  /** Return true while merge writes should not schedule auto-push. */
+  /** Return true while a sync or a blocking job runs. A push that falls due then waits for it. */
   isMergeInProgress: () => boolean;
   onAutoPullError: (message: string) => void;
   onAutoPushError: (message: string) => void;
-  /** Optional follow-up after silent auto-pull (e.g. push deduped library). */
-  afterSilentAutoPull?: (pullResult: unknown) => Promise<void>;
+  /** Sync works again. `message` is the last error reported; take it down if it still shows. */
+  onAutoSyncRecovered?: (message: string) => void;
   /** When true, skip silent auto-pull (e.g. active practice session). */
   shouldDeferAutoPull?: () => boolean;
-  /** Subscribe to local data changes; call `onChange` when user edits should trigger debounced push. */
+  /**
+   * Subscribe to local data changes; call `onChange` for every user edit, including one made during
+   * a push. Leave out the writes a merge makes, or each pull starts a push.
+   */
   subscribeLocalChanges: (onChange: (event?: LabsDrivePortfolioLocalChangeEvent) => void) => () => void;
   /**
    * Per-app key (e.g. Drive app folder name) for persisting the "needs push" flag
@@ -68,7 +75,10 @@ export type UseLabsDrivePortfolioAutoSyncOptions = {
  * - Debounced auto-push after local edits (gated by allowAutoPush)
  */
 export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAutoSyncOptions): {
-  notifyAutoPushCompleted: () => void;
+  /** Report a local change that `subscribeLocalChanges` leaves out. */
+  scheduleAutoPush: () => void;
+  /** Call when a pull the person started succeeds, or they answer a question: retry without waiting. */
+  resumeAutoPush: () => void;
 } {
   const {
     enabled,
@@ -78,7 +88,7 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
     isMergeInProgress,
     onAutoPullError,
     onAutoPushError,
-    afterSilentAutoPull,
+    onAutoSyncRecovered,
     shouldDeferAutoPull,
     subscribeLocalChanges,
     persistKey,
@@ -87,9 +97,9 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
   const autoPullStartedRef = useRef(false);
   const autoPushTimerRef = useRef<number | null>(null);
   const autoPushInFlightRef = useRef(false);
-  /** Edits that scheduled a push while allowAutoPush was false (before first pull).
+  /** True from an edit until the push that sends it starts. The next pull flushes what is left.
    * Seeded from localStorage so a killed tab's unsent edits still push next session. */
-  const pendingPushWhileGatedRef = useRef(readPersistedNeedsPush(persistKey));
+  const pendingPushRef = useRef(readPersistedNeedsPush(persistKey));
   const lastAutoPushAtRef = useRef(0);
   const lastAutoPullAtRef = useRef(0);
   /** Consecutive auto-push / auto-pull failures for exponential backoff. */
@@ -100,13 +110,13 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
   const periodicPullTimerRef = useRef<number | null>(null);
   const visibilityPullTimerRef = useRef<number | null>(null);
   const pullInFlightRef = useRef(false);
+  const subscribedRef = useRef(false);
+  const requestPushRef = useRef(() => {});
 
   const pullRef = useRef(pullFromDriveAndMerge);
   pullRef.current = pullFromDriveAndMerge;
   const flushRef = useRef(flushDriveWrite);
   flushRef.current = flushDriveWrite;
-  const afterPullRef = useRef(afterSilentAutoPull);
-  afterPullRef.current = afterSilentAutoPull;
   const allowPushRef = useRef(allowAutoPush);
   allowPushRef.current = allowAutoPush;
   const mergeBusyRef = useRef(isMergeInProgress);
@@ -117,84 +127,105 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
   onAutoPullErrorRef.current = onAutoPullError;
   const onAutoPushErrorRef = useRef(onAutoPushError);
   onAutoPushErrorRef.current = onAutoPushError;
+  const onRecoveredRef = useRef(onAutoSyncRecovered);
+  useEffect(() => {
+    onRecoveredRef.current = onAutoSyncRecovered;
+  });
+  const lastErrorRef = useRef<string | null>(null);
+  // Callers pass a new function on every render. Subscribing again each time would cancel the
+  // waiting push, so subscribe once per enabled session.
+  const subscribeRef = useRef(subscribeLocalChanges);
+  useEffect(() => {
+    subscribeRef.current = subscribeLocalChanges;
+  });
 
-  const startAutoPush = useCallback(
-    (opts?: { force?: boolean }) => {
-      if (autoPushInFlightRef.current || mergeBusyRef.current()) return;
-      if (!allowPushRef.current()) {
-        // Remember that local edits need a flush once the first pull/backup unlocks auto-push.
-        pendingPushWhileGatedRef.current = true;
-        writePersistedNeedsPush(persistKey, true);
-        return;
-      }
-      if (Date.now() < pushBackoffUntilRef.current) {
-        // Backing off after failures — keep the pending flag so the next
-        // successful pull (or later edit) retries the flush.
-        pendingPushWhileGatedRef.current = true;
-        writePersistedNeedsPush(persistKey, true);
-        return;
-      }
-      if (!opts?.force) {
-        const sinceLast = Date.now() - lastAutoPushAtRef.current;
-        if (sinceLast < LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS) return;
-      }
-      pendingPushWhileGatedRef.current = false;
-      writePersistedNeedsPush(persistKey, true);
-      autoPushInFlightRef.current = true;
-      void (async () => {
-        try {
-          await flushRef.current({ silent: true });
-          lastAutoPushAtRef.current = Date.now();
-          pushFailureCountRef.current = 0;
-          pushBackoffUntilRef.current = 0;
-          writePersistedNeedsPush(persistKey, false);
-        } catch (e) {
-          pushFailureCountRef.current += 1;
-          pushBackoffUntilRef.current =
-            Date.now() + labsDriveAutoSyncBackoffMs(pushFailureCountRef.current);
-          pendingPushWhileGatedRef.current = true;
-          onAutoPushErrorRef.current(formatLabsDriveSyncError(e, 'auto-push'));
-        } finally {
-          autoPushInFlightRef.current = false;
-        }
-      })();
-    },
-    [persistKey],
-  );
-
-  /** Flush debounced push immediately (tab hide). Only runs when a push was scheduled. */
-  const runPendingAutoPushNow = useCallback(() => {
-    if (autoPushTimerRef.current == null) return;
-    window.clearTimeout(autoPushTimerRef.current);
+  const cancelPushTimer = useCallback(() => {
+    if (autoPushTimerRef.current != null) window.clearInterval(autoPushTimerRef.current);
     autoPushTimerRef.current = null;
-    startAutoPush({ force: true });
+  }, []);
+
+  /** Push what is pending, or leave the timer running to try again when nothing blocks the push. */
+  const startAutoPush = useCallback(() => {
+    if (!subscribedRef.current || !allowPushRef.current()) return;
+    if (autoPushInFlightRef.current || mergeBusyRef.current()) return;
+    if (Date.now() < pushBackoffUntilRef.current) return;
+    cancelPushTimer();
+    pendingPushRef.current = false;
+    autoPushInFlightRef.current = true;
+    void (async () => {
+      try {
+        await flushRef.current({ silent: true });
+        lastAutoPushAtRef.current = Date.now();
+        pushFailureCountRef.current = 0;
+        pushBackoffUntilRef.current = 0;
+        if (lastErrorRef.current) onRecoveredRef.current?.(lastErrorRef.current);
+        lastErrorRef.current = null;
+        // An edit made during this push may not be in it.
+        if (!pendingPushRef.current) writePersistedNeedsPush(persistKey, false);
+      } catch (e) {
+        requestPushRef.current();
+        // Not a failure: the push met a question for the person, and waits for the answer.
+        if (e instanceof LabsDriveRemoteNeedsReviewError) return;
+        pushFailureCountRef.current += 1;
+        pushBackoffUntilRef.current =
+          Date.now() + labsDriveAutoSyncBackoffMs(pushFailureCountRef.current);
+        lastErrorRef.current = formatLabsDriveSyncError(e, 'auto-push');
+        onAutoPushErrorRef.current(lastErrorRef.current);
+      } finally {
+        autoPushInFlightRef.current = false;
+      }
+    })();
+  }, [cancelPushTimer, persistKey]);
+
+  const scheduleAutoPush = useCallback(() => {
+    // Persist immediately: if the tab is killed during the debounce window,
+    // the next session force-pushes after its first successful pull.
+    pendingPushRef.current = true;
+    writePersistedNeedsPush(persistKey, true);
+    cancelPushTimer();
+    if (!subscribedRef.current) return;
+    autoPushTimerRef.current = window.setInterval(() => {
+      if (Date.now() - lastAutoPushAtRef.current < LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS) return;
+      startAutoPush();
+    }, LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+  }, [cancelPushTimer, persistKey, startAutoPush]);
+  useEffect(() => {
+    requestPushRef.current = scheduleAutoPush;
+  }, [scheduleAutoPush]);
+
+  const resumeAutoPush = useCallback(() => {
+    pushFailureCountRef.current = 0;
+    pushBackoffUntilRef.current = 0;
+    startAutoPush();
   }, [startAutoPush]);
 
   const runSilentPull = useCallback(async () => {
-    if (deferPullRef.current?.()) return;
+    // The first pull never waits: nothing is saved to Drive before it.
+    if (lastAutoPullAtRef.current > 0 && deferPullRef.current?.()) return;
     if (pullInFlightRef.current || mergeBusyRef.current()) return;
     if (Date.now() < pullBackoffUntilRef.current) return;
     pullInFlightRef.current = true;
     try {
-      const result = await pullRef.current({ silent: true });
+      await pullRef.current({ silent: true });
       lastAutoPullAtRef.current = Date.now();
       pullFailureCountRef.current = 0;
       pullBackoffUntilRef.current = 0;
-      await afterPullRef.current?.(result);
-      // First successful pull unlocks allowAutoPush — flush any edits that piled up while gated.
-      if (pendingPushWhileGatedRef.current) {
-        startAutoPush({ force: true });
-      }
+      // Also when no edit waits: the library may hold work from before this session, such as rows
+      // added while signed out. The push writes nothing when Drive already has it all.
+      resumeAutoPush();
     } catch (e) {
       pullFailureCountRef.current += 1;
       pullBackoffUntilRef.current = Date.now() + labsDriveAutoSyncBackoffMs(pullFailureCountRef.current);
-      onAutoPullErrorRef.current(formatLabsDriveSyncError(e, 'auto-pull'));
+      lastErrorRef.current = formatLabsDriveSyncError(e, 'auto-pull');
+      onAutoPullErrorRef.current(lastErrorRef.current);
     } finally {
       pullInFlightRef.current = false;
     }
-  }, [startAutoPush]);
+  }, [resumeAutoPush]);
 
   useEffect(() => {
+    // Signing in again starts a new session: pull, then send what waited.
+    if (!enabled) autoPullStartedRef.current = false;
     if (!enabled || autoPullStartedRef.current) return;
     autoPullStartedRef.current = true;
     void runSilentPull();
@@ -229,12 +260,26 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
       void runSilentPull();
     }, LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
 
+    // Pushes have a timer of their own. They all wait for a pull, so one that failed, or found
+    // another sync running when the app opened, gets a timer too.
+    const retryTimer = window.setInterval(() => {
+      if (pullFailureCountRef.current > 0 || lastAutoPullAtRef.current === 0) void runSilentPull();
+    }, LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+    const onOnline = () => {
+      pullBackoffUntilRef.current = 0;
+      if (pullFailureCountRef.current > 0) void runSilentPull();
+      else if (pushFailureCountRef.current > 0) resumeAutoPush();
+    };
+
+    window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', scheduleVisibilityPull);
 
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', scheduleVisibilityPull);
+      window.removeEventListener('online', onOnline);
+      window.clearInterval(retryTimer);
       if (periodicPullTimerRef.current != null) {
         window.clearInterval(periodicPullTimerRef.current);
         periodicPullTimerRef.current = null;
@@ -244,12 +289,12 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
         visibilityPullTimerRef.current = null;
       }
     };
-  }, [enabled, runSilentPull]);
+  }, [enabled, resumeAutoPush, runSilentPull]);
 
   useEffect(() => {
     if (!enabled) return;
     const flushIfPending = () => {
-      runPendingAutoPushNow();
+      if (autoPushTimerRef.current != null) startAutoPush();
     };
     const onTabHide = () => {
       if (document.visibilityState === 'hidden') flushIfPending();
@@ -260,58 +305,21 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
       document.removeEventListener('visibilitychange', onTabHide);
       window.removeEventListener('pagehide', flushIfPending);
     };
-  }, [enabled, runPendingAutoPushNow]);
+  }, [enabled, startAutoPush]);
 
   useEffect(() => {
     if (!enabled) return;
-    let cancelled = false;
-
-    const schedule = () => {
-      if (cancelled || mergeBusyRef.current()) return;
-      // Persist immediately: if the tab is killed during the debounce window,
-      // the next session force-pushes after its first successful pull.
-      writePersistedNeedsPush(persistKey, true);
-      if (autoPushTimerRef.current != null) {
-        window.clearTimeout(autoPushTimerRef.current);
-      }
-      autoPushTimerRef.current = window.setTimeout(() => {
-        autoPushTimerRef.current = null;
-        if (cancelled) return;
-        const sinceLast = Date.now() - lastAutoPushAtRef.current;
-        if (sinceLast < LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS) {
-          schedule();
-          return;
-        }
-        startAutoPush({ force: true });
-      }, LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
-    };
-
-    let primed = false;
-    const onChange = (event?: LabsDrivePortfolioLocalChangeEvent) => {
-      if (mergeBusyRef.current()) return;
-      if (!event?.immediate) {
-        if (!primed) {
-          primed = true;
-          return;
-        }
-      }
-      schedule();
-    };
-
-    const unsub = subscribeLocalChanges(onChange);
+    subscribedRef.current = true;
+    const unsubscribe = subscribeRef.current(() => scheduleAutoPush());
     return () => {
-      cancelled = true;
-      unsub();
-      if (autoPushTimerRef.current != null) {
-        window.clearTimeout(autoPushTimerRef.current);
-        autoPushTimerRef.current = null;
-      }
+      subscribedRef.current = false;
+      unsubscribe();
+      cancelPushTimer();
     };
-  }, [enabled, onAutoPushError, subscribeLocalChanges, startAutoPush, persistKey]);
+  }, [enabled, scheduleAutoPush, cancelPushTimer]);
 
   return {
-    notifyAutoPushCompleted: () => {
-      lastAutoPushAtRef.current = Date.now();
-    },
+    scheduleAutoPush,
+    resumeAutoPush,
   };
 }

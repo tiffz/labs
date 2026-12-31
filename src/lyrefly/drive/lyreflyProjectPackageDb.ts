@@ -114,7 +114,7 @@ export async function applyLyreflyProjectPackageToDb(pkg: LyreflyProjectPackage)
       snapshotIds: mergedSnapshotIds,
       artVersionIds: mergedArtVersionIds,
       archiveId: existing?.archiveId ?? pkg.project.archiveId,
-      pageCount: mergedLayoutOrder.length,
+      pageCount: mergedLayoutOrder.length || undefined,
       updatedAt:
         existing && existing.updatedAt >= pkg.project.updatedAt
           ? existing.updatedAt
@@ -125,8 +125,14 @@ export async function applyLyreflyProjectPackageToDb(pkg: LyreflyProjectPackage)
     // package's layout.json, which owns page order.
     nextProject = {
       ...mergeLyreflyProjectFields(existing, pkg.project),
+      // The gallery file syncs these, and a package can be ahead of it. Taken from here, another
+      // device's rename would pass for an edit made on this one.
+      title: existing.title,
+      status: existing.status,
+      subtitle: existing.subtitle,
+      coverRef: existing.coverRef,
       layoutOrder: mergedLayoutOrder,
-      pageCount: mergedLayoutOrder.length,
+      pageCount: mergedLayoutOrder.length || undefined,
     };
   }
   await lyreflyDb.projects.put(nextProject);

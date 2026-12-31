@@ -96,6 +96,15 @@ describe('mergeZineboxSyncPayload', () => {
     expect(payload.collections.find((c) => c.id === 's1')).toBeUndefined();
   });
 
+  it('takes a deleted comic out of a stack both devices have', () => {
+    const library = {
+      comics: [comic('a'), comic('b'), comic('c')],
+      collections: [{ id: 's1', name: 'Stack', itemIds: ['a', 'b', 'c'] }],
+    };
+    const { payload } = mergeZineboxSyncPayload(library, library, { tombstoneComicIds: new Set(['c']) });
+    expect(payload.collections[0]?.itemIds).toEqual(['a', 'b']);
+  });
+
   it('respects stack membership removal tombstones during union merge', () => {
     const local = {
       comics: [comic('a'), comic('b'), comic('c')],

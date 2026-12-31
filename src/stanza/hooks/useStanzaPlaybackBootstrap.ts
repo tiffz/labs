@@ -6,7 +6,7 @@ import {
   ensureBeatLibraryImported,
   findStanzaSongByMediaFingerprint,
 } from '../import/beatLibraryImport';
-import { getStanzaDriveTombstoneFileIds } from '../drive/stanzaDriveTombstones';
+import { removedDriveSongs } from '../drive/stanzaDriveTombstones';
 import {
   hydrateStanzaDriveSongMedia,
   stanzaDriveSongNeedsMediaDownload,
@@ -153,7 +153,7 @@ export function useStanzaPlaybackBootstrap(params: UseStanzaPlaybackBootstrapPar
 
     driveDeepLinkAttemptedRef.current = true;
 
-    if (getStanzaDriveTombstoneFileIds().has(driveFileId)) {
+    if (removedDriveSongs.goneIds().has(driveFileId)) {
       setDriveDeepLinkRemovedPrompt({ fileId: driveFileId, title: driveTitle });
       return;
     }

@@ -103,3 +103,69 @@ export async function runLabsDriveWriteWithReconcile(opts: {
     await opts.writeOnce();
   }
 }
+
+/** Backup content with sorted keys, without the fields that move when nothing was edited. */
+function backupContent(json: string, selfMovingFields: readonly string[]): string {
+  return JSON.stringify(JSON.parse(json), (key, value: unknown) => {
+    if (key === 'exportedAt' || key === 'syncMark' || selfMovingFields.includes(key)) return undefined;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)));
+  });
+}
+
+/**
+ * True when Drive already holds what `body` would save. Skip that write: it would only give Drive
+ * a new version and export time, and the next edit on another device would then look like a clash.
+ *
+ * `baselineJson` is the file as of the write baseline, or null when that is unknown.
+ */
+export function labsDriveAlreadyHolds(
+  baselineJson: string | null,
+  body: string,
+  selfMovingFields: readonly string[] = [],
+): boolean {
+  return (
+    baselineJson !== null &&
+    backupContent(baselineJson, selfMovingFields) === backupContent(body, selfMovingFields)
+  );
+}
+
+/** The library changed between the read a merge used and its write-back. Nothing was written. */
+export class LabsDriveLocalChangedError extends Error {
+  constructor() {
+    super('Your library changed while it synced. It will sync again shortly.');
+    this.name = 'LabsDriveLocalChangedError';
+  }
+}
+
+/**
+ * Call first inside the transaction that writes a merge back. A row saved after the merge read the
+ * library is not in the merge, so writing it back would erase that row.
+ *
+ * `basedOn` is what the merge read. Sync always passes it; only a caller that knows no edit can
+ * land in between (a test) may leave it out.
+ */
+export function assertLabsDriveLocalUnchanged(live: unknown, basedOn: unknown): void {
+  if (basedOn !== undefined && JSON.stringify(live) !== JSON.stringify(basedOn)) throw new LabsDriveLocalChangedError();
+}
+
+const MERGE_ATTEMPTS = 5;
+
+/** Read, merge and write back. When an edit lands in between, merge again with it. A null merge writes nothing. */
+export async function mergeLabsDriveIntoLocal<P, R extends { payload: P } | null>(opts: {
+  read: () => Promise<P>;
+  merge: (local: P) => R;
+  write: (merged: P, basedOn: P) => Promise<void>;
+}): Promise<R> {
+  for (let attempt = 1; ; attempt += 1) {
+    const local = await opts.read();
+    const result = opts.merge(local);
+    if (!result) return result;
+    try {
+      await opts.write(result.payload, local);
+      return result;
+    } catch (e) {
+      if (!(e instanceof LabsDriveLocalChangedError) || attempt === MERGE_ATTEMPTS) throw e;
+    }
+  }
+}

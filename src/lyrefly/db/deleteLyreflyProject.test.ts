@@ -10,7 +10,7 @@ import {
   deleteLyreflyProject,
   saveLyreflyProject,
 } from './lyreflyProjectMutations';
-import { listLyreflyProjectTombstones } from '../drive/lyreflyDriveTombstones';
+import { removedLyreflyProjects } from '../drive/lyreflyDriveTombstones';
 import { createBlankComicProject } from '../types';
 
 describe('deleteLyreflyProject', () => {
@@ -41,7 +41,7 @@ describe('deleteLyreflyProject', () => {
     expect(await lyreflyDb.pageRevisions.where('pageNodeId').equals(node.id).count()).toBe(0);
     expect(await lyreflyDb.visualDevAssets.where('projectId').equals(project.id).count()).toBe(0);
 
-    const tombstones = listLyreflyProjectTombstones();
+    const tombstones = removedLyreflyProjects.list();
     expect(tombstones.some((t) => t.id === project.id)).toBe(true);
   });
 
@@ -50,12 +50,10 @@ describe('deleteLyreflyProject', () => {
     await deleteLyreflyProject(project);
 
     const { mergeLyreflySyncPayload } = await import('../drive/lyreflyDriveMerge');
-    const { lyreflyTombstoneProjectIdsFromRemote } = await import('../drive/lyreflyDriveTombstones');
 
     const remotePayload = { projects: [{ id: project.id, title: project.title, status: 'draft' as const, updatedAt: new Date().toISOString() }] };
     const localPayload = { projects: [] as typeof remotePayload.projects };
-    const tombstoneProjectIds = lyreflyTombstoneProjectIdsFromRemote(undefined);
-    tombstoneProjectIds.add(project.id);
+    const tombstoneProjectIds = removedLyreflyProjects.goneIds();
 
     const { payload } = mergeLyreflySyncPayload(localPayload, remotePayload, { tombstoneProjectIds });
     expect(payload.projects.some((p) => p.id === project.id)).toBe(false);

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzePortfolioRows,
   classifyPortfolioRow,
+  conflictPicksStillHold,
   labsPortfolioClockFromIso,
+  labsPortfolioConflictKey,
   shouldBlockSyncForConflict,
   type LabsPortfolioRowClock,
 } from './labsPortfolioConflictAnalysis';
@@ -98,5 +100,32 @@ describe('labsPortfolioClockFromIso', () => {
   it('returns 0 for missing or invalid', () => {
     expect(labsPortfolioClockFromIso(null)).toBe(0);
     expect(labsPortfolioClockFromIso('not-a-date')).toBe(0);
+  });
+});
+
+describe('conflictPicksStillHold', () => {
+  const x = { kind: 'song', id: 'x', label: 'X', localUpdatedAt: 1, remoteUpdatedAt: 2, stakesSummary: '1 here' };
+  const y = { ...x, id: 'y' };
+  const picks = new Map([[labsPortfolioConflictKey('song', 'x'), 'local' as const]]);
+
+  it('holds while every row shows what the person saw', () => {
+    expect(conflictPicksStillHold(picks, [x], [{ ...x }])).toBe(true);
+  });
+
+  it('holds when only the clocks moved, for an app that says what a pick decides', () => {
+    const seen = { ...x, disputed: ['A', 'B'] as [string, string] };
+    expect(conflictPicksStillHold(picks, [seen], [{ ...seen, localUpdatedAt: 5, remoteUpdatedAt: 6 }])).toBe(true);
+    expect(conflictPicksStillHold(picks, [seen], [{ ...seen, disputed: ['A', 'C'] }])).toBe(false);
+  });
+
+  it.each([
+    ['this device moved', [x], [{ ...x, localUpdatedAt: 3 }]],
+    ['Drive moved', [x], [{ ...x, remoteUpdatedAt: 3 }]],
+    ['the stakes changed', [x], [{ ...x, stakesSummary: '2 here' }]],
+    ['another row became disputed', [x], [x, y]],
+    ['a disputed row has no pick', [x, y], [x, y]],
+    ['only a row of another kind has the id', [{ ...x, kind: 'stack' }], [{ ...x, kind: 'stack' }]],
+  ])('fails when %s', (_why, seen, current) => {
+    expect(conflictPicksStillHold(picks, seen, current)).toBe(false);
   });
 });

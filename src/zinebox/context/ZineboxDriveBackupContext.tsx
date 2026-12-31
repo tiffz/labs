@@ -11,13 +11,11 @@ import LabsFeedbackToast from '../../shared/components/LabsFeedbackToast';
 import { LABS_ENCORE_GOOGLE_IDENTITY_CHANGED_EVENT } from '../../shared/google/encoreGoogleTokenStorage';
 import type { LabsAccountBackupSlotProps } from '../../shared/google/LabsAccountMenu';
 import type { LabsDriveBackupUiProps, LabsDriveConflictUiProps } from '../../shared/google/labsDriveBackupUiTypes';
-import type { LabsPortfolioConflictAnalysis } from '../../shared/drive/labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../../shared/google/LabsPortfolioConflictReviewDialog';
+import type { LabsPortfolioConflictAnalysis, LabsPortfolioConflictChoices } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import { getLabsDriveBackupRestrictionHashesFromEnv } from '../../shared/google/labsDriveTesterGate';
 import { useLabsDriveSyncToastMessage } from '../../shared/google/useLabsDriveSyncToastMessage';
 import { useLabsGoogleSessionRefresh } from '../../shared/session/useLabsGoogleSessionRefresh';
 import { writeZineboxLocalPayload } from '../drive/zineboxLocalData';
-import type { ZineboxSyncPayload } from '../drive/zineboxDriveEnvelope';
 import {
   useZineboxDriveBackup,
   zineboxGoogleClientConfigured,
@@ -30,7 +28,7 @@ export type ZineboxDriveBackupContextValue = {
   /** @deprecated Always null (ADR 0020). Use conflictReview. */
   conflict: (LabsDriveConflictUiProps & { dialogTitleId: string }) | null;
   conflictReview: LabsPortfolioConflictAnalysis | null;
-  resolveConflictWithChoices: (choices: Map<string, LabsPortfolioConflictChoice>) => Promise<void>;
+  resolveConflictWithChoices: (choices: LabsPortfolioConflictChoices) => Promise<void>;
   cancelConflict: () => void;
   busy: boolean;
   /** Brief success copy at the bottom of the shell (Drive sync, organize, etc.). */
@@ -53,11 +51,7 @@ export function ZineboxDriveBackupProvider({ children }: { children: ReactNode }
     setAppToast(message);
   }, []);
 
-  const onMergePayload = useCallback(async (payload: ZineboxSyncPayload) => {
-    await writeZineboxLocalPayload(payload);
-  }, []);
-
-  const backup = useZineboxDriveBackup({ onMergePayload });
+  const backup = useZineboxDriveBackup({ onMergePayload: writeZineboxLocalPayload });
 
   const { toastMessage: driveSyncToast, clearToast: clearDriveSyncToast } = useLabsDriveSyncToastMessage(
     backup.message,

@@ -71,6 +71,7 @@ const REMOTE_VALUES: Required<Pick<StanzaSong, StanzaSongMergedField>> = {
   drumsMuted: true,
   skippedBySegmentId: { seg: true },
   deletedMarkerIds: { gone: 15 },
+  restoredMarkerIds: { back: 16 },
   playbackRate: 0.75,
 };
 
