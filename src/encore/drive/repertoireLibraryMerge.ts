@@ -34,6 +34,12 @@ const performancesOf = (library: Library): Side<EncorePerformance> => ({
 export const versionsOf = <T extends Row>(copies: readonly Library[], kind: Kind, id: string): T[] =>
   copies.flatMap((library) => (kind === 'song' ? library.songs : library.performances) as readonly Row[]).filter((row) => row.id === id) as T[];
 
+/** The device that wrote a version of the file, if it alone has saved since the version `before`. */
+function writerOf({ saves = {} }: Library, before: Library | undefined): string | undefined {
+  const writers = Object.keys(saves).filter((device) => (saves[device] ?? 0) > (before?.saves?.[device] ?? 0));
+  return writers.length === 1 ? writers[0] : undefined;
+}
+
 /** The performances of a song in the newest of `copies` that has the song. */
 export const performancesWith = (copies: readonly Library[], songId: string): EncorePerformance[] =>
   copies.filter(({ songs }) => songs.some(({ id }) => id === songId)).at(-1)?.performances.filter((row) => row.songId === songId) ?? [];
@@ -199,15 +205,27 @@ export function mergeLibraries(input: {
   }
 
   /**
+   * The versions that both rows can have grown from, when somebody had deleted the row by `base`. Either may
+   * have missed a later one, so only the oldest is sure. Every change gives a row a later clock.
+   */
+  const startsOf = <T extends Row>(kind: Kind, here: T, there: T, from = copies): T[] =>
+    versionsOf<T>(from, kind, here.id).filter(({ updatedAt }) =>
+      [here, there].every((row) => latest(updatedAt) <= latest(row.updatedAt)),
+    );
+
+  // Whoever wrote `theirs` has seen what it wrote before.
+  const writer = writerOf(theirs, copies.at(-1));
+  const byWriter = copies.filter((copy, i) => writer && writerOf(copy, copies[i - 1]) === writer);
+
+  /**
    * A row that this device had deleted, and that stays. What only this device knew of it comes back too, but
-   * not over what the other one put there. The other one may never have seen the newest version that this
-   * device had, so only the oldest is sure to be one that both started from.
+   * not over what the other one put there.
    */
   function bringBack<T extends Row>(kind: Kind, before: T | undefined, there: T, deletedAt: string): T {
-    const versions = versionsOf<T>(copies, kind, there.id);
-    const last = versions.at(-1);
+    const last = versionsOf<T>(copies, kind, there.id).at(-1);
     if (!last || changedByPerson(kind, last, there)) cameBack.push(there);
-    const row = last ? mergeRow(kind, before ?? versions[0], last, there, { stands: 'theirs' }).merged : there;
+    const start = last && (before ?? startsOf(kind, last, there, byWriter).at(-1) ?? startsOf(kind, last, there)[0]);
+    const row = last ? mergeRow(kind, start, last, there, { stands: 'theirs' }).merged : there;
     return { ...row, updatedAt: clockOf(row, undefined, there, deletedAt) };
   }
 
@@ -225,7 +243,7 @@ export function mergeLibraries(input: {
       const [m, t] = [rowIn(here), rowIn(there)];
       const onRow = input.questions.filter((question) => question.kind === kind && question.rowId === id);
       const deletedAt = latest(here.deleted[id], there.deleted[id]);
-      if (m && t) return [mergeBoth(kind, before ?? versionsOf<T>(copies, kind, id)[0], m, t, onRow, deletedAt)];
+      if (m && t) return [mergeBoth(kind, before ?? startsOf(kind, m, t)[0], m, t, onRow, deletedAt)];
       const row = m ?? t;
       if (!row) return [];
       const wasDeleted = (m ? there : here).deleted[id] !== undefined;
@@ -259,10 +277,14 @@ export function mergeLibraries(input: {
   const played = new Set(performances.filter((row) => row.subjectKind !== 'original').map((row) => row.songId));
   const songs = mergeRows('song', songsOf(base), hereSongs, thereSongs, (id) => played.has(id));
 
-  // A song that stays although one side deleted it gets back the performances that went with it.
+  // A song that stays although one side deleted it gets back the performances that went with it, but not one
+  // that the other side deleted by itself. That one has a delete record there that is new to this device.
   const songById = byId(songs);
   const showIds = new Set(performances.map((row) => row.id));
-  const hadHere = songs.filter(({ id }) => !hereSongs.rows.has(id)).flatMap(({ id }) => performancesWith(copies, id));
+  const hadHere = songs
+    .filter(({ id }) => !hereSongs.rows.has(id))
+    .flatMap(({ id }) => performancesWith(copies, id))
+    .filter(({ id }) => [base, ...copies].some((known) => known.deletedPerformanceIds?.[id] === thereShows.deleted[id]));
   for (const [goneSongs, goneShows, rows] of [
     [thereSongs, thereShows, hereShows.rows.values()],
     [hereSongs, hereShows, thereShows.rows.values()],
