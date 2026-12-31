@@ -39,6 +39,31 @@ test.describe('Cats basic interactions', () => {
     const severe = errors.filter(e => !/google-analytics|googletagmanager|fonts\.googleapis|fonts\.gstatic/.test(e));
     expect(severe, severe.join('\n')).toHaveLength(0);
   });
+
+  test('a pet shows a heart that keeps still when you ask for less motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/cats/overhaul/');
+    const { x, y, width, height } = (await page.getByTestId('cat').boundingBox())!;
+    await page.evaluate(() => {
+      const w = window as unknown as { hearts: { at: number; place: string }[] };
+      w.hearts = [];
+      const look = () => {
+        const heart = document.querySelector('.heart');
+        if (heart && getComputedStyle(heart).opacity === '1') {
+          const { left, top } = heart.getBoundingClientRect();
+          w.hearts.push({ at: performance.now(), place: `${left},${top}` });
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.mouse.click(x + width / 2, y + height * 0.68);
+    await page.waitForTimeout(1600);
+    const seen = await page.evaluate(() => (window as unknown as { hearts: { at: number; place: string }[] }).hearts);
+    expect(seen.at(-1)!.at - seen[0].at).toBeGreaterThan(700);
+    expect(new Set(seen.map(({ place }) => place)).size).toBe(1);
+    await expect(page.locator('.heart')).toHaveCount(0);
+  });
 });
 
 

@@ -11,6 +11,25 @@ function wish(world: World, changes: object): void {
 /** What to call when you pet the cat. */
 export const usePetCat = (world: World) => useCallback(() => wish(world, { petted: true }), [world]);
 
+/** Says the cat has the feather, once it is back on the floor. The leap lasts longer than its animation. */
+export function useCaughtFeather(world: World) {
+  const stopWaiting = useRef(() => {});
+  useEffect(() => () => stopWaiting.current(), [world]);
+  return useCallback(() => {
+    const [cat] = [...world.cats.entries()][0] ?? [];
+    const stop = () => window.removeEventListener('world-tick', tell);
+    const tell = () => {
+      if (cat && (world.transforms.get(cat)?.y ?? 0) > 0.5) return;
+      stop();
+      document.dispatchEvent(new CustomEvent('cat-pounce-complete'));
+    };
+    stopWaiting.current();
+    stopWaiting.current = stop;
+    window.addEventListener('world-tick', tell);
+    tell();
+  }, [world]);
+}
+
 interface CatLife {
   world: World;
   items: readonly OwnedItem[];

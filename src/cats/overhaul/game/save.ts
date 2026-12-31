@@ -102,7 +102,11 @@ function read(text: string): GameState | null {
     const { theories, ...known } = game.story as typeof game.story & { theories?: unknown };
     const story: GameState['story'] = {
       ...known,
-      goal: isGoalKind(game.story.goal.kind) ? game.story.goal : FIRST_GOAL,
+      // A goal that no longer exists counts as reached, for the merits it promised: you have long since
+      // petted the cat enough for the first one.
+      goal: isGoalKind(game.story.goal.kind)
+        ? game.story.goal
+        : { ...FIRST_GOAL, reward: game.story.goal.reward, done: game.story.goal.done },
       // Reviews once gave boosts of their own. Merits do that now.
       merits: game.story.merits + (isRecord(theories) && numbersOnly(theories) ? 3 * total(theories) : 0),
       open: open === 'cat' || open === 'ending' ? open : null,

@@ -144,10 +144,10 @@ export const useGameStateManager = ({
 
   /** Two rejections, then a job that pays from that second. */
   const interviewForJob = useCallback((jobId: string): boolean => {
-    if (gameState.jobLevels[jobId] || !canAffordInterview(gameState.love, jobId)) return false;
-
     const before = gameState.jobInterviews[jobId];
     const rejections = before?.rejections ?? 0;
+    if (gameState.jobLevels[jobId] || !canAffordInterview(gameState.love, jobId, rejections)) return false;
+
     const { success, message, loveCost } = performInterview(jobId, rejections, before?.lastRejectionReason);
 
     setGameState(prev => {

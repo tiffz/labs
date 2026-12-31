@@ -224,7 +224,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     };
   }, [entityId, world]);
 
-  const handleCatClick = (event: React.MouseEvent) => {
+  const handleCatClick = (event: React.MouseEvent, where?: 'cheek') => {
     // Only block clicks when actively pouncing in wand mode
     if (isPouncing && wandMode) return;
 
@@ -272,9 +272,6 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     setIsPetting(true);
     setTimeout(() => setIsPetting(false), 200);
     
-    // Log petting event
-    eventLoggers?.logPetting();
-
     // Subtle ear wiggle on pet (ECS-driven)
     if (!effectiveWigglingEar && Math.random() < 0.4 && entityId) {
       const intent = world.catIntents.get(entityId) || {};
@@ -283,6 +280,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     }
 
     const now = Date.now();
+    let hopped = false;
     // Happy jump trigger: N rapid clicks in a short window when not in wand mode
     if (!cheekClickFlag.current && !wandMode && !isJumping) {
       const JUMP_WINDOW_MS = 1200; // Increased from 800ms to make it less frequent
@@ -306,13 +304,18 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
         // Back-compat for tests/instrumentation expecting this signal
         try { document.dispatchEvent(new CustomEvent('cat-happy-jump')); } catch { /* no-op */ }
         trackSpecialAction('happyJumps');
-        eventLoggers?.logHappy();
+        hopped = true;
         // Visual jump handled by world Y nudge for a short burst
         setTimeout(() => setIsJumping(false), 550);
         rapidClickTimestampsRef.current = [];
       }
     }
     
+    // One remark, about the rarest thing: any remark uses up the quiet time.
+    if (hopped) eventLoggers?.logHappy();
+    else if (where === 'cheek') eventLoggers?.logCheekPet();
+    else eventLoggers?.logPetting();
+
     // Reset cheek flag after use
     if (cheekClickFlag.current) {
         cheekClickFlag.current = false;
@@ -429,7 +432,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
 
   const handleCheekClick = (side: 'left' | 'right', event: React.MouseEvent) => {
     event.stopPropagation();
-    handleCatClick(event);
+    handleCatClick(event, 'cheek');
     
     // Set flag AFTER processing cat click so happy jumps can trigger
     cheekClickFlag.current = true;
@@ -437,9 +440,6 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     // Track cheek pet for awards
     trackSpecialAction('cheekPets');
     
-    // Log cheek pet event
-    eventLoggers?.logCheekPet();
-
     // Optional smile handled by ECS intents only
     
     if (!catRef.current) return;

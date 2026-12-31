@@ -32,7 +32,7 @@ import CurrencyDisplay from './components/ui/CurrencyDisplay';
 import GamePanel from './components/panels/GamePanel';
 import ItemCard from './components/panels/ItemCard';
 import { rerollPrice, sellPrice } from './game/items';
-import { useCatLife, usePetCat } from './hooks/useCatLife';
+import { useCatLife, useCaughtFeather, usePetCat } from './hooks/useCatLife';
 import { usePickedItem } from './hooks/usePickedItem';
 import StoryCaption from './story/StoryCaption';
 
@@ -125,11 +125,12 @@ function App() {
     trackSpecialAction 
   } = useAchievementSystem(gameState, gameStateManager.updateState, noNotification);
   
-  const { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet, removeHeart } = useHearts();
+  const { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet } = useHearts();
 
 
   // === Stable callbacks to prevent infinite loops ===
   const petCat = usePetCat(world);
+  const onPounceComplete = useCaughtFeather(world);
   const onLoveGained = useStableCallback<(amount: number) => void>((amount: number) => {
     petCat();
     gameStateManager.currency.addLove(amount);
@@ -184,9 +185,11 @@ function App() {
     isDrowsy,
     
     // Stable callback functions
-    onLoveGained,
+    // Playing is not petting.
+    onLoveGained: gameStateManager.currency.addLove,
     onHeartSpawned,
     onTrackableHeartSet,
+    onPounceComplete,
     onTreatsGained,
     
     // Cat movement function
@@ -389,11 +392,7 @@ function App() {
       {ReactDOM.createPortal(
         <>
           {hearts.map((heart) => (
-            <Heart
-              key={heart.id}
-              {...heart}
-              onAnimationEnd={() => removeHeart(heart.id)}
-            />
+            <Heart key={heart.id} {...heart} />
           ))}
           {zzzs.map((zzz) => (
             <Zzz key={zzz.id} {...zzz} onAnimationEnd={() => removeZzz(zzz.id)} />
