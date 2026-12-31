@@ -837,7 +837,7 @@
 }
 
 /*
- * Black-key names were invisible before: the shared default is 0.5rem at 70%
+ * Black-key names were invisible before: the shared default was 0.5rem at 70%
  * white on near-black, and this app had them switched off entirely. At this key
  * size they can simply be legible.
  */

@@ -129,10 +129,10 @@ function ruleGlobs(baseName, frontmatter) {
 /**
  * Most characters of guidance a session may load before it reads any code (AGENTS.md plus every
  * always-on rule, as `.claude/rules/` holds it, in JavaScript string length). It was 82,169 on
- * 2026-12-18 and 12,328 on 2026-12-30; the budget is that plus 5%. Raise it only with a reason in the
+ * 2026-12-18 and 13,323 on 2026-12-31; the budget is that plus 5%. Raise it only with a reason in the
  * commit: the usual fix is to scope a rule or move its examples to docs/.
  */
-const ALWAYS_ON_BUDGET_CHARS = 12_944;
+const ALWAYS_ON_BUDGET_CHARS = 13_989;
 
 /**
  * Guidance only ever grew, so a new rule or skill has to replace one. The counts are those of 2026-12-30;

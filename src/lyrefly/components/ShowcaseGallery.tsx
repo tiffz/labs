@@ -143,6 +143,11 @@ export function ShowcaseGallery({ onOpenProject, onOpenProfile }: ShowcaseGaller
     () => sortLyreflyShelfRows(filteredRows, 'updatedAt', 'desc'),
     [filteredRows],
   );
+  /** On an empty shelf, how many comics the "Show unfinished" switch would bring back. */
+  const hiddenUnfinished =
+    filteredRows.length === 0
+      ? filterLyreflyShelfRows(rows, { ...filters, showUnfinished: true }, workIdsByCollection).length
+      : 0;
 
   const handleNewProject = async (): Promise<void> => {
     const project = createBlankComicProject();
@@ -182,7 +187,9 @@ export function ShowcaseGallery({ onOpenProject, onOpenProfile }: ShowcaseGaller
         <p className="lyrefly-studio__lede">
           {empty
             ? 'A quiet shelf for finished comics and brave works in progress.'
-            : `${filteredRows.length} comic${filteredRows.length === 1 ? '' : 's'} on your shelf.`}
+            : hiddenUnfinished > 0
+              ? `${hiddenUnfinished} unfinished ${hiddenUnfinished === 1 ? 'comic is' : 'comics are'} hidden.`
+              : `${filteredRows.length} comic${filteredRows.length === 1 ? '' : 's'} on your shelf.`}
         </p>
       </header>
       {empty ? (

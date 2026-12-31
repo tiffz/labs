@@ -23,10 +23,17 @@ only once Tiff says keep going or asks for an empty app.
 
 ## Before you call it done
 
-- **Before you call a fix done, repeat the exact steps on the exact screen that was named, and look.** Look
-  at any screen after your last edit, menus open. If Tiff sent a picture, put yours next to it. Then write
-  one line: is the fault gone, and what would they point at next? Fix that first.
-- Follow [`shipping.md`](.agents/rules/shipping.md).
+1. **Repeat the exact steps on the exact screen, link or file they named, and look**
+   (`npm run look -- /<app>/`) after your last edit: same state, menus open. If Tiff sent a picture, put
+   yours next to it. Then write one line: is the fault gone, and what would they point at next? Fix that first.
+2. **Fix it everywhere:** the same fault in its siblings, in every state, and in every app that uses the
+   part. That is part of the request, not beyond it.
+3. **Lose nothing by accident.** If you replaced, restyled or shared a part, list what the old one did and
+   showed (`git show origin/main:<file>`). Tick off each item, or say why it went.
+4. **Try real data at real size:** the largest file, hundreds of items, an empty start, a slow connection.
+5. **A bug that came back:** name the cause you proved and the test that fails without your fix.
+
+Then follow [`shipping.md`](.agents/rules/shipping.md).
 
 ## Precedence
 

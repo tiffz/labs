@@ -1,10 +1,8 @@
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { ReactElement } from 'react';
 
 import type { ComicProject } from '../types';
-import { lyreflyProjectStageHref, navigateLyreflyHash } from '../routes/lyreflyHash';
 import type { LyreflyWorkflowStage } from '../workflow/lyreflyWorkflowStages';
 import { LyreflyProjectModeSwitch } from './LyreflyProjectModeSwitch';
 
@@ -33,16 +31,6 @@ export function LyreflyProfileChrome({ project, editorStage }: LyreflyProfileChr
             </Typography>
             <LyreflyProjectModeSwitch projectId={project.id} mode="profile" editorStage={editorStage} />
           </Stack>
-          <div className="lyrefly-workbench__nav-spacer" aria-hidden />
-          <Button
-            size="small"
-            variant="text"
-            className="lyrefly-workbench__actions"
-            onClick={() => navigateLyreflyHash(lyreflyProjectStageHref(project.id, editorStage))}
-            sx={{ textTransform: 'none', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}
-          >
-            Open editor
-          </Button>
         </div>
       </div>
     </header>

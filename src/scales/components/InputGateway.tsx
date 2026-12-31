@@ -1,8 +1,8 @@
 import { useState, useCallback } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
 import Typography from '@mui/material/Typography';
-import Paper from '@mui/material/Paper';
 import Alert from '@mui/material/Alert';
 import Divider from '@mui/material/Divider';
 import { useScales } from '../store';
@@ -24,7 +24,12 @@ function Icon({ name, size = 24 }: { name: string; size?: number }) {
   );
 }
 
-export default function InputGateway() {
+interface InputGatewayProps {
+  /** "Not now", Escape, or a click outside. */
+  onClose: () => void;
+}
+
+export default function InputGateway({ onClose }: InputGatewayProps) {
   const { state, startMicrophoneInput, toggleMidiDevice } = useScales();
   const [micRequesting, setMicRequesting] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
@@ -44,35 +49,28 @@ export default function InputGateway() {
   }, [startMicrophoneInput]);
 
   return (
-    <Box
-      role="dialog"
-      aria-modal="true"
+    <Dialog
+      open
+      onClose={onClose}
       aria-labelledby="input-gateway-title"
       aria-describedby="input-gateway-description"
-      sx={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1300,
+      slotProps={{
         // M3 scrim: 32% black over the surface
-        bgcolor: 'rgba(0, 0, 0, 0.32)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        p: 4,
+        backdrop: { sx: { bgcolor: 'rgba(0, 0, 0, 0.32)' } },
+        paper: {
+          elevation: 3,
+          sx: {
+            m: 4,
+            maxWidth: 480,
+            maxHeight: 'calc(100% - 32px)',
+            // M3 extra-large shape token
+            borderRadius: '28px',
+          },
+        },
       }}
     >
-      <Paper
-        elevation={3}
-        sx={{
-          maxWidth: 480,
-          width: '100%',
-          // M3 extra-large shape token
-          borderRadius: '28px',
-          overflow: 'hidden',
-          // M3 basic dialog: 24dp padding inside the container
-          p: { xs: 6, sm: 8 },
-        }}
-      >
+      {/* M3 basic dialog: 24dp padding inside the container */}
+      <Box sx={{ p: { xs: 6, sm: 8 }, overflowY: 'auto' }}>
         <Box sx={{ textAlign: 'center', mb: 8 }}>
           <Box
             aria-hidden="true"
@@ -178,7 +176,7 @@ export default function InputGateway() {
               fontSize: '0.75rem',
               lineHeight: '1rem',
               letterSpacing: '0.025rem',
-              color: 'text.disabled',
+              color: 'text.secondary',
             }}
           >
             Requires Chrome, Edge, or Opera. Not supported on iPhones or iPads.
@@ -242,7 +240,7 @@ export default function InputGateway() {
               fontWeight: 500,
               lineHeight: '1rem',
               letterSpacing: '0.03125rem',
-              color: 'text.disabled',
+              color: 'text.secondary',
               textTransform: 'uppercase',
             }}
           >
@@ -313,7 +311,23 @@ export default function InputGateway() {
             </Alert>
           )}
         </Box>
-      </Paper>
-    </Box>
+
+        <Button
+          variant="text"
+          fullWidth
+          onClick={onClose}
+          sx={{
+            mt: 2,
+            height: 40,
+            borderRadius: '999px',
+            fontSize: '0.875rem',
+            fontWeight: 500,
+            letterSpacing: '0.00625rem',
+          }}
+        >
+          Not now
+        </Button>
+      </Box>
+    </Dialog>
   );
 }

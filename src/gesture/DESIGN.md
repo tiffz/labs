@@ -28,7 +28,7 @@ Elevated defaults within the same family:
 | Surface      | `#f7f5f1` `--gesture-card-bg`     | Cards, menus, inputs               |
 | Ink          | `#2f332c` `--gesture-ink`         | Headings, primary text             |
 | Muted        | `#6f6c65` `--gesture-text-muted`  | Secondary copy, meta               |
-| Accent       | `#5f8566` `--gesture-accent`      | Buttons, links, progress, selected |
+| Accent       | `#4a6f51` `--gesture-accent`      | Buttons, links, progress, selected |
 | Accent hover | `#4d7154`                         | Button hover                       |
 | Soft sage    | `#d8e0d9` `--gesture-accent-soft` | Selection wash, drop zone          |
 | Warm neutral | `#e5dfd6` `--gesture-accent-warm` | Error banners, subtle fills        |
@@ -80,7 +80,7 @@ Card metadata edits should feel **light**, not form-heavy:
 
 ### Tabs
 
-- Segmented **pill** bar: frosted paper track, selected tab on `--gesture-card-bg`.
+- Segmented **pill** bar: frosted paper track (`--gesture-card-bg`), selected tab on `--gesture-accent-soft`.
 - Unselected tabs: subtle sage wash + ink tint on **hover**; focus-visible ring for keyboard.
 - No underline indicator (hidden).
 - Tab labels: weight 500, sentence case.

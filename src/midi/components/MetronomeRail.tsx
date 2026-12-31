@@ -58,6 +58,7 @@ export function MetronomeRail() {
         layout="inline"
         showPresetDropdown
         showRateActions={false}
+        leadingActions={<span className="midi-field-label">BPM</span>}
         trailingActions={
           <MetronomeSplitControl
             enabled={metronomePlaying}
@@ -71,27 +72,30 @@ export function MetronomeRail() {
         }
       />
       <span className="midi-toolbar-divider" aria-hidden />
-      <MidiOptionSelect
-        aria-label="Time signature"
-        value={meterValue}
-        options={TIME_SIG_OPTIONS.map(({ value, label }) => ({ value, label }))}
-        triggerClassName="midi-toolbar-select"
-        onChange={(next) => {
-          const match = TIME_SIG_OPTIONS.find((option) => option.value === next);
-          if (match) {
-            dispatch({ type: 'SET_TRANSPORT', patch: { timeSignature: match.ts } });
-          }
-        }}
-      />
-      <MidiOptionSelect
-        aria-label="Grid subdivision"
-        value={transport.subdivision}
-        options={SUBDIVISION_OPTIONS}
-        triggerClassName="midi-toolbar-select"
-        onChange={(subdivision) => {
-          dispatch({ type: 'SET_TRANSPORT', patch: { subdivision } });
-        }}
-      />
+      {/* One pair, so a narrow screen wraps both or neither. */}
+      <Stack direction="row" spacing={1.5} useFlexGap>
+        <MidiOptionSelect
+          aria-label="Time signature"
+          value={meterValue}
+          options={TIME_SIG_OPTIONS.map(({ value, label }) => ({ value, label }))}
+          triggerClassName="midi-toolbar-select"
+          onChange={(next) => {
+            const match = TIME_SIG_OPTIONS.find((option) => option.value === next);
+            if (match) {
+              dispatch({ type: 'SET_TRANSPORT', patch: { timeSignature: match.ts } });
+            }
+          }}
+        />
+        <MidiOptionSelect
+          aria-label="Grid subdivision"
+          value={transport.subdivision}
+          options={SUBDIVISION_OPTIONS}
+          triggerClassName="midi-toolbar-select"
+          onChange={(subdivision) => {
+            dispatch({ type: 'SET_TRANSPORT', patch: { subdivision } });
+          }}
+        />
+      </Stack>
       {metronomePlaying && (
         <Typography variant="body2" aria-live="polite" className="midi-beat-indicator">
           Beat {currentBeat || 1}
