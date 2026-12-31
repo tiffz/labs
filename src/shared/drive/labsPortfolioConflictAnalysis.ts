@@ -35,6 +35,62 @@ export interface LabsPortfolioConflictAnalysis {
   needsReview: LabsPortfolioConflictRow[];
 }
 
+export type LabsPortfolioConflictChoice = 'local' | 'remote';
+
+declare const conflictKeyBrand: unique symbol;
+
+/**
+ * Names one row in the review dialog. Kind and id together, so two kinds that share an id never share
+ * a pick. Branded, so reading a pick with a bare row id does not compile: four apps did that, and the
+ * newer copy won whatever the person picked.
+ */
+export type LabsPortfolioConflictKey = string & { readonly [conflictKeyBrand]: true };
+
+export function labsPortfolioConflictKey(kind: string, id: string): LabsPortfolioConflictKey {
+  return `${kind}:${id}` as LabsPortfolioConflictKey;
+}
+
+/** What the review dialog hands back. Read it with {@link labsPortfolioConflictKey}. */
+export type LabsPortfolioConflictChoices = Map<LabsPortfolioConflictKey, LabsPortfolioConflictChoice>;
+
+/**
+ * Honour picks by making each picked copy the newest, then let the app's normal merge run: it takes
+ * the picked side where the two disagree and still unions the rest. `clockField` is the ISO clock the
+ * merge compares.
+ */
+export function stampPickedRows<K extends string, T extends { id: string } & { [P in K]?: string }>(params: {
+  kind: string;
+  local: readonly T[];
+  remote: readonly T[];
+  choices: LabsPortfolioConflictChoices;
+  clockField: K;
+}): { local: T[]; remote: T[] } {
+  const { kind, local, remote, choices, clockField } = params;
+  const stamp = (rows: readonly T[], others: readonly T[], side: LabsPortfolioConflictChoice): T[] => {
+    const otherById = new Map(others.map((r) => [r.id, r] as const));
+    return rows.map((row) => {
+      if (choices.get(labsPortfolioConflictKey(kind, row.id)) !== side) return row;
+      const clocks = [row, otherById.get(row.id)].map((r) => labsPortfolioClockFromIso(r?.[clockField]) + 1);
+      return { ...row, [clockField]: new Date(Math.max(Date.now(), ...clocks)).toISOString() };
+    });
+  };
+  return { local: stamp(local, remote, 'local'), remote: stamp(remote, local, 'remote') };
+}
+
+/**
+ * True while the picks still cover every disputed row, on the copies the person saw. `seen` is the
+ * dialog's rows; `current` is the same analysis run on the copies about to be merged.
+ */
+export function conflictPicksStillHold(
+  choices: LabsPortfolioConflictChoices,
+  seen: readonly LabsPortfolioConflictRow[],
+  current: readonly LabsPortfolioConflictRow[],
+): boolean {
+  const shown = (rows: readonly LabsPortfolioConflictRow[]) =>
+    JSON.stringify(rows.map((r) => [r.kind, r.id, r.localUpdatedAt, r.remoteUpdatedAt, r.stakesSummary].join('\n')).sort());
+  return shown(seen) === shown(current) && current.every((r) => choices.has(labsPortfolioConflictKey(r.kind, r.id)));
+}
+
 export type LabsPortfolioRowClock = {
   id: string;
   updatedAt: LabsPortfolioClock;

@@ -3,6 +3,7 @@
  * both-edited rows where the dry run would drop content (differing non-empty titles).
  */
 import { describe, expect, it } from 'vitest';
+import { labsPortfolioConflictKey } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import type { ZineboxComic } from '../types';
 import { analyzeZineboxConflict } from './zineboxDriveConflict';
 import {
@@ -89,16 +90,35 @@ describe('applyZineboxConflictChoices', () => {
   const remote = { comics: [comic({ id: 'c1', title: 'Drive Name', progressPercentage: 10 })], collections: [] };
 
   it('keeps this device’s copy for choice=local', () => {
-    const { payload } = applyZineboxConflictChoices(local, remote, new Map([['c1', 'local']]));
+    const { payload } = applyZineboxConflictChoices(local, remote, new Map([[labsPortfolioConflictKey('comic', 'c1'), 'local' as const]]));
     expect(payload.comics).toHaveLength(1);
     expect(payload.comics[0]?.title).toBe('Local Name');
     expect(payload.comics[0]?.progressPercentage).toBe(50);
   });
 
-  it('takes Drive’s copy for choice=remote', () => {
-    const { payload } = applyZineboxConflictChoices(local, remote, new Map([['c1', 'remote']]));
+  it('takes Drive’s title for choice=remote and keeps the reading progress made here', () => {
+    const { payload } = applyZineboxConflictChoices(local, remote, new Map([[labsPortfolioConflictKey('comic', 'c1'), 'remote' as const]]));
     expect(payload.comics[0]?.title).toBe('Drive Name');
-    expect(payload.comics[0]?.progressPercentage).toBe(10);
+    expect(payload.comics[0]?.progressPercentage).toBe(50);
+  });
+
+  it('keeps tags and file links that only the other copy has', () => {
+    const { payload } = applyZineboxConflictChoices(
+      { comics: [{ ...local.comics[0]!, tags: ['here'], driveBackupFileId: 'pdf-1' }], collections: [] },
+      { comics: [{ ...remote.comics[0]!, tags: ['drive'] }], collections: [] },
+      new Map([[labsPortfolioConflictKey('comic', 'c1'), 'remote' as const]]),
+    );
+    expect(payload.comics[0]).toMatchObject({ tags: ['here', 'drive'], driveBackupFileId: 'pdf-1' });
+  });
+
+  it('leaves a deleted comic deleted, whichever copy is picked', () => {
+    const { payload } = applyZineboxConflictChoices(
+      local,
+      remote,
+      new Map([[labsPortfolioConflictKey('comic', 'c1'), 'remote' as const]]),
+      { tombstoneComicIds: new Set(['c1']) },
+    );
+    expect(payload.comics).toEqual([]);
   });
 
   it('falls back to union merge with no choices', () => {

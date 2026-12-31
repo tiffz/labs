@@ -1,3 +1,4 @@
+import { stampPickedRows, type LabsPortfolioConflictChoices } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import type { ZineboxCollection, ZineboxComic, ZineboxReadStatus } from '../types';
 import type { ZineboxSyncPayload } from './zineboxDriveEnvelope';
 import { stackMembershipTombstoneId } from './zineboxDriveStackTombstones';
@@ -42,7 +43,7 @@ function comicChangedByMerge(local: ZineboxComic, merged: ZineboxComic): boolean
     local.progressPercentage !== merged.progressPercentage ||
     local.readStatus !== merged.readStatus ||
     tagsKey(local.tags) !== tagsKey(merged.tags) ||
-    (!local.title.trim() && local.title !== merged.title) ||
+    local.title !== merged.title ||
     (!local.coverThumbnailBase64 && local.coverThumbnailBase64 !== merged.coverThumbnailBase64) ||
     (local.driveBackupFileId ?? null) !== (merged.driveBackupFileId ?? null) ||
     (local.driveFileId ?? null) !== (merged.driveFileId ?? null) ||
@@ -55,11 +56,13 @@ function comicChangedByMerge(local: ZineboxComic, merged: ZineboxComic): boolean
 }
 
 function mergeComic(local: ZineboxComic, remote: ZineboxComic): ZineboxComic {
-  const preferLocalTitle = local.title.trim().length > 0;
+  const remoteTitleIsNewer = (remote.titleUpdatedAt ?? '') > (local.titleUpdatedAt ?? '');
+  const preferLocalTitle = remote.title.trim() && remoteTitleIsNewer ? false : local.title.trim().length > 0;
   return {
     ...remote,
     ...local,
     title: preferLocalTitle ? local.title : remote.title,
+    titleUpdatedAt: remoteTitleIsNewer ? remote.titleUpdatedAt : local.titleUpdatedAt,
     progressPercentage: Math.max(local.progressPercentage, remote.progressPercentage),
     readStatus: mergeReadStatus(local.readStatus, remote.readStatus),
     tags: mergeTags(local.tags, remote.tags),
@@ -93,8 +96,8 @@ function mergeCollection(
 
 /**
  * ADR 0020 dry-run content-loss gate: true when auto-merging this comic would drop
- * non-empty content one side wrote. `mergeComic` keeps the local title, so a
- * differing non-empty remote title is silently lost — that needs review.
+ * non-empty content one side wrote. `mergeComic` keeps one title, so a
+ * differing non-empty title on the other side is silently lost — that needs review.
  */
 export function zineboxComicMergeWouldLoseContent(local: ZineboxComic, remote: ZineboxComic): boolean {
   const merged = mergeComic(local, remote);
@@ -108,38 +111,23 @@ export function zineboxComicMergeWouldLoseContent(local: ZineboxComic, remote: Z
 }
 
 /**
- * Apply per-comic conflict choices (ADR 0020) then run the normal union merge.
- * - `local`: drop the remote row so this device's copy is kept.
- * - `remote`: take Drive's row wholesale (keeping a local cover thumbnail when Drive has none).
+ * Apply per-comic picks (ADR 0020). The picked copy's title stands; reading progress, tags and file
+ * links still merge, because the dialog does not say a pick drops them.
  */
 export function applyZineboxConflictChoices(
   local: ZineboxSyncPayload,
   remote: ZineboxSyncPayload,
-  choices: ReadonlyMap<string, 'local' | 'remote'>,
-  options?: {
-    tombstoneComicIds?: ReadonlySet<string>;
-    deletedStackIds?: ReadonlySet<string>;
-    removedStackMemberships?: ReadonlySet<string>;
-  },
+  choices: LabsPortfolioConflictChoices,
+  options?: Parameters<typeof mergeZineboxSyncPayload>[2],
 ): { payload: ZineboxSyncPayload; report: ZineboxDriveMergeReport } {
-  const remoteFiltered: ZineboxSyncPayload = {
-    ...remote,
-    comics: remote.comics.filter((c) => choices.get(c.id) !== 'local'),
-  };
-  const { payload, report } = mergeZineboxSyncPayload(local, remoteFiltered, options);
-  const remoteById = new Map(remote.comics.map((c) => [c.id, c]));
-  const localById = new Map(local.comics.map((c) => [c.id, c]));
-  const comics = payload.comics.map((comic) => {
-    if (choices.get(comic.id) !== 'remote') return comic;
-    const remoteComic = remoteById.get(comic.id);
-    if (!remoteComic) return comic;
-    return {
-      ...remoteComic,
-      coverThumbnailBase64:
-        remoteComic.coverThumbnailBase64 || localById.get(comic.id)?.coverThumbnailBase64 || '',
-    };
+  const comics = stampPickedRows({
+    kind: 'comic',
+    local: local.comics,
+    remote: remote.comics,
+    choices,
+    clockField: 'titleUpdatedAt',
   });
-  return { payload: { ...payload, comics }, report };
+  return mergeZineboxSyncPayload({ ...local, comics: comics.local }, { ...remote, comics: comics.remote }, options);
 }
 
 export function mergeZineboxSyncPayload(

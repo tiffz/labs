@@ -1,3 +1,8 @@
+import {
+  labsPortfolioConflictKey,
+  stampPickedRows,
+  type LabsPortfolioConflictChoices,
+} from '../../shared/drive/labsPortfolioConflictAnalysis';
 import type { ComicProjectSummary, LyreflyProjectStatus } from '../types';
 import type { LyreflySyncPayload } from './lyreflyDriveEnvelope';
 import { mergeLyreflyIdentities } from './lyreflyIdentitiesMerge';
@@ -94,25 +99,38 @@ export function lyreflyProjectMergeWouldLoseContent(
 }
 
 /**
- * Apply per-project conflict choices (ADR 0020) then run the normal union merge.
- * - `local`: drop the remote row so this device's copy is kept.
- * - `remote`: take Drive's row wholesale.
+ * Apply per-project picks (ADR 0020). The normal merge runs, then the picked copy's title and subtitle
+ * replace the merged ones. Everything else merges, because the dialog does not say a pick drops it.
  */
 export function applyLyreflyConflictChoices(
   local: LyreflySyncPayload,
   remote: LyreflySyncPayload,
-  choices: ReadonlyMap<string, 'local' | 'remote'>,
+  choices: LabsPortfolioConflictChoices,
   options?: { tombstoneProjectIds?: ReadonlySet<string> },
 ): { payload: LyreflySyncPayload; report: LyreflyDriveMergeReport } {
-  const remoteFiltered: LyreflySyncPayload = {
-    ...remote,
-    projects: remote.projects.filter((p) => choices.get(p.id) !== 'local'),
-  };
-  const { payload, report } = mergeLyreflySyncPayload(local, remoteFiltered, options);
-  const remoteById = new Map(remote.projects.map((p) => [p.id, p] as const));
-  const projects = payload.projects.map((project) => {
-    if (choices.get(project.id) !== 'remote') return project;
-    return remoteById.get(project.id) ?? project;
+  // The new clock makes this device fetch the project package first. Without it, the upload finds that
+  // the package moved, and the same question comes back.
+  const stamped = stampPickedRows({
+    kind: 'project',
+    local: local.projects,
+    remote: remote.projects,
+    choices,
+    clockField: 'updatedAt',
+  });
+  const { payload, report } = mergeLyreflySyncPayload(
+    { ...local, projects: stamped.local },
+    { ...remote, projects: stamped.remote },
+    options,
+  );
+  const projects = payload.projects.map((merged) => {
+    const choice = choices.get(labsPortfolioConflictKey('project', merged.id));
+    const picked = choice && (choice === 'local' ? local : remote).projects.find((p) => p.id === merged.id);
+    if (!picked) return merged;
+    return {
+      ...merged,
+      title: picked.title.trim() ? picked.title : merged.title,
+      subtitle: picked.subtitle?.trim() ? picked.subtitle : merged.subtitle,
+    };
   });
   return { payload: { ...payload, projects }, report };
 }

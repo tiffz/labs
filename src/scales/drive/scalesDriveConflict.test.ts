@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScalesProgressData } from '../progress/types';
-import { assessScalesDriveBackupConflict, shouldPromptScalesDriveMerge } from './scalesDriveConflict';
+import { analyzeScalesConflict, assessScalesDriveBackupConflict, shouldPromptScalesDriveMerge } from './scalesDriveConflict';
 import { SCALES_DRIVE_APP_ID, type ScalesDriveEnvelopeV1 } from './scalesDriveEnvelope';
 
 function envelope(overrides: Partial<ScalesDriveEnvelopeV1> = {}): ScalesDriveEnvelopeV1 {
@@ -86,5 +86,34 @@ describe('shouldPromptScalesDriveMerge', () => {
         progress: progress({ progressUpdatedAt: '2026-06-02T00:00:00.000Z' }),
       }),
     ).toBe(false);
+  });
+});
+
+describe('analyzeScalesConflict with stages from another build', () => {
+  const id = 'C-pentascale-major';
+  const at = (completedStageId: string, currentStageId: string) => ({
+    [id]: {
+      exerciseId: id,
+      completedStageId,
+      currentStageId,
+      history: [],
+      needsReview: false,
+      reviewStageId: null,
+      lastPracticedAt: null,
+    },
+  });
+  const asks = (drive: ReturnType<typeof at>) =>
+    analyzeScalesConflict({
+      syncMeta: {},
+      local: progress({ exercises: at(`${id}-p3`, `${id}-p4`) }),
+      remoteEnvelope: envelope({ payload: { ...envelope().payload, exercises: drive } }),
+    }).needsReview.map((r) => r.id);
+
+  it('does not offer a pick that would change nothing', () => {
+    expect(asks(at('gone-1', 'gone-2'))).toEqual([]);
+  });
+
+  it('asks when picking Drive would move the learner', () => {
+    expect(asks(at('gone-1', `${id}-p1`))).toEqual([id]);
   });
 });

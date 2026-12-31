@@ -14,7 +14,7 @@ import {
 import type { ScalesProgressData } from '../progress/types';
 import type { ScalesDriveSyncMeta } from './scalesDriveSyncMeta';
 import type { ScalesDriveEnvelopeV1 } from './scalesDriveEnvelope';
-import { scalesExerciseMergeWouldLoseContent } from './scalesDriveMerge';
+import { scalesExerciseMergeWouldLoseContent, scalesPicksDiffer } from './scalesDriveMerge';
 
 export type ScalesDriveConflictReason = LabsDriveConflictReason;
 export type ScalesDriveConflictAssessment = LabsDriveConflictAssessment;
@@ -96,7 +96,7 @@ export function analyzeScalesConflict(params: {
       const local = localExercises[localRow.id];
       const remote = remoteExercises[remoteRow.id];
       if (!local || !remote) return true;
-      return !scalesExerciseMergeWouldLoseContent(local, remote);
+      return !scalesExerciseMergeWouldLoseContent(local, remote) || !scalesPicksDiffer(local, remote);
     },
   });
 }

@@ -32,8 +32,11 @@ import type {
   LabsPortfolioDriveBackupConfig,
   LabsPortfolioDriveBackupConflictBase,
 } from './labsPortfolioDriveBackupTypes';
-import { shouldBlockSyncForConflict } from './labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../google/LabsPortfolioConflictReviewDialog';
+import {
+  conflictPicksStillHold,
+  shouldBlockSyncForConflict,
+  type LabsPortfolioConflictChoices,
+} from './labsPortfolioConflictAnalysis';
 import { useLabsDrivePortfolioAutoSync } from './useLabsDrivePortfolioAutoSync';
 import {
   assessPortfolioHistoryRecovery,
@@ -452,12 +455,32 @@ export function createLabsPortfolioDriveBackup<
     }, [conflict, flushDriveWrite, markManualBackupSucceeded, startBlockingJob]);
 
     const resolveConflictWithChoices = useCallback(
-      async (choices: Map<string, LabsPortfolioConflictChoice>) => {
+      async (choices: LabsPortfolioConflictChoices) => {
         if (!conflict) return;
         const job = startBlockingJob('Applying sync choices…');
         try {
+          const token = await config.ensureAccess({ interactive: true });
+          const meta = await getLabsDriveProgressFileMeta(token, conflict.progressFileId);
           await snapshotBeforeMerge('pre-merge');
           const local = await config.readLocalPayload();
+          const current = config.analyzeConflict?.({
+            syncMeta: config.readSyncMeta(),
+            local,
+            remoteEnvelope: conflict.remoteEnvelope,
+          });
+          const picksHold =
+            (meta.modifiedTime ?? '') === conflict.driveModifiedTime &&
+            conflictPicksStillHold(choices, conflict.analysis?.needsReview ?? [], current?.needsReview ?? []);
+          if (!picksHold) {
+            // Either copy moved after the dialog opened, so these picks are not about what is there
+            // now. Pull again: it merges, or asks about the current copies.
+            const before = reconciledPullCountRef.current;
+            await pullFromDriveAndMerge({ silent: true });
+            if (reconciledPullCountRef.current === before) return;
+            setConflict(null);
+            await flushDriveWrite({ silent: true, onUploadLabel: (label) => job.updateLabel(label) });
+            return;
+          }
           const { payload: merged, report } = config.resolveConflictChoices
             ? config.resolveConflictChoices({
                 local,
@@ -467,7 +490,6 @@ export function createLabsPortfolioDriveBackup<
             : config.mergePayload(local, config.envelopeToPayload(conflict.remoteEnvelope), {
                 remoteEnvelope: conflict.remoteEnvelope,
               });
-          const token = await config.ensureAccess({ interactive: true });
           await applyMerged(
             merged,
             `Merged library (${config.formatMergeReport(report)}), then saved to Drive.`,
@@ -490,13 +512,16 @@ export function createLabsPortfolioDriveBackup<
           job.end();
         }
       },
-      [applyMerged, conflict, flushDriveWrite, markManualBackupSucceeded, snapshotBeforeMerge, startBlockingJob],
+      [
+        applyMerged,
+        conflict,
+        flushDriveWrite,
+        markManualBackupSucceeded,
+        pullFromDriveAndMerge,
+        snapshotBeforeMerge,
+        startBlockingJob,
+      ],
     );
-
-    /** @deprecated Prefer resolveConflictWithChoices (ADR 0020). */
-    const confirmMergeThenUpload = useCallback(async () => {
-      await resolveConflictWithChoices(new Map());
-    }, [resolveConflictWithChoices]);
 
     const applyUndoSnapshot = useCallback(
       async (snap: TUndoSnapshot) => {
@@ -680,7 +705,6 @@ export function createLabsPortfolioDriveBackup<
       conflict,
       cancelConflict,
       resolveConflictWithChoices,
-      confirmMergeThenUpload,
       confirmReplaceDriveOnly,
       restoreOpen,
       openRestorePicker: () => setRestoreOpen(true),

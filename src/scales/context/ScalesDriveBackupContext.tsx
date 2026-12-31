@@ -8,8 +8,7 @@ import {
 } from 'react';
 import type { LabsAccountBackupSlotProps } from '../../shared/google/LabsAccountMenu';
 import type { LabsDriveBackupUiProps, LabsDriveConflictUiProps } from '../../shared/google/labsDriveBackupUiTypes';
-import type { LabsPortfolioConflictAnalysis } from '../../shared/drive/labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../../shared/google/LabsPortfolioConflictReviewDialog';
+import type { LabsPortfolioConflictAnalysis, LabsPortfolioConflictChoices } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import { getLabsDriveBackupRestrictionHashesFromEnv } from '../../shared/google/labsDriveTesterGate';
 import {
   scalesGoogleClientConfigured,
@@ -25,7 +24,7 @@ export type ScalesDriveBackupContextValue = {
   /** @deprecated Always null (ADR 0020). Use conflictReview. */
   conflict: (LabsDriveConflictUiProps & { dialogTitleId: string }) | null;
   conflictReview: LabsPortfolioConflictAnalysis | null;
-  resolveConflictWithChoices: (choices: Map<string, LabsPortfolioConflictChoice>) => Promise<void>;
+  resolveConflictWithChoices: (choices: LabsPortfolioConflictChoices) => Promise<void>;
   cancelConflict: () => void;
   busy: boolean;
 };

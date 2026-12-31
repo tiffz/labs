@@ -10,8 +10,7 @@ import LabsFeedbackToast from '../../shared/components/LabsFeedbackToast';
 import { LABS_ENCORE_GOOGLE_IDENTITY_CHANGED_EVENT } from '../../shared/google/encoreGoogleTokenStorage';
 import type { LabsAccountBackupSlotProps } from '../../shared/google/LabsAccountMenu';
 import type { LabsDriveBackupUiProps } from '../../shared/google/labsDriveBackupUiTypes';
-import type { LabsPortfolioConflictAnalysis } from '../../shared/drive/labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../../shared/google/LabsPortfolioConflictReviewDialog';
+import type { LabsPortfolioConflictAnalysis, LabsPortfolioConflictChoices } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import { getLabsDriveBackupRestrictionHashesFromEnv } from '../../shared/google/labsDriveTesterGate';
 import { useLabsDriveSyncToastMessage } from '../../shared/google/useLabsDriveSyncToastMessage';
 import { useLabsGoogleSessionRefresh } from '../../shared/session/useLabsGoogleSessionRefresh';
@@ -24,7 +23,7 @@ export type LyreflyDriveBackupContextValue = {
   backupSlot: LabsAccountBackupSlotProps;
   driveUi: LabsDriveBackupUiProps;
   conflictReview: LabsPortfolioConflictAnalysis | null;
-  resolveConflictWithChoices: (choices: Map<string, LabsPortfolioConflictChoice>) => Promise<void>;
+  resolveConflictWithChoices: (choices: LabsPortfolioConflictChoices) => Promise<void>;
   cancelConflict: () => void;
   busy: boolean;
 };

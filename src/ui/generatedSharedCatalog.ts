@@ -19129,6 +19129,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-conflictpicksstillhold",
+    "name": "conflictPicksStillHold",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True while the picks still cover every disputed row, on the copies the person saw. `seen` is the dialog's rows; `current` is the same analysis run on the copies about to be merged.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioclock",
     "name": "LabsPortfolioClock",
     "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
@@ -19169,6 +19182,64 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioconflictchoice",
+    "name": "LabsPortfolioConflictChoice",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Milliseconds since epoch (portfolio apps) or comparable numeric clocks.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioconflictchoices",
+    "name": "LabsPortfolioConflictChoices",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What the review dialog hands back. Read it with .",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioconflictkey",
+    "name": "labsPortfolioConflictKey",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Milliseconds since epoch (portfolio apps) or comparable numeric clocks.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-labsportfolioconflictkey",
+    "name": "LabsPortfolioConflictKey",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Names one row in the review dialog. Kind and id together, so two kinds that share an id never share a pick. Branded, so reading a pick with a bare row id does not compile: four apps did that, and the newer copy won whatever the person picked.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -19224,6 +19295,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "shared-core",
     "description": "True when the user must resolve at least one row before sync continues.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfolioconflictanalysis-ts-stamppickedrows",
+    "name": "stampPickedRows",
+    "path": "src/shared/drive/labsPortfolioConflictAnalysis.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Honour picks by making each picked copy the newest, then let the app's normal merge run: it takes the picked side where the two disagree and still unions the rest. `clockField` is the ISO clock the merge compares.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -19669,6 +19753,151 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpickfakes-ts-conflictpickautosyncfake",
+    "name": "conflictPickAutoSyncFake",
+    "path": "src/shared/drive/test/conflictPickFakes.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module fakes for the conflict-pick suite (`conflictPickSuite.tsx`): one `progress.json` on Drive, a signed-in token, and a hold on auto-sync so a test decides when each device pulls and pushes. `vi.mock` only hoists inside a test file, so each app's test mocks the real modules with these.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpickfakes-ts-conflictpickdrive",
+    "name": "conflictPickDrive",
+    "path": "src/shared/drive/test/conflictPickFakes.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module fakes for the conflict-pick suite (`conflictPickSuite.tsx`): one `progress.json` on Drive, a signed-in token, and a hold on auto-sync so a test decides when each device pulls and pushes. `vi.mock` only hoists inside a test file, so each app's test mocks the real modules with these.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpickfakes-ts-conflictpicklayoutfake",
+    "name": "conflictPickLayoutFake",
+    "path": "src/shared/drive/test/conflictPickFakes.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module fakes for the conflict-pick suite (`conflictPickSuite.tsx`): one `progress.json` on Drive, a signed-in token, and a hold on auto-sync so a test decides when each device pulls and pushes. `vi.mock` only hoists inside a test file, so each app's test mocks the real modules with these.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpickfakes-ts-conflictpicktoken",
+    "name": "conflictPickToken",
+    "path": "src/shared/drive/test/conflictPickFakes.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Module fakes for the conflict-pick suite (`conflictPickSuite.tsx`): one `progress.json` on Drive, a signed-in token, and a hold on auto-sync so a test decides when each device pulls and pushes. `vi.mock` only hoists inside a test file, so each app's test mocks the real modules with these.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-advanceminutes",
+    "name": "advanceMinutes",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-conflictpickapp",
+    "name": "ConflictPickApp",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "api",
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-conflictpickdevice",
+    "name": "ConflictPickDevice",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "api",
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-conflictpickkit",
+    "name": "conflictPickKit",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-conflictpickside",
+    "name": "ConflictPickSide",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "api",
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-conflictpicksuite-tsx-describeconflictpicks",
+    "name": "describeConflictPicks",
+    "path": "src/shared/drive/test/conflictPickSuite.tsx",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person's pick in the Drive review dialog must do, run against a real app. Renders the app's own account menu (so the real dialog, context, hook, merge and local store) and plays two devices in turn against one fake Drive. Every portfolio app that shows `LabsPortfolioConflictReviewDialog` runs this suite; `labsPortfolioConflictPickGuardrails.test.ts` fails when one does not.",
+    "tags": [
+      "react"
+    ],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -20820,7 +21049,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "id": "src-shared-google-labsportfolioconflictreviewdialog-tsx-labsportfolioconflictchoice",
     "name": "LabsPortfolioConflictChoice",
     "path": "src/shared/google/LabsPortfolioConflictReviewDialog.tsx",
-    "kind": "model",
+    "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
     "description": "No JSDoc summary provided.",
@@ -20829,7 +21058,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "react"
     ],
     "appsUsing": [],
-    "exportType": "type",
+    "exportType": "named",
     "demoId": null
   },
   {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { labsPortfolioConflictKey } from '../../shared/drive/labsPortfolioConflictAnalysis';
+import type { GesturePack } from '../types';
 import {
+  applyGestureConflictChoices,
   formatGestureDriveMergeReport,
   gestureMergeReportHasUserVisibleRemoteChanges,
   mergeGestureSyncPayload,
@@ -313,5 +316,43 @@ describe('mergeGestureSyncPayload', () => {
     expect(report.packsUpdatedFromRemote).toBe(1);
     expect(formatGestureDriveMergeReport(report)).toBe('updated 1 pack from Drive');
     expect(gestureMergeReportHasUserVisibleRemoteChanges(report)).toBe(true);
+  });
+});
+
+describe('applyGestureConflictChoices', () => {
+  const pack = (extra: Partial<GesturePack>): GesturePack => ({
+    id: 'p1',
+    driveFolderId: 'folder-1',
+    name: 'Pack',
+    linkedAt: '2026-01-01T00:00:00.000Z',
+    lastIndexedAt: '2026-01-01T00:00:00.000Z',
+    ...extra,
+  });
+  const photo = (id: string) => ({ driveFileId: id, packId: 'p1', name: `${id}.jpg`, mimeType: 'image/jpeg' });
+  const local = { packs: [pack({ name: 'Here', tags: ['here'] })], packFiles: [photo('a')], drawHistory: [] };
+  const remote = {
+    packs: [pack({ name: 'Drive', tags: ['drive'], notes: 'Only on Drive' })],
+    packFiles: [photo('b'), photo('deleted')],
+    drawHistory: [],
+  };
+  const apply = (choice: 'local' | 'remote', tombstonedFolderIds = new Set<string>()) =>
+    applyGestureConflictChoices(local, remote, new Map([[labsPortfolioConflictKey('pack', 'p1'), choice]]), {
+      tombstonedFolderIds,
+      tombstonedFileIds: new Set(['deleted']),
+    }).payload;
+
+  it.each([
+    ['local', 'Here'],
+    ['remote', 'Drive'],
+  ] as const)('keeps photos, tags and notes from both copies for choice=%s', (choice, name) => {
+    const payload = apply(choice);
+    expect(payload.packs).toHaveLength(1);
+    expect(payload.packs[0]).toMatchObject({ name, tags: ['here', 'drive'], notes: 'Only on Drive' });
+    expect(payload.packFiles.map((f) => f.driveFileId)).toEqual(['a', 'b']);
+  });
+
+  it('leaves a deleted collection deleted, whichever copy is picked', () => {
+    expect(apply('remote', new Set(['folder-1'])).packs).toEqual([]);
+    expect(apply('local', new Set(['folder-1'])).packs).toEqual([]);
   });
 });
