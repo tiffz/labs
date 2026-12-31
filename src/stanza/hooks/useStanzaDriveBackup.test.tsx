@@ -75,12 +75,8 @@ const autoSync = vi.hoisted(() => ({
 vi.mock('../../shared/drive/useLabsDrivePortfolioAutoSync', () => ({
   useLabsDrivePortfolioAutoSync: (opts: { flushDriveWrite: (o?: { silent?: boolean }) => Promise<unknown> }) => {
     autoSync.flushDriveWrite = opts.flushDriveWrite;
-    return { notifyAutoPushCompleted: () => {} };
+    return { scheduleAutoPush: () => {}, resumeAutoPush: () => {} };
   },
-}));
-// Run the lock body inline: Web Locks are not deterministic in jsdom and not under test here.
-vi.mock('../../shared/drive/labsDriveSyncLock', () => ({
-  withLabsDriveSyncLock: (_name: string, fn: () => unknown) => fn(),
 }));
 /** Holds a blocking job before it starts, so a test can land a pull in the middle of a resolve. */
 const blockingJob = vi.hoisted(() => ({ hold: null as Promise<void> | null }));

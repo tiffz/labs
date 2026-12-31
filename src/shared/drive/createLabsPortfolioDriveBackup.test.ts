@@ -14,7 +14,7 @@ import {
 } from './labsDrivePortfolioBackupConstants';
 import { DriveHttpError } from './driveFetchErrors';
 import { LabsDriveAutoPushBlockedError } from './labsDriveSyncGuard';
-import { LabsDriveRemoteNeedsReviewError } from './labsDriveWriteBaseline';
+import { assertLabsDriveLocalUnchanged, LabsDriveRemoteNeedsReviewError } from './labsDriveWriteBaseline';
 import type { LabsPortfolioDriveBackupConfig } from './labsPortfolioDriveBackupTypes';
 
 // Stub the Drive I/O primitives so the write path is observable without OAuth/network.
@@ -39,10 +39,6 @@ const layoutMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./labsDrivePortfolioLayout', () => layoutMocks);
-// Run the lock body inline — Web Locks are non-deterministic in jsdom and orthogonal here.
-vi.mock('./labsDriveSyncLock', () => ({
-  withLabsDriveSyncLock: (_name: string, fn: () => unknown) => fn(),
-}));
 /** Signed out unless a test sets an email, so auto-sync stays off and only the test's own calls touch Drive. */
 const account = vi.hoisted(() => ({ identity: null as { email: string } | null }));
 vi.mock('../google/useLabsEncoreGoogleSession', () => ({
@@ -598,7 +594,7 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
       const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
       const merges: number[] = [];
       let announceMerge = () => {};
-      const app = await openApp(makeFlushConfig(), () => {
+      const app = await openApp(makeStatefulConfig([]).config, () => {
         merges.push(1);
         announceMerge();
       });
@@ -626,6 +622,18 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
       app.edit();
       await nextPushIsDue();
       expect(app.result.current.conflict).toBe(question);
+
+      // "Decide later" is no answer either: only the next pull may ask again.
+      act(() => app.result.current.cancelConflict());
+      const readsBefore = reads.mock.calls.length;
+      app.edit();
+      await nextPushIsDue();
+      expect(app.result.current.conflict).toBeNull();
+      expect(reads).toHaveBeenCalledTimes(readsBefore);
+      await act(async () => {
+        await app.result.current.retryPullFromDrive();
+      });
+      expect(app.result.current.conflict).not.toBeNull();
       expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
 
       await act(async () => {
@@ -695,6 +703,30 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
       await nextPushIsDue();
       expect(writes).toHaveBeenCalledOnce();
       expect(localStorage.getItem(`labs_drive_needs_push_${config.appFolderName}`)).toBeNull();
+    });
+
+    it('merges again when an edit lands before the merge is written back', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const stored = { items: ['here'] };
+      const config = makeFlushConfig();
+      config.readLocalPayload = async () => ({ items: [...stored.items] });
+      let editOnce = () => {
+        editOnce = () => {};
+        stored.items = ['here', 'saved during the merge'];
+      };
+      const useBackup = createLabsPortfolioDriveBackup(config);
+      renderHook(() =>
+        useBackup({
+          onMergePayload: async (merged, basedOn) => {
+            editOnce();
+            assertLabsDriveLocalUnchanged(stored, basedOn);
+            stored.items = merged.items;
+          },
+        }),
+      );
+      await nextPushIsDue();
+      expect(stored.items).toEqual(['here', 'saved during the merge', 'cloud']);
+      expect(cloud.headItems()).toEqual(stored.items);
     });
   });
 });

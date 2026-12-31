@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   LABS_DRIVE_AUTO_PULL_INTERVAL_MS,
   LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS,
   LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS,
   LABS_DRIVE_AUTO_SYNC_BACKOFF_BASE_MS,
 } from './labsDrivePortfolioBackupConstants';
+import { LabsDriveRemoteNeedsReviewError } from './labsDriveWriteBaseline';
 import { useLabsDrivePortfolioAutoSync } from './useLabsDrivePortfolioAutoSync';
 
 async function flushPromises() {
@@ -14,6 +15,14 @@ async function flushPromises() {
     await Promise.resolve();
     await Promise.resolve();
   });
+}
+
+/** Opening the app pulls, then pushes. Start from a quiet hook that may push again. */
+async function openingPushIsOver(flush: Mock) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS);
+  });
+  flush.mockClear();
 }
 
 describe('useLabsDrivePortfolioAutoSync', () => {
@@ -77,16 +86,33 @@ describe('useLabsDrivePortfolioAutoSync', () => {
     expect(onAutoPullError.mock.calls[0]?.[0]).toBe('offline');
   });
 
-  it('calls afterSilentAutoPull with pull result', async () => {
-    const afterSilentAutoPull = vi.fn().mockResolvedValue(undefined);
-    const pull = vi.fn().mockResolvedValue({ conflictPrompt: true });
+  it('pushes after each silent pull, so work from before this session reaches Drive', async () => {
+    const flush = vi.fn().mockResolvedValue(undefined);
+    const pull = vi.fn().mockResolvedValue({});
+    renderHook(() =>
+      useLabsDrivePortfolioAutoSync(baseOptions({ pullFromDriveAndMerge: pull, flushDriveWrite: flush })),
+    );
+    await flushPromises();
+    expect(flush).toHaveBeenCalledOnce();
+    expect(pull.mock.invocationCallOrder[0]).toBeLessThan(flush.mock.invocationCallOrder[0]!);
+  });
+
+  it('does not push after a silent pull that stopped for a question', async () => {
+    const flush = vi.fn().mockResolvedValue(undefined);
+    let answered = true;
     renderHook(() =>
       useLabsDrivePortfolioAutoSync(
-        baseOptions({ pullFromDriveAndMerge: pull, afterSilentAutoPull }),
+        baseOptions({
+          allowAutoPush: () => answered,
+          pullFromDriveAndMerge: async () => {
+            answered = false;
+          },
+          flushDriveWrite: flush,
+        }),
       ),
     );
     await flushPromises();
-    expect(afterSilentAutoPull).toHaveBeenCalledWith({ conflictPrompt: true });
+    expect(flush).not.toHaveBeenCalled();
   });
 
   it('pushes the first local change once the quiet period ends', async () => {
@@ -107,6 +133,7 @@ describe('useLabsDrivePortfolioAutoSync', () => {
     await flushPromises();
     expect(onChange).toBeTypeOf('function');
 
+    await openingPushIsOver(flush);
     act(() => onChange?.());
     expect(flush).not.toHaveBeenCalled();
     await act(async () => {
@@ -290,6 +317,7 @@ describe('useLabsDrivePortfolioAutoSync', () => {
     );
 
     await flushPromises();
+    await openingPushIsOver(flush);
     act(() => onChange?.());
     act(() => onChange?.());
     expect(flush).not.toHaveBeenCalled();
@@ -434,7 +462,7 @@ describe('useLabsDrivePortfolioAutoSync', () => {
         { initialProps: {} },
       );
       await flushPromises();
-      flush.mockClear();
+      await openingPushIsOver(flush);
       return {
         ...view,
         flush,
@@ -543,14 +571,14 @@ describe('useLabsDrivePortfolioAutoSync', () => {
       expect(app.flush).toHaveBeenCalledOnce();
     });
 
-    it('holds an edit while a question is open, and pushes it after the next pull', async () => {
+    it('holds an edit while a question is open, and pushes it once that is answered', async () => {
       const app = await mountApp({ allowAutoPush: () => false });
       app.edit();
       await wait(20_000);
       expect(app.flush).not.toHaveBeenCalled();
       expect(flag()).toBe('1');
       app.rerender({ allowAutoPush: () => true });
-      await wait(LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
       expect(app.flush).toHaveBeenCalledOnce();
     });
 
@@ -572,11 +600,53 @@ describe('useLabsDrivePortfolioAutoSync', () => {
       expect(flag()).toBe('1');
 
       app.rerender({ enabled: true });
-      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
-      expect(app.flush).not.toHaveBeenCalled();
-      await wait(LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
+      await flushPromises();
       expect(app.pull).toHaveBeenCalledTimes(2);
       expect(app.flush).toHaveBeenCalledOnce();
+      expect(app.pull.mock.invocationCallOrder[1]).toBeLessThan(app.flush.mock.invocationCallOrder[0]!);
+    });
+
+    it('retries a failed push when the backoff ends, without another edit', async () => {
+      const app = await mountApp();
+      app.flush.mockRejectedValueOnce(new Error('offline'));
+      app.edit();
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.flush).toHaveBeenCalledOnce();
+      await wait(LABS_DRIVE_AUTO_SYNC_BACKOFF_BASE_MS - LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.flush).toHaveBeenCalledOnce();
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS * 2);
+      expect(app.flush).toHaveBeenCalledTimes(2);
+      expect(flag()).toBeNull();
+      expect(app.pull).toHaveBeenCalledOnce();
+    });
+
+    it('sends the edit as soon as the person signs in again after a failed push', async () => {
+      const app = await mountApp();
+      app.flush.mockRejectedValueOnce(new Error('expired'));
+      app.edit();
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      act(() => app.result.current.resumeAutoPush());
+      await flushPromises();
+      expect(app.flush).toHaveBeenCalledTimes(2);
+      expect(flag()).toBeNull();
+    });
+
+    it('does not back off, or report an error, when a push meets a sync question', async () => {
+      let answered = true;
+      const onAutoPushError = vi.fn();
+      const app = await mountApp({ allowAutoPush: () => answered, onAutoPushError });
+      app.flush.mockImplementationOnce(async () => {
+        answered = false;
+        throw new LabsDriveRemoteNeedsReviewError('Test');
+      });
+      app.edit();
+      await wait(20_000);
+      expect(app.flush).toHaveBeenCalledOnce();
+      expect(onAutoPushError).not.toHaveBeenCalled();
+      expect(flag()).toBe('1');
+      answered = true;
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.flush).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -2,7 +2,10 @@
 import 'fake-indexeddb/auto';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS } from '../../shared/drive/labsDrivePortfolioBackupConstants';
+import {
+  LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS,
+  LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS,
+} from '../../shared/drive/labsDrivePortfolioBackupConstants';
 import { LabsBlockingJobProvider } from '../../shared/jobs/LabsBlockingJobContext';
 import { stanzaDb } from '../db/stanzaDb';
 import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
@@ -16,9 +19,12 @@ import { useStanzaDriveBackup } from './useStanzaDriveBackup';
 const DRIVE_WAIT_MS = 30_000;
 
 /** `progress.json` on the stubbed Drive. Everything above the Drive calls is the real app code. */
-const drive = vi.hoisted(() => ({ body: '', version: 1, writes: 0 }));
+const drive = vi.hoisted(() => ({ body: '', version: 1, writes: 0, uploads: 0 }));
 vi.mock('../../shared/drive/labsDrivePortfolioLayout', async (importOriginal) => {
-  const head = () => ({ etag: `e${drive.version}`, modifiedTime: `t${drive.version}` });
+  const head = () => ({
+    etag: `e${drive.version}`,
+    modifiedTime: new Date(Date.UTC(2026, 0, 1) + drive.version * 1000).toISOString(),
+  });
   return {
     ...(await importOriginal<typeof import('../../shared/drive/labsDrivePortfolioLayout')>()),
     ensureLabsDrivePortfolioProgressLayout: async () => ({
@@ -47,7 +53,10 @@ vi.mock('../../shared/google/useLabsEncoreGoogleSession', () => {
 });
 vi.mock('../drive/stanzaDriveMainMediaSync', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../drive/stanzaDriveMainMediaSync')>()),
-  syncStanzaLibraryMainMediaToDrive: async () => 0,
+  syncStanzaLibraryMainMediaToDrive: async () => {
+    drive.uploads += 1;
+    return 0;
+  },
 }));
 vi.mock('../drive/stanzaDriveStemSync', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../drive/stanzaDriveStemSync')>()),
@@ -59,7 +68,7 @@ vi.mock('../drive/stanzaPracticeOverlaySync', async (importOriginal) => ({
 }));
 
 /** Well past the moment a push for this change would have written. */
-const PAST_THE_PUSH_MS = LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS * 2;
+const PAST_THE_PUSH_MS = LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS + LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS * 2;
 
 const song = { id: 's1', ytId: 'yt-s1', title: 'As opened', markers: [], stats: {}, updatedAt: 1 };
 const titleOnDrive = () => (JSON.parse(drive.body) as StanzaDriveEnvelopeV1).songs[0]?.title;
@@ -69,6 +78,7 @@ beforeEach(async () => {
   await stanzaDb.songs.clear();
   await stanzaDb.songs.put(song);
   drive.writes = 0;
+  drive.uploads = 0;
   drive.body = JSON.stringify({
     schemaVersion: 1,
     exportedAt: '2026-12-01T00:00:00.000Z',
@@ -111,6 +121,75 @@ it(
     await new Promise((resolve) => setTimeout(resolve, PAST_THE_PUSH_MS));
     expect(drive.writes).toBe(0);
     expect(localStorage.getItem('labs_drive_needs_push_Stanza')).toBeNull();
+    view.unmount();
+  },
+  DRIVE_WAIT_MS,
+);
+
+const openStanza = () => renderHook(() => useStanzaDriveBackup(), { wrapper: LabsBlockingJobProvider });
+
+it('sends the songs made before the first sign-in to an empty Drive', async () => {
+  drive.body = JSON.stringify({ _placeholder: true });
+  const view = openStanza();
+  await waitFor(() => expect(drive.writes).toBe(1), { timeout: DRIVE_WAIT_MS });
+  expect(titleOnDrive()).toBe('As opened');
+  view.unmount();
+});
+
+it(
+  'sends a restored snapshot',
+  async () => {
+    const view = openStanza();
+    await waitFor(() => expect(view.result.current.latestRemoteEnvelope).not.toBeNull());
+    const snapshot = {
+      id: 1,
+      createdAt: 1,
+      label: 'before',
+      trigger: 'manual-backup' as const,
+      envelopeJson: JSON.stringify({
+        ...JSON.parse(drive.body),
+        songs: [song, { ...song, id: 's2', ytId: 'yt-s2', title: 'Removed since' }],
+      }),
+    };
+    await act(() => view.result.current.applyUndoSnapshot(snapshot));
+    expect(await stanzaDb.songs.count()).toBe(2);
+    await waitFor(() => expect(drive.body).toContain('Removed since'), { timeout: DRIVE_WAIT_MS });
+    view.unmount();
+  },
+  DRIVE_WAIT_MS,
+);
+
+it(
+  'uploads nothing and does not ask again for an edit made while a question waits',
+  async () => {
+    const view = openStanza();
+    await waitFor(() => expect(drive.uploads).toBe(1));
+    // The other device kept a section that this one deleted: only the person can choose.
+    const section = (id: string) => ({ id, time: Number(id.slice(1)), label: id });
+    const later = Date.now() + 60_000;
+    const onDrive = { ...song, title: 'Theirs', markers: [section('m1'), section('m2')], updatedAt: later };
+    drive.body = JSON.stringify({
+      ...JSON.parse(drive.body),
+      exportedAt: new Date(later).toISOString(),
+      songs: [onDrive],
+    });
+    drive.version += 1;
+    await updateStanzaSongRow(song.id, (row) => ({
+      ...row,
+      markers: [section('m1')],
+      deletedMarkerIds: { m2: later + 1 },
+      updatedAt: later + 1,
+    }));
+    await act(() => view.result.current.retryPullFromDrive());
+    expect(view.result.current.conflict).not.toBeNull();
+    act(() => view.result.current.cancelConflict());
+    const uploads = drive.uploads;
+
+    await updateStanzaSongRow(song.id, (row) => ({ ...row, title: 'After "Decide later"', updatedAt: later + 2 }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, PAST_THE_PUSH_MS)));
+    expect(view.result.current.conflict).toBeNull();
+    expect(drive.uploads).toBe(uploads);
+    expect(drive.writes).toBe(0);
     view.unmount();
   },
   DRIVE_WAIT_MS,

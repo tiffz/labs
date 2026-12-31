@@ -129,3 +129,42 @@ export function labsDriveAlreadyHolds(
     backupContent(baselineJson, selfMovingFields) === backupContent(body, selfMovingFields)
   );
 }
+
+/** The library changed between the read a merge used and its write-back. Nothing was written. */
+export class LabsDriveLocalChangedError extends Error {
+  constructor() {
+    super('Your library changed while it synced. It will sync again shortly.');
+    this.name = 'LabsDriveLocalChangedError';
+  }
+}
+
+/**
+ * Call first inside the transaction that writes a merge back. A row saved after the merge read the
+ * library is not in the merge, so writing it back would erase that row.
+ *
+ * `basedOn` is what the merge read. Sync always passes it; only a caller that knows no edit can
+ * land in between (a test) may leave it out.
+ */
+export function assertLabsDriveLocalUnchanged(live: unknown, basedOn: unknown): void {
+  if (basedOn !== undefined && JSON.stringify(live) !== JSON.stringify(basedOn)) throw new LabsDriveLocalChangedError();
+}
+
+const MERGE_ATTEMPTS = 5;
+
+/** Read, merge and write back. When an edit lands in between, merge again with it. */
+export async function mergeLabsDriveIntoLocal<P, R extends { payload: P }>(opts: {
+  read: () => Promise<P>;
+  merge: (local: P) => R;
+  write: (merged: P, basedOn: P) => Promise<void>;
+}): Promise<R> {
+  for (let attempt = 1; ; attempt += 1) {
+    const local = await opts.read();
+    const result = opts.merge(local);
+    try {
+      await opts.write(result.payload, local);
+      return result;
+    } catch (e) {
+      if (!(e instanceof LabsDriveLocalChangedError) || attempt === MERGE_ATTEMPTS) throw e;
+    }
+  }
+}
