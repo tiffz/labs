@@ -26,6 +26,15 @@ describe('useDelayedSave', () => {
     expect([first, last].map((f) => f.mock.calls.length)).toEqual([0, 1]);
   });
 
+  it('saves at once when the tab is hidden', () => {
+    const { result } = start();
+    const save = vi.fn(async () => {});
+    result.current.saves.schedule('a', save);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps retrying one row while another is edited', async () => {
     const { result } = start();
     const a = vi.fn(async () => {}).mockRejectedValueOnce(new Error('refused'));

@@ -10,6 +10,7 @@ import { LabsBlockingJobProvider } from '../../shared/jobs/LabsBlockingJobContex
 import { stanzaDb } from '../db/stanzaDb';
 import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
 import { STANZA_DRIVE_APP_ID, type StanzaDriveEnvelopeV1 } from '../drive/stanzaDriveEnvelope';
+import { recordStanzaSongRemoved, stanzaGoneIds } from '../drive/stanzaDriveTombstones';
 import { useStanzaDriveBackup } from './useStanzaDriveBackup';
 
 /**
@@ -151,8 +152,10 @@ it(
         songs: [song, { ...song, id: 's2', ytId: 'yt-s2', title: 'Removed since' }],
       }),
     };
+    recordStanzaSongRemoved({ id: 's2', ytId: 'yt-s2' });
     await act(() => view.result.current.applyUndoSnapshot(snapshot));
     expect(await stanzaDb.songs.count()).toBe(2);
+    expect(stanzaGoneIds().youtubeTombstoneVideoIds).toEqual(new Set());
     await waitFor(() => expect(drive.body).toContain('Removed since'), { timeout: DRIVE_WAIT_MS });
     view.unmount();
   },

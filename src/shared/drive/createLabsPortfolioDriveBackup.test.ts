@@ -619,6 +619,27 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
       expect(cloud.headItems()).toEqual(['cloud', 'first edit', 'second edit']);
     });
 
+    it('sends a restored snapshot without waiting for an edit', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config } = makeStatefulConfig([]);
+      const app = await openApp({
+        ...config,
+        undo: {
+          listSnapshots: () => [],
+          pushSnapshot: () => {},
+          findLatestPrePull: () => undefined,
+          parseSnapshotEnvelope: () => ({ exportedAt: '2026-01-01T00:00:00.000Z', items: ['removed since'] }),
+          formatSnapshotTrigger: (trigger) => trigger,
+          canRestore: () => true,
+        },
+      });
+      await act(async () => {
+        await app.result.current.applyUndoSnapshot!({} as never);
+      });
+      await nextPushIsDue();
+      expect(cloud.headItems()).toContain('removed since');
+    });
+
     it('does not push because a pull wrote to this device', async () => {
       const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
       const merges: number[] = [];

@@ -60,7 +60,7 @@ export const conflictPickLayoutFake = {
 export const conflictPickAutoSyncFake = {
   useLabsDrivePortfolioAutoSync: (options: PullAndPush) => {
     conflictPickDrive.autoSync = options;
-    return { notifyAutoPushCompleted: () => {}, scheduleAutoPush: () => {}, resumeAutoPush: () => {} };
+    return { scheduleAutoPush: () => {}, resumeAutoPush: () => {} };
   },
   readPersistedNeedsPush: () => false,
 };

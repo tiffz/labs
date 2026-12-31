@@ -75,7 +75,6 @@ export type UseLabsDrivePortfolioAutoSyncOptions = {
  * - Debounced auto-push after local edits (gated by allowAutoPush)
  */
 export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAutoSyncOptions): {
-  notifyAutoPushCompleted: () => void;
   /** Report a local change that `subscribeLocalChanges` leaves out. */
   scheduleAutoPush: () => void;
   /** Call when a pull the person started succeeds, or they answer a question: retry without waiting. */
@@ -320,9 +319,6 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
   }, [enabled, scheduleAutoPush, cancelPushTimer]);
 
   return {
-    notifyAutoPushCompleted: () => {
-      lastAutoPushAtRef.current = Date.now();
-    },
     scheduleAutoPush,
     resumeAutoPush,
   };

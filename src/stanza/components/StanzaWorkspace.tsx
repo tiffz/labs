@@ -246,6 +246,7 @@ import { labsPlaybackSafeCall } from '../../shared/utils/labsPlaybackSafeCall';
 import { applyStanzaYoutubeControllerMix } from '../utils/stanzaYoutubeMixVolume';
 import { useBeatLibraryMigration } from '../hooks/useBeatLibraryMigration';
 import { backfillStanzaMarkerIds } from '../db/stanzaMarkerIdBackfill';
+import { undoAddedStanzaSong } from '../db/undoAddedStanzaSong';
 import { useStanzaDriveDeepLink } from '../hooks/useStanzaDriveDeepLink';
 import StanzaSuggestSectionsDialog from './StanzaSuggestSectionsDialog';
 import {
@@ -643,20 +644,7 @@ export default function StanzaWorkspace() {
       const wasRemoved = restoreStanzaSong(row);
       await stanzaDb.songs.put(row);
       if (!isReplayingRef.current) {
-        const id = rowId;
-        const snap = structuredClone(row);
-        pushUndo({
-          undo: async () => {
-            recordStanzaSongRemoved(wasRemoved ? row : { id });
-            await stanzaDb.takes.where('songId').equals(id).delete();
-            await stanzaDb.songs.delete(id);
-            setSelectedId((cur) => (cur === id ? null : cur));
-          },
-          redo: async () => {
-            restoreStanzaSong(row);
-            await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
-          },
-        });
+        pushUndo(undoAddedStanzaSong(row, wasRemoved, setSelectedId));
       }
       void (async () => {
         const t = await fetchYoutubeOEmbedTitle(videoId);
@@ -1937,21 +1925,7 @@ export default function StanzaWorkspace() {
     setSelectedId(row.id);
     setYtPaste('');
     if (!isReplayingRef.current) {
-      const id = rowId;
-      const snap = structuredClone(row);
-      pushUndo({
-        undo: async () => {
-          recordStanzaSongRemoved(wasRemoved ? row : { id });
-          await stanzaDb.takes.where('songId').equals(id).delete();
-          await stanzaDb.songs.delete(id);
-          setSelectedId((cur) => (cur === id ? null : cur));
-        },
-        redo: async () => {
-          restoreStanzaSong(row);
-          await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
-          setSelectedId(id);
-        },
-      });
+      pushUndo(undoAddedStanzaSong(row, wasRemoved, setSelectedId));
     }
     void (async () => {
       const t = await fetchYoutubeOEmbedTitle(imp.videoId);
@@ -1984,21 +1958,7 @@ export default function StanzaWorkspace() {
         );
         setSelectedId(row.id);
         if (!isReplayingRef.current) {
-          const id = row.id;
-          const snap = structuredClone(row);
-          pushUndo({
-            undo: async () => {
-              recordStanzaSongRemoved({ id });
-              await stanzaDb.takes.where('songId').equals(id).delete();
-              await stanzaDb.songs.delete(id);
-              setSelectedId((cur) => (cur === id ? null : cur));
-            },
-            redo: async () => {
-              restoreStanzaSong(row);
-              await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
-              setSelectedId(id);
-            },
-          });
+          pushUndo(undoAddedStanzaSong(row, false, setSelectedId));
         }
       } catch (e) {
         setLocalUploadError(describeStanzaSaveError(e));

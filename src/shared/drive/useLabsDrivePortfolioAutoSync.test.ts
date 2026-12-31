@@ -242,42 +242,6 @@ describe('useLabsDrivePortfolioAutoSync', () => {
     expect(flush).toHaveBeenCalled();
   });
 
-  it('notifyAutoPushCompleted allows another debounced push', async () => {
-    let onChange: ((event?: { immediate?: boolean }) => void) | undefined;
-    const flush = vi.fn().mockResolvedValue(undefined);
-    const { result } = renderHook(() =>
-      useLabsDrivePortfolioAutoSync(
-        baseOptions({
-          flushDriveWrite: flush,
-          subscribeLocalChanges: (cb) => {
-            onChange = cb;
-            return () => {};
-          },
-        }),
-      ),
-    );
-
-    await flushPromises();
-    act(() => onChange?.());
-    act(() => onChange?.());
-    await act(async () => {
-      vi.advanceTimersByTime(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
-      await Promise.resolve();
-    });
-    expect(flush).toHaveBeenCalledOnce();
-
-    act(() => result.current.notifyAutoPushCompleted());
-    act(() => onChange?.());
-    act(() => onChange?.());
-    await act(async () => {
-      vi.advanceTimersByTime(
-        LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS + LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS,
-      );
-      await Promise.resolve();
-    });
-    expect(flush).toHaveBeenCalledTimes(2);
-  });
-
   it('runs periodic silent pull while enabled and visible', async () => {
     const pull = vi.fn().mockResolvedValue({});
     Object.defineProperty(document, 'visibilityState', {
