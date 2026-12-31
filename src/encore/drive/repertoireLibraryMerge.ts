@@ -148,9 +148,10 @@ export function uniteWithFile(
         if (!sure && guessedRows.some((rows) => sameJson(rows.get(id), t))) return m;
         const isLaterThere = latest(t.updatedAt) > latest(m.updatedAt);
         if (!from && (isLaterThere || t.updatedAt === m.updatedAt)) return withAll(t, m);
-        // Somebody took a change back, in older code that had read it.
-        if (from && !sure && isLaterThere && sameContent(t, from)) return withAll(t, m);
-        const { merged, clashes } = mergeRow(kind, from, t, m, { stands: 'mine' });
+        // Later, and as it was at the start: somebody took a change back, or saved it again without one. Nobody
+        // can tell, so every field counts as changed.
+        const isAsAtStart = from !== undefined && !sure && isLaterThere && sameContent(t, from);
+        const { merged, clashes } = mergeRow(kind, isAsAtStart ? undefined : from, t, m, { stands: 'mine' });
         // Two uploads crossed, or the row is a version that this device never read. Nobody can tell a change
         // in it from words that somebody has taken back since.
         const isOpen = !sure && !isLaterThere;
