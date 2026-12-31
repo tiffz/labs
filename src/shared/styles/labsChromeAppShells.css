@@ -55,7 +55,7 @@
     --labs-popover-bg: var(--gesture-card-bg, #f7f5f1);
     --labs-popover-radius: var(--gesture-card-radius, 0.625rem);
     --labs-popover-backdrop: none;
-    --labs-control-focus-ring-inset-color: var(--gesture-accent, #5f8566);
+    --labs-control-focus-ring-inset-color: var(--gesture-accent, #4a6f51);
   }
 
   .muscle-app {
