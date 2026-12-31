@@ -347,8 +347,8 @@ function App() {
 
   // Handle thing purchases
   const handlePurchaseThing = useStableCallback<(thingId: string) => void>((thingId: string) => {
-
-    gameStateManager.purchases.buyThing(thingId);
+    const at = isTrying('things') ? world.transforms.get([...world.cats.entries()][0]?.[0]) : undefined;
+    gameStateManager.purchases.buyThing(thingId, at && { x: at.x, z: at.z });
   });
 
   useEffect(() => {

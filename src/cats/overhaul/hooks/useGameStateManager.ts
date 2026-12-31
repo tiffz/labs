@@ -12,6 +12,7 @@ import { performInterview, canAffordInterview } from '../systems/interviewSystem
 import { getAvailableMeritPoints, getMeritUpgradeCost, meritUpgradeData } from '../data/meritUpgradeData';
 import { buy, newSeed, reroll, sell } from '../game/items';
 import { isTrying } from '../game/tries';
+import type { Place } from '../furniture/placing';
 import { GameEconomyService } from '../services/GameEconomyService';
 
 /** The level that opens the next job. */
@@ -74,7 +75,7 @@ interface GameStateManager {
   // Purchase operations
   purchases: {
     buyUpgrade: (upgradeId: string) => boolean;
-    buyThing: (thingId: string) => void;
+    buyThing: (thingId: string, cat?: Place) => void;
     sellItem: (id: string) => void;
     rerollItem: (id: string) => void;
   };
@@ -202,9 +203,9 @@ export const useGameStateManager = ({
   }, [gameState.spentMerits, gameState.earnedMerits, gameState.story.merits]);
   
   // Rolled here, not in the update, because React may run an update twice.
-  const buyThing = useCallback((thingId: string) => {
+  const buyThing = useCallback((thingId: string, cat?: Place) => {
     const seed = newSeed();
-    setGameState(prev => buy(prev, thingId, seed));
+    setGameState(prev => buy(prev, thingId, seed, cat));
   }, []);
 
   const sellItem = useCallback((id: string) => setGameState(prev => sell(prev, id)), []);

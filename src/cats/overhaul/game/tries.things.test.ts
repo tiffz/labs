@@ -82,6 +82,20 @@ describe('what you buy shows up in the room (?try=things)', () => {
     }
   });
 
+  it('puts nothing new behind the cat, wherever it sits', async () => {
+    const game = await open(PROPOSAL);
+    const kinds = THINGS.filter((thing) => !['cat_tree', 'window_perch', 'heated_bed'].includes(thing));
+    let hidden = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const cat = { x: 200 + ((seed * 97) % 1000), z: 900 };
+      const { items } = game.buy(buyAll(game, 1, seed % 5), kinds[seed % kinds.length], seed, cat);
+      const { thing, traits, at } = items[items.length - 1];
+      const catNow = game.standAt({ width: 236, height: 190, colour: '#222222' }, cat);
+      if (at!.z <= cat.z && game.overlap(game.standAt(game.sizeOf(thing, traits), at!), catNow).covered > 0.2) hidden++;
+    }
+    expect(hidden).toBe(0);
+  });
+
   it('always finds something to swap for in a full room, and keeps it in sight', async () => {
     const game = await open(PROPOSAL);
     const full = buyAll({ ...game }, 14, 1);

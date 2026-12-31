@@ -196,6 +196,10 @@ const findHook = (traits: Traits, others: readonly Placed[]): Place | null =>
 /** How far the cat reaches on each side. */
 const CAT_REACH = 118;
 
+/** Whether the cat, as it stands now, would hide much of what lands there. */
+const isBehindCat = (mine: Footprint, cat: Place | null) =>
+  cat !== null && cat.z >= mine.z && overlap(mine, standAt({ width: 2 * CAT_REACH, height: 190, colour: '#222222' }, cat)).covered > MAX_COVERED;
+
 /** Whether the cat could use it there, with all of itself in the picture and nothing before its face. */
 const catFits = (thing: KitThing, traits: Traits, { x, z }: Place, standing: readonly Footprint[]) => {
   const kit = ALL_KITS[thing];
@@ -234,14 +238,15 @@ export function standIns({ thing, traits, at }: Placed, others: readonly Placed[
  * Somewhere for a thing to stand: clear of the resting cat, the rug and everything else you own, and
  * near the cat, so that you see it arrive. With `first`, there or as close as it fits. In a full room
  * it takes the least crowded spot, because a thing you paid for must show. Null means that the room
- * is full, or already has its one cat tree, and the shop does not sell another.
+ * is full, or already has its one cat tree, and the shop does not sell another. With `cat`, not behind it.
  */
 export function findPlace(
   thing: KitThing,
   traits: Traits,
   others: readonly Placed[],
   seed: number,
-  first: Place | null = null
+  first: Place | null = null,
+  cat: Place | null = null
 ): Place | null {
   if (ALL_KITS[thing].hangs) return findHook(traits, others);
   if (thing === 'cat_tree') return others.some((other) => other.thing === thing && other.at) ? null : TREE_PLACE;
@@ -267,7 +272,7 @@ export function findPlace(
       const crowded = crowding(mine, standing);
       if (crowded === null) continue;
       // Hidden from the cat is bad. Hidden from you is worse.
-      const cost = crowded + (SHOWS_ALL && crowded < spareCrowding && !catFits(thing, traits, at, standing) ? 0.3 : 0);
+      const cost = crowded + (SHOWS_ALL && crowded < spareCrowding && !catFits(thing, traits, at, standing) ? 0.3 : 0) + (isBehindCat(mine, cat) ? 0.2 : 0);
       if (cost < spareCrowding) [spare, spareCrowding] = [at, cost];
       continue;
     }
@@ -276,6 +281,7 @@ export function findPlace(
       : pull * Math.max(0, Math.max(mine.right - CAT_X, CAT_X - mine.left) - IN_VIEW) -
         roomAround(mine, standing) +
         (isBehindPost(at) ? 150 : 0) +
+        (isBehindCat(mine, cat) ? 300 : 0) +
         (SHOWS_ALL ? (catFits(thing, traits, at, standing) ? 0 : 150) + Math.max(0, NEAR - at.z) * 0.3 : 0);
     if (score < bestScore) [best, bestScore] = [at, score];
   }

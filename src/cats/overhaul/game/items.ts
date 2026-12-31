@@ -38,15 +38,15 @@ const LOOKS = 8;
 const isGoodFirst = (thing: KitThing) => (traits: Traits) =>
   ALL_KITS[thing].spots(traits).some(({ use }) => use === 'in') && sizeOf(thing, traits).width <= WIDEST_FIRST;
 
-/** Finds a look and a place for one more. */
-export function create(items: OwnedItem[], thing: KitThing, seed: number): OwnedItem {
+/** Finds a look and a place for one more, not behind the cat if you say where it is. */
+export function create(items: OwnedItem[], thing: KitThing, seed: number, cat: Place | null = null): OwnedItem {
   const kit = ALL_KITS[thing];
   // The cat has to fit in the first box, and you have to see it, or it is a disappointment.
   const isFirstBox = thing === 'cardboard_box' && !items.some((item) => item.thing === thing);
   const isGood = isFirstBox ? isGoodFirst(thing) : () => true;
   const rollOnce = (next: number): OwnedItem => {
     const traits = rollUntil(kit, next, isGood);
-    return { id: `${thing}-${seed}`, thing, traits, at: findPlace(thing, traits, items, seed) };
+    return { id: `${thing}-${seed}`, thing, traits, at: findPlace(thing, traits, items, seed, null, cat) };
   };
   let item = rollOnce(seed);
   // Another colour or size may fit where this one does not.
@@ -94,7 +94,7 @@ export function rerollPrice(game: GameState, thingId: string): number {
 }
 
 /** Each of these returns the same game when it cannot be done, so a double click is harmless. */
-export function buy(game: GameState, thingId: string, seed: number): GameState {
+export function buy(game: GameState, thingId: string, seed: number, cat: Place | null = null): GameState {
   const thing = thingFor(thingId);
   if (!thing) return game;
   const owned = game.thingQuantities[thingId] ?? 0;
@@ -104,7 +104,7 @@ export function buy(game: GameState, thingId: string, seed: number): GameState {
   if (isKitThing(thingId) && countOfItems(thingId, owned + 1) > 0) {
     // Never sell what the room cannot show.
     if (isRoomFull(game, thingId)) return game;
-    let item = create(items, thingId, seed);
+    let item = create(items, thingId, seed, cat);
     if (!item.at && isTrying('things')) item = { ...create(items, thingId, SHOP_SEED), id: item.id };
     items = [...items, item];
   }
