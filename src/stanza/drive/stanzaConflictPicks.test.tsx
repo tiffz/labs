@@ -11,7 +11,7 @@ import { advanceMinutes, conflictPickKit, type ConflictPickApp } from '../../sha
 import { LabsUndoProvider } from '../../shared/undo/LabsUndoContext';
 import StanzaAccountMenu from '../components/StanzaAccountMenu';
 import { stanzaDb, type StanzaSong } from '../db/stanzaDb';
-import { recordStanzaSongRemoved } from './stanzaDriveTombstones';
+import { recordStanzaSongRemoved, restoreStanzaSong } from './stanzaDriveTombstones';
 
 /** The copy of practice settings that Stanza leaves in Encore's folder, when there is one. */
 const practiceOverlay = vi.hoisted(() => ({ folder: null as string | null, saved: null as unknown }));
@@ -144,6 +144,26 @@ describe('Stanza: two devices, one Drive', () => {
     await sync(b);
     await sync(a);
     expect(a.data.map((r) => r.title)).toEqual(['Renamed']);
+  });
+
+  it('sends a song back when its removal here is undone after another device removed it too', async () => {
+    const [a, b] = [{}, {}].map((storage) => ({ data: [base], storage: storage as Record<string, string> })) as [
+      Parameters<typeof on>[0],
+      Parameters<typeof on>[0],
+    ];
+    for (const device of [a, b, a, b]) await sync(device);
+    await on(b, async () => recordStanzaSongRemoved(base));
+    advanceMinutes(1);
+    await on(a, async (s) => {
+      await s.pull();
+      await stanzaDb.songs.delete(base.id);
+      recordStanzaSongRemoved(base);
+      await s.push();
+    });
+    advanceMinutes(1);
+    await on(b, async () => void restoreStanzaSong(base));
+    for (const device of [b, a]) await sync(device);
+    expect([a.data.length, b.data.length]).toEqual([1, 1]);
   });
 
   it('keeps a volume set here when the other device renames the song, with an Encore folder on Drive', async () => {

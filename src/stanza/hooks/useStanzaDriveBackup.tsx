@@ -210,16 +210,12 @@ function stanzaOnlyHoldsRemovedSongs(local: StanzaDriveEnvelopeV1, remote: Stanz
   const held = local.songs.filter((s) => !onDrive.has(s.id) && keysOf(s).some((key) => key && removedKeys.has(key)));
   if (held.length === 0) return false;
   const heldKeys = new Set(held.flatMap(keysOf));
-  // The merge forgets the removal of a song it keeps. Any other difference is news for Drive.
+  // The merge forgets the removal of a song it keeps. Any other difference is news for Drive, such as
+  // an undo here that is newer than the removal.
   const sameRemovals = STANZA_TOMBSTONES.every((store) => {
-    const entries = (envelope: StanzaDriveEnvelopeV1) =>
-      store
-        .readEnvelope(envelope)
-        .filter((t) => !Object.values(t).some((value) => heldKeys.has(value)))
-        .map((t) => JSON.stringify(t))
-        .sort()
-        .join();
-    return entries(local) === entries(remote);
+    const here = new Set(store.readEnvelope(local).map((t) => JSON.stringify(t)));
+    const onlyOnDrive = store.readEnvelope(remote).filter((t) => !here.delete(JSON.stringify(t)));
+    return here.size === 0 && onlyOnDrive.every((t) => Object.values(t).some((value) => heldKeys.has(value)));
   });
   const rest = local.songs.filter((song) => !held.includes(song));
   return sameRemovals && labsDriveAlreadyHolds(JSON.stringify(remote), JSON.stringify({ ...remote, songs: rest }));
