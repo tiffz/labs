@@ -56,6 +56,15 @@ function formatRelativeSyncInstant(iso: string): string {
 /** Privacy policy URL (separate static page; opens in a new tab). */
 const PRIVACY_POLICY_URL = '/legal/privacy.html';
 
+/** A question of the sync opens below this menu, which on a phone hides all of it. So the menu goes. */
+function CloseWhenAsked({ close }: { close: () => void }): null {
+  const { isAsking } = useEncoreSync();
+  useEffect(() => {
+    if (isAsking) close();
+  }, [isAsking, close]);
+  return null;
+}
+
 /**
  * Encore account menu, built on the shared {@link LabsAccountMenu} slots:
  * display-name identity, Google + Spotify integration cards
@@ -573,6 +582,7 @@ export function EncoreAccountMenu(props: {
         }
         integrationsSlot={({ close }) => (
           <>
+            <CloseWhenAsked close={close} />
             {renderGoogleCard(close)}
             <Box sx={{ borderTop: 1, borderColor: encoreHairline }} />
             {renderSpotifyCard(close)}

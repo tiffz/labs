@@ -74,11 +74,14 @@ type Outcome = { token: string | null; isSyncing?: boolean } & Pick<RepertoireSy
 const NO_OUTCOME: Outcome = { token: null };
 const NOT_ASKING: readonly string[] = [];
 
-/** A dialog takes the focus. Whatever somebody types on would go nowhere. */
-const isSomebodyTyping = () =>
+/**
+ * A question takes the focus, so whatever somebody types on would go nowhere. And it opens below any dialog
+ * that is open already, where nobody sees it. Only the account menu makes room for it.
+ */
+const isSomebodyBusy = () =>
   document.activeElement?.matches(
     'textarea, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"])',
-  );
+  ) || document.querySelector('.MuiModal-root:not([aria-hidden="true"]):not(#encore-account-menu)') !== null;
 
 /** Drive's value belongs to what somebody put off: when that changes, it is a new question. */
 const keyOf = (question: OpenQuestion) => placeOf(question) + JSON.stringify(question.others[0]);
@@ -94,6 +97,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
   const { isSyncing, error, ask } = outcome.token === googleAccessToken ? outcome : NO_OUTCOME;
   /** What the dialog was opened for: the places of questions, or the `ask`. */
   const [asking, setAsking] = useState(NOT_ASKING);
+  const isAskingRef = useRef(false);
   const [notice, showNotice] = useState<EncoreNotice | null>(null);
 
   const authRef = useRef({ token: googleAccessToken, email: googleEmail });
@@ -135,7 +139,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     if (!isFull) return;
     const putOff = putOffRef.current;
     const toAsk = open.filter((question) => !putOff.has(keyOf(question))).map(placeOf);
-    if (isSomebodyTyping()) setAsking(NOT_ASKING);
+    if (!isAskingRef.current && isSomebodyBusy()) setAsking(NOT_ASKING);
     else setAsking(result.ask && !putOff.has(result.ask) ? [result.ask, ...toAsk] : toAsk);
     if (result.autoMerged) showNotice({ text: mergeText(result.autoMerged), severity: 'success' });
   }, []);
@@ -245,6 +249,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     (ask !== undefined && asking.includes(ask)) || questions.some(({ question }) => asking.includes(placeOf(question)));
   // All is answered. What comes up later at the same place, in the middle of an edit, is a new question.
   useEffect(() => {
+    isAskingRef.current = isAsking;
     if (!isAsking) setAsking(NOT_ASKING);
   }, [isAsking]);
   const syncState: SyncUiState = isSyncing

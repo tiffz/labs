@@ -4,6 +4,7 @@
  * provider, the menu, both dialogs, the sync and the database are real, Drive is in memory.
  */
 import 'fake-indexeddb/auto';
+import Dialog from '@mui/material/Dialog';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { formatDriveRequestFailure } from '../../shared/drive/driveFetchErrors';
@@ -398,10 +399,16 @@ describe('a title that two devices changed', () => {
     press('Review changes');
     expect((await cards(/^Keep this device/))[0]?.textContent).toContain('From the laptop');
     expect((await cards(/^Use Drive/))[0]?.textContent).toContain('From the phone');
+    // An open menu lies on top of the question. On a phone it hides all of it.
+    await waitFor(() => expect(document.getElementById('encore-account-menu')).toBeNull());
 
     press('Decide later');
+    let goOn: (() => void) | undefined;
+    drive.interruptAt(0, () => new Promise((resolve) => (goOn = resolve)));
     act(() => void window.dispatchEvent(new Event('online')));
-    await waitFor(() => expect(sync.syncState).toBe('syncing'));
+    await waitFor(() => expect(goOn).toBeDefined());
+    expect(sync.syncState).toBe('syncing');
+    act(() => goOn!());
     await waitFor(() => expect(sync.syncState).toBe('deferred'));
     expect(await titlesHere()).toEqual(['Another change', 'From the laptop']);
   });
@@ -425,6 +432,19 @@ describe('a title that two devices changed', () => {
       await dialog();
     },
   );
+
+  it('is not asked under a dialog that is open already, and once asked it stays', async () => {
+    await tab.editSong('s1', { title: 'From the laptop' });
+    const editor = render(<Dialog open>Edit performance</Dialog>);
+    await isAtRest();
+    expect(sync).toMatchObject({ isAsking: false, syncState: 'deferred' });
+
+    editor.unmount();
+    await isAtRest();
+    await dialog();
+    await isAtRest();
+    expect(sync.isAsking).toBe(true);
+  });
 
   it('is not asked by a small save, though she has just answered for the same title', async () => {
     await tab.editSong('s1', { title: 'From the laptop' });
