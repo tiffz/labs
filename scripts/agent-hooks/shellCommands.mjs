@@ -14,7 +14,7 @@ function endOfSubstitution(text, from) {
 /**
  * Split a shell command line into simple commands, each a list of unquoted words. Quoted text stays
  * one word, so a commit message that mentions a flag is not mistaken for the flag; text the shell
- * would run (`$(...)`, backticks) is split out as commands of its own and leaves `$()` in the word.
+ * would run (`$(...)`, backticks) is split out as commands of its own.
  * A heredoc becomes one word, `<<=` and its body in base64, which only `shellInputs` reads.
  *
  * @returns {string[][]}
@@ -44,13 +44,13 @@ export function simpleCommands(source) {
     if (c === '$' && text[i + 1] === '(') {
       const end = endOfSubstitution(text, i + 2);
       commands.push(...simpleCommands(text.slice(i + 2, end - 1)));
-      word = `${word ?? ''}$()`;
+      word = word ?? '';
       i = end;
     } else if (c === '`') {
       const close = text.indexOf('`', i + 1);
       const end = close < 0 ? text.length : close;
       commands.push(...simpleCommands(text.slice(i + 1, end)));
-      word = `${word ?? ''}$()`;
+      word = word ?? '';
       i = end + 1;
     } else if (c === '"') {
       quoted = !quoted;

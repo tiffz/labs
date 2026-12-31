@@ -23,6 +23,7 @@ Search `/ui/` (`src/ui/generatedSharedCatalog.ts`) and [`SHARED_UI_CONVENTIONS.m
 - A wrong look, font or extra setting is a theming job: set `appearance`, a token (`--pfs-*`, `--bpm-*`) or a prop. Do not write your own or override deep MUI selectors.
 - Volume and gain: `AppLinearVolumeSlider`, or `PlaybackVolumeRow` with mute. Never `AppSlider` or MUI `Slider`. Tempo and speed: `BpmInput`, `PlaybackSpeedControl`. Sound and style: `PlaybackSoundSelect`, `ChordStyleInput`. Popovers: `AnchoredPopover`, `playbackFloatingPanelSlotProps`. Playback menus: `PlaybackFieldSelectTrigger`. Tooltips: `AppTooltip`. Panels: `AppShellLayout`. Encore rows: [`UI_PRIMITIVES.md`](../../src/encore/UI_PRIMITIVES.md).
 - Never swap a documented diversion for its shared cousin (Count Me In keeps `BpmControl` and its mixer sliders). If you must differ, write the reason in the app README.
+- In-app links are real links: an `href` plus `handleSpaLinkClick`, so opening a new tab and copying the address work ([§ In-app navigation links](../../src/shared/SHARED_UI_CONVENTIONS.md#in-app-navigation-links-spa)).
 - Music and notation logic stays in `src/shared/`. A new shared control needs a `/ui/` demo and a conventions entry.
 
 ## Layout
@@ -49,7 +50,7 @@ MUI and Material Symbols load **unlayered**, so they beat anything in `@layer`, 
 
 ## Selected and focused
 
-- An option inside a panel or chip row is a tint (`--labs-selection-secondary-*`). Only Play or the one main button is solid, one per bar. A metronome that is on is a tint beside a filled Play. [`SELECTION_VISUAL_HIERARCHY.md`](../../docs/SELECTION_VISUAL_HIERARCHY.md); add new patterns there.
+- An option inside a panel or chip row is a tint (`--labs-selection-secondary-*`). Only Play or the one main button is solid, one per bar. A metronome that is on is a tint beside a filled Play; the default, Piano and MIDI themes still fill it, and changing them is the owner's call. [`SELECTION_VISUAL_HIERARCHY.md`](../../docs/SELECTION_VISUAL_HIERARCHY.md); add new patterns there.
 - Map `--theme-primary` and `--theme-focus-ring` once on the app shell. Menus in a portal need both on the portal's own class; metronome toggles use `--metro-accent`.
 - Ring outside on toolbars, inside in popovers, never both. No `outline: none` without `:focus-visible`. `overflow: hidden` clips rings: use `.labs-focus-ring-host` on sticky bars. [`FOCUS_THEMING.md`](../../docs/FOCUS_THEMING.md).
 

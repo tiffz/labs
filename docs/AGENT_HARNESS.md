@@ -48,10 +48,10 @@ What Antigravity does differently ([its docs](https://antigravity.google/docs/ru
    `.claude/settings.json`. It denies hand edits to generated files, denies heavy commands
    that do not hold the machine-wide lock ([`CI_RELIABILITY.md`](CI_RELIABILITY.md)), and denies what only
    the owner may do: force push, `git reset --hard`, `git clean -f`, `--no-verify`, a GitHub DELETE, and
-   `rm -r` on anything but build output and temp folders. It asks before `HUSKY=0` and the like; in
+   `rm -rf`. It asks before `HUSKY=0` and the like; in
    Claude's cloud nobody can answer, so there it denies those too. Claude Code and Antigravity
    (`.agents/hooks.json`) run it; Cursor and others rely on the git hooks. Claude's own deny list
-   repeats all but `rm`, because a deny there cannot let build output through. A session reads its
+   repeats the plain spellings. A session reads its
    hooks when it starts, so test a hook change in a new one.
 3. **Before a commit or push:** `.husky/`. Run one heavy gate at a time on this machine:
    [`CI_RELIABILITY.md`](CI_RELIABILITY.md).

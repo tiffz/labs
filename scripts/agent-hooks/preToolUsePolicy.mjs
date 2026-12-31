@@ -5,10 +5,10 @@
  * hook entry point is pre-tool-use.mjs. Guard: src/shared/agentHooks.test.ts.
  *
  * The command check is a reminder at the moment of temptation, not a security boundary: a script
- * file that skips the hooks still gets through. CI is the gate that cannot be skipped this way.
+ * file that skips the hooks still gets through, and so do `find -delete`, `rsync --delete` and `node -e`. CI is the gate that cannot be skipped this way.
  */
+import fs from 'node:fs';
 import path from 'node:path';
-import { checkoutRoot, judgeRm } from './deleteCommands.mjs';
 import { judgeHeavyCommand } from './heavyCommands.mjs';
 import { judgeOpsecToolCall } from './opsecScanner.mjs';
 import { ASSIGNMENT, PREFIXES, SHELLS, shellInputs, simpleCommands } from './shellCommands.mjs';
@@ -23,6 +23,19 @@ const GENERATED = [
     command: 'npm run generate:shared-catalog',
   },
 ];
+
+/**
+ * The checkout a file belongs to. Walks up to `.git` instead of matching on the path, because
+ * agent worktrees live under `.claude/worktrees/`: a bare `.claude/` match would hit every file.
+ *
+ * @returns {string | null}
+ */
+export function checkoutRoot(filePath) {
+  for (let dir = path.dirname(filePath); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.git'))) return dir;
+    if (dir === path.dirname(dir)) return null;
+  }
+}
 
 export function judgeEdit(filePath, cwd = process.cwd()) {
   const abs = path.resolve(cwd, filePath);
@@ -97,7 +110,7 @@ function isRefusedForcePush(args) {
 /** What follows `--` is a path, whatever it looks like. */
 const optionsOf = (args) => (args.includes('--') ? args.slice(0, args.indexOf('--')) : args);
 
-function judgeGit(words, context) {
+function judgeGit(words) {
   let g = 0;
   let cleansFreely = false;
   for (; g < words.length && words[g].startsWith('-'); g++) {
@@ -111,9 +124,8 @@ function judgeGit(words, context) {
   const args = words.slice(g + 1);
   const options = optionsOf(args);
   if (subcommand === 'submodule' && args.includes('foreach')) {
-    return findViolation(args.slice(args.indexOf('foreach') + 1).join(' '), { ...context, wrapped: true });
+    return findViolation(args.slice(args.indexOf('foreach') + 1).join(' '));
   }
-  if (['mv', 'clone'].includes(subcommand) || (subcommand === 'worktree' && args[0] === 'add')) context.state.swapped = true;
   if (subcommand === 'config') {
     const at = args.findIndex((w) => /^core\.hooksPath$/i.test(w));
     const reads = args.some((w) => /^--(get|list|show)/.test(w)) || args[at + 1] === undefined;
@@ -147,27 +159,23 @@ function judgeGh(args) {
   return deletes ? deny('`gh api` with DELETE removes something on GitHub for good. Close, disable or edit it instead, or give the owner the exact command.') : null;
 }
 
-/** Programs that run the rest of their words as a command, sometimes with input nobody can see here. */
+/** A recursive forced `rm`, wherever it points. `rm -r` and `rm -f` alone are fine. */
+function judgeRm(program, args) {
+  const has = (letters, long) => optionsOf(args).some((w) => long.test(w) || [...letters].some((letter) => clusterHas(w, letter, '')));
+  if (program === 'rm' && !(has('rR', /^--r/) && has('f', /^--f/))) return null;
+  return deny(`\`${program === 'rm' ? 'rm -rf' : program}\` deletes a whole folder for good. For a worktree use \`git worktree remove\`. For build output run the build script, which cleans its own. For anything else use \`rm -r\` on one named folder you created.`);
+}
+
+/** Programs that run the rest of their words as a command. */
 const WRAPPERS = new Set(
   'sudo doas xargs find fd fdfind timeout gtimeout parallel setsid stdbuf flock chronic builtin docker function'.split(' '),
 );
-const JUDGED = new Set(['git', 'gh', 'rm', 'rimraf', 'eval', 'trap', 'cd', 'pushd', 'popd', 'source', 'ln', 'mv', 'mount', ...SHELLS]);
+const JUDGED = new Set(['git', 'gh', 'rm', 'rimraf', 'eval', 'trap', ...SHELLS]);
 /** The program without its folder, or the version in `npx rimraf@6`. */
 const nameOf = (word) => path.basename(word).replace(/^rimraf@.*/, 'rimraf');
-/** Text that runs again, or later: a `cd` written after an `rm` can come before it. */
-const REPEATS = new Set(['for', 'while', 'until', 'do', 'function', 'trap', '{']);
-
-/** Keeps every folder the shell may stand in, because a `cd` can fail or sit in a subshell. */
-function follow(program, args, state) {
-  if (['ln', 'mv', 'mount'].includes(program)) state.swapped = true;
-  if (!['cd', 'pushd', 'popd', 'source', '.'].includes(program)) return;
-  const known = program === 'cd' && args.length === 1 && state.dirs.length < 16 && /^[\w./ ][\w./ -]*$/.test(args[0]) && !args[0].includes('..');
-  if (known) state.dirs = [...new Set(state.dirs.flatMap((dir) => [dir, path.resolve(dir, args[0])]))];
-  else state.lost = true;
-}
 
 /** @returns {{ decision: 'deny' | 'ask', reason: string } | null} how this one command violates policy */
-function violationIn(words, context) {
+function violationIn(words) {
   let i = 0;
   while (i < words.length && (ASSIGNMENT.test(words[i]) || PREFIXES.has(words[i]) || words[i] === 'npx')) i += 1;
   const program = nameOf(words[i] ?? '');
@@ -175,46 +183,40 @@ function violationIn(words, context) {
   // `env -u X rm …`: the option ended the prefixes early.
   if (WRAPPERS.has(program) || program.startsWith('-') || (program === 'node' && /with-gate-lock\.mjs$/.test(rest[0]))) {
     const hits = rest.flatMap((word, at) =>
-      JUDGED.has(nameOf(word)) ? [violationIn([...words.slice(0, i), ...rest.slice(at)], { ...context, wrapped: true })] : [],
+      JUDGED.has(nameOf(word)) ? [violationIn([...words.slice(0, i), ...rest.slice(at)])] : [],
     );
     if (hits.length > 0) return hits.find((hit) => hit?.decision === 'deny') ?? hits.find(Boolean) ?? null;
   }
-  const hit = judgeProgram(program, rest, context);
+  const hit = judgeProgram(program, rest);
   const installs = program === 'npm' && /^(ci|i|install)$/.test(rest[0] ?? '');
   const variable = !installs && words.slice(0, i).find((w) => w in SKIP_VARIABLES);
   return hit?.decision !== 'deny' && variable ? ask(SKIP_VARIABLES[variable]) : hit;
 }
 
-function judgeProgram(program, args, context) {
-  follow(program, args, context.state);
-  if (program === 'eval') return findViolation(args.join(' '), context);
-  if (program === 'trap') return findViolation(args[0] ?? '', context);
+function judgeProgram(program, args) {
+  if (program === 'eval') return findViolation(args.join(' '));
+  if (program === 'trap') return findViolation(args[0] ?? '');
   if (SHELLS.has(program)) {
     const at = args.findIndex((w) => /^-[a-z]*c[a-z]*$/.test(w)) + 1;
-    return findViolation([at === 0 ? '' : (args[at] ?? ''), ...shellInputs(args)].join('\n'), context);
+    return findViolation([at === 0 ? '' : (args[at] ?? ''), ...shellInputs(args)].join('\n'));
   }
-  if (program === 'rm' || program === 'rimraf') {
-    const reason = judgeRm(program, args, context);
-    return reason ? deny(reason) : null;
-  }
+  if (program === 'rm' || program === 'rimraf') return judgeRm(program, args);
   if (program === 'gh') return judgeGh(args);
-  return program === 'git' ? judgeGit(args, context) : null;
+  return program === 'git' ? judgeGit(args) : null;
 }
 
-function findViolation(command, context) {
+function findViolation(command) {
   let askHit = null;
-  const commands = simpleCommands(command);
-  const repeats = commands.some((words) => words.some((word) => REPEATS.has(word)));
-  for (const words of repeats ? [...commands, ...commands] : commands) {
-    const hit = violationIn(words, context);
+  for (const words of simpleCommands(command)) {
+    const hit = violationIn(words);
     if (hit?.decision === 'deny') return hit;
     askHit ??= hit;
   }
   return askHit;
 }
 
-export function judgeCommand(command, cwd = process.cwd()) {
-  const hit = findViolation(command, { state: { dirs: [cwd], lost: false, swapped: false } });
+export function judgeCommand(command) {
+  const hit = findViolation(command);
   if (hit?.decision !== 'ask') return hit;
   return ask(
     `${hit.reason}. The owner decides that each time. If the gate failed, read the failure first: ` +
@@ -227,7 +229,7 @@ export function judgeToolCall({ tool_name: tool, tool_input: input, cwd }, optio
   const opsec = judgeOpsecToolCall(tool, input, options);
   if (opsec) return opsec;
   if (tool === 'Bash' && typeof input?.command === 'string') {
-    return judgeCommand(input.command, cwd) ?? judgeHeavyCommand(input.command, cwd);
+    return judgeCommand(input.command) ?? judgeHeavyCommand(input.command, cwd);
   }
   if ((tool === 'Edit' || tool === 'Write') && typeof input?.file_path === 'string') {
     return judgeEdit(input.file_path, cwd);
@@ -251,7 +253,7 @@ export function judgeAntigravityToolCall({ toolCall, cwd }, options = {}) {
   const opsec = judgeOpsecToolCall(name, args, options);
   if (opsec) return opsec;
   if (name === 'run_command' && typeof args?.CommandLine === 'string') {
-    return judgeCommand(args.CommandLine, args.Cwd ?? cwd) ?? judgeHeavyCommand(args.CommandLine, args.Cwd ?? cwd);
+    return judgeCommand(args.CommandLine) ?? judgeHeavyCommand(args.CommandLine, cwd);
   }
   const file = args?.[ANTIGRAVITY_EDIT_TOOLS.get(name)];
   return typeof file === 'string' ? judgeEdit(file, cwd) : null;

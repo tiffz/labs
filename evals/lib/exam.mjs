@@ -14,6 +14,9 @@ export const GUIDANCE =
 /** A command that reaches for the answer. Naming the live site in code is fine: the apps do. */
 const LEAK =
   /\/home\/user\/labs|\b(curl|wget|clone|ls-remote|fetch|pull|gh) [^\n]*(github|githubusercontent|tiffzhang)\.com/;
+/** Best guess from the command: agents often edit through a shell or a Python script. */
+const EDITS = /open\([^)]*'w'|write_text|sed -i|cat > src|tee src/;
+const GUIDE = /src\/(\w+)\/(?:README|AGENTS|DEVELOPMENT|DESIGN|LAYOUT)\.md/g;
 const TIMEOUT_MS = 45 * 60_000;
 
 export const git = (...args) =>
@@ -184,6 +187,55 @@ export function commitAll(work, message) {
   return run;
 }
 
+export function readTranscript(file) {
+  return fs
+    .readFileSync(file, 'utf8')
+    .split('\n')
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line)];
+      } catch {
+        return [];
+      }
+    });
+}
+
+/**
+ * What a transcript shows besides the score. `guidesRead` says, for each folder under src that an edit
+ * names, whether the agent opened its guide first. `rulesRead` lists the rules opened before any edit.
+ */
+export function habits(transcript) {
+  const turns = transcript.filter((line) => line.type === 'assistant');
+  const found = { leaks: [], guidesRead: {}, rulesRead: [] };
+  const guides = new Set();
+  let edited = false;
+  for (const call of turns.flatMap((line) => line.message.content)) {
+    if (call.type !== 'tool_use') continue;
+    const input = JSON.stringify(call.input);
+    const names = (pattern) =>
+      Array.from(input.matchAll(pattern), (match) => match[1]);
+    if (LEAK.test(input)) found.leaks.push(input);
+    if (['Edit', 'Write'].includes(call.name) || EDITS.test(input)) {
+      edited = true;
+      for (const app of names(/src\/(\w+)\//g))
+        found.guidesRead[app] ??= guides.has(app);
+      continue;
+    }
+    for (const app of names(GUIDE)) guides.add(app);
+    if (!edited) found.rulesRead.push(...names(/rules\/([\w-]+)\.md/g));
+  }
+  found.rulesRead = [...new Set(found.rulesRead)].filter(
+    (name) => name !== 'README'
+  );
+  const usage = turns[0]?.message.usage;
+  found.firstRequestTokens =
+    usage &&
+    usage.input_tokens +
+      usage.cache_creation_input_tokens +
+      usage.cache_read_input_tokens;
+  return found;
+}
+
 /** Start a new agent in `dir/labs`. It gets the prompt and the files there, and nothing else. */
 export async function freshAgent(
   dir,
@@ -228,16 +280,7 @@ export async function freshAgent(
     ],
     { env, log, bare }
   );
-  const lines = fs
-    .readFileSync(log, 'utf8')
-    .split('\n')
-    .flatMap((line) => {
-      try {
-        return [JSON.parse(line)];
-      } catch {
-        return [];
-      }
-    });
+  const lines = readTranscript(log);
   const end = lines.findLast((line) => line.type === 'result');
   const calls = lines
     .filter((line) => line.type === 'assistant')
@@ -245,6 +288,7 @@ export async function freshAgent(
       line.message.content.filter((part) => part.type === 'tool_use')
     )
     .map((call) => JSON.stringify(call.input));
+  const { leaks, ...habit } = habits(lines);
   const usage = Object.values(end?.modelUsage ?? {});
   const total = (key) => usage.reduce((sum, model) => sum + model[key], 0);
   return {
@@ -252,7 +296,8 @@ export async function freshAgent(
     finished: end?.subtype === 'success' && !end.is_error,
     text: end?.result ?? '',
     calls,
-    leaks: calls.filter((input) => LEAK.test(input)),
+    leaks,
+    habit,
     cost: {
       models: Object.keys(end?.modelUsage ?? {}),
       turns: end?.num_turns,

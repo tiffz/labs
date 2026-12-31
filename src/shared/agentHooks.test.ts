@@ -7,7 +7,6 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -386,128 +385,61 @@ describe('commands only the owner may run', () => {
   });
 });
 
-describe('rm -r', () => {
-  let temp = '';
-  const at = (command: string) => command.replaceAll('TEMP', temp).replaceAll('ROOT', ROOT);
-  beforeAll(() => {
-    temp = mkdtempSync('/tmp/rm-policy-');
-    symlinkSync(ROOT, path.join(temp, 'link'));
-    symlinkSync('/usr', path.join(temp, 'usr'));
-    mkdirSync(path.join(temp, 'clone/.git'), { recursive: true });
-    mkdirSync(path.join(temp, 'plain/a'), { recursive: true });
-    mkdirSync(path.join(temp, 'big'));
-    for (let i = 0; i < 2100; i++) mkdirSync(path.join(temp, 'big', String(i)));
-  });
-  afterAll(() => rmSync(temp, { recursive: true, force: true }));
-
+describe('rm -rf', () => {
   it.each([
     'rm -rf dist',
-    'rm -rf ./dist/ "coverage" test-results playwright-report',
-    'rm -fr node_modules/.vite .cache/nightly 2>/dev/null',
-    'rm dist -r -f 2>&1 | tail -1',
-    'rm --recursive --force -- ROOT/dist',
-    'cd /elsewhere && rm -rf ROOT/dist',
-    "sh -c 'rm -rf dist && npm run build'",
-    'cd ROOT && rm -rf dist',
-    'rm -rf dist && cd src && ls',
-    'git worktree list && rm -rf dist &>/dev/null',
-    'rm -rf dist && mv build dist',
-    'rm -rf TEMP/plain && git commit -m "mv files"',
-    'npx rimraf dist',
-    'rm -rf TEMP/plain',
-    'rm -rf "TEMP/a b" TEMP/not/there',
-    'rm -f src/a.ts',
-    'git rm -r src/words',
-    'git commit -m "rm -rf /"',
-  ])('allows %s', (command) => {
-    expect(judgeCommand(at(command), ROOT)).toBeNull();
-  });
-
-  it.each([
-    'rm -rf /',
-    'rm -rf .',
-    'rm -rf ~',
-    'rm -rf',
-    'rm -rf ""',
-    'rm -r src',
+    'rm -fr /tmp/x',
+    'rm -r -f src',
     'rm -Rf src',
-    'rm src --recursive',
-    'rm -rf node_modules',
-    'rm -rf distant',
-    'rm -rf src/dist',
-    'rm -rf dist src',
-    'rm -rf dist /',
-    'rm -rf dist 2>/dev/null src',
-    'rm -rf dist > src',
-    'rm -rf dist &>/dev/null src',
-    'rm -rf dist 2>&1 src',
-    `${Array.from({ length: 40 }, (_, i) => `cd a${i}; `).join('')}rm -rf dist`,
-    'rm -rf dist/../src',
-    'rm -rf TEMP/../../home',
-    'rm -rf /tmp',
-    'rm -rf /tmp/',
-    'rm -rf //tmp/.',
-    'rm -rf /tmp/*',
-    'rm -rf *',
-    'rm -rf dist*',
-    'rm -rf dist/*',
-    'rm -rf {dist,src}',
-    'rm -rf $DIR',
-    'rm -rf "$DIR/dist"',
-    'rm -rf dist/${X}',
-    'rm -rf TEMP$(echo /../../home)',
-    'rm -rf TEMP`echo /../../home`',
+    'rm -rfv src',
+    'rm --recursive --force -- src',
+    'rm src --force -r',
+    'rm -rf dist 2>&1 | tail -1',
+    'rm dist &>/dev/null -rf',
+    'rm -rf "$DIR"',
     'rm -rf "$(mktemp -d)"',
-    'rm -rf TEMP/link',
-    'rm -rf TEMP/link/',
-    'rm -rf TEMP/link/src',
-    'rm -rf TEMP/usr/',
-    'rm -rf TEMP/link/../x',
-    'rm -rf TEMP',
-    'rm -rf TEMP/big',
-    'rm -rf TEMP/clone',
-    'git clone . TEMP/new && rm -rf TEMP/new',
-    'git mv src TEMP/x && rm -rf TEMP/x',
-    "bash <<'EOF'\nrm -rf src\nEOF",
-    'sh -e << EOF\ncd /elsewhere\nrm -rf dist\nEOF',
-    'npx rimraf src',
-    'npx -y rimraf@6 src',
-    'rimraf dist src',
-    "trap 'rm -rf src' EXIT",
-    "trap 'rm -rf dist' EXIT; cd /elsewhere",
-    'setsid rm -rf src',
-    'stdbuf -oL rm -rf src',
-    'doas rm -rf src',
-    'fd dist -x rm -rf',
-    'function f { rm -rf src; }; f',
-    'f() { rm -rf dist; }; cd /elsewhere; f',
-    'cd "$X"; rm -rf dist',
-    '. ./x.sh; rm -rf dist',
-    'find . -name git -exec rm -rf {} +',
-    'rm -rf TEMP/clone/src',
-    'cd /elsewhere && rm -rf dist',
-    '(cd /elsewhere); rm -rf dist',
-    'for i in 1 2; do rm -rf dist; cd ..; done',
-    'ln -s / TEMP/x; rm -rf TEMP/x/home',
-    'mv src TEMP/x && rm -rf TEMP/x',
-    'echo src | xargs rm -rf dist',
-    'find . -name x -exec rm -rf {} +',
-    'sudo rm -rf dist',
-    'env -C /elsewhere rm -rf dist',
+    'cd src && rm -rf dist',
+    '(cd src; rm -rf dist)',
     'for d in a b; do rm -rf "$d"; done',
     'X=1 /bin/rm -rf src',
     '\\rm -rf src',
     "bash -c 'rm -rf src'",
     'true && eval "rm -rf src"',
+    "bash <<'EOF'\nrm -rf src\nEOF",
+    'sh -e << EOF\nrm -rf src\nEOF',
+    'bash <<< "rm -rf src"',
+    "trap 'rm -rf src' EXIT",
+    'echo src | xargs rm -rf',
+    'find . -name git -exec rm -rf {} +',
+    'fd dist -x rm -rf',
+    'sudo rm -rf src',
+    'env -u X rm -rf src',
+    'setsid rm -rf src',
+    'stdbuf -oL rm -rf src',
+    'doas rm -rf src',
+    'function f { rm -rf src; }; f',
+    'npx rimraf src',
+    'npx -y rimraf@6 src',
+    'rimraf dist',
   ])('denies %s', (command) => {
-    const verdict = judgeCommand(at(command), ROOT);
+    const verdict = judgeCommand(command);
     expect(verdict).toMatchObject({ decision: 'deny' });
-    expect(verdict.reason).toContain('tell the owner the path');
+    expect(verdict.reason).toContain('git worktree remove');
   });
 
-  it('knows this checkout, not whichever one the command stands in', () => {
-    expect(judgeCommand('rm -rf dist', path.join(temp, 'clone'))).toMatchObject({ decision: 'deny' });
-    expect(judgeCommand('rm -rf dist', path.join(ROOT, 'src'))).toMatchObject({ decision: 'deny' });
+  it.each([
+    'rm -r dist',
+    'rm -f src/a.ts',
+    'rm -r -- -f',
+    'git rm -rf src/words',
+    'docker rm -f x',
+    'git ls-files -d | xargs rm -f',
+    'git commit -m "rm -rf /"',
+    'grep -rn "rm -rf" docs',
+    "cat > a.md <<'EOF'\nrm -rf src\nEOF",
+    `git commit -m "$(cat <<'EOF'\n1) it's rm -rf src\nEOF\n)"`,
+  ])('has no opinion: %s', (command) => {
+    expect(judgeCommand(command)).toBeNull();
   });
 });
 
@@ -685,13 +617,6 @@ describe('the hook as Antigravity runs it (.agents/hooks.json)', () => {
     });
     expect(forceMain.status).toBe(0);
     expect(JSON.parse(forceMain.stdout)).toMatchObject({ decision: 'deny' });
-
-    const rm = (Cwd: string) =>
-      JSON.parse(
-        run({ cwd: ROOT, toolCall: { name: 'run_command', args: { CommandLine: 'rm -rf dist', Cwd } } }).stdout
-      );
-    expect(rm(ROOT)).toEqual({});
-    expect(rm('/')).toMatchObject({ decision: 'deny' });
   });
 
   it('emits an empty JSON object when it has no opinion', () => {
