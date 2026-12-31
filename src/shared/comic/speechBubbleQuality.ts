@@ -240,15 +240,3 @@ export function formatBubbleQualityReport(violations: BubbleQualityViolation[]):
   return violations.map((v) => `${v.code}: ${v.message}`).join('; ');
 }
 
-/** @internal Test helper — assert zero violations with a readable label. */
-export function expectBubbleQuality(
-  layout: PanelTextLayout,
-  options: ValidateSpeechBubbleQualityOptions,
-  label: string,
-): BubbleQualityViolation[] {
-  const violations = validateSpeechBubbleQuality(layout, options);
-  if (violations.length > 0) {
-    throw new Error(`${label}: ${formatBubbleQualityReport(violations)}`);
-  }
-  return violations;
-}

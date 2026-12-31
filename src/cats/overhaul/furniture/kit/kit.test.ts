@@ -1,15 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BOWLS } from './bowls';
-import { BOXES } from './boxes';
-import { clashes, everyPair, everyPick, everySize, roll, type Kit } from './kit';
+import { clashes, everyPair, everyPick, everySize, roll } from './kit';
+import { ALL_KITS } from './kits';
 import { distance, middle } from './color';
 import { FLOOR, FOOD } from './palette';
-import { broken, measure, measureColour, measureShape, RULES, type Reading, type RuleName } from './rules';
+import { broken, measure, measureColour, measureShape, RULES, sizeShown, type Reading, type RuleName } from './rules';
 import { oval, rect, type Shape } from './shapes';
 
-const KITS: Kit[] = [BOXES, BOWLS];
+const KITS = Object.values(ALL_KITS);
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
 
 /** One line per kind of fault, with an example, so a failure is readable. */
@@ -33,11 +32,12 @@ describe.each(KITS)('every possible $name', (kit) => {
       for (const a of STEPS)
         for (const b of STEPS) {
           const traits = { picks, w: w[0] + (w[1] - w[0]) * a, h: h[0] + (h[1] - h[0]) * b };
-          summary(faults, measureShape(kit.draw(traits), kit.scale), () => `${kit.describe(traits)}, ${traits.w}x${traits.h}`);
+          summary(faults, measureShape(kit.draw(traits), sizeShown(kit)), () => `${kit.describe(traits)}, ${traits.w}x${traits.h}`);
           seen++;
         }
     }
-    expect(seen).toBeGreaterThan(500);
+    // The newer kits have fewer options, so fewer drawings. The perch has one shape, at 25 sizes.
+    expect(seen).toBeGreaterThanOrEqual(kit === ALL_KITS.cardboard_box || kit === ALL_KITS.ceramic_bowl ? 501 : 25);
     expect([...faults.values()]).toEqual([]);
   });
 
@@ -110,6 +110,7 @@ describe('every rule can fail', () => {
   const painted = (top: string, bottom: string): Shape[] => [{ ...face, fill: [top, bottom] }];
   const tape = (outline: Shape['outline'], fill = '#a86f3c'): Shape => ({ part: 'tape', outline, fill });
   const bowl = (h: number): Shape[] => [{ ...face, outline: rect(0, 0, 60, h) }, { ...rim, outline: oval(30, h, 30, 6) }];
+  const slab = (x: number, y: number, w: number): Shape => ({ part: 'pad', outline: rect(x, y, w, 14), fill: '#f0b7bb' });
   const bad: Record<RuleName, Shape[]> = {
     'something on it': [face],
     'one or two ideas': [face, good, tape(rect(40, 40, 9, 20)), { part: 'contents', outline: rect(10, 60, 20, 20), fill: '#c48d57' }],
@@ -127,17 +128,30 @@ describe('every rule can fail', () => {
     'on the floor': [{ ...face, outline: rect(0, 4, 60, 60) }],
     'one fifth tilt': [face, { part: 'opening', outline: rect(0, 60, 60, 19), fill: '#673d24' }],
     'smaller than the cat': [{ ...face, outline: rect(0, 0, 170, 60) }],
+    'as wide as the first bed': [{ part: 'opening', outline: oval(30, 30, 25, 5), fill: '#a86f3c' }, { ...face, outline: rect(0, 0, 60, 30) }],
+    'a cat tree\'s place': [face, slab(-150, 60, 480)],
+    'a cat tree\'s top': [face, slab(0, 400, 160)],
+    'wide enough for a cat': [face, slab(0, 60, 60)],
+    'headroom': [face, slab(0, 60, 170), slab(0, 180, 170)],
     'not a sliver': [{ ...face, outline: rect(0, 0, 60, 12) }],
     'few parts': [face, ...Array.from({ length: 10 }, (): Shape => ({ part: 'tape', outline: rect(5, 5, 9, 9), fill: '#a86f3c' }))],
     'big enough to see': [face, mark(rect(10, 10, 14, 5))],
     'inside the front': [face, mark(rect(-3, 10, 14, 14))],
     'nothing collides': [face, good, tape(rect(20, 0, 9, 60))],
+    'nothing floats': [face, { part: 'post', outline: rect(-20, 10, 10, 40), fill: '#a86f3c' }],
+    'a hole, not a mouth': [{ part: 'opening', outline: oval(30, 50, 20, 4), fill: '#a86f3c' }, { ...face, outline: rect(0, 0, 60, 50) }, { part: 'rim', outline: rect(0, 50, 60, 12), fill: '#dcab76' }],
+    'light trim': [face, { part: 'rim', outline: rect(0, 50, 60, 10), fill: '#7d4a2b' }],
+    'clean trim': [face, { part: 'rim', outline: rect(0, 50, 60, 10), fill: '#a58a70' }],
+    'wide enough to lie in': [{ ...face, outline: rect(0, 0, 60, 30) }, { part: 'post', outline: oval(5, 28, 5, 5), fill: '#a86f3c' }],
+    'not the floor': [{ part: 'opening', outline: oval(30, 30, 25, 5), fill: '#a86f3c' }, { part: 'inside', outline: oval(30, 30, 24, 4), fill: FLOOR[1] }, { ...face, outline: rect(0, 0, 60, 30) }],
+    'little brown': [face, { part: 'food', outline: rect(10, 10, 40, 30), fill: FOOD }],
     'stands out from the floor': painted('#ecd3b4', '#e2c29b'),
     'clear edges': [face, tape(rect(0, 40, 60, 9), '#cf9d66')],
     'print is readable': [face, mark(rect(10, 10, 14, 14), '#b98052')],
     'faint fade': painted('#f0c090', '#a06030'),
     'the cat is darkest': painted('#4a3020', '#3c2618'),
     'no purple or green': painted('#a98fd0', '#9379bd'),
+    'the plant\'s own green': [face, { part: 'leaf', outline: rect(10, 55, 20, 20), fill: '#4f9b3a' }],
   };
 
   it('starts from a drawing that keeps them all', () => {

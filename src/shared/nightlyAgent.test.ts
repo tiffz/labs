@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
 import * as judge from '../../scripts/nightly/judge.mjs';
@@ -122,7 +124,7 @@ describe('what the nightly agent may change', () => {
     'e2e/visual/visual-regression.spec.ts-snapshots/drums-desktop.png',
     'e2e/helpers/axeAudit.ts',
     'e2e/smoke/responsive-all-apps.spec.ts',
-    'scripts/complexity-baseline.json',
+    'scripts/css-important-baseline.json',
     '.husky/pre-push',
   ])('leaves %s to a person', (path) => {
     expect(limitProblems([edit(path)])).toEqual(contains('outside the app code'));
@@ -525,5 +527,34 @@ describe('what stands between a pull request and main', () => {
     expect(why({ ...undo, limits: ['is not an exact undo'] })).toEqual(contains('exact undo'));
     expect(why({ ...undo, checks: [] })).toHaveLength(4);
     for (const undone of ['', 'def5678']) expect(why({ ...undo, undo: undone })).toEqual(contains('does not list as our merge'));
+  });
+});
+
+describe('the weekly plan usage it is given', () => {
+  /** The real command, with a stand-in for `gh` that finds nothing on GitHub. */
+  const next = (...args: string[]) => {
+    const bin = mkdtempSync(join(tmpdir(), 'nightly-gh-'));
+    try {
+      const gh = `#!/bin/sh\nif [ "$1" = repo ]; then echo '{"nameWithOwner":"a/b"}'; else echo '[]'; fi\n`;
+      writeFileSync(join(bin, 'gh'), gh, { mode: 0o755 });
+      const env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` };
+      return JSON.parse(execFileSync('node', ['scripts/nightly.mjs', 'next', ...args], { env, encoding: 'utf8' })) as { do: string; why: string };
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
+  };
+
+  it.each([
+    ['no number', []],
+    ['an empty one', ['--usage', '']],
+    ['a blank', ['--usage', ' ']],
+    ['a minus', ['--usage=-5']],
+    ['a share, not a percent', ['--usage', '0.85']],
+  ])('stops on %s', (_name, args) => {
+    expect(next(...args)).toEqual({ do: 'stop', why: expect.stringContaining('plan usage is unknown') });
+  });
+
+  it('takes a low number, even 0', () => {
+    expect(next('--usage', '0').why).not.toContain('usage');
   });
 });

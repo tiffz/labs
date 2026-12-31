@@ -5,6 +5,7 @@ import {
   performInterview,
   getInterviewConfig
 } from './interviewSystem';
+import { jobData } from '../data/jobData';
 
 describe('Interview System', () => {
   beforeEach(() => {
@@ -93,11 +94,42 @@ describe('Interview System', () => {
     });
   });
 
+  it('costs what the button says, however often they turn you down', () => {
+    for (const { id } of jobData)
+      for (let run = 0; run < 50; run++) {
+        let paid = 0;
+        for (let rejections = 0; ; rejections++) {
+          const { success, loveCost } = performInterview(id, rejections);
+          paid += loveCost;
+          if (success) break;
+        }
+        expect(paid, id).toBe(calculateInterviewCost(id));
+      }
+    expect(canAffordInterview(0, 'chef', 1)).toBe(true);
+  });
+
   it('gives a reason short enough for one line of the card, and none when you are hired', () => {
     const reasons = Array.from({ length: 200 }, () => performInterview('box_factory', 0).message!);
     expect(new Set(reasons).size).toBeGreaterThan(10);
     for (const reason of reasons) expect(reason.length).toBeLessThan(40);
     expect(performInterview('box_factory', 2).message).toBeUndefined();
+  });
+
+  // Three of three testers noticed the same line again.
+  it('tells you every reason once before one comes back, whichever job turns you down', async () => {
+    vi.resetModules();
+    const { performInterview: ask } = await import('./interviewSystem');
+    const jobs = ['box_factory', 'chef', 'artist'];
+    for (let round = 0; round < 3; round++) {
+      // No luck, so nobody hires you.
+      vi.spyOn(Math, 'random').mockReturnValue(0.99);
+      const heard = Array.from(
+        { length: 18 },
+        (_, i) => ask(jobs[i % 3], i % 2).message
+      );
+      expect(new Set(heard).size).toBe(18);
+    }
+    vi.restoreAllMocks();
   });
 
   describe('luck', () => {

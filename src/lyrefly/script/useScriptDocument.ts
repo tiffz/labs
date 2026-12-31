@@ -20,10 +20,6 @@ export function parseAndAnalyzeScript(markdownOrHtml: string): ParsedScriptResul
   return { blocks, pacingWarnings };
 }
 
-export async function loadScriptDocument(documentId: string): Promise<ScriptDocument | undefined> {
-  return lyreflyDb.scriptDocuments.get(documentId);
-}
-
 export async function saveScriptDocument(
   doc: ScriptDocument,
   options?: { notifySync?: boolean },

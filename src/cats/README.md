@@ -31,8 +31,12 @@ An incremental clicker game featuring an adorable cat in a 2D side-view world en
 
 ## Two versions
 
-`/cats/` is the live game, in this folder. A larger, unfinished version called _Meets Expectations_ is shelved in [`overhaul/`](overhaul/) and opens only at `/cats/overhaul/`. [`overhaul/STATUS.md`](overhaul/STATUS.md) says what state it is in, what the owner still has to judge, and how to finish it or remove it.
+`/cats/` is the live game, in this folder. A larger, unfinished version called _Meets Expectations_ is in [`overhaul/`](overhaul/) and opens only at `/cats/overhaul/`. [`overhaul/STATUS.md`](overhaul/STATUS.md) says what state it is in, what the owner still has to judge, and how to finish it or remove it.
 
 ## Development
 
 See [`../../AGENTS.md`](../../AGENTS.md) for agent workflow and `DEVELOPMENT.md` for architecture decision records.
+
+## Parked
+
+Deleted on 2026-12-30, restore from `39fac31a`: the notification queue.

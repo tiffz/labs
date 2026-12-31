@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildGestureDriveEnvelope } from './gestureDriveEnvelope';
-import {
-  addGestureDriveFolderTombstone,
-  clearAllGestureDriveTombstonesForTesting,
-} from './gestureDriveTombstones';
+import { removedFolders } from './gestureDriveTombstones';
 
 afterEach(() => {
-  clearAllGestureDriveTombstonesForTesting();
+  localStorage.clear();
 });
 
 describe('buildGestureDriveEnvelope', () => {
@@ -35,7 +32,7 @@ describe('buildGestureDriveEnvelope', () => {
   });
 
   it('includes deletion tombstones when present locally', () => {
-    addGestureDriveFolderTombstone('folder-deleted');
+    removedFolders.record(['folder-deleted']);
     const envelope = buildGestureDriveEnvelope({ packs: [], packFiles: [], drawHistory: [] });
     expect(envelope.deletedDriveFolderIds?.map((t) => t.folderId)).toEqual(['folder-deleted']);
   });

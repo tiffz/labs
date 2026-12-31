@@ -58,7 +58,7 @@ Any logic used by more than one app must live in `src/shared/**`. App directorie
 - Promote reusable logic into `src/shared/**` as source-of-truth modules.
 - If migration is needed, keep short-lived app-local adapter/re-export shims, then remove them once imports are updated.
 - New feature work should target shared modules directly when cross-app reuse is expected.
-- Guardrail: `src/shared/importBoundaries.test.ts` enforces a strict no app-to-app import rule.
+- Guardrail: `npm run check:import-boundaries` enforces a strict no app-to-app import rule.
 
 ## Labs debug mode (local development)
 
@@ -68,8 +68,7 @@ Use a single URL contract for “extra diagnostics on”: either `?debug` or `?d
 
 ### Implementation
 
-- URL parsing: [`src/shared/debug/readLabsDebugParams.ts`](src/shared/debug/readLabsDebugParams.ts) (`isLabsDebugEnabled`, `isLabsOverlayEnabled` for cats-style overlays).
-- Optional structured logs from app code: [`src/shared/debug/labsDebugLog.ts`](src/shared/debug/labsDebugLog.ts) (`labsDebug.info` / `labsDebug.debug` respect the same URL gate; `labsDebug.warn` always forwards in dev).
+- URL parsing: [`src/shared/utils/readLabsDebugParams.ts`](src/shared/utils/readLabsDebugParams.ts) (`isLabsDebugEnabled`, `isLabsOverlayEnabled` for cats-style overlays).
 - Shared debug chrome: [`src/shared/components/LabsDebugDock.tsx`](src/shared/components/LabsDebugDock.tsx) (collapse, **Copy bundle** → [`copyLabsDebugBundleToClipboard`](src/shared/debug/copyLabsDebugBundle.ts) for LLM/bug-report paste).
 - Vite middleware normalizes batched `{ logs: [...] }` and single-object bodies: [`src/shared/debug/debugLogPostBody.ts`](src/shared/debug/debugLogPostBody.ts).
 - Cats dev snapshots: `POST /__debug_snapshot` writes under `.debug-snapshots/` (gitignored). Optional Cursor hook: watch that folder to attach artifacts to a chat.
@@ -149,7 +148,7 @@ All music apps must ship mobile-first layouts and shared controls that remain us
 
 ### Pre-commit Checks
 
-Canonical agent/human gate: [`.cursor/rules/pre-commit-checks.mdc`](.cursor/rules/pre-commit-checks.mdc) (`npm run presubmit`). Husky runs the same steps on commit.
+Canonical agent/human gate: [`.agents/rules/shipping.md`](.agents/rules/shipping.md) (`npm run presubmit`). Husky runs the same steps on commit.
 
 Import boundaries are always validated via `npm run check:import-boundaries` so presubmit and CI enforce the same boundary guard.
 
@@ -158,7 +157,7 @@ Import boundaries are always validated via `npm run check:import-boundaries` so 
 GitHub Actions runs lint, app typechecks, tests, e2e smoke checks, and builds on code changes. Docs/assets deploys also run lint and fast tests before build.
 Production rollback is available through `.github/workflows/rollback.yml` (manual dispatch with a known-good commit SHA).
 
-**Pull requests (solo):** There is no human review. PRs exist so CI runs before merge and history stays searchable. Default: squash merge to `main`, delete branch. Full loop: [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md). Agent skills: `labs-babysit-pr`, `labs-split-to-prs`.
+**Pull requests (solo):** There is no human review. PRs exist so CI runs before merge and history stays searchable. Default: squash merge to `main`, delete branch. Full loop: [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md). Agent skill: `labs-babysit-pr`.
 
 **GitHub Actions:** Single merge gate — `CI/CD` **`test`** job. Pages deploy runs only from `ci.yml` after tests pass on `main`. See [`docs/CI_RELIABILITY.md`](docs/CI_RELIABILITY.md). When editing `.github/workflows/`, run `npm run check:workflows`.
 
@@ -198,7 +197,7 @@ Flaky-test patterns and fixes: [`docs/FLAKY_TESTS.md`](docs/FLAKY_TESTS.md).
 
 - `generationQualityInvariants.test.ts` — small generation matrix (~3 combos)
 - Hook tests colocated with extracted modules (`useWordsPlaybackLifecycle.test.ts`, etc.)
-- Guardrails (`spaGuardrails.test.ts`, `importBoundaries.test.ts`)
+- Guardrails (`spaGuardrails.test.ts`)
 
 **Full mode** includes BPM detection benchmarks (~2.5 min). Run manually when touching beat analysis:
 
@@ -222,9 +221,9 @@ npm run test:story:audit     # story generation + placeholder leak audits
 
 ### Pre-commit Hook Behavior
 
-See [`.cursor/rules/pre-commit-checks.mdc`](.cursor/rules/pre-commit-checks.mdc) for the full presubmit sequence. Husky may select fast vs full Vitest based on staged paths (beat benchmarks, cat regression).
+See [`.agents/rules/shipping.md`](.agents/rules/shipping.md) for the full presubmit sequence. The commit hook picks its tests from the staged paths (`scripts/run-staged-tests.mjs`).
 
-For canonical docs precedence when guidance conflicts, see `docs/SOURCE_OF_TRUTH.md`.
+When guidance conflicts, see [`AGENTS.md`](AGENTS.md) § Precedence.
 For rollback procedures, see `docs/ROLLBACK.md`.
 
 ### Pre-push Guardrail
@@ -317,7 +316,7 @@ Every app entry HTML must paint its resting background before any CSS loads, mus
   2. Attach `addEventListener("beforeinstallprompt", e => e.preventDefault())` and `"appinstalled"` listeners so Chrome never surfaces the install banner.
 - **No manifest, no SW.** Do not add `link rel="manifest"` or register a service worker in any app. The kill-switch worker in `public/sw.js` exists only to unregister old deployments and clear their caches.
 - **Cache headers.** HTML entries only set `<meta http-equiv="Cache-Control" content="no-cache" />`. The triple `no-cache, no-store, must-revalidate` was retired because `build-version.txt` polling already forces a reload on new releases, and aggressive `no-store` defeated useful HTTP caching.
-- **Canonical template.** `src/shared/templates/app-index.starter.html` encodes this contract. Start new apps by copying it verbatim.
+- **Canonical template.** `src/shared/templates/app-index.starter.html` encodes this contract. `npm run new:app` starts from it.
 
 ## Accessibility Baseline
 
@@ -370,7 +369,7 @@ Apps with a fixed content width and an optional footer (library, status) use a s
 ### Implementation
 
 - **Shared:** [`src/shared/layout/AppShellLayout.tsx`](src/shared/layout/AppShellLayout.tsx), [`app-shell-layout.css`](src/shared/layout/app-shell-layout.css), [`src/shared/layout/README.md`](src/shared/layout/README.md)
-- **New app starters:** copy [`app-index.starter.html`](src/shared/templates/app-index.starter.html), [`app-main.starter.tsx`](src/shared/templates/app-main.starter.tsx), [`app-layout.starter.css`](src/shared/templates/app-layout.starter.css) into `src/<app>/`
+- **New app starters:** `npm run new:app` fills in [`app-index.starter.html`](src/shared/templates/app-index.starter.html), [`app-main.starter.tsx`](src/shared/templates/app-main.starter.tsx), [`app-layout.starter.css`](src/shared/templates/app-layout.starter.css)
 - **Reference app:** Stanza — [`StanzaViewerLayout`](src/stanza/components/StanzaViewerLayout.tsx), [`stanza-viewer-layout.css`](src/stanza/stanza-viewer-layout.css), [`src/stanza/LAYOUT.md`](src/stanza/LAYOUT.md)
 - **Layout in CSS only** — width, gutter, and grid template belong in the app layout CSS file, not scattered `sx` on the workspace component
 - **Workbench width** — `width: var(--app-shell-content-width); max-width: 100%`, not `width: 100%` + `max-width` on siblings (prevents footer wider than the grid)
@@ -386,8 +385,9 @@ When stopping **mid-refactor** or after a multi-attempt bugfix (hand off **state
 1. Update the relevant iteration doc (`src/<app>/LAYOUT.md`, `PRACTICE_RAIL.md`, `DEVELOPMENT.md`) with **current state**, **pitfalls**, and **next step** — not a play-by-play history.
 2. If layout was touched, note whether browser verification and layout e2e were run.
 3. Do not leave duplicate width constants in TS; point to CSS tokens.
+4. Tell the next person: the goal in one sentence, what landed (files, commits), the exact next file or step, what blocks it (failing tests, snapshots, open decisions), and the checks you ran.
 
-Related: **process retrospective** → skill `labs-session-retrospective`. **Bug-fix handoff** → PR template § Bug-fix handoff. **Iteration handoff** → skill `labs-iteration-handoff`.
+Related: **process retrospective** → skill `labs-session-retrospective`. **Bug-fix handoff** → PR template § Bug-fix handoff.
 
 ## Bundle Splitting
 
@@ -437,11 +437,11 @@ Cross-app playback hooks, notation render order, portaled picker skins, and load
 - [`src/shared/hooks/PLAYBACK_HOOK_PATTERN.md`](src/shared/hooks/PLAYBACK_HOOK_PATTERN.md) — generation token, synchronous derived display state, real `stopAll`, required tests.
 - [`src/shared/music/PLAYBACK_RENDERING_AUDIT.md`](src/shared/music/PLAYBACK_RENDERING_AUDIT.md) — VexFlow step order, highlight persistence, shared boundaries.
 - [`src/shared/SHARED_UI_CONVENTIONS.md`](src/shared/SHARED_UI_CONVENTIONS.md) § Playback field selects — portaled appearance checklist.
-- [`.cursor/rules/playback-ui-regressions.mdc`](.cursor/rules/playback-ui-regressions.mdc) — agent rule for hot-path files.
+- [`.agents/rules/playback.md`](.agents/rules/playback.md) — agent rule for hot-path files.
 - Playwright smokes: [`e2e/playback-ui-regressions.spec.ts`](e2e/playback-ui-regressions.spec.ts) (see [`docs/REGRESSION_WORKFLOW.md`](docs/REGRESSION_WORKFLOW.md)).
 
 ## Continuous process improvement
 
-After meaningful work, review the session for durable process fixes—not only product fixes. Agents must **deliver** the retrospective block for substantial sessions (rule `session-retrospective-mandatory.mdc`); humans should do the same when closing a branch or PR.
+After meaningful work, review the session for durable process fixes—not only product fixes. Agents must **deliver** the retrospective block for substantial sessions (rule `shipping.md`); humans should do the same when closing a branch or PR.
 
 Full workflow: [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md). Agent skill: **`labs-session-retrospective`**. Index: [`docs/DEVELOPMENT_AGENT_INDEX.md`](docs/DEVELOPMENT_AGENT_INDEX.md).

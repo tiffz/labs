@@ -1,7 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- hook + provider share one Drive backup module */
 import {
   createContext,
-  useCallback,
   useContext,
   useMemo,
   type ReactNode,
@@ -9,13 +8,11 @@ import {
 import { LABS_ENCORE_GOOGLE_IDENTITY_CHANGED_EVENT } from '../../shared/google/encoreGoogleTokenStorage';
 import type { LabsAccountBackupSlotProps } from '../../shared/google/LabsAccountMenu';
 import type { LabsDriveBackupUiProps, LabsDriveConflictUiProps } from '../../shared/google/labsDriveBackupUiTypes';
-import type { LabsPortfolioConflictAnalysis } from '../../shared/drive/labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../../shared/google/LabsPortfolioConflictReviewDialog';
+import type { LabsPortfolioConflictAnalysis, LabsPortfolioConflictChoices } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import { getLabsDriveBackupRestrictionHashesFromEnv } from '../../shared/google/labsDriveTesterGate';
 import { useLabsGoogleSessionRefresh } from '../../shared/session/useLabsGoogleSessionRefresh';
 import { applyGestureMergedPayload } from '../db/gestureLocalData';
 import { resetGestureDriveAccessTokenFlight } from '../drive/readGestureDriveAccessToken';
-import type { GestureSyncPayload } from '../types';
 import {
   gestureGoogleClientConfigured,
   useGestureDriveBackup,
@@ -28,7 +25,7 @@ export type GestureDriveBackupContextValue = {
   /** @deprecated Always null (ADR 0020). Use conflictReview. */
   conflict: (LabsDriveConflictUiProps & { dialogTitleId: string }) | null;
   conflictReview: LabsPortfolioConflictAnalysis | null;
-  resolveConflictWithChoices: (choices: Map<string, LabsPortfolioConflictChoice>) => Promise<void>;
+  resolveConflictWithChoices: (choices: LabsPortfolioConflictChoices) => Promise<void>;
   cancelConflict: () => void;
   busy: boolean;
   /** Remote backup pack folder ids — probed during Organize when missing locally. */
@@ -48,11 +45,7 @@ export function useGestureDriveBackupContext(): GestureDriveBackupContextValue {
 }
 
 export function GestureDriveBackupProvider({ children }: { children: ReactNode }) {
-  const onMergePayload = useCallback(async (payload: GestureSyncPayload) => {
-    await applyGestureMergedPayload(payload);
-  }, []);
-
-  const backup = useGestureDriveBackup({ onMergePayload });
+  const backup = useGestureDriveBackup({ onMergePayload: applyGestureMergedPayload });
 
   useLabsGoogleSessionRefresh(() => {
     resetGestureDriveAccessTokenFlight();

@@ -14,6 +14,6 @@ Rhythm string parsing and the preset database shared by Drums, Words, and metron
 
 ## Contracts
 
-- **Editing presets:** follow skill [`labs-rhythm-preset`](../../../.cursor/skills/labs-rhythm-preset/SKILL.md) — every preset change must keep `presetIntegrity.test.ts` green (stroke counts vs time signature).
+- **Editing presets:** follow skill [`labs-rhythm-preset`](../../../.agents/skills/labs-rhythm-preset/SKILL.md) — every preset change must keep `presetIntegrity.test.ts` green (stroke counts vs time signature).
 - Parser and player are UI-free; React integration goes through `usePlayback.ts`.
 - Scheduling goes through [`../playback/`](../playback/README.md) — no ad-hoc `setTimeout` audio.

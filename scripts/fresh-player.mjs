@@ -56,7 +56,7 @@ async function serve([dir, url, ...flags]) {
     ? JSON.parse(fs.readFileSync(flags[flags.indexOf('--plant') + 1], 'utf8'))
     : [];
   const browser = await chromium.launch({ args: ['--disable-audio-output'] });
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ viewport, isMobile: isPhone, hasTouch: isPhone });
   // Code changes during a session must not reload the page under the tester.
   await page.routeWebSocket(/.*/, () => {});
   const planted = new Set();

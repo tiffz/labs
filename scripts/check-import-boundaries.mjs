@@ -2,32 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const APP_DIRS = new Set([
-  'cats',
-  'chords',
-  'corp',
-  'count',
-  'drums',
-  'forms',
-  'melodia',
-  'pitch',
-  'scales',
-  'stanza',
-  'story',
-  'ui',
-  'words',
-  'zines',
-  'encore',
-  'sight',
-  'gesture',
-  'zinebox',
-  'lyrefly',
-  'palette',
-  'scrapboard',
-  'muscle',
-  'midi',
-  'maqam',
-]);
+/** Tests that hold every app to the same rules. They may read each app, and no app may read them. */
+const TESTS_OF_EVERY_APP = 'mergeLaws';
 
 function collectTsFiles(dir, out) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -43,23 +19,15 @@ function collectTsFiles(dir, out) {
 }
 
 function extractImportSpecifiers(source) {
-  const specs = [];
-  const importFromRe = /from\s+['"]([^'"]+)['"]/g;
-  const dynamicImportRe = /import\(\s*['"]([^'"]+)['"]\s*\)/g;
-
-  let match = null;
-  while ((match = importFromRe.exec(source)) !== null) {
-    specs.push(match[1]);
-  }
-  while ((match = dynamicImportRe.exec(source)) !== null) {
-    specs.push(match[1]);
-  }
-  return specs;
+  return [...source.matchAll(/\b(?:from|import)[\s(]*['"]([^'"]+)['"]/g)].map((match) => match[1]);
 }
 
 function run() {
   const thisFileDir = path.dirname(fileURLToPath(import.meta.url));
   const srcRoot = path.resolve(thisFileDir, '..', 'src');
+  // Every folder but `shared`, so `labsHome` and a folder without a page count too.
+  const folders = fs.readdirSync(srcRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+  const APP_DIRS = new Set(folders.map((entry) => entry.name).filter((name) => name !== 'shared'));
   const files = [];
   collectTsFiles(srcRoot, files);
 
@@ -69,6 +37,7 @@ function run() {
     const relFromSrc = path.relative(srcRoot, file).replaceAll(path.sep, '/');
     const sourceApp = relFromSrc.split('/')[0] ?? '';
     if (!APP_DIRS.has(sourceApp) && sourceApp !== 'shared') continue;
+    if (sourceApp === TESTS_OF_EVERY_APP) continue;
 
     const text = fs.readFileSync(file, 'utf8');
     const specs = extractImportSpecifiers(text);

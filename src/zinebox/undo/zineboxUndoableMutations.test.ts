@@ -3,11 +3,11 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { zineboxDb } from '../db/zineboxDb';
 import {
-  listZineboxDeletedStackTombstones,
-  listZineboxStackMembershipRemovalTombstones,
+  removedComics,
+  removedStackMemberships,
+  removedStacks,
   stackMembershipTombstoneId,
-} from '../drive/zineboxDriveStackTombstones';
-import { listZineboxComicTombstones } from '../drive/zineboxDriveTombstones';
+} from '../drive/zineboxDriveTombstones';
 import type { ZineboxCollection, ZineboxComic } from '../types';
 import {
   appendComicToStackUndoable,
@@ -51,17 +51,17 @@ describe('zineboxUndoableMutations', () => {
     expect(commit).not.toBeNull();
     expect(await zineboxDb.comics.get('a')).toBeUndefined();
     expect(await zineboxDb.comicFiles.get('a')).toBeUndefined();
-    expect(listZineboxComicTombstones().map((t) => t.id)).toContain('a');
+    expect([...removedComics.goneIds()]).toContain('a');
 
     await commit!.undo();
     expect(await zineboxDb.comics.get('a')).toMatchObject({ id: 'a' });
     expect(await zineboxDb.comicFiles.get('a')).toBeDefined();
-    expect(listZineboxComicTombstones().map((t) => t.id)).not.toContain('a');
+    expect([...removedComics.goneIds()]).not.toContain('a');
     expect((await zineboxDb.collections.get('stack-1'))?.itemIds).toContain('a');
 
     await commit!.redo();
     expect(await zineboxDb.comics.get('a')).toBeUndefined();
-    expect(listZineboxComicTombstones().map((t) => t.id)).toContain('a');
+    expect([...removedComics.goneIds()]).toContain('a');
   });
 
   it('remove from stack: undo restores the row and clears the membership tombstone', async () => {
@@ -73,11 +73,11 @@ describe('zineboxUndoableMutations', () => {
     const commit = await removeComicFromStackUndoable('stack-1', 'b', comicsById(all));
     expect((await zineboxDb.collections.get('stack-1'))?.itemIds).toEqual(['a', 'c']);
     const membershipId = stackMembershipTombstoneId('stack-1', 'b');
-    expect(listZineboxStackMembershipRemovalTombstones().map((t) => t.id)).toContain(membershipId);
+    expect([...removedStackMemberships.goneIds()]).toContain(membershipId);
 
     await commit!.undo();
     expect((await zineboxDb.collections.get('stack-1'))?.itemIds).toEqual(['a', 'b', 'c']);
-    expect(listZineboxStackMembershipRemovalTombstones().map((t) => t.id)).not.toContain(
+    expect([...removedStackMemberships.goneIds()]).not.toContain(
       membershipId,
     );
   });
@@ -89,11 +89,11 @@ describe('zineboxUndoableMutations', () => {
 
     const commit = await removeComicFromStackUndoable('stack-1', 'b', comicsById(all));
     expect(await zineboxDb.collections.get('stack-1')).toBeUndefined();
-    expect(listZineboxDeletedStackTombstones().map((t) => t.id)).toContain('stack-1');
+    expect([...removedStacks.goneIds()]).toContain('stack-1');
 
     await commit!.undo();
     expect((await zineboxDb.collections.get('stack-1'))?.itemIds).toEqual(['a', 'b']);
-    expect(listZineboxDeletedStackTombstones().map((t) => t.id)).not.toContain('stack-1');
+    expect([...removedStacks.goneIds()]).not.toContain('stack-1');
   });
 
   it('create stack: undo deletes it with a deletion tombstone; redo restores it', async () => {
@@ -105,11 +105,11 @@ describe('zineboxUndoableMutations', () => {
 
     await commit.undo();
     expect(await zineboxDb.collections.get(collection.id)).toBeUndefined();
-    expect(listZineboxDeletedStackTombstones().map((t) => t.id)).toContain(collection.id);
+    expect([...removedStacks.goneIds()]).toContain(collection.id);
 
     await commit.redo();
     expect((await zineboxDb.collections.get(collection.id))?.itemIds).toEqual(['a', 'b']);
-    expect(listZineboxDeletedStackTombstones().map((t) => t.id)).not.toContain(collection.id);
+    expect([...removedStacks.goneIds()]).not.toContain(collection.id);
   });
 
   it('append to stack: undo restores the prior members and records a removal tombstone', async () => {
@@ -124,11 +124,11 @@ describe('zineboxUndoableMutations', () => {
     await commit!.undo();
     expect((await zineboxDb.collections.get('stack-1'))?.itemIds).toEqual(['a', 'b']);
     const membershipId = stackMembershipTombstoneId('stack-1', 'c');
-    expect(listZineboxStackMembershipRemovalTombstones().map((t) => t.id)).toContain(membershipId);
+    expect([...removedStackMemberships.goneIds()]).toContain(membershipId);
 
     await commit!.redo();
     expect((await zineboxDb.collections.get('stack-1'))?.itemIds).toContain('c');
-    expect(listZineboxStackMembershipRemovalTombstones().map((t) => t.id)).not.toContain(
+    expect([...removedStackMemberships.goneIds()]).not.toContain(
       membershipId,
     );
   });

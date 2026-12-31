@@ -36,7 +36,19 @@
       }
     ]
   },
-  "siblings": "Every check that runs only in a hook. The agents' own rule says to check the push log, which relies on someone remembering.",
+  "siblings": {
+    "search": "On 2026-12-30, every check in the two hooks and presubmit, for one that CI does not run too. CI runs the rest.",
+    "found": [
+      {
+        "where": "scripts/check-opsec.mjs --staged and --push",
+        "issue": "CI scans with --repo, after the push. Only the hooks can stop a commit before it is public."
+      },
+      {
+        "where": "npm run check:nightly-limits",
+        "issue": "Only presubmit runs it. The nightly agent's merge command checks the same limits."
+      }
+    ]
+  },
   "wrongIf": "A pull request goes red on a check that presubmit runs, and its push log shows no presubmit, from a branch cut after this fix.",
   "fix": {
     "prs": ["this"],

@@ -99,6 +99,8 @@ export class CatGameStateManager {
   private lastWandPosition: { x: number; y: number } = { x: 0, y: 0 };
   private lastWandMoveTime = 0;
   private lastVelocity = 0;
+  /** You moved or tapped the feather since the last pounce. The cat leaves a still one alone. */
+  private isFeatherAlive = false;
 
   constructor(initialState: Partial<CatGameState>, events: CatGameEvents) {
     this.state = {
@@ -142,6 +144,7 @@ export class CatGameStateManager {
       processWandMovement: (position: { x: number; y: number }, timestamp: number) => {
         if (!this.state.wandMode) return;
 
+        if (position.x !== this.lastWandPosition.x || position.y !== this.lastWandPosition.y) this.isFeatherAlive = true;
         this.updateConfidenceFromMovement(position, timestamp);
         this.checkForPounce(timestamp);
       },
@@ -151,6 +154,7 @@ export class CatGameStateManager {
         if (!this.state.wandMode) return;
 
         this.state.lastClickTime = timestamp;
+        this.isFeatherAlive = true;
         
         // Calculate click effectiveness based on proximity
         const clickPower = CatGameStateManager.CONFIDENCE_MULTIPLIERS.CLICK_BOOST * this.state.proximityMultiplier;
@@ -296,6 +300,7 @@ export class CatGameStateManager {
     
     // Additional safeguards: only pounce if wand mode is active and enough time has passed
     if (this.state.wandMode && 
+        this.isFeatherAlive &&
         this.state.pounceConfidence > CatGameStateManager.CONFIDENCE_THRESHOLDS.POUNCE_TRIGGER && 
         timeSinceLastPounce > CatGameStateManager.COOLDOWNS.POUNCE &&
         timestamp > this.state.lastPounceTime) { // Ensure timestamp is valid and not in the past
@@ -358,6 +363,7 @@ export class CatGameStateManager {
 
   private resetPounceState() {
     this.state.pounceConfidence = 0;
+    this.isFeatherAlive = false;
     this.velocityHistory = [];
     this.state.movementNovelty = 1.0;
   }

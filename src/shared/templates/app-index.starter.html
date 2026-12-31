@@ -17,19 +17,21 @@
       theme stylesheet loads. Keep this string tiny - two declarations only.
       The background MUST match the app's resting body background.
     -->
-    <style>html{color-scheme:light;background:#ffffff;color:#1e293b}</style>
+    <style>html{color-scheme:light;background:#f8fafc;color:#1e293b}</style>
 
     <!--
       HTML shell cache-busting. Combined with the build-version.txt reload
       hook, this keeps users from being stuck on a stale SPA shell after a
       deploy. DO NOT add a manifest or service worker here; labs deliberately
       opts out of PWA install prompts (see vite.config.ts). Use a single
-      Cache-Control meta only (see spaGuardrails + .cursor/rules/app-entry-html).
+      Cache-Control meta only (see spaGuardrails + .agents/rules/platform).
     -->
     <meta http-equiv="Cache-Control" content="no-cache" />
 
     <title>TODO: App Name - Tiff Zhang Labs</title>
     <meta name="description" content="TODO: describe this app." />
+    <!-- Keeps an unlisted app out of search. Take it out when the app goes public. -->
+    <meta name="robots" content="noindex" />
     <link rel="canonical" href="https://labs.tiffzhang.com/TODO_APP/" />
 
     <!-- Social share metadata. -->
@@ -53,13 +55,7 @@
     -->
     <link rel="stylesheet" href="/styles/shared.css" />
 
-    <!--
-      Self-host any webfonts via @fontsource (see src/shared/ui/fonts/).
-      DO NOT add <link rel="stylesheet" href="https://fonts.googleapis.com/...">
-      in new apps: Google Fonts blocks the render, fights the critical CSS
-      above, and leaks to a third party. Pull in the font via JS (fontsource)
-      and gate rendering with font-display: swap.
-    -->
+    <!-- Web fonts are self-hosted through @fontsource (src/shared/ui/fonts/), never linked from Google. -->
     <!--
       Cookie / analytics consent (GA4) + theming. Keep this trio together:
       1) labs-cookie-consent.css — layout and tokens (--labs-cc-*).
@@ -80,10 +76,5 @@
     </noscript>
     <div id="root"></div>
     <script type="module" src="/TODO_APP/main.tsx"></script>
-    <!--
-      Layout shell: copy app-main.starter.tsx + app-layout.starter.css from
-      src/shared/templates/ when the app has header + scroll + optional footer.
-      See src/shared/layout/README.md
-    -->
   </body>
 </html>

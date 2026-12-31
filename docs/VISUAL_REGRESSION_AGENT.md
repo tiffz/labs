@@ -2,7 +2,7 @@
 
 How AI agents review screenshot diffs, decide update vs bug, and keep baselines aligned with **Linux CI** (canonical).
 
-Related: [`REGRESSION_WORKFLOW.md`](REGRESSION_WORKFLOW.md) · skill [`labs-visual-regression`](../.cursor/skills/labs-visual-regression/SKILL.md) · rule [`.cursor/rules/visual-regression-agent.mdc`](../.cursor/rules/visual-regression-agent.mdc)
+Related: [`REGRESSION_WORKFLOW.md`](REGRESSION_WORKFLOW.md) · skill [`labs-visual-regression`](../.agents/skills/labs-visual-regression/SKILL.md) · rule [`.agents/rules/testing.md`](../.agents/rules/testing.md)
 
 ## Why agents care
 
@@ -22,7 +22,7 @@ Check baseline freshness with `git log -1 --format=%cs -- e2e/visual/apps.visual
 
 | Trigger                                                                | Action                                                                               |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| User asks to review CI visual warning                                  | Download artifacts → review → import or fix                                          |
+| CI's visual step failed                                                | Download artifacts → review → import or fix                                          |
 | PR touches `src/shared/**`, `/ui/**`, app CSS, fonts, homepage catalog | Run or inspect visual diffs before merge                                             |
 | Intentional UI redesign in one app                                     | Filter update: `-g "encore desktop"`                                                 |
 | Global font/tooling change                                             | `npm run test:e2e:visual:update:fresh` **from Linux** (CI artifact import or CI job) |
@@ -63,7 +63,7 @@ Or locally after `npm run test:e2e:visual`:
 
 ### 2. Review each failure (human or vision)
 
-Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) (skill [`labs-visual-judge`](../.cursor/skills/labs-visual-judge/SKILL.md)) — Tier 1 must-fix rows are never baselined over. Summary verdicts:
+Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) — Tier 1 must-fix rows are never baselined over. Summary verdicts:
 
 | Verdict            | Signals                                                                                                                                | Action                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -95,7 +95,7 @@ Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBR
 node scripts/import-visual-baselines-from-artifacts.mjs /tmp/labs-visual-artifacts/test-results
 ```
 
-**First-time routes (no committed baseline yet)** — after a push, download the advisory run's `visual-regression-artifacts` and add `--include-new` so brand-new snapshots are imported too:
+**First-time routes (no committed baseline yet)** — after a push, download the run's `visual-regression-artifacts` and add `--include-new` so brand-new snapshots are imported too:
 
 ```bash
 node scripts/import-visual-baselines-from-artifacts.mjs /tmp/labs-visual-artifacts/test-results --include-new
@@ -125,7 +125,7 @@ PR / commit body must list:
 
 ### 5. Verify
 
-- Push and confirm CI visual step has **no warning** (cross-cutting diffs) or inspect nightly visual job
+- Push and confirm CI's visual step passes
 - `npm run presubmit` (unit tests; visual is separate)
 
 ## CI integration (current)

@@ -2,7 +2,7 @@
  * MIREX-style tempo accuracy metrics.
  *
  * Deliberately pure and detector-agnostic: it takes two numbers. The repo's previous accuracy
- * check, `bpmAccuracyTest.ts`, scored an estimate using the SAME onset detector that produced it,
+ * check, the old `bpmAccuracyTest.ts`, scored an estimate using the SAME onset detector that produced it,
  * so any self-consistent implementation scored well — including a wrong one. A metric that shares
  * machinery with the thing it measures cannot measure it.
  *

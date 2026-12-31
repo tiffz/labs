@@ -151,13 +151,9 @@ import {
 import { backfillStanzaVideoThumbnailIfNeeded } from '../utils/stanzaVideoThumbnail';
 import { fetchYoutubeOEmbedTitle } from '../utils/stanzaYoutubeMeta';
 import {
-  addStanzaDriveTombstone,
-  clearStanzaDriveTombstone,
+  recordStanzaSongRemoved,
+  restoreStanzaSong,
 } from '../drive/stanzaDriveTombstones';
-import {
-  addStanzaYoutubeTombstone,
-  clearStanzaYoutubeTombstone,
-} from '../drive/stanzaYoutubeTombstones';
 import {
   findStanzaSongByMediaFingerprint,
   resolveStanzaPlaybackUrlParamsForSong,
@@ -202,6 +198,7 @@ import {
 } from '../db/updateStanzaSongRow';
 import {
   applyStanzaSongPatch,
+  hasFailedStanzaEdit,
   notePendingStanzaEdit,
   takeDroppedStanzaEdits,
   type StanzaSongPatch,
@@ -250,6 +247,7 @@ import { labsPlaybackSafeCall } from '../../shared/utils/labsPlaybackSafeCall';
 import { applyStanzaYoutubeControllerMix } from '../utils/stanzaYoutubeMixVolume';
 import { useBeatLibraryMigration } from '../hooks/useBeatLibraryMigration';
 import { backfillStanzaMarkerIds } from '../db/stanzaMarkerIdBackfill';
+import { undoAddedStanzaSong } from '../db/undoAddedStanzaSong';
 import { useStanzaDriveDeepLink } from '../hooks/useStanzaDriveDeepLink';
 import StanzaSuggestSectionsDialog from './StanzaSuggestSectionsDialog';
 import {
@@ -467,6 +465,8 @@ export default function StanzaWorkspace() {
   const [suggestSectionsOpen, setSuggestSectionsOpen] = useState(false);
   const oembedAttemptedRef = useRef(new Set<string>());
   const [localUploadError, setLocalUploadError] = useState<string | null>(null);
+  /** The message about a failed save, until every failed edit has been replaced by a saved one. */
+  const failedSaveMessageRef = useRef<string | null>(null);
   const [youtubePlayerErrorCode, setYoutubePlayerErrorCode] = useState<
     number | null
   >(null);
@@ -644,20 +644,10 @@ export default function StanzaWorkspace() {
         stats: {},
         updatedAt: Date.now(),
       };
+      const wasRemoved = restoreStanzaSong(row);
       await stanzaDb.songs.put(row);
       if (!isReplayingRef.current) {
-        const id = rowId;
-        const snap = structuredClone(row);
-        pushUndo({
-          undo: async () => {
-            await stanzaDb.takes.where('songId').equals(id).delete();
-            await stanzaDb.songs.delete(id);
-            setSelectedId((cur) => (cur === id ? null : cur));
-          },
-          redo: async () => {
-            await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
-          },
-        });
+        pushUndo(undoAddedStanzaSong(row, wasRemoved, setSelectedId));
       }
       void (async () => {
         const t = await fetchYoutubeOEmbedTitle(videoId);
@@ -1470,9 +1460,20 @@ export default function StanzaWorkspace() {
       try {
         const result = await write();
         note.clear();
+        const shown = failedSaveMessageRef.current;
+        if (shown && !hasFailedStanzaEdit()) {
+          failedSaveMessageRef.current = null;
+          setLocalUploadError((current) => (current === shown ? null : current));
+        }
         return result;
       } catch (error) {
         note.failed();
+        const message = describeStanzaSaveError(
+          error,
+          "Couldn't save your last change. Reload the page to try again."
+        );
+        failedSaveMessageRef.current = message;
+        setLocalUploadError(message);
         throw error;
       }
     },
@@ -1872,6 +1873,7 @@ export default function StanzaWorkspace() {
       .equals(imp.videoId)
       .first();
     if (existing) {
+      restoreStanzaSong(existing);
       const boot: { songId: string; seekSec?: number; rate?: number } = {
         songId: existing.id,
       };
@@ -1918,6 +1920,7 @@ export default function StanzaWorkspace() {
       stats: {},
       updatedAt: Date.now(),
     };
+    const wasRemoved = restoreStanzaSong(row);
     await stanzaDb.songs.put(row);
     // Push a real history entry so a subsequent browser Back returns to the library hero
     // instead of leaving Stanza for whatever site preceded it.
@@ -1930,19 +1933,7 @@ export default function StanzaWorkspace() {
     setSelectedId(row.id);
     setYtPaste('');
     if (!isReplayingRef.current) {
-      const id = rowId;
-      const snap = structuredClone(row);
-      pushUndo({
-        undo: async () => {
-          await stanzaDb.takes.where('songId').equals(id).delete();
-          await stanzaDb.songs.delete(id);
-          setSelectedId((cur) => (cur === id ? null : cur));
-        },
-        redo: async () => {
-          await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
-          setSelectedId(id);
-        },
-      });
+      pushUndo(undoAddedStanzaSong(row, wasRemoved, setSelectedId));
     }
     void (async () => {
       const t = await fetchYoutubeOEmbedTitle(imp.videoId);
@@ -1975,19 +1966,7 @@ export default function StanzaWorkspace() {
         );
         setSelectedId(row.id);
         if (!isReplayingRef.current) {
-          const id = row.id;
-          const snap = structuredClone(row);
-          pushUndo({
-            undo: async () => {
-              await stanzaDb.takes.where('songId').equals(id).delete();
-              await stanzaDb.songs.delete(id);
-              setSelectedId((cur) => (cur === id ? null : cur));
-            },
-            redo: async () => {
-              await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
-              setSelectedId(id);
-            },
-          });
+          pushUndo(undoAddedStanzaSong(row, false, setSelectedId));
         }
       } catch (e) {
         setLocalUploadError(describeStanzaSaveError(e));
@@ -2085,10 +2064,9 @@ export default function StanzaWorkspace() {
       // `driveSourceFileId` tombstone so the auto-pull merge stops re-adding it from Drive's
       // `progress.json`, the URL bootstrap stops re-importing the same `?df=` link, and other
       // devices see the deletion via the next push of the envelope's `deletedDriveSourceFileIds`.
+      recordStanzaSongRemoved(prevSnap);
       const driveFileId = prevSnap.driveSourceFileId?.trim();
-      const youtubeVideoId = prevSnap.ytId?.trim();
       if (driveFileId) {
-        addStanzaDriveTombstone(driveFileId);
         // If the current URL still points at this Drive file, strip the deep-link params so a
         // refresh doesn't fall into the bootstrap path (and so the address bar reflects reality).
         if (typeof window !== 'undefined') {
@@ -2103,28 +2081,20 @@ export default function StanzaWorkspace() {
           }
         }
       }
-      if (youtubeVideoId) {
-        addStanzaYoutubeTombstone(youtubeVideoId);
-      }
-
       if (!isReplayingRef.current) {
         pushUndo({
           undo: async () => {
+            restoreStanzaSong(prevSnap);
             await stanzaDb.songs.put(stanzaSongRestoredByUndo(prevSnap));
             for (const t of prevTakes) {
               await stanzaDb.takes.put(t);
             }
-            // Undoing the delete = "I didn't mean to remove this" — drop the tombstone so the
-            // next sync doesn't immediately wipe the row again from another device.
-            if (driveFileId) clearStanzaDriveTombstone(driveFileId);
-            if (youtubeVideoId) clearStanzaYoutubeTombstone(youtubeVideoId);
             if (wasSelected) setSelectedId(prevSnap.id);
           },
           redo: async () => {
             await stanzaDb.takes.where('songId').equals(id).delete();
             await stanzaDb.songs.delete(id);
-            if (driveFileId) addStanzaDriveTombstone(driveFileId);
-            if (youtubeVideoId) addStanzaYoutubeTombstone(youtubeVideoId);
+            recordStanzaSongRemoved(prevSnap);
             if (wasSelected) setSelectedId(null);
           },
         });
@@ -2318,7 +2288,12 @@ export default function StanzaWorkspace() {
         row.localAudioBlob
           ? stanzaSongAfterRemovingUploadedPracticeAudio(row)
           : row
-    );
+    ).catch((e: unknown) => {
+      setLocalUploadError(
+        describeStanzaSaveError(e, "Couldn't remove the file. Try again.")
+      );
+      return null;
+    });
     if (!saved?.prev.localAudioBlob) return;
     const prevSnap = structuredClone(saved.prev);
     const { next } = saved;

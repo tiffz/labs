@@ -393,7 +393,7 @@ export interface BpmTestCase {
  * stayed green.
  *
  * These additions widen both axes. Some are EXPECTED TO FAIL on the current detector; that is the
- * point — see `docs/adr` and `.agents/rules/guardrails-must-be-falsifiable.md`. They are kept out
+ * point — see `docs/adr` and `.agents/rules/testing.md`. They are kept out
  * of the pass-rate gate via `OCTAVE_AND_RATE_PROBE_CASES` so they report signal without turning
  * the ratchet red on day one.
  */

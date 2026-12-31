@@ -95,7 +95,7 @@ Mirror Stanza (blobs) or Scales (metadata-only). Prefer `createLabsPortfolioDriv
 | Jobs      | `LabsBlockingJobProvider` when uploads/imports exist | `withBlockingJob` on user jobs |
 | OAuth     | `ensureLabsGoogleAccessTokenForDrive()`              | Scope wrapper if needed        |
 
-**App-local modules:** `*DriveEnvelope`, `*DriveMerge` (+ tests), `*DriveConflict` (`silent_union`), `*DriveSyncMeta`, `*LocalData`, optional sidecar sync. Call `notify*LocalChange({ immediate: true })` on bulk import so auto-push is not swallowed by priming skip.
+**App-local modules:** `*DriveEnvelope`, `*DriveMerge` (+ tests), `*DriveConflict` (`silent_union`), `*DriveSyncMeta`, `*LocalData`, optional sidecar sync. Call `notify*LocalChange({ immediate: true })` on bulk import, to send at once and not after the 3 s wait.
 
 **Wiring checklist**
 

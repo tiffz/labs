@@ -39,7 +39,7 @@ No single layer is sufficient. **Agents must not remove or bypass a layer** with
 | **Zine Box** | `progress.json`; comic PDFs in `comics/`; tombstones + stack membership removals                                                                                                         | Sample fixtures; blobs until uploaded                                             |
 | **Lyrefly**  | `progress.json` (gallery summaries + project tombstones); full project package (`project.json`, layout, script, page/visual-dev JSON + blobs, archive, snapshots) under `projects/{id}/` | `dirtySync` ledger; page reference/mockup/character rows (not in package yet)     |
 
-**Rule:** If the UI shows it as “saved” or “backed up,” it must appear in the envelope **or** a documented sidecar path with upload **before** envelope write. See Stanza `main_audio/` parity in `stanza-drive-sync.mdc`.
+**Rule:** If the UI shows it as “saved” or “backed up,” it must appear in the envelope **or** a documented sidecar path with upload **before** envelope write. See Stanza `main_audio/` parity in `drive-sync.md`.
 
 ---
 
@@ -154,7 +154,7 @@ Encore's library those in [`src/encore/ARCHITECTURE.md`](../src/encore/ARCHITECT
 - [ ] Merge test: local edit + remote edit → both preserved or explicit user choice
 - [ ] Sidecar uploaded **before** envelope if bytes live outside JSON
 - [ ] Post-merge hydrate if sidecar referenced from merged rows
-- [ ] `notify*LocalChange({ immediate: true })` on bulk import (auto-sync priming skip)
+- [ ] `notify*LocalChange({ immediate: true })` on bulk import (sends at once, without the 3 s wait)
 
 ### Delete or “remove from collection” UX
 
@@ -171,6 +171,13 @@ Encore's library those in [`src/encore/ARCHITECTURE.md`](../src/encore/ARCHITECT
 - [ ] Never offer blind “Use Drive / Keep device” for rows with rich embedded content
 - [ ] The merge result goes through `keepEveryRow` before any write (`labsDriveKeepEveryRow.ts`)
 - [ ] An answer to a conflict counts only for the values that the dialog showed
+
+### A pick in the review dialog
+
+- [ ] The app's test file runs `describeConflictPicks` (`src/shared/drive/test/conflictPickSuite.tsx`): real dialog, real hook, two devices
+- [ ] Read a pick with `labsPortfolioConflictKey(kind, id)`, never a bare id
+- [ ] A pick decides only what the two copies dispute. Make the picked copy the newest (`stampPickedRows`), then run the normal merge, so everything else still unions
+- [ ] A pick counts only while the values it chose between are the same (`conflictPicksStillHold`). Give each analysis row those values in `decides`; clocks also move with other edits
 
 ### Push / auto-sync lifecycle
 
@@ -249,26 +256,24 @@ do not reintroduce fixed-delay retry loops at call sites. The auto-pull floor
 
 ---
 
-## Testing expectations
+## Known gaps
 
----
+Open gaps live in one place: [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) § Drive sync and saved data.
+Add one there when you find it, and delete it when you fix it. Expected limits, not gaps:
 
-## Known gaps (tracked)
+- Clearing site data wipes the undo rings. Recover from Drive revisions, pins or the Recover UI.
+- Deleting a Lyrefly project leaves its package files in Drive.
+- Gesture packs start on Drive; tags and source edits start in Dexie.
+- Encore, once after the update of December 2026: a field that older code cleared and had not sent comes back.
+  Its library has no version to compare with, so filled beats empty.
 
-| Priority | Gap                                                     | Mitigation today                                                                                                                                               |
-| -------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1       | Stanza ↔ Encore dual stores                             | Federated overlay ADR accepted; not wired ([`design-explorations/stanza-encore-overlay-migration.md`](design-explorations/stanza-encore-overlay-migration.md)) |
-| P1       | Gesture local-blob packs                                | Drive-first empty copy + Dexie-first tags/source                                                                                                               |
-| P2       | Scales delete UX                                        | No delete shipped                                                                                                                                              |
-| P2       | Multi-tab same app (portfolio apps + Stanza)            | Closed — `withLabsDriveSyncLock` Web Lock serializes pull/merge/push across tabs                                                                               |
-| P2       | Encore: after the update, a cleared field can come back | Only a field that older code cleared and had not sent. Its library has no version to compare with, so filled beats empty once                                  |
-| P2       | Clear site data wipes undo rings                        | Expected — rings are IndexedDB; recovery = Drive revisions / pins / Recover UI                                                                                 |
-| P2       | Lyrefly project delete has no UI yet                    | `deleteLyreflyProject()` exists; no gallery delete action yet                                                                                                  |
-| P2       | Lyrefly package bytes outside envelope revision UI      | Drive file versions on `projects/{id}/`; envelope recovery covers gallery only                                                                                 |
+**Red-team audit (2026-07-21).** 32 findings, now in git history. Comments that cite "red-team #n"
+mean its numbers, and the backlog lists what is still open as "audit n".
 
-Add rows to [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) when discovered; remove when fixed.
-
-**Red-team (2026-07-21):** a multi-agent adversarial audit produced [`DRIVE_SYNC_REDTEAM_2026-07.md`](DRIVE_SYNC_REDTEAM_2026-07.md) — 32 confirmed findings. Fixed: history-recovery revision ordering (#25), placeholder/`schemaVersion` decoupling (#23). Tracked remainder in `PROCESS_BACKLOG.md` § Drive-sync red-team. **Note:** the 11 layers above defend _data loss_, not _API abuse_ — that is the request governor's job (§ API rate limiting).
+**`drive.file` is load-bearing.** Google refuses to trash or change a file the app did not make. That,
+and not app code, is what stops a bug from wiping the whole Drive; `drive.readonly` adds no write.
+Treat a wider write scope, or a Picker that grants write to folders a person already has, as removing
+a defence: add ownership checks to every trash walk first, and write an ADR.
 
 ---
 

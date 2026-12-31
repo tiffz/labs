@@ -22,4 +22,4 @@ Cross-app Drive v3 plumbing. App-agnostic: apps supply config, this layer owns t
 - **Deletes need tombstones** — local row removal without a tombstone resurrects on merge.
 - Sign-in and token flow live in [`../google/`](../google/README.md), not here.
 
-Skill: [`labs-drive-backup`](../../../.cursor/skills/labs-drive-backup/SKILL.md). Sync architecture: [`docs/LOCAL_FIRST_SYNC.md`](../../../docs/LOCAL_FIRST_SYNC.md).
+Skill: [`labs-drive-backup`](../../../.agents/skills/labs-drive-backup/SKILL.md). Sync architecture: [`docs/LOCAL_FIRST_SYNC.md`](../../../docs/LOCAL_FIRST_SYNC.md).

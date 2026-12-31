@@ -7,7 +7,7 @@ import type { StanzaSong } from '../db/stanzaDb';
  *
  * `metronomeSongCalibration.source` distinguishes a tempo the user TAPPED from one the analyzer
  * WROTE. Scoring against an analysis-sourced calibration would compare the detector to itself and
- * report ~100% forever — the same circularity that made `bpmAccuracyTest.ts` unable to fail.
+ * report ~100% forever — the same circularity that made the old `bpmAccuracyTest.ts` unable to fail.
  */
 
 function song(p: Partial<StanzaSong> = {}): StanzaSong {

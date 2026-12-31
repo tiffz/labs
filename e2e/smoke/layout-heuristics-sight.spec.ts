@@ -4,7 +4,7 @@ import { runHorizontalScrollHeuristicInBrowser } from '../helpers/horizontalScro
 
 /**
  * Catches unreadable text on dark practice surfaces (axis readouts, verdict copy).
- * @see docs/A11Y_CONTRAST_GUARD.md
+ * @see docs/E2E_SMOKE_CONVENTIONS.md § Layout heuristics
  */
 test.describe('Sight contrast audit', () => {
   test('practice prompt and feedback text meet WCAG AA', async ({ page }) => {

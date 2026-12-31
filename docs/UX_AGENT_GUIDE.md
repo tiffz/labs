@@ -3,12 +3,12 @@
 How agents should design and implement UI so humans spend less time on gestalt, redundancy, and “obviously bad” fixes.
 
 **Canonical human docs:** [`STYLE_GUIDE.md`](../STYLE_GUIDE.md) (parallel surfaces, density), app `DESIGN.md`, [`docs/USER_COPY_STYLE.md`](USER_COPY_STYLE.md).  
-**Workflow skill:** [`labs-ux-journey`](../.cursor/skills/labs-ux-journey/SKILL.md).  
+**Workflow skill:** [`labs-ux-journey`](../.agents/skills/labs-ux-journey/SKILL.md).  
 **Durable journeys:** [`docs/CRITICAL_USER_JOURNEYS.md`](CRITICAL_USER_JOURNEYS.md) → `src/<app>/CUJs.md` after the flow stabilizes.  
-**Performance:** [`docs/PERFORMANCE.md`](PERFORMANCE.md), skill [`labs-performance`](../.cursor/skills/labs-performance/SKILL.md).  
-**Scoped rule:** [`.cursor/rules/ux-agent-guide.mdc`](../.cursor/rules/ux-agent-guide.mdc).
+**Performance:** [`docs/PERFORMANCE.md`](PERFORMANCE.md), skill [`labs-performance`](../.agents/skills/labs-performance/SKILL.md).  
+**Scoped rule:** [`.agents/rules/ui.md`](../.agents/rules/ui.md).
 
-**Hard gate (always-on):** [`.cursor/rules/ux-journey-mandatory.mdc`](../.cursor/rules/ux-journey-mandatory.mdc) — post journey sketch in chat **before UI code**.
+**Hard gate:** [`AGENTS.md`](../AGENTS.md) § Always — post journey sketch in chat **before UI code**.
 
 ## The UX restraint rules (subtraction first)
 
@@ -27,8 +27,8 @@ nothing left to add, but when there is nothing left to remove.
 8. **Fewest steps, fewest choices, fewest words.** Every added option spends the user's attention.
 9. **Break a rule only when removing the element genuinely costs the user clarity or a task** — and say why.
 
-Scoped rule: [`.agents/rules/ux-restraint.md`](../.agents/rules/ux-restraint.md). The
-`labs-ux-review` gate and `labs-review-ux-design` reviewer check designs against
+Scoped rule: [`.agents/rules/ui.md`](../.agents/rules/ui.md). The
+`labs-review-ux-design` reviewer (skill `labs-review`) checks designs against
 these before they reach a human. The sections below elaborate rules 2, 4, and 5.
 
 ## Before you layout (mandatory for new screens / major UX)
@@ -112,7 +112,7 @@ Check before declaring UI done:
 - [ ] **Copy:** no repeated phrases on the same screen; follow USER_COPY_STYLE.
 - [ ] **Responsive:** ~390px and ~768px (or layout-heuristics mobile smoke) — no page horizontal scroll; stack toolbars; see [`RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md).
 
-**Then look at it,** as [`AGENTS.md`](../AGENTS.md) § Before declaring a task done says. Judge the picture against this checklist and the Tier 1 rows of [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md), and attach it in chat.
+**Then look at it,** as [`AGENTS.md`](../AGENTS.md) § Before you call it done says. Judge the picture against this checklist and the Tier 1 rows of [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md), and attach it in chat.
 
 ## Action hierarchy template
 

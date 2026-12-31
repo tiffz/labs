@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import SkipToMain from '../../../shared/components/SkipToMain';
 import { throttledReplaceState } from '../../../shared/utils/urlHistory';
-import { BOWLS } from '../furniture/kit/bowls';
-import { BOXES } from '../furniture/kit/boxes';
 import { roll, type Kit, type Traits } from '../furniture/kit/kit';
+import { ALL_KITS } from '../furniture/kit/kits';
 import type { Tone } from '../furniture/kit/palette';
 import { Builder } from './Builder';
 import { RoomView } from './RoomView';
@@ -11,7 +10,7 @@ import { faults, sheet, VIEWS, type View } from './sheets';
 import { Thing } from './Thing';
 import './artlab.css';
 
-const KITS: Record<string, Kit> = { box: BOXES, bowl: BOWLS };
+const KITS: Record<string, Kit> = Object.fromEntries(Object.values(ALL_KITS).map((kit) => [kit.name, kit]));
 const BACKDROPS = {
   floor: 'linear-gradient(#f9e9d6, #f2dac2)',
   wall: 'linear-gradient(#ffd9d0, #feeed2)',
@@ -30,9 +29,9 @@ function read() {
     const value = url.get(name);
     return (value !== null && value in from ? value : fallback) as T;
   };
-  const number = (name: string, fallback: number) => {
+  const number = (name: string, fallback: number, max = 1000) => {
     const value = Number(url.get(name) ?? NaN);
-    return Number.isInteger(value) && value > 0 && value <= 1000 ? value : fallback;
+    return Number.isInteger(value) && value > 0 && value <= max ? value : fallback;
   };
   const kind = choice<string>('kind', KITS, 'box');
   const picks = { ...roll(KITS[kind], 1).picks };
@@ -43,7 +42,8 @@ function read() {
     view: choice<View>('view', VIEWS, 'extremes'),
     backdrop: choice<Backdrop>('backdrop', BACKDROPS, 'floor'),
     zoom: choice<Zoom>('zoom', ZOOMS, 'computer'),
-    seed: number('seed', 1),
+    // A seed out of range became 1 without a word, so every sheet showed the same things.
+    seed: number('seed', 1, 1e6),
     count: number('count', 72),
     traits: { picks, w: number('w', Math.round((w[0] + w[1]) / 2)), h: number('h', Math.round((h[0] + h[1]) / 2)) },
   };

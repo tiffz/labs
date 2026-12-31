@@ -16,11 +16,14 @@ const QUIET_AFTER_AMBIENT_MS = 45_000;
 /** Tells the story as the game reaches it, and notices small things in between. */
 export function useStory(
   game: GameState,
-  update: Dispatch<SetStateAction<GameState>>
+  update: Dispatch<SetStateAction<GameState>>,
+  /** The ending has the floor. */
+  isQuiet = false
 ) {
   useEffect(() => {
+    if (isQuiet) return;
     if (tellStory(game) !== game) update(tellStory);
-  }, [game, update]);
+  }, [game, update, isQuiet]);
 
   const quietUntil = useRef(0);
   const { said } = game.story;
@@ -36,14 +39,14 @@ export function useStory(
   const lastLine = useRef('');
   const notice = useCallback(
     (what: AmbientId) => {
-      if (!started || performance.now() < quietUntil.current) return;
+      if (!started || isQuiet || performance.now() < quietUntil.current) return;
       quietUntil.current = performance.now() + QUIET_AFTER_AMBIENT_MS;
       const fresh = AMBIENT[what].filter((line) => line !== lastLine.current);
       const line = fresh[Math.floor(Math.random() * fresh.length)];
       lastLine.current = line;
       update((current) => say(current, [line]));
     },
-    [started, update]
+    [started, isQuiet, update]
   );
 
   useEffect(() => {

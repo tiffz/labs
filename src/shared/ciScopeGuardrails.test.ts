@@ -76,13 +76,12 @@ describe('scoped Vitest always runs the repo-wide guards', () => {
     const { listRepoWideGuardTests } = await import('../../scripts/repoWideGuardTests.mjs');
     const guards = listRepoWideGuardTests(REPO_ROOT);
 
-    // Named anchors: the guard that #287 slipped past, and the three the old list held.
+    // Named anchors: the guard that #287 slipped past, and two the old list held.
     expect(guards).toEqual(
       expect.arrayContaining([
         'src/shared/drive/sidecarBatchTolerance.test.ts',
         'src/shared/componentSizeGuardrails.test.ts',
         'src/shared/sharedModuleCycles.test.ts',
-        'src/shared/importBoundaries.test.ts',
       ]),
     );
 

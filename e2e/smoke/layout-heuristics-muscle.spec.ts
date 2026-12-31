@@ -52,7 +52,6 @@ test.describe('Muscle layout heuristics', () => {
   // scoped to the on-canvas view controls (a 3-button set), so it stays fast even
   // under CI's software renderer — it waits for the canvas to be ready (the
   // controls are hidden until then) but never walks the large browse list.
-  // `heavy-page-ci-flake` follow-up — see docs/PROCESS_BACKLOG.md.
   test('canvas view controls meet the 24px touch-target floor on phone', async ({
     page,
   }) => {

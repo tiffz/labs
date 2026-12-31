@@ -1,6 +1,6 @@
 import { clashes, everyPick, type Kit, type Traits } from '../furniture/kit/kit';
 import type { Tone } from '../furniture/kit/palette';
-import { broken, measure, RULES, slack } from '../furniture/kit/rules';
+import { broken, measure, sizeShown, RULES, slack } from '../furniture/kit/rules';
 import { Thing } from './Thing';
 
 interface BuilderProps {
@@ -18,7 +18,7 @@ const TIGHTEST = 3;
 
 export function Builder({ kit, traits, tone, backdrop, onChange, onTone }: BuilderProps) {
   const { picks } = traits;
-  const readings = measure(kit.draw(traits, tone), kit.scale);
+  const readings = measure(kit.draw(traits, tone), sizeShown(kit));
   const bad = readings.filter(broken);
   const reasons = clashes(kit, picks);
   const range = kit.sizes[picks.size];

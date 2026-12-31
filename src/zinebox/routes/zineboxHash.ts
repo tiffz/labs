@@ -1,11 +1,8 @@
-import {
-  handleSpaLinkClick,
-  handleSpaRowActivate,
-} from '../../shared/navigation/spaLinkClick';
+import { handleSpaLinkClick } from '../../shared/navigation/spaLinkClick';
 import type { ZineboxReaderMode, ZineboxSpreadOffset } from '../types';
 import type { ZineboxLibraryReadFilter } from '../utils/zineboxReadFilter';
 
-export { handleSpaLinkClick, handleSpaRowActivate };
+export { handleSpaLinkClick };
 
 export type ZineboxRoute =
   | { kind: 'library' }

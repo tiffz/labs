@@ -17,28 +17,6 @@ const modernMaleNames = [
   'Benjamin', 'Theodore', 'Jack', 'Alexander', 'Owen', 'Sebastian', 'Michael', 'Daniel'
 ];
 
-// Classic/vintage names
-const classicFemaleNames = [
-  'Margaret', 'Dorothy', 'Helen', 'Ruth', 'Catherine', 'Alice', 'Clara', 'Eleanor',
-  'Florence', 'Beatrice', 'Violet', 'Rose', 'Pearl', 'Hazel', 'Iris', 'Lillian'
-];
-
-const classicMaleNames = [
-  'Arthur', 'Henry', 'Charles', 'Edward', 'George', 'Frederick', 'Walter', 'Albert',
-  'Thomas', 'William', 'Robert', 'Harold', 'Ernest', 'Francis', 'Leonard', 'Raymond'
-];
-
-// Unique/uncommon names
-const uniqueFemaleNames = [
-  'Zara', 'Luna', 'Nova', 'Sage', 'River', 'Phoenix', 'Rowan', 'Quinn',
-  'Marlowe', 'Indigo', 'Juniper', 'Wren', 'Saffron', 'Ember', 'Lyric', 'Atlas'
-];
-
-const uniqueMaleNames = [
-  'Orion', 'Atlas', 'Phoenix', 'Kai', 'Sage', 'River', 'Rowan', 'Wilder',
-  'Arrow', 'Canyon', 'Storm', 'Wolf', 'Fox', 'Hawk', 'Bear', 'Stone'
-];
-
 // Fantasy/literary names
 const fantasyFemaleNames = [
   'Aria', 'Seraphina', 'Celestia', 'Aurora', 'Elara', 'Lyra', 'Thalia', 'Calliope',
@@ -73,38 +51,6 @@ export function Liam(): string {
 }
 
 /**
- * Generates a classic/vintage female name
- * Example: "Margaret"
- */
-export function Margaret(): string {
-  return pick(classicFemaleNames);
-}
-
-/**
- * Generates a classic/vintage male name
- * Example: "Arthur"
- */
-export function Arthur(): string {
-  return pick(classicMaleNames);
-}
-
-/**
- * Generates a unique/uncommon female name
- * Example: "Zara"
- */
-export function Zara(): string {
-  return pick(uniqueFemaleNames);
-}
-
-/**
- * Generates a unique/uncommon male name
- * Example: "Orion"
- */
-export function Orion(): string {
-  return pick(uniqueMaleNames);
-}
-
-/**
  * Generates a fantasy/literary female name
  * Example: "Aria"
  */
@@ -127,47 +73,3 @@ export function Cassius(): string {
 export function Alex(): string {
   return pick(neutralNames);
 }
-
-/**
- * Generates any female name (from all categories)
- */
-export function femaleName(): string {
-  return pick([
-    ...modernFemaleNames,
-    ...classicFemaleNames,
-    ...uniqueFemaleNames,
-    ...fantasyFemaleNames,
-    ...neutralNames
-  ]);
-}
-
-/**
- * Generates any male name (from all categories)
- */
-export function maleName(): string {
-  return pick([
-    ...modernMaleNames,
-    ...classicMaleNames,
-    ...uniqueMaleNames,
-    ...fantasyMaleNames,
-    ...neutralNames
-  ]);
-}
-
-/**
- * Generates any name (all genders, all categories)
- */
-export function anyName(): string {
-  return pick([
-    ...modernFemaleNames,
-    ...modernMaleNames,
-    ...classicFemaleNames,
-    ...classicMaleNames,
-    ...uniqueFemaleNames,
-    ...uniqueMaleNames,
-    ...fantasyFemaleNames,
-    ...fantasyMaleNames,
-    ...neutralNames
-  ]);
-}
-

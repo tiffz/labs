@@ -95,7 +95,7 @@ describe('runSidecarBatch', () => {
 });
 
 /**
- * Guard-parity contract, as named in PROCESS_BACKLOG § Drive-sync red-team (#12).
+ * Guard-parity contract (Drive red-team #12).
  *
  * The set is DERIVED — any app config declaring `downloadSidecars` is enrolled by existing, so a
  * new app cannot quietly ship the bare-loop version. A source scan, and it says so: the behavioural

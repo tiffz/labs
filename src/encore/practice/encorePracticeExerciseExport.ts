@@ -15,7 +15,6 @@ import {
 } from './encorePracticeExerciseModel';
 import { sanitizeTextForGoogleDocsInsert } from './googleDocsTextSanitize';
 
-export { sanitizeTextForGoogleDocsInsert } from './googleDocsTextSanitize';
 const EXERCISE_FILE_SLUG: Record<EncorePracticeExerciseRun['kind'], string> = {
   lyricsInOwnWords: 'lyrics-in-your-own-words',
   lyricsSectionNarrative: 'section-by-section',

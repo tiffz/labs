@@ -1,9 +1,27 @@
 # Third-Party Notices
 
-Words in Rhythm uses these to work out syllables and stress. Visitors see the same notices at
-[`/legal/credits.html`](public/legal/credits.html); `src/shared/legal/creditsPage.test.ts` keeps the page complete.
+Visitors see the same credits at [`/legal/credits.html`](public/legal/credits.html). Tests in
+[`src/shared/legal/`](src/shared/legal/) keep the page complete.
 
-## Included Packages
+## Packages With Other Licenses
+
+Every other package in our production dependencies is under MIT, BSD, ISC, Apache-2.0, or OFL for fonts.
+[`packageLicenses.test.ts`](src/shared/legal/packageLicenses.test.ts) checks that and says why each of these is here.
+We do not change their code. Our build minifies what it includes, which strips the license headers.
+
+- [`@ffmpeg/core`](https://github.com/ffmpegwasm/ffmpeg.wasm) - GPL-2.0-or-later. A build of
+  [FFmpeg](https://ffmpeg.org/) with x264. It is not in our build: browsers download it from unpkg.
+- [`essentia.js`](https://github.com/MTG/essentia.js) - AGPL-3.0
+- [`jszip`](https://github.com/Stuk/jszip) - MIT or GPL-3.0-or-later. We use it under MIT.
+- [`lamejsfixbug121`](https://github.com/daidaibg/lamejs-121-bug) - LGPL-3.0. A rewrite of jump3r-code, which is a
+  rewrite of libmp3lame, from [LAME](https://lame.sourceforge.net/).
+- [`pako`](https://github.com/nodeca/pako) - MIT and zlib
+- [`webgl-constants`](https://github.com/TimvanScherpenzeel/webgl-constants) - MIT. It is installed, but not in
+  our build.
+
+## Words in Rhythm
+
+These work out syllables and stress.
 
 - `cmu-pronouncing-dictionary` (npm, version `3.0.0`) - ISC. Words ships only each word's stress, in
   [`stressDictionary.txt`](src/words/data/stressDictionary.txt).

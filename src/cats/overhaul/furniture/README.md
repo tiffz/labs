@@ -28,11 +28,11 @@ Read [`DESIGN.md` § Art direction](../DESIGN.md#art-direction) before you chang
 
 Every room gets one of each piece in `ROOM_PIECES`. Things the player buys, such as the cat bed, go in `PIECES` and in `BOUGHT_FURNITURE` in `room.ts`, which says where they stand. They appear with the first purchase.
 
-Boxes and bowls are different. Each is a saved item (`game/items.ts`) with its own traits and place, so a player can own many, swap one or sell it.
+Boxes and bowls are different. (So is everything else in the shop with `?try=things`: see [`TRY.md`](../TRY.md).) Each is a saved item (`game/items.ts`) with its own traits and place, so a player can own many, swap one or sell it.
 
 **Traits are saved, never a seed.** Better art must not change a box someone loves.
 
-**A thing you paid for always shows.** `findPlace` keeps clear of the cat and the bed, and in a full room it takes the least crowded spot. An early version gave up instead, and 7% of a full home was invisible.
+**A box or bowl you paid for always shows.** The window perch, cat tree, catnip, slow feeder, dispenser and a second bed do not: nobody has drawn them yet. `findPlace` keeps clear of the cat and the bed, and in a full room it takes the least crowded spot. An early version gave up instead, and 7% of a full home was invisible.
 
 ## Letting the cat use it
 
@@ -44,4 +44,4 @@ Give the piece or kit `spots`, in the drawing's own units. The cat then finds it
 
 The cat is about twice as wide as the widest box. It squeezes in; it does not shrink.
 
-Draw it in `art/`, list it in `pieces.ts`, then give it a column in `room.ts`. `e2e/cats-furniture.spec.ts` measures the drawing in a browser and fails if its box in `pieces.ts` is wrong. `e2e/cats-contrast.spec.ts` fails if it blends into the room.
+Draw it in `art/`, list it in `pieces.ts`, then give it a column in `room.ts`. `e2e/cats-furniture.spec.ts` measures the drawing in a browser and fails if its box in `pieces.ts` is wrong. `e2e/cats-contrast.spec.ts`, switched off for now, checks that it does not blend into the room.

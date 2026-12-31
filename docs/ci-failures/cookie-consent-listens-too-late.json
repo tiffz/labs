@@ -39,7 +39,10 @@
       }
     ]
   },
-  "siblings": "All seven other waits for a request, download or event in e2e/ start before the action.",
+  "siblings": {
+    "search": "All seven other waits for a request, download or event in e2e/. Each starts before the action.",
+    "found": []
+  },
   "wrongIf": "The recorded requests lack the tag in a run that fails.",
   "fix": {
     "prs": [367],

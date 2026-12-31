@@ -1,9 +1,3 @@
-/** Procedural blob paths for low-fi comic mockups (no external assets). */
-
-export function blobEllipsePath(cx: number, cy: number, rx: number, ry: number): string {
-  return `M ${cx - rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z`;
-}
-
 export function blobHeadPath(cx: number, cy: number, scale: number): string {
   const s = scale;
   return `M ${cx} ${cy - 18 * s}

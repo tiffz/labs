@@ -247,8 +247,3 @@ export function profilePeakLevel(profile: Pick<SightProfile, 'level' | 'peakLeve
   const peak = Math.floor(profile.peakLevel ?? profile.level);
   return Math.max(profile.level, Math.max(1, Math.min(LEVEL_TABLE.length, peak)));
 }
-
-/** @deprecated Prefer `profilePeakLevel(profile)` — number-only callers treat level as peak. */
-export function maxUnlockedLevel(profileLevel: number): number {
-  return Math.max(1, Math.min(LEVEL_TABLE.length, Math.floor(profileLevel)));
-}

@@ -46,12 +46,6 @@ export function timeSignaturesEqual(a: TimeSignature, b: TimeSignature): boolean
   return timeSignatureGroupingKey(a) === timeSignatureGroupingKey(b);
 }
 
-export function isPresetTimeSignature(timeSignature: TimeSignature): boolean {
-  return COMMON_TIME_SIGNATURE_PRESETS.some((preset) =>
-    timeSignaturesEqual(preset.timeSignature, timeSignature),
-  );
-}
-
 function clampNumerator(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_TIME_SIGNATURE.numerator;
   const rounded = Math.round(value);

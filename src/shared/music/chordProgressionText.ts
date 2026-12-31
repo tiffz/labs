@@ -5,8 +5,6 @@ import { pitchClassForNote, spellRootForKey } from './theory/pitchClass';
 import { CHORD_ACCIDENTAL, CHORD_ROOT, CHORD_SYMBOL_TOKEN_RE_I } from './chordSymbolTokenPattern';
 import { splitProgressionInput } from './chordProgressionSeparators';
 
-export { splitProgressionInput, normalizeProgressionSeparators, joinProgressionTokens, CHORD_PROGRESSION_SEPARATOR_EXAMPLES } from './chordProgressionSeparators';
-
 const ROMAN_TOKEN_REGEX = /^(?:I|II|III|IV|V|VI|VII|i|ii|iii|iv|v|vi|vii[°o]?)$/;
 
 /**

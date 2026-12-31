@@ -39,6 +39,8 @@ interface CatSystemProps {
   onHeartSpawned?: (position: { x: number; y: number }) => void;
   onTrackableHeartSet?: (heartId: number | null) => void;
   
+  onPounceComplete?: () => void;
+  
   // Cat movement callback
   pounceToPosition?: (
     targetWorldX: number,
@@ -60,6 +62,7 @@ export const useCatSystem = ({
   onTreatsGained,
   onHeartSpawned,
   onTrackableHeartSet,
+  onPounceComplete,
   pounceToPosition,
 }: CatSystemProps = {}) => {
   
@@ -206,8 +209,7 @@ export const useCatSystem = ({
         onTrackableHeartSet?.(heartId);
       },
       onPounceComplete: () => {
-        const evt = new CustomEvent('cat-pounce-complete');
-        document.dispatchEvent(evt);
+        onPounceComplete?.();
       }
     };
 
@@ -238,7 +240,7 @@ export const useCatSystem = ({
   // Clean initialization effect - we intentionally avoid isSleeping/isDrowsy/pounceToPosition
   // to prevent re-creating the entire system on prop changes; those are handled via refs/logic inside
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onHeartSpawned, onLoveGained, onTrackableHeartSet, onTreatsGained]);
+  }, [onHeartSpawned, onLoveGained, onPounceComplete, onTrackableHeartSet, onTreatsGained]);
 
   // Separate effect: Sync energy when it changes
   useEffect(() => {
@@ -298,16 +300,23 @@ export const useCatSystem = ({
     let wandPosition = { x: 0, y: 0 };
     let lastPosition = { x: 0, y: 0 };
     let lastMoveTime = Date.now();
+    // Until then nobody knows where the feather is, and the cat would leap at the corner of the screen.
+    let hasMoved = false;
     let lastUpdateTime = Date.now();
+    let lastDrawnAt = 0;
+    let wasLeaping = false;
     const velocityHistory: number[] = [];
 
     const handleMouseMove = (event: MouseEvent) => {
+      // A hand at work in the shop is not playing.
+      if (event.target instanceof Element && event.target.closest('.side-panel-fixed, .currency-overlay')) return;
       wandPosition = { x: event.clientX, y: event.clientY };
       lastMoveTime = Date.now();
+      hasMoved = true;
     };
 
     const updateWandStats = () => {
-      if (!catGameStateRef.current) return;
+      if (!catGameStateRef.current || !hasMoved) return;
 
       const now = Date.now();
       const timeDelta = now - lastUpdateTime;
@@ -332,19 +341,24 @@ export const useCatSystem = ({
       const hasRecentMovement = (now - lastMoveTime) < 1000;
       const isStillWandMode = catGameStateRef.current?.getState().wandMode;
       const hasSignificantMovement = distance > 10; // Only update for significant mouse movement
+      // A leap that starts must be drawn, even if the feather has just stopped.
+      const isLeaping = animationControllerRef.current?.getReactState().isPouncing ?? false;
+      const isDue = now - lastDrawnAt >= 500;
       
-      if (process.env.NODE_ENV !== 'test' && isStillWandMode && hasRecentMovement && hasSignificantMovement) {
+      if (import.meta.env.MODE !== 'test' && isStillWandMode && ((isLeaping && !wasLeaping) || (isDue && hasRecentMovement && hasSignificantMovement))) {
+        lastDrawnAt = now;
         forceUpdateRef.current?.();
       }
+      wasLeaping = isLeaping;
     };
 
     document.addEventListener('mousemove', handleMouseMove);
     
-    // Smart interval that only runs when needed and less frequently
+    // Off in unit tests only. NODE_ENV is also 'test' in CI's browser tests, where the cat then ignored the feather.
     let interval: NodeJS.Timeout | undefined;
-    if (process.env.NODE_ENV !== 'test') {
-      // Reduce frequency to 500ms (2fps) and only update when there's significant change
-      interval = setInterval(updateWandStats, 500);
+    if (import.meta.env.MODE !== 'test') {
+      // Any slower, and a wave is back where it began by the next look, so the cat sees no feather move.
+      interval = setInterval(updateWandStats, 100);
     }
 
     return () => {

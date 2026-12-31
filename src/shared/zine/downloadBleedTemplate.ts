@@ -1,3 +1,4 @@
+import { triggerBlobDownload } from '../utils/triggerBlobDownload';
 import { buildLabsDownloadFileName } from '../utils/labsDownloadFileName';
 import {
   artworkDimensionsWithBleed,
@@ -25,15 +26,6 @@ const QUIET_LINE = '#1e40af';
 const GUTTER_FILL = '#fb923c';
 const BLEED_FILL = '#f472b6';
 const TRIM_FILL = '#ffffff';
-
-function triggerBlobDownload(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
 
 export function bleedTemplateFileName(input: BleedTemplateDownloadInput): string {
   const label = input.presetName?.trim() || 'Custom';

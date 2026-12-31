@@ -9,7 +9,7 @@ Accepted (2026-07-25)
 Labs debug mode is enabled by `?debug` / `?dev` via the shared reader
 (`readLabsDebugFromLocation()`), which is **pure runtime** — no `import.meta.env`
 gate. `AGENTS.md` said "debug mode is local-dev only — do not expose debug endpoints
-in production builds", but that was enforced only for the *plumbing* (the dev-server
+in production builds", but that was enforced only for the _plumbing_ (the dev-server
 `/__debug_*` endpoints, ServerLogger forwarding, cats snapshot POST — all
 `import.meta.env.DEV`-gated). The **visible debug panels were runtime-only**, so in a
 production build `?debug` exposed the full debug dock in drums, melodia, scales, sight,
@@ -33,8 +33,7 @@ Introduce a **tiered** debug gate — `labsDebugAccess()` →
 - **`full`** — localhost (`import.meta.env.DEV`) always, **or** `?debug` in prod while
   the owner is signed in. Everything, including destructive/god-mode/data-dump surfaces.
 
-"Owner signed in" reuses the persisted-Google-identity check ([the Private-tier gate,
-ADR-adjacent](../TECH_DEBT_ROADMAP.md)): the private apps use a restricted OAuth client,
+"Owner signed in" reuses the persisted-Google-identity check (the Private-tier gate): the private apps use a restricted OAuth client,
 so a persisted identity means the allowlisted owner. The check reads the localStorage
 key directly to avoid a `shared/debug -> shared/google` module edge.
 
@@ -59,9 +58,8 @@ read-only readouts whenever `isLabsDebugVisible()`.
   app migration land together — sight, zinebox, melodia, cats (dev-mode POST → full),
   drums (dock → full), muscle (read-only inventory → diagnostics), plus Encore's
   read-only audio overlay on the diagnostics tier. **Scales is the one exception**: a
-  parallel agent owns it, so its gate swap is deferred and tracked in
-  [`TECH_DEBT_ROADMAP.md`](../TECH_DEBT_ROADMAP.md) (the remaining hole is local-only, no
-  data leak). Still to come: a unified `LabsDebugProvider`/dock and shared debug
+  parallel agent owns it, so its gate swap came later, on 2026-09-24;
+  `labsDebugTierAdoption.test.ts` now covers every app. Still to come: a unified `LabsDebugProvider`/dock and shared debug
   primitives (state dump, danger zone, button styles) to remove the per-app duplication.
 
 ## Alternatives considered

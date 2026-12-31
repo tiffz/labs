@@ -8,6 +8,8 @@ export interface GameState extends GlobalGameState {
   /** What the cat has done with your things, such as `in cardboard_box`. */
   catHas: string[];
   story: StoryProgress;
+  /** All your pay so far. Only `?try=rules` counts it. */
+  treatsEarned?: number;
   unlockedJobs: string[];
   jobLevels: { [key: string]: number };
   jobExperience: { [key: string]: number };

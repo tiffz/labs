@@ -1,29 +1,20 @@
 import { useMemo } from 'react';
-import { BOWLS } from '../furniture/kit/bowls';
-import { BOXES } from '../furniture/kit/boxes';
-import { roll, type Kit, type Traits } from '../furniture/kit/kit';
+import { type Kit, type Traits } from '../furniture/kit/kit';
 import { KitArt } from '../furniture/kit/KitArt';
 import { FLOOR } from '../furniture/kit/palette';
-import { PIECES, type FurnitureKind } from '../furniture/pieces';
-import { createRng } from '../furniture/rng';
+import { ALL_KITS, KITS, type KitThing } from '../furniture/kit/kits';
+import { PIECES } from '../furniture/pieces';
+import { FLOOR_DEPTH } from '../furniture/placing';
+import { createRoom, DEFAULT_ROOM_SEED, ROOM_WIDTH, type PlacedFurniture } from '../furniture/room';
+import { create, type OwnedItem } from '../game/items';
+import { perspectiveScale } from '../services/CatCoordinateSystem';
 
-const WIDTH = 1400;
 const WALL = 480;
-const DEPTH = 320;
-const sizeAt = (z: number) => 0.4 + (1.5 * z) / 1200;
-const footAt = (z: number) => WALL + (z / 1200) * DEPTH;
+const sizeAt = perspectiveScale;
+const footAt = (z: number) => WALL + (z / 1200) * FLOOR_DEPTH;
+const FURNITURE = [...createRoom(DEFAULT_ROOM_SEED).furniture].sort((a, b) => a.z - b.z);
 
-const FURNITURE: [FurnitureKind, number, number, number?][] = [
-  ['window', 230, 0, 210],
-  ['couch', 230, 260],
-  ['bookshelf', 1020, 20],
-  ['counter', 1240, 60],
-  ['rug', 682, 710],
-  ['scratching post', 1020, 560],
-  ['cat bed', 982, 907],
-];
-
-function Piece({ kind, x, z, lift = 0 }: { kind: FurnitureKind; x: number; z: number; lift?: number }) {
+function Piece({ kind, x, y: lift, z }: PlacedFurniture) {
   const { Art, bounds, scale } = PIECES[kind];
   const size = scale * sizeAt(z);
   const y = footAt(z) - lift + (kind === 'rug' ? ((bounds.top - bounds.bottom) * size) / 2 : 0);
@@ -35,25 +26,24 @@ function Piece({ kind, x, z, lift = 0 }: { kind: FurnitureKind; x: number; z: nu
 }
 
 /**
- * A crowd of generated things among the real furniture, to judge colour and clutter. The spots are
- * random; the game will place things with more care.
+ * A crowd of generated things in the real room, where the game would put them, to judge colour and clutter.
+ * `&try=things` in the address places them as that proposal does.
  */
 export function RoomView({ kit, seed, count, onPick }: { kit: Kit; seed: number; count: number; onPick: (kit: Kit, traits: Traits) => void }) {
   const crowd = useMemo(() => {
-    const rng = createRng(seed + 77);
-    return Array.from({ length: count }, (_, i) => {
-      const own = i % 6 === 5 ? (kit === BOXES ? BOWLS : BOXES) : kit;
-      const traits = roll(own, seed * 1000 + i);
-      const z = 360 + 800 * ((i * 0.618 + rng.float(0, 0.2)) % 1);
-      const half = 190 + traits.w * own.scale * sizeAt(z) * 0.5;
-      const side = i % 2 ? 1 : -1;
-      const x = 682 + side * (z > 960 ? rng.float(40, 640) : rng.float(half, 660));
-      return { own, traits, x, z };
-    }).sort((a, b) => a.z - b.z);
+    const things = Object.keys(KITS) as KitThing[];
+    const mine = things.find((thing) => ALL_KITS[thing] === kit)!;
+    const others = things.filter((thing) => thing !== mine);
+    let crowd: OwnedItem[] = [];
+    // A late game has about four of a thing among all the others.
+    for (let i = 0; i < count; i++) crowd = [...crowd, create(crowd, i % 3 === 0 ? mine : others[i % others.length], seed * 1000 + i)];
+    return crowd
+      .flatMap(({ thing, traits, at }) => (at ? [{ own: ALL_KITS[thing], traits, ...at }] : []))
+      .sort((a, b) => a.z - b.z);
   }, [kit, seed, count]);
 
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${WALL + DEPTH}`} className="artlab-room" role="group" aria-label="Generated things in a furnished room">
+    <svg viewBox={`0 0 ${ROOM_WIDTH} ${WALL + FLOOR_DEPTH}`} className="artlab-room" role="group" aria-label="Generated things in a furnished room">
       <defs>
         <linearGradient id="artlab-wall" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#ffd9d0" />
@@ -64,10 +54,10 @@ export function RoomView({ kit, seed, count, onPick }: { kit: Kit; seed: number;
           <stop offset="1" stopColor={FLOOR[1]} />
         </linearGradient>
       </defs>
-      <rect width={WIDTH} height={WALL} fill="url(#artlab-wall)" />
-      <rect y={WALL} width={WIDTH} height={DEPTH} fill="url(#artlab-floor)" />
-      {FURNITURE.map(([kind, x, z, lift]) => (
-        <Piece key={kind} kind={kind} x={x} z={z} lift={lift} />
+      <rect width={ROOM_WIDTH} height={WALL} fill="url(#artlab-wall)" />
+      <rect y={WALL} width={ROOM_WIDTH} height={FLOOR_DEPTH} fill="url(#artlab-floor)" />
+      {FURNITURE.map((piece) => (
+        <Piece key={piece.kind} {...piece} />
       ))}
       <g transform="translate(482 330) scale(2)" fill="#212121">
         <path d="M30 100C-20 185 220 185 170 100C158 80 42 80 30 100Z" />
@@ -78,7 +68,7 @@ export function RoomView({ kit, seed, count, onPick }: { kit: Kit; seed: number;
         <circle cx="78" cy="86" r="6" />
         <circle cx="126" cy="86" r="6" />
       </g>
-      {crowd.map(({ own, traits, x, z }, i) => {
+      {crowd.map(({ own, traits, x, y = 0, z }, i) => {
         const size = own.scale * sizeAt(z);
         return (
           <g
@@ -89,8 +79,11 @@ export function RoomView({ kit, seed, count, onPick }: { kit: Kit; seed: number;
             className="artlab-in-room"
             onClick={() => onPick(own, traits)}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(own, traits)}
-            transform={`translate(${x - (traits.w / 2) * size} ${footAt(z)}) scale(${size} ${-size})`}
+            transform={`translate(${x - (traits.w / 2) * size} ${footAt(z) - y}) scale(${size} ${-size})`}
           >
+            <g className="pale-edge">
+              <KitArt shapes={own.draw(traits)} />
+            </g>
             <KitArt shapes={own.draw(traits)} />
           </g>
         );

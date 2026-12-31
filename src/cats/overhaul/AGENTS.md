@@ -2,14 +2,14 @@
 
 Nested **`AGENTS.md`** for Cat Clicker. Root policy: [`../../../AGENTS.md`](../../../AGENTS.md).
 
-**Shelved behind its own address. Read [`STATUS.md`](STATUS.md) first.** Every path here is inside `src/cats/overhaul/`; the live game one folder up is separate.
+**Unpublished, at its own address. Read [`STATUS.md`](STATUS.md) first.** Every path here is inside `src/cats/overhaul/`; the live game one folder up is separate.
 
 ## Start here
 
 **Before you change how the game plays, looks or reads:** [`GAME_DESIGN.md`](GAME_DESIGN.md). It holds the pillars, what the owner decided and turned down, and the pacing targets. What to do next is in the [ranked work list](../../../docs/design-explorations/cat-clicker-backlog.md).
 
 1. [`README.md`](README.md) — game loop, mechanics.
-2. [`DEVELOPMENT.md`](DEVELOPMENT.md) — ECS / simulation ADRs.
+2. [`DEVELOPMENT.md`](DEVELOPMENT.md) — how it is built.
 3. **Furniture and rooms:** [`furniture/README.md`](furniture/README.md) (read before touching furniture or placement).
 4. **Art, colours, shadows, scene controls:** [`DESIGN.md` § Art direction](DESIGN.md#art-direction).
    **Generated boxes and bowls:** [`furniture/kit/`](furniture/kit/), test page `/cats/overhaul/?artlab`, skill [`labs-art-review`](../../../.agents/skills/labs-art-review/SKILL.md).
@@ -27,7 +27,7 @@ _Meets Expectations_ runs on top of the real game, never beside it. The owner tu
 
 - **Words:** `story/script.ts`. A beat is a condition on the game plus a line or two. Keep lines short and never explain them; the owner found an earlier draft "overly verbose".
 - **Rules:** `story/progress.ts` decides what is told, revealed and reviewed.
-- **Pacing:** `story/pacing.test.ts` plays the real game hooks for 25 minutes. Run it with `SHOW_PACING=<file>` before and after any price change.
+- **Pacing:** `story/pacing.test.ts` has five made-up people (`test/players.ts`) play the real game to its end. It fails when one gets stuck, or waits longer than today for something new. Its ceilings may only go down. Run it with `SHOW_PACING=<file>` before and after any price change, and with `TRY=<name>` to open the game at `?try=<name>` ([`TRY.md`](TRY.md) lists the proposals).
 - **The joke, which the game never explains:** you treat the cat as your boss, and your boss does not care what you do. You leave a form on the floor and it steps on "Meets expectations". You read into that and set yourself a goal. Work never rates you: the owner found job reviews "random and forced".
 - **Goals are the backbone** (`story/goals.ts`): review, choose a goal, reach it, earn merits, ask again. Every goal says exactly what to do and never gets stuck: testers never worked out "Share 6 nice moments". The last one is every treat on Earth, and then you fill in line 1.
 - **Merits are the owner's design. Keep them.** Goals pay in merits, so do not add a second kind of upgrade beside them.
@@ -50,10 +50,10 @@ Plan: [`cat-clicker-story.md`](../../../docs/design-explorations/cat-clicker-sto
 ## Pitfalls
 
 - **ECS boundaries** — game logic in systems/components; do not bypass the world projection layer (see `WorldProjectionConsistency.test.ts`).
-- **Large shell:** `App.tsx` (~515 lines) — use skill `labs-component-decomposition` before adding major UI blocks.
+- **Large shell:** `App.tsx` — follow [`COMPONENT_DECOMPOSITION_PATTERN.md`](../../../docs/COMPONENT_DECOMPOSITION_PATTERN.md) before adding major UI blocks.
 - **No cross-app imports** — shared code only via `src/shared/**`.
 
 ## Tests
 
 - Unit: `npm test -- src/cats/overhaul`
-- Integration: `src/cats/overhaul/integration/WorldProjectionConsistency.test.ts`, `noseClickRegression.test.ts`
+- Browser: `npx playwright test src/cats/overhaul/e2e`

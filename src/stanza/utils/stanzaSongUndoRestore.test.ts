@@ -62,10 +62,11 @@ describe('undo survives the next Drive sync', () => {
  */
 describe('workspace undo restores go through stanzaSongRestoredByUndo', () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  const src = readFileSync(join(here, '../components/StanzaWorkspace.tsx'), 'utf8');
+  const read = (file: string) => readFileSync(join(here, file), 'utf8');
+  const src = read('../components/StanzaWorkspace.tsx') + read('../db/undoAddedStanzaSong.ts');
 
   it('still finds the restore sites it guards', () => {
-    expect(src.match(/stanzaSongRestoredByUndo\(/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
+    expect(src.match(/(stanzaSongRestoredByUndo|pushUndo\(undoAddedStanzaSong)\(/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
   });
 
   it('has no raw snapshot put', () => {

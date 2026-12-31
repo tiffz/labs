@@ -1,6 +1,6 @@
 ---
 name: labs-architecture-audit
-description: Proactively find the most critical latent architecture bugs — the fragile subsystems that breed bug clusters — rather than waiting for a static pattern scan to miss them. Prioritizes subsystems by blast-radius × usage, applies a fragility lens (multiple sources of truth, manual sync invariants, duplicated parallel-path logic, god-files), spawns labs-review-architecture on the worst, and escalates on bug clustering. Use periodically, or the moment a subsystem accumulates a cluster of bugs.
+description: Hunt for the fragile subsystems that breed bugs and rank them by blast radius. Use periodically, or as soon as one subsystem collects a cluster of bugs.
 ---
 
 # Labs architecture audit
@@ -11,7 +11,7 @@ pattern reveals "three clocks that must stay in manual lockstep," and nothing wa
 listening for **bug clustering**. This process closes that gap: it hunts the fragile
 subsystems that _breed_ bugs, before the bugs are reported.
 
-Complements — does not replace — the tournament (static patterns), `labs-qa-review`
+Complements — does not replace — the tournament (static patterns), `labs-review-qa`
 (runtime bug hunting), and `labs-launch-review` (whole-app). This one targets
 **structural fragility in load-bearing subsystems**.
 
@@ -60,13 +60,13 @@ For each accepted critical finding:
 
 - Write an **ADR** with the incremental fix direction (single owner, one source of truth) — like ADR 0025 (`docs/adr/0025-chart-playback-single-transport.md`) for the playback engine.
 - Add the **invariant guardrail tests** that make the class un-reintroducible (single-context assertion, source-of-truth parity, bounded-resource-over-loop, etc.).
-- File a ranked row in `docs/TECH_DEBT_ROADMAP.md`.
+- File an item in `docs/PROCESS_BACKLOG.md` § Tech debt.
 
 A fragility named and guarded stops breeding bugs; one left unnamed keeps producing
 new faces.
 
 ## Notes
 
-- Reviewer: [`.claude/agents/labs-review-architecture.md`](../../../.claude/agents/labs-review-architecture.md). Fragility lens: `references/fragility-signals.md`.
-- Case study (why the tournament missed the playback bug): `docs/PLAYBACK_ARCHITECTURE_REVIEW_2026-07.md` (lands with the playback fix).
-- Cadence: run alongside the standing regression-pattern review (`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`); the tournament finds static patterns, this finds structural fragility, `labs-qa-review` finds the runtime bugs.
+- Reviewer: [`.agents/agents/labs-review-architecture.md`](../../../.agents/agents/labs-review-architecture.md). Fragility lens: `references/fragility-signals.md`.
+- Case study: `docs/adr/0025-chart-playback-single-transport.md`. Four playback bugs were one fault, two audio clocks, which a scan for static patterns had missed.
+- Cadence: run alongside the standing regression-pattern review (`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`); the tournament finds static patterns, this finds structural fragility, `labs-review-qa` finds the runtime bugs.

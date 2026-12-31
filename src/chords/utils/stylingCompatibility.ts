@@ -7,5 +7,4 @@
 
 export {
   getCompatibleStylingStrategies,
-  isStrategyCompatibleWithTimeSignature,
 } from '../../shared/music/chordStylingCompatibility';

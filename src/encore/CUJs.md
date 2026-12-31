@@ -1,7 +1,7 @@
 # Critical user journeys — Project Encore
 
 Durable workflows for manual checks, agent verification, and performance benchmarks.  
-UX sketch skill: [`labs-ux-journey`](../../.cursor/skills/labs-ux-journey/SKILL.md). Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
+UX sketch skill: [`labs-ux-journey`](../../.agents/skills/labs-ux-journey/SKILL.md). Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
 ---
 
@@ -104,7 +104,7 @@ Dev server, hard refresh.
 | Type | Artifact                                                                                                                                    |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | E2e  | `e2e/encore-originals-chord-paint.spec.ts`, `e2e/encore-originals-navigation.spec.ts`, `e2e/smoke/encore-originals-brainstorm-chip.spec.ts` |
-| Rule | `encore-originals-chord-paint.mdc`, `encore-list-tab-performance.mdc`                                                                       |
+| Rule | `encore.md`                                                                                                                                 |
 
 ---
 
@@ -240,4 +240,4 @@ Dev server, hard refresh.
 | ----- | ---------------------------------------------------------------------- |
 | Smoke | `e2e/smoke/encore-practice-resource-dnd.spec.ts`                       |
 | Unit  | `practiceResourceOrder.test.ts`, `practiceResourceDragContext.test.ts` |
-| Rule  | `.cursor/rules/encore-practice-resource-dnd.mdc`                       |
+| Rule  | `.agents/rules/encore.md`                                              |

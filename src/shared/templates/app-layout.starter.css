@@ -1,11 +1,8 @@
-/**
- * TODO_APP layout tokens — copy to src/TODO_APP/TODO_APP-layout.css
- *
- * Import from main.tsx: import './TODO_APP-layout.css';
- * Override tokens on .TODO_APP (or your app root class).
- */
-
+/* Tokens of the shared shell: src/shared/layout/README.md. */
 .TODO_APP {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   --app-shell-max-width: 72rem;
   --app-shell-gutter: 12px;
   --app-shell-content-width: 100%;
@@ -27,4 +24,9 @@
     --app-shell-gutter: 20px;
     --app-shell-footer-gap: 28px;
   }
+}
+
+.TODO_APP-header h1 {
+  margin: 16px 0 8px;
+  font-size: 1.5rem;
 }

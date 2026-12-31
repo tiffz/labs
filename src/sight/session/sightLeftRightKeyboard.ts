@@ -1,4 +1,4 @@
-import type { AlbersFlashcardChallenge, SightChallenge } from '../types';
+import type { SightChallenge } from '../types';
 
 export interface SightLeftRightKeyboardHandlers {
   onPickSide: (side: 'left' | 'right') => void;
@@ -42,8 +42,4 @@ export function applySightLeftRightArrowKey(
 
   handlers.onPickSide(event.key === 'ArrowLeft' ? 'left' : 'right');
   return true;
-}
-
-export function albersUsesLeftRightButtons(challenge: AlbersFlashcardChallenge): boolean {
-  return challenge.question !== 'identity';
 }

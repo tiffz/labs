@@ -5,6 +5,11 @@ export type ZineboxStorageKind = 'local' | 'sample';
 export type ZineboxComic = {
   id: string;
   title: string;
+  /**
+   * When the title was last chosen on purpose. Set by a pick in the Drive review dialog; anything that
+   * lets a person rename a comic must set it too, or the rename loses to an older pick.
+   */
+  titleUpdatedAt?: string;
   source: string;
   fileId: string;
   filename?: string;

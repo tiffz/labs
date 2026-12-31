@@ -10,7 +10,7 @@ import Cat from './Cat';
 import CatView from './CatView';
 import { calculateFinalLoveGain } from '../../systems/lovePerInteractionSystem';
 import type { CatInteractionManagerProps } from './catInteractionTypes';
-import { headTilt, pulseStartle, reportHeadPosition } from './catInteractionHelpers';
+import { MAX_TILT, headTilt, pulseStartle, reportHeadPosition } from './catInteractionHelpers';
 import { recordOverlayFrame, type MassBox } from './catOverlayFrame';
 import { useWorld } from '../../context/useWorld';
 // serverLogger temporarily disabled for noise reduction
@@ -34,6 +34,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   hearts,
   isSleeping,
   isDrowsy,
+  isLooking = false,
   onLoveGained,
   onCatPositionUpdate,
   trackSpecialAction,
@@ -224,7 +225,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     };
   }, [entityId, world]);
 
-  const handleCatClick = (event: React.MouseEvent) => {
+  const handleCatClick = (event: React.MouseEvent, where?: 'cheek') => {
     // Only block clicks when actively pouncing in wand mode
     if (isPouncing && wandMode) return;
 
@@ -272,9 +273,6 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     setIsPetting(true);
     setTimeout(() => setIsPetting(false), 200);
     
-    // Log petting event
-    eventLoggers?.logPetting();
-
     // Subtle ear wiggle on pet (ECS-driven)
     if (!effectiveWigglingEar && Math.random() < 0.4 && entityId) {
       const intent = world.catIntents.get(entityId) || {};
@@ -283,6 +281,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     }
 
     const now = Date.now();
+    let hopped = false;
     // Happy jump trigger: N rapid clicks in a short window when not in wand mode
     if (!cheekClickFlag.current && !wandMode && !isJumping) {
       const JUMP_WINDOW_MS = 1200; // Increased from 800ms to make it less frequent
@@ -306,13 +305,18 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
         // Back-compat for tests/instrumentation expecting this signal
         try { document.dispatchEvent(new CustomEvent('cat-happy-jump')); } catch { /* no-op */ }
         trackSpecialAction('happyJumps');
-        eventLoggers?.logHappy();
+        hopped = true;
         // Visual jump handled by world Y nudge for a short burst
         setTimeout(() => setIsJumping(false), 550);
         rapidClickTimestampsRef.current = [];
       }
     }
     
+    // One remark, about the rarest thing: any remark uses up the quiet time.
+    if (hopped) eventLoggers?.logHappy();
+    else if (where === 'cheek') eventLoggers?.logCheekPet();
+    else eventLoggers?.logPetting();
+
     // Reset cheek flag after use
     if (cheekClickFlag.current) {
         cheekClickFlag.current = false;
@@ -393,6 +397,8 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   
   const handleNoseClick = (event: React.MouseEvent) => {
     event.stopPropagation();
+    // A hop would carry the nose away from the next tap.
+    rapidClickTimestampsRef.current = [];
     
     // Track nose click for Boop award
     trackSpecialAction('noseClicks');
@@ -404,7 +410,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     const loveFromNose = calculateFinalLoveGain(
       baseLovePerInteraction,
       'petting',
-      1, // No energy multiplier for nose clicks
+      1 + catEnergy / 100, // As much as any pet, since you may only have come close to the nose
       meritMultipliers
     );
     onLoveGained(loveFromNose);
@@ -429,7 +435,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
 
   const handleCheekClick = (side: 'left' | 'right', event: React.MouseEvent) => {
     event.stopPropagation();
-    handleCatClick(event);
+    handleCatClick(event, 'cheek');
     
     // Set flag AFTER processing cat click so happy jumps can trigger
     cheekClickFlag.current = true;
@@ -437,9 +443,6 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     // Track cheek pet for awards
     trackSpecialAction('cheekPets');
     
-    // Log cheek pet event
-    eventLoggers?.logCheekPet();
-
     // Optional smile handled by ECS intents only
     
     if (!catRef.current) return;
@@ -523,7 +526,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
                       isHappyPlaying={isHappyPlaying}
                       isEarWiggling={isEarWiggling}
                        isTailFlicking={effectiveTailFlicking}
-                      headTiltAngle={headTiltAngle}
+                      headTiltAngle={headTiltAngle || (isLooking ? MAX_TILT : 0)}
                       pounceTarget={pounceTarget || { x: 0, y: 0 }}
                       wigglingEar={effectiveWigglingEar}
                       lastHeart={

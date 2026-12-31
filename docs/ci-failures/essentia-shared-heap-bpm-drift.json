@@ -36,7 +36,15 @@
       }
     ]
   },
-  "siblings": "Every tempo, beat, key and section analyzer routes through getEssentia() in src/shared/beat/essentiaSingleton.ts, so all callers now get an isolated heap and deterministic clock.",
+  "siblings": {
+    "search": "Every place in src that builds or loads Essentia. Only getEssentia() in src/shared/beat/essentiaSingleton.ts does; the tempo, beat, key and section analyzers all call it.",
+    "found": [
+      {
+        "where": "detectSongKey.ts, findTheBeatAnalyzer.ts, sectionDetector.ts and tempoEnsemble.ts shared the one heap through getEssentia()",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "Running tempoRepeat.test.ts in forward or reverse order produces different tempos or confidence scores for the same clip.",
   "fix": {
     "prs": [538],

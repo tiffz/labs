@@ -1,6 +1,6 @@
 ---
 name: labs-weekly-scout
-description: One unattended weekly run that tests a single Labs app like a skeptical user, proves each bug with a fresh replay and a failing test, opens at most one pull request for Tiff, and now and then files one product proposal. Use when the weekly scout scheduled task runs, or when asked to scout an app by hand. Not for measured speed, layout or accessibility faults (labs-nightly-quality), and not for testing a feature before its merge (labs-qa-review).
+description: One unattended weekly run that tests one app like a skeptic and proves its bugs. Use when the weekly scout task runs, or to scout an app by hand. Not for pre-merge feature testing.
 ---
 
 # Labs weekly scout
@@ -21,13 +21,13 @@ is a good run.** Why the rules are what they are: [`docs/AGENT_LOOPS.md`](../../
 
 ## 1. May this run start?
 
-Read the week's plan usage (the `get_usage` tool, "Weekly · all models"), then:
+Read the week's plan usage, all models together (Claude Code: the `get_usage` tool), then:
 
 ```bash
 npm run loops -- start weekly-scout --usage <percent>
 ```
 
-`no` ends the run. If the tool cannot give a number, that is also a no.
+`no` ends the run. If your tool shows no number, stop. Never guess one.
 
 ## 2. Pick one app
 

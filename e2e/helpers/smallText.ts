@@ -21,10 +21,10 @@ export function smallTextShareInBrowser(): number {
       })
     )
       continue;
-    // Music notation and icons are drawings, though both are made of text.
+    // Music notation and icons are drawings, though both are made of text. The LOCAL badge never ships.
     if (
       parent.closest(
-        'svg, .material-symbols-outlined, .material-icons, script, style'
+        'svg, .material-symbols-outlined, .material-icons, script, style, .labs-local-dev-badge'
       )
     )
       continue;

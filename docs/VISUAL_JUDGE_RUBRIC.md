@@ -6,7 +6,7 @@ same call every time. Distilled from [`UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md),
 [`RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md), [`STYLE_GUIDE.md`](../STYLE_GUIDE.md),
 and per-app `DESIGN.md`.
 
-**Workflow home:** skill [`labs-visual-judge`](../.cursor/skills/labs-visual-judge/SKILL.md)
+**Workflow home:** skill [`labs-visual-regression`](../.agents/skills/labs-visual-regression/SKILL.md)
 (obtain diffs → view PNGs → classify here → act). Baseline mechanics:
 [`VISUAL_REGRESSION_AGENT.md`](VISUAL_REGRESSION_AGENT.md).
 
@@ -20,7 +20,7 @@ Fix the code. Updating the baseline to absorb any of these is a policy violation
 | #    | Signal                                    | How to check in the PNG                                                                                                                                                                                                         |
 | ---- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1.1  | **Text / icon overflow / clipping**       | Truncated glyphs, labels cut mid-letter, text escaping its container, **Material Symbol / note-symbol icons cropped by `overflow: hidden` FOUC boxes**                                                                          |
-| 1.2  | **Horizontal page scroll**                | Content wider than viewport on a primary surface (rule `layout-no-horizontal-scroll.mdc`)                                                                                                                                       |
+| 1.2  | **Horizontal page scroll**                | Content wider than viewport on a primary surface (rule `ui.md`)                                                                                                                                                                 |
 | 1.3  | **Overlapping or misaligned containers**  | Controls covering each other, panels breaking the layout grid, baselines misaligned across columns                                                                                                                              |
 | 1.4  | **Blank or error content**                | Empty main region where content existed, error banners (`Set VITE_…`, "Could not load", stack traces), broken-image icons                                                                                                       |
 | 1.5  | **Tofu / unshaped glyphs**                | Squares, raw ligature text (`play_arrow` as words), missing music glyphs                                                                                                                                                        |

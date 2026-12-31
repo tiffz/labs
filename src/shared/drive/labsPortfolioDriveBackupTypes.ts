@@ -1,5 +1,5 @@
-import type { LabsPortfolioConflictAnalysis } from './labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../google/LabsPortfolioConflictReviewDialog';
+import type { LabsDriveRowBaseConfig } from './labsDriveRowBase';
+import type { LabsPortfolioConflictAnalysis, LabsPortfolioConflictChoices } from './labsPortfolioConflictAnalysis';
 import type { LabsDrivePortfolioLocalChangeEvent } from './useLabsDrivePortfolioAutoSync';
 
 export type LabsPortfolioDriveSyncMeta = {
@@ -45,7 +45,8 @@ export type LabsPortfolioDriveBackupConfig<
   mergePayload: (
     local: TPayload,
     remote: TPayload,
-    options?: { remoteEnvelope?: TEnvelope },
+    /** `restoring`: `remote` is a snapshot or an older version the person asked to bring back. */
+    options?: { remoteEnvelope?: TEnvelope; restoring?: boolean },
   ) => { payload: TPayload; report: TMergeReport };
   formatMergeReport: (report: TMergeReport) => string;
   mergeReportHasRemoteChanges: (report: TMergeReport) => boolean;
@@ -82,10 +83,14 @@ export type LabsPortfolioDriveBackupConfig<
   resolveConflictChoices?: (args: {
     local: TPayload;
     remoteEnvelope: TEnvelope;
-    choices: Map<string, LabsPortfolioConflictChoice>;
+    choices: LabsPortfolioConflictChoices;
   }) => { payload: TPayload; report: TMergeReport };
   readSyncMeta: () => LabsPortfolioDriveSyncMeta;
   writeSyncMeta: (meta: LabsPortfolioDriveSyncMeta) => void;
+  /** Row lists that merge from what both devices last shared. See `labsDriveRowBase.ts`. */
+  rowBase?: Omit<LabsDriveRowBaseConfig, 'appFolderName' | 'lastSyncedAt'>;
+  /** Backup fields that change without an edit. A push that would change only these is skipped. */
+  selfMovingFields?: readonly string[];
   subscribeLocalChanges: (onChange: (event: LabsDrivePortfolioLocalChangeEvent) => void) => () => void;
   /**
    * Runs inside the write, after the factory has confirmed progress.json is the version this

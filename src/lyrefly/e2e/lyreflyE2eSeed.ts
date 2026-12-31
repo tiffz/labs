@@ -125,10 +125,3 @@ export async function seedLyreflyE2eProjectIfEmpty(): Promise<ComicProject | nul
   notifyLyreflyLocalChange({ immediate: true });
   return project;
 }
-
-export const LYREFLY_E2E_PROJECT_ID = E2E_PROJECT_ID;
-
-export async function getLyreflyE2eProjectId(): Promise<string | null> {
-  const project = await lyreflyDb.projects.get(E2E_PROJECT_ID);
-  return project?.id ?? null;
-}

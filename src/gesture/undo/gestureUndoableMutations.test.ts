@@ -7,11 +7,7 @@ vi.mock('../../shared/drive/driveFetch', () => ({
 }));
 
 import { gestureDb } from '../db/gestureDb';
-import {
-  clearAllGestureDriveTombstonesForTesting,
-  getTombstonedFileIds,
-  getTombstonedFolderIds,
-} from '../drive/gestureDriveTombstones';
+import { removedFolders, removedPhotos } from '../drive/gestureDriveTombstones';
 import type { GesturePack } from '../types';
 import {
   deleteCollectionFromAppUndoable,
@@ -31,7 +27,7 @@ function pack(id: string, overrides: Partial<GesturePack> = {}): GesturePack {
 
 describe('gestureUndoableMutations', () => {
   beforeEach(async () => {
-    clearAllGestureDriveTombstonesForTesting();
+    localStorage.clear();
     await gestureDb.packs.clear();
     await gestureDb.packFiles.clear();
     await gestureDb.drawHistory.clear();
@@ -57,19 +53,19 @@ describe('gestureUndoableMutations', () => {
     const commit = await deleteCollectionFromAppUndoable('p1');
     expect(commit).not.toBeNull();
     expect(await gestureDb.packs.get('p1')).toBeUndefined();
-    expect(getTombstonedFolderIds().has('folder-p1')).toBe(true);
-    expect(getTombstonedFileIds().has('f1')).toBe(true);
+    expect(removedFolders.goneIds().has('folder-p1')).toBe(true);
+    expect(removedPhotos.goneIds().has('f1')).toBe(true);
 
     await commit!.undo();
     expect((await gestureDb.packs.get('p1'))?.name).toBe('Pack p1');
     expect(await gestureDb.packFiles.where('packId').equals('p1').count()).toBe(1);
     expect(await gestureDb.drawHistory.where('packId').equals('p1').count()).toBe(1);
-    expect(getTombstonedFolderIds().has('folder-p1')).toBe(false);
-    expect(getTombstonedFileIds().has('f1')).toBe(false);
+    expect(removedFolders.goneIds().has('folder-p1')).toBe(false);
+    expect(removedPhotos.goneIds().has('f1')).toBe(false);
 
     await commit!.redo();
     expect(await gestureDb.packs.get('p1')).toBeUndefined();
-    expect(getTombstonedFolderIds().has('folder-p1')).toBe(true);
+    expect(removedFolders.goneIds().has('folder-p1')).toBe(true);
   });
 
   it('returns null when the pack does not exist', async () => {

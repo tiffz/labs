@@ -33,7 +33,7 @@ export interface LabsPaletteBuilderProps {
   value?: ComicPalette | null;
   onApply: (palette: ComicPalette) => void;
   swatchCount?: number;
-  /** When false, omit the “Palette builder” heading (e.g. inside {@link LabsPaletteField}). */
+  /** When false, omit the “Palette builder” heading. */
   showHeading?: boolean;
   /** When false, omit the Active strip (parent already shows the value). */
   showActiveStrip?: boolean;

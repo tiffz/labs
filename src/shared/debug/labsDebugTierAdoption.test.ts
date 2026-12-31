@@ -39,10 +39,9 @@ function walk(dir: string, out: string[] = []): string[] {
 describe('tiered debug access is adopted everywhere', () => {
   const files = walk(SRC).filter((file) => {
     const rel = path.relative(SRC, file);
-    // The helper module itself defines the raw reader; the generated catalog only names it.
+    // The helper module itself defines the raw reader.
     if (rel.startsWith(`shared${path.sep}debug${path.sep}`)) return false;
     if (rel === `shared${path.sep}utils${path.sep}readLabsDebugParams.ts`) return false;
-    if (rel === `ui${path.sep}generatedSharedCatalog.ts`) return false;
     return true;
   });
 

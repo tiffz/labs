@@ -38,7 +38,10 @@
   "ruledOut": [
     "PR 483, the branch it failed on: the only file it changes that Chords loads gained one comment."
   ],
-  "siblings": "The other tests in this file set the key and meter they need, or mean to try any song. Words and Drums can also randomize; their specs were not checked.",
+  "siblings": {
+    "search": "The other tests in this file: they set the key and meter they need, or mean to try any song. On 2026-12-30, what Words and Drums open on: both start on a fixed song and randomize only when asked, so no test of theirs can draw a short one.",
+    "found": []
+  },
   "wrongIf": "It fails again with the eight-chord song, which scrolls at least 701 px at all three sizes.",
   "fix": {
     "prs": ["this"],

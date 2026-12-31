@@ -42,7 +42,19 @@
       }
     ]
   },
-  "siblings": "Both apps that showed it are fixed. Any other dependency bump can repeat this: the group holds 30 or more packages, so the culprit is not named.",
+  "siblings": {
+    "search": "The other apps that draw scores, and the other packages Dependabot updates.",
+    "found": [
+      {
+        "where": "Both apps that showed it",
+        "fixed": true
+      },
+      {
+        "where": "The minor-and-patch group in .github/dependabot.yml",
+        "issue": "It holds 30 or more packages, so a failure does not name the package that caused it."
+      }
+    ]
+  },
   "wrongIf": "The same screenshot fails on an update that leaves VexFlow alone.",
   "fix": {
     "prs": [347, 358, 374],

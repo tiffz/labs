@@ -28,6 +28,8 @@ export interface Kit {
   name: string;
   /** World units per drawing unit, before perspective. */
   scale: number;
+  /** It hangs under the window instead of standing on the floor. */
+  hangs?: boolean;
   /** In the order they are rolled. */
   options: Record<string, Options>;
   sizes: Record<string, { w: readonly [number, number]; h: readonly [number, number] }>;

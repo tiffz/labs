@@ -56,7 +56,15 @@
       }
     ]
   },
-  "siblings": "Every test that takes over 6 s without coverage. In this run the next one, in the same Encore file, took 25 s and has the new limits too.",
+  "siblings": {
+    "search": "Tests that took over 12 s in run 52998411467, and test files that set a limit of their own.",
+    "found": [
+      {
+        "where": "The slowest neighbour in src/encore/components/EncoreMainShell.test.tsx, 25 s of its 30",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "One of the three times out again, or the notes do not arrive within 20 s.",
   "fix": {
     "prs": ["this"],

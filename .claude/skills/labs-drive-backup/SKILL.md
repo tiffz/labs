@@ -1,6 +1,6 @@
 ---
 name: labs-drive-backup
-description: Implements Labs Google Drive backup, conflict prompts, and LabsDriveAccountMenu integration. Use when editing useStanzaDriveBackup, useScalesDriveBackup, useGestureDriveBackup, useZineboxDriveBackup, drive conflict assessment, or Drive sync UX.
+description: Google Drive backup, sync, merge and conflict prompts. Use when editing any use*DriveBackup hook, Drive conflict assessment, LabsDriveAccountMenu, or Drive sync UX.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-drive-backup/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->

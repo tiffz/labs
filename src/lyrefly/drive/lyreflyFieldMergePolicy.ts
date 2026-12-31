@@ -4,7 +4,7 @@
  * A row merge used to spread the preferred side (`{ ...newer }`) and then re-apply a hand-listed set
  * of fields. A field added to the entity later took whatever the spread gave it — or, in a merge that
  * built its result from a literal, nothing at all — with no type error. That is the "new feature
- * silently drops a field" class from the Drive red-team (docs/DRIVE_SYNC_REDTEAM_2026-07.md #1–#3).
+ * silently drops a field" class from the Drive red-team (#1–#3).
  *
  * A {@link LyreflyFieldMergePolicy} has one resolver per key of the entity, required keys and optional
  * ones alike, so adding a field is a compile error until it gets a resolver. The merge runs every

@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
   <rect width="32" height="32" rx="8" fill="#e8e4dc" />
-  <!-- O2 · Upward hook — gestureLogomarkPath.ts -->
+  <!-- O2 · Upward hook -->
   <path
     fill="none"
-    stroke="#5f8566"
+    stroke="#4a6f51"
     stroke-width="2.2"
     stroke-linecap="round"
     stroke-linejoin="round"

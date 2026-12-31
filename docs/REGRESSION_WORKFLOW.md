@@ -141,7 +141,7 @@ Baseline updates are never "auto-approved". Every changed baseline must be revie
 
 ### Agent default behavior
 
-Agents must follow [`docs/VISUAL_REGRESSION_AGENT.md`](VISUAL_REGRESSION_AGENT.md) and skill `labs-visual-regression`; classify every diff against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) (skill `labs-visual-judge`). Summary:
+Agents must follow [`docs/VISUAL_REGRESSION_AGENT.md`](VISUAL_REGRESSION_AGENT.md) and skill `labs-visual-regression`; classify every diff against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md). Summary:
 
 1. Run or download regression artifacts when CI warns or shared UI changed.
 2. Review screenshot/audio diffs directly (actual, expected, diff — not blind updates).
@@ -187,4 +187,4 @@ This makes the next similar bug searchable and helps agents pick the right fix c
 
 ## Session retrospectives
 
-After substantial agent or human sessions, review friction and codify durable fixes. Workflow: [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md). Handoff types: [`AGENTS.md`](../AGENTS.md) § Handoff types. Record what landed in the PR **Process improvements** table when applicable.
+After substantial agent or human sessions, review friction and codify durable fixes. Workflow: [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md). Handoff types: skill `labs-session-retrospective` § Handoff types. Record what landed in the PR **Process improvements** table when applicable.

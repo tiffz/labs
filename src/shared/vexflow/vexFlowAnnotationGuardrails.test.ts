@@ -66,7 +66,6 @@ function vexFlowSourceFiles(): string[] {
  */
 const PRE_EXISTING = new Set([
   'src/chords/components/ChordScoreRenderer.tsx', // 1 site, 'Arial, sans-serif'
-  'src/drums/components/MiniNotationRenderer.tsx', // 1 site, 'Arial, sans-serif'
   'src/drums/components/VexFlowRenderer.tsx', // 3 sites, 'Arial' and 'Arial, sans-serif'
   'src/shared/notation/ScoreDisplay.tsx', // 3 sites, 'Roboto, sans-serif'
   'src/shared/notation/scoreDisplayHelpers.ts', // 2 sites, 'Roboto, sans-serif'

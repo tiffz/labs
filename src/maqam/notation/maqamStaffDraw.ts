@@ -210,7 +210,7 @@ function drawStaffNow(
    * already painted with its flag, so the staff showed twelve flagged eighths
    * AND a beam floating across their stems: notation a music student would be
    * marked wrong for writing, on five of the eight patterns in all 9 families.
-   * The order is the one in .agents/rules/playback-ui-regressions.md.
+   * The order is the one in .agents/rules/playback.md.
    */
   const beams = Beam.generateBeams(staveNotes);
   voice.draw(context, stave);

@@ -20,8 +20,6 @@ const NOTATION_MAP: Record<string, DrumSound> = {
 export {
   sixteenthTicksToVexFlowDuration as durationToVexFlow,
   isDottedSixteenthDuration as isDottedDuration,
-  sixteenthTicksToVexFlowDuration,
-  isDottedSixteenthDuration,
 } from '../../shared/notation/vexFlowDuration';
 
 /**
@@ -212,4 +210,3 @@ export function buildNotationFromSelection(
 
   return parts.join('');
 }
-

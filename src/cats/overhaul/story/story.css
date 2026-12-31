@@ -1,9 +1,13 @@
 /* The story log, the review goal and the review form. Colours follow DESIGN.md. */
-.story-panel {
+.story-panel,
+.last-review {
   --story-ink: #4a3326;
   --story-soft: #7a5c4b;
   --story-line: #ecd9c6;
   --story-purple: #6750a4;
+}
+
+.story-panel {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -40,6 +44,8 @@
 .story-action.primary {
   background: var(--story-purple);
   color: #fff;
+  /* As wide as "Fill in line 1", so the next tap in the same place lands on "And". */
+  min-width: 128px;
 }
 
 .story-action:hover:not(:disabled) {
@@ -122,6 +128,11 @@
 
 .review-expectations {
   counter-reset: none;
+}
+
+/* In line with the other answers. */
+.review-expectations.is-level {
+  padding: 0;
 }
 
 .review-expectations li {
@@ -416,6 +427,24 @@
   flex: 1;
 }
 
+/* The last goal, waiting beside the one you have. */
+.review-goal-last {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--story-line);
+  border-radius: 12px;
+  background: none;
+  color: var(--story-purple);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.review-goal-last:hover {
+  background: #f1eafb;
+}
+
 .review-goal-bar {
   height: 8px;
   border-radius: 4px;
@@ -434,6 +463,13 @@
 .goals {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* At the top of every job, there is no goal about work. */
+.goals:not(:has(.story-action:nth-of-type(3))):has(
+    .story-action:nth-of-type(2)
+  ) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* The last box on the form, so it keeps the form's look. */
@@ -630,7 +666,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .review-sheet,
-  .review-sheet .story-actions,
   .story-panel .review-goal {
     animation: none;
   }
@@ -664,30 +699,39 @@
   padding: 0 16px 14px;
 }
 
-/* Kept free from the start, so a second job or the merits never push the card down. */
+/* One line with a place for all nine jobs. Kept free from the start, so a new job moves nothing. */
 .job-icons {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 56px;
-  margin-right: 118px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  box-sizing: border-box;
+  height: 52px;
+  padding-top: 8px;
 }
 
 .job-icon-button {
   position: relative;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  width: 40px;
+  width: 100%;
+  max-width: 40px;
   height: 40px;
+  padding: 0;
   border: none;
   border-radius: 12px;
   background: none;
   color: var(--story-soft);
   cursor: pointer;
   animation: story-fade-in 0.6s ease-out;
+}
+
+/* A job still to come. The row is never empty, and the first icon never stands alone. */
+.job-place {
+  place-self: center start;
+  width: 6px;
+  height: 6px;
+  margin-left: 17px;
+  border-radius: 50%;
+  background: #e6d9cb;
 }
 
 .job-icon-button .material-symbols-outlined,
@@ -716,9 +760,8 @@
 
 .merits-button {
   position: absolute;
-  z-index: 2;
-  top: 8px;
-  right: 16px;
+  top: 0;
+  left: calc(100% + 16px);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -781,23 +824,30 @@
 .job-card-text p {
   margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
+/* A long title takes two lines. Both fit the card, so nothing below it moves. */
 .job-card-text h2 {
   font-size: 16px;
   font-weight: 600;
+  line-height: 1.05;
+  text-wrap: balance;
 }
 
 .job-card-text p {
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--story-soft);
   font-size: 13px;
 }
 
+/* The joke is at the end, so it may take a second line. */
 .job-card-text .job-reason {
   color: #b3261e;
   font-style: italic;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .job-pay {
@@ -884,6 +934,7 @@
 
 .step-button:focus-visible,
 .job-icon-button:focus-visible,
+.review-goal-last:focus-visible,
 .merits-button:focus-visible {
   outline: 3px solid #b79df0;
   outline-offset: 2px;
@@ -955,12 +1006,8 @@
   }
 
   .job-icons {
-    height: 48px;
-  }
-
-  .merits-button {
-    top: 4px;
-    right: 12px;
+    height: 46px;
+    padding-top: 4px;
   }
 
   .story-caption {
@@ -969,6 +1016,39 @@
 
   .story-caption p {
     font-size: 16px;
+  }
+}
+
+/* A phone, either way up, or an upright tablet, where the shop leaves the room no wider than a phone. */
+@media (max-width: 880px), (max-height: 560px) {
+  /* Up to the edge of the screen. The word goes under the star. */
+  .merits-button {
+    left: calc(100% + 6px);
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 2px;
+    width: min(60px, calc(50vw - 136px));
+    height: 42px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.1;
+  }
+
+  .merits-button .material-symbols-outlined {
+    font-size: 16px;
+  }
+
+  .merits-word {
+    order: 1;
+    flex-basis: 100%;
+    font-size: 11px;
+  }
+}
+
+/* Nine 40 px icons need the whole width. */
+@media (max-width: 380px), (min-width: 769px) and (max-width: 1024px) {
+  .job-icons {
+    margin-inline: -12px;
   }
 }
 
@@ -981,10 +1061,6 @@
   .story-panel:not(.review-sheet) .things-scroll {
     flex: none;
     overflow: visible;
-  }
-
-  .job-icons {
-    height: 44px;
   }
 }
 
@@ -999,8 +1075,8 @@
   }
 }
 
-/* Walking needs arrow keys, so a phone has no use for the button. */
-@media (hover: none) and (pointer: coarse) {
+/* Walking needs arrow keys, so a finger has no use for the button. Some phones say they can hover. */
+@media (pointer: coarse) {
   .bottom-controls .run-button {
     display: none;
   }
@@ -1018,4 +1094,136 @@
   color: var(--story-soft);
   font-size: 14px;
   white-space: nowrap;
+}
+
+/* You sat down (`?try=ending`). What you can press fades where it stands, and nothing moves. The form
+   stays as you left it. */
+.game-layout.is-sitting .review-sheet,
+.game-layout.is-sitting .review-form .chosen,
+.game-layout.is-sitting .review-paw,
+.game-layout.is-sitting .story-actions {
+  animation: none;
+}
+
+.game-layout.is-sitting .currency-display,
+.game-layout.is-sitting .merits-button,
+.game-layout.is-sitting .pan-button,
+.game-layout.is-sitting .bottom-controls {
+  animation: sitting-fade 1.6s ease-in-out both;
+  pointer-events: none;
+}
+
+.game-layout.got-up .currency-display,
+.game-layout.got-up .merits-button,
+.game-layout.got-up .pan-button,
+.game-layout.got-up .bottom-controls {
+  animation: getting-up 0.7s ease-out;
+}
+
+@keyframes sitting-fade {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes getting-up {
+  from {
+    opacity: 0;
+  }
+}
+
+/* As tall as with its button. */
+.sitting-down {
+  min-height: 76px;
+}
+
+@media (max-width: 768px) {
+  .sitting-down {
+    min-height: 69px;
+  }
+}
+
+@media (max-height: 560px) {
+  .sitting-down {
+    min-height: 57px;
+  }
+}
+
+/* Over the foot of the panel, so the shop stays put when it goes. */
+.last-review {
+  position: absolute;
+  z-index: 10;
+  inset: auto 0 0;
+  display: grid;
+  align-content: center;
+  height: 64px;
+  margin: 0;
+  box-sizing: border-box;
+  background: #fffaf2;
+  color: var(--story-ink);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.last-review span {
+  animation: story-fade-in 0.6s ease-out;
+}
+
+@media (max-width: 768px), (max-height: 560px) {
+  .last-review {
+    height: 57px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .last-review span {
+    animation: none;
+  }
+}
+
+/* No blue flash over the cat on a phone. */
+.game-layout.is-sitting .cat-pettable {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* It holds the keyboard until there is a button. */
+.sitting-down:focus {
+  outline: none;
+}
+
+.sitting-down .story-action {
+  animation: story-fade-in 1.2s ease-out;
+}
+
+/* It grows out of nothing and is gone before it stops. The ones you pet for pop. */
+@media (prefers-reduced-motion: no-preference) {
+  .heart.is-slow {
+    animation-name: rise-slowly;
+    animation-timing-function: ease-out;
+  }
+}
+
+@keyframes rise-slowly {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  15%,
+  45% {
+    opacity: 1;
+  }
+  15% {
+    transform: translateY(-20px) scale(var(--scale));
+  }
+  to {
+    transform: translateY(-110px) scale(var(--scale));
+    opacity: 0;
+  }
+}
+
+/* Slower than when your hand moves it. */
+.game-layout.is-sitting .cat-svg #head-tilt-wrapper {
+  transition: transform 0.9s ease-in-out;
 }

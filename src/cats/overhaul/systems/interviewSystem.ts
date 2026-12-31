@@ -5,8 +5,8 @@ interface InterviewResult {
   loveCost: number;
 }
 
-// Short, punchy rejection reasons (quotes added by UI). One line on a phone, so the card keeps its height
-const rejectionReasons = [
+// Short, punchy rejection reasons (quotes added by UI). Two lines at most, so the card keeps its height
+export const rejectionReasons = [
   "We're allergic to cats",
   "You talked about cats too much",
   "Your only experience is one cat",
@@ -82,19 +82,30 @@ export function getInterviewConfig(jobId: string): InterviewConfig {
   return interviewConfigs[jobId] || defaultInterviewConfig;
 }
 
-export function calculateInterviewCost(jobId: string): number {
-  const config = getInterviewConfig(jobId);
-  return config.baseLoveCost;
+/** You pay once for each job, so the price on the button is all it costs. Asking again is free. */
+export function calculateInterviewCost(jobId: string, rejections = 0): number {
+  return rejections > 0 ? 0 : getInterviewConfig(jobId).baseLoveCost;
 }
 
-export function canAffordInterview(currentLove: number, jobId: string): boolean {
-  const cost = calculateInterviewCost(jobId);
-  return currentLove >= cost;
+export function canAffordInterview(currentLove: number, jobId: string, rejections = 0): boolean {
+  return currentLove >= calculateInterviewCost(jobId, rejections);
 }
 
 /** Everyone gets the first job on the third try, and nobody fails forever. */
 const FIRST_JOB_REJECTIONS = 2;
 const MAX_REJECTIONS = 3;
+
+/** What nobody has told you yet since the page opened. A line comes back only after all the others. */
+let unheard: string[] = [];
+
+function pickReason(lastReason?: string): string {
+  if (unheard.length === 0) unheard = [...rejectionReasons];
+  const choices = unheard.filter((reason) => reason !== lastReason);
+  const pool = choices.length > 0 ? choices : rejectionReasons.filter((reason) => reason !== lastReason);
+  const reason = pool[Math.floor(Math.random() * pool.length)];
+  unheard = unheard.filter((other) => other !== reason);
+  return reason;
+}
 
 function isHired(jobId: string, rejections: number, successRate: number): boolean {
   if (rejections >= MAX_REJECTIONS) return true;
@@ -108,13 +119,12 @@ export function performInterview(
   lastReason?: string
 ): InterviewResult {
   const config = getInterviewConfig(jobId);
-  const loveCost = config.baseLoveCost;
+  const loveCost = calculateInterviewCost(jobId, rejections);
   
   // Roll for success
   const success = isHired(jobId, rejections, config.successRate);
   
-  const reasons = rejectionReasons.filter(reason => reason !== lastReason);
-  const message = success ? undefined : reasons[Math.floor(Math.random() * reasons.length)];
+  const message = success ? undefined : pickReason(lastReason);
 
   return {
     success,

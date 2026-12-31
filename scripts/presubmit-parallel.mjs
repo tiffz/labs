@@ -2,11 +2,11 @@
 /**
  * Parallel presubmit — same gate as scripts/presubmit.sh ran sequentially,
  * restructured into dependency stages so independent checks share the wall
- * clock. Target: ≤300s (was ~420s sequential; see docs/CI_PATH_SCOPING.md).
+ * clock. How long it takes: docs/CI_PATH_SCOPING.md § Time budgets.
  *
  * Stages:
- *   1. Static checks (scripts + lint + typecheck + knip) — all parallel.
- *   2. Diff classification — docs-only diffs stop here.
+ *   1. Diff classification, and is Playwright's browser here (scripts/require-browser.mjs).
+ *   2. Static checks (scripts + lint + typecheck + knip) — all parallel. Docs-only diffs stop here.
  *   3. Build ∥ scoped Vitest (independent of each other).
  *   4. Scoped e2e smoke — alone, so interaction-latency budgets aren't
  *      skewed by concurrent CPU load.
@@ -68,12 +68,24 @@ if (spawnSync('npm', ['run', '--silent', 'check:node-modules-sync'], { stdio: 'i
   process.exit(1);
 }
 
+const classResult = spawnSync('node', ['scripts/diff-change-class.mjs', '--json'], {
+  encoding: 'utf8',
+});
+// An answer it cannot read means the full gate.
+const changeClass = /"classification": "([\w-]+)"/.exec(classResult.stdout)?.[1] ?? 'default';
+console.log(`\n== presubmit: diff class = ${changeClass} ==`);
+
+// The page load gate and the browser tests come last, so a missing browser would show after every slow step.
+if (changeClass !== 'docs-only' && spawnSync('node', [`${import.meta.dirname}/require-browser.mjs`], { stdio: 'inherit' }).status !== 0) {
+  process.exit(1);
+}
+
 const staticChecks = [
   npmRun('import boundaries', 'check:import-boundaries'),
   npmRun('ui copy', 'check:ui-copy'),
   npmRun('doc links', 'check:doc-links'),
   npmRun('agent docs', 'check:agent-docs'),
-  // Also a required CI job that presubmit was missing: fails when `.cursor/` and `.claude/` drift
+  // Also a required CI job that presubmit was missing: fails when `.claude/` drifts
   // from `.agents/`, which happens any time a rule is edited without regenerating.
   npmRun('agent guidance current', 'check:agent-guidance'),
   npmRun('shared theme contract', 'check:shared-theme-contract'),
@@ -90,7 +102,6 @@ const staticChecks = [
   npmRun('shared catalog current', 'check:shared-catalog'),
   npmRun('labs catalog current', 'check:labs-catalog'),
   npmRun('knip config comments', 'check:knip-config'),
-  npmRun('knip exports ratchet', 'check:knip-exports-ratchet'),
   npmRun('registry drift', 'check:registry-drift'),
   npmRun('e2e reach', 'check:e2e-reach'),
   npmRun('lint', 'lint'),
@@ -98,8 +109,8 @@ const staticChecks = [
   // One compile, not two. `typecheck` (tsconfig.app.json) is a strict subset of `typecheck:full`
   // (tsconfig.json): every override in the app config — noUnusedLocals/Parameters false, wider
   // lib, extra types — relaxes it. Running both cost a second full tsc pass and caught nothing
-  // the first did not. The former `check:tsc-ratchet` wrapper reached its baseline of 0, which is
-  // the endgame docs/QUALITY_TOURNAMENT_2026-07.md prescribed for it; a ratchet at zero is a plain
+  // the first did not. The former `check:tsc-ratchet` wrapper reached its baseline of 0, which was
+  // the plan for it; a ratchet at zero is a plain
   // gate, so it is now one. CI runs this same script.
   npmRun('typecheck (full: src + tests + e2e)', 'typecheck:full'),
   // CI runs this as a required job. It was NOT in presubmit, so a local run could be fully green
@@ -112,17 +123,6 @@ if (existsSync('src/muscle/main.tsx')) {
 }
 
 await runStage('static checks (parallel)', staticChecks);
-
-const classResult = spawnSync('node', ['scripts/diff-change-class.mjs', '--json'], {
-  encoding: 'utf8',
-});
-let changeClass = 'default';
-try {
-  changeClass = JSON.parse(classResult.stdout).classification || 'default';
-} catch {
-  /* default */
-}
-console.log(`\n== presubmit: diff class = ${changeClass} ==`);
 
 if (changeClass === 'docs-only') {
   console.log('presubmit: docs-only diff — skipping build, Vitest, and e2e (see docs/CI_PATH_SCOPING.md)');

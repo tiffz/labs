@@ -22,7 +22,7 @@ describe('things you own one by one', () => {
     expect(game.items).toHaveLength(9);
     expect(game.thingQuantities).toEqual({ cardboard_box: 6, ceramic_bowl: 3 });
     expect(new Set(game.items.map(({ traits }) => JSON.stringify(traits))).size).toBe(9);
-    for (const { thing, traits } of game.items) expect(problems(KITS[thing], traits)).toEqual([]);
+    for (const { thing, traits } of game.items) expect(problems(KITS[thing]!, traits)).toEqual([]);
   });
 
   it('makes the first box one the cat fits in, whatever the luck', () => {

@@ -69,27 +69,6 @@ blender tools/muscle-anatomy/data/Z-Anatomy.blend --background \
   --blend tools/muscle-anatomy/data/Z-Anatomy.blend
 ```
 
-## Procedural fallback (no Blender)
-
-When Blender or Z-Anatomy sources are unavailable, generate curriculum-aligned placeholder GLBs:
-
-```bash
-npm run muscle:export-glbs
-```
-
-This writes `public/muscle/models/{region}.glb` and updates `manifest.json` from node `layout` + `primitiveShape` data.
-
-Outputs:
-
-- `public/muscle/models/{region}.glb` — **plain GLB, no Draco** (Three.js loads without a decoder)
-- Updated `public/muscle/models/manifest.json` (includes `assetRevision` hash for GLB cache busting)
-
-After export:
-
-```bash
-npm run muscle:sync-bridge   # regenerate zAnatomyBridge.ts from CSV
-```
-
 ## Validate against curriculum
 
 ```bash

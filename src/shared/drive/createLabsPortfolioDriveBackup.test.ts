@@ -8,11 +8,14 @@ import {
 import {
   LABS_DRIVE_AUTO_SYNC_BACKOFF_BASE_MS,
   LABS_DRIVE_AUTO_SYNC_BACKOFF_MAX_MS,
+  LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS,
+  LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS,
   labsDriveAutoSyncBackoffMs,
 } from './labsDrivePortfolioBackupConstants';
 import { DriveHttpError } from './driveFetchErrors';
+import { labsPortfolioConflictKey, type LabsPortfolioConflictAnalysis } from './labsPortfolioConflictAnalysis';
 import { LabsDriveAutoPushBlockedError } from './labsDriveSyncGuard';
-import { LabsDriveRemoteNeedsReviewError } from './labsDriveWriteBaseline';
+import { assertLabsDriveLocalUnchanged, LabsDriveRemoteNeedsReviewError } from './labsDriveWriteBaseline';
 import type { LabsPortfolioDriveBackupConfig } from './labsPortfolioDriveBackupTypes';
 
 // Stub the Drive I/O primitives so the write path is observable without OAuth/network.
@@ -37,10 +40,12 @@ const layoutMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./labsDrivePortfolioLayout', () => layoutMocks);
-// Run the lock body inline — Web Locks are non-deterministic in jsdom and orthogonal here.
-vi.mock('./labsDriveSyncLock', () => ({
-  withLabsDriveSyncLock: (_name: string, fn: () => unknown) => fn(),
+/** Signed out unless a test sets an email, so auto-sync stays off and only the test's own calls touch Drive. */
+const account = vi.hoisted(() => ({ identity: null as { email: string } | null }));
+vi.mock('../google/useLabsEncoreGoogleSession', () => ({
+  useLabsEncoreGoogleIdentity: () => account.identity,
 }));
+vi.mock('../google/labsDriveTesterGate', () => ({ isEmailAllowedLabsDriveBackup: async () => true }));
 vi.mock('../jobs/LabsBlockingJobContext', () => ({
   useLabsBlockingJobs: () => ({
     withBlockingJob: async (_label: string, fn: (setProgress?: unknown) => unknown) => fn(),
@@ -141,6 +146,7 @@ type FlushConflictState = {
   remoteEnvelope: FlushEnvelope;
   etag: string | undefined;
   progressFileId: string;
+  analysis?: LabsPortfolioConflictAnalysis;
 };
 
 /** Full config for exercising the real flush/pull code path (only I/O primitives are mocked). */
@@ -168,7 +174,8 @@ function makeFlushConfig(): LabsPortfolioDriveBackupConfig<
     mergeReportHasRemoteChanges: () => false,
     shouldPromptMerge: () => false,
     assessConflict: () => ({ reasons: [] }),
-    buildConflictState: ({ meta, refs, remoteEnvelope }) => ({
+    buildConflictState: ({ meta, refs, remoteEnvelope, analysis }) => ({
+      analysis,
       driveModifiedTime: meta.modifiedTime ?? '',
       remoteExportedAt: remoteEnvelope.exportedAt,
       remoteEnvelope,
@@ -311,6 +318,8 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
     };
   }
 
+  const rowPick = new Map([[labsPortfolioConflictKey('item', 'row'), 'local' as const]]);
+
   /** A pull that finds 'needs-choice' on Drive raises the conflict dialog instead of merging. */
   function makeConflictingFlushConfig() {
     const config = makeFlushConfig();
@@ -319,7 +328,7 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
       remoteOnly: [],
       autoResolved: [],
       needsReview: remoteEnvelope.items.includes('needs-choice')
-        ? [{ id: 'row', label: 'Row', kind: 'item' }]
+        ? [{ id: 'row', label: 'Row', kind: 'item', disputed: ['here', remoteEnvelope.items.join()] }]
         : [],
     });
     return config;
@@ -461,11 +470,35 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
     });
     expect(result.current.conflict).not.toBeNull();
     await act(async () => {
-      await result.current.resolveConflictWithChoices(new Map());
+      await result.current.resolveConflictWithChoices(rowPick);
     });
 
     expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(1);
-    expect(layoutMocks.readLabsDriveProgressJson).toHaveBeenCalledTimes(1);
+    // Once to ask, once to check that Drive still says what the person saw.
+    expect(layoutMocks.readLabsDriveProgressJson).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks about a row that became disputed while the dialog was open', async () => {
+    fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['needs-choice'] });
+    const config = makeConflictingFlushConfig();
+    const rows = [{ id: 'row', label: 'Row', kind: 'item' }];
+    config.analyzeConflict = () => ({ localOnly: [], remoteOnly: [], autoResolved: [], needsReview: [...rows] });
+    const onMergePayload = vi.fn(async () => {});
+    const useBackup = createLabsPortfolioDriveBackup(config);
+    const { result } = renderHook(() => useBackup({ onMergePayload }));
+    await act(async () => {
+      await result.current.retryPullFromDrive();
+    });
+
+    // A second tab edits another row that Drive also changed.
+    rows.push({ id: 'second', label: 'Second', kind: 'item' });
+    await act(async () => {
+      await result.current.resolveConflictWithChoices(rowPick);
+    });
+
+    expect(onMergePayload).not.toHaveBeenCalled();
+    expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+    expect(result.current.conflict?.analysis?.needsReview.map((r) => r.id)).toEqual(['row', 'second']);
   });
 
   it('does not write over a newer conflict that a pull found while the user was resolving the old one', async () => {
@@ -491,7 +524,7 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
     holdMerge = true;
     let resolving: Promise<void> = Promise.resolve();
     await act(async () => {
-      resolving = result.current.resolveConflictWithChoices(new Map());
+      resolving = result.current.resolveConflictWithChoices(rowPick);
     });
     // ...while the phone saves again and an auto-pull finds that version still needs a choice.
     cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['needs-choice', 'from-phone'] });
@@ -506,5 +539,244 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
 
     expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
     expect(cloud.headItems()).toEqual(['needs-choice', 'from-phone']);
+  });
+
+  describe('auto-push while signed in', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.clear();
+      account.identity = { email: 'e2e@test.example' };
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      account.identity = null;
+    });
+
+    const nextPushIsDue = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(
+          LABS_DRIVE_AUTO_PUSH_MIN_INTERVAL_MS + LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS,
+        );
+      });
+
+    /** An app whose local library is what the last merge or edit left. */
+    function makeStatefulConfig(items: string[]) {
+      const local = { items };
+      const config = makeFlushConfig();
+      config.readLocalPayload = async () => ({ items: local.items });
+      config.buildEnvelope = (payload) => ({ exportedAt: new Date().toISOString(), items: payload.items });
+      config.mergePayload = (mine, theirs) => {
+        local.items = [...new Set([...theirs.items, ...mine.items])];
+        return { payload: { items: local.items }, report: { merged: 0 } };
+      };
+      return { config, local };
+    }
+    const writes = layoutMocks.writeLabsDriveProgressJson;
+    const reads = layoutMocks.readLabsDriveProgressJson;
+
+    /** Mounts the app and lets the pull and push that opening it makes finish. */
+    async function openApp(config: ReturnType<typeof makeFlushConfig>, onMerge: () => void = () => {}) {
+      let edit = () => {};
+      config.subscribeLocalChanges = (onChange) => {
+        edit = () => onChange({});
+        return () => {
+          edit = () => {};
+        };
+      };
+      const useBackup = createLabsPortfolioDriveBackup(config);
+      const view = renderHook(() => useBackup({ onMergePayload: async () => onMerge() }));
+      await nextPushIsDue();
+      layoutMocks.writeLabsDriveProgressJson.mockClear();
+      return { result: view.result, edit: () => act(() => edit()) };
+    }
+
+    it('sends an edit made while a push writes in the next push', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config, local } = makeStatefulConfig([]);
+      const app = await openApp(config);
+      const save = writes.getMockImplementation()!;
+      let finishWrite = () => {};
+      writes.mockImplementationOnce(async (...args) => {
+        await new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        });
+        return save(...args);
+      });
+
+      local.items = ['cloud', 'first edit'];
+      app.edit();
+      await nextPushIsDue();
+      expect(writes).toHaveBeenCalledOnce();
+      local.items = ['cloud', 'first edit', 'second edit'];
+      app.edit();
+      await nextPushIsDue();
+      expect(writes).toHaveBeenCalledOnce();
+
+      finishWrite();
+      await nextPushIsDue();
+      await nextPushIsDue();
+      expect(writes).toHaveBeenCalledTimes(2);
+      expect(cloud.headItems()).toEqual(['cloud', 'first edit', 'second edit']);
+    });
+
+    it('sends a restored snapshot without waiting for an edit', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config } = makeStatefulConfig([]);
+      const app = await openApp({
+        ...config,
+        undo: {
+          listSnapshots: () => [],
+          pushSnapshot: () => {},
+          findLatestPrePull: () => undefined,
+          parseSnapshotEnvelope: () => ({ exportedAt: '2026-01-01T00:00:00.000Z', items: ['removed since'] }),
+          formatSnapshotTrigger: (trigger) => trigger,
+          canRestore: () => true,
+        },
+      });
+      await act(async () => {
+        await app.result.current.applyUndoSnapshot!({} as never);
+      });
+      await nextPushIsDue();
+      expect(cloud.headItems()).toContain('removed since');
+    });
+
+    it('does not push because a pull wrote to this device', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const merges: number[] = [];
+      let announceMerge = () => {};
+      const app = await openApp(makeStatefulConfig([]).config, () => {
+        merges.push(1);
+        announceMerge();
+      });
+      announceMerge = app.edit;
+      cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['cloud', 'from-phone'] });
+      merges.length = 0;
+      await act(async () => {
+        await app.result.current.retryPullFromDrive();
+      });
+      expect(merges).toHaveLength(1);
+      await nextPushIsDue();
+      expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+    });
+
+    it('asks once: an edit does not go to Drive while a question is open', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const app = await openApp(makeConflictingFlushConfig());
+      cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['needs-choice'] });
+      await act(async () => {
+        await app.result.current.retryPullFromDrive();
+      });
+      const question = app.result.current.conflict;
+      expect(question).not.toBeNull();
+
+      app.edit();
+      await nextPushIsDue();
+      expect(app.result.current.conflict).toBe(question);
+
+      // "Decide later" is no answer either: only the next pull may ask again.
+      act(() => app.result.current.cancelConflict());
+      const readsBefore = reads.mock.calls.length;
+      app.edit();
+      await nextPushIsDue();
+      expect(app.result.current.conflict).toBeNull();
+      expect(reads).toHaveBeenCalledTimes(readsBefore);
+      await act(async () => {
+        await app.result.current.retryPullFromDrive();
+      });
+      expect(app.result.current.conflict).not.toBeNull();
+      expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await app.result.current.resolveConflictWithChoices(rowPick);
+      });
+      expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledOnce();
+    });
+
+    it('leaves Drive alone when opening the app pulls and has nothing to send', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config, local } = makeStatefulConfig([]);
+      let edit = () => {};
+      config.subscribeLocalChanges = (onChange) => {
+        edit = () => onChange({});
+        return () => {};
+      };
+      const useBackup = createLabsPortfolioDriveBackup(config);
+      renderHook(() => useBackup({ onMergePayload: async () => {} }));
+      await nextPushIsDue();
+      expect(local.items).toEqual(['cloud']);
+      expect(writes).not.toHaveBeenCalled();
+      expect(reads).toHaveBeenCalledTimes(1);
+
+      // The next edit writes over the version that pull read, without another pull.
+      local.items = ['cloud', 'edited here'];
+      act(() => edit());
+      await nextPushIsDue();
+      expect(writes).toHaveBeenCalledOnce();
+      expect(writes.mock.calls[0]?.[3]).toBe('etag-1');
+      expect(reads).toHaveBeenCalledTimes(1);
+      expect(cloud.headItems()).toEqual(['cloud', 'edited here']);
+    });
+
+    it('still merges what another device saved after a skipped write', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config, local } = makeStatefulConfig([]);
+      const app = await openApp(config);
+      cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['cloud', 'from-phone'] });
+      local.items = ['cloud', 'edited here'];
+      app.edit();
+      await nextPushIsDue();
+      expect(cloud.headItems()).toEqual(['cloud', 'from-phone', 'edited here']);
+    });
+
+    it('sends work this device holds that Drive lacks when the app opens', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      await openApp(makeStatefulConfig(['made while signed out']).config);
+      expect(cloud.headItems()).toEqual(['cloud', 'made while signed out']);
+    });
+
+    it('sends what a sidecar upload adds to the library', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config, local } = makeStatefulConfig([]);
+      config.uploadSidecars = async () => {
+        local.items = ['cloud', 'uploaded file id'];
+      };
+      await openApp(config);
+      expect(cloud.headItems()).toEqual(['cloud', 'uploaded file id']);
+    });
+
+    it('does not write twice for an edit that the push after a pull already sent', async () => {
+      fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config } = makeStatefulConfig(['left by the last session']);
+      localStorage.setItem(`labs_drive_needs_push_${config.appFolderName}`, '1');
+      const useBackup = createLabsPortfolioDriveBackup(config);
+      renderHook(() => useBackup({ onMergePayload: async () => {} }));
+      await nextPushIsDue();
+      expect(writes).toHaveBeenCalledOnce();
+      expect(localStorage.getItem(`labs_drive_needs_push_${config.appFolderName}`)).toBeNull();
+    });
+
+    it('merges again when an edit lands before the merge is written back', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const stored = { items: ['here'] };
+      const config = makeFlushConfig();
+      config.readLocalPayload = async () => ({ items: [...stored.items] });
+      let editOnce = () => {
+        editOnce = () => {};
+        stored.items = ['here', 'saved during the merge'];
+      };
+      const useBackup = createLabsPortfolioDriveBackup(config);
+      renderHook(() =>
+        useBackup({
+          onMergePayload: async (merged, basedOn) => {
+            editOnce();
+            assertLabsDriveLocalUnchanged(stored, basedOn);
+            stored.items = merged.items;
+          },
+        }),
+      );
+      await nextPushIsDue();
+      expect(stored.items).toEqual(['here', 'saved during the merge', 'cloud']);
+      expect(cloud.headItems()).toEqual(stored.items);
+    });
   });
 });

@@ -177,11 +177,15 @@ describe('State Synchronization Regression Tests', { timeout: 30000 }, () => {
       const catBodyElement = screen.getByTestId('cat-body');
       fireEvent.click(catBodyElement, { clientX: 310, clientY: 230 });
       
+      act(() => {
+        vi.advanceTimersByTime(50);
+      });
+      const heartElements = document.querySelectorAll('.heart');
+
       // Then trigger Z spawning
       triggerSleep();
       waitForZzzSpawn();
       
-      const heartElements = document.querySelectorAll('.heart');
       const zzzElements = document.querySelectorAll('.zzz');
       
       expect(heartElements.length).toBeGreaterThan(0);

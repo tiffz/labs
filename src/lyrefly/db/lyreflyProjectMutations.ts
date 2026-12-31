@@ -1,6 +1,6 @@
 import { lyreflyDb, markLyreflyDirtyRow } from '../db/lyreflyDb';
 import { notifyLyreflyLocalChange } from '../db/lyreflyChangeBus';
-import { recordLyreflyProjectTombstone } from '../drive/lyreflyDriveTombstones';
+import { removedLyreflyProjects } from '../drive/lyreflyDriveTombstones';
 import { parseAndSortPageFiles } from '../../shared/zine/pageFileParser';
 import {
   displayNameFromParsedPageFile,
@@ -33,6 +33,17 @@ export async function saveLyreflyProject(
     notifyLyreflyLocalChange(options?.immediate ? { immediate: true } : undefined);
   }
   return updated;
+}
+
+/**
+ * Saves some fields of a project and leaves the rest as stored. Use this for a save that waits: the
+ * project it was scheduled with may have changed, or been deleted, by the time it runs.
+ */
+export async function patchLyreflyProject(id: string, patch: Partial<ComicProject>): Promise<void> {
+  const found = await lyreflyDb.projects.update(id, { ...patch, updatedAt: new Date().toISOString() });
+  if (!found) return;
+  await markLyreflyDirtyRow('project', id, 'upsert', id);
+  notifyLyreflyLocalChange();
 }
 
 /**
@@ -69,7 +80,7 @@ export async function deleteLyreflyProject(project: ComicProject): Promise<void>
   }
   await lyreflyDb.projects.delete(project.id);
 
-  recordLyreflyProjectTombstone(project.id);
+  removedLyreflyProjects.record([project.id]);
   notifyLyreflyLocalChange({ immediate: true });
 }
 

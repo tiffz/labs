@@ -1,6 +1,6 @@
 ---
 name: agent-bankruptcy
-description: Clear out Tiff's pile of agent sessions and branches. Finish the small loose threads, move long-term work onto one shared list, close what has nothing left, and run one retro across the lot. Only runs when Tiff types /agent-bankruptcy.
+description: "Clear Tiff's pile of agent sessions and branches: finish small threads, list long-term work, close the rest, one retro. Only runs when Tiff types /agent-bankruptcy."
 disable-model-invocation: true
 argument-hint: '[preview | next | add]  (preview = change nothing; next = pick up one thread; add = shelve one)'
 ---

@@ -3,8 +3,8 @@
 ## Status
 
 **Accepted** (October 2026). Code: `src/shared/federation/encoreOriginalsReader.ts`. First reader:
-Lyrefly's Sketchbook ("Songs from Encore"). Design:
-[`docs/design-explorations/lyrefly-songs-and-publishing.md`](../design-explorations/lyrefly-songs-and-publishing.md) § 1.
+Lyrefly's Sketchbook ("Songs from Encore"). Not built yet:
+[`docs/design-explorations/lyrefly-songs-and-publishing.md`](../design-explorations/lyrefly-songs-and-publishing.md).
 
 ## Context
 

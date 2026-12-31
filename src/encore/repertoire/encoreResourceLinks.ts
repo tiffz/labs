@@ -21,14 +21,6 @@ export function inferResourceKindFromUrl(url: string): EncoreMiscResourceKind {
   return 'link';
 }
 
-export function inferResourceKindFromFile(file: File): EncoreMiscResourceKind {
-  const mime = inferMediaMimeType(file);
-  if (mime === 'application/pdf') return 'pdf';
-  if (mime.startsWith('audio/')) return 'audio';
-  if (mime.startsWith('text/')) return 'text';
-  return 'file';
-}
-
 /** Human-friendly default label when the user does not supply a nickname. */
 export function inferDefaultResourceLabelFromUrl(rawUrl: string): string {
   const url = rawUrl.trim();
@@ -167,4 +159,3 @@ export function appendMiscResourceFromDriveFile(
 ): EncoreSong {
   return appendMiscResource(song, createResourceFromDriveFile(driveFileId, opts));
 }
-

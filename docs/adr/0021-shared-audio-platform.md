@@ -14,7 +14,7 @@ Drum accompaniment, metronome clicks, and volume mix were reimplemented per app 
 
 Introduce **`src/shared/audio/platform/`** as the canonical layer:
 
-1. **Clocks** — `AudioClockSource` taxonomy: master, loop transport, score, media timeline.
+1. **Clocks** — `AudioClockSource` taxonomy: master, loop transport, score, media timeline. Only the media timeline clock was ever used; the rest were deleted 2026-12-30.
 2. **Scheduling** — `LookAheadAudioScheduler` + `scheduleDrumPatternWindow` for all grid-aligned emission.
 3. **Mix** — `LabsAudioMixBus` / `useAudioMixBus` wrapping `playbackVolumeMix`.
 4. **Players** — `createDrumAudioPlayer` factory.

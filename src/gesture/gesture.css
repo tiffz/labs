@@ -15,7 +15,7 @@
   --gesture-text-muted: #6f6c65;
   --gesture-border: rgba(47, 51, 44, 0.09);
   --gesture-border-strong: rgba(47, 51, 44, 0.15);
-  --gesture-accent: #5f8566;
+  --gesture-accent: #4a6f51;
   --gesture-accent-hover: #4d7154;
   --gesture-accent-soft: #d8e0d9;
   --gesture-accent-warm: #e5dfd6;
@@ -765,7 +765,7 @@ html:has(.gesture-app) {
   --gesture-ink: #2f332c;
   --gesture-text-muted: #6f6c65;
   --gesture-border: rgba(47, 51, 44, 0.09);
-  --gesture-accent: #5f8566;
+  --gesture-accent: #4a6f51;
   --gesture-accent-hover: #4d7154;
   --gesture-accent-soft: #d8e0d9;
   --gesture-card-radius: 0.625rem;
@@ -1309,7 +1309,7 @@ html:has(.gesture-app) {
   --gesture-ink: #2f332c;
   --gesture-text-muted: #6f6c65;
   --gesture-border: rgba(47, 51, 44, 0.09);
-  --gesture-accent: #5f8566;
+  --gesture-accent: #4a6f51;
   --gesture-accent-soft: #d8e0d9;
   --gesture-card-radius: 0.625rem;
   --gesture-ease-out: cubic-bezier(0.22, 1, 0.36, 1);

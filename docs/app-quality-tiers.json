@@ -1,10 +1,10 @@
 {
-  "_note": "Quality tier = regression-criticality, INDEPENDENT of public listing (stage in labsCatalog.manifest.json). tier = f(usage, owner criticality, lifecycle) — see docs/APP_QUALITY_TIERS.md. Seed values below come from the owner's stated usage; refresh `usage` via scripts/fetch-app-usage.mjs (GA4) and adjust `criticality`/`tier` by hand. A human confirms tier changes; a quiet week does not auto-demote a critical app.",
+  "_note": "Quality tier = regression-criticality, INDEPENDENT of public listing (stage in labsCatalog.manifest.json). tier = f(usage, owner criticality, lifecycle) — see docs/APP_QUALITY_TIERS.md. Seed values below come from the owner's stated usage; adjust `criticality`/`tier` by hand. A human confirms tier changes; a quiet week does not auto-demote a critical app.",
   "usageWindowDays": 90,
   "usageUpdated": null,
   "tiers": {
-    "protected": "Do not regress. Full rigor: labs-qa-review + labs-ux-review on major changes, blocking visual/e2e, guardrails required, no sweeping rewrite without an architecture pass.",
-    "standard": "Normal rigor: scoped tests, the labs-local-review trio at merge, gates by usual right-sizing.",
+    "protected": "Do not regress. Full rigor: labs-review-qa + labs-review-ux-design on major changes, blocking visual/e2e, guardrails required, no sweeping rewrite without an architecture pass.",
+    "standard": "Normal rigor: scoped tests, skill labs-review for a large, risky or unfamiliar change.",
     "experimental": "Move fast: sweeping changes fine with minimal testing; skip heavy gates; promote when usage rises or it graduates to stable."
   },
   "apps": {

@@ -5,7 +5,7 @@ The portfolio-level product contract for Labs. Per-app intent lives in each
 together, and the test for adding to it. Skill
 [`labs-first-draft`](../.agents/skills/labs-first-draft/SKILL.md) holds each new idea to
 the test below, and the reviewer
-[`labs-review-pm`](../.claude/agents/labs-review-pm.md) holds proposals to the whole page.
+[`labs-review-pm`](../.agents/agents/labs-review-pm.md) holds proposals to the whole page.
 
 ## Who Labs is for
 
@@ -83,20 +83,19 @@ a toy before any repo code, and wire the app in with
 ## Deciding not to build
 
 A "no" is a real product decision. Record it in
-[`TECH_DEBT_ROADMAP.md`](TECH_DEBT_ROADMAP.md) § "Consciously skipped (decided, not
-forgotten)" with a **named re-open trigger** — the condition that would change the
+[`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) § "Decided not to do" with a **named re-open trigger** — the condition that would change the
 decision ("when the friend needs write access," "when a second concurrent editor
 exists"). A deferral with a trigger is durable; one without is just forgetting.
 
-## Reviews against these principles
+## Known exception
 
-- [`ENCORE_PRODUCT_REVIEW_2026-09.md`](ENCORE_PRODUCT_REVIEW_2026-09.md) — Encore measured against
-  principle 1 (one clear job per app): 6 co-equal tabs, 8 CUJs, 4 distinct jobs, and no primary
-  journey. Analysis only; recommendations are proposals.
+Encore does four jobs (repertoire, songwriting, gig log, practice planning) behind six equal tabs, with
+no main journey. Its songwriting is open-ended and the rest is upkeep, so every try at writing passes
+the to-do list first. The options wait for the owner in [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) § Apps.
 
 ## Related
 
 - From idea to toy: [`labs-first-draft`](../.agents/skills/labs-first-draft/SKILL.md); design-time journey: [`labs-ux-journey`](../.agents/skills/labs-ux-journey/SKILL.md).
 - Journeys and scope encoding: [`CRITICAL_USER_JOURNEYS.md`](CRITICAL_USER_JOURNEYS.md) + `src/<app>/CUJs.md`.
-- Feasibility of a big ask (manual-labor yield): [`feasibility-first`](../.agents/rules/feasibility-first.md).
+- Feasibility of a big ask (manual-labor yield): [`AGENTS.md`](../AGENTS.md) § Always.
 - The quality loop the portfolio runs on: [`QUALITY_SYSTEM.md`](QUALITY_SYSTEM.md).

@@ -3,8 +3,8 @@
 ## Status
 
 **Accepted** (October 2026). Implemented in `src/shared/drive/importDriveFile.ts`, guarded by
-`src/shared/drive/driveFileImportGuardrails.test.ts`. Design and rollout:
-[`docs/design-explorations/drive-file-intake.md`](../design-explorations/drive-file-intake.md).
+`src/shared/drive/driveFileImportGuardrails.test.ts`. What is left to move:
+[`PROCESS_BACKLOG.md`](../PROCESS_BACKLOG.md) § Apps.
 
 ## Context
 
@@ -34,7 +34,7 @@ their account. A pointer at your own file is safe and costs nothing.
    bytes a copy needs. Builds without the BFF hold only `drive.file`; for them the caller passes
    `requestReadAccess`, which the executor calls once on a 403/404 before retrying. `drive.readonly`
    grants no write or trash, so the `drive.file` safety floor in
-   `docs/DRIVE_SYNC_REDTEAM_2026-07.md` is unaffected.
+   [`DRIVE_SYNC_DATA_LOSS_PREVENTION.md`](../DRIVE_SYNC_DATA_LOSS_PREVENTION.md) is unaffected.
 
 ## Alternatives considered
 
@@ -47,6 +47,6 @@ their account. A pointer at your own file is safe and costs nothing.
 
 ## Consequences
 
-- Each paste-a-Drive-link entry point migrates to the primitive (rollout in the design doc). Until
+- Each paste-a-Drive-link entry point migrates to the primitive (the backlog lists the rest). Until
   it does, it still stores raw pointers; the guard only stops new direct ownership reads or copies.
 - Pasting your own shortcut to a friend's file now copies the friend's file, where it used to link.

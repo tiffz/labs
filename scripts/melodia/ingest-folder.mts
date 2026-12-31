@@ -6,10 +6,12 @@
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { DOMParser } from 'linkedom';
+import { JSDOM } from 'jsdom';
 import { parseMusicXmlFromDocument } from '../../src/shared/music/parseMusicXml.ts';
 import { normalizePianoScore } from '../../src/shared/music/melodiaPipeline/normalize.ts';
 import type { NormalizedMelodiaExercise } from '../../src/shared/music/melodiaPipeline/types.ts';
+
+const { DOMParser } = new JSDOM('').window;
 
 function parseArgs(argv: string[]): {
   inputDir: string;
@@ -42,9 +44,8 @@ function xmlFiles(dir: string): string[] {
 
 function ingestFile(path: string, level: number): NormalizedMelodiaExercise {
   const raw = readFileSync(path, 'utf8');
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(raw, 'text/xml');
-  const score = parseMusicXmlFromDocument(doc as unknown as Document);
+  const doc = new DOMParser().parseFromString(raw, 'text/xml');
+  const score = parseMusicXmlFromDocument(doc);
   const base = basename(path, extname(path)).replace(/[^\w-]+/g, '-');
   const id = `melodia-ingest-${base}`;
   return normalizePianoScore(score, { id, sourceFile: basename(path), melodiaLevel: level });

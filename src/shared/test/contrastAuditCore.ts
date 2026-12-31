@@ -50,6 +50,4 @@ export function requiredContrastRatio(
 export {
   contrastRatio,
   parseCssColorToRgb,
-  relativeLuminance,
-  LAYOUT_HEURISTIC_DEFAULTS,
 } from './layoutHeuristicsCore';

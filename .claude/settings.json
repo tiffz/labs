@@ -37,7 +37,6 @@
       "Bash(npm run check:e2e-reach)",
       "Bash(npm run check:icon-font)",
       "Bash(npm run check:import-boundaries)",
-      "Bash(npm run check:jscpd-ratchet)",
       "Bash(npm run check:knip-config)",
       "Bash(npm run check:labs-catalog)",
       "Bash(npm run check:menu-a11y)",

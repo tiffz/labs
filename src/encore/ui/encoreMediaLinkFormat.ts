@@ -18,12 +18,6 @@ export function formatMediaLinkCaption(link: EncoreMediaLink): string {
   return 'Recording';
 }
 
-/** Shared truncation for chip labels (reference / backing / resolved oEmbed titles). */
-export function truncateMediaLinkCaption(full: string, max = 26): string {
-  if (full.length <= max) return full;
-  return `${full.slice(0, max - 1)}…`;
-}
-
 /** Long caption for a Drive chart attachment (nickname, or a short id hint). */
 export function formatChartAttachmentCaption(a: { label?: string; driveFileId: string }): string {
   const custom = a.label?.trim();

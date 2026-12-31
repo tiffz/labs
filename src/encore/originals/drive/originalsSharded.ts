@@ -504,7 +504,7 @@ export async function pullChangedOriginalsShards(
   // (`ensureOriginalsDriveLayout`), so a first sign-in from a device holding local originals wiped
   // all of them. Now a local original is removed only when it carries a tombstone whose clock is at
   // or newer than the row's `updatedAt`, matching the song/performance semantics in
-  // `filterTombstonedRows`. An original edited after its delete supersedes the tombstone and lives.
+  // the library sync. An original edited after its delete supersedes the tombstone and lives.
   const extras = await encoreDb.repertoireExtras.get('default');
   const tombstones = extras?.deletedOriginalIds;
   if (tombstones && Object.keys(tombstones).length > 0) {

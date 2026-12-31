@@ -24,7 +24,7 @@ On PRs and `main`, `CI/CD` runs **parallel jobs** (each with `timeout-minutes` s
 
 **Advisory in CI (non-deploy-gating), enforced in presubmit:** **`react-hooks-ratchet`** runs the held-off React Compiler `react-hooks/*` rules across `src` vs a committed baseline. It runs in presubmit (with `--cache`) and in CI as its own job — it shows red on a regression, but is not a required branch-protection check or deploy gate. See § Required status checks.
 
-**Visual regression:** **both scoped and full-matrix diffs are blocking in `ci.yml`** (`run-scoped-visual.mts` for scoped diffs, `npm run test:e2e:visual` for cross-cutting/full diffs; classify diffs per `docs/VISUAL_JUDGE_RUBRIC.md`, skill `labs-visual-judge`). Full visual matrix, **coverage**, and **Lighthouse** also run **nightly** (`Nightly Portfolio Audit`).
+**Visual regression:** **both scoped and full-matrix diffs are blocking in `ci.yml`** (`run-scoped-visual.mts` for scoped diffs, `npm run test:e2e:visual` for cross-cutting/full diffs; classify diffs per `docs/VISUAL_JUDGE_RUBRIC.md`, skill `labs-visual-regression`). Full visual matrix, **coverage**, and **Lighthouse** also run **nightly** (`Nightly Portfolio Audit`).
 
 ## Pages deployment (single path)
 
@@ -89,8 +89,7 @@ this table, which keeps older symptoms.
 | Vitest timeout at 10s on lazy-import test                       | `findBy*` timeout > `testTimeout`                                                                              | Preload in `beforeAll`; raise `it` timeout — see `docs/FLAKY_TESTS.md`                                                                                                                                                                       |
 | Story `App.test.tsx` flake on CI                                | Same — cold dynamic imports vs 10s cap                                                                         | Fixed via preload + explicit test timeout                                                                                                                                                                                                    |
 | E2e smoke parse error                                           | Syntax error in imported TS                                                                                    | Fix source; run smoke locally                                                                                                                                                                                                                |
-| Visual step warning, job green                                  | Expected — visual is advisory on **cross-cutting** diffs (scoped diffs block)                                  | Inspect artifact; classify per `docs/VISUAL_JUDGE_RUBRIC.md`; update baselines intentionally or fix                                                                                                                                          |
-| Scoped visual step failed the `e2e` job                         | Changed app's routes drifted from Linux baselines                                                              | Skill `labs-visual-judge`: fix must-fix rows, or import intentional actuals via `scripts/import-visual-baselines-from-artifacts.mjs`                                                                                                         |
+| Visual step failed the `e2e` job                                | Changed app's routes drifted from Linux baselines                                                              | Skill `labs-visual-regression`: fix must-fix rows, or import intentional actuals via `scripts/import-visual-baselines-from-artifacts.mjs`                                                                                                    |
 | Workflow red after push but newer push exists                   | Cancelled superseded run (GitHub shows red)                                                                    | Check **latest** run on branch — not cancelled rows; older commit rows stay red even after a later green deploy                                                                                                                              |
 | `ci:watch` exits `could not resolve PR` on `main` push          | Watcher only accepted PR numbers; direct `main` pushes have no PR                                              | `npm run ci:watch -- main` or pass the workflow run id (`npm run ci:watch -- <run-id>`)                                                                                                                                                      |
 | Playwright flake masked by retry                                | Historical policy drift                                                                                        | `playwright.config.ts` uses `retries: 0` — fix root cause per FLAKY_TESTS                                                                                                                                                                    |
@@ -118,15 +117,14 @@ the two failed nightlies, and the gate failures in one long Lyrefly session.
 
 **What failed, by cause:**
 
-| Cause                                                          | Share                                  | Status                                                                   |
-| -------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------ |
-| Intended UI change fails the blocking visual step once         | 4 of 5 CI failures in the last week    | Unavoidable without a local Linux renderer; `npm run visual:review`      |
-| `encore-performance-signin` reached real Google                | Both `main` failures in October, 4 PRs | Fixed: fake GIS script, falsified                                        |
-| Maqam read a menu before it opened (`allTextContents` no wait) | 1 `main` failure                       | Fixed                                                                    |
-| Port test hashed two random paths into 800 ports               | 1 nightly (about 1 run in 800)         | Fixed: fixed paths, falsified                                            |
-| Unused-exports ratchet **skipped itself** after the knip bump  | Silent: off in CI for weeks            | Fixed: gates changed files on a version mismatch, re-baselined at 6.42.1 |
-| Local `node_modules` drifted from the lockfile                 | All 38 checkouts, 127 to 1063 packages | Fixed: `check:node-modules-sync` resyncs in presubmit and pre-commit     |
-| Real regressions caught by pre-commit (types, tests, ratchets) | Most local hook failures               | Working as designed                                                      |
+| Cause                                                          | Share                                  | Status                                                               |
+| -------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------- |
+| Intended UI change fails the blocking visual step once         | 4 of 5 CI failures in the last week    | Unavoidable without a local Linux renderer; `npm run visual:review`  |
+| `encore-performance-signin` reached real Google                | Both `main` failures in October, 4 PRs | Fixed: fake GIS script, falsified                                    |
+| Maqam read a menu before it opened (`allTextContents` no wait) | 1 `main` failure                       | Fixed                                                                |
+| Port test hashed two random paths into 800 ports               | 1 nightly (about 1 run in 800)         | Fixed: fixed paths, falsified                                        |
+| Local `node_modules` drifted from the lockfile                 | All 38 checkouts, 127 to 1063 packages | Fixed: `check:node-modules-sync` resyncs in presubmit and pre-commit |
+| Real regressions caught by pre-commit (types, tests, ratchets) | Most local hook failures               | Working as designed                                                  |
 
 **Three patterns behind most of it:**
 
@@ -150,7 +148,7 @@ leaves the machine.
 - **A local Linux renderer** (Docker or colima) would let presubmit run the scoped visual step,
   turning "push, fail, import, push" into one push. `npm run test:e2e:visual:docker` already exists.
 - **Shared-touch fan-out.** Any `src/shared/**` edit runs the full Vitest and cross-app smoke,
-  which is most of why presubmit runs past its 300s budget. Scoping shared modules by their real
+  which is most of why presubmit takes so long ([times](CI_PATH_SCOPING.md#time-budgets)). Scoping shared modules by their real
   importers would cut it.
 
 ## Related

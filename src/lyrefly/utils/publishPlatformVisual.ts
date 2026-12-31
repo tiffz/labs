@@ -33,15 +33,3 @@ const PLATFORM_ICONS: Readonly<Record<string, SvgIconComponent>> = {
 export function publishPlatformIcon(platform: string): SvgIconComponent {
   return PLATFORM_ICONS[platform] ?? LanguageIcon;
 }
-
-export function formatPublicationLinkLabel(url: string): string {
-  try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.replace(/^www\./i, '');
-    const path = parsed.pathname === '/' ? '' : parsed.pathname;
-    const label = `${host}${path}`;
-    return label.length > 42 ? `${label.slice(0, 40)}…` : label;
-  } catch {
-    return url.length > 42 ? `${url.slice(0, 40)}…` : url;
-  }
-}

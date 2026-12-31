@@ -12,7 +12,7 @@ Rough comic page mockups: generated panel layouts, page cast + arrangements, and
 - **Page finish bar** — Cast · Palette · Page photo · print settings as chips (not mixed into the inspector)
 - **Character arrangements** — count-filtered layouts (close-up, facing, trio-row, …); Scrapboard skips procedural blob scenery
 - **Text overlays** — caption, dialogue balloon, and SFX; dialogue chips use cast emojis
-- **Force bubble placement** — dialogue balloons placed with a headless fixed-tick `d3-force` collide solver (see [`SPEECH_BUBBLE_VALIDATION.md`](../shared/comic/SPEECH_BUBBLE_VALIDATION.md))
+- **Force bubble placement** — dialogue balloons placed by the discrete `slots` placer; other callers get the `d3-force` one (rules: [`AGENTS.md`](AGENTS.md) § Speech bubbles)
 - **Print / export** — Export PNG opens a confirm sheet with trim/bleed/DPI summary
 - **Randomize** — dice + lock per section (cast, palette, panel copy, staging, layout, trim, photos); header **Randomize all** skips locked scopes. Generation uses weighted panel counts, story-shaped mad-libs (cast names + scene beats sized to each panel), scene-continuous Wikimedia keywords, and uncommon page/full-bleed backgrounds
 - **Palette** — Page chip → mood presets, surprise, seed, image, paste; palette dice applies a random set with luminosity tweaks for WCAG AA ink-on-balloon contrast
@@ -36,8 +36,7 @@ Rough comic page mockups: generated panel layouts, page cast + arrangements, and
 
 `ScrapboardBoardEditor` (this package) is a Scrapboard-only wrapper — Lyrefly Thumbs does not embed it.
 Thumbs renders the shared `src/shared/comic` engine (`PanelMockupSvg`, `MockupFitCanvas`,
-`buildPanelLayout`) directly with its own Riso Cube chrome, and maps script panels/dialogue/SFX
-into mockup fills via `src/lyrefly/utils/lyreflyScriptMockup.ts`. Lyrefly still uses legacy
+`buildPanelLayout`) directly with its own Riso Cube chrome. Lyrefly still uses legacy
 `PanelCompositionId` blob scenery when Scrapboard cast/arrangement fields are absent.
 
 ## Dev
@@ -52,3 +51,7 @@ Bubble quality gate (shared matrix + **100 Scrapboard story pages**):
 ```bash
 npm run test:bubble-quality
 ```
+
+## Parked
+
+Deleted on 2026-12-30, restore from `39fac31a`: the mad-libs copy generator (`copy/scrapboardMadLibs.ts`).

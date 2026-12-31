@@ -1,5 +1,13 @@
 import type { GameState } from '../game/types';
-import { FIRST_GOAL, REVIEWS_BEFORE_LAST, goalProgress } from './goals';
+import { isTrying } from '../game/tries';
+import {
+  FIRST_GOAL,
+  goalChoices,
+  goalProgress,
+  isBeyondCounting,
+  isLastGoalDone,
+  isLastGoalNext,
+} from './goals';
 import {
   AFTER_CAT_REVIEW,
   AFTER_ENDING,
@@ -71,9 +79,6 @@ export const isRevealed = {
     isRevealed.goal(game) && (game.earnedMerits.length > 0 || game.story.merits > 0),
 };
 
-/** You have done all there is to do, so you look at box 1 again. */
-const isLast = ({ story }: GameState) => story.reviews >= REVIEWS_BEFORE_LAST;
-
 export const canAskCat = (game: GameState) =>
   isRevealed.goal(game) &&
   !game.story.open &&
@@ -81,16 +86,43 @@ export const canAskCat = (game: GameState) =>
   game.story.goal.done;
 
 export const askCat = (game: GameState): GameState =>
-  canAskCat(game) ? patch(game, { open: isLast(game) ? 'ending' : 'cat' }) : game;
+  canAskCat(game) ? patch(game, { open: isLastGoalDone(game) ? 'ending' : 'cat' }) : game;
+
+/** The last goal waits on the goal card, and you take it when you like. Only in `?try=rules`. */
+export const lastGoalOnOffer = (game: GameState): Goal | null => {
+  const { goal, open, finished } = game.story;
+  if (open || finished || goal.done || isBeyondCounting(goal) || !isLastGoalNext(game)) return null;
+  const [last] = goalChoices(game);
+  return isBeyondCounting(last) ? last : null;
+};
+
+export const takeLastGoal = (game: GameState): GameState => {
+  const goal = lastGoalOnOffer(game);
+  return goal ? patch(game, { goal }) : game;
+};
 
 export const openReview = (game: GameState): Review | null =>
   game.story.open === null ? null : catReview(game);
 
 /** You put the last form away. */
-export const finish = (game: GameState): GameState =>
-  game.story.open === 'ending'
-    ? say(patch(game, { open: null, finished: true }), AFTER_ENDING)
-    : game;
+export function finish(game: GameState): GameState {
+  if (game.story.open !== 'ending') return game;
+  const ended = patch(game, { open: null, finished: true });
+  return isTrying('ending') ? tell(ended, SAT_DOWN) : say(ended, AFTER_ENDING);
+}
+
+/** Kept among the told beats, so a save works with the proposal and without it. */
+const SAT_DOWN = 'sat down';
+const CAT_STAYED = 'the cat stayed';
+const tell = (game: GameState, id: string) => patch(game, { told: [...game.story.told, id] });
+
+/** You sat down, and the cat has not come yet. Reloading starts the wait again. */
+export const isSittingDown = ({ story: { told } }: GameState) =>
+  told.includes(SAT_DOWN) && !told.includes(CAT_STAYED);
+
+/** The cat came by itself. That was the ending. */
+export const catStayed = (game: GameState): GameState =>
+  isSittingDown(game) ? say(tell(game, CAT_STAYED), AFTER_ENDING.slice(-1)) : game;
 
 /** You set yourself a goal, and put the form away. */
 export function chooseGoal(game: GameState, goal: Goal): GameState {
