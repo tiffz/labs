@@ -5,8 +5,8 @@ interface InterviewResult {
   loveCost: number;
 }
 
-// Short, punchy rejection reasons (quotes added by UI). One line on a phone, so the card keeps its height
-const rejectionReasons = [
+// Short, punchy rejection reasons (quotes added by UI). Two lines at most, so the card keeps its height
+export const rejectionReasons = [
   "We're allergic to cats",
   "You talked about cats too much",
   "Your only experience is one cat",

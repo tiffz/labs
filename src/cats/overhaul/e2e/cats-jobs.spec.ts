@@ -1,6 +1,7 @@
 import { test, expect } from '../../../../e2e/labsTest';
 import type { Page } from '@playwright/test';
 import { jobData } from '../data/jobData';
+import { rejectionReasons } from '../systems/interviewSystem';
 import { newGame } from '../game/newGame';
 import type { GameState } from '../game/types';
 import { newStory } from '../story/progress';
@@ -83,6 +84,24 @@ test('asking again after a rejection is free, and shows no price', async ({ page
   await expect(page.locator('.job-reason')).toBeVisible();
   await expect(button).toHaveText('Interview');
 });
+
+// "Your 5 year goal was to pet your cat" lost its last word at 1024 px.
+for (const width of [360, 1024])
+  test(`every rejection is whole, inside its card, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 768 });
+    await start(page, { love: 1e4 });
+    await page.locator('.step-button').click();
+    await expect(page.locator('.job-reason')).toBeVisible();
+    const cut = await page.locator('.job-reason').evaluate((line, reasons) => {
+      const card = line.closest('.job-card')!.getBoundingClientRect();
+      return reasons.filter((reason) => {
+        line.textContent = `\u201c${reason}\u201d`;
+        const { top } = line.parentElement!.getBoundingClientRect();
+        return line.scrollWidth > line.clientWidth || top < card.top || line.getBoundingClientRect().bottom > card.bottom;
+      });
+    }, rejectionReasons);
+    expect(cut).toEqual([]);
+  });
 
 // Testers were hired in the middle of a run of taps, and the run went on to buy promotions.
 test('a run of taps on Interview stops at the job, and a new tap promotes you', async ({ page }) => {

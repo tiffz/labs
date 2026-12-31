@@ -94,11 +94,15 @@ test.describe('Story and saving', () => {
     });
     await page.goto('/cats/overhaul/?overlay=0');
     await page.getByRole('button', { name: 'Ask the cat for a review' }).click();
+    // The button shrank to "And", so the next tap in the same place missed it.
+    const widths = new Set<number>();
     for (const name of ['Fill in line 1', 'And', 'And', 'Sit down']) {
+      widths.add((await page.getByRole('button', { name, exact: true }).boundingBox())!.width);
       await page.getByRole('button', { name, exact: true }).click();
       if (name === 'Fill in line 1') await expect(page.getByText('comes home.')).toBeInViewport();
       await page.waitForTimeout(600);
     }
+    expect(widths.size).toBe(1);
     await expect(page.locator('.review-done')).toHaveText('Meets expectations');
     await expect(page.locator('button.review-done, .review-done button')).toHaveCount(0);
     await expect(page.getByText('all of it, since day one.')).toBeVisible();

@@ -44,6 +44,8 @@
 .story-action.primary {
   background: var(--story-purple);
   color: #fff;
+  /* As wide as "Fill in line 1", so the next tap in the same place lands on "And". */
+  min-width: 128px;
 }
 
 .story-action:hover:not(:disabled) {
@@ -840,9 +842,12 @@
   font-size: 13px;
 }
 
+/* The joke is at the end, so it may take a second line. */
 .job-card-text .job-reason {
   color: #b3261e;
   font-style: italic;
+  white-space: normal;
+  text-wrap: balance;
 }
 
 .job-pay {
