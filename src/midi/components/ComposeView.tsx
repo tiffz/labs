@@ -3,12 +3,14 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import { useCallback, useRef } from 'react';
 import OnscreenPianoKeyboard from '../../shared/components/music/OnscreenPianoKeyboard';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import { useMidi } from '../useMidi';
 import { createEmptyRiff } from '../guide/riffGuideEngine';
 import { MidiIntStepper } from './MidiIntStepper';
 
 export function ComposeView() {
   const { state, dispatch } = useMidi();
+  const touch = useIsTouchPointer();
   const riff = state.activeRiff ?? createEmptyRiff();
   const chordBufferRef = useRef<number[]>([]);
   const chordTimerRef = useRef<number | null>(null);
@@ -44,14 +46,14 @@ export function ComposeView() {
       <Typography variant="body2" sx={{
         color: "text.secondary"
       }}>
-        Click notes to build a pattern. Rhythm comes later in Guide mode.
+        {touch ? 'Tap' : 'Click'} notes to build a pattern. Rhythm comes later in Guide mode.
       </Typography>
       <OnscreenPianoKeyboard
         activeNotes={new Set(state.activeMidis)}
         onNoteOn={handleNoteOn}
         onNoteOff={handleNoteOff}
       />
-      <Stack direction="row" spacing={1} className="midi-riff-steps" sx={{
+      <Stack direction="row" spacing={1} useFlexGap className="midi-riff-steps" sx={{
         flexWrap: "wrap"
       }}>
         {riff.steps.map((step, i) => (
@@ -70,6 +72,7 @@ export function ComposeView() {
       <Stack
         direction="row"
         spacing={2}
+        useFlexGap
         sx={{
           alignItems: "center",
           flexWrap: "wrap"

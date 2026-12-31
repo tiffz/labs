@@ -1643,8 +1643,16 @@ body {
 
 .muscle-canvas-hud__nav-hint {
   font-size: 0.75rem;
-  color: rgba(245, 240, 232, 0.58);
-  max-width: 20rem;
+  color: rgba(245, 240, 232, 0.72);
+  text-wrap: balance;
+}
+
+/* The model stands behind these words, so they carry their own dark strip. */
+.muscle-canvas-hud__hint,
+.muscle-canvas-hud__nav-hint {
+  padding: 0.2rem 0.6rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--muscle-navy) 85%, transparent);
 }
 
 .muscle-context-card--hover-preview {
@@ -1797,6 +1805,11 @@ body {
     font: inherit;
   }
 
+  /* Clear of the panel button above. */
+  .muscle-canvas-hud {
+    top: 3.4rem;
+  }
+
   .muscle-workout-drawer {
     position: fixed;
     left: 0;
@@ -1811,11 +1824,11 @@ body {
     transition: transform 180ms ease;
     border-right: none;
     border-top: 1px solid var(--muscle-border);
-    box-shadow: 0 -8px 24px rgba(26, 39, 68, 0.12);
   }
 
   .muscle-workout-drawer.is-open {
     transform: translateY(0);
+    box-shadow: 0 -8px 24px rgba(26, 39, 68, 0.12);
   }
 }
 

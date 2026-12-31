@@ -13,7 +13,7 @@ import { midiToPitchString } from '../../shared/music/scoreTypes';
 import {
   generateChordClefBeams,
   redrawBeamedStemsIfMissing,
-  removeOrphanBeamedFlags,
+  removeBeamedNoteFlags,
   suppressBeamedNoteFlags,
 } from '../utils/chordNotationBeams';
 import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicFontReady';
@@ -31,7 +31,7 @@ interface ChordStylePreviewProps {
  */
 function notesToStaveNote(notes: number[], duration: string, clef: 'bass' | 'treble'): StaveNote {
   if (notes.length === 0) {
-    const restPitch = clef === 'bass' ? 'b/3' : 'b/4';
+    const restPitch = clef === 'bass' ? 'd/3' : 'b/4';
     // VexFlow requires 'r' suffix in duration string to indicate rest
     const restDuration = duration.includes('r') ? duration : duration + 'r';
     return new StaveNote({
@@ -167,9 +167,10 @@ const ChordStylePreview: React.FC<ChordStylePreviewProps> = ({
       bassVoice.addTickables(bassNotes);
 
       // Format and draw (scaled width)
-      // Format both voices together to ensure proper alignment
+      // One joinVoices per staff (see formatMeasure), then format both together so beats line up.
       const formatter = new Formatter();
-      formatter.joinVoices([trebleVoice, bassVoice]);
+      formatter.joinVoices([trebleVoice]);
+      formatter.joinVoices([bassVoice]);
       
       // Calculate format width more aggressively to fit all notes
       // Use VexFlow's getNoteStartX() to get the actual start position after clef/time sig
@@ -194,10 +195,7 @@ const ChordStylePreview: React.FC<ChordStylePreviewProps> = ({
       
       trebleBeams.forEach(beam => beam.setContext(context).draw());
       bassBeams.forEach(beam => beam.setContext(context).draw());
-
-      if (containerRef.current) {
-        removeOrphanBeamedFlags(containerRef.current);
-      }
+      removeBeamedNoteFlags([...trebleBeams, ...bassBeams]);
     } catch (error) {
       console.error('Error rendering chord style preview:', error);
       if (containerRef.current) {

@@ -4,6 +4,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useMemo, useRef, type ReactElement } from 'react';
 
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import type { VisualDevAsset } from '../types';
 import { partitionConceptShelfAssets } from '../utils/conceptShelfUtils';
 import type { ConceptShelfFileIntakeHandlers } from '../utils/conceptShelfFileIntake';
@@ -36,6 +37,8 @@ export function LyreflyConceptShelf({
   const { gallery } = useMemo(() => partitionConceptShelfAssets(assets), [assets]);
   const dropActive = fileDragActive || fileDragHover;
   const galleryEmpty = gallery.length === 0;
+  const touch = useIsTouchPointer();
+  const galleryMeta = `${gallery.length} piece${gallery.length === 1 ? '' : 's'} · ${touch ? 'tap for notes' : 'click for notes · ← →'}`;
 
   return (
     <Stack
@@ -56,9 +59,7 @@ export function LyreflyConceptShelf({
               Concept art
             </Typography>
             <Typography component="p" className="lyrefly-concept-studio__meta">
-              {galleryEmpty
-                ? 'Drop sketches and mood images here.'
-                : `${gallery.length} piece${gallery.length === 1 ? '' : 's'} · click for notes · ← →`}
+              {galleryEmpty ? `${touch ? 'Add' : 'Drop'} sketches and mood images here.` : galleryMeta}
             </Typography>
           </Box>
         </Box>
@@ -66,7 +67,7 @@ export function LyreflyConceptShelf({
 
       {embedded && !galleryEmpty ? (
         <Typography component="p" className="lyrefly-concept-studio__meta lyrefly-concept-studio__meta--embedded">
-          {`${gallery.length} piece${gallery.length === 1 ? '' : 's'} · click for notes · ← →`}
+          {galleryMeta}
         </Typography>
       ) : null}
 
@@ -95,7 +96,9 @@ export function LyreflyConceptShelf({
           >
             <CloudUploadOutlinedIcon className="lyrefly-concept-gallery-empty__icon" aria-hidden />
             <span className="lyrefly-concept-gallery-empty__title">Add concept art</span>
-            <span className="lyrefly-concept-gallery-empty__hint">Drop, paste, or click anywhere here</span>
+            <span className="lyrefly-concept-gallery-empty__hint">
+              {touch ? 'Tap to choose files' : 'Drop, paste, or click anywhere here'}
+            </span>
           </button>
         ) : (
           <ul className="lyrefly-concept-grid" aria-label="Concept art gallery">

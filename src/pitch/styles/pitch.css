@@ -433,7 +433,13 @@ body {
   margin-top: var(--space-3);
 }
 
+/* The keys share out a wider card between them, and never get narrower than 36px. */
+.pitch-reference-card .shared-pk-octave {
+  flex: 1 0 auto;
+}
+
 .pitch-reference-card .shared-pk-white {
+  flex: 1 0 36px;
   border-width: 2px;
   border-style: solid;
   border-color: #0f766e;
@@ -458,6 +464,21 @@ body {
   border-style: solid;
   background: color-mix(in srgb, var(--md-on-primary-container) 88%, #13161a);
   border-color: #1e1033;
+}
+
+/* With no note there is no reading to hold still beside: the dashes and their words are one line. */
+@media (min-width: 681px) {
+  .pitch-note-display--idle {
+    align-content: end;
+    align-items: center;
+  }
+
+  /* A dash hangs a little below the middle of its line; lift it level with the words. */
+  .pitch-note-display--idle .pitch-note {
+    position: relative;
+    top: -0.08em;
+    width: auto;
+  }
 }
 
 @media (max-width: 680px) {

@@ -26,6 +26,8 @@ export type LyreflyExportPanelProps = {
   pageNodes: PageNode[];
   revisions: PageRevision[];
   artVersions?: ComicArtVersion[];
+  /** Off where the page already shows the book, as the profile does in its Book preview tab. */
+  showBookPreview?: boolean;
 };
 
 export function LyreflyExportPanel({
@@ -33,6 +35,7 @@ export function LyreflyExportPanel({
   pageNodes,
   revisions,
   artVersions = [],
+  showBookPreview = true,
 }: LyreflyExportPanelProps): ReactElement {
   const [busy, setBusy] = useState<string | null>(null);
   const [pdfProgress, setPdfProgress] = useState<number | null>(null);
@@ -120,14 +123,16 @@ export function LyreflyExportPanel({
             className="lyrefly-export-panel__version-picker"
           />
         ) : null}
-        <Button
-          size="small"
-          variant="outlined"
-          disabled={artCount === 0 || busy !== null}
-          onClick={() => setBookOpen(true)}
-        >
-          Book preview
-        </Button>
+        {showBookPreview ? (
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={artCount === 0 || busy !== null}
+            onClick={() => setBookOpen(true)}
+          >
+            Book preview
+          </Button>
+        ) : null}
         <Button
           size="small"
           variant="outlined"
