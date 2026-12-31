@@ -21,6 +21,7 @@ const entry = (songId: string, title: string, songMissingLocally: boolean): Song
     { category: 'lyrics', count: 1, label: 'lyrics' },
     { category: 'journal', count: 1, label: 'journal' },
   ],
+  lastSong: { ...newSong(), id: songId, title },
   recoveredSong: { ...newSong(), id: songId, title },
   recoveredPerformances: [],
   totalRecoverable: 2,
