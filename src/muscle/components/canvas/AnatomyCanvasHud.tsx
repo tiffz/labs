@@ -1,3 +1,4 @@
+import { useIsTouchPointer } from '../../../shared/layout/useViewportMatch';
 import { getNodeById } from '../../curriculum';
 import { findMultiMemberStudyGroupForNode } from '../../curriculum/resolveStudyGroupForNode';
 import { useMuscleStore } from '../../store/useMuscleStore';
@@ -11,6 +12,7 @@ export default function AnatomyCanvasHud() {
   const mode = useMuscleStore((s) => s.mode);
   const referenceHalfHint = useMuscleStore((s) => s.referenceHalfHint);
   const setReferenceHalfHint = useMuscleStore((s) => s.setReferenceHalfHint);
+  const touch = useIsTouchPointer();
 
   const hoveredNode = hoveredNodeId ? getNodeById(hoveredNodeId) : undefined;
   const focusedNode = focusedNodeId ? getNodeById(focusedNodeId) : undefined;
@@ -45,7 +47,7 @@ export default function AnatomyCanvasHud() {
         <div className="muscle-canvas-hud__hover" data-testid="muscle-hover-label">
           <span className="muscle-canvas-hud__hover-name">{hoverGroup.label}</span>
           <span className="muscle-canvas-hud__hover-meta muscle-canvas-hud__hover-meta--group">
-            Muscle group · click to study
+            Muscle group · {touch ? 'tap' : 'click'} to study
           </span>
         </div>
       ) : focusGroup && focusedNode ? (
@@ -66,11 +68,12 @@ export default function AnatomyCanvasHud() {
       ) : focusedGroupNodeIds && focusedGroupNodeIds.length > 0 ? (
         <p className="muscle-canvas-hud__hint">Group in amber · tap a member to select in blue</p>
       ) : (
-        <p className="muscle-canvas-hud__hint">Hover or tap a structure to study it.</p>
+        <p className="muscle-canvas-hud__hint">{touch ? 'Tap' : 'Hover or tap'} a structure to study it.</p>
       )}
       <p className="muscle-canvas-hud__nav-hint">
-        Drag to orbit · Right-drag or two-finger drag to pan · Scroll to zoom
-        {hasFocus ? ' · Esc to show all' : ''}
+        {touch
+          ? 'Drag to orbit · Two fingers to pan · Pinch to zoom'
+          : `Drag to orbit · Right-drag or two-finger drag to pan · Scroll to zoom${hasFocus ? ' · Esc to show all' : ''}`}
       </p>
     </div>
   );

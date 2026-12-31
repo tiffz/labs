@@ -72,11 +72,11 @@ export function redrawBeamedStemsIfMissing(
   });
 }
 
-export function removeOrphanBeamedFlags(container: ParentNode): void {
-  container.querySelectorAll('.vf-flag, [class*="vf-flag"]').forEach((node) => {
-    const classList = node instanceof Element ? node.getAttribute('class') ?? '' : '';
-    if (!classList.includes('stem')) {
-      node.remove();
-    }
+/** Only on beamed notes: a lone eighth without its flag reads as a quarter. Call after drawing. */
+export function removeBeamedNoteFlags(beams: Beam[]): void {
+  beams.forEach((beam) => {
+    beam.getNotes().forEach((note) => {
+      note.getSVGElement()?.querySelectorAll('.vf-flag').forEach((flag) => flag.remove());
+    });
   });
 }

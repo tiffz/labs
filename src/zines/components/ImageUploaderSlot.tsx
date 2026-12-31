@@ -214,7 +214,8 @@ const ImageUploaderSlot: React.FC<ImageUploadProps> = ({
           >
             <span className="text-3xl mb-1 text-orange-400">🖼️</span>
             <span className="text-xs font-semibold text-amber-800">{slot.label}</span>
-            <span className="text-xs text-amber-700">{slot.notes}</span>
+            {/* A phone's tile has no room for it, and the grid already shows the place. */}
+            <span className="text-xs text-amber-700 max-sm:hidden">{slot.notes}</span>
             {rotation > 0 && (
               <div className="mt-1 text-xs text-teal-700 flex items-center">
                 <span className="mr-0.5">🔄</span> Rotated {rotation}°

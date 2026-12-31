@@ -57,6 +57,8 @@ export type ArtVersionPanelProps = {
 
 type PreviewTab = 'book' | 'scroll';
 
+const pagesLabel = (count: number): string => `${count} page${count === 1 ? '' : 's'}`;
+
 export function ArtVersionPanel({
   project,
   pageNodes,
@@ -331,7 +333,7 @@ export function ArtVersionPanel({
           onClick={() => onViewingVersionChange('current')}
         >
           <span className="lyrefly-version-strip__chip-label">Latest</span>
-          <span className="lyrefly-version-strip__chip-meta">{currentPickCount}p live</span>
+          <span className="lyrefly-version-strip__chip-meta">{pagesLabel(currentPickCount)}</span>
         </button>
         {orderedVersions.map((version) => {
           const isFinal = project.finalArtVersionId === version.id;
@@ -356,9 +358,7 @@ export function ArtVersionPanel({
                 {version.label}
                 {isFinal ? <StarIcon className="lyrefly-version-strip__chip-final" aria-label="Final" /> : null}
               </span>
-              <span className="lyrefly-version-strip__chip-meta">
-                {pageCount}p
-              </span>
+              <span className="lyrefly-version-strip__chip-meta">{pagesLabel(pageCount)}</span>
             </button>
           );
         })}

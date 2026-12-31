@@ -11,7 +11,6 @@ export function CaptureBar() {
   return (
     <Stack
       direction="row"
-      spacing={2}
       className="midi-capture-bar"
       sx={{
         alignItems: "center",

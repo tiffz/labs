@@ -6,6 +6,7 @@ import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import { useLabsConfirm } from '../../shared/components/useLabsConfirm';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import {
   useEffect,
   useRef,
@@ -107,6 +108,7 @@ export function SketchbookSeedEditor({
   onPromoted,
   setBusy,
 }: SketchbookSeedEditorProps): ReactElement {
+  const touch = useIsTouchPointer();
   const [title, setTitle] = useState(seed.title ?? '');
   const [notes, setNotes] = useState(seed.bodyHtml ?? '');
   const [linkDraft, setLinkDraft] = useState('');
@@ -374,7 +376,9 @@ export function SketchbookSeedEditor({
         ) : null}
 
         {attachments.length === 0 && !legacyLink ? (
-          <p className="lyrefly-sketchbook-editor__empty">Drop art here or add a link below.</p>
+          <p className="lyrefly-sketchbook-editor__empty">
+            {touch ? 'Add a link or attach art below.' : 'Drop art here or add a link below.'}
+          </p>
         ) : (
           <>
             {/* Art as a wrapping grid of tiles, so a dozen pieces fit on one screen. */}

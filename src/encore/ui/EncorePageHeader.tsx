@@ -93,7 +93,7 @@ export function EncorePageHeader(props: EncorePageHeaderProps): React.ReactEleme
         ) : null}
       </Box>
       {actions ? (
-        <Box sx={{ flexShrink: 0, alignSelf: { xs: 'stretch', sm: 'center' }, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        <Box sx={{ flexShrink: 0, alignSelf: { xs: 'stretch', sm: 'center' }, display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {actions}
         </Box>
       ) : null}

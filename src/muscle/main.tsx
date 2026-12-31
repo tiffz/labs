@@ -25,6 +25,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ThemeProvider theme={getAppTheme('muscle')}>
       <App />
     </ThemeProvider>
-  </React.StrictMode>,
+  </React.StrictMode>
   </LabsErrorBoundary>
 );
