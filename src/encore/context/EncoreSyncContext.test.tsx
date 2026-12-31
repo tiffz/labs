@@ -6,6 +6,7 @@
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { formatDriveRequestFailure } from '../../shared/drive/driveFetchErrors';
 import {
   LIBRARY_FILE_ID,
   openEncoreTab,
@@ -325,6 +326,26 @@ describe('the account menu', () => {
     await waitFor(() => expect(sync.syncState).toBe('idle'));
     expect(await backupWords()).toContain('Backed up to');
   });
+
+  const NO_CONNECTION = 'No connection. Encore will sync when you are back online.';
+  it.each([
+    ['Chrome', 'Failed to fetch', NO_CONNECTION],
+    ['Safari', 'Load failed', NO_CONNECTION],
+    ['Firefox', 'NetworkError when attempting to fetch resource.', NO_CONNECTION],
+    [
+      'Drive',
+      formatDriveRequestFailure('GET', '/files/file-1', 401, 'Invalid Credentials'),
+      'Your Google session ended. Sign in again.',
+    ],
+  ])('says in plain words why a sync failed, when %s says "%s"', async (_who, error, words) => {
+    await openApp();
+    mocks.pushOriginals.mockRejectedValueOnce(new Error(error));
+    await isAtRest();
+
+    const menu = await backupWords();
+    expect(menu).toContain(words);
+    expect(menu).not.toContain(error);
+  });
 });
 
 describe('a sync that does not end well', () => {
@@ -416,6 +437,17 @@ describe('a title that two devices changed', () => {
     await editAndHideTab('From the laptop, later');
     await waitFor(() => expect(sync.questions).toHaveLength(1));
     expect(sync).toMatchObject({ isAsking: false, syncState: 'deferred' });
+  });
+
+  it('is asked alone: of two Spotify tracks, whose ids say nothing to her, the later one stands', async () => {
+    await phone.editSong('s2', { spotifyTrackId: 'track-from-the-phone' });
+    await phone.syncRepertoire(TOKEN);
+    await tab.editSong('s1', { title: 'From the laptop' });
+    await tab.editSong('s2', { spotifyTrackId: 'track-from-the-laptop' });
+    await isAtRest();
+
+    expect(sync.questions.map(({ question }) => question.path)).toEqual([['title']]);
+    expect((await tab.song('s2'))?.spotifyTrackId).toBe('track-from-the-laptop');
   });
 
   it.each([

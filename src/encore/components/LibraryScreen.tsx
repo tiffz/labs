@@ -2346,7 +2346,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             setMenuAnchor(null);
             if (!song) return;
             void (async () => {
-              if (!(await confirmDeleteSong({ title: `Delete “${song.title}” from your library?`, message: 'This cannot be undone.' }))) return;
+              if (!(await confirmDeleteSong({ title: `Delete “${song.title}” from your library?`, message: 'Its performances go too. You can undo this.' }))) return;
               void deleteSong(song.id);
             })();
           }}
@@ -2556,8 +2556,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            This deletes the songs from your library on this device (and from Drive after the next sync). Performances
-            linked to these songs may become orphaned.
+            Their performances go too. You can undo this.
           </Typography>
         </DialogContent>
         <DialogActions sx={encoreDialogActionsSx}>

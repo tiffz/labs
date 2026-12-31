@@ -63,6 +63,12 @@ function mergeText({ localOnlyCount, remoteOnlyCount }: NonNullable<RepertoireSy
   return `Merged ${localOnlyCount} from this device + ${remoteOnlyCount} from Drive.`;
 }
 
+/** What a browser or Drive says about a failure tells nobody what to do. */
+function plainWords(error: string): string {
+  if (/failed to fetch|load failed|networkerror/i.test(error)) return 'No connection. Encore will sync when you are back online.';
+  return error.includes('(401)') ? 'Your Google session ended. Sign in again.' : error;
+}
+
 /** How the last sync went, and the token that it used. */
 type Outcome = { token: string | null; isSyncing?: boolean } & Pick<RepertoireSyncResult, 'error' | 'ask'>;
 const NO_OUTCOME: Outcome = { token: null };
@@ -254,7 +260,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
   const value = useMemo<EncoreSyncContextValue>(
     () => ({
       syncState,
-      syncMessage: error ?? null,
+      syncMessage: error ? plainWords(error) : null,
       retryDriveSync,
       scheduleBackgroundSync,
       questions,

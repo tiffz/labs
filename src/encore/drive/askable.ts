@@ -16,7 +16,7 @@ import { isEmpty, itemsByName, mergeThreeWay, type Clash, type MergeRules } from
 
 /*
  * What a person types or picks, and what to call it when the app has to ask about it. When two devices
- * disagree about anything else (a clock, an id that the app made, cover art), the later row wins.
+ * disagree about anything else (a clock, an id, cover art), the later row wins.
  *
  * Each table names every field of its type. So a new field does not compile until somebody decides.
  */
@@ -65,7 +65,7 @@ const SONG = {
   title: 'Title',
   artist: 'Artist',
   albumArtUrl: null,
-  spotifyTrackId: 'Spotify track',
+  spotifyTrackId: null,
   youtubeVideoId: null,
   referenceLinks: LINK,
   backingLinks: LINK,

@@ -432,7 +432,7 @@ export function SongPage(props: {
   const { confirm: confirmDeleteSong, dialog: confirmDeleteSongDialog } = useLabsConfirm();
   const handleDelete = async () => {
     if (!draft || isNew) return;
-    if (!(await confirmDeleteSong({ title: `Delete “${draft.title}” from your library?`, message: 'This cannot be undone.' }))) return;
+    if (!(await confirmDeleteSong({ title: `Delete “${draft.title}” from your library?`, message: 'Its performances go too. You can undo this.' }))) return;
     await discardDraft();
     await deleteSong(draft.id);
     navigateEncore({ kind: 'library' });
