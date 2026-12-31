@@ -101,6 +101,25 @@ test.describe('Stanza practice journey', () => {
     expect(await markerCount(page)).toBe(afterSplit);
   });
 
+  // The page can show a press half a second late. The next press went by what the page showed, so a
+  // quick second Space played the song again instead of stopping it.
+  for (const presses of [2, 3])
+    test(`${presses} quick presses of Space count as ${presses}`, async ({ page }) => {
+      await seedSoakSong(page);
+      await clickStanzaLibraryCard(page, STANZA_E2E_SOAK_SONG_TITLE);
+      await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 15_000 });
+      await page.getByRole('button', { name: 'Loop whole song' }).click();
+      await page.evaluate((times) => {
+        for (let i = 0; i < times; i++)
+          for (const type of ['keydown', 'keyup'])
+            window.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', cancelable: true }));
+      }, presses);
+      await page.waitForTimeout(1000);
+      const plays = presses % 2 === 1;
+      await expect(page.getByRole('button', { name: plays ? 'Pause' : 'Play', exact: true })).toBeVisible();
+      expect(await page.locator('audio.stanza-local-audio').evaluate((el) => (el as HTMLMediaElement).paused)).toBe(!plays);
+    });
+
   // A loop restarts the song a frame after it jumps back: up to 0.46 s on a slow page. Space in that
   // gap used to be undone. Pressing from inside the page hits the gap on any machine.
   for (const { moment, section } of [
@@ -165,7 +184,7 @@ test.describe('Stanza practice journey', () => {
 test.describe('Stanza on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('a finger can drag a section boundary', async ({ page }) => {
+  test('a finger can drag a section boundary', { tag: '@dev-server' }, async ({ page }) => {
     const reactErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error' && msg.text().includes('Cannot update a component')) reactErrors.push(msg.text());

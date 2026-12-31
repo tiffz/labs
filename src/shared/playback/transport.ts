@@ -14,10 +14,6 @@ export class Transport {
   private _tempo: number = 120;
   private _loopDurationBeats: number = 16;
   private _timeSignature: TimeSignature = { numerator: 4, denominator: 4 };
-  private lastReportedLoop: number = -1;
-  
-  // Callbacks
-  private onLoopCallback?: () => void;
   
   constructor(audioContext: AudioContext) {
     this.audioContext = audioContext;
@@ -39,7 +35,6 @@ export class Transport {
     this._timeSignature = timeSignature;
     this.startTime = this.audioContext.currentTime + leadInSec;
     this.playing = true;
-    this.lastReportedLoop = -1;
   }
   
   /**
@@ -64,18 +59,7 @@ export class Transport {
     if (!this.playing) return 0;
     
     const beatsElapsed = this.elapsedSeconds() * (this._tempo / 60);
-    const position = beatsElapsed % this._loopDurationBeats;
-    
-    // Detect loop boundary crossing and fire callback
-    const currentLoop = this.getLoopCount();
-    if (currentLoop > this.lastReportedLoop) {
-      this.lastReportedLoop = currentLoop;
-      if (this.onLoopCallback) {
-        this.onLoopCallback();
-      }
-    }
-    
-    return position;
+    return beatsElapsed % this._loopDurationBeats;
   }
   
   /**
@@ -188,20 +172,9 @@ export class Transport {
     this._timeSignature = timeSignature;
   }
   
-  /**
-   * Convert a beat position to an absolute AudioContext time
-   * @param beat - Beat position within the loop (0 to loopDurationBeats)
-   * @param loopOffset - Which loop relative to current (0 = current, 1 = next, etc.)
-   */
-  beatToAudioTime(beat: number, loopOffset: number = 0): number {
-    const loopDurationSeconds = this._loopDurationBeats * (60 / this._tempo);
-    const beatSeconds = beat * (60 / this._tempo);
-    
-    // Get the current loop count directly from elapsed time (no state)
-    const currentLoop = this.getLoopCount();
-    const absoluteLoop = currentLoop + loopOffset;
-    
-    return this.startTime + beatSeconds + (absoluteLoop * loopDurationSeconds);
+  /** AudioContext time of a beat, counted from the start across every loop */
+  beatToAudioTime(beat: number): number {
+    return this.startTime + this.beatsToSeconds(beat);
   }
   
   /**
@@ -218,13 +191,6 @@ export class Transport {
     const currentBeat = this.getPositionInBeats();
     const beatsPerMeasure = this.beatsPerMeasure;
     return Math.ceil(currentBeat / beatsPerMeasure) * beatsPerMeasure;
-  }
-  
-  /**
-   * Set callback for loop events
-   */
-  onLoop(callback: () => void): void {
-    this.onLoopCallback = callback;
   }
   
   /**

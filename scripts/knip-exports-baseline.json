@@ -61,7 +61,7 @@
     "src/shared/audio/platform/metronome/index.ts": 18,
     "src/shared/audio/platform/mix/index.ts": 6,
     "src/shared/audio/platform/players/index.ts": 2,
-    "src/shared/audio/platform/scheduling/index.ts": 7,
+    "src/shared/audio/platform/scheduling/index.ts": 6,
     "src/shared/audio/platform/scheduling/LookAheadAudioScheduler.ts": 1,
     "src/shared/beat/findTheBeatAnalyzer.ts": 4,
     "src/shared/beat/wholeSongBeatAnalysis.ts": 1,

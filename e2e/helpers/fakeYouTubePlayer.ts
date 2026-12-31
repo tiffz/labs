@@ -26,10 +26,6 @@ declare global {
     __fakeYouTubeMedia?: FakeYouTubeMedia;
     /** Press Play or Pause inside the video itself: the app only hears state events. */
     __fakeYouTubePressInVideo?: () => void;
-    /** Run out of data where it is, as on a slow connection: load, then carry on. */
-    __fakeYouTubeStall?: () => void;
-    /** Set once a stall has run. */
-    __fakeYouTubeStalled?: boolean;
     /** While true, a video that starts to load keeps loading, however slow the machine is. */
     __fakeYouTubeHoldLoading?: boolean;
     /** Set true before the page opens, and the player is not ready until the test calls the next one. */
@@ -110,13 +106,6 @@ function installFakeYouTube(options: {
         this.state === State.PLAYING || this.state === State.BUFFERING
           ? this.pauseVideo()
           : this.playVideo();
-      window.__fakeYouTubeStall = () => {
-        this.cancelTimers();
-        this.position = this.getCurrentTime();
-        this.enter(State.BUFFERING);
-        window.__fakeYouTubeStalled = true;
-        this.playAfter(270, 0.02);
-      };
       if (window.__fakeYouTubeHoldReady) {
         this.knowsLength = false;
         window.__fakeYouTubeBecomeReady = () => {

@@ -8,7 +8,7 @@
 import { execSync } from 'node:child_process';
 
 function stagedFiles() {
-  return execSync('git diff --cached --name-only', { encoding: 'utf8' })
+  return execSync('git diff --no-renames --cached --name-only', { encoding: 'utf8' })
     .split('\n')
     .filter(Boolean);
 }

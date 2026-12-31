@@ -202,5 +202,8 @@ export default defineConfig({
     stderr: 'pipe',
     stdout: 'pipe',
     timeout: 60_000,
+    // Let the server stop by itself. Killed outright it leaves Vite's one-server-per-project lock
+    // behind, and the next browser run on this checkout can fail to start.
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
   },
 });

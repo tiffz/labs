@@ -1,0 +1,47 @@
+{
+  "title": "Sharing one Essentia WASM heap across analyses made 70 BPM Drums read 140 BPM depending on test order",
+  "kind": "product",
+  "class": "silent-wrong-answer",
+  "workflows": ["CI/CD"],
+  "runs": [52810751408],
+  "rate": {
+    "red": 1,
+    "of": 40
+  },
+  "match": [
+    {
+      "test": "vitest",
+      "error": "Expected 70 BPM, got 140 BPM|should detect 70 BPM Drums"
+    }
+  ],
+  "whys": {
+    "Why did 70 BPM Drums read 140 BPM on a branch that touched no beat code?": [
+      {
+        "because": "bpmDetectionBenchmark.test.ts failed on 'should detect 70 BPM Drums' with 'Expected 70 BPM, got 140 BPM (error: 70.00, status: double)' on PR 518.",
+        "level": "event",
+        "basis": "measured",
+        "source": "vitest job log of run 52810751408"
+      },
+      {
+        "because": "getEssentia() kept a single shared WASM heap for the life of the process and seeded noise from the system clock, so state left by earlier clips caused percival to double tempos (17 of 28 benchmark clips changed with call order).",
+        "level": "code",
+        "basis": "read",
+        "source": "src/shared/beat/essentiaSingleton.ts before PR 538 and PR 538 test notes"
+      },
+      {
+        "because": "Beat tests checked accuracy in one fixed order without asserting repeatability across fresh processes and reversed clip order.",
+        "level": "system",
+        "basis": "read",
+        "source": "src/shared/beat/bpmDetectionBenchmark.test.ts before PR 538"
+      }
+    ]
+  },
+  "siblings": "Every tempo, beat, key and section analyzer routes through getEssentia() in src/shared/beat/essentiaSingleton.ts, so all callers now get an isolated heap and deterministic clock.",
+  "wrongIf": "Running tempoRepeat.test.ts in forward or reverse order produces different tempos or confidence scores for the same clip.",
+  "fix": {
+    "prs": [538],
+    "scope": "class",
+    "change": "getEssentia() now instantiates a fresh Essentia WASM heap per analysis with deterministic clock/time imports, guarded by tempoRepeat.test.ts.",
+    "guard": "src/shared/beat/tempoRepeat.test.ts"
+  }
+}

@@ -39,6 +39,10 @@ describe('chordProText', () => {
     expect(transposeChordProDocument('[C]hello [Am]world', 2)).toBe('[D]hello [Bm]world');
   });
 
+  it('transposes roots that borrow a neighbour letter from their own pitch', () => {
+    expect(transposeChordProDocument('[Cb]a [E#m7]b [Bbb]c [Bbb5]d', 2)).toBe('[C#]a [Gm7]b [B]c [Cb5]d');
+  });
+
   it('extracts symbols', () => {
     expect(extractChordSymbolsFromText('[C][G][Am]')).toEqual(['C', 'G', 'Am']);
   });

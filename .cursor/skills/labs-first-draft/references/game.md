@@ -20,7 +20,7 @@ Add a row for each of these:
 - Losing is your fault, you can see why, and one key starts again.
 - You are never stuck: no locked button without a visible way to open it.
 
-## Before Tiff plays
+## Before Tiff plays the toy
 
 - Hide the words. Is it still clear what to do?
 - Ask each stranger when they would have closed it, and why.

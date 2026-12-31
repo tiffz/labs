@@ -4,14 +4,14 @@ import {
   reportGestureCollectionsScrollBudget,
 } from '../helpers/gestureScrollPerf';
 import {
-  collectPageConsoleErrors,
+  collectFailedBlobLoads,
   prepareGestureE2ePage,
   stubGestureDriveThumbnailImages,
 } from '../helpers/gesturePreviewFixtures';
 
 test.describe('Gesture collections scroll perf', () => {
   test('Collections grid scroll stays within frame budget', async ({ page }) => {
-    const consoleErrors = collectPageConsoleErrors(page);
+    const failedBlobLoads = collectFailedBlobLoads(page);
     await prepareGestureE2ePage(page);
     await stubGestureDriveThumbnailImages(page);
 
@@ -31,9 +31,6 @@ test.describe('Gesture collections scroll perf', () => {
     const sample = await measureGestureCollectionsScrollPerf(page);
     reportGestureCollectionsScrollBudget(sample);
 
-    const blobErrors = consoleErrors.filter(
-      (line) => line.includes('ERR_FILE_NOT_FOUND') && line.includes('blob:'),
-    );
-    expect(blobErrors).toEqual([]);
+    expect(failedBlobLoads).toEqual([]);
   });
 });
