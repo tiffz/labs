@@ -53,7 +53,7 @@ export const RISKY_DEPENDENCIES = {
     },
   },
   '@ffmpeg/util': {
-    why: '0.x. Feeds the WAV into ffmpeg and builds the core’s blob URLs.',
+    why: '0.x. Feeds the WAV into ffmpeg.',
     group: 'ffmpeg',
     tests: {
       'e2e/smoke/drums-audio-export.spec.ts': 'Drums OGG and FLAC exports decode to the WAV’s length and loudness',

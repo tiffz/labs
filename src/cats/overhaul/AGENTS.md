@@ -6,12 +6,14 @@ Nested **`AGENTS.md`** for Cat Clicker. Root policy: [`../../../AGENTS.md`](../.
 
 ## Start here
 
+**Before you change how the game plays, looks or reads:** [`GAME_DESIGN.md`](GAME_DESIGN.md). It holds the pillars, what the owner decided and turned down, and the pacing targets. What to do next is in the [ranked work list](../../../docs/design-explorations/cat-clicker-backlog.md).
+
 1. [`README.md`](README.md) — game loop, mechanics.
 2. [`DEVELOPMENT.md`](DEVELOPMENT.md) — ECS / simulation ADRs.
 3. **Furniture and rooms:** [`furniture/README.md`](furniture/README.md) (read before touching furniture or placement).
 4. **Art, colours, shadows, scene controls:** [`DESIGN.md` § Art direction](DESIGN.md#art-direction).
    **Generated boxes and bowls:** [`furniture/kit/`](furniture/kit/), test page `/cats/overhaul/?artlab`, skill [`labs-art-review`](../../../.agents/skills/labs-art-review/SKILL.md).
-5. **Copy:** [`docs/USER_COPY_STYLE.md`](../../../docs/USER_COPY_STYLE.md) (playful OK; still no em-dash essay voice).
+5. **Copy:** [`COPY_STYLE.md`](COPY_STYLE.md) for anything the story says; [`docs/USER_COPY_STYLE.md`](../../../docs/USER_COPY_STYLE.md) for buttons, errors and settings.
 
 ## Who is who
 

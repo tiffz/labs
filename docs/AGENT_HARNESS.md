@@ -47,7 +47,7 @@ What Antigravity does differently ([its docs](https://antigravity.google/docs/ru
    `.claude/settings.json`. It denies hand edits to generated files, denies heavy commands
    that do not hold the machine-wide lock ([`CI_RELIABILITY.md`](CI_RELIABILITY.md)), and asks
    the owner before the common ways to skip the git hooks (`git commit --no-verify` is denied
-   outright). Claude Code and Antigravity (`.agents/hooks.json`) run it; Cursor and others rely on the
+   outright). In Claude's cloud nobody can answer, so there it denies those too. Claude Code and Antigravity (`.agents/hooks.json`) run it; Cursor and others rely on the
    git hooks. A session reads its hooks
    when it starts, so test a hook change in a new one.
 3. **Before a commit or push:** `.husky/`. Run one heavy gate at a time on this machine:
