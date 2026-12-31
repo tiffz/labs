@@ -103,3 +103,29 @@ export async function runLabsDriveWriteWithReconcile(opts: {
     await opts.writeOnce();
   }
 }
+
+/** Backup content with sorted keys, without the fields that move when nothing was edited. */
+function backupContent(json: string, selfMovingFields: readonly string[]): string {
+  return JSON.stringify(JSON.parse(json), (key, value: unknown) => {
+    if (key === 'exportedAt' || selfMovingFields.includes(key)) return undefined;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)));
+  });
+}
+
+/**
+ * True when Drive already holds what `body` would save. Skip that write: it would only give Drive
+ * a new version and export time, and the next edit on another device would then look like a clash.
+ *
+ * `baselineJson` is the file as of the write baseline, or null when that is unknown.
+ */
+export function labsDriveAlreadyHolds(
+  baselineJson: string | null,
+  body: string,
+  selfMovingFields: readonly string[] = [],
+): boolean {
+  return (
+    baselineJson !== null &&
+    backupContent(baselineJson, selfMovingFields) === backupContent(body, selfMovingFields)
+  );
+}

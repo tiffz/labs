@@ -175,12 +175,14 @@ describe('useStanzaDriveBackup flushDriveWrite', () => {
       etag: 'etag-5',
       json: envelope([song('laptop-song', 'Laptop'), song('phone-song', 'Phone')]),
     };
+    // This device has something of its own to send.
+    await stanzaDb.songs.put(song('laptop-new-song', 'Laptop new'));
     await act(async () => {
       await flushDriveWrite({ silent: true });
     });
 
     expect(cloud.write).toHaveBeenCalledTimes(1);
-    expect(writtenSongIds().sort()).toEqual(['laptop-song', 'phone-song']);
+    expect(writtenSongIds().sort()).toEqual(['laptop-new-song', 'laptop-song', 'phone-song']);
   });
 
   it('does not write over a newer conflict that a pull found while the user was resolving the old one', async () => {

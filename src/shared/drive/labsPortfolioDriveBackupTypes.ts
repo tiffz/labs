@@ -86,6 +86,8 @@ export type LabsPortfolioDriveBackupConfig<
   }) => { payload: TPayload; report: TMergeReport };
   readSyncMeta: () => LabsPortfolioDriveSyncMeta;
   writeSyncMeta: (meta: LabsPortfolioDriveSyncMeta) => void;
+  /** Backup fields that change without an edit. A push that would change only these is skipped. */
+  selfMovingFields?: readonly string[];
   subscribeLocalChanges: (onChange: (event: LabsDrivePortfolioLocalChangeEvent) => void) => () => void;
   /**
    * Runs inside the write, after the factory has confirmed progress.json is the version this

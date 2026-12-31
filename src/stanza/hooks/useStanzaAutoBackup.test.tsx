@@ -2,6 +2,7 @@
 import 'fake-indexeddb/auto';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS } from '../../shared/drive/labsDrivePortfolioBackupConstants';
 import { LabsBlockingJobProvider } from '../../shared/jobs/LabsBlockingJobContext';
 import { stanzaDb } from '../db/stanzaDb';
 import { updateStanzaSongRow } from '../db/updateStanzaSongRow';
@@ -57,6 +58,9 @@ vi.mock('../drive/stanzaPracticeOverlaySync', async (importOriginal) => ({
   resolveEncoreAppFolderId: async () => null,
 }));
 
+/** Well past the moment a push for this change would have written. */
+const PAST_THE_PUSH_MS = LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS * 2;
+
 const song = { id: 's1', ytId: 'yt-s1', title: 'As opened', markers: [], stats: {}, updatedAt: 1 };
 const titleOnDrive = () => (JSON.parse(drive.body) as StanzaDriveEnvelopeV1).songs[0]?.title;
 
@@ -95,4 +99,19 @@ it(
     }
   },
   DRIVE_WAIT_MS * 3,
+);
+
+it(
+  'does not write to Drive when only this device changed, as after it downloads a recording',
+  async () => {
+    const view = renderHook(() => useStanzaDriveBackup(), { wrapper: LabsBlockingJobProvider });
+    await waitFor(() => expect(view.result.current.latestRemoteEnvelope).not.toBeNull());
+    await updateStanzaSongRow(song.id, (row) => ({ ...row, localVideoThumbnailBlob: new Blob(['x']) }));
+    expect(localStorage.getItem('labs_drive_needs_push_Stanza')).toBe('1');
+    await new Promise((resolve) => setTimeout(resolve, PAST_THE_PUSH_MS));
+    expect(drive.writes).toBe(0);
+    expect(localStorage.getItem('labs_drive_needs_push_Stanza')).toBeNull();
+    view.unmount();
+  },
+  DRIVE_WAIT_MS,
 );

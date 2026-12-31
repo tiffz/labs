@@ -18784,6 +18784,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsdrivesynclock-ts-labsdrivesyncrunshere",
+    "name": "labsDriveSyncRunsHere",
+    "path": "src/shared/drive/labsDriveSyncLock.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True while this tab pulls or pushes `appKey`.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsdrivesynclock-ts-withlabsdrivesynclock",
     "name": "withLabsDriveSyncLock",
     "path": "src/shared/drive/labsDriveSyncLock.ts",
@@ -19004,6 +19017,32 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-assertlabsdrivelocalunchanged",
+    "name": "assertLabsDriveLocalUnchanged",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Call first inside the transaction that writes a merge back. A row saved after the merge read the library is not in the merge, so writing it back would erase that row. `basedOn` is what the merge read. Sync always passes it; only a caller that knows no edit can land in between (a test) may leave it out.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivealreadyholds",
+    "name": "labsDriveAlreadyHolds",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True when Drive already holds what `body` would save. Skip that write: it would only give Drive a new version and export time, and the next edit on another device would then look like a clash. `baselineJson` is the file as of the write baseline, or null when that is unknown.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivebaselineat",
     "name": "labsDriveBaselineAt",
     "path": "src/shared/drive/labsDriveWriteBaseline.ts",
@@ -19014,6 +19053,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-labsdrivelocalchangederror",
+    "name": "LabsDriveLocalChangedError",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The library changed between the read a merge used and its write-back. Nothing was written.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
     "demoId": null
   },
   {
@@ -19072,6 +19126,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivewritebaseline-ts-mergelabsdriveintolocal",
+    "name": "mergeLabsDriveIntoLocal",
+    "path": "src/shared/drive/labsDriveWriteBaseline.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Read, merge and write back. When an edit lands in between, merge again with it.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {

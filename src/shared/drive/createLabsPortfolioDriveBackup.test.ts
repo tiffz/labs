@@ -534,6 +534,21 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
         );
       });
 
+    /** An app whose local library is what the last merge or edit left. */
+    function makeStatefulConfig(items: string[]) {
+      const local = { items };
+      const config = makeFlushConfig();
+      config.readLocalPayload = async () => ({ items: local.items });
+      config.buildEnvelope = (payload) => ({ exportedAt: new Date().toISOString(), items: payload.items });
+      config.mergePayload = (mine, theirs) => {
+        local.items = [...new Set([...theirs.items, ...mine.items])];
+        return { payload: { items: local.items }, report: { merged: 0 } };
+      };
+      return { config, local };
+    }
+    const writes = layoutMocks.writeLabsDriveProgressJson;
+    const reads = layoutMocks.readLabsDriveProgressJson;
+
     /** Mounts the app and lets the pull and push that opening it makes finish. */
     async function openApp(config: ReturnType<typeof makeFlushConfig>, onMerge: () => void = () => {}) {
       let edit = () => {};
@@ -550,30 +565,33 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
       return { result: view.result, edit: () => act(() => edit()) };
     }
 
-    it('sends an edit made while a push uploads in the next push', async () => {
-      fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
-      const config = makeFlushConfig();
+    it('sends an edit made while a push writes in the next push', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config, local } = makeStatefulConfig([]);
       const app = await openApp(config);
-      let finishUpload = () => {};
-      config.uploadSidecars = vi.fn(async () => {});
-      vi.mocked(config.uploadSidecars).mockImplementationOnce(
-        () =>
-          new Promise<void>((resolve) => {
-            finishUpload = resolve;
-          }),
-      );
+      const save = writes.getMockImplementation()!;
+      let finishWrite = () => {};
+      writes.mockImplementationOnce(async (...args) => {
+        await new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        });
+        return save(...args);
+      });
 
+      local.items = ['cloud', 'first edit'];
       app.edit();
       await nextPushIsDue();
-      expect(config.uploadSidecars).toHaveBeenCalledOnce();
+      expect(writes).toHaveBeenCalledOnce();
+      local.items = ['cloud', 'first edit', 'second edit'];
       app.edit();
       await nextPushIsDue();
-      expect(layoutMocks.writeLabsDriveProgressJson).not.toHaveBeenCalled();
+      expect(writes).toHaveBeenCalledOnce();
 
-      finishUpload();
+      finishWrite();
       await nextPushIsDue();
       await nextPushIsDue();
-      expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledTimes(2);
+      expect(writes).toHaveBeenCalledTimes(2);
+      expect(cloud.headItems()).toEqual(['cloud', 'first edit', 'second edit']);
     });
 
     it('does not push because a pull wrote to this device', async () => {
@@ -614,6 +632,69 @@ describe('flushDriveWrite writes only over the Drive version this device merged 
         await app.result.current.resolveConflictWithChoices(new Map());
       });
       expect(layoutMocks.writeLabsDriveProgressJson).toHaveBeenCalledOnce();
+    });
+
+    it('leaves Drive alone when opening the app pulls and has nothing to send', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config, local } = makeStatefulConfig([]);
+      let edit = () => {};
+      config.subscribeLocalChanges = (onChange) => {
+        edit = () => onChange({});
+        return () => {};
+      };
+      const useBackup = createLabsPortfolioDriveBackup(config);
+      renderHook(() => useBackup({ onMergePayload: async () => {} }));
+      await nextPushIsDue();
+      expect(local.items).toEqual(['cloud']);
+      expect(writes).not.toHaveBeenCalled();
+      expect(reads).toHaveBeenCalledTimes(1);
+
+      // The next edit writes over the version that pull read, without another pull.
+      local.items = ['cloud', 'edited here'];
+      act(() => edit());
+      await nextPushIsDue();
+      expect(writes).toHaveBeenCalledOnce();
+      expect(writes.mock.calls[0]?.[3]).toBe('etag-1');
+      expect(reads).toHaveBeenCalledTimes(1);
+      expect(cloud.headItems()).toEqual(['cloud', 'edited here']);
+    });
+
+    it('still merges what another device saved after a skipped write', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config, local } = makeStatefulConfig([]);
+      const app = await openApp(config);
+      cloud.replace({ modifiedTime: 't-5', etag: 'etag-5', items: ['cloud', 'from-phone'] });
+      local.items = ['cloud', 'edited here'];
+      app.edit();
+      await nextPushIsDue();
+      expect(cloud.headItems()).toEqual(['cloud', 'from-phone', 'edited here']);
+    });
+
+    it('sends work this device holds that Drive lacks when the app opens', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      await openApp(makeStatefulConfig(['made while signed out']).config);
+      expect(cloud.headItems()).toEqual(['cloud', 'made while signed out']);
+    });
+
+    it('sends what a sidecar upload adds to the library', async () => {
+      const cloud = fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config, local } = makeStatefulConfig([]);
+      config.uploadSidecars = async () => {
+        local.items = ['cloud', 'uploaded file id'];
+      };
+      await openApp(config);
+      expect(cloud.headItems()).toEqual(['cloud', 'uploaded file id']);
+    });
+
+    it('does not write twice for an edit that the push after a pull already sent', async () => {
+      fakeCloud({ modifiedTime: 't-1', etag: 'etag-1', items: ['cloud'] });
+      const { config } = makeStatefulConfig(['left by the last session']);
+      localStorage.setItem(`labs_drive_needs_push_${config.appFolderName}`, '1');
+      const useBackup = createLabsPortfolioDriveBackup(config);
+      renderHook(() => useBackup({ onMergePayload: async () => {} }));
+      await nextPushIsDue();
+      expect(writes).toHaveBeenCalledOnce();
+      expect(localStorage.getItem(`labs_drive_needs_push_${config.appFolderName}`)).toBeNull();
     });
   });
 });

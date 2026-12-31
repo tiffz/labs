@@ -107,6 +107,7 @@ import {
 } from '../../shared/drive/labsDriveSyncGuard';
 import {
   LabsDriveRemoteChangedError,
+  labsDriveAlreadyHolds,
   labsDriveBaselineAt,
   labsDriveRemoteMovedSinceBaseline,
   runLabsDriveWriteWithReconcile,
@@ -340,6 +341,8 @@ export function useStanzaDriveBackup() {
   const lastMergeBasisRef = useRef<readonly StanzaSong[] | null>(null);
   /** The Drive version local state includes; a write over any other version pulls first. */
   const writeBaselineRef = useRef<LabsDriveWriteBaseline>(null);
+  /** `progress.json` as of `writeBaselineRef`; null when unknown, and the next push then writes. */
+  const baselineJsonRef = useRef<string | null>(null);
   const [syncPaused, setSyncPaused] = useState(false);
   /** A push would only raise the same question again, so edits wait while the dialog is open. */
   const conflictOpenRef = useRef(false);
@@ -411,11 +414,13 @@ export function useStanzaDriveBackup() {
       }
       const envelope = await buildStanzaDriveEnvelope();
       const body = serializeStanzaDriveEnvelope(envelope);
+      if (opts?.silent && labsDriveAlreadyHolds(baselineJsonRef.current, body)) return;
       // If-Match pins the write to the version just checked.
       const written = await writeLabsDriveProgressJson(token, refs.progressFileId, body, metaBefore.etag);
       // The PATCH response names the version this device wrote; a later metadata read
       // could already be another device's save.
       writeBaselineRef.current = labsDriveBaselineAt(written.modifiedTime);
+      baselineJsonRef.current = null;
       const encoreRootId = await resolveEncoreAppFolderId(token);
       if (encoreRootId) {
         const rows = await stanzaDb.songs.toArray();
@@ -430,6 +435,8 @@ export function useStanzaDriveBackup() {
         driveProgressFileId: refs.progressFileId,
         lastAutoPushAt: Date.now(),
       });
+      // Last, so a push that failed above runs again in full.
+      baselineJsonRef.current = body;
       setSyncMetaTick((n) => n + 1);
       setLatestRemoteEnvelope(envelope);
       if (!opts?.silent) {
@@ -515,6 +522,7 @@ export function useStanzaDriveBackup() {
       const pulledBaseline: LabsDriveWriteBaseline = { modifiedTime: meta.modifiedTime };
       if (!remoteEnvelope) {
         writeBaselineRef.current = pulledBaseline;
+        baselineJsonRef.current = null;
         markPullSucceeded();
         if (!opts?.silent) setMessage('No Stanza backup on Drive yet.');
         return { added: 0, updatedFromRemote: 0, keptLocal: 0, collapsedDupes: 0 };
@@ -526,6 +534,7 @@ export function useStanzaDriveBackup() {
         hydrateInteractive: !opts?.silent,
       });
       writeBaselineRef.current = pulledBaseline;
+      baselineJsonRef.current = json;
       markPullSucceeded();
       setSyncMetaTick((n) => n + 1);
       if (!opts?.silent) {
@@ -637,6 +646,7 @@ export function useStanzaDriveBackup() {
           // during the resolve may have found a newer conflict. If Drive moved since, the
           // flush below pulls first.
           writeBaselineRef.current = labsDriveBaselineAt(conflict.driveModifiedTime);
+          baselineJsonRef.current = null;
           markPullSucceeded();
           setLatestRemoteEnvelope(conflict.remoteEnvelope);
           setMessage(`${formatMergeUserMessage(report, 'Merged library (')}, then saved to Drive.`);

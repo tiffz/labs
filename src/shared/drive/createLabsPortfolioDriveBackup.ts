@@ -12,6 +12,7 @@ import {
 import { withLabsDriveSyncLock } from './labsDriveSyncLock';
 import {
   LabsDriveRemoteChangedError,
+  labsDriveAlreadyHolds,
   labsDriveBaselineAt,
   labsDriveRemoteMovedSinceBaseline,
   runLabsDriveWriteWithReconcile,
@@ -115,6 +116,8 @@ export function createLabsPortfolioDriveBackup<
     const historySnapshotsRef = useRef<PortfolioProgressRevisionSnapshot<TEnvelope>[]>([]);
     /** The Drive version local state includes; a write over any other version pulls first. */
     const writeBaselineRef = useRef<LabsDriveWriteBaseline>(null);
+    /** `progress.json` as of `writeBaselineRef`; null when unknown, and the next push then writes. */
+    const baselineJsonRef = useRef<string | null>(null);
     /** Counts pulls that merged Drive into local, so a write can tell one happened. */
     const reconciledPullCountRef = useRef(0);
 
@@ -264,17 +267,27 @@ export function createLabsPortfolioDriveBackup<
             const local = await config.readLocalPayload();
             const envelope = config.buildEnvelope(local);
             const body = config.serializeEnvelope(envelope);
+            if (
+              opts?.silent &&
+              !opts.intentionalReplace &&
+              labsDriveAlreadyHolds(baselineJsonRef.current, body, config.selfMovingFields)
+            ) {
+              return;
+            }
             // If-Match pins the write to the version just checked.
             const written = await writeLabsDriveProgressJson(token, refs.progressFileId, body, metaBefore.etag);
             // The PATCH response names the version this device wrote. A metadata read after
             // it could already be another device's save, which local has never seen.
             writeBaselineRef.current = labsDriveBaselineAt(written.modifiedTime);
+            baselineJsonRef.current = null;
             const metaAfter = await getLabsDriveProgressFileMeta(token, refs.progressFileId);
             config.writeSyncMeta({
               lastCloudModifiedTime: metaAfter.modifiedTime,
               lastBackupExportedAt: envelope.exportedAt,
               driveAppFolderId: refs.appFolderId,
             });
+            // Last, so a push that failed above runs again in full.
+            baselineJsonRef.current = body;
             setSyncMetaTick((n) => n + 1);
             setLatestRemoteEnvelope(envelope);
             if (!opts?.silent) {
@@ -364,6 +377,7 @@ export function createLabsPortfolioDriveBackup<
         const pulledBaseline: LabsDriveWriteBaseline = { modifiedTime: meta.modifiedTime };
         if (!remoteEnvelope) {
           writeBaselineRef.current = pulledBaseline;
+          baselineJsonRef.current = null;
           reconciledPullCountRef.current += 1;
           markPullSucceeded();
           if (!opts?.silent) setMessage(config.messages.emptyPull);
@@ -396,6 +410,7 @@ export function createLabsPortfolioDriveBackup<
           job?.end();
         }
         writeBaselineRef.current = pulledBaseline;
+        baselineJsonRef.current = json;
         reconciledPullCountRef.current += 1;
         markPullSucceeded();
         }),
@@ -481,6 +496,7 @@ export function createLabsPortfolioDriveBackup<
           // during the resolve may have found a newer conflict. If Drive moved since, the
           // flush below pulls first.
           writeBaselineRef.current = labsDriveBaselineAt(conflict.driveModifiedTime);
+          baselineJsonRef.current = null;
           // applyMerged above already reconciled the remote envelope into local, so
           // this session is caught up — mark BEFORE the flush so the choke-point gate
           // permits it (no replace token: this path merged remote, it does not replace it).
