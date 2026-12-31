@@ -38,7 +38,7 @@ Post it before any question, picture or code. Read [`docs/TASTE.md`](../../../do
 
    ```bash
    D="file://$HOME/labs-drafts/<idea>"
-   node scripts/with-gate-lock.mjs npm run mobile:ladder -- $D/a.html $D/b.html $D/c.html --widths 390,1440 --out ~/labs-drafts/<idea>/shots
+   npm run look -- $D/a.html $D/b.html $D/c.html --widths 390,1440 --out ~/labs-drafts/<idea>/shots
    ```
 
 4. **Let a critic throw out, never pick.** A blind helper sees only the pictures and says what each one is. Then send it the card and the taste page. Out goes any picture that reads as the wrong thing, repeats another, goes against the taste page, hides the main action below the first screen, or needs a paragraph to explain itself. Make a new one in its place. The critic names no winner: on past choices, agents' favourites did no better than chance.
