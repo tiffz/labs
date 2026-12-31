@@ -4,6 +4,12 @@ import { rhythmPlayer } from '../../shared/rhythm/rhythmPlayer';
 import { parseRhythm } from './rhythmParser';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import { audioPlayer } from '../../shared/rhythm/drumAudioPlayer';
+import { VoicePackLoader } from '../../shared/audio/metronome/voicePackLoader';
+
+const { scheduleVoice } = vi.hoisted(() => ({ scheduleVoice: vi.fn() }));
+vi.mock('../../shared/audio/metronome/scheduleVoiceSample', () => ({
+  scheduleVoiceSampleOnContext: scheduleVoice,
+}));
 
 const mockAudioCtx = {
   get currentTime() { return performance.now() / 1000; },
@@ -304,6 +310,42 @@ describe('rhythmPlayer timing accuracy', () => {
 
       expect(metronomeEvents.length).toBeGreaterThan(0);
       expect(audioPlayer.playClickNowIfReady).not.toHaveBeenCalled();
+    });
+
+    it('calls off the counting voices still queued when stopped', async () => {
+      vi.spyOn(VoicePackLoader.prototype, 'load').mockResolvedValue(undefined);
+      const voices: { at: number; stop: ReturnType<typeof vi.fn> }[] = [];
+      scheduleVoice.mockImplementation((...args: unknown[]) => {
+        const voice = { context: mockAudioCtx, at: args[3] as number, stop: vi.fn() };
+        voices.push(voice);
+        (args[6] as (source: unknown) => void)(voice);
+      });
+      const prefs = {
+        subdivisionLevel: 4 as const,
+        sourceEnabled: { click: false, voice: true, drum: false },
+        subdivisionVolumes: { accent: 1, quarter: 1, eighth: 1, sixteenth: 1 },
+        levelChannelMutes: [],
+        channelClickMutes: [],
+        channelVoiceMutes: [],
+        channelDrumMutes: [],
+        clickGain: 0,
+        voiceGain: 1,
+        drumGain: 0,
+        voiceMode: 'counting' as const,
+        masterVolume: 100,
+        masterMuted: false,
+      };
+      const rhythm = parseRhythm('D---T---K---S---', { numerator: 4, denominator: 4 });
+      await rhythmPlayer.play(
+        rhythm, 120, undefined, undefined, true, undefined, undefined, undefined, 'sixteenth', prefs,
+      );
+      pumpFrames(1000);
+      const stoppedAt = mockAudioCtx.currentTime;
+      rhythmPlayer.stop();
+
+      const waiting = voices.filter((v) => v.at > stoppedAt);
+      expect(waiting.length).toBeGreaterThan(0);
+      expect(voices.filter((v) => v.stop.mock.calls.length > 0)).toEqual(waiting);
     });
 
     it('rebuilds metronome schedule when prefs change during playback', async () => {

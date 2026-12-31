@@ -173,6 +173,8 @@ type Piece = {
   grid: Grid;
   /** The first look at the clock that shows the song is playing: no beat can be timed before. */
   provedAt: number;
+  /** After a jump the clock creeps before the music, so a layer waits until it is past that. */
+  creeps: boolean;
   /** The player ran out of data and carried on from the same place. */
   inPlace: boolean;
   /** The user is dragging Beat 1: this grid is a small step from the last. */
@@ -227,6 +229,13 @@ async function playWorld(seed: number): Promise<string[]> {
   let dragFrames = 0;
   let dragging = false;
   let media = loop?.start ?? (rnd.chance(0.5) ? barAt(firstBar) : 0);
+  /** A song that ends: its clock stops there, and the page hears of it later. */
+  const songSec =
+    !loop && rnd.chance(0.5) ? media + rnd.in(2, 12) : Number.POSITIVE_INFINITY;
+  let over = false;
+  let overHeardAt = 0;
+  /** Playing again from before here is a jump back. */
+  let stoppedMedia = 0;
   let seekingUntil = 0;
   let loadingUntil = 0;
   /** The page's clock is frozen until here, then creeps up to `creepSec` ahead of the music. */
@@ -257,7 +266,7 @@ async function playWorld(seed: number): Promise<string[]> {
           : 0;
       const music =
         now >= p.from && now >= frozenUntil ? heardAt(now) + jitter : 0;
-      reading = Math.max(p.media + crept, music);
+      reading = Math.min(songSec, Math.max(p.media + crept, music));
     }
   };
   /** The layers look at the clock now. */
@@ -268,7 +277,7 @@ async function playWorld(seed: number): Promise<string[]> {
     p.hidden ||= hidden;
     // Hidden, only the timer looks for sure: a render makes one layer look and not the other.
     if (hidden && onReport) return;
-    const proof = p.how === 'land' ? 0.06 * p.rate : 0.001;
+    const proof = p.creeps ? 0.06 * p.rate : 0.001;
     if (reading > p.media + proof && now >= loadingUntil) p.provedAt = now;
   };
   const begin = (
@@ -289,6 +298,8 @@ async function playWorld(seed: number): Promise<string[]> {
       provedAt,
       inPlace,
       dragged: dragging,
+      creeps:
+        how === 'land' || (how === 'start' && at < stoppedMedia - EARLY_SEC),
     });
     look();
   };
@@ -330,6 +341,7 @@ async function playWorld(seed: number): Promise<string[]> {
     getPlaybackRate: () => rate,
     isMediaLoading: () => youtube && playing && now < loadingUntil,
     isMediaSeeking: () => !youtube && playing && now < seekingUntil,
+    getSongEnd: () => songSec,
     getLoopEnd: () => loop,
   };
   const drumOpts = {
@@ -369,11 +381,17 @@ async function playWorld(seed: number): Promise<string[]> {
   const follow = new TransposeFollow();
   const transposed: string[] = [];
 
+  let rendered = '';
   const render = () => {
     drumOpts.bpm = grid.bpm;
     drumOpts.anchorMediaTime = grid.anchor;
-    if (drumOpts.isPlaying) drums.uncue();
-    drums.syncPlayback();
+    // As in `StanzaWorkspace`: an effect, which runs only when what it reads has changed.
+    const reads = JSON.stringify([drumOpts.isPlaying, grid]);
+    if (reads !== rendered) {
+      if (drumOpts.isPlaying) drums.uncue();
+      drums.syncPlayback();
+    }
+    rendered = reads;
     act(() => click.rerender(clickOpts()));
   };
   /** The player reported a change: both layers read its clock at once. */
@@ -382,7 +400,8 @@ async function playWorld(seed: number): Promise<string[]> {
     click.result.current.tickNow();
     drums.tickNow();
   }
-  let renderPlayingAt = Infinity;
+  /** When the host renders what it last heard of the player: 20 to 470 ms later (measured). */
+  let renderAt = Infinity;
   /** The click that asked for a seek renders the page before the next frame. */
   let busySec = 0;
   const play = (how: 'start' | 'land') => {
@@ -391,22 +410,36 @@ async function playWorld(seed: number): Promise<string[]> {
     note(`play from ${media.toFixed(3)}`);
     click.result.current.cue();
     drums.cue();
-    renderPlayingAt = now + rnd.in(0.02, 0.4);
+    renderAt = now + rnd.in(0.02, 0.4);
     if (stops.length > 0) stops.at(-1)!.until = now;
   };
   const stop = () => {
-    media = heardAt(now);
-    cut();
+    if (!over) {
+      media = heardAt(now);
+      cut();
+      stops.push({ at: now, until: Infinity });
+    }
+    stoppedMedia = over ? songSec : media;
     playing = false;
+    over = false;
     look();
     note(`stop at ${media.toFixed(3)}`);
-    renderPlayingAt = Infinity;
-    drumOpts.isPlaying = false;
-    click.result.current.uncue();
-    drums.uncue();
-    render();
+    click.result.current.halt();
+    drums.halt();
     follow.reset();
-    stops.push({ at: now, until: Infinity });
+    // Until the stop is rendered, any other render still says the song plays.
+    if (rnd.chance(0.3)) render();
+    renderAt = now + rnd.in(0, 0.47);
+  };
+  /** The music has run out. */
+  const runOut = () => {
+    const p = piece();
+    over = true;
+    p.to = Math.min(p.to, p.from + (songSec - p.media) / p.rate);
+    stops.push({ at: p.to, until: Infinity });
+    note('the song ends');
+    overHeardAt = now + rnd.pick([0, rnd.in(0, 0.9)]);
+    media = 0;
   };
   const seek = (to: number) => {
     note(`seek ${reading.toFixed(3)} to ${to.toFixed(3)}`);
@@ -414,10 +447,10 @@ async function playWorld(seed: number): Promise<string[]> {
     // As in `seekUnified`: the page may draw no frame until the seek is long over.
     report();
     follow.reset();
-    if (rnd.chance(0.3)) busySec = rnd.in(0.05, 0.3);
+    if (rnd.chance(0.3)) busySec = rnd.in(0.05, rnd.chance(0.3) ? 0.9 : 0.3);
   };
   const followSong = () => {
-    if (youtube || !playing) return;
+    if (youtube || !playing || over) return;
     const anchor = follow.observe({
       ctxTime: now,
       elementTime: reading,
@@ -469,7 +502,8 @@ async function playWorld(seed: number): Promise<string[]> {
   };
   const happen = (kind: EventKind): number => {
     const p = piece();
-    const settled = playing && now > p.from && now > p.provedAt + LATE_SEC;
+    const settled =
+      playing && !over && now > p.from && now > p.provedAt + LATE_SEC;
     if (kind === 'stall') {
       const sec = rnd.in(0.1, 0.35);
       note(`page stalls for ${sec.toFixed(3)}`);
@@ -499,7 +533,7 @@ async function playWorld(seed: number): Promise<string[]> {
           : rnd.in(0, 14);
       // A tiny step back in a loading player looks like a stall in place, so its beat stays silent.
       const back = heardAt(now) - to;
-      if (!youtube || back < 0 || back > 0.15) seek(to);
+      if (to < songSec - 0.5 && (!youtube || back < 0 || back > 0.15)) seek(to);
     } else if (kind === 'rate') {
       rate = rnd.pick([0.5, 0.75, 1, 1.25]);
       note(`speed ${rate}`);
@@ -529,9 +563,15 @@ async function playWorld(seed: number): Promise<string[]> {
   while (now < SONG_SEC) {
     look();
     if (!playing && now >= playAt) play('start');
-    if (now >= renderPlayingAt) {
-      renderPlayingAt = Infinity;
-      drumOpts.isPlaying = true;
+    if (playing && !over && now > piece().from && heardAt(now) >= songSec)
+      runOut();
+    if (over && now >= overHeardAt) {
+      stop();
+      playAt = now + rnd.in(0.05, 1);
+    }
+    if (now >= renderAt) {
+      renderAt = Infinity;
+      drumOpts.isPlaying = playing;
       render();
     }
     if (loop && playing && reading >= loop.end - 0.008 && now > piece().from) {
@@ -544,7 +584,13 @@ async function playWorld(seed: number): Promise<string[]> {
     let blockedSec = busySec;
     while (events.length > 0 && now >= events[0]!.at)
       blockedSec += happen(events.shift()!.kind);
-    if (dragFrames > 0 && playing && !hidden && piece().provedAt < now) {
+    if (
+      dragFrames > 0 &&
+      playing &&
+      !over &&
+      !hidden &&
+      piece().provedAt < now
+    ) {
       dragFrames--;
       dragging = true;
       regrid({ ...grid, anchor: Math.max(0, grid.anchor + dragBy) });
@@ -721,7 +767,9 @@ function judge(
         ? ((late.media - late.grid.anchor) * late.grid.bpm) / 60
         : 0;
       const onBeat = Math.abs(beats - Math.round(beats)) < 0.05;
-      const least = late ? (onBeat ? 0.0005 : 0) : TWICE_SEC;
+      // A click asked for "now" starts 2 ms later, which may be the next click's time.
+      const together = onBeat && layer === 'drum' ? 0.0005 : 0;
+      const least = late ? together : TWICE_SEC;
       // A grid that jumps can bring an off-beat hit right after one it replaced.
       const jumped = pieces.some(
         (p, n) =>

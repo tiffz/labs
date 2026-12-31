@@ -27,6 +27,8 @@ export type MediaTimelineDrumSchedulerOptions = {
   isMediaLoading?: () => boolean;
   /** True while a media element seeks: its clock reads the target, and nothing plays yet. */
   isMediaSeeking?: () => boolean;
+  /** Where the song stops, in media seconds; NaN or 0 while the player cannot say. */
+  getSongEnd?: () => number | undefined;
   isPlaying: boolean;
   /**
    * The loop playback is in, or null when it does not loop. A hit at or past its end belongs to the next pass: it would sound beside that pass's beat 1, which is
@@ -66,8 +68,13 @@ export type MediaTimelineDrumScheduler = DrumScheduler & {
    * render can outlast the start of beat 1. Call from the media `play` event.
    */
   cue(): void;
-  /** The cue is over: the host rendered `isPlaying`, or playback stopped before it could. */
+  /** The cue is over: the host rendered `isPlaying`. */
   uncue(): void;
+  /**
+   * Playback stopped: call off what is queued, without waiting for the host to render it, which can
+   * take 470 ms. Silent until the next `cue`, or until the render.
+   */
+  halt(): void;
   /**
    * The player just reported a change: read its clock now, not on the next frame. A slow page can
    * take 160 ms to draw one, and beat 1 is late by all of it. Does nothing while stopped.
@@ -95,7 +102,9 @@ export function createMediaTimelineDrumScheduler(
   let backgroundTimer = 0;
   /** Ticking ahead of `opts.isPlaying`; see `cue`. */
   let cued = false;
-  const playing = (): boolean => opts.isPlaying || cued;
+  /** Stopped ahead of `opts.isPlaying`; see `halt`. */
+  let halted = false;
+  const playing = (): boolean => !halted && (opts.isPlaying || cued);
   /** What to queue next, by the same rules as the click. */
   const queue = new MediaHitQueue();
   /** Resolves once every sample is decoded, so the tick never awaits a load. */
@@ -147,6 +156,7 @@ export function createMediaTimelineDrumScheduler(
             ? BACKGROUND_LOOK_AHEAD_SEC
             : MEDIA_SLAVED_LOOK_AHEAD_SEC,
           trustFrozen: hidden,
+          songEndSec: opts.getSongEnd?.(),
           landed: opts.isMediaSeeking?.(),
           starting: cued,
           loading: opts.isMediaLoading?.(),
@@ -223,6 +233,7 @@ export function createMediaTimelineDrumScheduler(
   return {
     cue: () => {
       if (!storedCallback || playing()) return;
+      halted = false;
       cued = true;
       startDriver();
     },
@@ -231,11 +242,18 @@ export function createMediaTimelineDrumScheduler(
       cued = false;
       if (!opts.isPlaying) stopDriver();
     },
+    halt: () => {
+      if (!playing()) return;
+      halted = true;
+      cued = false;
+      stopDriver();
+    },
     tickNow: () => {
       // No frame asked for means the driver is stopped, or still loading its samples.
       if (raf) runTick();
     },
     syncPlayback: () => {
+      if (!opts.isPlaying) halted = false;
       if (storedCallback && playing()) startDriver();
       else stopDriver();
     },

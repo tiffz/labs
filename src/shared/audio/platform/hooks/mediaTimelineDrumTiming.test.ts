@@ -212,7 +212,7 @@ describe('media-timeline drum timing', () => {
 
     it('a report after playback stops sounds nothing', async () => {
       const { scheduler, clock } = await startPlaying({ cued: true });
-      scheduler.uncue();
+      scheduler.halt();
       clock.media = 0.19;
       scheduler.tickNow();
       expect(ctx.sounding()).toEqual([]);
@@ -222,7 +222,7 @@ describe('media-timeline drum timing', () => {
       const { scheduler, frame } = await startPlaying({ cued: true });
       frame(0.06, 0.013);
       ctx.currentTime = 0.1;
-      scheduler.uncue();
+      scheduler.halt();
       expect(ctx.sounding()).toEqual([0.06]);
       frame(0.12, 0.07);
       expect(ctx.sounding()).toEqual([0.06]);

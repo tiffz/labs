@@ -101,6 +101,8 @@ function buildGrid(
 
 /** What the player says about its clock; see `MediaClockObserveOptions`. */
 export type MediaPollOptions = MediaClockObserveOptions & {
+  /** Where the song stops, when the player knows. */
+  songEndSec?: number;
   /**
    * `ctx.currentTime` when `timelineSec` was worked out from it. The clock can move between two
    * reads in one task (measured: 5.3 ms), which shifts every click by that much.

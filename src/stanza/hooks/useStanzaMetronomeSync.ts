@@ -23,6 +23,7 @@ export interface UseStanzaMetronomeSyncOptions {
   getPlaybackRate?: () => number;
   isMediaLoading?: UsePlatformMediaMetronomeOptions['isMediaLoading'];
   isMediaSeeking?: UsePlatformMediaMetronomeOptions['isMediaSeeking'];
+  getSongEnd?: UsePlatformMediaMetronomeOptions['getSongEnd'];
   /** The loop playback is in, or null when not looping. */
   getLoopEnd?: UsePlatformMediaMetronomeOptions['getLoopEnd'];
   isPlaying: boolean;
@@ -66,6 +67,7 @@ export function useStanzaMetronomeSync(
     getPlaybackRate: opts.getPlaybackRate,
     isMediaLoading: opts.isMediaLoading,
     isMediaSeeking: opts.isMediaSeeking,
+    getSongEnd: opts.getSongEnd,
     getLoopEnd: opts.getLoopEnd,
     isPlaying: opts.isPlaying,
     audioEnabled: opts.audioEnabled,

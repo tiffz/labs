@@ -421,34 +421,6 @@ describe('useChartChordPlayback stop', () => {
     vi.useRealTimers();
   });
 
-  it('keeps queuing clicks while the tab is hidden, where no frame runs', async () => {
-    vi.useFakeTimers();
-    const { result } = renderHook(() =>
-      useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-hidden-clicks' }),
-    );
-    act(() => result.current.updateSettings({ metronomeEnabled: true }));
-    await act(async () => {
-      result.current.startSectionLoop('verse-1');
-      await Promise.resolve();
-    });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
-    });
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-    const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
-    });
-    gridPollTimeline.mockClear();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(3000);
-    });
-    expect(gridPollTimeline.mock.calls.length).toBeGreaterThanOrEqual(3);
-    frames.mockRestore();
-    act(() => result.current.stop());
-    vi.useRealTimers();
-  });
-
   it('stops when the browser suspends audio while samples load, rather than show a silent play', async () => {
     const { result } = renderHook(() =>
       useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-suspended' }),

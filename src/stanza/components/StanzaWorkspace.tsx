@@ -2133,8 +2133,11 @@ export default function StanzaWorkspace() {
     [selectedId, isReplayingRef, pushUndo]
   );
 
-  /** `tickAccompaniment`, which needs the transport first. */
-  const onLocalSeekRef = useRef<() => void>(() => undefined);
+  /** `tickAccompaniment` and `haltAccompaniment`, which need the transport first. */
+  const accompanimentRef = useRef({
+    seeking: (): void => undefined,
+    pausing: (): void => undefined,
+  });
   const {
     syncTransposeMirrorFromMain,
     applyPlaybackRate,
@@ -2183,7 +2186,7 @@ export default function StanzaWorkspace() {
     transposeStemBusPlaybackActive,
     primaryMixKey,
     stemMixKey,
-    onLocalSeekRef,
+    accompanimentRef,
   });
 
   /*
@@ -2372,6 +2375,14 @@ export default function StanzaWorkspace() {
   );
   const isMediaSeeking = useCallback(
     () => !usesYoutubeTransport && (getLocalMainMedia()?.seeking ?? false),
+    [getLocalMainMedia, usesYoutubeTransport]
+  );
+  /** The element's own length: `durationRef` can grow with the playhead, and would then end it here. */
+  const readSongEnd = useCallback(
+    () =>
+      usesYoutubeTransport
+        ? durationRef.current
+        : getLocalMainMedia()?.duration,
     [getLocalMainMedia, usesYoutubeTransport]
   );
 
@@ -3118,6 +3129,7 @@ export default function StanzaWorkspace() {
     getPlaybackRate: readLivePlaybackRate,
     isMediaLoading,
     isMediaSeeking,
+    getSongEnd: readSongEnd,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: playback.isPlaying,
     audioEnabled: true,
@@ -3217,6 +3229,7 @@ export default function StanzaWorkspace() {
     getPlaybackRate: readLivePlaybackRate,
     isMediaLoading,
     isMediaSeeking,
+    getSongEnd: readSongEnd,
     getLoopEnd: readAccompanimentLoopEnd,
     isPlaying: drumsActuallyPlaying,
   });
@@ -3226,6 +3239,7 @@ export default function StanzaWorkspace() {
   drumSchedulerOptsRef.current.getPlaybackRate = readLivePlaybackRate;
   drumSchedulerOptsRef.current.isMediaLoading = isMediaLoading;
   drumSchedulerOptsRef.current.isMediaSeeking = isMediaSeeking;
+  drumSchedulerOptsRef.current.getSongEnd = readSongEnd;
   drumSchedulerOptsRef.current.isPlaying = drumsActuallyPlaying;
 
   const stanzaDrumScheduler = useMemo(
@@ -3254,9 +3268,11 @@ export default function StanzaWorkspace() {
     if (selected?.drumsEnabled) void stanzaDrumScheduler.whenReady();
   }, [selected?.drumsEnabled, stanzaDrumScheduler]);
 
-  /** Start both layers at the media `play` event, ahead of the render that says it is playing. */
+  /**
+   * Start both layers at the media `play` event, ahead of the render that says it is playing. Does
+   * nothing for a layer that is already playing.
+   */
   const cueAccompaniment = useCallback(() => {
-    if (playingRef.current) return;
     stanzaMetronomeReadiness.cue();
     if (
       selected?.drumsEnabled &&
@@ -3275,16 +3291,20 @@ export default function StanzaWorkspace() {
     stanzaDrumScheduler,
     stanzaMetronomeReadiness,
   ]);
-  const uncueAccompaniment = useCallback(() => {
-    stanzaMetronomeReadiness.uncue();
-    stanzaDrumScheduler.uncue();
+  /** Stop both layers with the music, ahead of the render that says it stopped. */
+  const haltAccompaniment = useCallback(() => {
+    stanzaMetronomeReadiness.halt();
+    stanzaDrumScheduler.halt();
   }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
   /** Sound the beat a player's report brings, ahead of the render and the frame it leads to. */
   const tickAccompaniment = useCallback(() => {
     stanzaMetronomeReadiness.tickNow();
     stanzaDrumScheduler.tickNow();
   }, [stanzaDrumScheduler, stanzaMetronomeReadiness]);
-  onLocalSeekRef.current = tickAccompaniment;
+  accompanimentRef.current = {
+    seeking: tickAccompaniment,
+    pausing: haltAccompaniment,
+  };
 
   /**
    * Play once the click and drum samples are decoded, waiting at most
@@ -3820,7 +3840,7 @@ export default function StanzaWorkspace() {
                           // from the drums and the click, and beat 1 of every play and pass was lost.
                           const isPlaying = s.isPlaying || isBuffering;
                           if (isPlaying) cueAccompaniment();
-                          else uncueAccompaniment();
+                          else haltAccompaniment();
                           tickAccompaniment();
                           showStanzaYoutubePlayback(setPlayback, {
                             ...snapshot,
@@ -3855,7 +3875,7 @@ export default function StanzaWorkspace() {
                       }}
                       onMainPlaying={tickAccompaniment}
                       onMainPause={() => {
-                        uncueAccompaniment();
+                        haltAccompaniment();
                         transposeMirrorRef.current?.stop();
                         transposeStemBusRef.current?.stop();
                         pauseStemAudios();

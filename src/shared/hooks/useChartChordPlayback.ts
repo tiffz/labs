@@ -386,8 +386,6 @@ export function useChartChordPlayback({
         transport.start(
           (horizonSec) => {
             if (generation !== playbackGenerationRef.current) return;
-            // Frames poll the clicks, and a hidden tab has none.
-            if (document.hidden) pollMetronome(ready.ctx, performance.now());
             const horizonMs = horizonSec * 1000;
             const currentSteps = activeStepsRef.current;
             if (currentSteps.length === 0) return;

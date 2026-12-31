@@ -87,6 +87,8 @@ export type UsePlatformMediaMetronomeOptions = {
   isMediaLoading?: () => boolean;
   /** True while a media element seeks: its clock reads the target, and nothing plays yet. */
   isMediaSeeking?: () => boolean;
+  /** Where the song stops, in media seconds; NaN or 0 while the player cannot say. */
+  getSongEnd?: () => number | undefined;
   /**
    * The loop playback is in, or null when it does not loop. A click at or past its end would sound beside the next pass's beat 1. Omitted means no loop.
    */
@@ -115,8 +117,11 @@ export type PlatformMediaMetronomeReadiness = {
    * render can outlast the start of beat 1. Call from the media `play` event.
    */
   cue: () => void;
-  /** Playback stopped before the host rendered `isPlaying`. */
-  uncue: () => void;
+  /**
+   * Playback stopped: call off what is queued, without waiting for the host to render it, which can
+   * take 470 ms. Silent until the next `cue`, or until the render.
+   */
+  halt: () => void;
   /** The player just reported a change: read its clock now, not on the next frame. */
   tickNow: () => void;
 };
@@ -136,6 +141,7 @@ export function usePlatformMediaMetronome(
     getPlaybackRate,
     isMediaLoading,
     isMediaSeeking,
+    getSongEnd,
     getLoopEnd,
     isPlaying,
     audioEnabled,
@@ -306,6 +312,7 @@ export function usePlatformMediaMetronome(
           starting: cuedRef.current,
           loading: isMediaLoading?.(),
           landed: isMediaSeeking?.(),
+          songEndSec: getSongEnd?.(),
         }
       );
     };
@@ -350,20 +357,30 @@ export function usePlatformMediaMetronome(
     audioEnabled,
     isMediaLoading,
     isMediaSeeking,
+    getSongEnd,
     getMediaTime,
     getPlaybackRate,
   ]);
 
-  const uncue = useCallback(() => {
-    if (!cuedRef.current) return;
+  /** Stopped ahead of `isPlaying`; see `halt`. */
+  const haltedRef = useRef(false);
+  const stopQueue = useCallback(() => {
     cuedRef.current = false;
     stopPolling();
     schedulerRef.current.reset();
   }, [stopPolling]);
+  const halt = useCallback(() => {
+    haltedRef.current = isPlayingRef.current;
+    stopQueue();
+  }, [stopQueue]);
 
   useEffect(() => {
     // Not playing yet: leave a cue running.
-    if (!isPlaying) return;
+    if (!isPlaying) {
+      haltedRef.current = false;
+      return;
+    }
+    if (haltedRef.current) return;
     if (
       !enabled ||
       !bpm ||
@@ -372,7 +389,7 @@ export function usePlatformMediaMetronome(
       !Number.isFinite(anchorMediaTime) ||
       muted
     ) {
-      uncue();
+      if (cuedRef.current) stopQueue();
       return;
     }
     // Takes over the cued loop when there is one.
@@ -387,13 +404,14 @@ export function usePlatformMediaMetronome(
     muted,
     startPolling,
     stopPolling,
-    uncue,
+    stopQueue,
   ]);
 
   useEffect(() => stopPolling, [stopPolling]);
 
   const cue = useCallback(() => {
-    if (isPlayingRef.current || cuedRef.current) return;
+    if ((isPlayingRef.current && !haltedRef.current) || cuedRef.current) return;
+    haltedRef.current = false;
     // `clockRef` is null without a tempo and a Beat 1.
     if (!activeRef.current || !clockRef.current) return;
     cuedRef.current = true;
@@ -403,7 +421,7 @@ export function usePlatformMediaMetronome(
   const tickNow = useCallback(() => pollingRef.current?.pollNow(), []);
 
   return useMemo(
-    () => ({ ...samples, cue, uncue, tickNow }),
-    [samples, cue, uncue, tickNow]
+    () => ({ ...samples, cue, halt, tickNow }),
+    [samples, cue, halt, tickNow]
   );
 }

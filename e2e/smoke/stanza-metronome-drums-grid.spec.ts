@@ -529,6 +529,24 @@ test.describe('Stanza metronome and drums on a YouTube song', () => {
     expectDownbeatAt(await collect(page), 0, 'start on a slow page');
   });
 
+  test('jumping ahead while it plays holds the beat for the music', async ({
+    page,
+  }) => {
+    await openYoutubeSong(page);
+    await playButton(page).click();
+    await songPast(page, 0.7);
+    await jumpAhead(page);
+    const { hits, clock } = await collect(page);
+    expectDownbeatAt(
+      {
+        hits: hits.filter((h) => h.songTime > CHORUS_START_SEC - 0.1),
+        clock: clock.filter(([, t]) => t >= CHORUS_START_SEC),
+      },
+      CHORUS_START_SEC,
+      'jump ahead'
+    );
+  });
+
   test('Play inside the video at a chosen section sounds only its beat 1', async ({
     page,
   }) => {

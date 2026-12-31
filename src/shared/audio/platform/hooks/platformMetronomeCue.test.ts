@@ -97,14 +97,14 @@ describe('metronome cue', () => {
     const { result } = await cued();
     result.current.tickNow();
     expect(poll).toHaveBeenCalledTimes(2);
-    result.current.uncue();
+    result.current.halt();
     result.current.tickNow();
     expect(poll).toHaveBeenCalledTimes(2);
   });
 
   it('calls the clicks off when playback stops before the render', async () => {
     const { result } = await cued();
-    result.current.uncue();
+    result.current.halt();
     expect(reset).toHaveBeenCalled();
     expect(cancelFrame).toHaveBeenCalled();
   });

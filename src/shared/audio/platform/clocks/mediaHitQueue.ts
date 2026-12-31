@@ -19,6 +19,9 @@ export const MEDIA_HIT_LATE_SEC = 0.05;
 /** Keeps a hit exactly on an edge (one that sounded, a loop end) on one side of it. */
 const EDGE_SEC = 1e-6;
 
+/** At its end a player may read this far past the length it gave. */
+const END_READ_SEC = 0.05;
+
 /** Where the beats are, in seconds of song. */
 export type MediaBeatGrid = { anchorSec: number; beatSec: number };
 
@@ -55,8 +58,13 @@ export class MediaHitQueue {
     grid: MediaBeatGrid,
     {
       lookAheadSec,
+      songEndSec = Number.NaN,
       ...observe
-    }: MediaClockObserveOptions & { lookAheadSec: number }
+    }: MediaClockObserveOptions & {
+      lookAheadSec: number;
+      /** Where the song stops, when the player knows. */
+      songEndSec?: number;
+    }
   ): MediaHitQueueStep {
     const { mediaTime, audioTime, rate } = reading;
     const old = this.grid;
@@ -71,8 +79,14 @@ export class MediaHitQueue {
     const queued = this.queued;
     const update = this.timing.observe(reading, observe);
     const oldest = mediaTime - MEDIA_HIT_LATE_SEC * rate;
-    // A hit on the loop end is the next pass's, and would sound beside its beat 1.
-    const end = (observe.loop?.end ?? Number.POSITIVE_INFINITY) - EDGE_SEC;
+    // A hit on the loop end is the next pass's, and would sound beside its beat 1. One at the song's
+    // end or past it has no music. A song that plays on past the length it gave has no known end.
+    const songEnds = songEndSec > 0 && mediaTime < songEndSec + END_READ_SEC;
+    const end =
+      Math.min(
+        observe.loop?.end ?? Number.POSITIVE_INFINITY,
+        songEnds ? songEndSec : Number.POSITIVE_INFINITY
+      ) - EDGE_SEC;
 
     let start = queued?.from ?? oldest;
     let from = queued?.to ?? oldest;
