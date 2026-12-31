@@ -7,7 +7,7 @@
  *   node scripts/ci-failure-summary.mjs <run-id>
  *   npm run report:ci-failure -- <run-id>
  */
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { CAUSES_DIR, explainRun, loadKnownCauses } from './lib/ciCauses.mjs';
 import {
   groupRepeatFailures,
@@ -16,19 +16,23 @@ import {
 } from './lib/ciFailureSpecs.mjs';
 
 const runId = process.argv[2];
-if (!runId) {
-  console.error('Usage: node scripts/ci-failure-summary.mjs <run-id>');
+if (!runId || !/^\d+$/.test(runId)) {
+  console.error('Usage: node scripts/ci-failure-summary.mjs <numeric-run-id>');
   process.exit(1);
 }
 
-function ghJson(cmd) {
-  return JSON.parse(execSync(cmd, { encoding: 'utf8' }));
+function ghJson(args) {
+  return JSON.parse(execFileSync('gh', args, { encoding: 'utf8' }));
 }
 
-const jobs = ghJson(`gh run view ${runId} --json jobs -q '.jobs'`);
-const run = ghJson(
-  `gh run view ${runId} --json conclusion,status,url,headBranch,event,createdAt`
-);
+const jobs = ghJson(['run', 'view', runId, '--json', 'jobs', '-q', '.jobs']);
+const run = ghJson([
+  'run',
+  'view',
+  runId,
+  '--json',
+  'conclusion,status,url,headBranch,event,createdAt',
+]);
 
 console.log(`# CI failure summary — run ${runId}\n`);
 console.log(`URL: ${run.url}`);
@@ -149,9 +153,16 @@ if (
 /** This run's failures, when the comparison below already read them. */
 let thisRunRead;
 if (bucketsSeen.has('e2e') || bucketsSeen.has('visual')) {
-  const recent = ghJson(
-    'gh run list --workflow=ci.yml --status=failure --limit 20 --json databaseId,headBranch'
-  );
+  const recent = ghJson([
+    'run',
+    'list',
+    '--workflow=ci.yml',
+    '--status=failure',
+    '--limit',
+    '20',
+    '--json',
+    'databaseId,headBranch',
+  ]);
   const others = recent.filter((r) => String(r.databaseId) !== String(runId));
   const { read, unreadable } = await readFailedSpecs([
     { databaseId: Number(runId), headBranch: run.headBranch },
