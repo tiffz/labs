@@ -199,7 +199,11 @@ When a task matches a skill, **read and follow it first** before improvising a w
 
 ### Before declaring a task done
 
-**After your last edit to a screen, look at it:** same page, same state, menus open. If Tiff sent a picture, put yours next to it. Then write one line: is the reported fault gone, and what would they point at next? Fix that before you say done.
+1. **Repeat the exact steps on the exact screen, link or file they named, and look** (`npm run look -- /<app>/`) after your last edit: same state, menus open. If Tiff sent a picture, put yours next to it. Then write one line: is the reported fault gone, and what would they point at next? Fix that first.
+2. **Fix it everywhere:** the same fault in its siblings, in every state, and in every app that uses the part. That is part of the request, not beyond it.
+3. **Lose nothing by accident.** If you replaced, restyled or shared a part, list what the old one did and showed (`git show origin/main:<file>`). Tick off each item, or say why it went.
+4. **Try real data at real size:** the largest file, hundreds of items, an empty start, a slow connection.
+5. **A bug that came back:** name the cause you proved and the test that fails without your fix.
 
 See [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) for the full gate (presubmit, eslint on touched files, `presubmit:push` when shells/e2e change). Also:
 
