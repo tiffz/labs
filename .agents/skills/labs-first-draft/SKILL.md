@@ -11,7 +11,7 @@ For a small change to a screen that exists, use [`labs-ux-journey`](../labs-ux-j
 
 ## 1. Post the card
 
-Post it before any question, picture or code. Read [`docs/TASTE.md`](../../../docs/TASTE.md), the new-app test in [`docs/PRODUCT_VISION.md`](../../../docs/PRODUCT_VISION.md) and, for a game, [`references/game.md`](references/game.md). If the idea teaches or states facts, read primary sources too.
+Post it before any question, picture or code. Read [`docs/TASTE.md`](../../../docs/TASTE.md), the new-app test in [`docs/PRODUCT_VISION.md`](../../../docs/PRODUCT_VISION.md) and, for a game, [`references/game.md`](references/game.md). If the idea teaches, read primary sources too. If a joke or a clue rests on a fact, check that fact before you send.
 
 | Line              | What goes in it                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------- |
@@ -32,18 +32,18 @@ Post it before any question, picture or code. Read [`docs/TASTE.md`](../../../do
 
 ## 2. Show three pictures
 
-1. **Make three, apart.** Each of three helpers gets a different layout to try: where you look from, what fills the screen, what you touch, how you move on. **A is the plainest reading of the request.** B and C are bold. New colours on one layout count as one picture. A and B also get the card and the taste page. C is a blind helper that gets only Tiff's words and its layout, and returns the file as its answer. In one test, three drafts together met 85% of Tiff's past wishes when one had not seen the page, and 81% when all three had. We found that afterwards, so treat it as a hint.
-2. **Use real words and data.** Fake the machinery, never the content.
+1. **Make three, apart.** Three helpers each get [the brief](references/brief.md) and a different layout to try: where you look from, what fills the screen, what you touch, how you move on. **A is the plainest reading of the request.** B and C are bold. New colours on one layout count as one picture. A and B also get the card and the taste page. C gets neither, and leaves this repo's files shut. In one test, three drafts together met 85% of Tiff's past wishes when one had not seen the page, and 81% when all three had. We found that afterwards, so treat it as a hint.
+2. **Hold them to one screen and its first 30 seconds,** in half an hour. The usual answer is a mix, so little of any one draft survives. In a rehearsal, helpers without that limit took an hour each.
 3. **Photograph each** at laptop and phone size:
 
    ```bash
    D="file://$HOME/labs-drafts/<idea>"
-   npm run look -- $D/a.html $D/b.html $D/c.html --widths 390,1440 --out ~/labs-drafts/<idea>/shots
+   npm run look -- "$D/a.html" "$D/b.html" "$D/c.html" --widths 390,1440 --out ~/labs-drafts/<idea>/shots
    ```
 
-4. **Fix the faults `npm run look` lists,** then look again.
-5. **Let a critic throw out, never pick or polish.** A blind helper sees only the pictures and says what each one is. Then send it the card, not the taste page. Out goes any picture that reads as the wrong thing, repeats another, hides the main action below the first screen, or needs a paragraph to explain itself. Make a new one in its place. The critic names no winner: on past choices, agents' favourites did no better than chance. With the taste page, critics held back 57 of 64 finished screens, and a round of complaints and repairs made drafts slightly worse.
-6. **Send A, B and C together**, one line each and no favourite marked, with the pages so Tiff can click around. Ask one question: A, B, C, a mix, or none?
+4. **Fix what blocks a press or hides words,** look once more, and stop. Polish waits for the pick.
+5. **Let a critic throw out, never pick or polish.** A blind helper gets a folder with only the pictures in it (`mktemp -d`) and says what each one is. Then send it the card, not the taste page. Out goes any picture that reads as the wrong thing, repeats another, hides the main action below the first screen, or needs a paragraph to explain itself. Make a new one in its place. The critic names no winner: on past choices, agents' favourites did no better than chance. With the taste page, critics held back 57 of 64 finished screens, and a round of complaints and repairs made drafts slightly worse.
+6. **Send A, B and C together**, one line each and no favourite marked, with the pages so Tiff can click around. They need no `labs-fresh-player`: strangers come in step 4. Ask one question: A, B, C, a mix, or none?
 
 **A mix is the usual answer.** Make a second set that mixes what they liked and pushes it further.
 
@@ -84,7 +84,7 @@ When Tiff corrects the same thing twice, find the step that should have caught i
 |                      | Claude Code                     | Antigravity            |
 | -------------------- | ------------------------------- | ---------------------- |
 | Start a helper       | `Agent`                         | `invoke_subagent`      |
-| Start a blind one    | type `Explore`                  | type `browser`         |
+| Start a blind critic | type `Explore`                  | type `browser`         |
 | Show a picture       | send the PNG                    | save it as an artifact |
 | Show a page to click | private artifact                | `.html` artifact       |
 | Ask with choices     | `AskUserQuestion`, four at most | `ask_question`         |
