@@ -1,0 +1,75 @@
+{
+  "title": "Three tests ran out of time in the nightly run with coverage, one of them after 0.3 s to spare the night before",
+  "kind": "test",
+  "class": "heavy-page-ci-flake",
+  "workflows": ["Nightly Portfolio Audit"],
+  "runs": [52998411467],
+  "rate": {
+    "red": 1,
+    "of": 30
+  },
+  "match": [
+    {
+      "test": "Vitest (cold cache + coverage)",
+      "error": "Test timed out in 30000ms|expected \\{ id: 's1'.* to match object \\{ title: 'A longer title'"
+    }
+  ],
+  "whys": {
+    "Why did two tests of the Corp game time out?": [
+      {
+        "because": "They took 35 and 40 s with coverage, and their limit is 30 s. Without coverage they took 7 and 8 s in the same job.",
+        "level": "event",
+        "basis": "measured",
+        "source": "https://github.com/tiffz/labs/actions/runs/52998411467"
+      },
+      {
+        "because": "The test player looked for unseen floor on every step, also when it already knew where to go, and worked out the way to the goal twice.",
+        "level": "code",
+        "basis": "measured",
+        "source": "src/corp/wontfix/testPlayer.ts: 12,031 moves chosen in 2.7 s before, 0.9 s now, move for move the same"
+      },
+      {
+        "because": "Nothing says how close a test is to its limit. The night before, the run was green and one of them had 0.3 s left. Then the time of all tests doubled, from 650 to 1,327 s, with the new sync tests of PR 545 among them.",
+        "level": "system",
+        "basis": "measured",
+        "source": "runs 52786662898 and 52998411467"
+      }
+    ],
+    "Why did an Encore test miss notes that were saved?": [
+      {
+        "because": "It looked for them for 4 s. The save came later.",
+        "level": "event",
+        "basis": "measured",
+        "source": "20 replays of the same steps: all saved, after 0.5 to 1.1 s on a quiet Mac, and up to 4.9 s with coverage and 14 busy programs"
+      },
+      {
+        "because": "The file had raised its limit for a whole test to 30 s, because jsdom draws these screens slowly, but not the limit for one wait, which was chosen for tests of 10 s.",
+        "level": "code",
+        "basis": "read",
+        "source": "src/shared/test/setupTests.ts"
+      },
+      {
+        "because": "A file can raise one of the two limits and leave the other, and nothing compares them: the guard reads only the limits that all tests share.",
+        "level": "system",
+        "basis": "read",
+        "source": "src/shared/test/asyncUtilTimeout.test.ts; no other file in src sets a limit of its own"
+      }
+    ]
+  },
+  "siblings": {
+    "search": "Tests that took over 12 s in run 52998411467, and test files that set a limit of their own.",
+    "found": [
+      {
+        "where": "The slowest neighbour in src/encore/components/EncoreMainShell.test.tsx, 25 s of its 30",
+        "fixed": true
+      }
+    ]
+  },
+  "wrongIf": "One of the three times out again, or the notes do not arrive within 20 s.",
+  "fix": {
+    "prs": ["this"],
+    "scope": "case",
+    "change": "The test player works out only what it needs, which makes both tests 45% faster. The Encore file waits up to 20 s for one thing and 90 s for a test.",
+    "guard": ".github/workflows/nightly-portfolio-audit.yml"
+  }
+}

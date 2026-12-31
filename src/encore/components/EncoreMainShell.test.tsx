@@ -4,7 +4,7 @@
  * Spotify are not real: sign-in is a fixed token, Drive is in memory, and so is the one playlist.
  */
 import 'fake-indexeddb/auto';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EncoreSyncContextValue } from '../context/encoreSyncContextStore';
@@ -40,8 +40,10 @@ vi.mock('../drive/resolveDriveFolderFromUserInput', () => ({
   resolveDriveFolderFromUserInput: async (_token: string, id: string) => ({ ok: true, id, name: id }),
 }));
 
-// jsdom takes seconds to draw these screens.
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
+// jsdom takes seconds to draw these screens, and several times that in the nightly run with coverage. So one
+// wait gets longer too: a save that took five seconds there had only the four that small screens get.
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
+configure({ asyncUtilTimeout: 20_000 });
 
 let laptop: EncoreTab;
 let phone: EncoreTab;

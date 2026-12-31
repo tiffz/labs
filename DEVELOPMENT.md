@@ -309,6 +309,7 @@ Every app entry HTML must paint its resting background before any CSS loads, mus
 ### Implementation
 
 - **Critical inline CSS.** Every `src/*/index.html` ships a single `<style>html{color-scheme:X;background:#...;color:#...}</style>` block in `<head>` that matches the app's resting body background. Keep it tiny (two declarations at most).
+- **Covered until settled.** `vite.config.ts` writes `src/shared/boot/firstPaint.ts` into every app's `<head>`. The page's own background covers the app until its first screen has its fonts and icons: 600 ms at most, and not at all when the app was slow to start. Apps do nothing for it. Without it every app drew in a stand-in font and swapped a moment later, on return visits too.
 - **`color-scheme` meta.** Pair the inline CSS with `<meta name="color-scheme" content="light | dark" />` so native form controls, scrollbars, and the first frame of the page use the right palette.
 - **Service-worker purge + install block.** `vite.config.ts` rewrites each built `index.html` to:
   1. Unregister any existing `ServiceWorker` registrations (legacy `vite-plugin-pwa` worker, etc.).

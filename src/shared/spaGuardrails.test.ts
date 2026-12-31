@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { addFirstPaintScripts, SETTLING_CLASS } from './boot/firstPaint';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -72,6 +73,11 @@ describe('SPA shell guardrails', () => {
 
       it('has a critical inline <style> block on <html>', () => {
         expect(html).toMatch(/<style>[^<]*html\s*\{[^}]*background[^}]*\}[^<]*<\/style>/i);
+      });
+
+      it('is covered until its first screen has its fonts, unless it is plain HTML', () => {
+        const isApp = /<script[^>]+src="[^"]*main\.tsx"/.test(html);
+        expect(addFirstPaintScripts(html, 'v1').includes(`.${SETTLING_CLASS}::before`)).toBe(isApp);
       });
 
       it('links the shared stylesheet', () => {

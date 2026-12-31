@@ -47,7 +47,7 @@ const config: KnipConfig = {
     // Tempo benchmark: synthetic songs and the detectors it compares
     'src/shared/beat/regression/{audioBuffer,syntheticAudioGenerator,tempoDetectorCore,tempoDetectorInterface,tempoDetectors}.ts',
     // vite.config.ts runs these, which knip does not follow in production mode
-    'src/shared/{debug/debugLogPostBody,drive/resolveViteGoogleApiKeyForDev,utils/trailingSlashRouting}.ts',
+    'src/shared/{boot/firstPaint,debug/debugLogPostBody,drive/resolveViteGoogleApiKeyForDev,utils/trailingSlashRouting}.ts',
     // Quality checks for comic bubbles
     'src/shared/comic/{speechBubblePathGeometry,speechBubbleQuality,speechBubbleValidationHarness}.ts',
     // Quality check for Scrapboard layouts

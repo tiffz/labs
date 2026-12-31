@@ -54,14 +54,17 @@ export function createTestPlayer() {
 
     // Leaving is free, so if the way on is clear of whatever is about to hit, take it.
     const on = goal(g);
-    const lit = on && wayTo(g, on).filter((p) => known(g, p));
-    const step = lit && toward(lit[lit.length - 1]);
-    const ready = g.problems.filter(
+    const aboutToHit = g.problems.some(
       (it) => it.ready && distance(it.pos, g.player) === 1
     );
-    if (step && ready.length > 0 && clearing === 0) {
-      const p = beside(g.player, step);
-      if (!g.problems.some((it) => distance(it.pos, p) <= (it.ready ? 1 : 0)))
+    if (on && aboutToHit && clearing === 0) {
+      const lit = wayTo(g, on).filter((p) => known(g, p));
+      const step = toward(lit[lit.length - 1]);
+      const p = step && beside(g.player, step);
+      if (
+        p &&
+        !g.problems.some((it) => distance(it.pos, p) <= (it.ready ? 1 : 0))
+      )
         return step;
     }
     for (const dir of DIRS) {
@@ -96,20 +99,20 @@ export function createTestPlayer() {
       }
     }
 
-    const wants: (Pos | undefined)[] = [];
+    // Each is worked out only when the one before it leads nowhere: looking for unseen floor is slow.
+    const wants: (() => Pos | undefined)[] = [];
     if (g.energy <= 8)
       wants.push(
-        g.items.find((it) => it.kind === 'coffee' && known(g, it.pos))?.pos
+        () =>
+          g.items.find((it) => it.kind === 'coffee' && known(g, it.pos))?.pos
       );
     // The yellow arrow. Following it should always get you there.
-    const to = goal(g);
-    const next = to && wayTo(g, to).find((p) => !known(g, p));
-    wants.push(next ?? to);
+    wants.push(() => on && (wayTo(g, on).find((p) => !known(g, p)) ?? on));
     // Once in a while explore anyway, in case what it wants is not where it is looking.
-    if (turn++ % 160 > 120) wants.unshift(unexplored(g));
-    wants.push(unexplored(g));
+    if (turn++ % 160 > 120) wants.unshift(() => unexplored(g));
+    wants.push(() => unexplored(g));
     for (const want of wants) {
-      const dir = toward(want);
+      const dir = toward(want());
       if (dir) return dir;
     }
     return DIRS[turn % 4];
