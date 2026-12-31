@@ -157,7 +157,11 @@ const ThingCard: React.FC<ThingCardProps> = ({
           <p className="thing-tooltip-description">{thing.description}</p>
           <div className="thing-tooltip-effects">
             <div className="thing-tooltip-effect">
-              <strong>{quantity > 0 ? 'One more' : 'Effect'}:</strong> {renderEffectWithIcons(adds === undefined ? format(next) : round(adds))}
+              {useless ?? (
+                <>
+                  <strong>{quantity > 0 ? 'One more' : 'Effect'}:</strong> {renderEffectWithIcons(adds === undefined ? format(next) : round(adds))}
+                </>
+              )}
             </div>
             {quantity > 0 && adds === undefined && (
               <div className="thing-tooltip-effect">

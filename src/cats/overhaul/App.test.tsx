@@ -603,6 +603,8 @@ describe('App Component - Wand Toy Mode', () => {
       expect(screen.getByText('Ceramic Bowl')).toBeInTheDocument();
       // One click too many does not spend the love you have left.
       fireEvent.click(step(/^Get promoted \(2\/s\)/));
+      act(() => void vi.advanceTimersByTime(800));
+      fireEvent.click(step(/^Get promoted \(2\/s\)/));
       expect(screen.queryByText('Box Folder')).not.toBeInTheDocument();
       act(() => void vi.advanceTimersByTime(800));
       fireEvent.click(step(/^Get promoted \(2\/s\)/));

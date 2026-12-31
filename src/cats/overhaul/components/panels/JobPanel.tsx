@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { jobData, type JobData } from '../../data/jobData';
 import { getPromotionCost } from '../../systems/jobTrainingSystem';
 import { calculateInterviewCost } from '../../systems/interviewSystem';
@@ -28,15 +28,20 @@ const isStepReady = ({ jobLevels, love }: GameState, id: string) => {
   return cost !== null && love >= cost;
 };
 
-/** Long enough for a run of quick clicks to stop. */
-const SETTLE_MS = 700;
+/** The button turns pale under your finger, so you can see that it changed: longer when it now costs more. */
+const REJECTED_MS = 700;
+const HIRED_MS = 1500;
+/** Taps closer than this are one run, and nobody reads between them. The run keeps the button pale, up to a limit. */
+const RUN_MS = 400;
+const LONGEST_MS = 4000;
 
-/** The next step in a job. Love fills it up, and then you press it. */
+/** The next step in a job. Love fills it up, and then you press it. What looks ready always works. */
 function StepButton({
   label,
   love,
   cost,
   rejections = 0,
+  isHired = false,
   onClick,
 }: {
   label: string;
@@ -44,45 +49,68 @@ function StepButton({
   cost: number;
   /** Each one is worth reading, so the next click waits for it. */
   rejections?: number;
+  isHired?: boolean;
   onClick: () => void;
 }) {
-  const isReady = love >= cost;
-  // The interview becomes the promotion under your finger, so the next click may not mean it.
-  const kind = `${label.split(' ')[0]} ${rejections}`;
-  const [settled, setSettled] = useState(kind);
-  /** Taps left over from the run that got you hired. Each starts the wait again. */
-  const [strays, setStrays] = useState(0);
+  const stage = isHired ? 'hired' : `asking ${rejections}`;
+  const [settled, setSettled] = useState(stage);
+  const changedAt = useRef(0);
+  const lastTap = useRef(-Infinity);
+  const timer = useRef(0);
+  const wasPaleAtPress = useRef(false);
+  const isPale = settled !== stage;
+  const settleIn = (ms: number) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setSettled(stage), ms);
+  };
   useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(kind), SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [kind, strays]);
-  const canPress = isReady && settled === kind;
+    changedAt.current = performance.now();
+    timer.current = window.setTimeout(() => setSettled(stage), isHired ? HIRED_MS : REJECTED_MS);
+    return () => window.clearTimeout(timer.current);
+  }, [stage, isHired]);
+
+  const press = () => {
+    const now = performance.now();
+    const isRun = now - lastTap.current < RUN_MS;
+    lastTap.current = now;
+    const wasPale = wasPaleAtPress.current;
+    wasPaleAtPress.current = false;
+    if (!isPale && !wasPale && love >= cost) onClick();
+    else if (isPale && isHired && isRun) {
+      const age = now - changedAt.current;
+      settleIn(Math.max(HIRED_MS - age, Math.min(RUN_MS, LONGEST_MS - age), 0));
+    }
+  };
+  const isReady = love >= cost && !isPale;
   return (
     <button
       type="button"
       className={`step-button ${isReady ? 'ready' : ''}`}
       // Not `disabled`: that would drop keyboard focus each time love runs out.
-      onClick={() => {
-        if (canPress) onClick();
-        else if (settled !== kind && rejections === 0) setStrays((count) => count + 1);
+      onPointerDown={() => {
+        wasPaleAtPress.current = isPale;
       }}
-      aria-disabled={!canPress}
+      onClick={press}
+      aria-disabled={!isReady}
     >
       <span
         className="step-fill"
-        style={{ transform: `scaleX(${isReady ? 1 : love / cost})` }}
+        style={{ transform: `scaleX(${love >= cost ? 1 : love / cost})` }}
       />
       <span className="step-label">{label}</span>
       {cost > 0 && (
         <span className="step-cost">
           <HeartIcon className="step-icon" />
-          {isReady ? '' : `${formatAmount(love)} / `}
+          {love >= cost ? '' : `${formatAmount(love)} / `}
           {formatPrice(cost)}
         </span>
       )}
     </button>
   );
 }
+
+/** A title longer than this takes two lines on a phone, and the card has no room for a third. */
+const LONG_TITLE = 28;
 
 /**
  * One job at a time, on one card that never changes size. Your other jobs keep paying, and their
@@ -106,6 +134,7 @@ const JobPanel: React.FC<JobPanelProps> = ({
     formatRate(job.levels[level - 1].treatsPerSecond * payBoost);
   const level = game.jobLevels[current.id] ?? 0;
   const isTop = level >= current.levels.length;
+  const title = level ? current.levels[level - 1].title : current.name;
   const { lastRejectionReason: reason, rejections = 0 } = game.jobInterviews[current.id] ?? {};
 
   return (
@@ -134,11 +163,11 @@ const JobPanel: React.FC<JobPanelProps> = ({
       <div className="job-card">
         <MaterialIcon icon={current.icon} className="job-card-icon" />
         <div className="job-card-text">
-          <h2>{level ? current.levels[level - 1].title : current.name}</h2>
+          <h2>{title}</h2>
           {level === 0 && reason ? (
             <p className="job-reason">&ldquo;{reason}&rdquo;</p>
           ) : (
-            <p>{level ? current.name : 'Now hiring'}</p>
+            title.length <= LONG_TITLE && <p>{level ? current.name : 'Now hiring'}</p>
           )}
         </div>
         <span className={`job-pay ${level ? '' : 'offered'}`}>
@@ -149,6 +178,7 @@ const JobPanel: React.FC<JobPanelProps> = ({
       </div>
       {level === 0 ? (
         <StepButton
+          key={current.id}
           label="Interview"
           love={game.love}
           cost={calculateInterviewCost(current.id, rejections)}
@@ -159,6 +189,8 @@ const JobPanel: React.FC<JobPanelProps> = ({
         <div className="step-button step-done">Top of the ladder</div>
       ) : (
         <StepButton
+          key={current.id}
+          isHired
           label={`Get promoted (${pay(current, level + 1)}/s)`}
           love={game.love}
           cost={getPromotionCost(current.id, level)!}
