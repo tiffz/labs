@@ -4,8 +4,10 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Typography from '@mui/material/Typography';
+import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactElement } from 'react';
 import type { EncoreSyncContextValue } from '../context/encoreSyncContextStore';
+import { encoreDb } from '../db/encoreDb';
 
 export type SyncAskDialogProps = {
   open: boolean;
@@ -18,11 +20,13 @@ export type SyncAskDialogProps = {
 
 /** Asks before a sync does what nobody could take back. So far nothing has changed, here or on Drive. */
 export function SyncAskDialog({ open, ask, account, onAgree, onDismiss }: SyncAskDialogProps): ReactElement {
+  // Right after the update to version 8 of the database, no account is on record.
+  const last = useLiveQuery(async () => (await encoreDb.libraryState.get('default'))?.account);
   const words =
     ask === 'another account'
       ? {
           title: 'Add songs to this account?',
-          body: `The songs on this device are not in the Google Drive of ${account ?? 'this account'}. Encore can add them there. Your other account keeps its own copy.`,
+          body: `This device last synced with ${last ?? 'a library that this account cannot see'}. Merge its songs into ${account ?? 'this account'}?`,
           later: 'Not now',
           agree: 'Add songs',
         }
