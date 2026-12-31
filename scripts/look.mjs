@@ -59,12 +59,15 @@ if (!positionals.length) throw new Error('Name a route or an .html file: npm run
 const typed = (file) => path.resolve(process.env.INIT_CWD ?? '.', file);
 const OUT = options.out ? typed(options.out) : path.resolve('.cache/look');
 const SECONDS = Number(options.seconds) || 40;
+const names = new Set();
 const targets = positionals.map((given, i) => {
   const file = given.startsWith('file:') ? fileURLToPath(given) : typed(given);
   const found = given.endsWith('.html') && fs.existsSync(file);
   // Its name stands in the list and names its sheets, so it has to be short and its own.
-  const page = found ? file.split(path.sep).slice(-2).join('/').slice(-60) : given.slice(0, 60);
-  return { page: positionals.length > 1 ? `${page} (${i + 1})` : page, url: found ? pathToFileURL(file).href : given };
+  const name = found ? file.split(path.sep).slice(-2).join('/').slice(-60) : given.slice(0, 60);
+  const page = names.has(name) ? `${name} (${i + 1})` : name;
+  names.add(page);
+  return { page, url: found ? pathToFileURL(file).href : given };
 });
 
 const started = Date.now();
@@ -329,6 +332,7 @@ async function lookAt(target, size) {
   };
 
   await open();
+  const plain = await page.screenshot();
   await capture('page');
   // On a page that moves by itself no button looks dead. Some move only once the pointer has.
   await page.mouse.move(width / 2, height / 2).then(settle);
@@ -378,11 +382,11 @@ async function lookAt(target, size) {
     if (asked && page.isClosed()) report('no-answer', control.name, null, 'the page had not answered a press of it when the time ran out');
   }
   await context.close();
-  return { page: target.page, size, width, height, faults, states, tried, missed, left, idle, moves };
+  return { page: target.page, size, width, height, plain, faults, states, tried, missed, left, idle, moves };
 }
 
 /** One picture of every state, its faults numbered as in the list. */
-async function sheet(printer, { page: from, size, width, height, states, faults }) {
+async function sheet(printer, { page: from, size, width, height, plain, states, faults }) {
   const text = (s) => s.replace(/[<&]/g, (c) => `&#${c.charCodeAt(0)};`);
   let [columns, area] = [0, 0];
   const figures = states.map((state, i) => {
@@ -409,6 +413,7 @@ async function sheet(printer, { page: from, size, width, height, states, faults 
     b { position: absolute; right: 0; bottom: 100%; background: #f0f; color: #fff; font: bold 11px system-ui; padding: 0 3px }</style>${figures.join('')}`);
   const file = path.join(OUT, `${from.replace(/\.html\b/, '').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home'}-${size}.png`);
   await paper.screenshot({ path: file, fullPage: true });
+  fs.writeFileSync(file.replace(/png$/, 'plain.png'), plain);
   await paper.close();
   return file;
 }
@@ -463,7 +468,7 @@ for (const { page } of targets) {
 }
 tell('Blocked, so the pages did without', [...blocked]);
 fs.writeFileSync(all, `${lines.join('\n')}\n`);
-console.log('Now open each sheet: a script misses most of what an eye sees.');
+console.log('Now open each sheet: a script misses most of what an eye sees. The .plain.png beside it is the first screen with no marks, to send.');
 await browser.close();
 // A page full of 3D can leave the first browser unable to take pictures.
 const printer = await chromium.launch();

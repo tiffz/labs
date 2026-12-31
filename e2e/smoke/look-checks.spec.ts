@@ -107,6 +107,12 @@ const CASES: { rule: string; bad: string; good: string }[] = [
     good: '<div class="row" style="align-items: baseline"><b style="font-size: 26px">100</b><span>bpm</span></div>',
   },
   {
+    // A line drawn through words is no box round them.
+    rule: 'out-of-line',
+    bad: '<div class="row"><b style="background: linear-gradient(#ddd, #ddd)">Ada</b><span style="position: relative; top: 3px">librarian</span></div>',
+    good: '<div class="row" style="align-items: baseline"><b style="font-size: 26px; background: linear-gradient(red, red) 0 56% / 100% 2px no-repeat">Ada</b><span>librarian</span></div>',
+  },
+  {
     rule: 'uneven-edge',
     bad: '<div class="card" style="margin-left: 4px; width: 250px">Verse</div><div class="card" style="width: 150px">Chorus</div>',
     good: '<div class="card" style="width: 250px">Verse</div><div class="card" style="width: 150px">Chorus</div>',
@@ -398,12 +404,15 @@ test('the command names the dead button, no live one, and what it could not tell
   ]);
   expect(of('small-text'), 'each page has its own').toHaveLength(2);
 
-  const sheets = fs.readdirSync(out).filter((name) => name.endsWith('.png'));
+  const sheets = fs.readdirSync(out).filter((name) => name.endsWith('00.png'));
   expect(sheets.map((name) => name.slice(-10)).sort()).toEqual([
-    '1-1000.png',
     '2-1000.png',
+    'e-1000.png',
   ]);
-  const png = fs.readFileSync(path.join(out, sheets.sort()[0]), 'base64');
+  const plain = sheets.sort()[0].replace(/png$/, 'plain.png');
+  const size = fs.readFileSync(path.join(out, plain)).subarray(16, 24);
+  expect([size.readUInt32BE(0), size.readUInt32BE(4)]).toEqual([1000, 900]);
+  const png = fs.readFileSync(path.join(out, sheets[0]), 'base64');
   const beside = await page.evaluate(async (data) => {
     const file = await fetch(`data:image/png;base64,${data}`);
     const image = await createImageBitmap(await file.blob());
