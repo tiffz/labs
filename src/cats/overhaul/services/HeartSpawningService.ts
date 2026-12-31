@@ -12,6 +12,8 @@ export interface HeartVisuals {
   rotation: number;
   scale: number;
   animationDuration: number;
+  /** The one at the ending that you did not ask for. */
+  isSlow?: boolean;
 }
 
 export interface HeartSpawningEvents {

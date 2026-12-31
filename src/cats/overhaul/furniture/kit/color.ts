@@ -41,6 +41,10 @@ export const ends = (fill: Fill): readonly string[] => (typeof fill === 'string'
 export const middle = (fill: Fill): string =>
   typeof fill === 'string' ? fill : mix(fill[0], fill[1], 0.5);
 
+/** Darker and richer. Mixing in brown or grey looks dirty. */
+export const deepen = (hex: string, power = 1.35): string =>
+  `#${[1, 3, 5].map((i) => Math.round(255 * (parseInt(hex.slice(i, i + 2), 16) / 255) ** power).toString(16).padStart(2, '0')).join('')}`;
+
 /** Degrees round the colour wheel: 0 pink, 60 orange, 150 green, 250 blue, 310 purple. */
 export function hue(hex: string): number {
   const [, a, b] = lab(hex);

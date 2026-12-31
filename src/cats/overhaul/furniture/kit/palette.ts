@@ -45,5 +45,13 @@ export const TAIL = '#70adcd';
 /** For a bowl that is blue already. */
 export const TAIL_ON_BLUE = '#ea976c';
 
+/** Borrowed from the room: the plant on the bookcase, the scratching post, the cat bed and the counter. */
+export const LEAF = ['#9cbe8e', '#aaca9b'] as const;
+export const ROPE = ['#df9d6d', '#c2896a'] as const;
+export const PINK_PAD = ['#f0b7bb', '#e4a5aa'] as const;
+export const TOY = '#ff85ca';
+export const CUSHION = '#fff6e8';
+export const WOOD = ['#edb882', '#dfa771'] as const;
+
 /** The floor, from the back wall to the front. Matches `styles/cats.css`; a test compares them. */
 export const FLOOR = ['#f9e9d6', '#f2dac2'] as const;

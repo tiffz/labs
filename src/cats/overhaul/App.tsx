@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, useInsertionEffect } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, useInsertionEffect, useLayoutEffect } from 'react';
 import ReactDOM from 'react-dom';
 import SkipToMain from '../../shared/components/SkipToMain';
 import { useStableCallback } from './hooks/useStableCallback';
@@ -32,8 +32,9 @@ import CurrencyDisplay from './components/ui/CurrencyDisplay';
 import GamePanel from './components/panels/GamePanel';
 import ItemCard from './components/panels/ItemCard';
 import { rerollPrice, sellPrice } from './game/items';
-import { useCatLife, usePetCat } from './hooks/useCatLife';
+import { useCatLife, useCaughtFeather, usePetCat } from './hooks/useCatLife';
 import { usePickedItem } from './hooks/usePickedItem';
+import MeritsButton from './story/MeritsButton';
 import StoryCaption from './story/StoryCaption';
 
 import { useCatSystem } from './hooks/useCatSystem';
@@ -44,7 +45,7 @@ import { useAchievementSystem } from './hooks/useAchievementSystem';
 import { useGameStateManager } from './hooks/useGameStateManager';
 import { GameEconomyService } from './services/GameEconomyService';
 import { newGame } from './game/newGame';
-import { loadGame } from './game/save';
+import { loadStart } from './game/lastForm';
 import { useSavedGame } from './game/useSavedGame';
 import { ErrorReporter } from './components/ui/ErrorReporter';
 import { catCoordinateSystem } from './services/CatCoordinateSystem';
@@ -52,9 +53,12 @@ import { ViewportProvider } from './context/ViewportContext';
 import { readLabsDebugFromLocation } from '../../shared/debug/readLabsDebugParams';
 import { isLabsDebugFull } from '../../shared/debug/labsDebugAccess';
 
-import { spawnFurniture } from './engine/spawn';
+import { showArrival, spawnFurniture } from './engine/spawn';
 import { BOUGHT_FURNITURE } from './furniture/room';
 import { countPet } from './story/progress';
+import { AFTER_ENDING } from './story/script';
+import { isTrying } from './game/tries';
+import { useEnding } from './story/useEnding';
 import { useStory } from './story/useStory';
 
 import './styles/cats.css';
@@ -72,7 +76,7 @@ function App() {
   // Unified mouse tracking system
   const mouseState = useMouseTracking();
   
-  const [initialState] = useState(() => loadGame() ?? newGame());
+  const [initialState] = useState(() => loadStart() ?? newGame());
   const gameStateManager = useGameStateManager({ initialState });
   const { gameState } = gameStateManager;
   const { isWaiting, startOver } = useSavedGame(gameState, gameStateManager.updateState);
@@ -87,8 +91,29 @@ function App() {
   const catScreenPosition = renderData.screenPosition;
   const catPosition = renderData.worldCoordinates; // For backwards compatibility
   
+  const { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet, riseSlowly } = useHearts();
+
+  const onEndingHeart = useCallback(() => {
+    const head = document.querySelector('[data-testid="cat"] #head')?.getBoundingClientRect();
+    if (head) riseSlowly(head.left + head.width / 2, head.top);
+  }, [riseSlowly]);
+  const { step: endingStep, getUp, isReading, isAgain, readAgain, putAway, sitAgain } = useEnding({
+    game: gameState,
+    update: gameStateManager.updateState,
+    world,
+    onHeart: onEndingHeart,
+  });
+  const isSitting = endingStep !== null;
+  const hasCatCome = isSitting && endingStep !== 'sit' && endingStep !== 'come';
+  const isSaid = hasCatCome && endingStep !== 'look' && endingStep !== 'heart';
+  const [hasSat, setHasSat] = useState(false);
+  if (isSitting && !hasSat) setHasSat(true);
+
+  /** The room holds still while you read the last form. */
+  const isStill = isReading || (isTrying('ending') && gameState.story.open === 'ending');
+
   // The story and small observations share one log
-  const notice = useStory(gameState, gameStateManager.updateState);
+  const notice = useStory(gameState, gameStateManager.updateState, isSitting);
   const eventLoggers = useMemo(() => ({
     logPetting: () => notice('petting'),
     logPouncing: () => notice('pouncing'),
@@ -111,10 +136,25 @@ function App() {
   // full tier (localhost or signed-in owner). The read-only overlay stays visible. ADR 0026.
   const [isDevMode] = useState(() => isLabsDebugFull());
   const [playerControlMode, setPlayerControlMode] = useState(false);
+  if (isSitting && playerControlMode) setPlayerControlMode(false);
+  const [showMerits, setShowMerits] = useState(false);
   // Removed: wandInitialPosition was unused
   
   const { isSleeping, isDrowsy, setIsSleeping, setIsDrowsy, zzzs, removeZzz, resetInactivityTimer } =
-    useSleep(mouseState);
+    useSleep(mouseState, isSitting);
+
+  // Before the click that follows the touch, or the pet that wakes the cat is lost.
+  useLayoutEffect(() => {
+    if (endingStep === 'petted') {
+      setIsDrowsy(false);
+      setIsSleeping(false);
+    }
+    if (endingStep === 'drowsy') setIsDrowsy(true);
+    if (endingStep === 'sleep') {
+      setIsDrowsy(false);
+      setIsSleeping(true);
+    }
+  }, [endingStep, setIsDrowsy, setIsSleeping]);
 
   // Systems
   const { 
@@ -124,12 +164,11 @@ function App() {
     availableAwards,
     trackSpecialAction 
   } = useAchievementSystem(gameState, gameStateManager.updateState, noNotification);
-  
-  const { hearts, trackableHeartId, heartSpawningService, onHeartSpawned, onTrackableHeartSet, removeHeart } = useHearts();
 
 
   // === Stable callbacks to prevent infinite loops ===
   const petCat = usePetCat(world);
+  const onPounceComplete = useCaughtFeather(world);
   const onLoveGained = useStableCallback<(amount: number) => void>((amount: number) => {
     petCat();
     gameStateManager.currency.addLove(amount);
@@ -184,9 +223,11 @@ function App() {
     isDrowsy,
     
     // Stable callback functions
-    onLoveGained,
+    // Playing is not petting.
+    onLoveGained: gameStateManager.currency.addLove,
     onHeartSpawned,
     onTrackableHeartSet,
+    onPounceComplete,
     onTreatsGained,
     
     // Cat movement function
@@ -307,8 +348,8 @@ function App() {
 
   // Handle thing purchases
   const handlePurchaseThing = useStableCallback<(thingId: string) => void>((thingId: string) => {
-
-    gameStateManager.purchases.buyThing(thingId);
+    const at = isTrying('things') ? world.transforms.get([...world.cats.entries()][0]?.[0]) : undefined;
+    gameStateManager.purchases.buyThing(thingId, at && { x: at.x, z: at.z });
   });
 
   useEffect(() => {
@@ -325,10 +366,13 @@ function App() {
 
   useInitialSpawn(world, catPosition);
 
+  const isRoomReady = useRef(false);
   useEffect(() => {
     for (const [id, item] of Object.entries(BOUGHT_FURNITURE)) {
-      if ((thingQuantities[id] ?? 0) > 0) spawnFurniture(world, item);
+      const came = (thingQuantities[id] ?? 0) > 0 ? spawnFurniture(world, item) : undefined;
+      if (came && isRoomReady.current) showArrival(world, came);
     }
+    isRoomReady.current = true;
   }, [world, thingQuantities]);
 
   useCatLife({
@@ -337,10 +381,26 @@ function App() {
     free: !wandMode && !playerControlMode,
     isDrowsy,
     isSleeping,
+    isCalled: isSitting && endingStep !== 'sit',
+    isStill,
   });
 
   const { picked, pickItem, putDown, rollPicked, sellPicked, takeBackPicked } =
     usePickedItem(gameState, gameStateManager);
+
+  // Together, or for a frame it is a sleepy cat with nowhere to be, and it leaves for the bed
+  const onGetUp = useCallback(() => {
+    setIsSleeping(false);
+    setIsDrowsy(false);
+    getUp();
+  }, [getUp, setIsSleeping, setIsDrowsy]);
+
+  // You put down whatever you had in your hand
+  useEffect(() => {
+    if (!isSitting) return;
+    if (wandMode) catActionsRef.current.toggleWandMode();
+    putDown();
+  }, [isSitting, wandMode, putDown]);
 
   const viewportProviderProps = useMemo(() => ({
     floorRatio,
@@ -351,7 +411,7 @@ function App() {
     <ViewportProvider {...viewportProviderProps}>
     <>
       <SkipToMain />
-      <main id="main" className="game-layout">
+      <main id="main" className={`game-layout${isSitting ? ' is-sitting' : hasSat ? ' got-up' : ''}`}>
       {/* Currency Display - Fixed outside world */}
       <div className="currency-overlay">
         <CurrencyDisplay 
@@ -359,19 +419,28 @@ function App() {
           treats={treats} 
           economy={economy} 
         />
+        <MeritsButton
+          game={gameState}
+          isCovered={showMerits || isSitting || isReading || gameState.story.open !== null}
+          onClick={() => setShowMerits(true)}
+        />
         <StoryCaption
           lines={gameState.story.log}
           said={gameState.story.said}
-          isPaused={gameState.story.open !== null}
+          isPaused={gameState.story.open !== null || isReading}
+          isHeld={isSaid}
+          again={isAgain && isSaid ? AFTER_ENDING[AFTER_ENDING.length - 1] : undefined}
         />
       </div>
 
       {/* World Viewport */}
-      <div className="world-viewport-container">
+      <div className="world-viewport-container" inert={isSitting && !hasCatCome}>
         <World2D 
           catWorldPosition={ecsCatWorldPosition} 
           enableCameraFollow={true}
           wandMode={wandMode}
+          isSitting={isSitting}
+          isStill={isStill}
           onWandToggle={catActions.toggleWandMode}
           playerControlMode={playerControlMode}
           onToggleRunMode={() => setPlayerControlMode(v => !v)}
@@ -389,11 +458,7 @@ function App() {
       {ReactDOM.createPortal(
         <>
           {hearts.map((heart) => (
-            <Heart
-              key={heart.id}
-              {...heart}
-              onAnimationEnd={() => removeHeart(heart.id)}
-            />
+            <Heart key={heart.id} {...heart} />
           ))}
           {zzzs.map((zzz) => (
             <Zzz key={zzz.id} {...zzz} onAnimationEnd={() => removeZzz(zzz.id)} />
@@ -413,7 +478,7 @@ function App() {
           <WorldRenderer
             economy={economy}
             mouseState={mouseState}
-            onPickItem={wandMode ? undefined : pickItem}
+            onPickItem={wandMode || isSitting ? undefined : pickItem}
             ui={{
               catEnergy,
               wandMode,
@@ -429,6 +494,7 @@ function App() {
               hearts,
               isSleeping,
               isDrowsy,
+              isLooking: endingStep === 'look' || endingStep === 'heart' || endingStep === 'line',
               onLoveGained,
               trackSpecialAction,
               heartSpawningService,
@@ -442,6 +508,8 @@ function App() {
       <div className="side-panel-fixed">
         <GamePanel
           game={gameState}
+          showMerits={showMerits}
+          onShowMerits={setShowMerits}
           economy={economy}
           updateGame={gameStateManager.updateState}
           onPromote={handlePromotion}
@@ -453,10 +521,24 @@ function App() {
           availableMerits={availableMerits}
           earnedAwards={earnedAwards}
           availableAwards={availableAwards}
+          ending={
+            isTrying('ending')
+              ? {
+                  isSitting,
+                  isSaid,
+                  onGetUp,
+                  isReading,
+                  onRead: readAgain,
+                  onClose: putAway,
+                  onSitAgain: sitAgain,
+                  isUp: hasSat && !isSitting && !isAgain,
+                }
+              : undefined
+          }
         />
       </div>
 
-      {picked && gameState.story.open === null && (
+      {picked && gameState.story.open === null && !isReading && (
         <ItemCard
           item={picked.item}
           anchor={picked.anchor}

@@ -57,6 +57,14 @@ export interface CatWish {
   /** Something new to look at. */
   curious?: EntityId;
   noticed?: boolean;
+  /** It has set off once. From then on a pet makes it stay, as ever, and it goes later. */
+  setOff?: boolean;
+  /** It is time to come and sit by you, at the front of the rug, and stay. */
+  called?: boolean;
+  /** You asked for less motion, so it is there at once. */
+  still?: boolean;
+  /** You are reading, so it stays put until you are done. */
+  waits?: boolean;
 }
 
 export interface ShadowProps {
@@ -168,6 +176,8 @@ export class World {
   lastUse?: string;
   /** The current room's seed; its furniture lives in entities. */
   room?: { seed: number };
+  /** Something you just bought. The camera shows it to you, once. */
+  arrival?: EntityId;
   debug: WorldDebug = {};
 }
 

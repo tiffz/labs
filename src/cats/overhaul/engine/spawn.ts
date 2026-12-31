@@ -1,5 +1,6 @@
 import { createRoom, type PlacedFurniture } from '../furniture/room';
 import type { OwnedItem } from '../game/items';
+import { isTrying } from '../game/tries';
 import type { EntityId, World } from './ECS';
 
 export function spawnCat(
@@ -15,16 +16,22 @@ export function spawnCat(
   return id;
 }
 
-/** Adds one piece to the room, unless the room already has it. */
-export function spawnFurniture(world: World, item: PlacedFurniture): void {
+/** Adds one piece to the room, unless the room already has it. Says which entity it became. */
+export function spawnFurniture(world: World, item: PlacedFurniture): EntityId | undefined {
   const isHere = [...world.renderables.entries()].some(
     ([, { furniture }]) => furniture?.kind === item.kind
   );
-  if (isHere) return;
+  if (isHere) return undefined;
   const id = world.entities.create();
   world.renderables.set(id, { kind: item.kind, furniture: item });
   // Last, because setting a furniture transform is what tells React to redraw.
   world.transforms.set(id, { x: item.x, y: item.y, z: item.z });
+  return id;
+}
+
+/** Has the camera show you something you just bought. A proposal, see `TRY.md`. */
+export function showArrival(world: World, id: EntityId): void {
+  if (isTrying('things')) world.arrival = id;
 }
 
 /** Furnishes the world from a seed, replacing any furniture already there. */
@@ -57,7 +64,7 @@ export function syncItems(world: World, items: readonly OwnedItem[]): EntityId[]
     if (known && world.renderables.get(known)?.owned === item) continue;
     const id = known ?? world.entities.create();
     world.renderables.set(id, { kind: item.thing, owned: item });
-    world.transforms.set(id, { x: item.at.x, y: 0, z: item.at.z });
+    world.transforms.set(id, { x: item.at.x, y: item.at.y ?? 0, z: item.at.z });
     changed.push(id);
   }
   for (const id of here.values()) {

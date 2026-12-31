@@ -10,7 +10,7 @@ interface HeartProps {
   rotation: number;
   scale: number;
   animationDuration: number;
-  onAnimationEnd: () => void;
+  isSlow?: boolean;
 }
 
 const Heart: React.FC<HeartProps> = ({
@@ -21,14 +21,14 @@ const Heart: React.FC<HeartProps> = ({
   rotation,
   scale,
   animationDuration,
-  onAnimationEnd,
+  isSlow = false,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
 
   return (
     <div
       data-heart-id={id}
-      className="heart"
+      className={isSlow ? 'heart is-slow' : 'heart'}
       ref={ref}
       style={
         {
@@ -40,7 +40,6 @@ const Heart: React.FC<HeartProps> = ({
           animationDuration: `${animationDuration}s`,
         } as React.CSSProperties
       }
-      onAnimationEnd={onAnimationEnd}
     >
       <HeartIcon stroke="white" strokeWidth="2" />
     </div>

@@ -3,11 +3,22 @@ import { getThingTotalEffect, thingsData } from '../data/thingsData';
 import { FIRST_GOAL, isGoalKind } from '../story/goals';
 import { settleItems } from './items';
 import { newGame } from './newGame';
+import { TRYING, isTrying } from './tries';
 import type { GameState } from './types';
 
-export const SAVE_KEY = 'cats:save:v1';
+/** `?try=ending&from=last-form` starts at the last form. */
+export const isFromLastForm =
+  isTrying('ending') && new URLSearchParams(window.location.search).get('from') === 'last-form';
+
+/** That game lasts as long as its tab, so a new tab starts at the form again. */
+const storage = () => (isFromLastForm ? sessionStorage : localStorage);
+
+const TODAY = 'cats:save:';
+/** Every mix of proposals keeps a save of its own, so none can change today's. */
+const OWN = TRYING ? `${TODAY}${TRYING}:` : TODAY;
+export const SAVE_KEY = `${OWN}${isFromLastForm ? 'last-form' : 'v1'}`;
 /** The last save that would not load, kept so it can be rescued. */
-const BACKUP_KEY = 'cats:save:unreadable';
+const BACKUP_KEY = `${OWN}unreadable`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -102,7 +113,11 @@ function read(text: string): GameState | null {
     const { theories, ...known } = game.story as typeof game.story & { theories?: unknown };
     const story: GameState['story'] = {
       ...known,
-      goal: isGoalKind(game.story.goal.kind) ? game.story.goal : FIRST_GOAL,
+      // A goal that no longer exists counts as reached, for the merits it promised: you have long since
+      // petted the cat enough for the first one.
+      goal: isGoalKind(game.story.goal.kind)
+        ? game.story.goal
+        : { ...FIRST_GOAL, reward: game.story.goal.reward, done: game.story.goal.done },
       // Reviews once gave boosts of their own. Merits do that now.
       merits: game.story.merits + (isRecord(theories) && numbersOnly(theories) ? 3 * total(theories) : 0),
       open: open === 'cat' || open === 'ending' ? open : null,
@@ -119,14 +134,22 @@ function read(text: string): GameState | null {
   }
 }
 
+/**
+ * What to carry on from. A proposal starts with a copy of today's game, so you see your own things.
+ * New rules make another game, so they start from nothing.
+ */
+const savedText = () =>
+  storage().getItem(SAVE_KEY) ??
+  (isFromLastForm || isTrying('rules') ? null : localStorage.getItem(`${TODAY}v1`));
+
 /** The saved game, or null when there is none to carry on from. */
 export function loadGame(): GameState | null {
   try {
-    const text = localStorage.getItem(SAVE_KEY);
+    const text = savedText();
     if (text === null) return null;
     const game = read(text);
     // The new game is about to be saved over it.
-    if (!game) localStorage.setItem(BACKUP_KEY, text);
+    if (!game) storage().setItem(BACKUP_KEY, text);
     return game;
   } catch {
     return null;
@@ -135,7 +158,7 @@ export function loadGame(): GameState | null {
 
 export function saveGame(game: GameState): void {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(game));
+    storage().setItem(SAVE_KEY, JSON.stringify(game));
   } catch {
     // Private windows can refuse storage. The game still plays; it just cannot be resumed.
   }

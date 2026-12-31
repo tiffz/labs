@@ -5,7 +5,7 @@ Cats diverges from the standard app shell: it is a **fullscreen 2D game viewport
 ## Rules
 
 - **Surface language:** M3 tones — `#fef7ff` surface, Roboto, rounded cards — defined in [`styles/cats.css`](styles/cats.css); MUI chrome aligns via `getAppTheme('cats')`.
-- **Game world vs chrome:** the side-view world (rooms, furniture, cat sprite) is canvas/absolute-positioned art; HUD panels (love, treats, jobs, achievements) are DOM and must stay keyboard/screen-reader reachable.
+- **Game world vs chrome:** the side-view world (room, furniture, cat) is SVG art, placed by hand; HUD panels (love, treats, jobs, achievements) are DOM and must stay keyboard/screen-reader reachable.
 - **Viewport:** the game owns the viewport (`data-labs-scroll-lock-ok`); panels scroll internally — never reintroduce page scroll.
 - **Cursor:** wand-toy mode overrides the cursor globally; keep the override scoped to `body.wand-mode-active`.
 - **Copy:** the story has a voice of its own, in [`COPY_STYLE.md`](COPY_STYLE.md). Buttons, errors and settings follow [`docs/USER_COPY_STYLE.md`](../../../docs/USER_COPY_STYLE.md). Game terms (love, treats, merits) are canon: see [`README.md`](README.md).
@@ -31,7 +31,7 @@ Cats diverges from the standard app shell: it is a **fullscreen 2D game viewport
 9. **The background sets the mood.** The wall fades from pink to cream like a sunrise, and the floor is a pale, sandy peach, never orange. No sunbeams, vignettes or patches of light. The only glow is a faint one at the lamp.
 10. **Only the cat has a shadow.** It is thin, and the rug's own pink one step deeper (`CAT_SHADOW` in [`CatView.tsx`](components/game/CatView.tsx)). Furniture, the rug and anything you buy get none: flat colour already separates them from the floor.
     **A thin pale edge separates things.** Each thing in the room has a cream line round it, two pixels wide at any size (`.pale-edge` in [`story/story.css`](story/story.css)). It lets a pink box stand before a pink bed with neither getting darker. The door, window, paintings and rug have borders of their own.
-    [`e2e/cats-contrast.spec.ts`](e2e/cats-contrast.spec.ts) hides the edge and still wants 23 steps of colour distance from the background. If a new piece fails, change its colour, not its darkness. Cream disappears against the wall and floor, so keep it inside a stronger shape.
+    [`e2e/cats-contrast.spec.ts`](e2e/cats-contrast.spec.ts) hides the edge and measures how far each piece stands from the background. It is switched off for now ([`STATUS.md`](STATUS.md)). If a new piece blends in, change its colour, not its darkness. Cream disappears against the wall and floor, so keep it inside a stronger shape.
 11. **The wall and floor meet cleanly**, at a pale skirting board.
 12. **Buttons on the room use the room's colours**: cream, with the game's purple for the icons. The owner missed the purple when it went brown.
 
@@ -153,6 +153,8 @@ Read this before you propose anything. Do not offer a turned-down idea again unl
 
 "Next level", "gravitas" and "less like shovelware" mean better **colour choices inside the flat style**. They do not mean more depth, texture, detail or a new typeface.
 
+**Open again:** beds and trees. The owner wants many shapes of both, so the round bed is one of them, not the only one.
+
 ### How to change the art
 
 1. Say what is wrong in one sentence, and point to it in a screenshot.
@@ -168,5 +170,3 @@ Read this before you propose anything. Do not offer a turned-down idea again unl
 4. Open `/cats/overhaul/?debug`, press Randomize Furniture ten times, and look at 390 and 1440 wide, with the cat on it, in it and beside it.
 5. Shrink the picture to a quarter. The cat is still the first thing you see, and you can name the new thing.
 6. Run `npm run pictures -- /cats/overhaul/`. Send Tiff the numbered picture and say which you would pick. A no goes in the table above, with the reason.
-
-Gameplay systems and engine notes: [`DEVELOPMENT.md`](DEVELOPMENT.md) · [`AGENTS.md`](AGENTS.md).
