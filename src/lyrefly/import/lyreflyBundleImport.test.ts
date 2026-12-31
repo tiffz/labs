@@ -170,7 +170,7 @@ describe('a comic made again after you deleted it', () => {
     },
     {
       name: 'started from a song',
-      make: () => startComicFromEncoreSong({ id: 'song', title: 'Song', lyricsAndChords: '', updatedAt: at }),
+      make: () => startComicFromEncoreSong({ id: 'song', title: 'Song', lyricsAndChords: '', instrumental: false, updatedAt: at }),
     },
     {
       name: 'started from a note',
