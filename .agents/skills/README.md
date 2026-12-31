@@ -2,7 +2,7 @@
 
 Portable [Agent Skills](https://agentskills.io/home) for Labs workflows. Discovery: name + description load at startup; full `SKILL.md` loads when a task matches.
 
-This is the source. `npm run generate:agent-guidance` writes `.cursor/skills/` and `.claude/skills/` from it; do not edit those.
+This is the source. `npm run generate:agent-guidance` writes `.claude/skills/` from it; do not edit that.
 
 **Policy:** root [`AGENTS.md`](../../AGENTS.md), plus any rule in [`.agents/rules/`](../rules/README.md) that fits the task.
 
@@ -15,7 +15,7 @@ This is the source. `npm run generate:agent-guidance` writes `.cursor/skills/` a
 | [`closeout`](closeout/SKILL.md)                                     | `/closeout`: check loose ends, run the retro, close this conversation                             |
 | [`labs-first-draft`](labs-first-draft/SKILL.md)                     | An idea for a game or app, a pasted spec or a new look: pictures, then a toy, before any app code |
 | [`labs-ux-journey`](labs-ux-journey/SKILL.md)                       | New/major UI; journey hierarchy; gestalt, redundancy, visual weight                               |
-| [`labs-mobile-ux`](labs-mobile-ux/SKILL.md)                         | App looks wrong on a phone or tablet; width ladder, contact sheets, smell list                    |
+| [`labs-mobile-ux`](labs-mobile-ux/SKILL.md)                         | App looks wrong on a phone or tablet; `npm run look`, contact sheets, smell list                  |
 | [`labs-babysit-pr`](labs-babysit-pr/SKILL.md)                       | Keep a PR merge-ready (comments, CI, conflicts); merge on green                                   |
 | [`labs-ci-failure`](labs-ci-failure/SKILL.md)                       | Find out why a CI run failed, record the cause, and fix what let it happen                        |
 | [`labs-nightly-quality`](labs-nightly-quality/SKILL.md)             | The unattended nightly run: fix the worst measured problem, merge on proof, undo if worse         |

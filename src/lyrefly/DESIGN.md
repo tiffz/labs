@@ -69,4 +69,4 @@ Nested bullets (Google Docs style). See [`SCRIPT_FORMAT.md`](SCRIPT_FORMAT.md).
 | One primary CTA per viewport              | Competing header + grid CTAs         |
 | Extend `lyrefly.css` under `.lyrefly-app` | New theme switcher                   |
 
-Cursor rule: [`.cursor/rules/lyrefly.mdc`](../../.cursor/rules/lyrefly.mdc).
+Agent rule: [`.agents/rules/lyrefly.md`](../../.agents/rules/lyrefly.md).

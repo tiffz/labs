@@ -668,7 +668,7 @@ describe('the guidance generator', () => {
     expect(generate()).toMatchObject({ status: 1, stderr: expect.stringContaining('.agents/agents/x.md') });
   });
 
-  it.each(['.claude/agents/mine.md', '.claude/skills/mine/SKILL.md', '.cursor/rules/mine.mdc'])(
+  it.each(['.claude/agents/mine.md', '.claude/skills/mine/SKILL.md', '.claude/rules/mine.md'])(
     'stops at %s, which nobody else has, instead of deleting it',
     (file) => {
       write(file, 'my work');

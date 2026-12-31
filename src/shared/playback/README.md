@@ -16,5 +16,5 @@ Look-ahead audio scheduling shared by every playback surface. Never schedule aud
 
 - **Platform doc:** [`docs/SHARED_AUDIO_PLATFORM.md`](../../../docs/SHARED_AUDIO_PLATFORM.md) is canonical for scheduler behavior and budgets.
 - **Hook pattern:** app playback hooks follow [`PLAYBACK_HOOK_PATTERN.md`](../hooks/PLAYBACK_HOOK_PATTERN.md); regressions map in [`PLAYBACK_RENDERING_AUDIT.md`](../music/PLAYBACK_RENDERING_AUDIT.md).
-- **Stop during instrument load, stuck notes, highlight drift** are known regression classes — read skill [`labs-playback-bugfix`](../../../.cursor/skills/labs-playback-bugfix/SKILL.md) before fixing.
+- **Stop during instrument load, stuck notes, highlight drift** are known regression classes — read skill [`labs-playback-bugfix`](../../../.agents/skills/labs-playback-bugfix/SKILL.md) before fixing.
 - Audio hash baselines guard output (`scorePlayback.audio.test.ts`); update only via skill `labs-visual-regression` review rules.

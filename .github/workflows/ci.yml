@@ -219,7 +219,7 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v7
       with:
-        fetch-depth: 0  # The unused-exports ratchet diffs against origin/main after a knip bump
+        fetch-depth: 0  # The opsec guard reads every commit since the base branch
 
     - name: Setup project (Node + cached deps)
       uses: ./.github/actions/setup-project
@@ -268,9 +268,6 @@ jobs:
     - name: Knip ignore config comments
       run: npm run check:knip-config
 
-    - name: Unused-exports ratchet
-      run: npm run check:knip-exports-ratchet
-
     - name: Registry drift (build inputs ↔ route registry)
       run: npm run check:registry-drift
 
@@ -295,7 +292,7 @@ jobs:
     - name: Check labs homepage catalog
       run: npm run check:labs-catalog
 
-    - name: Check .cursor/ and .claude/ guidance is in sync with .agents/
+    - name: Check .claude/ guidance is in sync with .agents/
       run: npm run check:agent-guidance
 
     - name: Chrome UI contract
@@ -331,7 +328,7 @@ jobs:
   # CI-only: the 14 React Compiler react-hooks rules take >3 min across `src`,
   # too slow for presubmit. Its own job keeps `checks` fast and parallel.
   # Advisory (not in deploy.needs), so skipping on main when the exact tree already passed PR CI
-  # saves a runner without affecting deploy. docs/TECH_DEBT_ROADMAP.md § 2026-07 Wave 1.
+  # saves a runner without affecting deploy.
   react-hooks-ratchet:
     needs: scope
     if: github.event_name != 'push' || needs.scope.outputs.vitest_mode != 'skip'

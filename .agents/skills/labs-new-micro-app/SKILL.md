@@ -7,27 +7,25 @@ description: Wires a new app into Labs once Tiff says keep going or asks for an 
 
 **Only after Tiff said "keep going"** to a [`labs-first-draft`](../labs-first-draft/SKILL.md) toy, or asked for an empty app in so many words. Otherwise go there first: a toy needs none of this.
 
-`<app>` is the folder name and the address. Do only the list the app needs now.
-
 ## Day one: live at its address, listed nowhere
 
-1. **Page.** Copy [`app-index.starter.html`](../../../src/shared/templates/app-index.starter.html) to `src/<app>/index.html`. Fill in the title, description, colours and cookie lines, and add `public/icons/favicon-<app>.svg`. Put `<meta name="robots" content="noindex" />` in the head to keep it out of search. Rules: [`platform.md`](../../rules/platform.md).
-2. **Code.** Copy [`app-main.starter.tsx`](../../../src/shared/templates/app-main.starter.tsx) to `main.tsx` and [`app-layout.starter.css`](../../../src/shared/templates/app-layout.starter.css) to `<app>-layout.css`, replace every `TODO_APP`, and write `App.tsx` and `<app>.css`. The starter brings the error screen, the crash log and the shortcuts help. Move the whole `<main>` block, header and shell included, into `App.tsx`, as in [`src/lyrefly/App.tsx`](../../../src/lyrefly/App.tsx). `spaGuardrails.test.ts` looks for it there, and the layout file reaches the shell only from inside it.
-3. **Docs.** `README.md`, `CUJs.md` and `DESIGN.md`. Start them from the card and what Tiff chose, in your own words: the card quotes Tiff, and this repo is public.
-4. **Theme.** Add the app to [`appTheme.ts`](../../../src/shared/ui/theme/appTheme.ts). The starter reads it with `getAppTheme('<app>')`.
-5. **Build.** Add a line to `MULTI_APP_INPUTS` in `vite.config.ts`, and `index.html` and `main.tsx` to [`knip.config.ts`](../../../knip.config.ts). Nothing finds a new app for you.
-6. **Imports.** Add the name to both lists: [`importBoundaries.test.ts`](../../../src/shared/importBoundaries.test.ts) and [`check-import-boundaries.mjs`](../../../scripts/check-import-boundaries.mjs). Forget one and nothing fails; the app just goes unchecked.
-7. **Browser tests.** Add a row with `smoke: true, visual: false` to [`routeRegistry.ts`](../../../e2e/routeRegistry.ts), and a row to `APP_SMOKE_SPECS` in [`run-scoped-e2e.mjs`](../../../scripts/run-scoped-e2e.mjs) with both `app-shells.spec.ts` and `responsive-all-apps.spec.ts`, each with `grep: '/<app>/'`. Without the row, every later change to the app runs the whole suite. Without the second file, it skips the phone check.
-8. **Phone.** The main job must work at 390px ([`RESPONSIVE_DESIGN.md`](../../../docs/RESPONSIVE_DESIGN.md)). An app with no row in [`phoneFloorBaseline.json`](../../../e2e/smoke/phoneFloorBaseline.json) may have no accessibility faults and at most 3% small text. Fix them; do not add a row to pass.
-9. **Tier.** Add a row to [`app-quality-tiers.json`](../../../docs/app-quality-tiers.json), `experimental` unless Tiff says otherwise. Nothing fails without it, but the nightly run and the reviewers read it.
-10. **Size.** Both size checks fail on an app with no line. This writes them. It rewrites every app, so keep only your line in [`bundle-size-baseline.json`](../../../docs/bundle-size-baseline.json) and [`page-load-baseline.json`](../../../docs/page-load-baseline.json).
+```bash
+npm run new:app -- <app> "<Name>"
+```
 
-    ```bash
-    node scripts/with-gate-lock.mjs sh -c 'npm run build && npm run report:bundle-size -- --skip-build --update-baseline && npm run check:page-load -- --update-baseline'
-    ```
+`<app>` is the folder name and the address. The script makes an empty app that passes presubmit, and prints every file it made or edited. Then, by hand:
 
-11. **Files it loads.** Commit anything under `public/<app>/` in the same pull request. Borrowed work needs its license and credit (`AGENTS.md` § Never).
-12. **Check.** `npm run check:app-quality`, then `npm run presubmit`.
+1. **Words and look.** Write the description in `index.html`. Draw the icon. Choose the colours in `index.html`, [`appTheme.ts`](../../../src/shared/ui/theme/appTheme.ts) and `<app>.css`: the three must match.
+2. **Docs.** Fill `README.md`, `CUJs.md` and `DESIGN.md` from the card and what Tiff chose, in your own words: the card quotes Tiff, and this repo is public.
+3. **Phone.** The main job must work at 390px ([`RESPONSIVE_DESIGN.md`](../../../docs/RESPONSIVE_DESIGN.md)). A new app may have no accessibility faults and at most 3% small text. Fix them; do not add a row to [`phoneFloorBaseline.json`](../../../e2e/smoke/phoneFloorBaseline.json) to pass.
+4. **Size.** The script records what the empty app weighs. When a size check says the app grew and the growth is needed, record it again. This rewrites every app, so keep only your line in [`bundle-size-baseline.json`](../../../docs/bundle-size-baseline.json) and [`page-load-baseline.json`](../../../docs/page-load-baseline.json).
+
+   ```bash
+   node scripts/with-gate-lock.mjs sh -c 'npm run build && npm run report:bundle-size -- --skip-build --update-baseline && npm run check:page-load -- --update-baseline'
+   ```
+
+5. **Files it loads.** Commit anything under `public/<app>/` in the same pull request. Borrowed work needs its license and credit (`AGENTS.md` § Never).
+6. **Check.** `npm run presubmit`.
 
 ## Before it is listed
 
@@ -53,4 +51,4 @@ Add a row to [`audioPatternRegistry.ts`](../../../src/shared/audio/platform/audi
 
 **Maqam** (small, saves nothing), **Lyrefly** (Drive), **Zine Box** (long jobs), **Muscle Memory** (large files).
 
-If CI catches a step this page missed, fix the page in the same pull request.
+If CI catches a step the script missed, fix the script in the same pull request.

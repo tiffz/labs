@@ -3,10 +3,10 @@
 How agents should design and implement UI so humans spend less time on gestalt, redundancy, and “obviously bad” fixes.
 
 **Canonical human docs:** [`STYLE_GUIDE.md`](../STYLE_GUIDE.md) (parallel surfaces, density), app `DESIGN.md`, [`docs/USER_COPY_STYLE.md`](USER_COPY_STYLE.md).  
-**Workflow skill:** [`labs-ux-journey`](../.cursor/skills/labs-ux-journey/SKILL.md).  
+**Workflow skill:** [`labs-ux-journey`](../.agents/skills/labs-ux-journey/SKILL.md).  
 **Durable journeys:** [`docs/CRITICAL_USER_JOURNEYS.md`](CRITICAL_USER_JOURNEYS.md) → `src/<app>/CUJs.md` after the flow stabilizes.  
-**Performance:** [`docs/PERFORMANCE.md`](PERFORMANCE.md), skill [`labs-performance`](../.cursor/skills/labs-performance/SKILL.md).  
-**Scoped rule:** [`.cursor/rules/ui.mdc`](../.cursor/rules/ui.mdc).
+**Performance:** [`docs/PERFORMANCE.md`](PERFORMANCE.md), skill [`labs-performance`](../.agents/skills/labs-performance/SKILL.md).  
+**Scoped rule:** [`.agents/rules/ui.md`](../.agents/rules/ui.md).
 
 **Hard gate:** [`AGENTS.md`](../AGENTS.md) § Always — post journey sketch in chat **before UI code**.
 

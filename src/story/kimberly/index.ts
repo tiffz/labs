@@ -21,12 +21,6 @@
 
 // Export core utilities
 export { 
-  pick, 
-  pickGenerator, 
-  pickWeightedGenerator, 
-  capitalize, 
-  article, 
-  k as template,
   type Generator,
   type WeightedGenerator
 } from './core';
@@ -36,12 +30,6 @@ import { pick, pickGenerator, capitalize, article, a } from './core';
 
 // Export realistic name generators (primary system)
 export * from './realistic-names';
-
-// Export specific name generators from old system (excluding conflicts)
-export { 
-  Liam, Margaret, Arthur, Zara, Orion, Aria, Cassius, Alex,
-  femaleName, maleName, anyName
-} from './names';
 
 // Export all adjective generators
 export * from './adjectives';
@@ -91,14 +79,6 @@ export * from './genre-aware';
 
 // Export Character class and factory functions
 export {
-  Character,
-  createHero,
-  createVillain,
-  createMentor,
-  createSidekick,
-  createLoveInterest,
-  createRival,
-  createSupportingCharacter,
   type Gender,
   type CharacterRole
 } from './Character';
@@ -206,7 +186,3 @@ export const k = {
   createRival,
   createSupportingCharacter,
 };
-
-// Default export
-export default k;
-

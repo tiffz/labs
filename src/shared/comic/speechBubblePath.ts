@@ -472,30 +472,6 @@ export function fitDialogueLinesWithinHalfH(
   return hardFitBubbleToBox(content, maxHalfW, maxHalfH, panelInnerWidth, shape);
 }
 
-/** @deprecated Use fitDialogueLines */
-export function fitBubbleMetrics(
-  lines: string[],
-  maxHalfW: number,
-): BubbleMetrics {
-  let fontSize = BUBBLE_FONT_SIZE;
-  let metrics = bubbleMetricsForLines(lines, { fontSize, maxHalfW });
-  while (metrics.halfW > maxHalfW && fontSize > MIN_FONT_SIZE) {
-    fontSize -= 1;
-    metrics = bubbleMetricsForLines(lines, { fontSize, maxHalfW });
-  }
-  if (metrics.halfW > maxHalfW) {
-    metrics = {
-      ...metrics,
-      halfW: maxHalfW,
-      halfH: Math.min(metrics.halfH, maxHalfW * maxAspectForShape(metrics.shape)),
-      padX: metrics.padX,
-      padY: metrics.padY,
-      shape: metrics.shape,
-    };
-  }
-  return metrics;
-}
-
 export type TailMouthGeometry = {
   angle: number;
   spread: number;

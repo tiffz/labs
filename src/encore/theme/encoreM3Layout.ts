@@ -24,17 +24,6 @@ export const encoreListToolbarSubRowGap = { xs: 0.75, sm: 1 } as const;
 /** Gap between filter row and table / dashboard surface. */
 export const encoreListSurfaceTopGap = { xs: 0.75, sm: 1 } as const;
 
-/** Song dashboard (grid) view — minimal top chrome so the detail panel gets viewport. */
-export const encoreDashboardPagePaddingTop = { xs: 0.75, sm: 1 } as const;
-
-export const encoreDashboardListHeaderMb = { xs: 0.375, sm: 0.5 } as const;
-
-export const encoreDashboardToolbarGap = { xs: 0.375, sm: 0.5 } as const;
-
-export const encoreDashboardSurfaceTopGap = { xs: 0.25, sm: 0.375 } as const;
-
-export const encoreDashboardSectionGap = { xs: 1.5, sm: 2 } as const;
-
 /** Space between major page regions (header → primary surface). 24dp / 32dp. */
 export const encorePageSectionGap = { xs: 3, sm: 4 } as const;
 

@@ -1,22 +1,12 @@
 import { converter } from 'culori';
-
-import { colorsFromHarmony, mutedBridgePalette } from './harmony';
 import { hueDistance } from './lerpOklch';
 import { fitPaletteToGamut } from './paletteGamut';
 import { polishPaletteColors } from './palettePolish';
-import { clampToProfile, type PaletteGenerationProfile, DEFAULT_PALETTE_PROFILE } from './paletteProfile';
+import { type PaletteGenerationProfile, DEFAULT_PALETTE_PROFILE } from './paletteProfile';
 import { clampColorState } from './formatOklch';
-import type { ColorState, HarmonySystem, PaletteExtractionMethod, PaletteProposal } from './types';
+import type { ColorState, PaletteExtractionMethod, PaletteProposal } from './types';
 
 const toOklch = converter('oklch');
-
-const HARMONY_RULES: Array<{ rule: HarmonySystem | 'dominant' | 'muted'; label: string }> = [
-  { rule: 'dominant', label: 'Dominant hues' },
-  { rule: 'complementary', label: 'Complementary' },
-  { rule: 'triadic', label: 'Triadic' },
-  { rule: 'analogous', label: 'Analogous' },
-  { rule: 'muted', label: 'Muted bridge' },
-];
 
 const EXTRACTION_METHODS: Array<{ method: PaletteExtractionMethod; label: string }> = [
   { method: 'vivid', label: 'Vivid accents' },
@@ -320,42 +310,6 @@ export function extractColorsByMethod(
     default:
       return extractCentroidColors(pool, count, rand);
   }
-}
-
-export function extractDominantColors(pixels: ColorState[], maxColors = 5): ColorState[] {
-  return extractCentroidColors(pixels, maxColors);
-}
-
-export function proposePalettesFromColors(
-  dominant: ColorState[],
-  maxSwatches = 5,
-  profile: PaletteGenerationProfile = DEFAULT_PALETTE_PROFILE,
-): PaletteProposal[] {
-  if (dominant.length === 0) return [];
-  const pivot = clampToProfile(dominant[0]!, profile);
-  const proposals: PaletteProposal[] = [];
-
-  for (const { rule, label } of HARMONY_RULES) {
-    let colors: ColorState[];
-    if (rule === 'dominant') {
-      colors = dominant.slice(0, maxSwatches).map((c) => clampToProfile(c, profile));
-    } else if (rule === 'muted') {
-      colors = mutedBridgePalette(pivot, maxSwatches);
-    } else {
-      colors = colorsFromHarmony(pivot, rule, maxSwatches).map((c) => clampToProfile(c, profile));
-    }
-    proposals.push({
-      id: rule,
-      label,
-      rule,
-      method: rule,
-      colors: fitPaletteToGamut(
-        polishPaletteColors(dedupeColors(colors).slice(0, maxSwatches), profile),
-        profile.gamut,
-      ),
-    });
-  }
-  return proposals;
 }
 
 export function proposePalettesFromPixels(

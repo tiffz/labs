@@ -14,16 +14,17 @@ Single entry for Labs music-app audio: clocks, look-ahead scheduling, mix bus, d
 
 ```text
 Who owns time for this feature?
-├─ App starts/stops transport on AudioContext (Count, Midi loop)
-│  └─ MasterAudioClock / MetronomeEngine as master
-├─ Looping rhythm pattern (Drums, Words main playback)
-│  └─ LoopTransportClock + rhythmPlayer anchor
-├─ Notated score with optional rubato (Piano, Scales)
-│  └─ ScoreTransportClock + BeatMap
+├─ App starts/stops its own metronome (Count, Midi)
+│  └─ MetronomeEngine
+├─ Looping rhythm pattern (Drums, Words)
+│  └─ rhythmPlayer
+├─ Notated score (Scales)
+│  └─ scorePlayback
 ├─ HTML media element (Stanza practice)
-│  └─ MediaTimelineClock — slave to getMediaTime() + anchor
+│  └─ MediaTimelineClock, through usePlatformMediaMetronome and
+│     createMediaTimelineDrumScheduler: follows getMediaTime() + anchor
 └─ Chart measure boundaries (Chords, Encore)
-   └─ LookAheadAudioScheduler measure transport in useChartChordPlayback
+   └─ LookAheadAudioScheduler, in useChartChordPlayback
 ```
 
 ## Decision tree — scheduling
@@ -58,8 +59,7 @@ Need master × channel gain?
 ```text
 Power-user subdivisions / vocal / takadimi?
 └─ MetronomeSplitControl (toggle + chevron panel)
-   Default prefs → legacy click path (zero regression)
-   Non-default → MetronomeRuntimeCoordinator + MetronomeEngine
+   rhythmMetronomeClick plays it, on the clock above; Midi maps the prefs with toMetronomeEngineConfig
 ```
 
 Count Me In keeps its full-screen SubdivisionMixer; other apps use the split control popover.
@@ -74,9 +74,9 @@ See [`audioPatternRegistry.ts`](../src/shared/audio/platform/audioPatternRegistr
 | Midi   | master    | engine     | —                    | —           |
 | Drums  | loop      | look-ahead | look-ahead           | mix bus     |
 | Words  | loop      | look-ahead | look-ahead + backing | mix bus     |
-| Piano  | score     | look-ahead | look-ahead           | mix bus     |
+| Scales | score     | look-ahead | —                    | local mixer |
 | Chords | transport | look-ahead | —                    | mix bus     |
-| Stanza | media     | look-ahead | look-ahead           | mix bus     |
+| Stanza | media     | media poll | media poll           | per layer   |
 | Encore | transport | —          | measure              | mix bus     |
 
 Midi loop capture playback and the Chords/Encore chart transport both run on
@@ -89,8 +89,8 @@ Midi loop capture playback and the Chords/Encore chart transport both run on
 
 ## Lifecycle
 
-`MetronomeEngine.dispose()` (and `MetronomeRuntimeCoordinator.dispose()`) close the
-owned AudioContext. Call from unmount cleanup — `stop()` alone leaves a live audio
+`MetronomeEngine.dispose()` closes its
+AudioContext. Call from unmount cleanup — `stop()` alone leaves a live audio
 thread.
 
 ### Tab hide / resume (required for look-ahead transports)
@@ -172,6 +172,6 @@ E2E: `e2e/smoke/metronome-advanced-settings.spec.ts`
 ## Related docs
 
 - [`PLAYBACK_HOOK_PATTERN.md`](../src/shared/hooks/PLAYBACK_HOOK_PATTERN.md)
-- [`SHARED_UI_CONVENTIONS.md`](../src/shared/SHARED_UI_CONVENTIONS.md) — MetronomeSplitControl, DrumAccentSettingsPanel
+- [`SHARED_UI_CONVENTIONS.md`](../src/shared/SHARED_UI_CONVENTIONS.md) — MetronomeSplitControl
 - [`STANZA_PLAYBACK.md`](STANZA_PLAYBACK.md)
 - [`GESTURE_MEDIA_STABILITY.md`](GESTURE_MEDIA_STABILITY.md) — not this platform; media tiers for Gesture

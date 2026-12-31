@@ -58,7 +58,7 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 - Helper: `e2e/helpers/encorePracticeResourceDnD.ts` — pointer mouse drag (not HTML5 `dragTo`) for dnd-kit
 - Spec: `e2e/smoke/encore-practice-resource-dnd.spec.ts` — paste YouTube link under Listen, drag chip to Play
 - Drop targets: `data-testid="encore-practice-section-drop-<slot>"` on `PracticeResourceSectionDropZone`
-- Rule: `.cursor/rules/encore.mdc`
+- Rule: `.agents/rules/encore.md`
 
 ### Example: Encore guest share preview (P0)
 
@@ -95,7 +95,7 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 - Fixture: `src/muscle/e2e/muscleE2eSeed.ts`, `?e2eSeed=1` gate for Active Reps smoke
 - Specs: `e2e/smoke/muscle-shell.spec.ts`, `muscle-study-journey.spec.ts`
 - Scoped map: `muscle` entry in `scripts/run-scoped-e2e.mjs`
-- Manual QA: `docs/MUSCLE_QA.md`
+- Manual QA: `src/muscle/CUJs.md` § Manual checks
 - **Removed (low ROI):** the WebGL orbit frame-budget smoke and the full-body `missingRequiredBones` audit. Frame-time on headless software-WebGL measured the runner GPU, not the app; required-bone completeness duplicated `src/muscle/anatomy/fullBodyRuntimeInventory.test.ts` + `npm run muscle:audit-export`. CI guards the actionable causes deterministically (`muscleAssetPerfBudget.test.ts`, `canvasPerfGuardrails.test.ts`).
 
 ### Example: Layout heuristics (padding + contrast)
@@ -104,7 +104,9 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 - Browser check: `e2e/helpers/layoutHeuristics.ts` → `runLayoutHeuristicsInBrowser`
 - **DOM text audit:** `e2e/helpers/contrastAudit.ts` → `runContrastAuditInBrowser` (all visible text under a root)
 - Specs: `e2e/smoke/layout-heuristics-gesture.spec.ts`, `layout-heuristics-encore.spec.ts`, `layout-heuristics-sight.spec.ts`
-- Policy: [`docs/A11Y_CONTRAST_GUARD.md`](A11Y_CONTRAST_GUARD.md)
+- Token pairs: `src/shared/test/contrastAuditCore.test.ts`; add a new theme's text and background pairs there
+- Add one when a dark shell can hold dark text (or the reverse), or a person reports text they cannot read. Drive the page into its worst state (error, empty, footer hint) before the audit
+- Limits: it reads solid `color` and `background-color` only, so not gradients, photos or colour swatches, and it skips `aria-hidden` nodes
 - Catches `ux-spec-violation`: content flush to container edges, muted text below WCAG 4.5:1
 
 ### Example: Horizontal scroll guard
@@ -112,7 +114,7 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 - Core math: `src/shared/test/horizontalScrollHeuristicCore.ts` (Vitest)
 - Browser check: `e2e/helpers/horizontalScrollHeuristic.ts` → `runHorizontalScrollHeuristicInBrowser`
 - Specs: extend `layout-heuristics-encore.spec.ts` (Originals song dashboard + `main#main`)
-- Agent rule: `.cursor/rules/ui.mdc` — fix page/panel horizontal scroll on sight; use `data-labs-allow-horizontal-scroll` only for intentional wide regions (tables, notation strips)
+- Agent rule: `.agents/rules/ui.md` — fix page/panel horizontal scroll on sight; use `data-labs-allow-horizontal-scroll` only for intentional wide regions (tables, notation strips)
 
 ### Example: Interaction latency (CUJ step)
 

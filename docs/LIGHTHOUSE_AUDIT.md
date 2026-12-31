@@ -2,7 +2,7 @@
 
 How we use Lighthouse without treating it as the only performance signal.
 
-**Related:** [`docs/PERFORMANCE.md`](PERFORMANCE.md) · [`docs/E2E_SMOKE_CONVENTIONS.md`](E2E_SMOKE_CONVENTIONS.md) · skill [`labs-new-micro-app`](../.cursor/skills/labs-new-micro-app/SKILL.md)
+**Related:** [`docs/PERFORMANCE.md`](PERFORMANCE.md) · [`docs/E2E_SMOKE_CONVENTIONS.md`](E2E_SMOKE_CONVENTIONS.md) · skill [`labs-new-micro-app`](../.agents/skills/labs-new-micro-app/SKILL.md)
 
 ## Honest scope
 
@@ -79,9 +79,9 @@ Also covered elsewhere:
 
 ## Agent workflow
 
-1. New micro-app → follow [`labs-new-micro-app`](../.cursor/skills/labs-new-micro-app/SKILL.md); `check:app-quality` must pass.
-2. New heavy UI → [`labs-ux-journey`](../.cursor/skills/labs-ux-journey/SKILL.md) + CUJ performance row.
-3. User reports slow load → production Lighthouse on that route + [`labs-performance`](../.cursor/skills/labs-performance/SKILL.md).
+1. New micro-app → follow [`labs-new-micro-app`](../.agents/skills/labs-new-micro-app/SKILL.md); `check:app-quality` must pass.
+2. New heavy UI → [`labs-ux-journey`](../.agents/skills/labs-ux-journey/SKILL.md) + CUJ performance row.
+3. User reports slow load → production Lighthouse on that route + [`labs-performance`](../.agents/skills/labs-performance/SKILL.md).
 4. Full portfolio audit → `--smoke-all --production --update-baseline`; triage warnings; do not block merge on first pass.
 
 ## Weekly advisory

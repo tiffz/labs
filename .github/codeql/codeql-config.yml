@@ -18,8 +18,8 @@ name: Labs CodeQL config
 # treating CodeQL as a merge gate at all. See docs/CI_CHECK_VALUE.md.
 
 queries:
-  # Security queries only. Code quality is already covered, and enforced, by ESLint, knip, the
-  # complexity/duplication ratchets, and the full typecheck.
+  # Security queries only. Code quality is already covered, and enforced, by ESLint, knip
+  # and the full typecheck.
   - uses: security-extended
 
 paths-ignore:
@@ -43,5 +43,4 @@ paths-ignore:
   - src/shared/test/**
 
   # Generated.
-  - src/ui/generatedSharedCatalog.ts
   - dist/**

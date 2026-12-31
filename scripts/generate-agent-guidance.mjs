@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 // Fans out .agents/ (the only source, in Antigravity's native format) into
-// .cursor/, .claude/ and .mcp.json. Never edit the generated copies.
+// .claude/ and .mcp.json. Never edit the generated copies.
 
 const scriptFilePath = decodeURIComponent(new URL(import.meta.url).pathname);
 const repoRoot = path.resolve(path.dirname(scriptFilePath), '..');
@@ -12,8 +12,6 @@ const checkMode = process.argv.includes('--check');
 
 const AGENTS_RULES_DIR = path.join(repoRoot, '.agents/rules');
 const AGENTS_SKILLS_DIR = path.join(repoRoot, '.agents/skills');
-const CURSOR_RULES_DIR = path.join(repoRoot, '.cursor/rules');
-const CURSOR_SKILLS_DIR = path.join(repoRoot, '.cursor/skills');
 const CLAUDE_RULES_DIR = path.join(repoRoot, '.claude/rules');
 const CLAUDE_SKILLS_DIR = path.join(repoRoot, '.claude/skills');
 const AGENTS_REVIEWERS_DIR = path.join(repoRoot, '.agents/agents');
@@ -88,14 +86,6 @@ function ruleNameSet() {
   );
 }
 
-/** Rewrites links to known rule files from .md to .mdc, for the Cursor target only. */
-function rewriteRuleLinksForCursor(body, knownRuleNames) {
-  return body.replace(
-    /((?:\.\.\/)*(?:rules\/)?)([A-Za-z0-9_-]+)\.md\b/g,
-    (match, prefix, name) => (knownRuleNames.has(name) ? `${prefix}${name}.mdc` : match)
-  );
-}
-
 // ---- Rules ----
 
 /** Antigravity cuts a rule file off here without saying so (antigravity.google/docs/rules). */
@@ -107,7 +97,7 @@ const RULE_FILE_LIMIT_BYTES = 24_000;
  * Throws on anything Antigravity would not load. It drops a rule whose `trigger` is missing or
  * misspelled without a word. `trigger: glob` is out because Antigravity matches absolute paths and
  * our globs start at the repo root (docs/AGENT_HARNESS.md). With `model_decision` it lists the path
- * and description, and the agent decides whether to open the rule. Claude Code and Cursor use `globs`.
+ * and description, and the agent decides whether to open the rule. Claude Code uses `globs`.
  */
 function ruleGlobs(baseName, frontmatter) {
   const trigger = frontmatter.get('trigger');
@@ -160,23 +150,6 @@ function alwaysOnGuidance(claudeRuleFiles) {
   return parts.sort((a, b) => b[1] - a[1]);
 }
 
-function generateRuleForCursor(baseName, frontmatter, body, knownRuleNames) {
-  const description = frontmatter.get('description');
-  const globs = ruleGlobs(baseName, frontmatter);
-
-  const parts = ['---'];
-  if (description) parts.push(`description: ${description}`);
-  if (!globs) parts.push('alwaysApply: true');
-  if (globs && globs.length > 0) {
-    parts.push('globs:');
-    for (const glob of globs) parts.push(`  - ${glob}`);
-  }
-  parts.push('---', '');
-  parts.push(GENERATED_NOTE.replace('{source}', `rules/${baseName}.md`));
-  parts.push('', rewriteRuleLinksForCursor(body, knownRuleNames).trimEnd(), '');
-  return parts.join('\n');
-}
-
 function generateRuleForClaude(baseName, frontmatter, body) {
   const description = frontmatter.get('description');
   const globs = ruleGlobs(baseName, frontmatter);
@@ -198,22 +171,17 @@ function generateRuleForClaude(baseName, frontmatter, body) {
 }
 
 function generateRules() {
-  const knownRuleNames = ruleNameSet();
-  const baseNames = [...knownRuleNames].sort();
-
-  const cursorFiles = new Map();
   const claudeFiles = new Map();
 
-  for (const baseName of baseNames) {
+  for (const baseName of [...ruleNameSet()].sort()) {
     const sourceAbs = path.join(AGENTS_RULES_DIR, `${baseName}.md`);
     const content = fs.readFileSync(sourceAbs, 'utf8');
     const { frontmatter, body } = parseFrontmatter(content);
 
-    cursorFiles.set(`${baseName}.mdc`, generateRuleForCursor(baseName, frontmatter, body, knownRuleNames));
     claudeFiles.set(`${baseName}.md`, generateRuleForClaude(baseName, frontmatter, body));
   }
 
-  return { cursorFiles, claudeFiles };
+  return claudeFiles;
 }
 
 // ---- Skills ----
@@ -237,14 +205,12 @@ function walkSkillTree(sourceDir) {
 }
 
 function generateSkills() {
-  const knownRuleNames = ruleNameSet();
   const skillNames = fs
     .readdirSync(AGENTS_SKILLS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
 
-  const cursorFiles = new Map();
   const claudeFiles = new Map();
 
   for (const skillName of skillNames) {
@@ -255,20 +221,17 @@ function generateSkills() {
       const outKey = `${skillName}/${relPath}`;
 
       if (!isMd) {
-        cursorFiles.set(outKey, buf);
         claudeFiles.set(outKey, buf);
         continue;
       }
 
       const raw = buf.toString('utf8');
-      const noted = isSkillMd ? insertNoteAfterFrontmatter(raw, `skills/${skillName}/SKILL.md`) : raw;
 
-      claudeFiles.set(outKey, noted);
-      cursorFiles.set(outKey, rewriteRuleLinksForCursor(noted, knownRuleNames));
+      claudeFiles.set(outKey, isSkillMd ? insertNoteAfterFrontmatter(raw, `skills/${skillName}/SKILL.md`) : raw);
     }
   }
 
-  return { cursorFiles, claudeFiles };
+  return claudeFiles;
 }
 
 // ---- Claude Code: reviewer subagents and MCP servers ----
@@ -401,19 +364,15 @@ function pointerReadme(kind, agentsPath, { claudeRuleScope = false } = {}) {
 const rules = generateRules();
 const skills = generateSkills();
 
-rules.cursorFiles.set('README.md', pointerReadme('Cursor rules', '.agents/rules/README.md'));
-rules.claudeFiles.set(
+rules.set(
   'README.md',
   pointerReadme('Claude Code rules', '.agents/rules/README.md', { claudeRuleScope: true }),
 );
-skills.cursorFiles.set('README.md', pointerReadme('Cursor skills', '.agents/skills/README.md'));
-skills.claudeFiles.set('README.md', pointerReadme('Claude Code skills', '.agents/skills/README.md'));
+skills.set('README.md', pointerReadme('Claude Code skills', '.agents/skills/README.md'));
 
 const mismatches = [
-  ...diffAndWrite(CURSOR_RULES_DIR, rules.cursorFiles, { check: checkMode }),
-  ...diffAndWrite(CLAUDE_RULES_DIR, rules.claudeFiles, { check: checkMode }),
-  ...diffAndWrite(CURSOR_SKILLS_DIR, skills.cursorFiles, { check: checkMode }),
-  ...diffAndWrite(CLAUDE_SKILLS_DIR, skills.claudeFiles, { check: checkMode }),
+  ...diffAndWrite(CLAUDE_RULES_DIR, rules, { check: checkMode }),
+  ...diffAndWrite(CLAUDE_SKILLS_DIR, skills, { check: checkMode }),
   ...diffAndWrite(CLAUDE_AGENTS_DIR, generateClaudeAgents(), { check: checkMode }),
   ...syncFile(CLAUDE_MCP, generateClaudeMcp(), { check: checkMode }),
 ];
@@ -435,7 +394,7 @@ if (checkMode) {
     for (const [what, now, limit] of overLimit) console.error(`${now} ${what}; the limit is ${limit}. Replace or delete one first.`);
     process.exit(1);
   }
-  const alwaysOn = alwaysOnGuidance(rules.claudeFiles);
+  const alwaysOn = alwaysOnGuidance(rules);
   const total = alwaysOn.reduce((sum, [, chars]) => sum + chars, 0);
   if (total > ALWAYS_ON_BUDGET_CHARS) {
     console.error(`Always-on agent guidance is ${total} characters; the budget is ${ALWAYS_ON_BUDGET_CHARS}. Largest first:`);
@@ -448,7 +407,7 @@ if (checkMode) {
 }
 
 if (mismatches.length > 0) {
-  console.log(`Generated .cursor/, .claude/ and .mcp.json from .agents/ (${mismatches.length} file(s) changed).`);
+  console.log(`Generated .claude/ and .mcp.json from .agents/ (${mismatches.length} file(s) changed).`);
 } else {
   console.log('Generated copies already up to date with .agents/.');
 }

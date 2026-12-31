@@ -1,6 +1,6 @@
 # Agent rules
 
-The source for `.cursor/rules/` and `.claude/rules/`, which are generated. A rule loads when you touch a matching file, or your tool lists its description and you open it. How to write one: [`agent-guidance.md`](agent-guidance.md).
+The source for `.claude/rules/`, which is generated. A rule loads when you touch a matching file, or your tool lists its description and you open it. How to write one: [`agent-guidance.md`](agent-guidance.md).
 
 | Rule                                                           | Read it for                                             |
 | -------------------------------------------------------------- | ------------------------------------------------------- |

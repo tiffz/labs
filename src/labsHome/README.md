@@ -14,4 +14,4 @@ Source of truth for the app directory shown on `/` (`src/index.html`) and the ex
 2. Add an `.app-icon.<app>` rule in `public/styles/index.css`.
 3. Run `npm run generate:labs-catalog` and commit both the manifest and rendered HTML.
 
-Full new-app steps: skill [`labs-new-micro-app`](../../.cursor/skills/labs-new-micro-app/SKILL.md).
+Full new-app steps: skill [`labs-new-micro-app`](../../.agents/skills/labs-new-micro-app/SKILL.md).

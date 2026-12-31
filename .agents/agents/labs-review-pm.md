@@ -81,8 +81,8 @@ asset-, 3D-, or media-heavy asks, apply the feasibility check (`AGENTS.md` § Al
 the manual-labor yield and recommend against low-yield paths before any code.
 
 **5. Decision hygiene.** If the verdict is "not now," require the repo's
-**"Consciously skipped (decided, not forgotten)"** pattern from
-`docs/TECH_DEBT_ROADMAP.md`: state the decision and a **named re-open trigger**
+**"Decided not to do"** pattern from
+`docs/PROCESS_BACKLOG.md`: state the decision and a **named re-open trigger**
 (e.g. "when the friend needs write access," "when a second concurrent editor
 exists"). Deferrals must be durable, not forgotten.
 

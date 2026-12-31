@@ -23,7 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
-      group: pages-deploy-${{ github.ref }}
+      # A real rollback shares the deploy's group, so the two cannot race. A rehearsal deploys nothing,
+      # and in that group it would cancel a deploy that is running.
+      group: ${{ inputs.dry_run && format('rollback-rehearsal-{0}', github.ref) || format('pages-deploy-{0}', github.ref) }}
       cancel-in-progress: true
 
     environment:

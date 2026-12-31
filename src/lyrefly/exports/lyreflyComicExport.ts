@@ -1,3 +1,4 @@
+import { triggerBlobDownload } from '../../shared/utils/triggerBlobDownload';
 import type { ComicProject, PageNode, PageRevision } from '../types';
 import { loadRevisionBlobUrl } from '../db/lyreflyProjectMutations';
 import {
@@ -6,7 +7,6 @@ import {
   composeVerticalScrollBlob,
   createDistributionPdf,
   createFacingSpreadPdf,
-  downloadBlob,
   mixamFileNameFromDisplayName,
   resizeImageBlobForPlatform,
   splitSpreadImage,
@@ -82,7 +82,7 @@ export async function downloadLyreflyMixamZip(
   }));
   const zip = await buildMixamZipBlob(entries);
   const safeTitle = project.title.replace(/[^\w\s-]+/g, '').trim() || 'comic';
-  downloadBlob(zip, `${safeTitle} - Mixam pages.zip`);
+  triggerBlobDownload(zip, `${safeTitle} - Mixam pages.zip`);
 }
 
 export async function downloadLyreflyDistributionPdf(
@@ -97,7 +97,7 @@ export async function downloadLyreflyDistributionPdf(
     })),
     onProgress,
   );
-  downloadBlob(pdf, buildLabsDownloadFileName([project.title || 'comic'], 'pdf'));
+  triggerBlobDownload(pdf, buildLabsDownloadFileName([project.title || 'comic'], 'pdf'));
 }
 
 /** Single long JPEG matching scroll preview order (spreads split left→right). */
@@ -115,7 +115,7 @@ export async function downloadLyreflyScrollImage(
     }
   }
   const blob = await composeVerticalScrollBlob(segments);
-  downloadBlob(blob, buildLabsDownloadFileName([project.title || 'comic', 'Scroll'], 'jpg'));
+  triggerBlobDownload(blob, buildLabsDownloadFileName([project.title || 'comic', 'Scroll'], 'jpg'));
 }
 
 /** Book-preview PDF: facing spreads — digital (screen) or print-ready (keeps blank pads). */
@@ -134,7 +134,7 @@ export async function downloadLyreflyBookSpreadPdf(
   const views = buildComicSpreadViews(previewPages);
   const pdf = await createFacingSpreadPdf(views, format, onProgress);
   const formatLabel = format === 'print' ? 'Print' : 'Digital';
-  downloadBlob(
+  triggerBlobDownload(
     pdf,
     buildLabsDownloadFileName([project.title || 'comic', 'Book', formatLabel], 'pdf'),
   );
@@ -160,5 +160,5 @@ export async function downloadLyreflyPlatformZip(
   );
   const zip = await buildMixamZipBlob(entries);
   const safeTitle = project.title.replace(/[^\w\s-]+/g, '').trim() || 'comic';
-  downloadBlob(zip, `${safeTitle} - ${preset.label}.zip`);
+  triggerBlobDownload(zip, `${safeTitle} - ${preset.label}.zip`);
 }

@@ -36,7 +36,15 @@
       }
     ]
   },
-  "siblings": "Stanza drums and Stanza metronome clicks both moved onto MediaHitQueue in PR 538; Encore and Chords chart playback were audited alongside them in the same PR.",
+  "siblings": {
+    "search": "Every user of the metronome and drum schedulers in src: Stanza, Chords and the chart playback that Encore shares.",
+    "found": [
+      {
+        "where": "useMediaTimelineDrumScheduler.ts (Stanza drums) and gridMetronomePlayback.ts (Stanza clicks and Chords) each queued sound their own way; both use MediaHitQueue now",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "Drums and metronome clicks diverge by more than one tick on a shared clock or playbackTiming.fuzz.test.ts drops or delays beat 1.",
   "fix": {
     "prs": [538],

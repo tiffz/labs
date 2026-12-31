@@ -30,7 +30,7 @@ When guidance conflicts, follow [`AGENTS.md`](../AGENTS.md) § Precedence, the o
 - `docs/design-explorations/`
   - Non-binding spikes (see [`design-explorations/README.md`](design-explorations/README.md)). Below ADRs and `DEVELOPMENT.md`. Prefer **superseded stubs** over long obsolete option essays.
 - AI helper docs
-  - Root [`AGENTS.md`](../AGENTS.md), nested `src/<app>/AGENTS.md`, [`.cursor/rules/README.md`](../.cursor/rules/README.md), [`.cursor/skills/README.md`](../.cursor/skills/README.md).
+  - Root [`AGENTS.md`](../AGENTS.md), nested `src/<app>/AGENTS.md`, [`.agents/rules/README.md`](../.agents/rules/README.md), [`.agents/skills/README.md`](../.agents/skills/README.md).
   - Link canonical policy; do not duplicate (see [`DOCUMENTATION_STRATEGY.md`](DOCUMENTATION_STRATEGY.md) § Agent context map).
   - App `GEMINI.md` files are **redirects only**.
 
@@ -56,16 +56,16 @@ Short form: skill or rule → one canonical doc. Add what the agent lacks; omit 
 
 During code review and **quarterly maintenance** (or after major agent-workflow changes), verify:
 
-- [`AGENTS.md`](../AGENTS.md), [`.cursor/rules/README.md`](../.cursor/rules/README.md), [`.cursor/skills/README.md`](../.cursor/skills/README.md), and commands in `package.json` stay aligned.
-- Each repo skill under [`.cursor/skills/`](../.cursor/skills/README.md): `name` matches directory; `description` includes trigger keywords for its workflow; at most 200 characters. Run `npm run check:agent-docs` (and optional `npx skills-ref validate .cursor/skills/<name>` per [Agent Skills spec](https://agentskills.io/specification)).
+- [`AGENTS.md`](../AGENTS.md), [`.agents/rules/README.md`](../.agents/rules/README.md), [`.agents/skills/README.md`](../.agents/skills/README.md), and commands in `package.json` stay aligned.
+- Each repo skill under [`.agents/skills/`](../.agents/skills/README.md): `name` matches directory; `description` includes trigger keywords for its workflow; at most 200 characters. Run `npm run check:agent-docs` (and optional `npx skills-ref validate .agents/skills/<name>` per [Agent Skills spec](https://agentskills.io/specification)).
 - CI behavior described in docs matches `.github/workflows/*`.
 - Hook behavior described in docs matches `.husky/*`.
-- Shared boundary documentation matches `src/shared/importBoundaries.test.ts`.
+- Shared boundary documentation matches `scripts/check-import-boundaries.mjs`.
 - App-level docs still match actual entrypoints and dependencies.
 - Micro-app font and responsive UI policy in `DEVELOPMENT.md` (Micro-app UI stability) still matches `src/shared/ui/fonts/appFonts.ts` and `e2e/visual/` practices.
 - SPA shell policy in `DEVELOPMENT.md` ("SPA Shell Hardening", "Accessibility Baseline", "Cross-Platform Viewport", "Bundle Splitting") matches:
   - `src/shared/spaGuardrails.test.ts` (asserts every `src/*/index.html` and `App.tsx` follows the policy)
   - `src/shared/templates/app-index.starter.html` (canonical HTML starter)
-  - `.cursor/rules/platform.mdc`, `.cursor/rules/ui.mdc`
+  - `.agents/rules/platform.md`, `.agents/rules/ui.md`
   - `eslint.config.js` enforced `jsx-a11y` rule set
   - `vite.config.ts` `manualChunks` map and `transformIndexHtml` install-block script

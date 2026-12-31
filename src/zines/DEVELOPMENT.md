@@ -207,7 +207,7 @@ Painting multi-megapixel data URLs into Spread grids and edit slots dominated de
 - Prefer `bookletPreviewSrc` / `previewImages` / `thumbnailUrl` in `SpreadPreview`, library chips, and edit slots.
 - Use full-res only for PDF export, print sheet capture, and booklet image ZIP/scroll/spreads downloads.
 - After combine/split, regenerate real thumbs (do not leave UI pointing at full-res blobs).
-- Cursor rule: `.cursor/rules/zines.mdc`.
+- Agent rule: `.agents/rules/zines.md`.
 
 ### Deferred
 

@@ -29,13 +29,15 @@ src/count/
 ├── App.tsx              # Shell + state
 ├── ARCHITECTURE.md      # Current design decisions; read first if you're editing
 ├── FUTURE_SUBDIVISIONS.md
-├── analysis/            # Subdivision pattern math
 ├── components/          # UI primitives specific to count
 ├── engine/              # Pulse scheduler / subdivision engine
 ├── hooks/               # State hooks
 ├── storage/             # Saved song profiles (tempo, meter, grouping, subdivision, volumes)
 └── styles/              # Pulse and layout CSS
 ```
+
+Parked on 2026-12-30, restore from `39fac31a`: the mic and MIDI timing analysis (`analysis/`), Quiet Count, the
+timing gauge and the vocal fatigue guard.
 
 See `ARCHITECTURE.md` in this directory for the detailed engine design and timing guarantees.
 

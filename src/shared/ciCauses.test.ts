@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   mkdtempSync,
   mkdirSync,
@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   CAUSES_DIR,
@@ -16,6 +16,7 @@ import {
   explainRun,
   loadCauses,
   problemsWith,
+  readKnownClasses,
   runsToTrust,
   stateOf,
   weeklyTrend,
@@ -31,11 +32,7 @@ const DAY = 86_400_000;
 const NOW = Date.parse('2026-12-20T00:00:00Z');
 const at = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
 
-/** Labels defined as a bullet, not every code span in the doc: a file name must not pass as a class. */
-const classDoc = readFileSync('docs/CONTINUOUS_PROCESS_IMPROVEMENT.md', 'utf8');
-const knownClasses = new Set(
-  [...classDoc.matchAll(/^- `([^`]+)`/gm)].map((m) => m[1])
-);
+const knownClasses = readKnownClasses();
 
 const step = (level: string, basis = 'measured') => ({
   because: `a ${level}`,
@@ -53,7 +50,7 @@ const cause = (over: Record<string, unknown> = {}) => ({
   rate: { red: 1, of: 10 },
   match: [{ test: 'a.spec.ts', error: 'late' }],
   whys: { 'Why did it fail?': [step('event'), step('code'), step('system')] },
-  siblings: 'none found',
+  siblings: { search: 'every other test in the file', found: [] },
   wrongIf: 'it fails again',
   fix: { prs: [5], scope: 'case', change: 'a fix', guard: 'package.json' },
   ...over,
@@ -111,7 +108,7 @@ describe('the records in docs/ci-failures', () => {
 describe('problemsWith', () => {
   it('accepts a complete record', () => expect(problems(cause())).toEqual([]));
 
-  it.each([
+  it.each<[string, Record<string, unknown>, string]>([
     [
       'a chain that stops early',
       { whys: { 'Why?': [step('event'), step('system')] } },
@@ -136,6 +133,21 @@ describe('problemsWith', () => {
       'say where you measured it',
     ],
     ['no look at what else could break', { siblings: '' }, '`siblings`'],
+    ['siblings in one line of any text', { siblings: 'none found' }, '`search`'],
+    ['a search with no findings, not even an empty list', { siblings: { search: 'all of e2e/' } }, '`found`'],
+    ...['Drums was not checked.', 'Not checked', 'Nobody has looked at Drums', "We didn't check Drums", 'Drums has yet to be checked', 'none', 'n/a', 'None found in e2e/'].map((search): [string, Record<string, unknown>, string] => [
+      `a search nobody did: ${search}`,
+      { siblings: { search, found: [] } },
+      'Look now',
+    ]),
+    [
+      'a finding nobody checked',
+      { siblings: { search: 'all apps', found: [{ where: 'Drums', issue: 'was not checked here' }] } },
+      'Look now',
+    ],
+    ...[{ where: 'Drums' }, { where: 'Drums', fixed: false }, { fixed: true }, { where: 'Drums', fixed: true, issue: 'x' }].map(
+      (found): [string, Record<string, unknown>, string] => [`the finding ${JSON.stringify(found)}`, { siblings: { search: 'all apps', found: [found] } }, '`siblings.found`']
+    ),
     ['nothing that could prove it wrong', { wrongIf: '' }, '`wrongIf`'],
     ['a class nobody defined', { class: 'bad-luck' }, '`class`'],
     ['a file name as a class', { class: 'PROCESS_BACKLOG.md' }, '`class`'],
@@ -165,6 +177,16 @@ describe('problemsWith', () => {
     ['no failure rate', { rate: undefined }, '`rate`'],
   ])('rejects %s', (_name, over, message) => {
     expect(problems(cause(over)).join('\n')).toContain(message);
+  });
+
+  it.each(['The test does not check the second beat.', 'Every test that did look. The value is not checked by the page.'])(
+    'takes a true sentence about a test: %s',
+    (search) => expect(problems(cause({ siblings: { search, found: [] } }))).toEqual([]),
+  );
+
+  it('takes a finding that is fixed, or that says what is still wrong', () => {
+    const found = [{ where: 'Drums', fixed: true }, { where: 'Words', issue: 'the same wait; read, not measured' }];
+    expect(problems(cause({ siblings: { search: 'all apps', found } }))).toEqual([]);
   });
 
   it('lets an inference stand without a source, since it says what it is', () => {
@@ -516,5 +538,21 @@ describe('the command', () => {
         )![1]
     );
     expect(named.sort()).toEqual(names.sort());
+  });
+
+  it('gives no report while a record here says nobody looked', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ci-causes-'));
+    try {
+      for (const dir of [CAUSES_DIR, '.github/workflows']) mkdirSync(join(root, dir), { recursive: true });
+      const classes = 'docs/CONTINUOUS_PROCESS_IMPROVEMENT.md';
+      writeFileSync(join(root, classes), readFileSync(classes));
+      const thin = cause({ id: undefined, fix: { prs: [], scope: 'case', change: 'x' }, siblings: { search: 'Drums was not checked', found: [] } });
+      writeFileSync(join(root, CAUSES_DIR, 'thin.json'), JSON.stringify(thin));
+      const { status, stdout } = spawnSync('node', [resolve('scripts/ci-causes.mjs')], { cwd: root, encoding: 'utf8' });
+      expect(stdout).toContain('thin.json `siblings`: "not checked" is not an answer');
+      expect(status).toBe(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -6,7 +6,6 @@ paths:
   - 'playwright.config.ts'
   - 'scripts/check-import-boundaries.mjs'
   - 'src/**/routes/**/*'
-  - 'src/shared/importBoundaries.test.ts'
   - 'workers/**/*'
   - 'src/shared/debug/**'
   - 'src/shared/utils/serverLogger.ts'
@@ -26,7 +25,7 @@ paths:
 
 ## An app's `index.html`
 
-Copy [`app-index.starter.html`](../../src/shared/templates/app-index.starter.html), and add the page to `MULTI_APP_INPUTS` in `vite.config.ts` (skill `labs-new-micro-app` has the rest). `spaGuardrails.test.ts` checks most of the head. It does not check that:
+`npm run new:app -- <id> "<name>"` makes it from [the starter](../../src/shared/templates/app-index.starter.html) (skill `labs-new-micro-app` has the rest). `spaGuardrails.test.ts` checks most of the head. It does not check that:
 
 - `color-scheme` and the inline critical `<style>` match the app's resting background, and that style stays under 400 bytes.
 - The page keeps the starter's `lang`, charset, viewport and `no-cache` tags.

@@ -35,7 +35,10 @@
       }
     ]
   },
-  "siblings": "The e2e suite blocks outside hosts. Deploys already retry GitHub Pages errors. The live check was the only one left.",
+  "siblings": {
+    "search": "Every check that needs an outside host. The e2e suite blocks them, and deploys already retry GitHub Pages errors. The live check was the only one left.",
+    "found": []
+  },
   "wrongIf": "A 503 lasts past the second load. Then visitors see it too, and the check is right to fail.",
   "fix": {
     "prs": [371],

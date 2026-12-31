@@ -1,2 +1,2 @@
 // Re-export drum symbols from shared module
-export { drawDrumSymbol, getDrumSymbolChar } from '../../shared/notation/drumSymbols';
+export { drawDrumSymbol } from '../../shared/notation/drumSymbols';

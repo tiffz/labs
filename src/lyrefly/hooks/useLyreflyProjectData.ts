@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 
 import { resolveDexieLiveQuery } from '../../shared/dexie/resolveDexieLiveQuery';
 import { lyreflyDb } from '../db/lyreflyDb';
-import type { ComicArchiveBinder, ComicArtVersion, ComicProject, PageNode, PageRevision, ScriptDocument, SketchbookSeed, VisualDevAsset } from '../types';
+import type { ComicArchiveBinder, ComicArtVersion, ComicProject, PageNode, PageRevision, ScriptDocument, VisualDevAsset } from '../types';
 import type { LyreflyStageCompletionContext } from '../workflow/lyreflyWorkflowCompletion';
 
 export function useLyreflyProject(projectId: string | null): {
@@ -97,20 +97,6 @@ export function useLyreflyArtVersions(projectId: string | null): {
   }, [projectId]);
   const { value, hydrated } = resolveDexieLiveQuery(raw, []);
   return { artVersions: value, artVersionsHydrated: hydrated };
-}
-
-export function useSketchbookSeeds(): {
-  seeds: SketchbookSeed[];
-  seedsHydrated: boolean;
-} {
-  const raw = useLiveQuery(async () => {
-    const rows = await lyreflyDb.sketchbookSeeds.toArray();
-    return rows
-      .filter((s) => s.status === 'active')
-      .sort((a, b) => a.sortOrder - b.sortOrder || b.updatedAt.localeCompare(a.updatedAt));
-  }, []);
-  const { value, hydrated } = resolveDexieLiveQuery(raw, []);
-  return { seeds: value, seedsHydrated: hydrated };
 }
 
 export function useLyreflyStageContext(project: ComicProject | null): LyreflyStageCompletionContext {

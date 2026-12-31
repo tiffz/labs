@@ -36,3 +36,7 @@ An incremental clicker game featuring an adorable cat in a 2D side-view world en
 ## Development
 
 See [`../../AGENTS.md`](../../AGENTS.md) for agent workflow and `DEVELOPMENT.md` for architecture decision records.
+
+## Parked
+
+Deleted on 2026-12-30, restore from `39fac31a`: the notification queue.

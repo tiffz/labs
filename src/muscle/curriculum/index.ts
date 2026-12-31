@@ -57,8 +57,6 @@ export function getFundamentalsGateNodes(): MuscleMemoryNode[] {
 }
 
 export {
-  curriculumNodeIdFromZAnatomyName,
   resolveCurriculumNodeId,
   zAnatomyNamesForNodeId,
-  Z_ANATOMY_BRIDGE,
 } from './zAnatomyBridge';

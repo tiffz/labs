@@ -7,8 +7,6 @@ import react from '@vitejs/plugin-react';
 import { resolve, basename, dirname } from 'path';
 import { copyFileSync, rmSync, realpathSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { visualizer } from 'rollup-plugin-visualizer';
-import { compression } from 'vite-plugin-compression2';
 import {
   buildAppBasePathsFromEntryPaths,
   getCanonicalTrailingSlashRedirect,
@@ -293,7 +291,7 @@ export default defineConfig({
     rollupOptions: {
       input: MULTI_APP_INPUTS,
       output: {
-        manualChunks: (id: string) => {
+        manualChunks: (id: string, { getModuleInfo }) => {
           if (id.includes('node_modules')) {
             // Two shared chunks. `vendor` is React, Emotion and what the MUI theme needs: every app
             // loads it. `vendor-ui` is the MUI components, which import `vendor`. An older split broke
@@ -316,6 +314,15 @@ export default defineConfig({
             if (/node_modules[/\\]@mui[/\\]material[/\\]/.test(id) && !MUI_THEME.test(id)) {
               return 'vendor-ui';
             }
+            // The icons stay out of `vendor` too: they import only `SvgIcon`, and every app waited for all
+            // 200 while most show a few or none. Each now goes with the screens that show it. The few that
+            // three or more folders under src use share one file, or each would be its own request.
+            if (/node_modules[/\\]@mui[/\\]icons-material[/\\]/.test(id)) {
+              const folders = (getModuleInfo(id)?.importers ?? []).map(
+                (path) => /.*[/\\]src[/\\]([^/\\]+)/.exec(path)?.[1],
+              );
+              return new Set(folders.filter(Boolean)).size >= 3 ? 'vendor-icons' : undefined;
+            }
             if (isReactCore || (id.includes('@mui/') && !isDatePicker) || id.includes('@emotion/')) {
               return 'vendor';
             }
@@ -328,10 +335,10 @@ export default defineConfig({
             // chunk previously co-located React core, so corp/drums/words/etc.
             // eagerly modulepreloaded Three.js despite never importing it.
             // Muscle/forms pull three via their own (preferably lazy) imports.
-            // Keep pdf-lib + file-saver out of the zines main chunk so that
-            // the initial load does not ship ~200 KB gzip of PDF code. These
-            // are only pulled in when the user exports a zine.
-            if (id.includes('/pdf-lib/') || id.includes('/file-saver/')) {
+            // Keep pdf-lib out of the zines main chunk so that
+            // the initial load does not ship ~200 KB gzip of PDF code. It
+            // is only pulled in when the user exports a zine.
+            if (id.includes('/pdf-lib/')) {
               return 'pdf-lib';
             }
           }
@@ -365,8 +372,6 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       'jszip',
-      'midi-json-parser',
-      'webmscore',
       'react',
       'react-dom',
       'react/jsx-runtime',
@@ -1299,19 +1304,6 @@ export default defineConfig({
         rmSync(resolve(outDir, '.hidden'), { recursive: true, force: true });
       },
     } satisfies Plugin] : []),
-    ...(!SKIP_DEPLOY_PLUGINS ? [compression({
-      algorithms: ['gzip'],
-    })] : []),
-    ...(!SKIP_DEPLOY_PLUGINS ? [compression({
-      algorithms: ['brotliCompress'],
-    })] : []),
-    // Bundle analyzer - only in analyze mode
-    ...(!SKIP_DEPLOY_PLUGINS && process.env.ANALYZE ? [visualizer({
-      filename: 'dist/stats.html',
-      open: true,
-      gzipSize: true,
-      brotliSize: true,
-    })] : []),
   ],
   test: {
     globals: true,
@@ -1400,7 +1392,6 @@ export default defineConfig({
         '**/*.test.{ts,tsx}',
         '**/*.spec.{ts,tsx}',
         '**/test/**',
-        'ui/generatedSharedCatalog.ts',
       ],
       // Soft floors ~5pts below the measured 2026-07 baseline under Vitest 4's
       // AST-aware v8 remapping (lines 41.3%, stmts 39.9%, functions 35.1%,

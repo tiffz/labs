@@ -128,8 +128,8 @@ When adding or editing a playback bar, practice rail, or sticky header with icon
 
 - `npm run check:chrome-ui` — focus tokens present in `appSharedThemes.css` + utilities in `labsChrome.css`
 - `npm run check:menu-a11y` — split control overflow + `.labs-focus-ring-host` on metronome
-- ESLint `jsx-a11y` + rule `ui.mdc`
-- Agents: `.cursor/rules/ui.mdc`
+- ESLint `jsx-a11y` + rule `ui.md`
+- Agents: `.agents/rules/ui.md`
 
 ## Migration notes
 

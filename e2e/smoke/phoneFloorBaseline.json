@@ -3,40 +3,26 @@
     "smallText": 9
   },
   "/cats/": {
-    "smallText": 25
+    "smallText": 20
   },
   "/chords/": {
     "a11y": {
       "color-contrast": 1
-    },
-    "smallText": 4
-  },
-  "/corp/": {
-    "smallText": 2
+    }
   },
   "/count/": {
     "smallText": 32
   },
-  "/drums/": {
-    "smallText": 4
-  },
-  "/encore/": {
-    "smallText": 3
-  },
   "/forms/": {
-    "smallText": 19
+    "smallText": 18
   },
   "/melodia/": {
     "a11y": {
       "color-contrast": 1
-    },
-    "smallText": 1
+    }
   },
   "/maqam/": {
-    "smallText": 35
-  },
-  "/midi/": {
-    "smallText": 1
+    "smallText": 34
   },
   "/pitch/": {
     "smallText": 24
@@ -44,41 +30,22 @@
   "/scales/": {
     "smallText": 1
   },
-  "/stanza/": {
-    "smallText": 2
-  },
-  "/story/": {
-    "smallText": 1
-  },
   "/sight/": {
     "a11y": {
       "color-contrast": 1
-    },
-    "smallText": 3
-  },
-  "/gesture/": {
-    "smallText": 2
-  },
-  "/zinebox/": {
-    "smallText": 4
-  },
-  "/lyrefly/": {
-    "smallText": 2
+    }
   },
   "/palette/": {
     "a11y": {
       "color-contrast": 2
     },
-    "smallText": 10
+    "smallText": 8
   },
   "/scrapboard/": {
     "smallText": 85
   },
-  "/lyrefly/?e2eSeed=1": {
-    "smallText": 4
-  },
   "/lyrefly/?e2eSeed=1#/project/e2e00000-0000-4000-8000-00000e2e0001/profile": {
-    "smallText": 11
+    "smallText": 10
   },
   "/lyrefly/?e2eSeed=1#/project/e2e00000-0000-4000-8000-00000e2e0001/art": {
     "a11y": {
@@ -87,35 +54,22 @@
     "smallText": 19
   },
   "/gesture/?e2eSeed=1": {
-    "smallText": 17
+    "smallText": 16
   },
   "/zinebox/?e2eSeed=1": {
-    "smallText": 18
+    "smallText": 17
   },
   "/palette/?colors=ff0000,00ff00,0000ff": {
     "a11y": {
       "color-contrast": 2
     },
-    "smallText": 10
-  },
-  "/encore/#/library": {
-    "smallText": 2
+    "smallText": 8
   },
   "/ui/": {
     "a11y": {
       "color-contrast": 9,
       "target-size": 1
     },
-    "smallText": 35
-  },
-  "/words/": {
-    "smallText": 2
-  },
-  "/zines/": {
-    "smallText": 1
-  },
-  "/drums/universal_tom/": {},
-  "/cats/overhaul/": {
-    "smallText": 4
+    "smallText": 32
   }
 }

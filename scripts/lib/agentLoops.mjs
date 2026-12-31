@@ -76,6 +76,12 @@ export function judgeLoop(loop, facts, now) {
   return { id: loop.id, state: 'ok', why: [], counts };
 }
 
+/** `--usage` as a percent. NaN, which stops the run, for nothing, a blank, a minus or a share such as 0.85. */
+export function readUsage(text) {
+  const percent = /^\d+(\.\d+)?$/.test(text ?? '') ? Number(text) : NaN;
+  return percent > 0 && percent < 1 ? NaN : percent;
+}
+
 /** Why this loop may not start a run now. Empty means go. */
 export function whyNotStart({ loop, switchState, health, usagePercent, maxUsage }) {
   if (!loop) return ['it is not in docs/agent-loops.json'];
@@ -84,7 +90,7 @@ export function whyNotStart({ loop, switchState, health, usagePercent, maxUsage 
   if (switchState !== 'open') why.push('the agent-loops issue is closed, which switches every loop off');
   if (health?.state === 'stop') why.push(...health.why);
   // A missing number is not a low number.
-  if (!Number.isFinite(usagePercent)) why.push('the weekly plan usage is unknown: pass --usage');
+  if (!Number.isFinite(usagePercent)) why.push('the weekly plan usage is unknown: pass --usage as a percent, such as 42');
   else if (usagePercent >= maxUsage) why.push(`the week's plan usage is ${usagePercent}% (limit ${maxUsage}%), and the rest is Tiff's`);
   return why;
 }

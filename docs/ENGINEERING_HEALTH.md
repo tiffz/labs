@@ -2,7 +2,7 @@
 
 Quarterly snapshot of development-system quality. Update after each audit.
 
-**Commands:** `npm run report:ci-health` · `npm run ci:causes` · `npm run report:test-duration` · `npm run report:bundle-size` · `npm run audit:lighthouse -- --smoke-all --production` · **Nightly Portfolio Audit** workflow (Vitest + Playwright + Lighthouse)
+**Commands:** `npm run report:ci-health` · `npm run ci:causes` · `npm run report:bundle-size` · `npm run audit:lighthouse -- --smoke-all --production` · **Nightly Portfolio Audit** workflow (Vitest + Playwright + Lighthouse)
 
 Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml) (Mondays 09:00 UTC). Fails, and files or updates the `ci-health` issue, when `npm run ci:causes` has something to do; closes the issue when it has nothing. The success rate and the files with three or more fixes in 14 days are in the issue, but do not gate it.
 
@@ -20,7 +20,6 @@ Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/work
 | ----------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------ |
 | CI success rate (excl. cancelled), reported, not gated            | > 90%              | **68.8%** (32 actionable runs, 7d window 2026-06-29)               |
 | Runs red for a reason other than the change (`npm run ci:causes`) | Falling each month | **24%** of 140 runs, week to 2026-12-20; 9% without one flaky test |
-| Presubmit duration                                                | ≤ 8 min            | ~5 min (strict gates)                                              |
 | Open quarantines                                                  | 0                  | 0 (registry rows + the `e2e-quarantine` issue)                     |
 | Apps with CUJ doc                                                 | ≥ 12 / 21          | **22 / 22** (`src/*/CUJs.md`)                                      |
 | Apps with layout smoke                                            | ≥ 8                | 8 + `layout-advisory.spec.ts` (Tier 3)                             |
@@ -130,18 +129,23 @@ _(Record pruned tests, removed duplicate patterns, retired flaky quarantines eac
 - Encore app-local Snackbar toasts for blocking-adjacent flows → `LabsFeedbackToast`
 - StrictMode opt-out list (all apps migrated)
 - **`check:tsc-ratchet` + `scripts/tsc-error-baseline.json`** (2026-08-21). Burned down from 172
-  full-typecheck errors to 0, which is the endgame [`QUALITY_TOURNAMENT_2026-07.md`](QUALITY_TOURNAMENT_2026-07.md)
-  prescribed for it. **Class now covered by:** `typecheck:full` as a plain gate, in both presubmit
+  full-typecheck errors to 0, the planned end for it. **Class now covered by:** `typecheck:full` as a plain gate, in both presubmit
   and CI. Nothing is uncovered — the ratchet at zero was a gate in costume, and presubmit was
   running `typecheck` (app config) beside it for a second full compile that could not fail
   independently.
+- **`check:jscpd-ratchet`** (2026-12-30). A nightly job that could not fail and never prompted an action.
+  **Class now uncovered:** growth in copied code. Two bugs caused by it reopen the idea.
+- **`check:complexity-ratchet`** (2026-12-30). Deleted for the same reason. **Class now uncovered:** long or tangled
+  functions; `check:component-size` still limits component files.
+- **`check:knip-exports-ratchet`** (2026-12-30). **Now covered by:** `npm run knip`, which fails on any
+  unused export, with no baseline. Nothing is uncovered.
 
 Decide keep-vs-delete with [`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md), and record every deletion here
 with the defect class it leaves uncovered.
 
 ## Session metrics (agents)
 
-Track in retrospectives ([`labs-session-retrospective`](../.cursor/skills/labs-session-retrospective/SKILL.md)):
+Track in retrospectives ([`labs-session-retrospective`](../.agents/skills/labs-session-retrospective/SKILL.md)):
 
 - Human UX correction rounds (count)
 - Presubmit failures before green (count)

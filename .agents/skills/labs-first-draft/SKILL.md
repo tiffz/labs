@@ -79,7 +79,7 @@ Part of an existing app, or a new look for one? Build it there instead, with [`l
 
 Each yes and no goes in the app's `DESIGN.md` decision table, with the date, in your words and never theirs: this repo is public. When a second app gets the same answer, it goes on the taste page.
 
-Dropped? Add one line to [`TECH_DEBT_ROADMAP.md`](../../../docs/TECH_DEBT_ROADMAP.md) § Consciously skipped, with what would reopen it.
+Dropped? Add one line to [`PROCESS_BACKLOG.md`](../../../docs/PROCESS_BACKLOG.md) § Decided not to do, with what would reopen it.
 
 When Tiff corrects the same thing twice, find the step that should have caught it and change a line there. Do not add one.
 

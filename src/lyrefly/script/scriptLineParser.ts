@@ -1,4 +1,4 @@
-import type { ScriptBlock, ScriptBeatSheetLineBlock } from '../types';
+import type { ScriptBlock } from '../types';
 
 const PAGE_SECTION_RE = /^##\s+Page\s+(\d+)(?:\s*:\s*(.+))?$/i;
 const PANEL_RE = /^\[P(\d+)\]$/i;
@@ -175,10 +175,6 @@ export function parseScriptMarkdown(
 ): ScriptBlock[] {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   return parseScriptLines(lines, options);
-}
-
-export function extractBeatSheetBlocks(blocks: readonly ScriptBlock[]): ScriptBeatSheetLineBlock[] {
-  return blocks.filter((b): b is ScriptBeatSheetLineBlock => b.type === 'beat_sheet_line');
 }
 
 export const DIALOGUE_DENSITY_LIMIT = 120;

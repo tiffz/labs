@@ -45,7 +45,15 @@
   "ruledOut": [
     "PR 425, which split the shared code and hit this first: the same order fails on the queue alone, without it, and main's own run of this check passed with the split in."
   ],
-  "siblings": "Every app that writes its address through urlHistory.ts: Drums, Chords, Count, Maqam, Palette and Zine Box. PR 421 fixes the shared file, so it covers them.",
+  "siblings": {
+    "search": "Every app that writes its address through urlHistory.ts.",
+    "found": [
+      {
+        "where": "Drums, Chords, Count, Maqam, Palette and Zine Box: pull request 421 fixed the shared file",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "It fails again after PR 421 is on main.",
   "fix": {
     "prs": [421],

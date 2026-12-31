@@ -83,16 +83,15 @@ a toy before any repo code, and wire the app in with
 ## Deciding not to build
 
 A "no" is a real product decision. Record it in
-[`TECH_DEBT_ROADMAP.md`](TECH_DEBT_ROADMAP.md) § "Consciously skipped (decided, not
-forgotten)" with a **named re-open trigger** — the condition that would change the
+[`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) § "Decided not to do" with a **named re-open trigger** — the condition that would change the
 decision ("when the friend needs write access," "when a second concurrent editor
 exists"). A deferral with a trigger is durable; one without is just forgetting.
 
-## Reviews against these principles
+## Known exception
 
-- [`ENCORE_PRODUCT_REVIEW_2026-09.md`](ENCORE_PRODUCT_REVIEW_2026-09.md) — Encore measured against
-  principle 1 (one clear job per app): 6 co-equal tabs, 8 CUJs, 4 distinct jobs, and no primary
-  journey. Analysis only; recommendations are proposals.
+Encore does four jobs (repertoire, songwriting, gig log, practice planning) behind six equal tabs, with
+no main journey. Its songwriting is open-ended and the rest is upkeep, so every try at writing passes
+the to-do list first. The options wait for the owner in [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) § Apps.
 
 ## Related
 

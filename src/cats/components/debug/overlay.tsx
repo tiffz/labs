@@ -19,23 +19,3 @@ export const MassBoxOverlay: React.FC<MassBoxProps> = ({ left, bottom, width, he
     />
   );
 };
-
-export const BaselineOverlay: React.FC<{ x: number; width: number; y: number; z?: number }> = ({ x, width, y }) => {
-  if (!isOverlayEnabled()) return null;
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: `${Math.round(x)}px`,
-        bottom: `${Math.round(y)}px`,
-        width: `${Math.round(width)}px`,
-        height: '2px',
-        background: OverlayColors.baseline,
-        zIndex: 9999,
-        pointerEvents: 'none',
-      }}
-    />
-  );
-};
-
-

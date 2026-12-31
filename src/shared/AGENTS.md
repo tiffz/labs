@@ -8,7 +8,7 @@ Nested **`AGENTS.md`** for `src/shared/`. Root policy: [`../../AGENTS.md`](../..
 2. [`layout/README.md`](layout/README.md) — app shell / workbench starter.
 3. **Playback / notation:** [`hooks/PLAYBACK_HOOK_PATTERN.md`](hooks/PLAYBACK_HOOK_PATTERN.md), [`music/PLAYBACK_RENDERING_AUDIT.md`](music/PLAYBACK_RENDERING_AUDIT.md), [`audio/platform/README.md`](audio/platform/README.md), [`../../docs/SHARED_AUDIO_PLATFORM.md`](../../docs/SHARED_AUDIO_PLATFORM.md).
 4. **Drive backup / local-first sync:** [`../../docs/LOCAL_FIRST_SYNC.md`](../../docs/LOCAL_FIRST_SYNC.md) (§ Portfolio merge prompt policy, § Long-running jobs), [`SHARED_UI_CONVENTIONS.md`](SHARED_UI_CONVENTIONS.md) § Drive, skill `labs-drive-backup`. Shared code: `drive/` (`labsDriveBackupTypes.ts` policy + assessor, auto-sync hook), `google/` (account menu, OAuth), `jobs/` (`LabsBlockingJobContext.tsx` snackbar for bulk work).
-5. **Dexie live queries:** [`dexie/resolveDexieLiveQuery.ts`](dexie/resolveDexieLiveQuery.ts) — distinguish loading (`undefined`) from empty; rule `.cursor/rules/no-failure-as-valid-value.mdc`.
+5. **Dexie live queries:** [`dexie/resolveDexieLiveQuery.ts`](dexie/resolveDexieLiveQuery.ts) — distinguish loading (`undefined`) from empty; rule `.agents/rules/no-failure-as-valid-value.md`.
 6. **App-level undo:** [`undo/README.md`](undo/README.md) — keyboard-first `LabsUndoProvider`; commit boundaries, batching, stack hygiene.
 
 ## Rules
@@ -19,6 +19,6 @@ Nested **`AGENTS.md`** for `src/shared/`. Root policy: [`../../AGENTS.md`](../..
 
 ## Tests worth knowing
 
-- `importBoundaries.test.ts`, `spaGuardrails.test.ts`
+- `spaGuardrails.test.ts`
 - `playbackFieldSelect.test.ts`, `useChartChordPlayback.test.ts`
 - Rhythm: `presetIntegrity.test.ts`

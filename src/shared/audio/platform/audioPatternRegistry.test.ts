@@ -116,7 +116,13 @@ describe('audioPatternRegistry', () => {
       }
     }
 
-    expect(derived.size).toBeGreaterThanOrEqual(4);
+    expect([...derived]).toEqual(
+      expect.arrayContaining([
+        'midi/store.tsx',
+        'shared/audio/platform/hooks/useLookAheadBackingBeat.ts',
+        'shared/hooks/useChartChordPlayback.ts',
+      ])
+    );
 
     const violations: string[] = [];
     for (const [file, patterns] of filesToCheck) {

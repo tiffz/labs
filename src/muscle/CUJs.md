@@ -114,3 +114,27 @@ budgets + canvas guardrails); use the manual trace protocol below for true frame
 | -------------------------- | ------------------------------------------------------- |
 | Seeded unlock + deck start | `e2e/smoke/muscle-study-journey.spec.ts` (`?e2eSeed=1`) |
 | Gatekeeper unit tests      | `src/muscle/srs/gatekeeper.test.ts`                     |
+
+---
+
+## Manual checks
+
+After a canvas or GLB change, hard refresh `/muscle/` first: hot reload can keep an old model.
+
+**Full-body atlas** (after `atlas_complete` or the export rules change):
+
+- **Split:** the +X half shows the study muscles, which peel. The −X half is the complete human and never peels. No thin slice, gap or pinhole along the cut, and nothing (the diaphragm, say) crosses it.
+- **Peel:** muscles read clearly at depth 0. Deeper stops show the skeleton on the study half only.
+- **Ribcage:** the study half's skeleton shows a closed chest, ribs and cartilage to the sternum.
+
+**Every change:**
+
+- Muscles, Full and Skeleton change the HUD count at once; Fundamentals in Skeleton says `12 visible`.
+- The Skull card shows on first load with its notes.
+- Switching module in Active Reps rebuilds the deck and never shows an empty quiz.
+- About 10 seconds of orbit has no lasting judder (`?perf=1` shows FPS).
+
+`/muscle/?debug=1` lists loaded node ids against the required ones; **Copy bundle** copies them.
+
+Not bugs: region GLBs hold extra meshes that the app filters out, hip and knee are placeholder
+shapes until the export adds them, and progress stays on this device.

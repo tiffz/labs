@@ -14,19 +14,19 @@ the choices. Read it before you add a rule, skill, hook or gate.
 | Work a script can decide (count, compare, classify) | A script the skill or workflow calls              | Same answer every time, and no tokens                                                                       |
 | The story behind a rule                             | `docs/`, linked from the rule                     | Useful once, costly every time                                                                              |
 
-## One source, three tools
+## One source, two tools
 
 `npm run generate:agent-guidance` writes every copy, and `check:agent-guidance` fails when one is stale.
 
-| What                | Edit this                 | Antigravity reads       | Claude Code reads       | Cursor reads      |
-| ------------------- | ------------------------- | ----------------------- | ----------------------- | ----------------- |
-| Rules               | `.agents/rules/`          | the source              | `.claude/rules/`        | `.cursor/rules/`  |
-| Skills              | `.agents/skills/`         | the source              | `.claude/skills/`       | `.cursor/skills/` |
-| Reviewer subagents  | `.agents/agents/`         | the source              | `.claude/agents/`       | none              |
-| MCP servers         | `.agents/mcp_config.json` | the source              | `.mcp.json`             | none              |
-| Hooks               | `scripts/agent-hooks/`    | `.agents/hooks.json`    | `.claude/settings.json` | none              |
-| Refused commands    | `scripts/agent-hooks/`    | the hook                | the hook                | none              |
-| Allow and deny list | `.claude/settings.json`   | none: set it in the app | the source              | none              |
+| What                | Edit this                 | Antigravity reads       | Claude Code reads       |
+| ------------------- | ------------------------- | ----------------------- | ----------------------- |
+| Rules               | `.agents/rules/`          | the source              | `.claude/rules/`        |
+| Skills              | `.agents/skills/`         | the source              | `.claude/skills/`       |
+| Reviewer subagents  | `.agents/agents/`         | the source              | `.claude/agents/`       |
+| MCP servers         | `.agents/mcp_config.json` | the source              | `.mcp.json`             |
+| Hooks               | `scripts/agent-hooks/`    | `.agents/hooks.json`    | `.claude/settings.json` |
+| Refused commands    | `scripts/agent-hooks/`    | the hook                | the hook                |
+| Allow and deny list | `.claude/settings.json`   | none: set it in the app | the source              |
 
 What Antigravity does differently ([its docs](https://antigravity.google/docs/rules), read 2026-12-29):
 

@@ -18,3 +18,26 @@ describe('rollback build', () => {
     expect(buildSettings('rollback.yml', 'Build rollback artifact')).toEqual(deploy);
   });
 });
+
+describe('rollback concurrency', () => {
+  /** The job's `group`, worked out as GitHub does: the text in `${{ }}` is also valid JavaScript. */
+  const group = (workflow: string, dryRun: boolean): string => {
+    const [, text] = /^ {6}group: (.*(?:pages-deploy).*)$/m.exec(readFileSync(`.github/workflows/${workflow}`, 'utf8')) ?? [];
+    return text.replace(/\$\{\{(.+?)\}\}/g, (_all, expression: string) =>
+      String(
+        new Function('inputs', 'github', 'format', `return ${expression}`)(
+          { dry_run: dryRun },
+          { ref: 'refs/heads/main' },
+          (pattern: string, value: string) => pattern.replace('{0}', value),
+        ),
+      ),
+    );
+  };
+
+  it('a real rollback waits its turn with the deploy; a rehearsal cannot cancel one', () => {
+    const deploy = group('ci.yml', false);
+    expect(deploy).toBe('pages-deploy-refs/heads/main');
+    expect(group('rollback.yml', false)).toBe(deploy);
+    expect(group('rollback.yml', true)).toBe('rollback-rehearsal-refs/heads/main');
+  });
+});

@@ -2,7 +2,7 @@
 
 Labs treats **how we work** as a product surface alongside the apps. After meaningful sessions, agents and humans should look for durable improvements—not one-off fixes buried in chat history.
 
-**Agent workflow:** skill `labs-session-retrospective` (`.cursor/skills/labs-session-retrospective/SKILL.md`); always-on rule `.agents/rules/shipping.md` § Close out.  
+**Agent workflow:** skill `labs-session-retrospective` (`.agents/skills/labs-session-retrospective/SKILL.md`); always-on rule `.agents/rules/shipping.md` § Close out.  
 **Where to put new artifacts:** [`DOCUMENTATION_STRATEGY.md`](DOCUMENTATION_STRATEGY.md).
 
 ## When to run a session retrospective
@@ -39,7 +39,7 @@ Structure findings as **symptom → root cause class → durable fix** (same fie
 - `test gap` — logic covered but not user-visible integration
 - `ux revision churn` — many human cycles on basic gestalt/theme parity; fix with scoped rule + living checklist
 - `hmr false confidence` — presubmit green but dev shell broken after hot reload; hard-refresh affected route
-- `wrong-io-tier` — preview UI used session-weight I/O (e.g. Drive `alt=media` before thumbnails, or full-res `dataUrl`s in Zine Studio grids); fix with tier policy + regression test / app rule (`gesture.mdc`, `zines.mdc`)
+- `wrong-io-tier` — preview UI used session-weight I/O (e.g. Drive `alt=media` before thumbnails, or full-res `dataUrl`s in Zine Studio grids); fix with tier policy + regression test / app rule (`gesture.md`, `zines.md`)
 - `revoked-blob-display` — UI showed `blob:` URLs that LRU/cache eviction revoked (`ERR_FILE_NOT_FOUND`, blank thumbs, tab OOM); fix with https-only grid display + invariant tests (see [`GESTURE_MEDIA_STABILITY.md`](GESTURE_MEDIA_STABILITY.md))
 - `ux-gestalt` — related controls separated or parallel surfaces use different shells/verbs
 - `ux-redundancy` — duplicate copy, progress bars, or controls in one viewport
@@ -88,13 +88,13 @@ Structure findings as **symptom → root cause class → durable fix** (same fie
 - `silent-durability-failure` — a backup/upload writes locally, fails remotely, and swallows the error, so "saved" and "backed up" become indistinguishable in the UI. Measured: both Encore take-upload paths ended in `catch {}`, so quota exceeded, a revoked token and being offline all rendered as "On this device" — identical to the signed-out state, one device away from loss. Fix: classify the failure ([`describeDriveWriteFailure`](../src/shared/drive/describeDriveWriteFailure.ts)), show the reason where the state is shown, and offer a retry **only when retrying could work**. Guard by deriving the upload sites rather than listing them.
 - `squash-resync-deferred` — the squash-promotion resync is done at the next push instead of on the merge, so the trunk conflicts with its own shipped work and it surfaces mid-push on unrelated changes. Four occurrences in one session. The procedure was already written ([`PR_WORKFLOW.md`](PR_WORKFLOW.md) § Long-lived branches must resync); the failure was timing, which is why it now sits in [`shipping.md`](../.agents/rules/shipping.md) step 5 next to the merge itself.
 - `guidance-drift` — agent guidance contradicts code or other guidance (stale links, dead script names, duplicated gates that diverged). Fix: canonical homes + automated checks (`check:doc-links`, `check:agent-docs`).
-- `tech-debt` — structural debt without a user-visible bug (oversized files, duplicated stacks, stale scaffolding). Not a bug class; track in [`TECH_DEBT_ROADMAP.md`](TECH_DEBT_ROADMAP.md) with entry criteria and link the row.
-- `product-scope-drift` — a feature built without a clear audience, scope, or portfolio fit that overlaps another app, sprawls, or goes unused. Fix: the Home, Not and Later lines of the `labs-first-draft` card + explicit non-goals in the app README; record deferrals with a re-open trigger in [`TECH_DEBT_ROADMAP.md`](TECH_DEBT_ROADMAP.md).
+- `tech-debt` — structural debt without a user-visible bug (oversized files, duplicated stacks, stale scaffolding). Not a bug class; track it in [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) § Tech debt.
+- `product-scope-drift` — a feature built without a clear audience, scope, or portfolio fit that overlaps another app, sprawls, or goes unused. Fix: the Home, Not and Later lines of the `labs-first-draft` card + explicit non-goals in the app README; record deferrals with a re-open trigger in [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) § Decided not to do.
 - `architecture-review-gap` — a one-way-door design decision (data model, sync contract, shared interface) made without alternatives or an ADR, that later churns or erodes. Fix: a `labs-review-architecture` pass before code (skill `labs-review`) + an ADR + a fitness function (guardrail/ratchet) protecting the invariant.
 - `ux-design-review-gap` — a shipped design regression a rendered-UI senior-design pass would have caught (Laws of UX, Material, theming, a11y). Fix: a `labs-review-ux-design` pass on major UX changes (skill `labs-review`); codify a repeated miss into a visual-rubric row or lint.
 - `qa-escaped-defect` — a bug that reached `main` a pre-merge stress test would have caught (edge case, interruption, data loss, usability). Fix: a `labs-review-qa` pass on major features (skill `labs-review`); every confirmed bug leaves a regression test in the same PR.
 - `guidance-bloat` — agent guidance that overlaps, drifts, or crowds context instead of staying small and sourced (a redundant subagent, a restated policy, an over-specified rule). Fix: rule `agent-guidance.md` and skill `labs-review`; prefer a machine check over a paragraph an agent must remember.
-- `bug-cluster-unescalated` — several bugs landing in one subsystem (or a recurring root-cause class there) were each patched as isolated symptoms, when the cluster was the signal of a shared architectural fragility (e.g. six Encore playback bugs → one dual-clock defect the static tournament never found). Fix: on ≥3 bugs in a subsystem or a recurring class, escalate to a systemic architecture review (`labs-architecture-audit` / `labs-review-architecture`) before patching the next symptom; record the direction as an ADR + invariant guardrails (see `docs/PLAYBACK_ARCHITECTURE_REVIEW_2026-07.md`, ADR 0025).
+- `bug-cluster-unescalated` — several bugs landing in one subsystem (or a recurring root-cause class there) were each patched as isolated symptoms, when the cluster was the signal of a shared architectural fragility (e.g. six Encore playback bugs → one dual-clock defect the static tournament never found). Fix: on ≥3 bugs in a subsystem or a recurring class, escalate to a systemic architecture review (`labs-architecture-audit` / `labs-review-architecture`) before patching the next symptom; record the direction as an ADR + invariant guardrails (see ADR 0025).
 - `content-inaccuracy` — user-facing _material_ that is factually or pedagogically wrong, or a generator that produces invalid/blank artifacts (8 Scales exercises rendered nothing; a Sight exercise graded the perceptually-wrong answer as correct). Types/lint/screenshots all pass — the accuracy attribute has no compiler. Fix: an **exhaustive** content-integrity test (iterate the whole reachable set, not a sample) + domain-expert review on material change. See [`CONTENT_ACCURACY.md`](CONTENT_ACCURACY.md), rule `content-integrity.md`.
 - `test-races-app` — a test looks in a separate step from the one that makes the thing happen, so it can look too early, too late or at something already replaced. Fix: start listening before acting, find and measure in one page call, and never ask "is it happening now?" about something that ends by itself. CI runs every new or changed spec once a second behind the page, where such a race is lost every time ([`FLAKY_TESTS.md`](FLAKY_TESTS.md#tests-that-race-the-app)).
 - `flaky-test-merged` — a test that fails sometimes passed once and merged, and then every branch paid for it. One cost 21 red runs in 7 hours. Fix: `npm run test:e2e:repeat -- <spec>` before pushing; CI repeats every changed spec.
@@ -102,25 +102,25 @@ Structure findings as **symptom → root cause class → durable fix** (same fie
 - `outside-fault-fails-check` — a short fault at a service we do not run reads as our break. Fix: decide in the check which of its faults to look at twice, and fail when they last.
 - `heavy-page-ci-flake` — a smoke/heuristic that runs a `page.evaluate` scan on a WebGL or large-catalog page times out under CI's software renderer while passing in <1s locally, because the scan competes with the page's still-running main-thread work (`/muscle/`, `/ui/` responsive floor). Fix: let the page settle (`waitForLoadState('networkidle')`, bounded) before scanning, give known-heavy routes timeout headroom via `smokeVisibleTimeoutMs`, and make WebGL-incompatible tools (Lighthouse) advisory for those routes — not a blanket timeout bump.
 
-- `single-surface-guard` — an invariant is enforced at **one** call site or one entity while N siblings share the same contract unguarded (the "fixed 1 of N" pattern: VexFlow font-gate only on drums; merge-policy exhaustiveness only on `EncoreSong`; tombstone-scope resting on an undocumented accident). Fix: replace the point-guard with an **enumerate-all-surfaces ratchet** (walk the tree, assert every module in the class routes through one shared primitive), so new surfaces inherit the guard. See [`QUALITY_TOURNAMENT_2026-07.md`](QUALITY_TOURNAMENT_2026-07.md) Class A.
-- `parallel-registry-drift` — the same fact is hand-maintained in ≥3 places with no cross-check (app slug across `APP_DIRS` lists + manifest + entry HTML + baselines; homepage catalog). Fix: one machine-readable source of truth that every consumer **derives** from, plus a divergence check that red-fails on mismatch. See [`QUALITY_TOURNAMENT_2026-07.md`](QUALITY_TOURNAMENT_2026-07.md) Class B.
+- `single-surface-guard` — an invariant is enforced at **one** call site or one entity while N siblings share the same contract unguarded (the "fixed 1 of N" pattern: VexFlow font-gate only on drums; merge-policy exhaustiveness only on `EncoreSong`; tombstone-scope resting on an undocumented accident). Fix: replace the point-guard with an **enumerate-all-surfaces ratchet** (walk the tree, assert every module in the class routes through one shared primitive), so new surfaces inherit the guard.
+- `parallel-registry-drift` — the same fact is hand-maintained in ≥3 places with no cross-check (app slug across `APP_DIRS` lists + manifest + entry HTML + baselines; homepage catalog). Fix: one machine-readable source of truth that every consumer **derives** from, plus a divergence check that red-fails on mismatch.
 
 This list is **canonical** — [`docs/AGENT_INVARIANTS.md`](AGENT_INVARIANTS.md) and [`docs/UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md) link here instead of keeping copies. Add a new class only when several future bugs would share it.
 
 ## Standing regression-pattern review + tech-debt tournament
 
-The retrospective (below) raises the floor one session at a time; this recurring review audits **whether the floor actually rose** — catching the `single-surface-guard` failure mode where a fix landed on one surface (or as prose) and the class kept biting. It is a read-only multi-agent workflow (regression archaeologists + tech-debt tournament judges by lens + a chair) — see [`QUALITY_TOURNAMENT_2026-07.md`](QUALITY_TOURNAMENT_2026-07.md) for the 2026-07 run and the reusable workflow shape.
+The retrospective (below) raises the floor one session at a time; this recurring review audits **whether the floor actually rose** — catching the `single-surface-guard` failure mode where a fix landed on one surface (or as prose) and the class kept biting. It is a read-only multi-agent workflow (regression archaeologists + tech-debt tournament judges by lens + a chair): the archaeologists mine git history and flaky tests for repeat causes, judges score debt one lens each and check every claim against the code, and the chair merges, ranks and writes the plan.
 
 **When it runs:** quarterly (with the guidance-eval 90-day gate), **or** triggered early by any of: (a) the same root-cause class appears a **3rd** time across sessions (2nd is codify-on-second; 3rd means the point-fix failed and a class-level ratchet is owed); (b) a roadmap/backlog row is deferred **twice**; (c) a data-loss or critical-severity regression ships to `main`.
 
-**What it must output** (all four, or it didn't run): (1) ranked confirmed-findings, each grounded in `path:line`/commit sha, scored, deduped, lens-tagged; (2) any new root-cause labels for the canonical list above; (3) a waved plan mapping each winner to a [`QUALITY_SYSTEM.md`](QUALITY_SYSTEM.md) mechanism so it lands as a **failing gate, not a backlog row**; (4) a baseline/roadmap delta (ratchet baselines committed, [`TECH_DEBT_ROADMAP.md`](TECH_DEBT_ROADMAP.md) rows opened/closed). The grand-prize item lands or is scheduled the same cycle.
+**What it must output** (all four, or it didn't run): (1) ranked confirmed-findings, each grounded in `path:line`/commit sha, scored, deduped, lens-tagged; (2) any new root-cause labels for the canonical list above; (3) a waved plan mapping each winner to a [`QUALITY_SYSTEM.md`](QUALITY_SYSTEM.md) mechanism so it lands as a **failing gate, not a backlog row**; (4) a baseline/roadmap delta (ratchet baselines committed, [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) items opened/closed). The grand-prize item lands or is scheduled the same cycle.
 
 ## Where to codify improvements
 
 Prefer **enforcement + one canonical doc** over long narrative. In priority order:
 
 1. **Regression test** — Vitest for logic; Playwright smoke for user-visible integration (`e2e/playback-ui-regressions.spec.ts` is the pattern for cross-app smokes).
-2. **Cursor rule** (`.cursor/rules/*.mdc`) — file-scoped, a line or two in the rule that already covers those files; or repo **skill** for multi-step workflows (`.cursor/skills/`).
+2. **Agent rule** (`.agents/rules/*.md`) — file-scoped, a line or two in the rule that already covers those files; or repo **skill** for multi-step workflows (`.agents/skills/`).
 3. **Checklist in living docs** — `SHARED_UI_CONVENTIONS.md`, `PLAYBACK_HOOK_PATTERN.md`, app `DEVELOPMENT.md`.
 4. **PR template / workflow** — handoff fields humans and agents reuse.
 5. **ADR** — only for **material** cross-cutting decisions ([`docs/adr/README.md`](adr/README.md)).
@@ -141,15 +141,15 @@ Always-on rule: [`.agents/rules/shipping.md`](../.agents/rules/shipping.md). Bac
 
 ## Examples already in the repo
 
-| Session pain                              | What we codified                                                                                                                  |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Portaled sound menu wrong color           | `SHARED_UI_CONVENTIONS.md` checklist + `playback.mdc` + e2e smoke                                                                 |
-| Drum highlight / stop latency             | `PLAYBACK_HOOK_PATTERN.md` + generation-token tests                                                                               |
-| “Song not found” flash                    | Empty-state rule + e2e smoke                                                                                                      |
-| Encore chord paint selection bugs         | `encore.mdc` + `originals/DEVELOPMENT.md`                                                                                         |
-| Nested drum Edit closes host menu / jumps | `isDrumPatternEditMenuTarget` + `resolveEventTargetElement`; frozen `anchorPosition`; `playback.mdc` + SHARED_UI nested checklist |
-| Performance UX revision churn             | `PERFORMANCE_UX.md` checklist + `encore.mdc` + component map                                                                      |
-| UI shipped broken until manual QA         | `presubmit` + `npm run build` for shell changes + `encore-performance-routes` smoke                                               |
-| Dexie `undefined` → false empty           | `resolveDexieLiveQuery` + `no-failure-as-valid-value.mdc` + `*Hydrated` flags                                                     |
+| Session pain                              | What we codified                                                                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Portaled sound menu wrong color           | `SHARED_UI_CONVENTIONS.md` checklist + `playback.md` + e2e smoke                                                                 |
+| Drum highlight / stop latency             | `PLAYBACK_HOOK_PATTERN.md` + generation-token tests                                                                              |
+| “Song not found” flash                    | Empty-state rule + e2e smoke                                                                                                     |
+| Encore chord paint selection bugs         | `encore.md` + `originals/DEVELOPMENT.md`                                                                                         |
+| Nested drum Edit closes host menu / jumps | `isDrumPatternEditMenuTarget` + `resolveEventTargetElement`; frozen `anchorPosition`; `playback.md` + SHARED_UI nested checklist |
+| Performance UX revision churn             | `PERFORMANCE_UX.md` checklist + `encore.md` + component map                                                                      |
+| UI shipped broken until manual QA         | `presubmit` + `npm run build` for shell changes + `encore-performance-routes` smoke                                              |
+| Dexie `undefined` → false empty           | `resolveDexieLiveQuery` + `no-failure-as-valid-value.md` + `*Hydrated` flags                                                     |
 
 Use these as templates for the **kind** of artifact to add next time—not as a mandate to duplicate structure.

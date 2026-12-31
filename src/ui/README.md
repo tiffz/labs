@@ -28,7 +28,7 @@ src/ui/
 ├── App.test.tsx                  # Smoke tests for the catalog route
 ├── RegressionPanel.tsx           # Manual visual-regression helpers
 ├── generatedSharedCatalog.ts     # Codegen'd list of shared primitives
-├── sharedCatalog.config.json     # Config driving the catalog generator
+├── sharedCatalog.config.json     # Which component has which demo, in gallery order
 └── styles/                       # ui-only layout CSS
 ```
 

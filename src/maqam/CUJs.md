@@ -24,8 +24,8 @@ here is the app failing at its only job.
 | Step | Action         | Budget                                      | Verification                         |
 | ---- | -------------- | ------------------------------------------- | ------------------------------------ |
 | 1    | Open `/maqam/` | Staff draws after Bravura loads             | `e2e/smoke/maqam-playground.spec.ts` |
-| 2    | Hold a key     | Matching notehead lights ≤ 400 ms           | `maqamSpelling.test.ts`              |
-| 3    | Hold the tonic | Both tonics light — one key is every octave | `maqamSpelling.test.ts`              |
+| 2    | Hold a key     | Matching notehead lights ≤ 400 ms           | No test yet                          |
+| 3    | Hold the tonic | Both tonics light — one key is every octave | No test yet                          |
 
 **Font gate:** the staff must not paint before Bravura resolves — enforced for every VexFlow
 surface by `src/shared/notation/vexFlowMusicFontGateGuardrails.test.ts`.

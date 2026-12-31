@@ -17,28 +17,27 @@ Full merge bar unchanged for cross-cutting changes: presubmit + full CI on `src/
 | `node scripts/run-scoped-e2e.mjs`           | Faster e2e when only one app changed                                            |
 | `npm run report:ci-health`                  | Weekly CI success rate baseline                                                 |
 | `npm run report:ci-minutes`                 | Runner minutes by workflow and per merged pull request (last 7 days)            |
-| `npm run report:test-duration`              | Quarterly test ROI audit                                                        |
 | `node scripts/diff-change-class.mjs --json` | Inspect presubmit scope (docs-only / e2e-only / default)                        |
 
 ### Presubmit diff classes
 
 | Class       | Paths (only)                            | Skips                        |
 | ----------- | --------------------------------------- | ---------------------------- |
-| `docs-only` | `docs/**`, `*.md`, `.cursor/**`         | build, Vitest, e2e           |
+| `docs-only` | `docs/**`, `*.md`, `.claude/**`         | build, Vitest, e2e           |
 | `e2e-only`  | `e2e/**`, `playwright.config.ts` + docs | Vitest (`test:changed-apps`) |
 | `default`   | everything else                         | —                            |
 
 See [`scripts/presubmit.sh`](../scripts/presubmit.sh) and [`scripts/diff-change-class.mjs`](../scripts/diff-change-class.mjs).
 
-## Time budgets (targets)
+## Time budgets
 
-| Gate                       | Target   |
-| -------------------------- | -------- |
-| Pre-commit (`test:staged`) | ≤ 90s    |
-| Presubmit                  | ≤ 5 min  |
-| CI (scoped PR)             | ≤ 8 min  |
-| CI (cross-cutting)         | ≤ 10 min |
-| Nightly                    | ≤ 45 min |
+| Gate                       | Target   | Measured, December 2026                             |
+| -------------------------- | -------- | --------------------------------------------------- |
+| Pre-commit (`test:staged`) | ≤ 90s    | 87s for Cats and the guards on a busy machine       |
+| Presubmit                  | none set | About 20 min for a cross-cutting change             |
+| CI (scoped PR)             | ≤ 8 min  | 2.7 to 7.5 min in 6 of 8 runs; the others 10 and 13 |
+| CI (cross-cutting)         | ≤ 12 min | 7.8 to 12.3 min in 48 of 50 runs; median 10.2       |
+| Nightly                    | ≤ 25 min | 15 to 23 min                                        |
 
 Presubmit runs checks in dependency stages with intra-stage parallelism
 (`scripts/presubmit-parallel.mjs`); scoped e2e runs alone so interaction-latency
@@ -126,13 +125,13 @@ downloader with CI green, and the guard then failed in unrelated pre-commit hook
 diff through the new runner fails on that guard. `ciScopeGuardrails.test.ts` fails if the runner goes
 back to a list or the derivation misses a shared test that reads files.
 
-The pre-commit hook (`test:staged`) is not covered; it is a backstop, and presubmit + CI are the gate.
+The pre-commit hook (`test:staged`) runs them too for an app-only commit.
 
 **Intentional asymmetry (documented, not drift):** on cross-cutting diffs CI runs **full Vitest** while local presubmit stays **scoped** (`test:changed-apps`). Local optimizes wall time before push; CI is the merge gate and pays the full cost once. Every other check runs identically in both places (`check:*` contract scripts, lint, typecheck, knip, build, playback regressions).
 
 **Pushes to `main` never run scoped tests.** Code not yet tested in full may hold two merges nobody tried together, and the commit before it may have failed, so it gets full Vitest, the full smoke and the full matrix: see `ciScopeGuardrails.test.ts` and `ciCost.test.ts`.
 
-**Workflow / e2e-only commits:** Touching `.github/workflows/` or `e2e/**` forces **full** smoke in CI even for single-app muscle/encore diffs. Expect unrelated perf/layout flakes; fix root cause or use scoped paths in a follow-up commit.
+**Workflow / e2e-only commits:** Touching `.github/workflows/` or `e2e/**` forces **full** smoke in CI even for single-app muscle/encore diffs. Expect unrelated perf/layout flakes; fix root cause or use scoped paths in a follow-up commit. Locally, the few workflows that open no page, such as `deploy-session-bff.yml`, start no browser test (`NO_PAGE_WORKFLOWS` in [`changedFiles.mjs`](../scripts/lib/changedFiles.mjs)).
 
 ### Full smoke runs every spec
 
@@ -226,16 +225,11 @@ On your machine, the browser specs you changed run first, once, with the test a 
 ([`FLAKY_TESTS.md`](FLAKY_TESTS.md#tests-that-race-the-app)), and leave the normal run. In CI the `repeat`
 leg runs them late, and the smoke legs run them as normal.
 
-## Adding an app to scoped e2e map
+## What a scoped e2e run holds
 
-Edit [`scripts/run-scoped-e2e.mjs`](../scripts/run-scoped-e2e.mjs) `APP_SMOKE_SPECS`. The app's own specs join by themselves:
-
-```javascript
-muscle: [
-  'e2e/smoke/layout-heuristics-muscle.spec.ts',
-  { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/muscle/' },
-],
-```
+An app's run has its boot test, its phone check and its own specs: `e2e/smoke/<app>-*`, `e2e/<app>-*` and
+`src/<app>/**/e2e/`, with no list. Add a row to `APP_SMOKE_SPECS` in
+[`scripts/run-scoped-e2e.mjs`](../scripts/run-scoped-e2e.mjs) only for a spec under another name.
 
 ## Related
 

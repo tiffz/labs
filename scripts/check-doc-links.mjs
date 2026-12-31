@@ -4,7 +4,6 @@
  * .agents/rules, .agents/skills):
  *   1. Every relative markdown link resolves to a file/directory on disk.
  *   2. Every `npm run <script>` citation exists in package.json scripts.
- * Plus: shared-catalog demo symbols resolve (legacy check).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -115,53 +114,6 @@ for (const file of markdownFiles) {
     }
   }
 }
-
-/** demoBySymbol keys must exist as exported components in shared (best-effort). */
-function checkSharedCatalogDemos() {
-  const configPath = path.join(repoRoot, 'src/ui/sharedCatalog.config.json');
-  const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  const demoBySymbol = config.demoBySymbol ?? {};
-  const missing = [];
-
-  for (const symbol of Object.keys(demoBySymbol)) {
-    const found = findExportFile(symbol);
-    if (!found) {
-      missing.push(`demoBySymbol.${symbol} — no export named ${symbol} under src/shared`);
-    }
-  }
-
-  return missing;
-}
-
-function findExportFile(exportName) {
-  const sharedRoot = path.join(repoRoot, 'src/shared');
-  const stack = [sharedRoot];
-  while (stack.length > 0) {
-    const dir = stack.pop();
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name === 'node_modules') continue;
-        stack.push(full);
-        continue;
-      }
-      if (!/\.(ts|tsx)$/.test(entry.name) || entry.name.includes('.test.')) continue;
-      const text = fs.readFileSync(full, 'utf8');
-      const patterns = [
-        new RegExp(`export\\s+default\\s+function\\s+${exportName}\\b`),
-        new RegExp(`export\\s+default\\s+${exportName}\\b`),
-        new RegExp(`export\\s+(?:function|class|const)\\s+${exportName}\\b`),
-        new RegExp(`\\bconst\\s+${exportName}\\b`),
-        new RegExp(`\\bfunction\\s+${exportName}\\b`),
-        new RegExp(`export\\s*\\{[^}]*\\b${exportName}\\b`),
-      ];
-      if (patterns.some((re) => re.test(text))) return full;
-    }
-  }
-  return null;
-}
-
-failures.push(...checkSharedCatalogDemos());
 
 if (failures.length > 0) {
   console.error(`check:doc-links failed (${failures.length}):\n`);

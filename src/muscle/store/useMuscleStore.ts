@@ -3,7 +3,7 @@ import { LABS_E2E_HOOKS_COMPILED_IN } from '../../shared/test/labsE2eHooks';
 import { getAnatomyTermById, getTermsGateIds, ANATOMY_TERM_LESSONS } from '../curriculum/anatomyTerms';
 import { getNodeById, getNodesForRegion } from '../curriculum';
 import { collectStudyGroupIdsForNode } from '../curriculum/resolveStudyGroupForNode';
-import { getModuleById, MUSCLE_MODULES } from '../curriculum/modules';
+import { MUSCLE_MODULES } from '../curriculum/modules';
 import { getNodesForView } from '../layerDepthView';
 import {
   loadAllProgress,
@@ -643,11 +643,6 @@ export function useModuleOptions() {
   return MUSCLE_MODULES;
 }
 
-export function useSelectedNode() {
-  const id = useMuscleStore((s) => s.selectedNodeId);
-  return id ? getNodeById(id) : undefined;
-}
-
 export function usePreviewNode(): {
   node: ReturnType<typeof getNodeById>;
   isHoverPreview: boolean;
@@ -681,9 +676,4 @@ export function usePreviewNode(): {
     isHoverPreview,
     focusedGroupNodeIds: focusedNodeId ? focusedGroupNodeIds : null,
   };
-}
-
-export function useActiveModule() {
-  const id = useMuscleStore((s) => s.activeModuleId);
-  return getModuleById(id);
 }

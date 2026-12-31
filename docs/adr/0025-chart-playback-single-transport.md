@@ -24,8 +24,7 @@ playback below.
 
 The Encore Originals chart-playback engine produced a cluster of bugs in one cycle —
 static on pause, a long-play OOM crash, loop restarting mid-section, and drums muted
-on the last looped measure. A systemic review
-([`PLAYBACK_ARCHITECTURE_REVIEW_2026-07.md`](../PLAYBACK_ARCHITECTURE_REVIEW_2026-07.md))
+on the last looped measure. A systemic review (July 2026)
 found they are **one structural defect wearing four faces**, not four unrelated bugs.
 
 Chart playback has **no single transport that owns position**, and it runs on **two

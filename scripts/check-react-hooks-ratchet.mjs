@@ -10,8 +10,7 @@
  * class the tournament kept rediscovering.
  *
  * This re-runs those 14 rules as errors and enforces per-file × per-rule
- * monotonic bounds (same shape as `check-css-important` and
- * `check-knip-exports-ratchet`):
+ * monotonic bounds (same shape as `check-css-important`):
  * - No file may gain a violation on any rule (files absent from `byFile` are pinned at 0).
  * - No 0-count rule may regress, even if another file or rule dropped.
  * - `--changed` (used by `npm run verify:quick`) checks only changed `src/**\/*.{ts,tsx}`

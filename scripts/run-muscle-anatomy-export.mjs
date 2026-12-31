@@ -102,8 +102,8 @@ function printVisualChecklist(regions) {
     console.log('5. Layer peel 0: semi-transparent study skin (depth 1+ hides skin).');
   }
   console.log('6. Orbit ~10 s — no sustained judder.');
-  console.log('\nFull protocol: docs/MUSCLE_QA.md');
-  console.log('Skill: .cursor/skills/labs-muscle-anatomy-export/SKILL.md\n');
+  console.log('\nFull protocol: src/muscle/CUJs.md § Manual checks');
+  console.log('Skill: .agents/skills/labs-muscle-anatomy-export/SKILL.md\n');
 }
 
 function main() {

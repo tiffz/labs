@@ -56,16 +56,6 @@ export function guidedStageIdForBeatOnly(stageId: string): string | null {
   return null;
 }
 
-/** Guided scaffold id → beat-only stage id. */
-export function beatOnlyStageIdForGuided(stageId: string): string | null {
-  for (const [beatSuffix, guidedSuffix] of BEAT_TO_GUIDED_SUFFIX) {
-    if (stageId.endsWith(guidedSuffix)) {
-      return `${stageId.slice(0, -guidedSuffix.length)}${beatSuffix}`;
-    }
-  }
-  return null;
-}
-
 /**
  * When the learner is on beat-only subdivision work but has not cleared the
  * paired guided stage, route them to the guided scaffold first.

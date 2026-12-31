@@ -138,7 +138,7 @@ merges anything that saves, syncs, deletes or signs in.
 - Regenerate visual baselines without review.
 - Add new **`!important`** in CSS (`docs/CSS_IMPORTANT_AUDIT.md`).
 - Bring back Pitch theme switchers or `data-pitch-concept` skins.
-- Hand-edit `.mcp.json` or the copies in `.cursor/` and `.claude/`. Edit `.agents/`, then run
+- Hand-edit `.mcp.json` or the copies in `.claude/`. Edit `.agents/`, then run
   `npm run generate:agent-guidance`.
 
 ## Security

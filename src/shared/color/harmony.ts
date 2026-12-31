@@ -9,10 +9,6 @@ const SYSTEM_OFFSETS: Record<HarmonySystem, number[]> = {
   analogous: [0, 30, 60],
 };
 
-export function harmonyOffsets(system: HarmonySystem): number[] {
-  return SYSTEM_OFFSETS[system];
-}
-
 export function colorsFromHarmony(
   pivot: ColorState,
   system: HarmonySystem,

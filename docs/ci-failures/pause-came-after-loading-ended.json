@@ -36,7 +36,10 @@
       }
     ]
   },
-  "siblings": "The other three YouTube tests wait for the song clock, not for a time. No other browser test presses something right after a wait under one second to hit a short state.",
+  "siblings": {
+    "search": "Every browser test that presses something right after a wait under one second, to hit a short state. No other does. The other three YouTube tests wait for the song clock, not for a time.",
+    "found": []
+  },
   "wrongIf": "It fails again with loading held open.",
   "fix": {
     "prs": ["this"],

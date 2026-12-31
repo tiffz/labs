@@ -23,7 +23,7 @@ const baseRef = resolveBaseRef(baseArg);
 const files = listChangedFiles(baseRef);
 
 const DOC_PATH =
-  /^(docs\/|\.(?:agents|claude|cursor)\/(rules|skills|agents)\/|README\.md$|AGENTS\.md$|CLAUDE\.md$|GEMINI\.md$|DEVELOPMENT\.md$|STYLE_GUIDE\.md$)/;
+  /^(docs\/|\.(?:agents|claude)\/(rules|skills|agents)\/|README\.md$|AGENTS\.md$|CLAUDE\.md$|GEMINI\.md$|DEVELOPMENT\.md$|STYLE_GUIDE\.md$)/;
 const isDocFile = (f) => f.endsWith('.md') || DOC_PATH.test(f);
 
 const isE2eFile = (f) => f.startsWith('e2e/') || f === 'playwright.config.ts';

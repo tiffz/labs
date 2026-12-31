@@ -36,7 +36,23 @@
       }
     ]
   },
-  "siblings": "A full run with the guard found two more: repertoireSync.test.ts and PerformanceExtraVideosChip.test.tsx called www.googleapis.com, and the app hid the failed request. Both now use a stand-in. The guard misses a request that starts after the last test in a file ends; it is blocked but not reported.",
+  "siblings": {
+    "search": "A full unit test run with the guard on.",
+    "found": [
+      {
+        "where": "repertoireSync.test.ts called www.googleapis.com, and the app hid the failed request",
+        "fixed": true
+      },
+      {
+        "where": "PerformanceExtraVideosChip.test.tsx did the same",
+        "fixed": true
+      },
+      {
+        "where": "A request that starts after the last test in a file ends",
+        "issue": "The guard blocks it but does not report it."
+      }
+    ]
+  },
   "wrongIf": "A unit test fails on an outside host again without the message from blockOutsideNetwork.ts.",
   "fix": {
     "prs": ["this"],

@@ -415,10 +415,6 @@ export const ANATOMY_TERM_LESSONS: AnatomyTermLesson[] = [
 
 export const TERMS_GATE_REPS = 3;
 
-export function getAllTermIds(): string[] {
-  return ANATOMY_TERMS.map((t) => t.id);
-}
-
 export function getTermsGateIds(): string[] {
   return [
     'term_anatomical_position',

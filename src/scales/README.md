@@ -51,4 +51,4 @@ src/scales/
 
 ## Notes for Contributors
 
-If you add a new scale type, add it to the shared `music/scales/` catalog rather than to app-local data so Piano can consume it too. The import-boundary test (`src/shared/importBoundaries.test.ts`) will flag any direct cross-app imports.
+If you add a new scale type, add it to the shared `music/scales/` catalog rather than to app-local data so Piano can consume it too. `npm run check:import-boundaries` will flag any direct cross-app imports.

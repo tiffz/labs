@@ -36,7 +36,15 @@
       }
     ]
   },
-  "siblings": "The drums load as soon as the song opens. Stanza is the only app that uses this metronome hook. A sample that takes over 1 s to arrive still sounds late; that is the chosen limit on how long Play waits.",
+  "siblings": {
+    "search": "The other samples a Stanza song needs, and the other users of this metronome hook. The drums load as soon as the song opens, and no other app uses the hook.",
+    "found": [
+      {
+        "where": "Any sample that takes over 1 s to arrive",
+        "issue": "It still sounds late. That is the chosen limit on how long Play waits."
+      }
+    ]
+  },
   "wrongIf": "The first click is late in a run whose trace shows the click requested with the drums and loaded before Play began.",
   "fix": {
     "prs": ["this"],

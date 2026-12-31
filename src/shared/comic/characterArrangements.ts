@@ -98,10 +98,6 @@ export const CHARACTER_ARRANGEMENTS: ArrangementDef[] = [
 
 const BY_ID = new Map(CHARACTER_ARRANGEMENTS.map((row) => [row.id, row]));
 
-export function arrangementDef(id: CharacterArrangementId): ArrangementDef | undefined {
-  return BY_ID.get(id);
-}
-
 export function arrangementsForSpeakerCount(count: number): ArrangementDef[] {
   const clamped = Math.max(1, Math.min(3, Math.round(count))) as 1 | 2 | 3;
   return CHARACTER_ARRANGEMENTS.filter((row) => row.speakerCount === clamped);
@@ -134,8 +130,4 @@ export function markerPlacementFromArrangement(
     placement[slotId] = { x: slot.x, y: slot.y, scale: slot.scale };
   }
   return placement;
-}
-
-export function characterIdForSpeakerIndex(index: number): PanelCharacterId | null {
-  return PANEL_CHARACTER_IDS[index] ?? null;
 }

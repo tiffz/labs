@@ -10,7 +10,7 @@ const SHARED_ROOT = import.meta.dirname;
  * Two snapshots, both exact:
  *
  * 1. **Cyclic clusters** (strongly connected components with >1 module) —
- *    the tangled audio cluster is known debt (docs/TECH_DEBT_ROADMAP.md).
+ *    the tangled audio cluster is known debt (docs/PROCESS_BACKLOG.md).
  *    A module joining a cluster, or two clusters merging, fails this test.
  * 2. **Mutual pairs** (a imports b and b imports a) — the tightest cycles;
  *    new ones fail even inside an existing cluster.

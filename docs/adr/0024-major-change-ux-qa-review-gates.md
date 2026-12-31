@@ -47,8 +47,7 @@ right-sized by the touched app's **quality tier**.
 The always-apply rule [`shipping.md`](../../.agents/rules/shipping.md)
 defines when each fires. The **app quality tier**
 ([`docs/APP_QUALITY_TIERS.md`](../APP_QUALITY_TIERS.md), machine-readable in
-`docs/app-quality-tiers.json`, refreshed from Google Analytics by
-`scripts/fetch-app-usage.mjs`) sets rigor: `protected` apps get the full gates and
+`docs/app-quality-tiers.json`) sets rigor: `protected` apps get the full gates and
 blocking coverage; `experimental` apps move fast with minimal testing. Tier is
 regression-criticality from usage plus owner intent, **independent of the public
 `stage`**.

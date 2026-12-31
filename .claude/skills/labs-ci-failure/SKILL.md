@@ -33,7 +33,8 @@ fields mean and why they exist: [`docs/CI_FAILURE_LOOP.md`](../../../docs/CI_FAI
    the last answer: ask what let the mistake through.
 5. **Check you are not fitting one case.**
    - Would the fix have stopped the last three failures of this kind? If only this one, go up a step.
-   - Search for the same pattern elsewhere and write what you found in `siblings`.
+   - Search for the same pattern elsewhere and write it in `siblings`: `search` is what you looked for and
+     where; `found` lists each place with `"fixed": true` or an `issue`. "Not checked" is refused.
    - Write in `wrongIf` what you would see if you were wrong.
 6. **Fix the highest step you can reach**, not only the test. Break it on purpose and watch the guard
    fail, then watch it pass. Record and fix go in one PR, with `"prs": ["this"]` in a new record. If the

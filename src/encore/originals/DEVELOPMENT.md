@@ -40,7 +40,7 @@ Paste on **Write lyrics** or **Brainstorm** (formatted `[Verse]` / chord-over-ly
 - View mode + non-chords write: shell `#main.in-scroll-region` scroll only (no nested page scroller).
 - Section stack: `encorePageSectionGap` in `OriginalsSongViewMode`.
 - Surfaces: `encoreSurfaceContentPad` / tokens in [`encoreM3Layout.ts`](../theme/encoreM3Layout.ts).
-- Agent rule: [`.cursor/rules/encore.mdc`](../../../.cursor/rules/encore.mdc).
+- Agent rule: [`.agents/rules/encore.md`](../../../.agents/rules/encore.md).
 
 State hook: [`hooks/useOriginalsChartLayout.ts`](hooks/useOriginalsChartLayout.ts). Interaction types: [`chartInteractionTypes.ts`](chartInteractionTypes.ts).
 

@@ -1,5 +1,5 @@
 /**
- * Shared UI bits for piano/scales practice debug docks (jscpd dedupe target).
+ * Shared UI bits for piano/scales practice debug docks.
  */
 
 const NOTE_NAMES = [

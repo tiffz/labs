@@ -95,19 +95,3 @@ export function createSteadyRegion(options: SteadyRegionOptions): TempoRegion {
     description,
   };
 }
-
-/**
- * Find the BPM at a given time from tempo regions.
- */
-export function findBpmForTime(time: number, regions: TempoRegion[]): number | null {
-  for (const region of regions) {
-    if (time >= region.startTime && time < region.endTime && region.bpm !== null) {
-      return region.bpm;
-    }
-  }
-  const lastRegion = regions[regions.length - 1];
-  if (lastRegion && time >= lastRegion.startTime && lastRegion.bpm !== null) {
-    return lastRegion.bpm;
-  }
-  return null;
-}

@@ -46,15 +46,3 @@ export function createAudioBuffer(
   };
 }
 
-/**
- * Type guard to check if an object is a UniversalAudioBuffer
- */
-export function isAudioBuffer(obj: unknown): obj is UniversalAudioBuffer {
-  return (
-    obj !== null &&
-    typeof obj === 'object' &&
-    typeof (obj as UniversalAudioBuffer).sampleRate === 'number' &&
-    typeof (obj as UniversalAudioBuffer).duration === 'number' &&
-    typeof (obj as UniversalAudioBuffer).getChannelData === 'function'
-  );
-}

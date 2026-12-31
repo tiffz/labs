@@ -16,8 +16,6 @@ export const CHART_LOOK_AHEAD_SEC = 1.0;
  * of clamping it to a frozen clock and blasting it on resume.
  */
 export const CHART_BACKGROUND_LOOK_AHEAD_SEC = 4.0;
-/** @deprecated Superseded by CHART_BACKGROUND_LOOK_AHEAD_SEC. */
-export const HIDDEN_TAB_LOOK_AHEAD_SEC = 3.5;
 
 /** Background timer cadence. Foreground rAF drives at ~60 Hz; a hidden tab throttles
  *  this to roughly 1 Hz, which the wide background horizon covers. */

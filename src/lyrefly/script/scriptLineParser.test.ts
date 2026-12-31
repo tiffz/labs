@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { expandBeatSheetMarkdown } from './beatSheetExpander';
 import { parseScriptMarkdown } from './scriptLineParser';
 import { analyzeScriptPacing } from './scriptPacingAnalyzer';
-import { serializeScriptMarkdownFromBlocks } from './scriptSerializer';
 
 describe('parseScriptMarkdown', () => {
   it('parses page sections and panels', () => {
@@ -38,32 +36,6 @@ describe('parseScriptMarkdown', () => {
     const blocks = parseScriptMarkdown(md);
     expect(blocks.filter((b) => b.type === 'beat_sheet_line')).toHaveLength(2);
     expect(blocks[0]).toMatchObject({ pageHint: 1, text: 'Hero wakes' });
-  });
-});
-
-describe('expandBeatSheetMarkdown', () => {
-  it('expands three beat lines into page sections with panels', () => {
-    const input = `# Beat Sheet\n\n- Page 1: Hero wakes\n- Page 2: Chase\n- Page 3: End`;
-    const expanded = expandBeatSheetMarkdown(input);
-    const blocks = parseScriptMarkdown(expanded);
-    expect(blocks.filter((b) => b.type === 'page_section')).toHaveLength(3);
-    expect(blocks.filter((b) => b.type === 'panel')).toHaveLength(3);
-    expect(blocks.find((b) => b.type === 'page_section' && b.pageNumber === 1)).toMatchObject({
-      pinnedBeatText: 'Hero wakes',
-    });
-  });
-});
-
-describe('scriptSerializer round-trip', () => {
-  it('preserves page and panel structure', () => {
-    const md = `## Page 1: Title\n\n[P1]\n\n@A: Hi\n\nNarration line.`;
-    const blocks = parseScriptMarkdown(md);
-    const reserialized = serializeScriptMarkdownFromBlocks(blocks);
-    const roundTripped = parseScriptMarkdown(reserialized);
-    expect(roundTripped.filter((b) => b.type === 'page_section')).toHaveLength(1);
-    expect(roundTripped.filter((b) => b.type === 'panel')).toHaveLength(1);
-    expect(roundTripped.filter((b) => b.type === 'dialogue')).toHaveLength(1);
-    expect(roundTripped.filter((b) => b.type === 'narration')).toHaveLength(1);
   });
 });
 

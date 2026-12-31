@@ -2,8 +2,8 @@
 
 Canonical table of every enforced performance budget, its threshold, and where it is enforced.
 Guidance for profiling and fixing regressions lives in [`PERFORMANCE.md`](PERFORMANCE.md) and the
-[`labs-performance`](../.cursor/skills/labs-performance/SKILL.md) skill. New micro-apps get a
-bundle baseline row as part of [`labs-new-micro-app`](../.cursor/skills/labs-new-micro-app/SKILL.md).
+[`labs-performance`](../.agents/skills/labs-performance/SKILL.md) skill. New micro-apps get a
+bundle baseline row as part of [`labs-new-micro-app`](../.agents/skills/labs-new-micro-app/SKILL.md).
 
 ## Two-tier philosophy
 

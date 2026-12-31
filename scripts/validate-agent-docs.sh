@@ -122,10 +122,10 @@ echo "== check:agent-docs: process backlog root-cause labels =="
 backlog_doc="docs/PROCESS_BACKLOG.md"
 cpi_doc="docs/CONTINUOUS_PROCESS_IMPROVEMENT.md"
 if [ -f "$backlog_doc" ] && [ -f "$cpi_doc" ]; then
-  # Backlog rows: | P1 | `label` | proposal | status | — labels must exist in the
+  # Backlog items: - P1 `label`: text (the label is optional) — labels must exist in the
   # canonical root-cause class list (lines beginning "- `label`").
   labels_tmp=$(mktemp)
-  grep -E '^\| P[0-9]' "$backlog_doc" | awk -F'|' '{print $3}' | sed -n 's/.*`\([^`]*\)`.*/\1/p' | sort -u > "$labels_tmp"
+  sed -n 's/^- P[0-9] `\([^`]*\)`.*/\1/p' "$backlog_doc" | sort -u > "$labels_tmp"
   while IFS= read -r label; do
     [ -n "$label" ] || continue
     if ! grep -qF -- "- \`${label}\`" "$cpi_doc"; then

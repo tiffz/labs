@@ -1,9 +1,9 @@
+import { triggerBlobDownload } from '../../shared/utils/triggerBlobDownload';
 import type { MixamZipEntry } from '../../shared/zine';
 import {
   buildMixamZipBlob,
   createMixamPageFileName,
   createMixamSpreadFileName,
-  downloadBlob,
   mixamFileNameFromDisplayName,
 } from '../../shared/zine';
 import type { BookletPageInfo, SpreadInfo } from '../types';
@@ -94,6 +94,6 @@ export async function downloadBookletPagesZip(
   const zipBlob = await buildMixamZipBlob(entries);
   const safeBase = baseFileName.replace(/\.[^.]+$/, '').trim() || 'booklet';
   const fileName = `${safeBase}-pages.zip`;
-  downloadBlob(zipBlob, fileName);
+  triggerBlobDownload(zipBlob, fileName);
   return { entryCount: entries.length, fileName };
 }

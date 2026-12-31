@@ -218,24 +218,6 @@ export function characterTailAnchor(
   return { x: cx, y: cy - half * 0.82 };
 }
 
-/** @deprecated Use characterTailAnchor */
-export function characterHeadPoint(
-  bounds: MarkerBounds,
-  characterId: PanelCharacterId,
-  placement?: MarkerPlacement,
-): { x: number; y: number } {
-  return characterTailAnchor(bounds, characterId, placement);
-}
-
-/** @deprecated Use characterHeadPoint */
-export function characterMarkerPoint(
-  bounds: MarkerBounds,
-  characterId: PanelCharacterId,
-  placement?: MarkerPlacement,
-): { x: number; y: number } {
-  return characterHeadPoint(bounds, characterId, placement);
-}
-
 export function renderHorizonScene(
   bounds: MarkerBounds,
   inkColor: string,

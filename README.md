@@ -48,7 +48,7 @@ npm run test:audio:regression
 The shared catalog is generated (not hand-maintained):
 
 - Generator: `scripts/generate-shared-catalog.mjs`
-- Config: `src/ui/sharedCatalog.config.json`
+- Demos: `src/ui/sharedCatalog.config.json`
 - Output: `src/ui/generatedSharedCatalog.ts`
 
 Commands:
