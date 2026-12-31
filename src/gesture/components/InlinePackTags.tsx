@@ -11,6 +11,7 @@ import {
 } from '../drive/gesturePackTags';
 import { registerGestureLocalTags } from '../drive/gestureTagRegistry';
 import { useDelayedSave } from '../../shared/hooks/useDelayedSave';
+import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
 import { updatePackMetadataUndoable } from '../undo/gestureUndoableMutations';
 import type { GesturePack } from '../types';
@@ -42,8 +43,10 @@ export default function InlinePackTags({
 }: InlinePackTagsProps): React.ReactElement {
   const [adding, setAdding] = useState(false);
   const { push } = useLabsUndo();
-  const serverTags = useMemo(() => normalizeGestureTags(pack.tags ?? []), [pack.tags]);
-  const [localTags, setLocalTags] = useState(serverTags);
+  // Joined, so a saved change compares equal to the draft and the tags follow the pack again.
+  const savedTags = normalizeGestureTags(pack.tags ?? []).join('\0');
+  const [draftTags, setDraftTags] = useSyncedDraft(savedTags, pack.id);
+  const localTags = useMemo(() => (draftTags ? draftTags.split('\0') : []), [draftTags]);
   const [inputValue, setInputValue] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
   const { saves } = useDelayedSave(PERSIST_DEBOUNCE_MS);
@@ -53,10 +56,6 @@ export default function InlinePackTags({
     () => collectGestureTagAutocompleteOptions(allTags, localTags),
     [allTags, localTags],
   );
-
-  useEffect(() => {
-    if (!saves.isWaiting(pack.id)) setLocalTags(serverTags);
-  }, [pack.id, saves, serverTags]);
 
   useEffect(() => {
     if (!adding) return;
@@ -75,22 +74,22 @@ export default function InlinePackTags({
         if (commit) push(commit);
         onUpdated?.(updated);
       } catch (e) {
-        setLocalTags(serverTags);
+        setDraftTags(savedTags);
         onError?.(e instanceof Error ? e.message : 'Could not update tags.');
       }
     },
-    [onError, onUpdated, pack.id, push, serverTags],
+    [onError, onUpdated, pack.id, push, savedTags, setDraftTags],
   );
 
   const applyTags = useCallback(
     (nextTags: string[]) => {
       const normalized = normalizeGestureTags(nextTags);
-      if (normalized.join('\0') === localTags.join('\0')) return;
-      setLocalTags(normalized);
+      if (normalized.join('\0') === draftTags) return;
+      setDraftTags(normalized.join('\0'));
       registerGestureLocalTags(normalized);
       saves.schedule(pack.id, () => persistTags(normalized));
     },
-    [localTags, pack.id, persistTags, saves],
+    [draftTags, pack.id, persistTags, saves, setDraftTags],
   );
 
   const removeTag = useCallback(

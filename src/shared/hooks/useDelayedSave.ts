@@ -16,9 +16,6 @@ class DelayedSaves {
 
   readonly isMounted = (): boolean => this.mounted;
 
-  /** True until the wait ends and the save starts. */
-  readonly isWaiting = (key: string): boolean => this.entries.get(key)?.timer != null;
-
   /** Save after a pause. A newer save for the same row replaces the one waiting. */
   readonly schedule = (key: string, save: Save): void => {
     const old = this.entries.get(key);
