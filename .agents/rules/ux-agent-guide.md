@@ -1,6 +1,6 @@
 ---
-description: UX gestalt, journey hierarchy, redundancy, and spec hygiene for Labs UI
-trigger: glob
+description: Read before you add or change any screen. Grouping, one main action, nothing said twice, visual weight
+trigger: model_decision
 globs: 'src/**/components/**, src/**/App.tsx, src/**/*.css, src/**/phases/**'
 ---
 
@@ -14,7 +14,7 @@ Canonical: [`docs/UX_AGENT_GUIDE.md`](../../docs/UX_AGENT_GUIDE.md). Skill: **`l
 
 1. Run journey sketch (primary action, ≤2 secondary, aggregate background status).
 2. Read app `DESIGN.md` + `STYLE_GUIDE.md` § Parallel surfaces.
-3. If priority unclear → **ask the user**; do not stack equal CTAs.
+3. If priority is unclear, decide it ([`AGENTS.md`](../../AGENTS.md) § Decide it yourself). Never stack equal CTAs.
 
 ## Hard rules
 
@@ -38,6 +38,5 @@ Canonical: [`docs/UX_AGENT_GUIDE.md`](../../docs/UX_AGENT_GUIDE.md). Skill: **`l
 - [ ] Journey sketch satisfied
 - [ ] UX guide § Spec hygiene
 - [ ] USER_COPY_STYLE on touched strings
-- [ ] Screenshot/snapshot when feasible
 
 Root cause classes: `ux-gestalt`, `ux-redundancy`, `ux-visual-weight`, `ux-spec-violation`, `ux-journey-overload`.

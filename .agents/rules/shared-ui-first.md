@@ -1,6 +1,6 @@
 ---
-description: Search shared UI before building new controls
-trigger: glob
+description: Read before you build, copy or replace a control, menu, slider, dialog or form field. Reuse the shared one, and check the app's intentional diversions before you swap one out
+trigger: model_decision
 globs: 'src/**/components/**/*, src/**/App.tsx'
 ---
 
@@ -12,7 +12,7 @@ Before adding a **new** control, menu, slider, popover, or playback field:
 2. Read the matching section in [`SHARED_UI_CONVENTIONS.md`](../../src/shared/SHARED_UI_CONVENTIONS.md).
 3. Prefer **token overrides** and documented class hooks over forking markup.
 
-## Found it? Reuse it — or surface the tradeoff (never silently fork)
+## Found it? Reuse it, or say why not (never silently fork)
 
 If the search turns up a shared component for the control you are about to build, **use
 it.** A fit problem — "it's a raw button and this app is MUI", "it needs a font this app
@@ -20,8 +20,8 @@ doesn't load", "the accent is the wrong colour", "it has settings this surface d
 need" — is a **theming/config task** (add an `appearance`, load the font, override a
 token, pass a prop), **not** a reason to hand-roll a bespoke replacement.
 
-If you still believe divergence is right, **stop and put the tradeoff to the user** before
-writing bespoke code — do not decide unilaterally and reimplement.
+If you still believe divergence is right, decide it ([`AGENTS.md`](../../AGENTS.md) § Decide it
+yourself) and record it as an intentional diversion (below).
 
 **Cautionary tale (`shared-ui-reimplementation`):** the Encore Originals metronome was
 first hand-rolled as a one-off MUI `IconButton` because the shared `MetronomeSplitControl`
@@ -58,7 +58,7 @@ When introducing a new diversion: document the shared alternative + journey reas
 - Deep MUI selector overrides when a token family (`--pfs-*`, `--bpm-*`) exists.
 - App-local duplicate of logic already in `src/shared/music/**` or `src/shared/notation/**`.
 - Replacing a documented first-class control with its portable shared cousin “for consistency.”
-- Hand-rolling a bespoke control when a shared one exists, rationalised by a fit/theming/font gap — theme the shared control (appearance / token / font / prop) or surface the tradeoff; do not fork silently (`shared-ui-reimplementation`).
+- Hand-rolling a bespoke control when a shared one exists, rationalised by a fit/theming/font gap — theme the shared control (appearance / token / font / prop) or say why not; do not fork silently (`shared-ui-reimplementation`).
 
 Encore-only row primitives: [`src/encore/UI_PRIMITIVES.md`](../../src/encore/UI_PRIMITIVES.md).
 

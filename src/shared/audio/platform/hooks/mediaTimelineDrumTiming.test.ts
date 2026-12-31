@@ -483,4 +483,54 @@ describe('media-timeline drum timing', () => {
       2.3, 2.8, 3.3,
     ]);
   });
+
+  // A hidden tab stops frames but not the song, and wakes its timers about once a second.
+  it('plays every beat in a hidden tab, with no frames and one timer tick a second', async () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    // Not requestAnimationFrame: faking it would bring the frames back.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    try {
+      const { clock, scheduler } = await startPlaying();
+      for (let second = 1; second <= 6; second += 1) {
+        ctx.currentTime = second;
+        clock.media = second;
+        vi.advanceTimersByTime(500);
+      }
+      const beats = Array.from({ length: 13 }, (_, i) => i / 2);
+      expect(ctx.sounding().filter((t) => t <= 6)).toEqual(beats);
+      scheduler.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits for slow samples, then still has beat 1 to play', async () => {
+    let load: () => void = () => undefined;
+    const loaded = new Promise<void>((resolve) => (load = resolve));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        await loaded;
+        return { arrayBuffer: async () => new ArrayBuffer(8) };
+      })
+    );
+    const { createMediaTimelineDrumScheduler } =
+      await import('./useMediaTimelineDrumScheduler');
+    const scheduler = createMediaTimelineDrumScheduler({
+      bpm: 120,
+      timeSignature: { numerator: 4, denominator: 4 },
+      anchorMediaTime: 0,
+      getMediaTime: () => 0,
+      isPlaying: true,
+    });
+    const windows: number[] = [];
+    scheduler.setCallback((fromBeat) => windows.push(fromBeat));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(windows).toEqual([]);
+    load();
+    await scheduler.whenReady();
+    await Promise.resolve();
+    expect(windows[0]).toBeLessThanOrEqual(0);
+    scheduler.destroy();
+  });
 });

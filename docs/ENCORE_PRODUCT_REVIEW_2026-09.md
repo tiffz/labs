@@ -125,4 +125,4 @@ way in**. That is a reliable way to make someone stop writing.
 - [`PRODUCT_VISION.md`](PRODUCT_VISION.md) — coherence principles, new-app-vs-extend test
 - [`src/encore/CUJs.md`](../src/encore/CUJs.md) — the eight current journeys
 - [`APP_QUALITY_TIERS.md`](APP_QUALITY_TIERS.md) — Encore is `protected`
-- Skill `labs-pm-review`, skill `labs-ux-journey`
+- Reviewer `labs-review-pm`, skill `labs-ux-journey`

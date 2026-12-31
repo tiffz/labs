@@ -288,9 +288,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const v of result.violations) console.error(`  - ${v}`);
     process.exit(1);
   }
-  const suffix =
-    result.rulesCount > 0
-      ? `${result.rulesCount} active rule(s)`
-      : 'no local denylist configured (set OPSEC_DENY_TERMS / OPSEC_REQUIRE_DENYLIST=1 to enforce)';
-  console.log(`check:opsec (${mode}): ok (${suffix})`);
+  const status =
+    result.rulesCount > 0 ? `ok (${result.rulesCount} active rule(s))` : 'OFF (no word list configured)';
+  console.log(`check:opsec (${mode}): ${status}`);
 }

@@ -1,6 +1,6 @@
 ---
-description: Avoid unintended horizontal scroll on primary page surfaces; fix on sight and add smoke coverage when touching layout.
-trigger: glob
+description: Read before you change layout or CSS on any page. The page itself must never scroll sideways
+trigger: model_decision
 globs: 'src/**/*.tsx, src/**/*.css, e2e/smoke/**/*.spec.ts'
 ---
 

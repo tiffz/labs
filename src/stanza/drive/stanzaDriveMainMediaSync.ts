@@ -16,6 +16,7 @@ import {
   stanzaRowStillWantsDriveMedia,
 } from './stanzaDriveMediaHydration';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
+import { verifyUploadedSidecarSize } from '../../shared/drive/verifyUploadedSidecarSize';
 
 /** Child folder under `Tiff Zhang Labs/Stanza` for main recording bytes (local uploads). */
 export const STANZA_DRIVE_MAIN_AUDIO_FOLDER = 'main_audio';
@@ -100,6 +101,7 @@ async function uploadOneMainRecording(
     [mainFolderId],
     fileName
   );
+  await verifyUploadedSidecarSize(accessToken, id, file.size, `recording “${row.title || row.id}”`);
   const prevId = row.driveSourceFileId?.trim();
   if (prevId && prevId !== id) {
     try {

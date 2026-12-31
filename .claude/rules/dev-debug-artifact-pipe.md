@@ -7,7 +7,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/dev-debug-artifact-pipe.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Retrieve runtime debug data from a local dev session through a /__debug_* dev-server pipe you read yourself — never ask the user to forward artifacts
+> Read when you need data from a running app. Read it yourself through a /__debug_* dev endpoint, never ask Tiff to forward it
 
 # Dev debug artifact pipe
 

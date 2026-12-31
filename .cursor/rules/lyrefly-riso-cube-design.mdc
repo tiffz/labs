@@ -1,5 +1,5 @@
 ---
-description: Lyrefly Riso Cube design — White Cube gallery + Riso Alley fluoro
+description: Read before you change how Lyrefly looks. White Cube gallery with Riso Alley fluoro
 globs:
   - src/lyrefly/**/*
 ---

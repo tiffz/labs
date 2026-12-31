@@ -1,6 +1,6 @@
 ---
-description: React interaction performance — isolate control state from heavy grids; avoid O(n) work on click paths.
-trigger: glob
+description: Read when a click, checkbox or typing feels slow, or before you edit a big grid. Keep control state away from heavy lists
+trigger: model_decision
 globs: 'src/**/PracticeTab.tsx, src/**/PracticeSessionControls.tsx, src/**/*CollectionGrid*.tsx, src/**/*Tab.tsx'
 ---
 

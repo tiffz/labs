@@ -5,7 +5,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/gesture-linen-design.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> The Gesture Room Linen design system — tokens, flat sage aesthetic, account menu
+> Read before you change how The Gesture Room looks. The Linen tokens and flat sage style
 
 # Gesture Room — Linen design
 

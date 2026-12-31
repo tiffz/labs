@@ -10,7 +10,7 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/encore-list-tab-performance.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Encore keep-alive list tabs — gate heavy memos, MRT columns, and document listeners when inactive.
+> Read before you edit an Encore tab (Library, Practice, Originals, Performances), the main shell or its contexts. Tabs stay mounted, so a hidden one must do no work
 
 # Encore list tab performance
 

@@ -556,6 +556,37 @@ describe('useChartChordPlayback stop', () => {
     }
   });
 
+  it('keeps the clicks coming in a hidden tab, where no animation frame fires', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
+    try {
+      const { result } = renderHook(() =>
+        useChartChordPlayback({ layout, tempo: 120, storageKey: 'test-chart-playback-hidden-clicks' }),
+      );
+      act(() => result.current.updateSettings({ metronomeEnabled: true }));
+      await act(async () => {
+        result.current.startSectionLoop('verse-1');
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      gridPollTimeline.mockClear();
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(gridPollTimeline.mock.calls.length).toBeGreaterThanOrEqual(3);
+
+      act(() => result.current.stop());
+      gridPollTimeline.mockClear();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(gridPollTimeline).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
   it('does not drive the metronome scheduler when metronome is off', async () => {
     vi.useFakeTimers();
     const { result } = renderHook(() =>

@@ -1,5 +1,5 @@
 ---
-description: React interaction performance — isolate control state from heavy grids; avoid O(n) work on click paths.
+description: Read when a click, checkbox or typing feels slow, or before you edit a big grid. Keep control state away from heavy lists
 globs:
   - src/**/PracticeTab.tsx
   - src/**/PracticeSessionControls.tsx

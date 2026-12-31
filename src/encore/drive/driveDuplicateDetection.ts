@@ -119,16 +119,20 @@ export function groupFingerprintsIntoDuplicates(
     const replacementTarget = canonical.mediaFileId;
     const fileIdsToTrash = new Set<string>();
 
-    for (const member of members) {
-      if (member.mediaFileId === replacementTarget) continue;
-      fileIdsToTrash.add(member.mediaFileId);
-    }
-    for (const [rawId, fp] of rawToFingerprint) {
-      if (fp.mediaFileId === replacementTarget) continue;
-      const memberMedia = members.find((m) => m.mediaFileId === fp.mediaFileId);
-      if (!memberMedia) continue;
-      fileIdsToTrash.add(rawId);
-      if (fp.isShortcutRow) fileIdsToTrash.add(rawId);
+    // Red-team #20: only trash duplicates verified by content hash (md5). Name-stem fallbacks can
+    // collide across distinct files in user-owned folders and must never auto-populate trash ids.
+    if (key.startsWith('md5:')) {
+      for (const member of members) {
+        if (member.mediaFileId === replacementTarget) continue;
+        fileIdsToTrash.add(member.mediaFileId);
+      }
+      for (const [rawId, fp] of rawToFingerprint) {
+        if (fp.mediaFileId === replacementTarget) continue;
+        const memberMedia = members.find((m) => m.mediaFileId === fp.mediaFileId);
+        if (!memberMedia) continue;
+        fileIdsToTrash.add(rawId);
+        if (fp.isShortcutRow) fileIdsToTrash.add(rawId);
+      }
     }
 
     groups.push({

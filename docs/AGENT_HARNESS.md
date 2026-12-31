@@ -5,14 +5,14 @@ the choices. Read it before you add a rule, skill, hook or gate.
 
 ## Where an instruction belongs
 
-| It is…                                              | Put it in                            | Why                                            |
-| --------------------------------------------------- | ------------------------------------ | ---------------------------------------------- |
-| Something that must happen, or never happen         | A hook, a test or a `check:` script  | Prose is advice. Agents skip it under pressure |
-| A fact every session needs                          | `AGENTS.md` or an `always_on` rule   | Costs every session, so it has a size budget   |
-| A constraint on some files                          | A rule with `trigger: glob`          | Loads only when a matching file is touched     |
-| A procedure with steps                              | A skill                              | Loads only when used                           |
-| Work a script can decide (count, compare, classify) | A script the skill or workflow calls | Same answer every time, and no tokens          |
-| The story behind a rule                             | `docs/`, linked from the rule        | Useful once, costly every time                 |
+| It is…                                              | Put it in                                         | Why                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Something that must happen, or never happen         | A hook, a test or a `check:` script               | Prose is advice. Agents skip it under pressure                                                              |
+| A fact every session needs                          | `AGENTS.md` or an `always_on` rule                | Costs every session, so it has a size budget                                                                |
+| A constraint on some files                          | A rule with `trigger: model_decision` and `globs` | Claude Code loads it when a matching file is read. Antigravity lists its description and the agent opens it |
+| A procedure with steps                              | A skill                                           | Loads only when used                                                                                        |
+| Work a script can decide (count, compare, classify) | A script the skill or workflow calls              | Same answer every time, and no tokens                                                                       |
+| The story behind a rule                             | `docs/`, linked from the rule                     | Useful once, costly every time                                                                              |
 
 ## One source, three tools
 
@@ -24,32 +24,38 @@ the choices. Read it before you add a rule, skill, hook or gate.
 | Skills              | `.agents/skills/`       | the source                | `.claude/skills/`       | `.cursor/skills/` |
 | Reviewer subagents  | `.claude/agents/`       | `.agents/agents/`         | the source              | none              |
 | MCP servers         | `.mcp.json`             | `.agents/mcp_config.json` | the source              | none              |
-| Tool hook           | `scripts/agent-hooks/`  | `.agents/hooks.json`      | `.claude/settings.json` | none              |
+| Hooks               | `scripts/agent-hooks/`  | `.agents/hooks.json`      | `.claude/settings.json` | none              |
 | Allow and deny list | `.claude/settings.json` | none: set it in the app   | the source              | none              |
 
 What Antigravity does differently ([its docs](https://antigravity.google/docs/rules), read 2026-12-29):
 
 - It drops a rule without a valid `trigger:`, and cuts a rule file or `AGENTS.md` off at 24,000 bytes,
   both without a message. The generator fails on either.
+- It matches `trigger: glob` against absolute paths, so `src/**` would have to be `**/src/**` (its bundled
+  migration guide, app 2.43.1). 36 of our 42 scoped rules could not match any file. Others could, and two
+  recorded sessions read files they cover without loading them; the cause is unknown. So scoped rules use
+  `model_decision`. Still untested: `glob` with the prefix, and whether an agent really opens a listed rule.
 - It does not load `src/<app>/AGENTS.md` by itself. Open the one for the app you are editing.
 - It matches a hook against the tool's current name only. Tools have been renamed once already.
 - It blocks this repo's hooks, MCP servers and subagents until you trust the folder.
 
 ## What runs, in order
 
-1. **Before a tool call:** [`scripts/agent-hooks/`](../scripts/agent-hooks/pre-tool-use.mjs), wired in
+1. **When a conversation starts, in Antigravity only:** [`session-start.mjs`](../scripts/agent-hooks/session-start.mjs)
+   moves a clean `main` to the latest commit. In any other state it only says how far behind the folder is.
+2. **Before a tool call:** [`scripts/agent-hooks/`](../scripts/agent-hooks/pre-tool-use.mjs), wired in
    `.claude/settings.json`. It denies hand edits to generated files, denies heavy commands
    that do not hold the machine-wide lock ([`CI_RELIABILITY.md`](CI_RELIABILITY.md)), and asks
    the owner before the common ways to skip the git hooks (`git commit --no-verify` is denied
-   outright). Claude Code and Antigravity (`.agents/hooks.json`) run it; Cursor and others rely on the
+   outright). In Claude's cloud nobody can answer, so there it denies those too. Claude Code and Antigravity (`.agents/hooks.json`) run it; Cursor and others rely on the
    git hooks. A session reads its hooks
    when it starts, so test a hook change in a new one.
-2. **Before a commit or push:** `.husky/`. Run one heavy gate at a time on this machine:
+3. **Before a commit or push:** `.husky/`. Run one heavy gate at a time on this machine:
    [`CI_RELIABILITY.md`](CI_RELIABILITY.md).
-3. **On the pull request:** `ci.yml`.
-4. **When CI is red:** `npm run report:ci-failure -- <run-id>` compares each failed browser test with other
+4. **On the pull request:** `ci.yml`.
+5. **When CI is red:** `npm run report:ci-failure -- <run-id>` compares each failed browser test with other
    recent runs and names the recorded cause it matches.
-5. **After the fix:** `npm run ci:causes` works out from later runs whether it held. The weekly job posts
+6. **After the fix:** `npm run ci:causes` works out from later runs whether it held. The weekly job posts
    what is left to do to the `ci-health` issue ([`CI_FAILURE_LOOP.md`](CI_FAILURE_LOOP.md)).
 
 ## The baseline (measured 2026-12-18)

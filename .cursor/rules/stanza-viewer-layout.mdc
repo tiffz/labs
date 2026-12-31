@@ -1,5 +1,5 @@
 ---
-description: Stanza viewer layout — CSS module and shell; no width in sx
+description: Read before you change the Stanza viewer layout. Which file owns widths
 globs:
   - src/stanza/stanza-viewer-layout.css
   - src/stanza/stanza.css
