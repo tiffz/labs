@@ -8,7 +8,7 @@ a pull request; "audit n" is a finding of the July 2026 Drive audit.
 
 Every known way to lose something a person saved, with the month it was found.
 
-- P1 `silent-durability-failure`: Safari can refuse a Stanza save, and the app says nothing. Store audio in its own table (`stanzaDb.ts`) and say when a save fails. (December 2026)
+- P2: Stanza keeps a song's audio in the same row as its sections, so when Safari refuses the audio, an edit is refused with it. The app says so now. Store audio in its own table (`stanzaDb.ts`). (December 2026)
 - P2 `silent-durability-failure`: Lyrefly, the Gesture Room and Encore lose the last words when the tab closes within half a second of typing. Stanza's note in localStorage never does; Encore already saves once the page hides (`useSongDraft.ts`). (December 2026)
 - P2: when one device rewrites a Lyrefly comic's notes, another can keep the old text, as a pull stamps the clock (`lyreflyLocalData.ts`). (December 2026)
 - P2: two devices that set drum patterns on two sections of one Stanza song at once keep only one, and a deleted section returns if the other device then edits sections. (December 2026)
@@ -16,7 +16,7 @@ Every known way to lose something a person saved, with the month it was found.
 - P2: Lyrefly keeps this device's cover, print spec, palette and final art even when Drive's are newer, and does not ask (`lyreflyPackageFieldMerge.ts`). (July 2026, audit 4)
 - P2: Zine Box's "Clear library" debug button also deletes backed-up comics on every other device. Its confirm text says local files only (`clearZineboxLocalData.ts`). (July 2026, audit 5)
 - P2: dissolving a Zine Box stack drops issues another device just added to it (`zineboxDriveMerge.ts`). (July 2026, audit 6)
-- P2: a Gesture folder linked again after an app-only delete loses its photos and draw history at the next sync, as their delete marks stay (`linkPackFolder.ts`). (July 2026, audit 8)
+- P3: linking a Gesture folder again does not bring back the draw history that "App only" removed (`gestureDeleteCollection.ts`). Its photos do come back. (December 2026)
 - P2: deleting a Gesture collection with its photos trashes the whole Drive folder, so files the owner check held back go too (`gestureDeleteCollection.ts`). (July 2026, audit 19)
 - P2: Encore's duplicate cleanup still points every link at one file when files match on name, size and type but have no md5. It no longer trashes the others (`buildDuplicateReplacementMap`). (July 2026, audit 20)
 - P2: Stanza never notices that a song's audio is gone from Drive, so it never uploads it again (`stanzaDriveMainMediaSync.ts`). (July 2026, audit 15)
@@ -26,6 +26,7 @@ Every known way to lose something a person saved, with the month it was found.
 - P2: a Lyrefly push does not stop when this device has fewer pages than Drive, and history recovery covers the gallery only. (July 2026, audit 26)
 - P2: do not turn on `VITE_ENCORE_SHARDED_SYNC`. Its pull replaces whole rows and deletes any the manifest lacks. Fix or remove `repertoireSharded.ts`. (July 2026)
 - P2: a "keep mine" choice in a sync conflict is lost if another device saves while the dialog is open. Stanza does not ask again then. (December 2026, #336)
+- P3: two devices that already hold different tempos for one Stanza song each keep their own, and each sync writes its own over the other's on Drive, until one is set again (`stanzaSongMetadataMerge.ts`). A question would settle it. (December 2026)
 - P3: a Zine Box comic that you delete and bring back can lose its stack. (December 2026)
 - P3: Encore recovery skips a performance that still exists but lost notes (`encoreDataRecovery.ts`). (July 2026, audit 2)
 - P3: Encore matches deleted exercise runs by run id across all songs, safe only while ids are UUIDs. (July 2026, audit 7)
