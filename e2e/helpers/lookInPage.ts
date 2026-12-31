@@ -61,8 +61,10 @@ export function installLook() {
     return sides.length > 2 || (s.boxShadow !== 'none' && !/inset|, 0\) /.test(s.boxShadow));
   };
   const fill = (el: Element | null): string => (!el ? 'rgb(255, 255, 255)' : CLEAR.test(css(el).backgroundColor) ? fill(el.parentElement) : css(el).backgroundColor);
+  /** A line drawn through or under words, as a background that fills no box. */
+  const ruled = (el: Element) => css(el).backgroundSize.split(', ').every((size) => size.split(' ').some((side) => side.endsWith('px') && px(side) < 4));
   /** A picture, or a box with an edge or a fill of its own. */
-  const solid = (el: Element) => el.matches(PICTURE) || framed(el) || css(el).backgroundImage !== 'none' || fill(el) !== fill(el.parentElement);
+  const solid = (el: Element) => el.matches(PICTURE) || framed(el) || (css(el).backgroundImage !== 'none' && !ruled(el)) || fill(el) !== fill(el.parentElement);
   /** What lies over that point of `el`: from what a press there would hit, up to all of it that does not hold `el` too. */
   const above = (el: Element, x: number, y: number) => {
     // Words that let a press through are not found at a point, yet something can still lie over them.
