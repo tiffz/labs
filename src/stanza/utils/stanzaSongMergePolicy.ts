@@ -79,6 +79,7 @@ export const STANZA_SONG_MERGE_POLICY = {
   skippedBySegmentId: 'merged',
   /** Union of both sides' maps, newest `deletedAt` per id — a delete on either device sticks. */
   deletedMarkerIds: 'merged',
+  restoredMarkerIds: 'merged',
 
   /**
    * A per-song practice setting like the mix gains above: `merged`, so changing speed on one

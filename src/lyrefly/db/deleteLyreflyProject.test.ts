@@ -50,12 +50,11 @@ describe('deleteLyreflyProject', () => {
     await deleteLyreflyProject(project);
 
     const { mergeLyreflySyncPayload } = await import('../drive/lyreflyDriveMerge');
-    const { lyreflyTombstoneProjectIdsFromRemote } = await import('../drive/lyreflyDriveTombstones');
+    const { lyreflyDeletedProjectIds } = await import('../drive/lyreflyDriveTombstones');
 
     const remotePayload = { projects: [{ id: project.id, title: project.title, status: 'draft' as const, updatedAt: new Date().toISOString() }] };
     const localPayload = { projects: [] as typeof remotePayload.projects };
-    const tombstoneProjectIds = lyreflyTombstoneProjectIdsFromRemote(undefined);
-    tombstoneProjectIds.add(project.id);
+    const tombstoneProjectIds = lyreflyDeletedProjectIds(undefined);
 
     const { payload } = mergeLyreflySyncPayload(localPayload, remotePayload, { tombstoneProjectIds });
     expect(payload.projects.some((p) => p.id === project.id)).toBe(false);

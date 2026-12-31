@@ -94,13 +94,15 @@ export type GestureMediaCacheRow = {
   fetchedAt: number;
 };
 
-export type GestureDrawRecord = {
+export type GestureDrawTally = { sessionCount: number; totalMs: number };
+
+export type GestureDrawRecord = GestureDrawTally & {
   driveFileId: string;
   packId: string;
   firstDrawnAt: string;
   lastDrawnAt: string;
-  totalMs: number;
-  sessionCount: number;
+  /** Each device's share of the totals (`gestureDrawCounts.ts`). Absent in older records. */
+  byDevice?: Record<string, GestureDrawTally>;
 };
 
 export type GestureSyncPayload = {

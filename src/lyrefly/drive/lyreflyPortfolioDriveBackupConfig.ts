@@ -1,7 +1,7 @@
 import { LABS_DRIVE_APP_FOLDER_LYREFLY } from '../../shared/drive/labsDrivePortfolioLayout';
 import type { LabsPortfolioDriveBackupConfig } from '../../shared/drive/labsPortfolioDriveBackupTypes';
 import { subscribeLyreflyLocalChanges } from '../db/lyreflyChangeBus';
-import { lyreflyProjectTombstonesForEnvelope, lyreflyTombstoneProjectIdsFromRemote } from './lyreflyDriveTombstones';
+import { lyreflyProjectTombstonesForEnvelope, lyreflyDeletedProjectIds, restoreLyreflyProjects } from './lyreflyDriveTombstones';
 import {
   analyzeLyreflyConflict,
   assessLyreflyDriveBackupConflict,
@@ -73,8 +73,9 @@ export const lyreflyPortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
   envelopeToPayload,
   mergePayload: (local, remote, options) => {
     const remoteEnvelope = options?.remoteEnvelope;
+    if (options?.restoring) restoreLyreflyProjects(remote.projects.map((p) => p.id));
     const tombstoneProjectIds = remoteEnvelope
-      ? lyreflyTombstoneProjectIdsFromRemote(remoteEnvelope.deletedProjectIds)
+      ? lyreflyDeletedProjectIds(remoteEnvelope.deletedProjectIds)
       : undefined;
     const { payload, report } = mergeLyreflySyncPayload(local, remote, { tombstoneProjectIds });
     return { payload, report };
@@ -83,7 +84,7 @@ export const lyreflyPortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
   mergeReportHasRemoteChanges: lyreflyMergeReportHasUserVisibleRemoteChanges,
   resolveConflictChoices: ({ local, remoteEnvelope, choices }) =>
     applyLyreflyConflictChoices(local, envelopeToPayload(remoteEnvelope), choices, {
-      tombstoneProjectIds: lyreflyTombstoneProjectIdsFromRemote(remoteEnvelope.deletedProjectIds),
+      tombstoneProjectIds: lyreflyDeletedProjectIds(remoteEnvelope.deletedProjectIds),
     }),
   shouldPromptMerge: shouldPromptLyreflyDriveMerge,
   assessConflict: assessLyreflyDriveBackupConflict,

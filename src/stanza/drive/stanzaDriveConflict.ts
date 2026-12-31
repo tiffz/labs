@@ -17,7 +17,11 @@ import type { StanzaSong } from '../db/stanzaDb';
 import type { StanzaDriveSyncMeta } from './stanzaDriveSyncMeta';
 import type { StanzaDriveEnvelopeV1, StanzaSongDriveRow } from './stanzaDriveEnvelope';
 import { mergeStanzaRicherSongMetadata } from '../utils/stanzaSongMetadataMerge';
-import { stanzaMarkerCount } from '../utils/stanzaSongCustomizationScore';
+import {
+  isCustomMarker,
+  stanzaMarkerCount,
+  stanzaSongPracticeCustomizationScore,
+} from '../utils/stanzaSongCustomizationScore';
 
 export type StanzaDriveConflictReason = LabsDriveConflictReason;
 export type StanzaDriveConflictAssessment = LabsDriveConflictAssessment;
@@ -84,8 +88,12 @@ export function stanzaMergeWouldLoseContent(
   remote: StanzaSongDriveRow,
 ): boolean {
   const merged = mergeStanzaRicherSongMetadata(local, remote);
-  const maxMarkers = Math.max(stanzaMarkerCount(local), stanzaMarkerCount(remote));
-  if ((merged.markers?.length ?? 0) < maxMarkers) return true;
+  // Ask about a deleted section too: the delete record cannot say whether the other device had just
+  // edited it. When one copy is a bare song, its default section is no loss.
+  const bothPractised = [local, remote].every((row) => stanzaSongPracticeCustomizationScore(row) > 0);
+  const sections = (row: StanzaSong | StanzaSongDriveRow) =>
+    bothPractised ? stanzaMarkerCount(row) : (row.markers ?? []).filter(isCustomMarker).length;
+  if (sections(merged) < Math.max(sections(local), sections(remote))) return true;
 
   const maxMet = Math.max(
     mapKeyCount(local.metronomeBySegmentId as Record<string, unknown> | undefined),

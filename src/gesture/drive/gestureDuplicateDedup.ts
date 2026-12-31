@@ -1,6 +1,7 @@
 import { filterDriveFileIdsUnderAncestors } from '../../shared/drive/driveAncestry';
 import { driveTrashFile } from '../../shared/drive/driveFetch';
 import { gestureDb } from '../db/gestureDb';
+import { addDrawCounts } from '../db/gestureDrawCounts';
 import { notifyGestureLocalChange } from '../db/gestureChangeBus';
 import { listGestureTrashableRootIds } from './gestureDriveLayout';
 import { addGestureDriveFileTombstones } from './gestureDriveTombstones';
@@ -60,8 +61,7 @@ export async function applyGestureDuplicateDedup(
             drawRow.lastDrawnAt > existingTarget.lastDrawnAt
               ? drawRow.lastDrawnAt
               : existingTarget.lastDrawnAt,
-          totalMs: existingTarget.totalMs + drawRow.totalMs,
-          sessionCount: existingTarget.sessionCount + drawRow.sessionCount,
+          ...addDrawCounts(existingTarget, drawRow),
         });
         await gestureDb.drawHistory.delete(fromId);
       } else {

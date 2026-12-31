@@ -142,6 +142,8 @@ export interface StanzaSong {
    * smaller side were discarded. See `stanzaMarkerTombstones.ts`.
    */
   deletedMarkerIds?: Record<string, number>;
+  /** `markerId → restoredAt` (ms): a snapshot restore brought it back, so an older delete is void. */
+  restoredMarkerIds?: Record<string, number>;
   /**
    * Device-local cached Find-the-Beat analysis for uploaded media (not synced to Drive).
    * See ADR 0013.

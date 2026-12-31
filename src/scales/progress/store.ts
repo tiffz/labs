@@ -40,7 +40,7 @@ import {
 
 const STORAGE_KEY = 'scales-progress';
 const MAX_HISTORY_PER_EXERCISE = 20;
-const REVIEW_ACCURACY_THRESHOLD = 0.7;
+export const REVIEW_ACCURACY_THRESHOLD = 0.7;
 const STALE_DAYS = 5;
 
 /** Minimum consecutive perfect runs after first-perfect unlock. */

@@ -1,3 +1,4 @@
+import { mergeDrawCounts } from '../db/gestureDrawCounts';
 import type { GestureDrawRecord, GesturePack, GesturePackFile, GestureSyncPayload } from '../types';
 import { stripEphemeralUploadFields } from './gestureUploadEphemeral';
 
@@ -67,8 +68,7 @@ function mergeDrawRecord(local: GestureDrawRecord, remote: GestureDrawRecord): G
     packId: local.packId || remote.packId,
     firstDrawnAt: local.firstDrawnAt <= remote.firstDrawnAt ? local.firstDrawnAt : remote.firstDrawnAt,
     lastDrawnAt: local.lastDrawnAt >= remote.lastDrawnAt ? local.lastDrawnAt : remote.lastDrawnAt,
-    totalMs: local.totalMs + remote.totalMs,
-    sessionCount: local.sessionCount + remote.sessionCount,
+    ...mergeDrawCounts(local, remote),
   };
 }
 

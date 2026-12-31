@@ -541,7 +541,7 @@ export function createLabsPortfolioDriveBackup<
             const token = await config.ensureAccess({ interactive: true });
             // Pass the envelope so tombstone-aware merges apply on snapshot restores too.
             const { payload: merged, report } = await mergeIntoLocal((local) =>
-              config.mergePayload(local, config.envelopeToPayload(env), { remoteEnvelope: env }),
+              config.mergePayload(local, config.envelopeToPayload(env), { remoteEnvelope: env, restoring: true }),
             );
             scheduleAutoPush();
             await config.downloadSidecars?.(token, merged, () => {});
