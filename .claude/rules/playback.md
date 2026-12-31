@@ -1,5 +1,7 @@
 ---
 paths:
+  - 'src/shared/audio/**/*'
+  - 'src/shared/playback/**/*'
   - 'src/shared/components/music/**/*'
   - 'src/shared/hooks/useChartChordPlayback.ts'
   - 'src/shared/notation/**/*'
@@ -15,12 +17,13 @@ paths:
 
 <!-- AUTO-GENERATED from .agents/rules/playback.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
-> Read before you edit playback, notation, drums or music pickers in any app. Loading states, stable props, stopping, menus in portals, and which drum profile to use
+> Read before you edit playback, sound timing, metronomes, notation, drums or music pickers in any app. Loading states, stable props, stopping, menus in portals, and which drum profile to use
 
 # Playback, notation and drums
 
 Read [`PLAYBACK_HOOK_PATTERN.md`](../../src/shared/hooks/PLAYBACK_HOOK_PATTERN.md) and [`PLAYBACK_RENDERING_AUDIT.md`](../../src/shared/music/PLAYBACK_RENDERING_AUDIT.md) first. Smokes: `e2e/playback-ui-regressions.spec.ts`.
 
+- **When a sound plays:** read [`SHARED_AUDIO_PLATFORM.md`](../../docs/SHARED_AUDIO_PLATFORM.md) before you change it. Queue every click and note ahead on the audio clock, by more than a slow frame lasts. Never play one from an animation frame or an effect at the moment it is due: those are this repo's late, lost and doubled beats.
 - **Loading:** `!data` is not "not found". Derive `activeSong = draft ?? live.entity` while rendering.
 - **Stable props:** no inline `{}` into `DrumNotationMini`, score renderers or pickers in portals.
 - **Stop:** check `playbackGenerationRef` after every `await`, and use the real `stopAll()`. Test stopping during a slow `ensureInstrument`.
