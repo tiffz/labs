@@ -352,8 +352,7 @@ export function applyStanzaConflictChoices(params: {
     if (choices.get(row.id) !== 'remote') return row;
     const remote = remoteSongs.find((r) => r.id === row.id);
     if (!remote) return row;
-    const fromRemote = stanzaSongFromDriveRow(remote);
-    if (!fromRemote) return row;
+    const fromRemote = songFieldsFromDriveRow(remote);
     const local = localById.get(row.id);
     return {
       ...fromRemote,

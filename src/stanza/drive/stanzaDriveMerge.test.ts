@@ -727,4 +727,17 @@ describe('applyStanzaConflictChoices', () => {
     expect(byId.get('b')?.title).toBe('Remote B');
     expect(byId.get('b')?.markers).toHaveLength(1);
   });
+
+  it('takes Drive’s copy of an upload that has no video or Drive link', () => {
+    const upload = { id: 'u', ytId: null, title: 'U', markers: [], stats: {}, localMediaFingerprint: '1:1' };
+    const blob = new Blob(['x']);
+    const { nextRows } = applyStanzaConflictChoices({
+      localRows: [{ ...upload, localAudioBlob: blob, skippedBySegmentId: { a: true }, updatedAt: 9 }],
+      remoteSongs: [{ ...upload, skippedBySegmentId: { b: true, c: true }, updatedAt: 5 }],
+      choices: new Map([['u', 'remote']]),
+    });
+    expect(nextRows).toHaveLength(1);
+    expect(nextRows[0]).toMatchObject({ skippedBySegmentId: { b: true, c: true }, localMediaFingerprint: '1:1' });
+    expect(nextRows[0]!.localAudioBlob).toBe(blob);
+  });
 });
