@@ -21,6 +21,8 @@ describe('keyChordPalette', () => {
     ['Cm', ['Cm', 'Fm', 'Gm', 'G', 'Eb', 'Ab', 'Bb']],
     ['Dm', ['Dm', 'Gm', 'Am', 'A', 'F', 'Bb', 'C']],
     ['Ebm', ['Ebm', 'Abm', 'Bbm', 'Bb', 'Gb', 'Cb', 'Db']],
+    ['Dbm', ['C#m', 'F#m', 'G#m', 'G#', 'E', 'A', 'B']],
+    ['Abm', ['G#m', 'C#m', 'D#m', 'D#', 'B', 'E', 'F#']],
     ['F#m', ['F#m', 'Bm', 'C#m', 'C#', 'A', 'D', 'E']],
   ])('offers the chords of %s, not of C', (key, triads) => {
     expect(keyChordPaletteLayout(key).triads).toEqual(triads);
@@ -32,7 +34,7 @@ describe('keyChordPalette', () => {
         .flat()
         .filter((symbol) => {
           const chord = chordSymbolToTheoryChord(symbol);
-          return !chord || !parseChordSymbol(symbol) || chordSymbolToRomanDisplay(symbol, key) === symbol;
+          return /##|bb/.test(symbol) || !chord || !parseChordSymbol(symbol) || chordSymbolToRomanDisplay(symbol, key) === symbol;
         })
         .map((symbol) => `${key}: ${symbol}`),
     );
