@@ -20,8 +20,8 @@ import { listChangedFiles, needsFullE2eSmoke, resolveBaseRef } from './lib/chang
 import { scopedSpecsForApp, scopedTestList } from './scopedE2eSpecs.mjs';
 
 /**
- * Explicit per-app entries. `e2e/smoke/<app>-*.spec.ts` files are added automatically
- * (scopedE2eSpecs.mjs); list only cross-app specs, greps, and `src/<app>/e2e` specs here.
+ * Explicit per-app entries. An app's own specs are added automatically, by name or folder
+ * (scopedE2eSpecs.mjs); list only cross-app specs and greps here.
  */
 const APP_SMOKE_SPECS = {
   encore: [
@@ -46,8 +46,6 @@ const APP_SMOKE_SPECS = {
   drums: [
     'e2e/smoke/metronome-advanced-settings.spec.ts',
     'e2e/smoke/layout-heuristics-drums.spec.ts',
-    'src/drums/e2e/drums-init.spec.ts',
-    'src/drums/e2e/drums-interaction.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/drums/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/drums/' },
   ],
@@ -60,20 +58,15 @@ const APP_SMOKE_SPECS = {
   ],
   words: [
     'e2e/smoke/layout-heuristics-words.spec.ts',
-    'e2e/smoke/words-dictionary-wait.spec.ts',
-    'src/words/e2e/words-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/words/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/words/' },
   ],
   chords: [
     'e2e/smoke/layout-heuristics-chords.spec.ts',
-    'src/chords/e2e/chords-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/chords/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/chords/' },
   ],
   story: [
-    'src/story/e2e/story-init.spec.ts',
-    'src/story/e2e/story-generation.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/story/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/story/' },
   ],
@@ -100,7 +93,6 @@ const APP_SMOKE_SPECS = {
   ],
   muscle: [
     'e2e/smoke/layout-heuristics-muscle.spec.ts',
-    'e2e/smoke/muscle-boot.spec.ts',
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/muscle/' },
   ],
   midi: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/midi/' }],
@@ -108,50 +100,33 @@ const APP_SMOKE_SPECS = {
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/maqam/' },
   ],
   cats: [
-    'src/cats/e2e/cats-init.spec.ts',
-    'src/cats/e2e/cats-interactions.spec.ts',
-    'src/cats/e2e/cats-furniture.spec.ts',
-    'src/cats/e2e/cats-cheek-pounce.spec.ts',
-    'src/cats/e2e/cats-overhaul-flag.spec.ts',
-    'src/cats/overhaul/e2e/cats-story.spec.ts',
-    'src/cats/overhaul/e2e/cats-artlab.spec.ts',
-    'src/cats/overhaul/e2e/cats-interactions.spec.ts',
-    'src/cats/overhaul/e2e/cats-furniture.spec.ts',
-    'src/cats/overhaul/e2e/cats-cheek-pounce.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/cats/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/cats/' },
   ],
   corp: [
-    'src/corp/e2e/wontfix.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/corp/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/corp/' },
   ],
   count: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/count/' }],
   forms: [
-    'src/forms/e2e/forms-init.spec.ts',
-    'e2e/smoke/forms-intersection-lines.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/forms/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/forms/' },
   ],
   melodia: [
     'e2e/smoke/layout-heuristics-melodia.spec.ts',
-    'e2e/smoke/melodia-lesson.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/melodia/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/melodia/' },
   ],
   pitch: [
-    'src/pitch/e2e/pitch-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/pitch/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/pitch/' },
   ],
   scales: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/scales/' }],
   ui: [
-    'src/ui/e2e/ui-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/ui/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/ui/' },
   ],
   zines: [
-    'src/zines/e2e/zines-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: '/zines/' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/zines/' },
   ],

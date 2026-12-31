@@ -127,7 +127,7 @@ jobs:
           BASE_REF="${{ github.event.before }}"
         fi
 
-        if git diff --name-only "$BASE_REF" HEAD 2>/dev/null | grep -q '^src/shared/beat/'; then
+        if git diff --no-renames --name-only "$BASE_REF" HEAD 2>/dev/null | grep -q '^src/shared/beat/'; then
           echo "beat_changed=true" >> $GITHUB_OUTPUT
           echo "Shared tempo analysis files changed - will run full benchmarks"
         else
@@ -154,7 +154,7 @@ jobs:
       env:
         BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
       run: |
-        CHANGED="$(git diff --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
+        CHANGED="$(git diff --no-renames --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
         # `scripts/` holds the scoped runner, so a pull request that edits it must not use it.
         if echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|vite\.config|vitest\.config|package|scripts/|\.github/workflows/)'; then
           echo "mode=full" >> $GITHUB_OUTPUT

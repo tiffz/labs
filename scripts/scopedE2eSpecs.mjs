@@ -1,27 +1,35 @@
-import { readdirSync } from 'node:fs';
 import { QUARANTINE_TAG } from './e2eQuarantine.mjs';
+import { listSpecFilesOnDisk } from './e2eReach.mjs';
 
 /**
- * Smoke specs named for an app (`e2e/smoke/<app>-*.spec.ts`) belong to that app's scoped run with no
- * list to edit. A hand-maintained list drifted (specs added but never listed, so they never ran on
- * that app's PRs) and was the one file every e2e-adding PR touched, so parallel PRs conflicted on it.
- * Cross-app specs and `src/<app>/e2e` specs stay explicit in `run-scoped-e2e.mjs`.
+ * An app's own specs, by name (`e2e/<app>-*.spec.ts`, `e2e/smoke/<app>-*.spec.ts`) or by folder
+ * (`src/<app>/**\/e2e/`), belong to that app's scoped run with no list to edit. A hand-maintained list
+ * drifted (specs added but never listed, so they never ran on that app's PRs, and main then counted the
+ * code as fully tested) and was the one file every e2e-adding PR touched, so parallel PRs conflicted on
+ * it. Any other spec is listed in `run-scoped-e2e.mjs` or left out below. Guard:
+ * src/shared/scopedE2eSpecs.test.ts.
  */
 
-/** Named for an app but deliberately not in its per-PR run, with the reason. */
+/** Specs that no app's per-PR run includes, with the reason. The full smoke runs them all. */
 export const SCOPED_SMOKE_EXCLUDE = {
   // Performance floor: noisy on a loaded laptop, so it runs in CI's full smoke and by hand
   // (docs/PERFORMANCE.md), not in every presubmit (#213).
   'e2e/smoke/encore-typing-latency.spec.ts': 'perf floor; full smoke only',
+  'e2e/smoke/app-ready-wait.spec.ts': 'tests the e2e helpers, not an app',
+  'e2e/smoke/external-hosts-blocked.spec.ts': 'tests the e2e helpers, not an app',
+  'e2e/smoke/interaction-blocking-instrument.spec.ts': 'tests the e2e helpers, not an app',
+  'e2e/smoke/late-test.spec.ts': 'tests the e2e helpers, not an app',
+  'e2e/smoke/polish-heuristic.spec.ts': 'tests the e2e helpers, not an app',
+  'e2e/labs-cookie-consent.spec.ts': 'tests shared code on the home page',
+  'e2e/smoke/icon-font-layout-shift.spec.ts': 'tests a shared style on six apps',
+  'e2e/smoke/beat-redirect.spec.ts': 'tests a redirect outside every app',
+  'e2e/smoke/layout-advisory.spec.ts': 'one small check each on four apps',
 };
 
-/** `e2e/smoke/<app>-*.spec.ts` (repo-relative), minus exclusions, sorted. `root` is the repo root. */
+/** An app's own specs (repo-relative), minus exclusions, sorted. `root` is the repo root. */
 export function derivedAppSmokeSpecs(app, root = '.') {
-  return readdirSync(`${root}/e2e/smoke`)
-    .filter((f) => f.startsWith(`${app}-`) && f.endsWith('.spec.ts'))
-    .map((f) => `e2e/smoke/${f}`)
-    .filter((path) => !(path in SCOPED_SMOKE_EXCLUDE))
-    .sort();
+  const own = new RegExp(`^(e2e/(smoke/)?${app}-[^/]*|src/${app}/(.+/)?e2e/.*)\\.spec\\.ts$`);
+  return listSpecFilesOnDisk(root).filter((f) => own.test(f) && !f.endsWith('.visual.spec.ts') && !(f in SCOPED_SMOKE_EXCLUDE));
 }
 
 /** An app's full scoped list: its derived smokes, then its explicit entries, without duplicates. */

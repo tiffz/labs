@@ -42,7 +42,7 @@ function parseArgs(argv) {
 function diffFiles(baseRef) {
   if (!baseRef) return [];
   try {
-    return execFileSync('git', ['diff', '--name-only', baseRef, 'HEAD'], { encoding: 'utf8' })
+    return execFileSync('git', ['diff', '--no-renames', '--name-only', baseRef, 'HEAD'], { encoding: 'utf8' })
       .split('\n')
       .filter(Boolean);
   } catch {

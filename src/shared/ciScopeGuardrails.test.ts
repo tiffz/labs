@@ -139,6 +139,12 @@ describe('local presubmit scoping (scripts/lib/changedFiles.mjs)', () => {
 
       expect(listChangedFiles('main', { cwd: dir, ci: true })).toEqual([]);
       expect(listChangedFiles('main', { cwd: dir, ci: false })).toEqual(['docs-note.md']);
+
+      // A move is a change at both ends: a file that left src/shared can break every app.
+      git('mv', 'README.md', 'MOVED.md');
+      expect(listChangedFiles('main', { cwd: dir, ci: false })).toEqual(['MOVED.md', 'README.md', 'docs-note.md']);
+      git('commit', '-m', 'move');
+      expect(listChangedFiles('HEAD~1', { cwd: dir, ci: true })).toEqual(['MOVED.md', 'README.md']);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

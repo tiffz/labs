@@ -155,8 +155,9 @@ Visual specs need no exemption: their own `test:e2e:visual` step counts. Unit te
 `src/shared/e2eReach.test.ts`.
 
 **Where to put a new spec:** anywhere Playwright discovers it. It runs on full-mode CI and nightly by
-existing. To also run it on its own app's scoped PRs, name it `e2e/smoke/<app>-*.spec.ts` or list it
-in `APP_SMOKE_SPECS`.
+existing. It also runs on its own app's scoped PRs if it sits in `src/<app>/**/e2e/` or its name starts
+with the app's: `e2e/<app>-*.spec.ts`, in `smoke/` or not. List any other in `APP_SMOKE_SPECS`, or leave
+it out with a reason in `SCOPED_SMOKE_EXCLUDE`; `scopedE2eSpecs.test.ts` fails on one in neither.
 
 ## Runner budget
 
@@ -224,13 +225,12 @@ leg runs them late, and the smoke legs run them as normal.
 
 ## Adding an app to scoped e2e map
 
-Edit [`scripts/run-scoped-e2e.mjs`](../scripts/run-scoped-e2e.mjs) `APP_SMOKE_SPECS`:
+Edit [`scripts/run-scoped-e2e.mjs`](../scripts/run-scoped-e2e.mjs) `APP_SMOKE_SPECS`. The app's own specs join by themselves:
 
 ```javascript
 muscle: [
-  'e2e/smoke/muscle-shell.spec.ts',
-  'e2e/smoke/muscle-study-journey.spec.ts',
-  'e2e/smoke/muscle-boot.spec.ts',
+  'e2e/smoke/layout-heuristics-muscle.spec.ts',
+  { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/muscle/' },
 ],
 ```
 

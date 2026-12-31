@@ -437,6 +437,43 @@ describe('what the scope job picks for a real diff', () => {
     execFileSync('bash', ['-e', '-c', script], { cwd, env: { ...process.env, BASE_REF: 'main', GITHUB_OUTPUT: out } });
     expect(readFileSync(out, 'utf8')).toBe(`mode=${vitest}\n`);
   });
+
+  // Git shows a move as its new path alone, so this read as a change to one app.
+  it('counts a file moved out of a shared folder as a shared change', () => {
+    const cwd = branch('src/shared/beat/a.ts');
+    mkdirSync(path.join(cwd, 'src/drums'));
+    execFileSync('git', ['mv', 'src/shared/beat/a.ts', 'src/drums/a.ts'], { cwd });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'move'], { cwd });
+    expect(scopeOutput('ciE2eScope.mjs', ['--event', 'pull_request', '--base-ref', 'HEAD~1'], cwd)).toBe('mode=full');
+    const step = (name: string) => {
+      const out = path.join(cwd, 'output');
+      writeFileSync(out, '');
+      const script = workflowJobSteps(CI, 'scope')
+        .find((s: Step) => s.name === name)
+        .run.replace('${{ github.event_name }}', 'pull_request')
+        .replace('origin/${{ github.base_ref }}', 'HEAD~1');
+      execFileSync('bash', ['-e', '-c', script], { cwd, env: { ...process.env, BASE_REF: 'HEAD~1', GITHUB_OUTPUT: out }, stdio: 'ignore' });
+      return readFileSync(out, 'utf8').trim();
+    };
+    expect(step('Detect vitest scope')).toBe('mode=full');
+    expect(step('Check for shared tempo analysis file changes')).toBe('beat_changed=true');
+  });
+
+  it('no other script or workflow hides where a moved file came from', () => {
+    // These choose no test: they read names for private terms, ask about one file, or look only at files that still exist.
+    const exempt = ['check-opsec.mjs', 'agent-hooks/session-start.mjs', 'check-react-hooks-ratchet.mjs', 'check-knip-exports-ratchet.mjs'];
+    const files = ['scripts', '.github', '.husky'].flatMap((dir) =>
+      readdirSync(path.join(ROOT, dir), { recursive: true, withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => path.relative(ROOT, path.join(e.parentPath, e.name))),
+    );
+    const diffs = files
+      .filter((f) => !exempt.includes(f.replace('scripts/', '')))
+      .flatMap((f) => readFileSync(path.join(ROOT, f), 'utf8').split('\n').map((line) => `${f}: ${line.trim()}`))
+      .filter((line) => /\bdiff\b.*--name-only/.test(line));
+    expect(diffs.length).toBeGreaterThan(10);
+    expect(diffs.filter((line) => !line.includes('--no-renames'))).toEqual([]);
+  });
 });
 
 describe('the browser tests in ci.yml', () => {
@@ -559,6 +596,43 @@ describe('skipping the nightly: has this commit already passed in full?', () => 
     }
     expect(jobText(NIGHTLY, 'notify')).toMatch(/^ {4}if: .*needs\.needed\.outputs\.run != 'false'$/m);
   });
+});
+
+describe('the nightly report', () => {
+  /** Runs the report's own script against a fake GitHub that has the issue open or not. */
+  async function report(result: string, issueOpen: boolean) {
+    const done: string[] = [];
+    const say = (what: string) => async () => void done.push(what);
+    const issues = {
+      listForRepo: async () => ({ data: issueOpen ? [{ number: 1, title: 'Nightly Portfolio Audit is failing' }] : [] }),
+      create: say('open'),
+      createComment: say('comment'),
+      update: say('close'),
+    };
+    const needs = JSON.stringify({ needed: { result: 'success' }, 'playwright-cold': { result } });
+    const script = jobText(NIGHTLY, 'notify').split('script: |\n')[1].replace('${{ toJSON(needs) }}', needs);
+    const context = { repo: {}, runId: 1, serverUrl: '' };
+    const run = new Function('github', 'context', 'process', `return (async () => {${script}})()`);
+    await run({ rest: { issues } }, context, { env: { RESULTS: '' } });
+    return done;
+  }
+
+  // A job that runs out of time ends `cancelled` (run 32234681576), and the report said "green again".
+  it.each(['failure', 'cancelled'])('says so when a job ends %s', async (result) => {
+    expect(await report(result, false)).toEqual(['open']);
+    expect(await report(result, true)).toEqual(['comment']);
+  });
+
+  it('closes the issue on a green night', async () => {
+    expect(await report('success', true)).toEqual(['comment', 'close']);
+    expect(await report('success', false)).toEqual([]);
+  });
+});
+
+it('the live-site check runs out of time before its job does, so that it fails and files an issue', () => {
+  const job = jobText(readFileSync(path.join(WORKFLOWS, 'live-site.yml'), 'utf8'), 'live-site');
+  const [jobLimit, stepLimit] = [/^ {4}timeout-minutes: (\d+)$/m, /^ {8}id: live\n(?: {8}#.*\n)* {8}timeout-minutes: (\d+)$/m].map((re) => Number(job.match(re)?.[1]));
+  expect(stepLimit).toBeLessThan(jobLimit);
 });
 
 describe('workflowProblems', () => {

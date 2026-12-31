@@ -18,8 +18,8 @@ function listCss(pathsCommand) {
 
 const cssFiles = [
   ...new Set([
-    ...listCss('git diff --cached --name-only'),
-    ...listCss('git diff --name-only HEAD'),
+    ...listCss('git diff --no-renames --cached --name-only'),
+    ...listCss('git diff --no-renames --name-only HEAD'),
     ...listCss('git ls-files --others --exclude-standard'),
   ]),
 ];

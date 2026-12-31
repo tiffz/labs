@@ -36,7 +36,7 @@ export function repeatableSpecs(files) {
 
 /** Repeatable specs added or changed since `baseRef`. Throws when git cannot tell, which is not "none". */
 export function changedSpecs(baseRef) {
-  const diff = execFileSync('git', ['diff', '--name-only', '--diff-filter=d', `${baseRef}...HEAD`], { encoding: 'utf8' });
+  const diff = execFileSync('git', ['diff', '--no-renames', '--name-only', '--diff-filter=d', `${baseRef}...HEAD`], { encoding: 'utf8' });
   return repeatableSpecs(diff.split('\n').filter(Boolean));
 }
 
