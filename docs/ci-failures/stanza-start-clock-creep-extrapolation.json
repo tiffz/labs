@@ -1,0 +1,55 @@
+{
+  "title": "Startup media clock creep made backward-extrapolated restartAt read 98 ms late, flagging an on-time beat 1 as -100 ms early",
+  "kind": "test",
+  "class": "guardrail-proxy-assertion",
+  "workflows": ["CI/CD", "e2e prod build (advisory)"],
+  "runs": [52882714435],
+  "rate": {
+    "red": 1,
+    "of": 60
+  },
+  "match": [
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "start: dum\\.wav at -\\d+ ms from the music"
+    }
+  ],
+  "whys": {
+    "Why did an on-time beat 1 fail with 'start: dum.wav at -100 ms from the music'?": [
+      {
+        "because": "In run 52882714435, the media clock started at [1.1713 s, 2.000] and dum.wav sounded at 1.1695 s (-1.8 ms from media start), yet the assertion failed with Expected > -0.1, Received -0.1.",
+        "level": "event",
+        "basis": "measured",
+        "source": "Playwright trace of run 52882714435"
+      },
+      {
+        "because": "Chromium's audio clock crept from 2.000 to 2.0345 over 133 ms (1.1713 to 1.3039 s) before running at 1.0x at 1.3207 s (2.0512), so steadyCrossing backward-extrapolated restartAt to 1.2695 s — 98 ms after playback began.",
+        "level": "code",
+        "basis": "measured",
+        "source": "steadyCrossing() in e2e/smoke/stanza-metronome-drums-grid.spec.ts and trace clock array of run 52882714435"
+      },
+      {
+        "because": "The start test reused steadyCrossing (built to skip seek jumps on loop wraps) instead of measuring against the clock readings where playback actually started moving.",
+        "level": "system",
+        "basis": "read",
+        "source": "e2e/smoke/stanza-metronome-drums-grid.spec.ts before PR 538"
+      }
+    ]
+  },
+  "siblings": {
+    "search": "Every use of steadyCrossing in e2e/smoke/stanza-metronome-drums-grid.spec.ts. The loop-wrap and jump-ahead tests keep it, because there a seek has to settle. The YouTube start test keeps it too: it reads the fake player's clock, not Chromium's audio clock.",
+    "found": [
+      {
+        "where": "The local file start test: it measures with expectBeatAsClockStarts now",
+        "fixed": true
+      }
+    ]
+  },
+  "wrongIf": "expectBeatAsClockStarts fails on a local start when dum.wav lands within 10 ms of the clock's first movement.",
+  "fix": {
+    "prs": [538],
+    "scope": "case",
+    "change": "Replaced backward-extrapolated steadyCrossing on local section starts with expectBeatAsClockStarts (measured against stillAt/movedAt) and sampled the media clock on a 4 ms interval instead of rAF.",
+    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
+  }
+}

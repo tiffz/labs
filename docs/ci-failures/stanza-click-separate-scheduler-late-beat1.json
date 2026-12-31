@@ -1,0 +1,55 @@
+{
+  "title": "Stanza's metronome click ran in a separate scheduler from the drums, leaving beat 1 at 50.5 ms on CI",
+  "kind": "product",
+  "class": "reactive-audio",
+  "workflows": ["CI/CD"],
+  "runs": [52802300056],
+  "rate": {
+    "red": 1,
+    "of": 60
+  },
+  "match": [
+    {
+      "test": "stanza-metronome-drums-grid.spec.ts",
+      "error": "made click at 0\\.0[5-9]\\d, 0\\.5"
+    }
+  ],
+  "whys": {
+    "Why did beat 1's click land 50.5 ms late while the drum landed at 26.1 ms?": [
+      {
+        "because": "In run 52802300056 on main (a docs/agents commit), dum.wav landed at 0.02609 s (soundsAt 3.9802) while made click landed at 0.05051 s (soundsAt 3.9954), missing the 0.05 s budget by 0.51 ms.",
+        "level": "event",
+        "basis": "measured",
+        "source": "Playwright trace of run 52802300056"
+      },
+      {
+        "because": "Drums (useMediaTimelineDrumScheduler) and metronome clicks (usePlatformMediaMetronome) each ran their own scheduling loop, so under CI load the click loop read the media clock 15 ms after the drum loop.",
+        "level": "code",
+        "basis": "read",
+        "source": "src/shared/audio/platform/hooks/useMediaTimelineDrumScheduler.ts and usePlatformMediaMetronome.ts before PR 538"
+      },
+      {
+        "because": "Accompaniment layers did not share one media-slaved hit queue, and the browser stall test checked a 50 ms wall-clock beat-1 budget that raced CI runner scheduling instead of fuzzing the queue against a simulated clock.",
+        "level": "system",
+        "basis": "read",
+        "source": "e2e/smoke/stanza-metronome-drums-grid.spec.ts before PR 538"
+      }
+    ]
+  },
+  "siblings": {
+    "search": "Every user of the metronome and drum schedulers in src: Stanza, Chords and the chart playback that Encore shares.",
+    "found": [
+      {
+        "where": "useMediaTimelineDrumScheduler.ts (Stanza drums) and gridMetronomePlayback.ts (Stanza clicks and Chords) each queued sound their own way; both use MediaHitQueue now",
+        "fixed": true
+      }
+    ]
+  },
+  "wrongIf": "Drums and metronome clicks diverge by more than one tick on a shared clock or playbackTiming.fuzz.test.ts drops or delays beat 1.",
+  "fix": {
+    "prs": [538],
+    "scope": "class",
+    "change": "Unified Stanza drums and metronome clicks onto one MediaHitQueue and moved timing/stall verification to deterministic fuzz tests (400 randomized songs in playbackTiming.fuzz.test.ts).",
+    "guard": "src/shared/audio/platform/hooks/playbackTiming.fuzz.test.ts"
+  }
+}
