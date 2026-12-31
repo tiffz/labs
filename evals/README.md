@@ -29,6 +29,8 @@ node evals/find-a-bug/run.mjs report
 
 node evals/find-a-fault/run.mjs run --minutes 5 --person phone --app count
 node evals/find-a-fault/run.mjs report
+
+node evals/scenarios-run/run.mjs run --ref origin/main,my-branch G1 G5   # the standing rules, scenarios.md
 ```
 
 Linux, as root, with `claude` signed in. Results stay in `/var/tmp/labs-exam`.

@@ -43,8 +43,8 @@ Merged from user-selected preview themes **White Cube** (Bauhaus gallery minimal
 
 - **Border radius:** `2px` (`--lyrefly-radius`) — sharp gallery grid
 - **Borders:** Hairline `color-mix` on ink; no nested card shadows on chrome
-- **Cover shadows:** Riso misregister offset — pink + teal layers on shelf covers only
-- **Cover tilt:** Slight `-0.4deg` rotation on shelf covers; lifts on hover
+- **Cover shadows:** Soft ink shadow (`--lyrefly-shadow-cover`) on shelf covers; `--lyrefly-shadow-cover-hover` adds a pink glow on hover. No offset colour layers
+- **Cover tilt:** Shelf covers sit straight and lift `3px` on hover. Only the big cover on a comic's profile page tilts, by `-0.35deg`
 
 ## Layout (structural)
 
@@ -65,7 +65,7 @@ Nested bullets (Google Docs style). See [`SCRIPT_FORMAT.md`](SCRIPT_FORMAT.md).
 | Do                                        | Don't                                |
 | ----------------------------------------- | ------------------------------------ |
 | Use `--lyrefly-*` tokens                  | One-off hex in TSX                   |
-| Riso offset shadows on **covers** only    | Drop shadows on header/footer chrome |
+| `--lyrefly-shadow-cover` on **covers**    | Drop shadows on header/footer chrome |
 | One primary CTA per viewport              | Competing header + grid CTAs         |
 | Extend `lyrefly.css` under `.lyrefly-app` | New theme switcher                   |
 
