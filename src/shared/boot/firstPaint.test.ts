@@ -26,7 +26,7 @@ describe('reloadWhenStale', () => {
   beforeEach(() => {
     sessionStorage.clear();
     reload.mockClear();
-    vi.stubGlobal('location', { hostname: 'labs.test', reload });
+    vi.stubGlobal('location', { hostname: 'labs.test', pathname: '/zines/', reload });
     vi.stubGlobal('fetch', async () => ({ ok: true, text: async () => `${newest}\n` }));
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -53,6 +53,22 @@ describe('reloadWhenStale', () => {
     newest = 'v2';
     await visit('v1');
     newest = 'v3';
+    await visit('v1');
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads an old app after a page that was up to date', async () => {
+    newest = 'v2';
+    await visit('v2');
+    await visit('v1');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads each old page once', async () => {
+    newest = 'v2';
+    await visit('v1');
+    location.pathname = '/words/';
+    await visit('v1');
     await visit('v1');
     expect(reload).toHaveBeenCalledTimes(2);
   });

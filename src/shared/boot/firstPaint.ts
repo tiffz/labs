@@ -51,29 +51,28 @@ export function coverUntilSettled(settling: string, maxCoverMs: number, slowStar
 }
 
 /**
- * Reloads a page that is older than the site, once for each new version. A cache can go on serving the
- * old page for minutes, and a reload each time would never end.
+ * Reloads a page that is older than the site, once per page for each new version. A cache can go on
+ * serving the old page for minutes, and a reload each time would never end.
  */
 export function reloadWhenStale(version: string): void {
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
-  const key = '__buildV';
-  let seen: string | null;
+  const newestKey = '__buildV';
+  const reloadedKey = `__buildReloaded ${location.pathname}`;
   try {
-    seen = sessionStorage.getItem(key);
-    if (seen === version) return;
-    // Without a memory we could not tell a second reload from a first.
-    sessionStorage.setItem(key, seen ?? '');
+    if (sessionStorage.getItem(newestKey) === version) return;
   } catch {
+    // Without a memory we could not tell a second reload from a first.
     return;
   }
   window.__labsFresh = fetch(`/build-version.txt?_=${Date.now()}`, { cache: 'no-store' })
     .then((answer) => (answer.ok ? answer.text() : version))
     .then((text) => {
       const newest = text.trim();
-      sessionStorage.setItem(key, newest);
-      if (newest === version || newest === seen) return undefined;
+      sessionStorage.setItem(newestKey, newest);
+      if (newest === version || sessionStorage.getItem(reloadedKey) === newest) return undefined;
+      sessionStorage.setItem(reloadedKey, newest);
       location.reload();
-      // Never settles, so the old version stays covered until it is gone.
+      // Never settles, so the old version stays covered while it goes, up to the usual limit.
       return new Promise(() => {});
     })
     .catch(() => {});

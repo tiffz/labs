@@ -7370,7 +7370,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Reloads a page that is older than the site, once for each new version. A cache can go on serving the old page for minutes, and a reload each time would never end.",
+    "description": "Reloads a page that is older than the site, once per page for each new version. A cache can go on serving the old page for minutes, and a reload each time would never end.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
