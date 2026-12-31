@@ -32,19 +32,20 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
 
 ### 4. Make every label true (S)
 
-- **Problem:** A bowl says "+13.6 love/s" and adds about 111, five minutes in (simulated). Feeders count in "love per treat", so you cannot compare them. Testers could not read "+15% room", or "Get 3 boxes 0/3" when they owned two.
-- **Change:** Each card shows the love a second you would gain: the sum after buying, less the sum now. Merit rows say what you would notice, such as "each pet is worth more". The goal says "3 more boxes". "You know this box." shows once.
+- **Problem:** A bowl says "+13.6 love/s" and adds about 111, five minutes in (simulated). Feeders count in "love per treat", so you cannot compare them. Testers could not read "+15% room".
+- **Change:** Each card shows the love a second you would gain: the sum after buying, less the sum now. Merit rows say what you would notice, such as "each pet is worth more". Done on 2026-12-30: a goal says "3 more boxes" when you own some. "You know this box." shows once.
 - **Test:** For every thing, across many saves, the number on the card matches what buying it changes. Bowls and both feeders fail today.
 - **Tiff sees first:** nothing. Put before and after in the report.
 
-### 5. Fix the touches that fail (M): four left
+### 5. Fix the touches that fail (M): five left
 
 - **Problem and change:**
-  - The nose is about 5 by 3 pixels on a phone, and goals ask for 20 to 50 touches. Give it an unseen area 20 by 14 units, from 6 above its centre to 8 below. That takes 2 in 100 ordinary pets; a little lower takes 26.
-  - Five fast taps make the cat hop, and nose taps stop counting. Keep counting.
-  - The round buttons cover the bowls on a phone (3 of 3 blind testers). Move one or the other.
+  - The round buttons cover the bowls on a phone (6 of 6 blind testers, over two rounds). Move one or the other. Needs pictures.
   - Nobody could say what the target button does (3 of 3 blind testers). Name it, or drop it.
-  - Done on 2026-12-30: the first visit to a new thing, "got it." on landing, hearts with reduced motion, and the four small remarks.
+  - A touch screen has no way to walk the cat, so the walk button is hidden at 768 px and below. To bring it back, add arrows and a jump button for a thumb.
+  - Late promotions are tab, click, tab, click: each job needs its icon pressed, then the button.
+  - "there are treats in the couch." and "the door has a sign." send people to things that do nothing when touched. Make them answer, or change the lines.
+  - Done on 2026-12-30: the first visit to a new thing, "got it." on landing, hearts with reduced motion, the four small remarks, a 44 px touch area for the nose, fast nose taps that all count, and a quick arrow tap that takes a step.
 - **Test:** One failing test for each, before its fix.
 - **Tiff sees first:** nothing.
 
@@ -73,7 +74,8 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
   2. **The last goal comes with the ninth job.** The goal card offers it; you take it when you like. It asks for three minutes of your own pay and counts treats earned, not held. It alone may show a bar without a number.
   3. **The next job opens at level 3, not 5.** Move each job's lines to its first levels. The news dot also marks a job you hold whose next step you can pay for.
 - **Then, if Tiff likes it:**
-  1. **Fair goals,** all paying the same merits. Work: what 90 seconds of love buys, at 3 pets a second. Home: what two minutes of savings buys. The cat: 75 seconds at your own pace, or 6 to 12 catches. No goal names the nose or cheeks before your hand finds them. Let people swap a goal, free.
+  1. **Fair goals,** all paying the same merits. Work: what 90 seconds of love buys, at 3 pets a second. Home: what two minutes of savings buys. The cat: 75 seconds at your own pace, or 6 to 12 catches. No goal names the nose or cheeks before your hand finds them. Let people swap a goal, free. "Pet the cat 200 times" is a chore: one blind tester would have quit over it at 7:20.
+     Taking the last goal drops the one you are on, and one tester lost 13 of 30 without a word. The save holds one goal, so keeping both needs a new field.
   2. **Two rejections, then hired.** The 18 jokes fit nine jobs exactly.
   3. **Merits, a level:** Gentle Touch 25%, Play Master 60%, Home Designer 20%, Nutrition Expert 12%, Work Ethic 7%.
   4. **A shop that keeps its promises:** the dispenser comes with the second job and the bed with the third. Nothing goes on sale before the room can draw it, so draw the two feeders first (item 9). Without them two more targets miss.

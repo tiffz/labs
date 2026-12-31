@@ -44,6 +44,27 @@ for (const [width, height] of [
     expect(wrong).toEqual([]);
   });
 
+// Testers took a lone seventh icon on a second line for a fault.
+for (const jobs of [7, 9])
+  test(`${jobs} jobs stand on one line`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const ids = jobData.slice(0, jobs).map(({ id }) => id);
+    await start(page, { unlockedJobs: ids, jobLevels: Object.fromEntries(ids.map((id) => [id, 1])) });
+    const icons = page.locator('.job-icon-button');
+    await expect(icons).toHaveCount(jobs);
+    const tops = await icons.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
+  });
+
+test('asking again after a rejection is free, and shows no price', async ({ page }) => {
+  await start(page, { love: 1e4 });
+  const button = page.locator('.step-button');
+  await expect(button).toHaveText(/Interview\s*5/);
+  await button.click();
+  await expect(page.locator('.job-reason')).toBeVisible();
+  await expect(button).toHaveText('Interview');
+});
+
 // Testers were hired in the middle of a run of taps, and the run went on to buy promotions.
 test('a run of taps on Interview stops at the job, and a new tap promotes you', async ({ page }) => {
   await start(page, { love: 1e6, unlockedJobs: ['box_factory'] });

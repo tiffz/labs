@@ -34,6 +34,7 @@ import ItemCard from './components/panels/ItemCard';
 import { rerollPrice, sellPrice } from './game/items';
 import { useCatLife, useCaughtFeather, usePetCat } from './hooks/useCatLife';
 import { usePickedItem } from './hooks/usePickedItem';
+import MeritsButton from './story/MeritsButton';
 import StoryCaption from './story/StoryCaption';
 
 import { useCatSystem } from './hooks/useCatSystem';
@@ -111,6 +112,7 @@ function App() {
   // full tier (localhost or signed-in owner). The read-only overlay stays visible. ADR 0026.
   const [isDevMode] = useState(() => isLabsDebugFull());
   const [playerControlMode, setPlayerControlMode] = useState(false);
+  const [showMerits, setShowMerits] = useState(false);
   // Removed: wandInitialPosition was unused
   
   const { isSleeping, isDrowsy, setIsSleeping, setIsDrowsy, zzzs, removeZzz, resetInactivityTimer } =
@@ -362,6 +364,11 @@ function App() {
           treats={treats} 
           economy={economy} 
         />
+        <MeritsButton
+          game={gameState}
+          isCovered={showMerits || gameState.story.open !== null}
+          onClick={() => setShowMerits(true)}
+        />
         <StoryCaption
           lines={gameState.story.log}
           said={gameState.story.said}
@@ -441,6 +448,8 @@ function App() {
       <div className="side-panel-fixed">
         <GamePanel
           game={gameState}
+          showMerits={showMerits}
+          onShowMerits={setShowMerits}
           economy={economy}
           updateGame={gameStateManager.updateState}
           onPromote={handlePromotion}

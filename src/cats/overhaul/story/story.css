@@ -688,15 +688,12 @@
   padding: 0 16px 14px;
 }
 
-/* Two lines, for all nine jobs. Kept free from the start, so a new job never pushes the card down. */
+/* One line with a place for all nine jobs. Kept free from the start, so a new job moves nothing. */
 .job-icons {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   box-sizing: border-box;
-  height: 96px;
-  margin-right: 118px;
+  height: 52px;
   padding-top: 8px;
 }
 
@@ -704,15 +701,26 @@
   position: relative;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
-  width: 40px;
+  width: 100%;
+  max-width: 40px;
   height: 40px;
+  padding: 0;
   border: none;
   border-radius: 12px;
   background: none;
   color: var(--story-soft);
   cursor: pointer;
   animation: story-fade-in 0.6s ease-out;
+}
+
+/* A job still to come. The row is never empty, and the first icon never stands alone. */
+.job-place {
+  place-self: center start;
+  width: 6px;
+  height: 6px;
+  margin-left: 17px;
+  border-radius: 50%;
+  background: #e6d9cb;
 }
 
 .job-icon-button .material-symbols-outlined,
@@ -741,9 +749,8 @@
 
 .merits-button {
   position: absolute;
-  z-index: 2;
-  top: 8px;
-  right: 16px;
+  top: 0;
+  left: calc(100% + 16px);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -985,14 +992,31 @@
   }
 
   .job-icons {
-    row-gap: 0;
-    height: 86px;
+    height: 46px;
     padding-top: 4px;
   }
 
+  /* Up to the edge of the screen. The word goes under the star. */
   .merits-button {
-    top: 4px;
-    right: 12px;
+    left: calc(100% + 6px);
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 2px;
+    width: min(60px, calc(50vw - 136px));
+    height: 42px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.1;
+  }
+
+  .merits-button .material-symbols-outlined {
+    font-size: 16px;
+  }
+
+  .merits-word {
+    order: 1;
+    flex-basis: 100%;
+    font-size: 11px;
   }
 
   .story-caption {
@@ -1001,6 +1025,13 @@
 
   .story-caption p {
     font-size: 16px;
+  }
+}
+
+/* Nine 40 px icons need the whole width. */
+@media (max-width: 380px), (min-width: 769px) and (max-width: 1024px) {
+  .job-icons {
+    margin-inline: -12px;
   }
 }
 
@@ -1013,12 +1044,6 @@
   .story-panel:not(.review-sheet) .things-scroll {
     flex: none;
     overflow: visible;
-  }
-
-  .job-icons {
-    row-gap: 0;
-    height: 84px;
-    padding-top: 4px;
   }
 }
 
@@ -1033,8 +1058,8 @@
   }
 }
 
-/* Walking needs arrow keys, so a phone has no use for the button. */
-@media (hover: none) and (pointer: coarse) {
+/* Walking needs arrow keys, so a phone has no use for the button. Some phones say they can hover. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
   .bottom-controls .run-button {
     display: none;
   }

@@ -12,7 +12,7 @@ import type { GameState } from '../game/types';
 import { useAchievementSystem } from '../hooks/useAchievementSystem';
 import { useGameStateManager } from '../hooks/useGameStateManager';
 import { GameEconomyService } from '../services/GameEconomyService';
-import { FIRST_GOAL, REVIEWS_BEFORE_LAST, goalChoices } from './goals';
+import { FIRST_GOAL, REVIEWS_BEFORE_LAST, goalChoices, goalLabel } from './goals';
 import { askCat, canAskCat, chooseGoal } from './progress';
 import type { Goal } from './types';
 import { useStory } from './useStory';
@@ -150,5 +150,29 @@ describe('a save on a goal that no longer exists', () => {
     const goal = { kind, from: 7, count: 3, reward: 14, done: true };
     localStorage.setItem(SAVE_KEY, JSON.stringify({ ...game, story: { ...story, goal } }));
     expect(start(loadGame()!).current.gameState.story).toMatchObject({ open: 'cat', merits: 4 });
+  });
+});
+
+describe('the words of a goal', () => {
+  const label = (kind: Goal['kind'], count: number, from: number) => goalLabel({ kind, count, from, reward: 1, done: false });
+
+  // Testers owned two boxes and read "Get 2 boxes, 0 / 2".
+  it('says "more" when what you own already does not count', () => {
+    expect(label('boxes', 2, 2)).toBe('Get 2 more boxes');
+    expect(label('boxes', 1, 2)).toBe('Get another box');
+    expect(label('things', 3, 1)).toBe('Get 3 more things for the cat');
+    expect(label('things', 1, 1)).toBe('Get 1 more thing for the cat');
+  });
+
+  it('leaves "more" out when you own none', () => {
+    expect(label('boxes', 2, 0)).toBe('Get 2 boxes');
+    expect(label('boxes', 1, 0)).toBe('Get a box');
+    expect(label('things', 3, 0)).toBe('Get 3 things for the cat');
+    expect(label('things', 1, 0)).toBe('Get something for the cat');
+  });
+
+  // Twelve clicks with the feather counted three times: only a catch counts.
+  it('says what counts with the feather', () => {
+    expect(label('feather', 12, 0)).toBe('Let the cat catch the feather 12 times');
   });
 });

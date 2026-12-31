@@ -73,11 +73,13 @@ function StepButton({
         style={{ transform: `scaleX(${isReady ? 1 : love / cost})` }}
       />
       <span className="step-label">{label}</span>
-      <span className="step-cost">
-        <HeartIcon className="step-icon" />
-        {isReady ? '' : `${formatAmount(love)} / `}
-        {formatPrice(cost)}
-      </span>
+      {cost > 0 && (
+        <span className="step-cost">
+          <HeartIcon className="step-icon" />
+          {isReady ? '' : `${formatAmount(love)} / `}
+          {formatPrice(cost)}
+        </span>
+      )}
     </button>
   );
 }
@@ -109,23 +111,25 @@ const JobPanel: React.FC<JobPanelProps> = ({
   return (
     <section className="job-section" aria-label="Job">
       <div className="job-icons">
-        {jobs.length > 1 &&
-          jobs.map((job) => (
-            <button
-              key={job.id}
-              type="button"
-              className="job-icon-button"
-              aria-label={job.name}
-              aria-pressed={job === current}
-              title={job.name}
-              onClick={() => setChosen(job.id)}
-            >
-              <MaterialIcon icon={job.icon} />
-              {job !== current && (!game.jobLevels[job.id] || isStepReady(game, job.id)) && (
-                <span className="news-dot" role="img" aria-label={game.jobLevels[job.id] ? 'Promotion ready' : 'New'} />
-              )}
-            </button>
-          ))}
+        {jobs.map((job) => (
+          <button
+            key={job.id}
+            type="button"
+            className="job-icon-button"
+            aria-label={job.name}
+            aria-pressed={job === current}
+            title={job.name}
+            onClick={() => setChosen(job.id)}
+          >
+            <MaterialIcon icon={job.icon} />
+            {job !== current && (!game.jobLevels[job.id] || isStepReady(game, job.id)) && (
+              <span className="news-dot" role="img" aria-label={game.jobLevels[job.id] ? 'Promotion ready' : 'New'} />
+            )}
+          </button>
+        ))}
+        {jobData.slice(jobs.length).map(({ id }) => (
+          <span key={id} className="job-place" />
+        ))}
       </div>
       <div className="job-card">
         <MaterialIcon icon={current.icon} className="job-card-icon" />

@@ -396,6 +396,8 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   
   const handleNoseClick = (event: React.MouseEvent) => {
     event.stopPropagation();
+    // A hop would carry the nose away from the next tap.
+    rapidClickTimestampsRef.current = [];
     
     // Track nose click for Boop award
     trackSpecialAction('noseClicks');
@@ -407,7 +409,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     const loveFromNose = calculateFinalLoveGain(
       baseLovePerInteraction,
       'petting',
-      1, // No energy multiplier for nose clicks
+      1 + catEnergy / 100, // As much as any pet, since you may only have come close to the nose
       meritMultipliers
     );
     onLoveGained(loveFromNose);

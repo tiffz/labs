@@ -8,9 +8,13 @@ import type { Goal, GoalKind } from './types';
 
 const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
 const times = (count: number) => (count === 1 ? 'once' : `${count} times`);
+/** Only new ones count, so the words say "more" once you own some. */
+const newOnes = (count: number, from: number, one: string, many: string) =>
+  `${count} ${from > 0 ? 'more ' : ''}${count === 1 ? one : many}`;
 
 interface GoalRule {
-  label: (count: number) => string;
+  /** `from` is how many you had when you chose it. */
+  label: (count: number, from: number) => string;
   /** Where the game stands. A goal counts from where it stood when you chose it. */
   now: (game: GameState) => number;
   /** You can go no further, so the goal counts as reached. Without this it could never end. */
@@ -27,11 +31,11 @@ const GOALS: Record<GoalKind, GoalRule> = {
   promotions: { label: (n) => `Get promoted ${times(n)}`, now: ({ jobLevels }) => sum(jobLevels) },
   job: { label: () => 'Start a new job', now: ({ jobLevels }) => Object.keys(jobLevels).length, isSpent: ({ jobLevels }) => jobData.every(({ id }) => jobLevels[id]) },
   pets: { label: (n) => `Pet the cat ${times(n)}`, now: ({ story }) => story.pets },
-  feather: { label: (n) => `Play with the feather ${times(n)}`, now: ({ story }) => story.plays },
+  feather: { label: (n) => `Let the cat catch the feather ${times(n)}`, now: ({ story }) => story.plays },
   nose: { label: (n) => `Touch its nose ${times(n)}`, now: ({ specialActions }) => specialActions.noseClicks },
   cheeks: { label: (n) => `Pet its cheeks ${times(n)}`, now: ({ specialActions }) => specialActions.cheekPets },
-  things: { label: (n) => n === 1 ? 'Get something for the cat' : `Get ${n} things for the cat`, now: ({ thingQuantities }) => sum(thingQuantities) },
-  boxes: { label: (n) => n === 1 ? 'Get another box' : `Get ${n} boxes`, now: ({ thingQuantities }) => thingQuantities.cardboard_box ?? 0 },
+  things: { label: (n, from) => (from === 0 && n === 1 ? 'Get something for the cat' : `Get ${newOnes(n, from, 'thing', 'things')} for the cat`), now: ({ thingQuantities }) => sum(thingQuantities) },
+  boxes: { label: (n, from) => (n === 1 ? (from === 0 ? 'Get a box' : 'Get another box') : `Get ${newOnes(n, from, 'box', 'boxes')}`), now: ({ thingQuantities }) => thingQuantities.cardboard_box ?? 0 },
   treats: { label: () => 'Own every treat on Earth', now: ({ treats, treatsEarned }) => treatsEarned ?? treats },
 };
 
@@ -62,7 +66,7 @@ export const isBeyondCounting = ({ kind }: Goal) => LAST_JOB !== null && kind ==
 
 export const FIRST_GOAL: Goal = { kind: 'first', from: 0, count: 60, reward: 1, done: false };
 
-export const goalLabel = ({ kind, count }: Goal) => GOALS[kind].label(count);
+export const goalLabel = ({ kind, count, from }: Goal) => GOALS[kind].label(count, from);
 
 /** Said beside the count, where the name alone does not say what to do. */
 export const goalUnit = ({ kind }: Goal) => (kind === 'first' ? 'pets' : '');

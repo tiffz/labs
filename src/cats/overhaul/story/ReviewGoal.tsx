@@ -25,7 +25,7 @@ export default function ReviewGoal({
       <div className="review-goal-text">
         <span className="review-goal-label">{label}</span>
         <span className="review-goal-reward">
-          {goal.done ? '+' : ''}
+          {goal.done && 'Earned '}
           {reward}
           <MaterialIcon icon="kid_star" />
           <span className="visually-hidden">{reward === 1 ? 'merit' : 'merits'}</span>
