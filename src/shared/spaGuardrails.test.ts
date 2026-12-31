@@ -200,6 +200,12 @@ describe('React StrictMode policy', () => {
       expect(source).toMatch(/installLabsCrashHandlers\(/);
     });
 
+    // A comma after a closing tag is text, not punctuation: it prints at the end of the page,
+    // which then scrolls a line further for nothing.
+    it('prints no stray comma after the app', () => {
+      expect(source).not.toMatch(/<\/[\w.]+>\s*[,;]\s*<\//);
+    });
+
     if (STRICT_MODE_OPT_OUT.has(app)) {
       it('is on the StrictMode opt-out list (grandfathered)', () => {
         expect(hasStrictMode).toBe(false);

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import SkipToMain from '../shared/components/SkipToMain';
+import { useIsNarrowViewport, useIsTouchPointer } from '../shared/layout/useViewportMatch';
 import type { StoryDNA } from './types';
+import { GenerateStoryButton } from './components/GenerateStoryButton';
 import { Sidebar } from './components/Sidebar';
 import './styles/story.css';
 import { createAppAnalytics } from '../shared/utils/analytics';
@@ -75,6 +77,9 @@ const App: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [components, setComponents] = useState<StoryComponents | null>(null);
   const closeMobileNav = () => setMobileNavOpen(false);
+  /** Below Tailwind's `md`, the genres are behind the menu button. */
+  const sidebarIsDrawer = useIsNarrowViewport(767);
+  const touch = useIsTouchPointer();
 
   // After first paint of the welcome screen, kick off both downloads in the
   // background so that by the time the user clicks "Generate Story" the
@@ -328,6 +333,7 @@ const App: React.FC = () => {
         onGenreChange={setSelectedGenre}
         onGenerate={() => handleGenerate()}
         onGenerateIntent={handleGenerateIntent}
+        hasStory={storyDNA !== null}
         mobileOpen={mobileNavOpen}
         onMobileClose={closeMobileNav}
       />
@@ -360,9 +366,16 @@ const App: React.FC = () => {
                 Welcome to Save the Cat!
               </h2>
               <p className="mb-6 text-base text-slate-600 sm:text-lg">
-                Open the menu to pick a genre, then tap &ldquo;Generate Story&rdquo; for a random plot
-                using the 15-beat Save the Cat! structure.
+                {sidebarIsDrawer
+                  ? 'Get a random plot with the 15-beat Save the Cat! structure. Open the menu to pick a genre.'
+                  : `Pick a genre, then ${touch ? 'tap' : 'click'} Generate Story for a random plot with the 15-beat Save the Cat! structure.`}
               </p>
+              {sidebarIsDrawer ? (
+                <GenerateStoryButton
+                  onClick={() => void handleGenerate()}
+                  onIntent={handleGenerateIntent}
+                />
+              ) : null}
             </div>
           </div>
         )}
