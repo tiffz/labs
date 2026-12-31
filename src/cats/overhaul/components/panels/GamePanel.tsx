@@ -17,7 +17,10 @@ import {
   openReview,
   takeLastGoal,
 } from '../../story/progress';
-import type { Review } from '../../story/script';
+import LastReview from '../../story/LastReview';
+import SittingDown from '../../story/SittingDown';
+import { useSettled } from '../../hooks/useSettled';
+import { catReview, type Review } from '../../story/script';
 import type { Goal } from '../../story/types';
 import '../../story/story.css';
 
@@ -37,6 +40,20 @@ interface GamePanelProps {
   availableMerits: Milestone[];
   earnedAwards: Award[];
   availableAwards: Award[];
+  /** What the last form does once it is filled in (`?try=ending`). */
+  ending?: {
+    /** You sat down. The form stays, with nothing on it to press until the last line is up. */
+    isSitting: boolean;
+    isSaid: boolean;
+    onGetUp: () => void;
+    /** You opened it again. */
+    isReading: boolean;
+    onRead: () => void;
+    onClose: () => void;
+    onSitAgain: () => void;
+    /** You got up, for the first time. */
+    isUp: boolean;
+  };
 }
 
 interface Form {
@@ -44,6 +61,8 @@ interface Form {
   review: Review;
   isLast: boolean;
   goals: Goal[];
+  /** Filled in: you are sitting beside it, or reading it again. */
+  filled?: 'sitting' | 'reading';
 }
 
 /** Matches `story-sheet-out` in story.css. */
@@ -68,13 +87,17 @@ const GamePanel: React.FC<GamePanelProps> = ({
   availableMerits,
   earnedAwards,
   availableAwards,
+  ending,
 }) => {
-  const review = openReview(game);
+  const isSitting = ending?.isSitting ?? false;
+  const filled = isSitting ? 'sitting' : ending?.isReading ? 'reading' : undefined;
+  const review = filled ? catReview(game) : openReview(game);
   const form: Form | null = review && {
     // A fresh form each time, so the paw lands again.
-    key: `${game.story.open}-${game.story.reviews}`,
+    key: `${filled ? 'ending' : game.story.open}-${game.story.reviews}`,
     review,
-    isLast: game.story.open === 'ending',
+    isLast: filled !== undefined || game.story.open === 'ending',
+    filled,
     goals: goalChoices(game),
   };
   /** The form you just put away, while it slides off. */
@@ -86,7 +109,9 @@ const GamePanel: React.FC<GamePanelProps> = ({
   }, [leaving]);
   const sheet = form ?? leaving;
 
-  const isCovered = form !== null || showMerits;
+  // "Get up" is gone from under your finger, and the shop is there.
+  const hasGotUp = useSettled(isSitting);
+  const isCovered = form !== null || showMerits || !hasGotUp;
   const panel = useRef<HTMLDivElement>(null);
   const wasCovered = useRef(false);
   useEffect(() => {
@@ -125,7 +150,15 @@ const GamePanel: React.FC<GamePanelProps> = ({
           )}
         </div>
         {game.story.finished ? (
-          <p className="review-goal review-done">Meets expectations</p>
+          ending ? (
+            <div className="review-goal review-done">
+              <button type="button" className="story-action" onClick={ending.onRead}>
+                Meets expectations
+              </button>
+            </div>
+          ) : (
+            <p className="review-goal review-done">Meets expectations</p>
+          )
         ) : isRevealed.goal(game) && (
           <ReviewGoal
             game={game}
@@ -134,6 +167,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
           />
         )}
       </div>
+      {ending && <LastReview isUp={ending.isUp} />}
       {showMerits && !form && (
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes a dialog
         <div
@@ -194,9 +228,31 @@ const GamePanel: React.FC<GamePanelProps> = ({
             updateGame((current) => chooseGoal(current, goal));
           }}
           onDone={() => {
-            setLeaving(form);
-            updateGame(finish);
+            // With the ending, it stays while you sit.
+            if (!ending) setLeaving(form);
+            if (sheet.filled) ending?.onSitAgain();
+            else updateGame(finish);
           }}
+          isFilled={sheet.filled !== undefined}
+          onClose={
+            sheet.filled === 'reading'
+              ? () => {
+                  setLeaving(form);
+                  ending?.onClose();
+                }
+              : undefined
+          }
+          foot={
+            ending && sheet.filled === 'sitting' ? (
+              <SittingDown
+                isSaid={ending.isSaid}
+                onGetUp={() => {
+                  setLeaving(form);
+                  ending.onGetUp();
+                }}
+              />
+            ) : undefined
+          }
         />
       )}
     </div>

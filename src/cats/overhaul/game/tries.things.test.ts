@@ -206,24 +206,6 @@ describe('what you buy shows up in the room (?try=things)', () => {
     expect(world.seats.get(cat)?.entity).toBe(curious);
   });
 
-  it('keeps every look and place when you switch it off and on again', async () => {
-    const on = await open(PROPOSAL);
-    const before = buyAll(on, 3, 7);
-    on.saveGame(before);
-
-    const off = await open(TODAY);
-    const between = off.loadGame()!;
-    expect(new Set(between.items.map(({ thing }) => thing))).toEqual(new Set(['cardboard_box', 'ceramic_bowl']));
-    expect(between).toMatchObject({ treats: before.treats, love: before.love, thingQuantities: before.thingQuantities });
-    off.saveGame(between);
-    off.saveGame(off.loadGame()!);
-
-    const again = (await open(PROPOSAL)).loadGame()!;
-    const byId = (state: GameState) => [...state.items].sort((a, b) => (a.id < b.id ? -1 : 1));
-    expect(byId(again)).toEqual(byId(before));
-    expect(again.setAside).toBeUndefined();
-  });
-
   it('shows the rim and ears of a bed around the cat in it, and never before its face', async () => {
     const { lookOf } = await import('../furniture/look');
     const game = await open(PROPOSAL);

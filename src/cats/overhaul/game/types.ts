@@ -5,8 +5,6 @@ import type { OwnedItem } from "./items";
 export interface GameState extends GlobalGameState {
   /** Every box and bowl you own, with its own look and place. */
   items: OwnedItem[];
-  /** Things from a proposal that is switched off, kept as they were. */
-  setAside?: OwnedItem[];
   /** What the cat has done with your things, such as `in cardboard_box`. */
   catHas: string[];
   story: StoryProgress;

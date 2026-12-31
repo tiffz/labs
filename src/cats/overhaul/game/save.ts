@@ -1,16 +1,24 @@
 import { jobData } from '../data/jobData';
 import { getThingTotalEffect, thingsData } from '../data/thingsData';
 import { FIRST_GOAL, isGoalKind } from '../story/goals';
-import { notInPlay, settleItems } from './items';
+import { settleItems } from './items';
 import { newGame } from './newGame';
-import { isTrying } from './tries';
+import { TRYING, isTrying } from './tries';
 import type { GameState } from './types';
 
-/** Other rules make another game, so it never touches the save of this one. */
-const OWN = isTrying('rules') ? 'rules:' : '';
-export const SAVE_KEY = `cats:save:${OWN}v1`;
+/** `?try=ending&from=last-form` starts at the last form. */
+export const isFromLastForm =
+  isTrying('ending') && new URLSearchParams(window.location.search).get('from') === 'last-form';
+
+/** That game lasts as long as its tab, so a new tab starts at the form again. */
+const storage = () => (isFromLastForm ? sessionStorage : localStorage);
+
+const TODAY = 'cats:save:';
+/** Every mix of proposals keeps a save of its own, so none can change today's. */
+const OWN = TRYING ? `${TODAY}${TRYING}:` : TODAY;
+export const SAVE_KEY = `${OWN}${isFromLastForm ? 'last-form' : 'v1'}`;
 /** The last save that would not load, kept so it can be rescued. */
-const BACKUP_KEY = `cats:save:${OWN}unreadable`;
+const BACKUP_KEY = `${OWN}unreadable`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -99,8 +107,6 @@ function read(text: string): GameState | null {
       Object.values(game.jobInterviews).every(isRecord) &&
       (open === null || typeof open === 'string');
     if (!ok) return null;
-    const kept = [saved.items, saved.setAside].flatMap((list) => (Array.isArray(list) ? list : []));
-    const aside = notInPlay(kept);
     const isOlder = saved.items === undefined;
     const thingQuantities = isOlder ? fewerThings(game.thingQuantities) : game.thingQuantities;
     // Work used to review you too, on forms that no longer exist.
@@ -121,22 +127,29 @@ function read(text: string): GameState | null {
       story,
       jobLevels: realLevels(game.jobLevels),
       thingQuantities,
-      items: settleItems(kept, thingQuantities),
-      setAside: aside.length > 0 ? aside : undefined,
+      items: settleItems(saved.items, thingQuantities),
     };
   } catch {
     return null;
   }
 }
 
+/**
+ * What to carry on from. A proposal starts with a copy of today's game, so you see your own things.
+ * New rules make another game, so they start from nothing.
+ */
+const savedText = () =>
+  storage().getItem(SAVE_KEY) ??
+  (isFromLastForm || isTrying('rules') ? null : localStorage.getItem(`${TODAY}v1`));
+
 /** The saved game, or null when there is none to carry on from. */
 export function loadGame(): GameState | null {
   try {
-    const text = localStorage.getItem(SAVE_KEY);
+    const text = savedText();
     if (text === null) return null;
     const game = read(text);
     // The new game is about to be saved over it.
-    if (!game) localStorage.setItem(BACKUP_KEY, text);
+    if (!game) storage().setItem(BACKUP_KEY, text);
     return game;
   } catch {
     return null;
@@ -145,7 +158,7 @@ export function loadGame(): GameState | null {
 
 export function saveGame(game: GameState): void {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(game));
+    storage().setItem(SAVE_KEY, JSON.stringify(game));
   } catch {
     // Private windows can refuse storage. The game still plays; it just cannot be resumed.
   }

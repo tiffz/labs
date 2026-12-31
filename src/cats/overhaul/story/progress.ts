@@ -1,4 +1,5 @@
 import type { GameState } from '../game/types';
+import { isTrying } from '../game/tries';
 import {
   FIRST_GOAL,
   goalChoices,
@@ -104,10 +105,24 @@ export const openReview = (game: GameState): Review | null =>
   game.story.open === null ? null : catReview(game);
 
 /** You put the last form away. */
-export const finish = (game: GameState): GameState =>
-  game.story.open === 'ending'
-    ? say(patch(game, { open: null, finished: true }), AFTER_ENDING)
-    : game;
+export function finish(game: GameState): GameState {
+  if (game.story.open !== 'ending') return game;
+  const ended = patch(game, { open: null, finished: true });
+  return isTrying('ending') ? tell(ended, SAT_DOWN) : say(ended, AFTER_ENDING);
+}
+
+/** Kept among the told beats, so a save works with the proposal and without it. */
+const SAT_DOWN = 'sat down';
+const CAT_STAYED = 'the cat stayed';
+const tell = (game: GameState, id: string) => patch(game, { told: [...game.story.told, id] });
+
+/** You sat down, and the cat has not come yet. Reloading starts the wait again. */
+export const isSittingDown = ({ story: { told } }: GameState) =>
+  told.includes(SAT_DOWN) && !told.includes(CAT_STAYED);
+
+/** The cat came by itself. That was the ending. */
+export const catStayed = (game: GameState): GameState =>
+  isSittingDown(game) ? say(tell(game, CAT_STAYED), AFTER_ENDING.slice(-1)) : game;
 
 /** You set yourself a goal, and put the form away. */
 export function chooseGoal(game: GameState, goal: Goal): GameState {

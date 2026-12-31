@@ -193,9 +193,6 @@ function isItem(value: unknown): value is OwnedItem {
   );
 }
 
-/** Saved things that this version of the game does not show. */
-export const notInPlay = (saved: unknown[]): OwnedItem[] => saved.filter(isItem).filter(({ thing }) => !isKitThing(thing));
-
 /**
  * Makes a list of items agree with how many you own. Saves from before items existed get a look for
  * each, and one that cannot be read any more is replaced instead of losing the whole game.
