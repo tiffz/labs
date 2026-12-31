@@ -261,9 +261,10 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
       void runSilentPull();
     }, LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
 
-    // Pushes have a timer of their own. A failed pull holds them all back, so it gets one too.
+    // Pushes have a timer of their own. They all wait for a pull, so one that failed, or found
+    // another sync running when the app opened, gets a timer too.
     const retryTimer = window.setInterval(() => {
-      if (pullFailureCountRef.current > 0) void runSilentPull();
+      if (pullFailureCountRef.current > 0 || lastAutoPullAtRef.current === 0) void runSilentPull();
     }, LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
     const onOnline = () => {
       pullBackoffUntilRef.current = 0;

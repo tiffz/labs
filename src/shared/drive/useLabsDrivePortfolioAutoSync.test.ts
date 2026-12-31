@@ -567,8 +567,10 @@ describe('useLabsDrivePortfolioAutoSync', () => {
       expect(app.flush).not.toHaveBeenCalled();
       expect(flag()).toBe('1');
       busy = false;
+      // The edit's push, and the one after the opening pull, which the job also held up.
       await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
-      expect(app.flush).toHaveBeenCalledOnce();
+      expect(app.flush).toHaveBeenCalled();
+      expect(flag()).toBeNull();
     });
 
     it('holds an edit while a question is open, and pushes it once that is answered', async () => {
@@ -690,6 +692,18 @@ describe('useLabsDrivePortfolioAutoSync', () => {
       expect(app.flush).toHaveBeenCalledOnce();
       await wait(LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
       expect(app.pull).toHaveBeenCalledOnce();
+    });
+
+    it('pulls once a sync that was running when the app opened ends', async () => {
+      let busy = true;
+      const app = await mountApp({ isMergeInProgress: () => busy });
+      app.edit();
+      expect(app.pull).not.toHaveBeenCalled();
+      busy = false;
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.pull).toHaveBeenCalledOnce();
+      expect(app.flush).toHaveBeenCalled();
+      expect(flag()).toBeNull();
     });
   });
 });
