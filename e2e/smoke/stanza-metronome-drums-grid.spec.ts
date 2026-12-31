@@ -27,7 +27,7 @@ interface ScheduledHit {
   soundsAt: number;
 }
 
-/** One animation frame's reading of the media clock while playing: [page clock s, media s]. */
+/** One reading of the media clock while playing: [page clock s, media s]. */
 type ClockReading = [number, number];
 
 declare global {
@@ -54,15 +54,13 @@ async function installAudioProbe(
     const media = () =>
       window.__fakeYouTubeMedia ??
       document.querySelector<HTMLAudioElement>('audio.stanza-local-audio');
-    // The media clock, every frame, to find when the music really restarts after a seek.
-    const traceClock = () => {
+    // The media clock, every few ms and not by frames: a page that draws nothing still has one.
+    setInterval(() => {
       const m = media();
       if (m && !m.paused && !m.seeking) {
         window.__stanzaClock!.push([performance.now() / 1000, m.currentTime]);
       }
-      requestAnimationFrame(traceClock);
-    };
-    requestAnimationFrame(traceClock);
+    }, 4);
     if (noFrames) {
       let until = 0;
       document.addEventListener(
@@ -129,11 +127,13 @@ const WRAP_EARLY_SEC = 0.03;
  */
 const WRAP_LATE_SEC = 0.2;
 /**
- * How far beat 1 may land from the music when playback starts on it. Measured over
- * 48 starts on a Mac, both builds, 1x and 4x CPU throttle: 41 ms early to 4 ms late. Early because
- * the media clock creeps ahead of the music as it starts, and a plain start trusts its first motion.
+ * How far beat 1 may sound from the moment the page sees the song start. A plain start trusts the
+ * media clock's first motion, and how long before the music that comes is up to the machine: 49-94 ms
+ * on Linux, at most 41 ms on a Mac (measured). So the page's clock is the judge, not the music.
+ * Measured against it over 30 starts each: 6 ms early to 22 ms late at 1x CPU, 45 early to 38 late
+ * at 4x throttle.
  */
-const START_TOLERANCE_SEC = 0.1;
+const START_TOLERANCE_SEC = 0.08;
 /**
  * The drum samples, by name. A production build adds an 8-character hash
  * (`dum-ByyThUrk.wav`); without it here the prod lane never delayed them and so never tested this.
@@ -229,6 +229,34 @@ function expectOneDownbeat(
     expect(near, what).toHaveLength(1);
     expect(near[0] / 1000, what).toBeGreaterThan(-early);
     expect(near[0] / 1000, what).toBeLessThan(late);
+  }
+}
+
+/** Each sample sounds once at a start, by the time the page's own clock left `songSec`. */
+function expectBeatAsClockStarts(
+  hits: ScheduledHit[],
+  clock: ClockReading[],
+  songSec: number,
+  late: number
+): void {
+  const moved = clock.findIndex(([, song]) => song > songSec + 0.001);
+  expect(moved, 'the reading that shows the song moving').toBeGreaterThan(-1);
+  const movedAt = clock[moved][0];
+  // It moved somewhere between two readings.
+  const stillAt = clock[Math.max(0, moved - 1)][0];
+  for (const sample of SAMPLES) {
+    const near = hits
+      .filter(
+        (h) =>
+          h.sample === sample &&
+          h.soundsAt > stillAt - DOWNBEAT_WINDOW_SEC &&
+          h.soundsAt < movedAt + DOWNBEAT_WINDOW_SEC
+      )
+      .map((h) => h.soundsAt);
+    const what = `start: ${sample} at ${near.map((at) => Math.round((at - movedAt) * 1000)).join(', ')} ms from the clock's first motion`;
+    expect(near, what).toHaveLength(1);
+    expect(near[0] - stillAt, what).toBeGreaterThan(-START_TOLERANCE_SEC);
+    expect(near[0] - movedAt, what).toBeLessThan(late);
   }
 }
 
@@ -361,14 +389,7 @@ test.describe('Stanza metronome and drums on an uploaded song', () => {
       await openSection(page, 'Verse', VERSE_START_SEC, { noFramesMs });
       await playThrough(page, VERSE_START_SEC + 1.1);
       const { hits, clock } = await heard(page);
-      const restartAt = steadyCrossing(clock, VERSE_START_SEC);
-      expect(restartAt, 'media clock').not.toBeNull();
-      expectOneDownbeat(
-        hits,
-        restartAt!,
-        { early: START_TOLERANCE_SEC, late },
-        'start'
-      );
+      expectBeatAsClockStarts(hits, clock, VERSE_START_SEC, late);
     });
   }
 

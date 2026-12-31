@@ -2368,6 +2368,8 @@ export default function StanzaWorkspace() {
   pauseStemAudiosRef.current = pauseStemAudios;
 
   const ytBufferingRef = useRef(false);
+  /** What YouTube last said, ahead of the render that shows it. */
+  const ytPlayingRef = useRef(false);
   const isMediaLoading = useCallback(
     () =>
       usesYoutubeTransport && (ytControllerRef.current?.isLoading() ?? false),
@@ -3483,18 +3485,39 @@ export default function StanzaWorkspace() {
   }, [playUnified, playback.duration, readLiveTransportTime, userSeekUnified]);
 
   // Space / K play-pause and M split — see `stanzaTransportHotkeyFor` for who keeps their keys.
+  const togglePlay = useCallback(() => {
+    // The page can show the last press half a second late, so ask the player. A looping song at its end
+    // is stopped for a moment and still counts as playing: only a pause we asked for ends it.
+    const media = getLocalMainMedia();
+    const playerPlays = usesYoutubeTransport
+      ? ytPlayingRef.current
+      : media != null && !media.paused;
+    const waiting = accompanimentWaitRef.current !== 0;
+    if (
+      waiting ||
+      playerPlays ||
+      (playingRef.current && !pauseAskedRef.current)
+    ) {
+      accompanimentWaitRef.current = 0;
+      pauseUnified();
+    } else playWhenAccompanimentReady();
+  }, [
+    getLocalMainMedia,
+    pauseAskedRef,
+    pauseUnified,
+    playWhenAccompanimentReady,
+    usesYoutubeTransport,
+  ]);
   const transportHotkeyHandlersRef = useRef({
-    play: playWhenAccompanimentReady,
-    pause: pauseUnified,
+    togglePlay,
     split: addMarkerAtCurrentTime,
   });
   useEffect(() => {
     transportHotkeyHandlersRef.current = {
-      play: playWhenAccompanimentReady,
-      pause: pauseUnified,
+      togglePlay,
       split: addMarkerAtCurrentTime,
     };
-  }, [addMarkerAtCurrentTime, pauseUnified, playWhenAccompanimentReady]);
+  }, [addMarkerAtCurrentTime, togglePlay]);
   const hasSelectedSong = selected != null;
   useEffect(() => {
     if (!hasSelectedSong) return;
@@ -3514,9 +3537,7 @@ export default function StanzaWorkspace() {
         // A clicked button would otherwise also fire on Space's keyup.
         swallowSpaceKeyUp = e.code === 'Space';
         if (e.repeat) return;
-        const h = transportHotkeyHandlersRef.current;
-        if (playingRef.current) h.pause();
-        else h.play();
+        transportHotkeyHandlersRef.current.togglePlay();
         return;
       }
       if (e.repeat) return;
@@ -3807,6 +3828,7 @@ export default function StanzaWorkspace() {
                       onControllerReady={(c) => {
                         ytControllerRef.current = c;
                         ytBufferingRef.current = false;
+                        ytPlayingRef.current = false;
                         if (!c) {
                           onYoutubePlayerReady(false);
                           return;
@@ -3839,6 +3861,7 @@ export default function StanzaWorkspace() {
                           // Loading counts as playing. Taken for a stop, it hid the start position
                           // from the drums and the click, and beat 1 of every play and pass was lost.
                           const isPlaying = s.isPlaying || isBuffering;
+                          ytPlayingRef.current = isPlaying;
                           if (isPlaying) cueAccompaniment();
                           else haltAccompaniment();
                           tickAccompaniment();
