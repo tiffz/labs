@@ -2,6 +2,7 @@ import { test, expect } from '../../../../e2e/labsTest';
 
 // A tester's goal to play with the feather filled up while they did nothing.
 test('the cat leaves a still feather alone', async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/cats/overhaul/?overlay=0');
   await page.evaluate(() => {
@@ -23,5 +24,11 @@ test('the cat leaves a still feather alone', async ({ page }) => {
   const before = await leaps();
   expect(before).toBeGreaterThan(0);
   await page.waitForTimeout(8000);
+  expect(await leaps()).toBe(before);
+  // A tester's goal went from 6 to 17 while they worked in the shop with the feather out.
+  for (let i = 0; i < 20; i++) {
+    await page.mouse.move(i % 2 ? 60 : 330, 700);
+    await page.waitForTimeout(600);
+  }
   expect(await leaps()).toBe(before);
 });

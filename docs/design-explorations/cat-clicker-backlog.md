@@ -43,8 +43,9 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
   - The round buttons cover the bowls on a phone (6 of 6 blind testers, over two rounds). Move one or the other. Needs pictures.
   - Nobody could say what the target button does (3 of 3 blind testers). Name it, or drop it.
   - A touch screen has no way to walk the cat, so the walk button is hidden at 768 px and below. To bring it back, add arrows and a jump button for a thumb.
-  - Late promotions are tab, click, tab, click: each job needs its icon pressed, then the button.
+  - Late promotions are tab, click, tab, click. From minute 5 to 10 the game is only "tab with a dot, promote, next tab", and three of three blind testers would close it at about 6:20. All three also named bought things that never show. The joined try will tell which one matters.
   - "there are treats in the couch." and "the door has a sign." send people to things that do nothing when touched. Make them answer, or change the lines.
+  - Lines also name things that are not in the picture: "the door has a sign." when no door shows, and "a slow blink." with wide eyes.
   - Done on 2026-12-30: the first visit to a new thing, "got it." on landing, hearts with reduced motion, the four small remarks, a 44 px touch area for the nose, fast nose taps that all count, and a quick arrow tap that takes a step.
 - **Test:** One failing test for each, before its fix.
 - **Tiff sees first:** nothing.
@@ -100,6 +101,7 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
 
 ### 10. The last beat of the ending (M)
 
+- **Also:** Finishing "Own every treat on Earth" gets no moment of its own (two of three blind testers).
 - **Problem:** The story plan ends on one heart you did not earn, and the whole game rests on it. The build stops at "Sit down" and two lines.
 - **Change:** After "Sit down" there is nothing to press. The counters fade where they stand. The cat comes to the front of the rug and tilts its head. One heart rises without a tap: "the cat is still here." Then it sleeps. Drop "all of it, since day one.", which nearly explains the joke. The next touch brings the counters back. The rating never changes.
 - **Test:** Of five fresh testers, four should say the cat came by itself, and none should call it a bug. Try it with reduced motion, and reload halfway.

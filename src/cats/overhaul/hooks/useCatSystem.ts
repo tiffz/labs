@@ -306,6 +306,8 @@ export const useCatSystem = ({
     const velocityHistory: number[] = [];
 
     const handleMouseMove = (event: MouseEvent) => {
+      // A hand at work in the shop is not playing.
+      if (event.target instanceof Element && event.target.closest('.side-panel-fixed, .currency-overlay')) return;
       wandPosition = { x: event.clientX, y: event.clientY };
       lastMoveTime = Date.now();
       hasMoved = true;

@@ -84,3 +84,69 @@ test('a run of taps on Interview stops at the job, and a new tap promotes you', 
   await button.click();
   await expect(title).not.toHaveText('Box Intern');
 });
+
+/** Two jobs, and the second is sure to take you. */
+const sureHire = (page: Page, rejections = 3) =>
+  start(page, {
+    love: 1e6,
+    unlockedJobs: ['box_factory', 'software_developer'],
+    jobLevels: { box_factory: 1 },
+    jobInterviews: { software_developer: { hasOffer: false, rejections } },
+  });
+
+const pressEvery = async (page: Page, gap: number, ms: number) => {
+  const { x, y, width, height } = (await page.locator('.step-button').boundingBox())!;
+  for (const from = Date.now(); Date.now() - from < ms; await page.waitForTimeout(gap))
+    await page.mouse.click(x + width / 2, y + height / 2);
+};
+const levelNow = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('cats:save:v1')!).jobLevels.software_developer ?? 0) as Promise<number>;
+
+// A run of taps went on past the hire and spent 800,000 hearts.
+for (const gap of [80, 150])
+  test(`taps every ${gap} ms for three seconds buy nothing but the job`, async ({ page }) => {
+    await sureHire(page);
+    await page.getByRole('button', { name: 'Software Developer' }).click();
+    await pressEvery(page, gap, 3000);
+    const button = page.locator('.step-button');
+    await expect(button).toHaveText(/Get promoted/);
+    await expect(button).not.toHaveClass(/ready/);
+    // Once the taps stop, it lights up, and a lit button works.
+    await expect(button).toHaveClass(/ready/);
+    expect(await levelNow(page)).toBe(1);
+    await button.click();
+    await expect.poll(() => levelNow(page)).toBe(2);
+  });
+
+test('a press soon after the hire buys nothing, and a steady hand gets through', async ({ page }) => {
+  await sureHire(page);
+  await page.getByRole('button', { name: 'Software Developer' }).click();
+  const button = page.locator('.step-button');
+  await button.click();
+  await page.waitForTimeout(800);
+  await button.dispatchEvent('click');
+  await page.waitForTimeout(300);
+  expect(await levelNow(page)).toBe(1);
+  await pressEvery(page, 600, 2400);
+  await expect.poll(() => levelNow(page)).toBeGreaterThan(1);
+});
+
+// A tester pressed a lit Interview eight times, twice a second, and nothing happened.
+test('Interview works at once when you turn to a job', async ({ page }) => {
+  await sureHire(page, 0);
+  await page.getByRole('button', { name: 'Software Developer' }).click();
+  // Not `click()`, which waits until the button is enabled.
+  await pressEvery(page, 540, 3500);
+  await expect(page.locator('.currency-chip').first()).not.toHaveText('1M');
+});
+
+for (const [width, height] of [
+  [360, 740],
+  [1440, 900],
+])
+  test(`a long title keeps clear of the icons at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await start(page, { unlockedJobs: ['box_factory', 'librarian'], jobLevels: { box_factory: 1, librarian: 5 } });
+    await expect(page.getByRole('heading', { name: 'Director of Dewey Decimal Disturbance' })).toBeVisible();
+    expect((await page.locator('.job-card-text').boundingBox())!.height).toBeLessThan(40);
+  });
