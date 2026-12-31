@@ -1052,6 +1052,15 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       expect(titlesOnDrive()).toContain('Still mine');
     });
 
+    it('the first backup of a device asks about no account: its songs have not been in one yet', async () => {
+      await laptop.forgetEverything();
+      await laptop.addSong(testSong('first', 'First song'));
+      drive.files.files.delete(LIBRARY_FILE_ID);
+
+      expect(await laptop.syncRepertoire(TOKEN, { account: 'one@example.com' })).toMatchObject({ ok: true });
+      expect(titlesOnDrive()).toEqual(['First song']);
+    });
+
     it.each(['in the trash', 'gone for good'])('a library file that is %s: every song goes into a new one', async (where) => {
       if (where === 'in the trash') drive.files.trash(LIBRARY_FILE_ID);
       else drive.files.files.delete(LIBRARY_FILE_ID);

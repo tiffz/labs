@@ -247,8 +247,9 @@ async function bringInStep(
     if (!isCurrent()) return stopped;
 
     if (!onDrive || onDrive.trashed) {
-      // Another account cannot see the file, and that looks the same as a file that is gone for good.
-      const mayBeAnothers = !onDrive && (seen.account ?? '') !== (account ?? '');
+      // Another account cannot see the file, and that looks the same as a file that is gone for good. Before
+      // the first sync there is nothing to ask: the songs here have not been in any account.
+      const mayBeAnothers = !onDrive && seen.onDrive !== undefined && (seen.account ?? '') !== (account ?? '');
       if (mayBeAnothers && !mayAdd && (await encoreDb.songs.count()) > 0) return { ok: false, ask: 'another account' };
       await forgetLibraryFile(fileId);
       continue;
