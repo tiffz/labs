@@ -7,9 +7,20 @@
  *
  * Runs inside page.evaluate, so it must hold everything it needs.
  */
-export type PolishFault = { rule: string; control: string; detail: string };
+export type PolishFault = {
+  rule: string;
+  control: string;
+  detail: string;
+  /** Left, top, width and height in the window. */
+  box: number[];
+};
 
-export function runPolishHeuristicInBrowser(): PolishFault[] {
+/** Of the whole page, or only of what `rootSelector` finds. */
+export function runPolishHeuristicInBrowser(
+  rootSelector: string | void
+): PolishFault[] {
+  const root =
+    (rootSelector && document.querySelector(rootSelector)) || document.body;
   const ARROW_ICONS =
     /^(expand_(more|less)|arrow_drop_(down|up)|keyboard_arrow_(down|up)|unfold_more)$/;
   const ARROW_TEXT = /^[▾▼⌄˅▴▲]$/;
@@ -39,11 +50,14 @@ export function runPolishHeuristicInBrowser(): PolishFault[] {
     const label = text.trim().replace(/\s+/g, ' ').slice(0, 32);
     return `${el.tagName.toLowerCase()}${el.classList[0] ? `.${el.classList[0]}` : ''} "${label}"`;
   };
-  const add = (rule: string, el: Element, detail: string) =>
-    faults.push({ rule, control: name(el), detail });
+  const add = (rule: string, el: Element, detail: string) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    const box = [left, top, width, height].map(Math.round);
+    faults.push({ rule, control: name(el), detail, box });
+  };
 
   // A select the browser draws brings its own arrow, against the edge, in another shape per browser.
-  for (const select of document.querySelectorAll('select')) {
+  for (const select of root.querySelectorAll('select')) {
     if (!visible(select) || select.multiple || select.size > 1) continue;
     if (getComputedStyle(select).appearance !== 'none') {
       add(
@@ -54,7 +68,7 @@ export function runPolishHeuristicInBrowser(): PolishFault[] {
     }
   }
 
-  const controls = [...document.querySelectorAll(CONTROL)].filter(visible);
+  const controls = [...root.querySelectorAll(CONTROL)].filter(visible);
 
   // The arrow of a menu or a panel, drawn from an icon set or a text character. MUI's own Select keeps its arrow,
   // which draws the same shape.
@@ -81,7 +95,7 @@ export function runPolishHeuristicInBrowser(): PolishFault[] {
     }
   }
 
-  for (const arrow of document.querySelectorAll('.labs-disclosure-chevron')) {
+  for (const arrow of root.querySelectorAll('.labs-disclosure-chevron')) {
     const control =
       arrow.closest(CONTROL) ?? arrow.parentElement?.querySelector('select');
     if (!control || !visible(control)) continue;
@@ -113,7 +127,7 @@ export function runPolishHeuristicInBrowser(): PolishFault[] {
 
   // A short number that does not fit its field. `scrollWidth` does not report this for an input.
   const pen = document.createElement('canvas').getContext('2d');
-  for (const input of document.querySelectorAll('input')) {
+  for (const input of root.querySelectorAll('input')) {
     if (
       !pen ||
       !TYPED.test(input.type) ||
@@ -147,7 +161,7 @@ export function runPolishHeuristicInBrowser(): PolishFault[] {
 
   // Buttons and fields do not inherit the page font unless told to.
   const pageFont = getComputedStyle(document.body).fontFamily;
-  for (const control of document.querySelectorAll(
+  for (const control of root.querySelectorAll(
     'button, input, select, textarea'
   )) {
     if (!visible(control)) continue;
@@ -198,7 +212,7 @@ export function runPolishHeuristicInBrowser(): PolishFault[] {
     return frame;
   };
   const frames = new Set<HTMLElement>();
-  for (const el of document.querySelectorAll<HTMLElement>(
+  for (const el of root.querySelectorAll<HTMLElement>(
     'button, select, input, [role="button"]'
   )) {
     if (

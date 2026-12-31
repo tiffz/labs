@@ -61,16 +61,16 @@ export function RepertoireSettingsScreen(): ReactElement {
     if (!v) return;
     const next = new Set(repertoireExtras.venueCatalog.map((x) => x.trim()).filter(Boolean));
     next.add(v);
-    await saveRepertoireExtras({ venueCatalog: [...next].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })) });
+    await saveRepertoireExtras(repertoireExtras, { venueCatalog: [...next].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })) });
     setVenueInput('');
-  }, [repertoireExtras.venueCatalog, saveRepertoireExtras, venueInput]);
+  }, [repertoireExtras, saveRepertoireExtras, venueInput]);
 
   const removeVenue = useCallback(
     async (v: string) => {
       const next = repertoireExtras.venueCatalog.filter((x) => x !== v);
-      await saveRepertoireExtras({ venueCatalog: next });
+      await saveRepertoireExtras(repertoireExtras, { venueCatalog: next });
     },
-    [repertoireExtras.venueCatalog, saveRepertoireExtras],
+    [repertoireExtras, saveRepertoireExtras],
   );
 
   const addMilestone = useCallback(async () => {
@@ -82,32 +82,32 @@ export function RepertoireSettingsScreen(): ReactElement {
       label,
       sortOrder: maxOrder + 1,
     };
-    await saveRepertoireExtras({ milestoneTemplate: [...repertoireExtras.milestoneTemplate, row] });
+    await saveRepertoireExtras(repertoireExtras, { milestoneTemplate: [...repertoireExtras.milestoneTemplate, row] });
     setMilestoneLabel('');
-  }, [milestoneLabel, repertoireExtras.milestoneTemplate, saveRepertoireExtras]);
+  }, [milestoneLabel, repertoireExtras, saveRepertoireExtras]);
 
   const updateMilestoneLabel = useCallback(
     async (id: string, label: string) => {
       const next = repertoireExtras.milestoneTemplate.map((m) => (m.id === id ? { ...m, label } : m));
-      await saveRepertoireExtras({ milestoneTemplate: next });
+      await saveRepertoireExtras(repertoireExtras, { milestoneTemplate: next });
     },
-    [repertoireExtras.milestoneTemplate, saveRepertoireExtras],
+    [repertoireExtras, saveRepertoireExtras],
   );
 
   const archiveMilestone = useCallback(
     async (id: string, archived: boolean) => {
       const next = repertoireExtras.milestoneTemplate.map((m) => (m.id === id ? { ...m, archived } : m));
-      await saveRepertoireExtras({ milestoneTemplate: next });
+      await saveRepertoireExtras(repertoireExtras, { milestoneTemplate: next });
     },
-    [repertoireExtras.milestoneTemplate, saveRepertoireExtras],
+    [repertoireExtras, saveRepertoireExtras],
   );
 
   const deleteMilestone = useCallback(
     async (id: string) => {
       const next = repertoireExtras.milestoneTemplate.filter((m) => m.id !== id);
-      await saveRepertoireExtras({ milestoneTemplate: next });
+      await saveRepertoireExtras(repertoireExtras, { milestoneTemplate: next });
     },
-    [repertoireExtras.milestoneTemplate, saveRepertoireExtras],
+    [repertoireExtras, saveRepertoireExtras],
   );
 
   const driveFolderRows = useMemo(
@@ -142,7 +142,7 @@ export function RepertoireSettingsScreen(): ReactElement {
           setFolderRowError((prev) => ({ ...prev, [kind]: resolved.message }));
           return;
         }
-        await saveRepertoireExtras({
+        await saveRepertoireExtras(repertoireExtras, {
           driveUploadFolderOverrides: {
             ...repertoireExtras.driveUploadFolderOverrides,
             [kind]: resolved.id,
@@ -164,8 +164,7 @@ export function RepertoireSettingsScreen(): ReactElement {
     [
       googleAccessToken,
       folderDraftByKind,
-      repertoireExtras.driveUploadFolderOverrides,
-      repertoireExtras.driveUploadFolderOverrideLabels,
+      repertoireExtras,
       saveRepertoireExtras,
     ],
   );
@@ -186,16 +185,12 @@ export function RepertoireSettingsScreen(): ReactElement {
         delete next[kind];
         return next;
       });
-      await saveRepertoireExtras({
+      await saveRepertoireExtras(repertoireExtras, {
         driveUploadFolderOverrides: Object.keys(o).length > 0 ? o : undefined,
         driveUploadFolderOverrideLabels: Object.keys(labels).length > 0 ? labels : undefined,
       });
     },
-    [
-      repertoireExtras.driveUploadFolderOverrides,
-      repertoireExtras.driveUploadFolderOverrideLabels,
-      saveRepertoireExtras,
-    ],
+    [repertoireExtras, saveRepertoireExtras],
   );
 
   return (

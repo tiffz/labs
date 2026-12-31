@@ -1,4 +1,5 @@
 import { encoreDb } from '../db/encoreDb';
+import { updateLibraryRows } from '../db/libraryWrites';
 import type { EncoreDriveUploadFolderOverrides, EncorePerformance, EncoreSong } from '../types';
 import { syncPerformanceLegacyVideoFields } from '../utils/performanceVideoModel';
 import { syncPerformanceVideo, syncPerformanceVideoFileName } from './performanceShortcut';
@@ -43,7 +44,7 @@ export function renameSongPerformanceVideoShortcuts(
 /**
  * After a performance is saved, create/refresh its Drive video shortcuts and persist any newly
  * created shortcut ids back onto the row. Best effort; runs in the background. `onUpdated` is called
- * only when a shortcut id changed and the row was rewritten (so the caller can reschedule a sync).
+ * only when there was a new shortcut id to save (so the caller can reschedule a sync).
  */
 export function syncSavedPerformanceVideoShortcuts(params: {
   accessToken: string;
@@ -75,8 +76,7 @@ export function syncSavedPerformanceVideoShortcuts(params: {
       const nameSubject = isOriginal
         ? { title: (await encoreDb.originals.get(toSave.songId))?.title ?? 'Untitled song', omitArtist: true }
         : null;
-      let updatedVideos = [...videos];
-      let shortcutChanged = false;
+      const newShortcutIds = new Map<string, string>();
       for (const video of entries) {
         if (!video.videoTargetDriveFileId?.trim()) continue;
         const pseudo: EncorePerformance = {
@@ -86,20 +86,16 @@ export function syncSavedPerformanceVideoShortcuts(params: {
         };
         const result = await syncPerformanceVideo(accessToken, pseudo, song, driveUploadFolderOverrides, nameSubject);
         if (result.shortcutCreatedId && result.shortcutCreatedId !== video.videoShortcutDriveFileId) {
-          shortcutChanged = true;
-          if (updatedVideos.length > 0) {
-            updatedVideos = updatedVideos.map((v) =>
-              v.id === video.id ? { ...v, videoShortcutDriveFileId: result.shortcutCreatedId } : v,
-            );
-          }
+          newShortcutIds.set(video.id, result.shortcutCreatedId);
         }
       }
-      if (shortcutChanged) {
-        const merged = syncPerformanceLegacyVideoFields({
-          ...toSave,
-          videos: updatedVideos.length > 0 ? updatedVideos : toSave.videos,
-        });
-        await encoreDb.performances.put(merged);
+      if (newShortcutIds.size > 0) {
+        const videos = toSave.videos?.map((v) => ({
+          ...v,
+          videoShortcutDriveFileId: newShortcutIds.get(v.id) ?? v.videoShortcutDriveFileId,
+        }));
+        const to = syncPerformanceLegacyVideoFields({ ...toSave, videos });
+        await updateLibraryRows({ performances: [{ from: toSave, to }] });
         onUpdated();
       }
     } catch (err) {

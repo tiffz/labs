@@ -73,7 +73,8 @@ import {
   useEncoreLibraryExtras,
   useEncoreLibraryTables,
 } from '../context/EncoreContext';
-import type { EncoreActionsContextValue } from '../context/EncoreActionsContext';
+import type { EncoreActionsContextValue, RowChange } from '../context/EncoreActionsContext';
+import { sameJson } from '../utils/sameJson';
 import type { RepertoireExtrasRow } from '../db/encoreDb';
 import { useEncoreBlockingJobs } from '../context/EncoreBlockingJobContext';
 import { ensureSpotifyAccessToken } from '../spotify/pkce';
@@ -832,9 +833,9 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
 
   const persistRepertoireTablePrefs = useCallback(
     (patch: Partial<EncoreMrtTablePrefs>) => {
-      const cur = extrasRef.current.tableUi ?? {};
-      const nextRep: EncoreMrtTablePrefs = { ...(cur.repertoire ?? {}), ...patch };
-      void saveRepertoireExtras({ tableUi: { ...cur, repertoire: nextRep } });
+      const shown = extrasRef.current;
+      const repertoire: EncoreMrtTablePrefs = { ...shown.tableUi?.repertoire, ...patch };
+      void saveRepertoireExtras(shown, { tableUi: { ...shown.tableUi, repertoire } });
     },
     [saveRepertoireExtras],
   );
@@ -1039,11 +1040,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
 
   const onGridTagsCommit = useCallback(
     (song: EncoreSong, next: string[]) => {
-      void saveSong({
-        ...song,
-        tags: next.length ? next : undefined,
-        updatedAt: new Date().toISOString(),
-      });
+      void saveSong(song, { ...song, tags: next.length ? next : undefined });
     },
     [saveSong],
   );
@@ -1058,7 +1055,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
       const now = new Date().toISOString();
       const updates = tableData
         .filter((row) => selectedSongIds.has(row.song.id))
-        .map((row) => withPracticingToggle(row.song, practicing, now));
+        .map(({ song }) => ({ from: song, to: withPracticingToggle(song, practicing, now) }));
       await bulkSaveSongs(updates);
       setRowSelection({});
     },
@@ -1068,13 +1065,9 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
   const bulkAddTag = useCallback(async () => {
     const tag = bulkTagInput.trim();
     if (!tag) return;
-    const now = new Date().toISOString();
     const updates = tableData
       .filter((row) => selectedSongIds.has(row.song.id))
-      .map((row) => {
-        const next = normalizeSongTags([...(row.song.tags ?? []), tag]);
-        return { ...row.song, tags: next.length ? next : undefined, updatedAt: now };
-      });
+      .map(({ song }) => ({ from: song, to: { ...song, tags: normalizeSongTags([...(song.tags ?? []), tag]) } }));
     await bulkSaveSongs(updates);
     setBulkTagInput('');
     setBulkTagOpen(false);
@@ -1113,7 +1106,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
         if (!token) {
           throw new Error('Connect Spotify from the Account menu, then try again.');
         }
-        const toSave: EncoreSong[] = [];
+        const toSave: RowChange<EncoreSong>[] = [];
         let unchanged = 0;
         let errors = 0;
         const n = eligible.length;
@@ -1127,12 +1120,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             if (title === song.title.trim() && artist === song.artist.trim()) {
               unchanged += 1;
             } else {
-              toSave.push({
-                ...song,
-                title,
-                artist,
-                updatedAt: new Date().toISOString(),
-              });
+              toSave.push({ from: song, to: { ...song, title, artist } });
             }
           } catch {
             errors += 1;
@@ -1239,11 +1227,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
               tags={tags}
               suggestions={tagFilterOptions}
               onCommit={(next) => {
-                void saveSong({
-                  ...song,
-                  tags: next.length ? next : undefined,
-                  updatedAt: new Date().toISOString(),
-                });
+                void saveSong(song, { ...song, tags: next.length ? next : undefined });
               }}
             />
           );
@@ -1275,11 +1259,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
                   placeholder="Set key"
                   clearable
                   onChange={(next) => {
-                    void saveSong({
-                      ...song,
-                      performanceKey: next.trim() || undefined,
-                      updatedAt: new Date().toISOString(),
-                    });
+                    void saveSong(song, { ...song, performanceKey: next.trim() || undefined });
                   }}
                 />
               </Box>
@@ -1387,7 +1367,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
                 onChange={(e) => {
                   // `withPracticingToggle` centralizes the tombstone bookkeeping the Spotify
                   // Learning Playlist sync relies on (set on stop, cleared on re-add).
-                  void saveSong(withPracticingToggle(s, e.target.checked));
+                  void saveSong(s, withPracticingToggle(s, e.target.checked));
                 }}
                 sx={{ p: 0.5, ml: -0.5 }}
                 slotProps={{
@@ -1826,6 +1806,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
     (updater: Parameters<NonNullable<Parameters<typeof useMaterialReactTable<EncoreRepertoireMrtRow>>[0]['onColumnVisibilityChange']>>[0]) => {
       setRepColVis((prev) => {
         const next = typeof updater === 'function' ? (updater as (p: typeof prev) => typeof prev)(prev) : updater;
+        if (sameJson(next, prev)) return prev;
         persistRepertoireTablePrefs({ columnVisibility: next });
         return next;
       });
@@ -1842,6 +1823,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             ? ensureEncoreMrtSelectLeading(ensureEncoreMrtRowActionsInOrder(nextRaw))
             : ensureEncoreMrtRowActionsInOrder(nextRaw);
         const normalized = withEncoreMrtTrailingSpacer(normalizeEncoreMrtColumnOrder(next));
+        if (sameJson(normalized, base)) return prev;
         persistRepertoireTablePrefs({ columnOrder: normalized });
         return normalized;
       });
@@ -1852,6 +1834,8 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
     (updater: Parameters<NonNullable<Parameters<typeof useMaterialReactTable<EncoreRepertoireMrtRow>>[0]['onSortingChange']>>[0]) => {
       setRepSorting((prev) => {
         const next = typeof updater === 'function' ? (updater as (p: typeof prev) => typeof prev)(prev) : updater;
+        // The table sets its own sort order again as it opens. That is no change to save.
+        if (sameJson(next, prev)) return prev;
         persistRepertoireTablePrefs({ sorting: next });
         return next;
       });
@@ -1928,6 +1912,40 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
     ),
   );
 
+  const libraryIsEmpty = songsHydrated && songs.length === 0;
+  /** In the header once there are songs; until then in the card that asks for the first one. */
+  const addSongAndImport = (
+    <>
+      <Button
+        size="small"
+        variant="contained"
+        startIcon={<AddIcon />}
+        onClick={() => setAddSongOpen(true)}
+        sx={{ flexShrink: 0 }}
+      >
+        Add song
+      </Button>
+      <Button
+        id="encore-library-import-button"
+        size="small"
+        variant="outlined"
+        startIcon={<CloudUploadIcon />}
+        endIcon={
+          <LabsDisclosureChevron open={Boolean(importMenuAnchor)} />
+        }
+        aria-controls={
+          importMenuAnchor ? 'encore-library-import-menu' : undefined
+        }
+        aria-haspopup="true"
+        aria-expanded={importMenuAnchor ? 'true' : undefined}
+        onClick={(e) => setImportMenuAnchor(e.currentTarget)}
+        sx={{ flexShrink: 0, textTransform: 'none', fontWeight: 600 }}
+      >
+        Import
+      </Button>
+    </>
+  );
+
   return (
     <Box
       sx={{
@@ -1952,219 +1970,184 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
         compact={repertoireTableMode}
         hideDescription={repertoireTableMode}
         sx={repertoireListChrome ? { mb: encoreListPageHeaderMb } : undefined}
-        description={
-          !songsHydrated
-            ? 'Loading your library from this device…'
-            : songs.length === 0
-            ? 'Add a song or import a playlist to start.'
-            : repertoireStatsCaption
-        }
-        actions={
-          <>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => setAddSongOpen(true)}
-              sx={{ flexShrink: 0 }}
-            >
-              Add song
-            </Button>
-            <Button
-              id="encore-library-import-button"
-              size="small"
-              variant="outlined"
-              startIcon={<CloudUploadIcon />}
-              endIcon={
-                <LabsDisclosureChevron open={Boolean(importMenuAnchor)} />
-              }
-              aria-controls={
-                importMenuAnchor ? 'encore-library-import-menu' : undefined
-              }
-              aria-haspopup="true"
-              aria-expanded={importMenuAnchor ? 'true' : undefined}
-              onClick={(e) => setImportMenuAnchor(e.currentTarget)}
-              sx={{ flexShrink: 0, textTransform: 'none', fontWeight: 600 }}
-            >
-              Import
-            </Button>
-            <Menu
-              id="encore-library-import-menu"
-              anchorEl={importMenuAnchor}
-              open={Boolean(importMenuAnchor)}
-              onClose={() => setImportMenuAnchor(null)}
-              anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-              transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-              slotProps={{
-                list: {
-                  'aria-labelledby': 'encore-library-import-button',
-                  sx: {
-                    py: 1.25,
-                    px: 0.75,
-                    '& .MuiMenuItem-root': {
-                      py: 1.75,
-                      px: 1.5,
-                      minHeight: 0,
-                      alignItems: 'flex-start',
-                      columnGap: 1.25,
-                      borderRadius: 1,
-                    },
-                  },
-                },
-              }}
-            >
-              <MenuItem
-                component="a"
-                href={encoreAppHref({ kind: 'help' })}
-                onClick={() => setImportMenuAnchor(null)}
-              >
-                <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
-                  <MenuBookOutlinedIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Import guide (recommended order)"
-                  secondary="Opens the Help tab: playlists first, bulk files, naming tips."
-                  slotProps={{
-                    primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
-                    secondary: { sx: { mt: 0.85 } }
-                  }} />
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  setImportMenuAnchor(null);
-                  setImportPlacement('reference');
-                  setImportOpen(true);
-                }}
-              >
-                <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
-                  <QueueMusicIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Import reference from playlists"
-                  secondary={
-                    <Stack
-                      component="span"
-                      direction="row"
-                      spacing={1.25}
-                      aria-label="Spotify and YouTube playlists. Saves to reference recordings."
-                      sx={{
-                        alignItems: "center"
-                      }}
-                    >
-                      <SpotifyBrandIcon sx={{ fontSize: 18, display: 'block', flexShrink: 0 }} aria-hidden />
-                      <Typography
-                        component="span"
-                        variant="caption"
-                        sx={{
-                          color: "text.secondary",
-                          lineHeight: 0
-                        }}>
-                        ·
-                      </Typography>
-                      <YouTubeBrandIcon sx={{ fontSize: 18, display: 'block', flexShrink: 0 }} aria-hidden />
-                      <Typography
-                        component="span"
-                        variant="caption"
-                        sx={{
-                          color: "text.secondary",
-                          pl: 0.25
-                        }}>
-                        → reference recordings
-                      </Typography>
-                    </Stack>
-                  }
-                  slotProps={{
-                    primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
-                    secondary: { component: 'div', sx: { mt: 0.85 } }
-                  }} />
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  setImportMenuAnchor(null);
-                  setImportPlacement('backing');
-                  setImportOpen(true);
-                }}
-              >
-                <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
-                  <GraphicEqIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Import backing from playlists"
-                  secondary={
-                    <Stack
-                      component="span"
-                      direction="row"
-                      spacing={1.25}
-                      aria-label="Spotify and YouTube playlists. Saves to backing tracks."
-                      sx={{
-                        alignItems: "center"
-                      }}
-                    >
-                      <SpotifyBrandIcon sx={{ fontSize: 18, display: 'block', flexShrink: 0 }} aria-hidden />
-                      <Typography
-                        component="span"
-                        variant="caption"
-                        sx={{
-                          color: "text.secondary",
-                          lineHeight: 0
-                        }}>
-                        ·
-                      </Typography>
-                      <YouTubeBrandIcon sx={{ fontSize: 18, display: 'block', flexShrink: 0 }} aria-hidden />
-                      <Typography
-                        component="span"
-                        variant="caption"
-                        sx={{
-                          color: "text.secondary",
-                          pl: 0.25
-                        }}>
-                        → backing tracks
-                      </Typography>
-                    </Stack>
-                  }
-                  slotProps={{
-                    primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
-                    secondary: { component: 'div', sx: { mt: 0.85 } }
-                  }} />
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  setImportMenuAnchor(null);
-                  setBulkPerfOpen(true);
-                }}
-              >
-                <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
-                  <CloudUploadIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Bulk import videos"
-                  secondary="Drive folder or files"
-                  slotProps={{
-                    primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
-                    secondary: { sx: { mt: 0.85 } }
-                  }} />
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  setImportMenuAnchor(null);
-                  setBulkScoreOpen(true);
-                }}
-              >
-                <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
-                  <DescriptionOutlinedIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Bulk import scores"
-                  secondary="PDF, MusicXML, MIDI"
-                  slotProps={{
-                    primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
-                    secondary: { sx: { mt: 0.85 } }
-                  }} />
-              </MenuItem>
-            </Menu>
-          </>
-        }
+        description={songsHydrated ? repertoireStatsCaption : 'Loading your library from this device…'}
+        actions={libraryIsEmpty ? null : addSongAndImport}
       />
+      <Menu
+        id="encore-library-import-menu"
+        anchorEl={importMenuAnchor}
+        open={Boolean(importMenuAnchor)}
+        onClose={() => setImportMenuAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{
+          list: {
+            'aria-labelledby': 'encore-library-import-button',
+            sx: {
+              py: 1.25,
+              px: 0.75,
+              '& .MuiMenuItem-root': {
+                py: 1.75,
+                px: 1.5,
+                minHeight: 0,
+                alignItems: 'flex-start',
+                columnGap: 1.25,
+                borderRadius: 1,
+                whiteSpace: 'normal',
+              },
+            },
+          },
+        }}
+      >
+        <MenuItem
+          component="a"
+          href={encoreAppHref({ kind: 'help' })}
+          onClick={() => setImportMenuAnchor(null)}
+        >
+          <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
+            <MenuBookOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Import guide (recommended order)"
+            secondary="Opens the Help tab: playlists first, bulk files, naming tips."
+            slotProps={{
+              primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
+              secondary: { sx: { mt: 0.85 } }
+            }} />
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setImportMenuAnchor(null);
+            setImportPlacement('reference');
+            setImportOpen(true);
+          }}
+        >
+          <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
+            <QueueMusicIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Import reference from playlists"
+            secondary={
+              <Stack
+                component="span"
+                direction="row"
+                spacing={1.25}
+                aria-label="Spotify and YouTube playlists. Saves to reference recordings."
+                sx={{
+                  alignItems: "center"
+                }}
+              >
+                <SpotifyBrandIcon sx={{ fontSize: 18, display: 'block', flexShrink: 0 }} aria-hidden />
+                <Typography
+                  component="span"
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    lineHeight: 0
+                  }}>
+                  ·
+                </Typography>
+                <YouTubeBrandIcon sx={{ fontSize: 18, display: 'block', flexShrink: 0 }} aria-hidden />
+                <Typography
+                  component="span"
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    pl: 0.25
+                  }}>
+                  → reference recordings
+                </Typography>
+              </Stack>
+            }
+            slotProps={{
+              primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
+              secondary: { component: 'div', sx: { mt: 0.85 } }
+            }} />
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setImportMenuAnchor(null);
+            setImportPlacement('backing');
+            setImportOpen(true);
+          }}
+        >
+          <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
+            <GraphicEqIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Import backing from playlists"
+            secondary={
+              <Stack
+                component="span"
+                direction="row"
+                spacing={1.25}
+                aria-label="Spotify and YouTube playlists. Saves to backing tracks."
+                sx={{
+                  alignItems: "center"
+                }}
+              >
+                <SpotifyBrandIcon sx={{ fontSize: 18, display: 'block', flexShrink: 0 }} aria-hidden />
+                <Typography
+                  component="span"
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    lineHeight: 0
+                  }}>
+                  ·
+                </Typography>
+                <YouTubeBrandIcon sx={{ fontSize: 18, display: 'block', flexShrink: 0 }} aria-hidden />
+                <Typography
+                  component="span"
+                  variant="caption"
+                  sx={{
+                    color: "text.secondary",
+                    pl: 0.25
+                  }}>
+                  → backing tracks
+                </Typography>
+              </Stack>
+            }
+            slotProps={{
+              primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
+              secondary: { component: 'div', sx: { mt: 0.85 } }
+            }} />
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setImportMenuAnchor(null);
+            setBulkPerfOpen(true);
+          }}
+        >
+          <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
+            <CloudUploadIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Bulk import videos"
+            secondary="Drive folder or files"
+            slotProps={{
+              primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
+              secondary: { sx: { mt: 0.85 } }
+            }} />
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setImportMenuAnchor(null);
+            setBulkScoreOpen(true);
+          }}
+        >
+          <ListItemIcon sx={{ minWidth: 36, mt: 0.35 }}>
+            <DescriptionOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText
+            primary="Bulk import scores"
+            secondary="PDF, MusicXML, MIDI"
+            slotProps={{
+              primary: { sx: { fontWeight: 600, lineHeight: 1.35 } },
+              secondary: { sx: { mt: 0.85 } }
+            }} />
+        </MenuItem>
+      </Menu>
       {!songsHydrated ? (
         <LabsListLoadingState label="Loading library" variant="skeleton" />
       ) : (
@@ -2231,7 +2214,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
               mb: 0.75
             }}>
             Add a song, or import from a playlist.{' '}
-            <Link href={encoreAppHref({ kind: 'help' })} underline="hover" sx={{ fontWeight: 600 }}>
+            <Link href={encoreAppHref({ kind: 'help' })} underline="hover" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
               Import guide
             </Link>
           </Typography>
@@ -2247,32 +2230,12 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
           </Typography>
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
-            spacing={1}
+            spacing="8px"
             sx={{
               justifyContent: "center",
               alignItems: "center"
             }}>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<AddIcon />}
-              onClick={() => setAddSongOpen(true)}
-              sx={{ textTransform: 'none', minWidth: { sm: 140 } }}
-            >
-              Add song
-            </Button>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<QueueMusicIcon />}
-              onClick={() => {
-                setImportPlacement('reference');
-                setImportOpen(true);
-              }}
-              sx={{ textTransform: 'none', minWidth: { sm: 180 } }}
-            >
-              Import from playlists
-            </Button>
+            {addSongAndImport}
           </Stack>
         </Box>
       )}
@@ -2383,7 +2346,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             setMenuAnchor(null);
             if (!song) return;
             void (async () => {
-              if (!(await confirmDeleteSong({ title: `Delete “${song.title}” from your library?`, message: 'This cannot be undone.' }))) return;
+              if (!(await confirmDeleteSong({ title: `Delete “${song.title}” from your library?`, message: 'Its performances go too.' }))) return;
               void deleteSong(song.id);
             })();
           }}
@@ -2448,9 +2411,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
         googleAccessToken={googleAccessToken}
         spotifyLinked={spotifyLinked}
         onSaveSong={saveSong}
-        onSavePerformances={async (rows) => {
-          await bulkSavePerformances(rows);
-        }}
+        onSavePerformances={bulkSavePerformances}
       />
       <BulkScoreImportDialog
         open={bulkScoreOpen}
@@ -2471,7 +2432,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             setPerfEditing(null);
           }}
           onSave={async (p) => {
-            await savePerformance(p);
+            await savePerformance(perfEditing, p);
           }}
           onDelete={
             perfEditing
@@ -2595,8 +2556,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            This deletes the songs from your library on this device (and from Drive after the next sync). Performances
-            linked to these songs may become orphaned.
+            Their performances go too.
           </Typography>
         </DialogContent>
         <DialogActions sx={encoreDialogActionsSx}>

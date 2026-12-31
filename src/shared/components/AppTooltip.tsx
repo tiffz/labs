@@ -65,12 +65,10 @@ export default function AppTooltip({
     }
   );
 
-  const childProps = strippedChild.props as {
-    disabled?: boolean;
-    'aria-disabled'?: boolean | 'true' | 'false';
-  };
+  // A disabled button sends no events, so a wrapper hears them. An `aria-disabled` one still does, and
+  // wrapping it as it turns off would replace it and drop the focus it was chosen to keep.
   const needsWrapper =
-    childProps.disabled === true || childProps['aria-disabled'] === true || childProps['aria-disabled'] === 'true';
+    (strippedChild.props as { disabled?: boolean }).disabled === true;
 
   return (
     <StyledTooltip

@@ -1,3 +1,4 @@
+import { NUMERALS_PARAM } from '../../shared/music/chordProgressionText';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import {
   DEFAULT_WORD_RHYTHM_GENERATION_SETTINGS,
@@ -104,6 +105,7 @@ export const URL_PARAM_SECTIONS = 'song';
 export const URL_HISTORY_DEBOUNCE_MS = 900;
 export const URL_HISTORY_REPLACE_DEBOUNCE_PARAMS = new Set<string>([
   URL_PARAM_SECTIONS,
+  NUMERALS_PARAM,
   // New words make a new rhythm, so typing changes both.
   URL_PARAM_PATTERN_B64,
   URL_PARAM_BPM,

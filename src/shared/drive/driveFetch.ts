@@ -10,7 +10,7 @@ import {
   computeDriveRetryWaitMs,
   runWithDriveConcurrencyLimit,
 } from './driveRequestGovernor';
-import { uploadDriveFileResumableChunked } from './driveResumableUpload';
+import { uploadDriveFileResumableChunked, type DriveUploadProgress } from './driveResumableUpload';
 import { tryRefreshGoogleAccessTokenViaBff } from '../session/labsGoogleSessionPort';
 
 export {
@@ -70,7 +70,7 @@ async function driveFetch(
       try {
         res = await doFetch(token);
       } catch (err) {
-        if (retries < DRIVE_MAX_RETRY_ATTEMPTS && isRetryableDriveNetworkError(err)) {
+        if (retries < DRIVE_MAX_RETRY_ATTEMPTS && !init?.signal?.aborted && isRetryableDriveNetworkError(err)) {
           retries += 1;
           await driveRetrySleep(computeDriveRetryBackoffMs(retries));
           continue;
@@ -119,8 +119,8 @@ export async function driveGetJson<T>(
   return JSON.parse(text) as T;
 }
 
-export async function driveGetMedia(accessToken: string, fileId: string): Promise<string> {
-  const res = await driveFetch(accessToken, `${DRIVE_BASE}/files/${encodeURIComponent(fileId)}?alt=media`);
+export async function driveGetMedia(accessToken: string, fileId: string, signal?: AbortSignal): Promise<string> {
+  const res = await driveFetch(accessToken, `${DRIVE_BASE}/files/${encodeURIComponent(fileId)}?alt=media`, { signal });
   const text = await res.text();
   if (!res.ok) {
     throw new DriveHttpError(formatDriveRequestFailure('GET', `files/…/alt=media`, res.status, text), res.status, text);
@@ -387,7 +387,7 @@ export async function driveUploadFileResumable(
   file: File,
   parents: string[],
   name?: string,
-  options?: { onProgress?: (progress: { bytesSent: number; bytesTotal: number }) => void },
+  options?: { onProgress?: (progress: DriveUploadProgress) => void },
 ): Promise<{ id: string }> {
   const fileName = name?.trim() || file.name || 'upload';
   return uploadDriveFileResumableChunked({
@@ -441,7 +441,8 @@ export async function drivePatchJsonMedia(
   accessToken: string,
   fileId: string,
   body: string,
-  ifMatch: string | undefined
+  ifMatch: string | undefined,
+  signal?: AbortSignal,
 ): Promise<{ id: string; etag?: string; modifiedTime?: string }> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -451,7 +452,7 @@ export async function drivePatchJsonMedia(
   const res = await driveFetch(
     accessToken,
     `${UPLOAD_BASE}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=id,modifiedTime&supportsAllDrives=true`,
-    { method: 'PATCH', headers, body }
+    { method: 'PATCH', headers, body, signal },
   );
   const text = await res.text();
   if (!res.ok) {
@@ -540,6 +541,7 @@ export async function driveGetFileMetadata(
   accessToken: string,
   fileId: string,
   fields = 'id,createdTime,modifiedTime,mimeType,name,parents,shortcutDetails,ownedByMe',
+  signal?: AbortSignal,
 ): Promise<{
   id: string;
   /** When the file was created in Drive (first upload / insert). Prefer for “performance happened near”. */
@@ -561,6 +563,8 @@ export async function driveGetFileMetadata(
    * offers to take a copy instead.
    */
   ownedByMe?: boolean;
+  /** Drive capabilities when requested (e.g. `capabilities(canTrash)`). */
+  capabilities?: { canTrash?: boolean };
   /** When true, the file or folder is in the user's Drive trash. */
   trashed?: boolean;
 }> {
@@ -570,7 +574,7 @@ export async function driveGetFileMetadata(
     supportsAllDrives: 'true',
   }).toString()}`;
   // driveFetch governs transient (429/5xx) retries with jitter + Retry-After.
-  const res = await driveFetch(accessToken, `${DRIVE_BASE}${path}${qs}`);
+  const res = await driveFetch(accessToken, `${DRIVE_BASE}${path}${qs}`, { signal });
   if (!res.ok) {
     const errText = await res.text();
     throw new DriveHttpError(formatDriveRequestFailure('GET', path, res.status, errText), res.status, errText);
@@ -586,6 +590,8 @@ export async function driveGetFileMetadata(
     size?: string;
     md5Checksum?: string;
     shortcutDetails?: { targetId?: string; targetMimeType?: string };
+    ownedByMe?: boolean;
+    capabilities?: { canTrash?: boolean };
     trashed?: boolean;
   };
   return { ...data, etag: etagFromDriveResponse(res) };

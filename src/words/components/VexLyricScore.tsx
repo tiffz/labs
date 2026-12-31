@@ -13,6 +13,8 @@ import {
 import {
   getSixteenthsPerMeasure,
 } from '../../shared/rhythm/timeSignatureUtils';
+import { CHORD_ROOT } from '../../shared/music/chordSymbolTokenPattern';
+import { FLAT_CHROMATIC, pitchClassForNote, SHARP_CHROMATIC } from '../../shared/music/theory/pitchClass';
 import { getChordHitsForStyle } from '../../shared/music/chordStyleHits';
 import { layoutLyricScore, SCORE_LEFT_PAD, SCORE_LINE_GAP, SCORE_TOP_PAD } from '../utils/vexLayout';
 import { useLyricScoreSpace } from '../hooks/useLyricScoreSpace';
@@ -90,28 +92,7 @@ function toVexDurationToken(sixteenths: number) {
   return { duration: '16', isDotted: false };
 }
 
-const CHORD_ROOT_TO_SEMITONE: Record<string, number> = {
-  C: 0,
-  'C#': 1,
-  Db: 1,
-  D: 2,
-  'D#': 3,
-  Eb: 3,
-  E: 4,
-  F: 5,
-  'F#': 6,
-  Gb: 6,
-  G: 7,
-  'G#': 8,
-  Ab: 8,
-  A: 9,
-  'A#': 10,
-  Bb: 10,
-  B: 11,
-};
-
-const SHARP_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const FLAT_NOTES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const CHORD_LABEL_RE = new RegExp(`^(${CHORD_ROOT})(maj7|m7|m|7|sus2|sus4|dim|aug)?$`, 'i');
 
 const VEX_KEY_SIGNATURES = new Set([
   'C',
@@ -148,15 +129,13 @@ function toVexKey(note: string, octave: number): string {
 }
 
 function getChordToneKeys(chordLabel: string): { treble: string[]; bass: string[] } {
-  const parsed = chordLabel.match(
-    /^([A-G](?:#|b)?)(maj7|m7|m|7|sus2|sus4|dim|aug)?$/i
-  );
+  const parsed = chordLabel.match(CHORD_LABEL_RE);
   if (!parsed) {
     return { treble: ['c/4', 'e/4', 'g/4'], bass: ['c/3', 'g/2'] };
   }
   const rootToken = `${parsed[1]?.[0]?.toUpperCase() ?? 'C'}${(parsed[1] ?? '').slice(1)}`;
   const suffix = (parsed[2] ?? '').toLowerCase();
-  const rootSemitone = CHORD_ROOT_TO_SEMITONE[rootToken] ?? 0;
+  const rootSemitone = pitchClassForNote(rootToken) ?? 0;
   const preferFlats = rootToken.includes('b');
   const intervalMap: Record<string, number[]> = {
     '': [0, 4, 7],
@@ -172,7 +151,7 @@ function getChordToneKeys(chordLabel: string): { treble: string[]; bass: string[
   const intervals = intervalMap[suffix] ?? intervalMap[''];
   const noteNames = intervals.map((interval) => {
     const semitone = (rootSemitone + interval) % 12;
-    return (preferFlats ? FLAT_NOTES : SHARP_NOTES)[semitone] ?? 'C';
+    return (preferFlats ? FLAT_CHROMATIC : SHARP_CHROMATIC)[semitone] ?? 'C';
   });
   const treble = noteNames.slice(0, 4).map((note, index) => {
     const octave = index < 2 ? 4 : 5;
@@ -387,12 +366,11 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
               chordTrebleStave.addKeySignature(keySignature);
               chordBassStave.addKeySignature(keySignature);
             }
-            chordTrebleStave.addTimeSignature(
-              `${timeSignature.numerator}/${timeSignature.denominator}`
-            );
-            chordBassStave.addTimeSignature(
-              `${timeSignature.numerator}/${timeSignature.denominator}`
-            );
+            if (measureIndex === 0) {
+              const meter = `${timeSignature.numerator}/${timeSignature.denominator}`;
+              chordTrebleStave.addTimeSignature(meter);
+              chordBassStave.addTimeSignature(meter);
+            }
           }
           chordTrebleStave.setContext(context).draw();
           chordBassStave.setContext(context).draw();
@@ -599,7 +577,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
                 stemDirection: 1,
               });
               const bassNote = new StaveNote({
-                keys: isBassRest ? ['b/3'] : chordToneKeys.bass,
+                keys: isBassRest ? ['d/3'] : chordToneKeys.bass,
                 duration: `${vex.duration}${vex.isDotted ? 'd' : ''}${isBassRest ? 'r' : ''}`,
                 clef: 'bass',
                 autoStem: false,

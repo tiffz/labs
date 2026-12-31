@@ -13,7 +13,11 @@ vi.mock('../../shared/drive/driveFetch', () => ({
   driveGetMediaArrayBuffer: vi.fn(),
 }));
 
-import { driveGetMediaArrayBuffer, driveUploadFileResumable } from '../../shared/drive/driveFetch';
+import {
+  driveGetFileMetadata,
+  driveGetMediaArrayBuffer,
+  driveUploadFileResumable,
+} from '../../shared/drive/driveFetch';
 import { lyreflyDb } from '../db/lyreflyDb';
 import {
   addSketchbookAttachment,
@@ -158,7 +162,15 @@ describe('sketchbook images', () => {
   it('upload records the Drive id; another device downloads the image from it', async () => {
     const image = new File([new Uint8Array([1, 2, 3])], 'sketch.png', { type: 'image/png' });
     await putSketchbookSeed(seed({ kind: 'image', fileName: 'sketch.png', mimeType: 'image/png' }), image);
-    (driveUploadFileResumable as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 'drive-file-1' });
+    const uploadedSizes = new Map<string, number>();
+    (driveUploadFileResumable as ReturnType<typeof vi.fn>).mockImplementation(async (_t: string, file: File) => {
+      uploadedSizes.set('drive-file-1', file.size);
+      return { id: 'drive-file-1' };
+    });
+    (driveGetFileMetadata as ReturnType<typeof vi.fn>).mockImplementation(async (_t: string, id: string) => ({
+      id,
+      size: String(uploadedSizes.get(id) ?? 0),
+    }));
 
     await uploadLyreflySketchbookBlobs('token', async () => 'sketchbook-folder', vi.fn());
     expect((await lyreflyDb.sketchbookSeeds.get('s1'))?.blobDriveFileIds).toEqual({ s1: 'drive-file-1' });
@@ -181,7 +193,15 @@ describe('sketchbook images', () => {
   it('does not upload an image twice', async () => {
     const image = new File([new Uint8Array([1])], 'sketch.png', { type: 'image/png' });
     await putSketchbookSeed(seed({ kind: 'image' }), image);
-    (driveUploadFileResumable as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 'drive-file-1' });
+    const uploadedSizes = new Map<string, number>();
+    (driveUploadFileResumable as ReturnType<typeof vi.fn>).mockImplementation(async (_t: string, file: File) => {
+      uploadedSizes.set('drive-file-1', file.size);
+      return { id: 'drive-file-1' };
+    });
+    (driveGetFileMetadata as ReturnType<typeof vi.fn>).mockImplementation(async (_t: string, id: string) => ({
+      id,
+      size: String(uploadedSizes.get(id) ?? 0),
+    }));
     await uploadLyreflySketchbookBlobs('token', async () => 'f', vi.fn());
     await uploadLyreflySketchbookBlobs('token', async () => 'f', vi.fn());
     expect(driveUploadFileResumable).toHaveBeenCalledTimes(1);

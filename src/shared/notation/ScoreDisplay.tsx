@@ -413,7 +413,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             if (localIdx === 0) {
               vocal.addClef('treble');
               if (keySigCount > 0) { try { vocal.addKeySignature(vexKey); } catch { /* skip */ } }
-              vocal.addTimeSignature(`${score.timeSignature.numerator}/${score.timeSignature.denominator}`);
+              if (mi === 0) vocal.addTimeSignature(`${score.timeSignature.numerator}/${score.timeSignature.denominator}`);
             }
             if (voiceGreyed) vocal.setStyle({ strokeStyle: GREYED_STAFF, fillStyle: GREYED_STAFF });
             if (hasRepeatStart) vocal.setBegBarType(BarlineType.REPEAT_BEGIN);
@@ -426,7 +426,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             if (localIdx === 0) {
               treble.addClef('treble');
               if (keySigCount > 0) { try { treble.addKeySignature(vexKey); } catch { /* skip */ } }
-              treble.addTimeSignature(`${score.timeSignature.numerator}/${score.timeSignature.denominator}`);
+              if (mi === 0) treble.addTimeSignature(`${score.timeSignature.numerator}/${score.timeSignature.denominator}`);
             }
             if (rhGreyed) treble.setStyle({ strokeStyle: GREYED_STAFF, fillStyle: GREYED_STAFF });
             if (hasRepeatStart) treble.setBegBarType(BarlineType.REPEAT_BEGIN);
@@ -439,7 +439,7 @@ const ScoreDisplay: React.FC<ScoreDisplayProps> = ({
             if (localIdx === 0) {
               bass.addClef('bass');
               if (keySigCount > 0) { try { bass.addKeySignature(vexKey); } catch { /* skip */ } }
-              bass.addTimeSignature(`${score.timeSignature.numerator}/${score.timeSignature.denominator}`);
+              if (mi === 0) bass.addTimeSignature(`${score.timeSignature.numerator}/${score.timeSignature.denominator}`);
             }
             if (lhGreyed) bass.setStyle({ strokeStyle: GREYED_STAFF, fillStyle: GREYED_STAFF });
             if (hasRepeatStart) bass.setBegBarType(BarlineType.REPEAT_BEGIN);

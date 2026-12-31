@@ -1,3 +1,5 @@
+import { afterPaint } from '../utils/afterPaint';
+
 export type DistributionPdfPage = {
   label: string;
   /** PNG or JPEG data URL. */
@@ -37,11 +39,7 @@ export async function createDistributionPdf(
   for (let index = 0; index < pages.length; index++) {
     const page = pages[index]!;
     if (index > 0) {
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          setTimeout(resolve, 0);
-        });
-      });
+      await afterPaint();
     }
     if (onProgress && total > 0) {
       onProgress((index + 1) / total);
@@ -51,11 +49,7 @@ export async function createDistributionPdf(
     pdfPage.drawImage(image, { x: 0, y: 0, width, height });
   }
 
-  await new Promise<void>((resolve) => {
-    requestAnimationFrame(() => {
-      setTimeout(resolve, 0);
-    });
-  });
+  await afterPaint();
   const bytes = await pdfDoc.save();
   return new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
 }

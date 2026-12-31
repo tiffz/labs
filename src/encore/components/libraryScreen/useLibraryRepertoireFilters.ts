@@ -181,8 +181,9 @@ export function useLibraryRepertoireFilters(
         excludedFieldIds: excluded.length > 0 ? excluded : undefined,
         playlistImportTags: tags,
       };
-      void saveRepertoireExtras({
-        repertoireSavedSearches: [...(extrasRef.current.repertoireSavedSearches ?? []), next],
+      const shown = extrasRef.current;
+      void saveRepertoireExtras(shown, {
+        repertoireSavedSearches: [...(shown.repertoireSavedSearches ?? []), next],
       });
     },
     [

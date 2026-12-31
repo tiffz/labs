@@ -397,9 +397,7 @@ export function songWithSyncedLyricsInOwnWords(
     pastedLyrics: undefined,
     lines: undefined,
   };
-  let next: EncoreSong = { ...song, lyricsSourceGenius: canonical };
-  next = setSingleRunForKind(next, touchExerciseRun(nextRun));
-  return next;
+  return songWithExerciseRun({ ...song, lyricsSourceGenius: canonical }, nextRun);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -470,13 +468,10 @@ export function unmarkExerciseRunCompleted(run: EncorePracticeExerciseRun): Enco
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Single-run-per-kind helpers
+// Runs of a song
 //
-// The data model stores `practiceExerciseRuns` as a flat array (kept that shape for backward
-// compat with already-persisted song rows + Drive snapshots). The UI now treats it as a single
-// run per kind: a user only ever has one in-flight or completed lyrics rewrite per song. These
-// helpers enforce that invariant on writes and tolerate legacy multi-run rows on reads (newest
-// wins).
+// The screens show one run per kind. A song can hold more: two devices may have started the same exercise,
+// and older versions kept every run. A change goes to the run that it was made in and leaves the others.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -497,25 +492,20 @@ export function getSingleRunForKind(
   return [...all].sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))[0];
 }
 
-/**
- * Replace any existing run(s) of the same kind with this one. Maintains the single-run invariant
- * even on legacy rows that may still hold multiple runs of the same kind.
- */
-export function setSingleRunForKind(
-  song: EncoreSong,
-  run: EncorePracticeExerciseRun,
-): EncoreSong {
-  const others = (song.practiceExerciseRuns ?? []).filter((r) => r.kind !== run.kind);
-  return { ...song, practiceExerciseRuns: [...others, run] };
+export function exerciseRunById(song: EncoreSong, runId: string): EncorePracticeExerciseRun | undefined {
+  return song.practiceExerciseRuns?.find((r) => r.id === runId);
 }
 
-/** Remove all runs of the given kind. Used by "Clear draft". */
-export function removeRunForKind(
-  song: EncoreSong,
-  kind: EncorePracticeExerciseKind,
-): EncoreSong {
-  const remaining = (song.practiceExerciseRuns ?? []).filter((r) => r.kind !== kind);
-  return { ...song, practiceExerciseRuns: remaining };
+/** The song with this run in place of the one with the same id, or added. */
+export function songWithExerciseRun(song: EncoreSong, run: EncorePracticeExerciseRun): EncoreSong {
+  const runs = song.practiceExerciseRuns ?? [];
+  const isKnown = runs.some((r) => r.id === run.id);
+  return { ...song, practiceExerciseRuns: isKnown ? runs.map((r) => (r.id === run.id ? run : r)) : [...runs, run] };
+}
+
+/** Used by "Clear": the run that the person sees goes, and no other. */
+export function songWithoutExerciseRun(song: EncoreSong, runId: string): EncoreSong {
+  return { ...song, practiceExerciseRuns: (song.practiceExerciseRuns ?? []).filter((r) => r.id !== runId) };
 }
 
 /** Re-parse {@link EncoreSong.lyricsSourceGenius} into the narrative exercise section list, preserving text by section occurrence. */
@@ -525,7 +515,7 @@ export function songWithNarrativeRunResyncedFromLyricsSource(song: EncoreSong): 
   const raw = song.lyricsSourceGenius?.trim() ?? '';
   const parsed = parseGeniusLyricsIntoSections(raw);
   const nextSections = mergeParsedNarrativeSectionsWithExisting(parsed, nar.sections);
-  return setSingleRunForKind(song, touchExerciseRun({ ...nar, sections: nextSections }));
+  return songWithExerciseRun(song, { ...nar, sections: nextSections });
 }
 
 /** Persist lyrics originals on the song, then resync any in-progress section narrative run. */

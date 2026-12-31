@@ -93,4 +93,32 @@ describe('chord progression text parsing', () => {
     expect(parsed.format).toBe('chord');
     expect(parsed.chordSymbols).toEqual(['Dm', 'Bbmaj7/D', 'Gm/D', 'Asus4']);
   });
+
+  it('reads a capital VII as major and spells it in the key', () => {
+    expect(parseProgressionText('I–VII–IV', 'F#').chordSymbols).toEqual(['F#', 'E#', 'B']);
+  });
+
+  it('keeps a typed C♭ and knows its place in the key', () => {
+    const parsed = parseProgressionText('Gb-Cb-Db', 'F#');
+    expect(parsed.chordSymbols).toEqual(['Gb', 'Cb', 'Db']);
+    expect(parsed.romanNumerals).toEqual(['I', 'IV', 'V']);
+  });
+
+  it.each(['vii°', 'viio'])('reads %s as a diminished chord', (numeral) => {
+    const parsed = parseProgressionText(`I–${numeral}–IV`, 'C');
+    expect(parsed.chordSymbols).toEqual(['C', 'Bdim', 'F']);
+    expect(parsed.romanNumerals).toEqual(['I', 'vii°', 'IV']);
+  });
+
+  it('maps a typed Bdim to the diminished seventh degree, and Bm to vii', () => {
+    expect(parseProgressionText('C-F-Bdim', 'C').romanNumerals).toEqual(['I', 'IV', 'vii°']);
+    expect(parseProgressionText('C-F-A-Bdim', 'C').romanNumerals).toEqual(['I', 'IV', 'vi', 'vii°']);
+    expect(parseProgressionText('C-F-Dm-Bm', 'C').romanNumerals).toEqual(['I', 'IV', 'ii', 'vii']);
+  });
+
+  it('does not leave the chosen key to gain a vii° when that costs another chord', () => {
+    const parsed = parseProgressionText('A#dim-Db7', 'C#');
+    expect(parsed.inferredKey).toBe('C#');
+    expect(parsed.romanNumerals).toEqual(['vi', 'I']);
+  });
 });

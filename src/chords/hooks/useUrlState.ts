@@ -20,7 +20,13 @@ import {
   throttledPushState,
 } from '../../shared/utils/urlHistory';
 import { subscribeToPopState } from '../../shared/utils/urlRouting';
-import { parseProgressionText } from '../../shared/music/chordProgressionText';
+import {
+  needsNumeralsMark,
+  NUMERALS_MARK,
+  NUMERALS_PARAM,
+  parseProgressionText,
+  readUnmarkedNumerals,
+} from '../../shared/music/chordProgressionText';
 
 /**
  * Parse URL parameters into app state
@@ -51,7 +57,9 @@ function parseUrlParams(): Partial<ChordProgressionState> | null {
   // Parse custom progression text (supports roman numerals or chord symbols).
   if (progressionTextParam) {
     const parsed = parseProgressionText(
-      progressionTextParam,
+      params.get(NUMERALS_PARAM) === NUMERALS_MARK
+        ? progressionTextParam
+        : readUnmarkedNumerals(progressionTextParam),
       (result.key ?? 'C') as Key
     );
     if (parsed.isValid && parsed.romanNumerals.length >= 2) {
@@ -115,6 +123,7 @@ const REPLACE_DEBOUNCE_PARAMS = new Set(['tempo']);
 const SONG_PARAMS = [
   'progression',
   'progressionText',
+  NUMERALS_PARAM,
   'key',
   'tempo',
   'time',
@@ -139,9 +148,9 @@ function buildUrl(state: ChordProgressionState): string {
     if (isPreset) {
       params.push(`progression=${encodeURIComponent(state.progression.name)}`);
     } else if (state.progression.progression.length > 0) {
-      params.push(
-        `progressionText=${encodeURIComponent(state.progression.progression.join('–'))}`
-      );
+      const text = state.progression.progression.join('–');
+      params.push(`progressionText=${encodeURIComponent(text)}`);
+      if (needsNumeralsMark(text)) params.push(`${NUMERALS_PARAM}=${NUMERALS_MARK}`);
     }
   }
 

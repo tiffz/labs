@@ -41,11 +41,6 @@ if [ ! -f "$CI_YML" ]; then
   exit 1
 fi
 
-if ! grep -q 'run-scoped-e2e.mjs "${{ github.event.before }}"' "$CI_YML"; then
-  echo "check:workflows: ci.yml must pass github.event.before to run-scoped-e2e on push"
-  exit 1
-fi
-
 if ! grep -q 'run-scoped-e2e.mjs "origin/${{ github.base_ref }}"' "$CI_YML"; then
   echo "check:workflows: ci.yml must pass origin/base_ref to run-scoped-e2e on pull_request"
   exit 1

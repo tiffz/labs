@@ -58,7 +58,7 @@ const UniversalTomApp: React.FC = () => {
                     <button
                         onClick={handleOpenInTrainer}
                         disabled={!parsedNotation}
-                        className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-sm font-bold shadow-lg shadow-purple-900/20 flex items-center gap-2 transition-all active:scale-95"
+                        className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:bg-zinc-800 disabled:text-zinc-400 disabled:shadow-none disabled:cursor-not-allowed text-white rounded-sm font-bold shadow-lg shadow-purple-900/20 flex items-center gap-2 transition-all active:scale-95"
                     >
                         <span>Open in Trainer</span>
                         <span className="material-symbols-outlined text-lg">arrow_forward</span>

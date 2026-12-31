@@ -12,13 +12,47 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
+import { useDebouncedTextDraft } from '../hooks/useDebouncedTextDraft';
 import type { EncoreMilestoneDefinition, EncoreMilestoneState, EncoreSong, EncoreSongOnlyMilestone } from '../types';
 import { encoreAppHref } from '../routes/encoreAppHash';
-import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
 
 function sortTemplate(template: readonly EncoreMilestoneDefinition[]): EncoreMilestoneDefinition[] {
   return [...template].filter((m) => !m.archived).sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label));
+}
+
+function MilestoneLabelField(props: {
+  label: string;
+  isDone: boolean;
+  onLabelChange: (label: string) => void;
+}): ReactElement {
+  const { label, isDone, onLabelChange } = props;
+  const { draft, setDraft, focusProps } = useDebouncedTextDraft(label, onLabelChange);
+  return (
+    <TextField
+      variant="standard"
+      size="small"
+      fullWidth
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      {...focusProps}
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        '& .MuiInput-underline:before': { borderBottom: 'none' },
+        '& .MuiInput-underline:hover:not(.Mui-disabled):before': { borderBottom: 1, borderColor: 'divider' },
+        '& input': {
+          fontSize: '0.875rem',
+          fontWeight: 500,
+          textDecoration: isDone ? 'line-through' : 'none',
+          color: isDone ? 'text.secondary' : 'text.primary',
+        },
+      }}
+      slotProps={{
+        htmlInput: { 'aria-label': 'Milestone label' }
+      }}
+    />
+  );
 }
 
 /**
@@ -57,28 +91,7 @@ function MilestoneRow(props: {
         }}
       />
       {onLabelChange ? (
-        <TextField
-          variant="standard"
-          size="small"
-          fullWidth
-          value={label}
-          onChange={(e) => onLabelChange(e.target.value)}
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            '& .MuiInput-underline:before': { borderBottom: 'none' },
-            '& .MuiInput-underline:hover:not(.Mui-disabled):before': { borderBottom: 1, borderColor: 'divider' },
-            '& input': {
-              fontSize: '0.875rem',
-              fontWeight: 500,
-              textDecoration: isDone ? 'line-through' : 'none',
-              color: isDone ? 'text.secondary' : 'text.primary',
-            },
-          }}
-          slotProps={{
-            htmlInput: { 'aria-label': 'Milestone label' }
-          }}
-        />
+        <MilestoneLabelField label={label} isDone={isDone} onLabelChange={onLabelChange} />
       ) : (
         <Typography
           variant="body2"
@@ -128,83 +141,35 @@ function MilestoneRow(props: {
 export function SongMilestoneChecklist(props: {
   song: EncoreSong;
   milestoneTemplate: readonly EncoreMilestoneDefinition[];
-  onChange: (next: EncoreSong) => void;
+  /** Makes one change to the song. Only a milestone that somebody has set is in it. */
+  onChange: (mutate: (now: EncoreSong) => EncoreSong) => void;
 }): ReactElement {
   const { song, milestoneTemplate, onChange } = props;
   const [localLabel, setLocalLabel] = useState('');
 
   const defs = useMemo(() => sortTemplate(milestoneTemplate), [milestoneTemplate]);
-  const synced = useMemo(() => applyTemplateProgressToSong(song, milestoneTemplate), [song, milestoneTemplate]);
+  const ownMilestones = song.songOnlyMilestones ?? [];
 
-  const setTemplateState = useCallback(
-    (id: string, state: EncoreMilestoneState) => {
-      const now = new Date().toISOString();
-      const progress = { ...(synced.milestoneProgress ?? {}) };
-      progress[id] = {
-        state,
-        doneAt: state === 'done' ? now : undefined,
-      };
-      onChange({ ...synced, milestoneProgress: progress, updatedAt: now });
-    },
-    [onChange, synced],
-  );
+  const progressOf = (state: EncoreMilestoneState) => ({
+    state,
+    doneAt: state === 'done' ? new Date().toISOString() : undefined,
+  });
 
-  const setSongOnlyState = useCallback(
-    (id: string, state: EncoreMilestoneState) => {
-      const now = new Date().toISOString();
-      const list = [...(synced.songOnlyMilestones ?? [])];
-      const i = list.findIndex((x) => x.id === id);
-      if (i < 0) return;
-      list[i] = {
-        ...list[i]!,
-        state,
-        doneAt: state === 'done' ? now : undefined,
-      };
-      onChange({ ...synced, songOnlyMilestones: list, updatedAt: now });
-    },
-    [onChange, synced],
-  );
+  const setTemplateState = (id: string, state: EncoreMilestoneState) =>
+    onChange((now) => ({ ...now, milestoneProgress: { ...now.milestoneProgress, [id]: progressOf(state) } }));
 
-  const setSongOnlyLabel = useCallback(
-    (id: string, label: string) => {
-      const now = new Date().toISOString();
-      const list = [...(synced.songOnlyMilestones ?? [])];
-      const i = list.findIndex((x) => x.id === id);
-      if (i < 0) return;
-      list[i] = { ...list[i]!, label };
-      onChange({ ...synced, songOnlyMilestones: list, updatedAt: now });
-    },
-    [onChange, synced],
-  );
+  const changeOwn = (mutate: (own: EncoreSongOnlyMilestone[]) => EncoreSongOnlyMilestone[]) =>
+    onChange((now) => ({ ...now, songOnlyMilestones: mutate(now.songOnlyMilestones ?? []) }));
 
-  const addSongOnly = useCallback(() => {
+  const patchOwn = (id: string, patch: Partial<EncoreSongOnlyMilestone>) =>
+    changeOwn((own) => own.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+
+  const addSongOnly = () => {
     const label = localLabel.trim();
     if (!label) return;
-    const now = new Date().toISOString();
-    const row: EncoreSongOnlyMilestone = {
-      id: crypto.randomUUID(),
-      label,
-      state: 'todo',
-    };
-    onChange({
-      ...synced,
-      songOnlyMilestones: [...(synced.songOnlyMilestones ?? []), row],
-      updatedAt: now,
-    });
+    changeOwn((own) => [...own, { id: crypto.randomUUID(), label, state: 'todo' }]);
     setLocalLabel('');
-  }, [localLabel, onChange, synced]);
-
-  const removeSongOnly = useCallback(
-    (id: string) => {
-      const now = new Date().toISOString();
-      onChange({
-        ...synced,
-        songOnlyMilestones: (synced.songOnlyMilestones ?? []).filter((x) => x.id !== id),
-        updatedAt: now,
-      });
-    },
-    [onChange, synced],
-  );
+  };
 
   return (
     <Stack spacing={3}>
@@ -217,7 +182,7 @@ export function SongMilestoneChecklist(props: {
       ) : (
         <Stack spacing={0.5}>
           {defs.map((m) => {
-            const st = synced.milestoneProgress?.[m.id]?.state ?? 'todo';
+            const st = song.milestoneProgress?.[m.id]?.state ?? 'todo';
             return (
               <Stack
                 key={m.id}
@@ -275,9 +240,9 @@ export function SongMilestoneChecklist(props: {
             </IconButton>
           </Tooltip>
         </Stack>
-        {(synced.songOnlyMilestones ?? []).length === 0 ? null : (
+        {ownMilestones.length === 0 ? null : (
           <Stack spacing={0.5} sx={{ mb: 1.5 }}>
-            {(synced.songOnlyMilestones ?? []).map((row) => (
+            {ownMilestones.map((row) => (
               <Stack
                 key={row.id}
                 direction="row"
@@ -291,9 +256,9 @@ export function SongMilestoneChecklist(props: {
                   <MilestoneRow
                     label={row.label}
                     state={row.state}
-                    onSetState={(s) => setSongOnlyState(row.id, s)}
-                    onLabelChange={(l) => setSongOnlyLabel(row.id, l)}
-                    onRemove={() => removeSongOnly(row.id)}
+                    onSetState={(s) => patchOwn(row.id, progressOf(s))}
+                    onLabelChange={(label) => patchOwn(row.id, { label })}
+                    onRemove={() => changeOwn((own) => own.filter((x) => x.id !== row.id))}
                   />
                 </Box>
               </Stack>

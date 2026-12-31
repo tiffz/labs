@@ -80,7 +80,7 @@ Card metadata edits should feel **light**, not form-heavy:
 
 ### Tabs
 
-- Segmented **pill** bar: frosted paper track, selected tab on `--gesture-card-bg`.
+- Segmented **pill** bar: frosted paper track (`--gesture-card-bg`), selected tab on `--gesture-accent-soft`.
 - Unselected tabs: subtle sage wash + ink tint on **hover**; focus-visible ring for keyboard.
 - No underline indicator (hidden).
 - Tab labels: weight 500, sentence case.
@@ -118,6 +118,6 @@ Checklist for agents:
 - [ ] Account or Drive chrome: reuse `GestureAccountMenu` / `LabsDriveAccountMenu` with Linen appearance — do not fork
 - [ ] Responsive: follow Labs breakpoints in `gesture.css` / [`RESPONSIVE_DESIGN.md`](../../docs/RESPONSIVE_DESIGN.md)
 
-## Exploring alternatives (dev only)
+## Trying another look
 
-Use skill [`labs-ui-design-variations`](../../.cursor/skills/labs-ui-design-variations/SKILL.md) to prototype themes in-app. **When a direction is chosen**, fold tokens into `linenTheme.ts` + this doc, remove the preview picker, and delete unused theme files.
+Use skill [`labs-first-draft`](../../.agents/skills/labs-first-draft/SKILL.md): pictures of today's look beside copies that each change one thing, with no switcher in the app. **When a direction is chosen**, put its tokens in `linenTheme.ts` and this doc.

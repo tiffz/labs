@@ -9,6 +9,7 @@ import {
   appendYoutubeReferenceLink,
   applySpotifyDataSourcePick,
   collectSpotifyTrackIdsFromSong,
+  collectYoutubeVideoIdsFromSong,
   countCrossSectionLinksForImportMerge,
   ensureSongHasDerivedMediaLinks,
   mediaLinkOpenUrl,
@@ -298,6 +299,28 @@ describe('songMediaLinks', () => {
       const t = appendSpotifyBackingLink(s, 'backId', { label: 'Stripped backing' });
       const added = t.backingLinks?.find((l) => l.spotifyTrackId === 'backId');
       expect(added?.label).toBe('Stripped backing');
+    });
+  });
+
+  describe.each(['reference', 'backing'] as const)('an import into a song of the library: %s', (placement) => {
+    const incoming = minimalSong({
+      title: 'Valerie (Live)',
+      artist: 'Amy Winehouse',
+      albumArtUrl: 'https://art/import',
+      youtubeVideoId: 'dQw4w9WgXcQ',
+    });
+
+    it('changes no title, artist or cover', () => {
+      const hers = { title: 'Valerie ', artist: 'Amy W (phone)', albumArtUrl: 'https://art/hers' };
+      const merged = mergeSongWithImport(minimalSong(hers), incoming, { placement });
+      expect(merged).toMatchObject(hers);
+      expect(collectYoutubeVideoIdsFromSong(merged)).toEqual(['dQw4w9WgXcQ']);
+    });
+
+    it.each(['', 'Unknown artist'])('fills in what nobody wrote, artist "%s"', (artist) => {
+      const { title, artist: found, albumArtUrl } = incoming;
+      const merged = mergeSongWithImport(minimalSong({ title: ' ', artist }), incoming, { placement });
+      expect(merged).toMatchObject({ title, artist: found, albumArtUrl });
     });
   });
 

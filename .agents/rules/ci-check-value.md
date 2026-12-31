@@ -29,7 +29,7 @@ cost and no value.
 | **Deleted**   | Never caught anything, class is reversible, something else overlaps. Or <50% accurate with no repair plan. |
 
 ¹ Parallel jobs cost no wall clock: a 3-minute check beside a 9-minute one is free to wait for. They
-do count toward the weekly runner budget
+do count toward the runner minutes per merged pull request
 ([`docs/CI_PATH_SCOPING.md`](../../docs/CI_PATH_SCOPING.md) § Runner budget). `check:workflows`
 rejects paid runners, jobs without a timeout, and artifacts without an expiry.
 

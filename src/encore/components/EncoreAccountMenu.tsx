@@ -21,11 +21,11 @@ import { LabsAccountDisplayNameSection } from '../../shared/google/LabsAccountDi
 import { LabsAccountIntegrationCard } from '../../shared/google/LabsAccountIntegrationCard';
 import { LabsAccountMenu } from '../../shared/google/LabsAccountMenu';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import { getSyncMeta } from '../db/encoreDb';
 import { driveFolderWebUrl } from '../drive/driveWebUrls';
 import { ENCORE_ROOT_FOLDER } from '../drive/constants';
 import { type SyncUiState, useEncoreLibraryExtras } from '../context/EncoreContext';
 import { useEncoreAuth } from '../context/EncoreAuthContext';
+import { useDriveBackup } from '../context/useDriveBackup';
 import { useEncoreActions } from '../context/useEncoreActions';
 import { useEncoreSync } from '../context/useEncoreSync';
 import { ensureSpotifyAccessToken } from '../spotify/pkce';
@@ -55,6 +55,15 @@ function formatRelativeSyncInstant(iso: string): string {
 
 /** Privacy policy URL (separate static page; opens in a new tab). */
 const PRIVACY_POLICY_URL = '/legal/privacy.html';
+
+/** A question of the sync opens below this menu, which on a phone hides all of it. So the menu goes. */
+function CloseWhenAsked({ close }: { close: () => void }): null {
+  const { isAsking } = useEncoreSync();
+  useEffect(() => {
+    if (isAsking) close();
+  }, [isAsking, close]);
+  return null;
+}
 
 /**
  * Encore account menu, built on the shared {@link LabsAccountMenu} slots:
@@ -162,29 +171,7 @@ export function EncoreAccountMenu(props: {
     }
   }, [reorganizeDriveUploads, reportOrganizeResult]);
 
-  const [driveBanner, setDriveBanner] = useState<{
-    rootFolderId: string | null;
-    lastSuccessfulPushAt: string | null;
-  }>({ rootFolderId: null, lastSuccessfulPushAt: null });
-
-  useEffect(() => {
-    if (!menuOpen || !googleAccessToken) {
-      setDriveBanner({ rootFolderId: null, lastSuccessfulPushAt: null });
-      return;
-    }
-    let cancelled = false;
-    void getSyncMeta().then((m) => {
-      if (!cancelled) {
-        setDriveBanner({
-          rootFolderId: m.rootFolderId?.trim() || null,
-          lastSuccessfulPushAt: m.lastSuccessfulPushAt?.trim() || null,
-        });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [menuOpen, googleAccessToken, syncState]);
+  const backup = useDriveBackup(menuOpen && Boolean(googleAccessToken));
 
   const spotifyClientConfigured = useMemo(
     () => Boolean((import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined)?.trim()),
@@ -233,11 +220,19 @@ export function EncoreAccountMenu(props: {
         ? { tone: 'error' as const, label: 'Sync error' }
         : syncState === 'conflict'
           ? { tone: 'warning' as const, label: 'Conflict' }
-          : syncState === 'deferred'
-            ? { tone: 'warning' as const, label: 'Not backed up' }
-            : driveBanner.lastSuccessfulPushAt
-              ? { tone: 'ok' as const, label: 'Backed up' }
+          : backup.isBackedUp && syncState !== 'deferred'
+            ? { tone: 'ok' as const, label: 'Backed up' }
+            : syncState === 'deferred' || backup.lastSyncAt
+              ? { tone: 'warning' as const, label: 'Not backed up' }
               : { tone: 'idle' as const, label: 'Setting up' };
+
+  const driveMeta = [
+    syncState === 'error' && syncMessage,
+    syncState === 'deferred' && 'Review the changes on this device to back them up.',
+    syncState !== 'deferred' && backup.lastSyncAt && `Last sync ${formatRelativeSyncInstant(backup.lastSyncAt)}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const driveStatusIcon = (() => {
     if (driveStatus.tone === 'ok') return <CheckCircleIcon sx={{ fontSize: 14 }} />;
@@ -253,29 +248,21 @@ export function EncoreAccountMenu(props: {
         status={{ tone: driveStatus.tone, label: driveStatus.label, icon: driveStatusIcon ?? undefined }}
         identity={googleEmail ? { label: 'Signed in as', value: googleEmail } : undefined}
         description={
-          // Don't claim "Backed up to Drive" next to a "Not backed up" pill (S4).
-          syncState === 'deferred' ? undefined : (
+          // Only next to the pill that says the same (S4).
+          driveStatus.tone === 'ok' ? (
             <>
               Backed up to <strong>{ENCORE_ROOT_FOLDER}</strong> in your Drive.
             </>
-          )
+          ) : undefined
         }
-        meta={
-          syncState === 'deferred'
-            ? 'Review the changes on this device to back them up.'
-            : driveBanner.lastSuccessfulPushAt
-              ? `Last sync ${formatRelativeSyncInstant(driveBanner.lastSuccessfulPushAt)}.`
-              : syncState === 'error' && syncMessage
-                ? syncMessage
-                : undefined
-        }
+        meta={driveMeta || undefined}
         utilityActions={[
-          ...(driveBanner.rootFolderId
+          ...(backup.rootFolderId
             ? [
                 {
                   label: 'Open Encore folder in Drive',
                   icon: <FolderIcon fontSize="small" />,
-                  href: driveFolderWebUrl(driveBanner.rootFolderId),
+                  href: driveFolderWebUrl(backup.rootFolderId),
                 },
               ]
             : []),
@@ -595,6 +582,7 @@ export function EncoreAccountMenu(props: {
         }
         integrationsSlot={({ close }) => (
           <>
+            <CloseWhenAsked close={close} />
             {renderGoogleCard(close)}
             <Box sx={{ borderTop: 1, borderColor: encoreHairline }} />
             {renderSpotifyCard(close)}

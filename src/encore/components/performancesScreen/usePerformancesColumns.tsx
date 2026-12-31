@@ -111,7 +111,7 @@ export interface UsePerformancesColumnsArgs {
   heavyListTabActive: boolean;
   googleAccessToken: string | null;
   venueOptions: string[];
-  updatePerformance: (next: EncorePerformance) => void | Promise<void>;
+  updatePerformance: (performance: EncorePerformance, change: Partial<EncorePerformance>) => Promise<void>;
   perfFilterBarRef: RefObject<EncoreFilterChipBarHandle | null>;
 }
 
@@ -187,7 +187,7 @@ export function usePerformancesColumns({
           placeholder="Set date"
           onChange={(d) => {
             if (!d) return;
-            void updatePerformance({ ...row.original.perf, date: d });
+            void updatePerformance(row.original.perf, { date: d });
           }}
         />
       ),
@@ -221,7 +221,7 @@ export function usePerformancesColumns({
           placeholder="Venue"
           onChange={(v) => {
             if (v == null) return;
-            void updatePerformance({ ...row.original.perf, venueTag: v });
+            void updatePerformance(row.original.perf, { venueTag: v });
           }}
         />
       ),
@@ -244,10 +244,7 @@ export function usePerformancesColumns({
             if (v == null) return;
             // Store the default as absent, matching the editor, so unchanged rows stay
             // byte-identical on the wire.
-            void updatePerformance({
-              ...row.original.perf,
-              role: v === 'Lead vocal' ? undefined : v,
-            });
+            void updatePerformance(row.original.perf, { role: v === 'Lead vocal' ? undefined : v });
           }}
         />
       ),
@@ -267,10 +264,7 @@ export function usePerformancesColumns({
           options={ENCORE_ACCOMPANIMENT_TAGS}
           placeholder="Add tags"
           onChange={(arr) => {
-            void updatePerformance({
-              ...row.original.perf,
-              accompanimentTags: arr.length ? arr : undefined,
-            });
+            void updatePerformance(row.original.perf, { accompanimentTags: arr.length ? arr : undefined });
           }}
         />
       ),

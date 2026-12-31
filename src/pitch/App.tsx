@@ -280,7 +280,7 @@ export default function App(): React.ReactElement {
         </header>
 
         <section className="pitch-main-card pitch-card">
-          <div className="pitch-note-display">
+          <div className={`pitch-note-display ${displayPitch ? '' : 'pitch-note-display--idle'}`}>
             <div className="pitch-note">{displayPitch?.noteName ?? '--'}</div>
             <div className="pitch-frequency">
               {displayPitch ? `${displayPitch.frequency.toFixed(1)} Hz` : 'No pitch detected'}
@@ -295,10 +295,16 @@ export default function App(): React.ReactElement {
             </div>
             <div className="pitch-meter">
               <div className="pitch-meter-center" />
-              <div className="pitch-meter-pointer" style={{ left: `${50 + centsDisplay}%` }} />
+              {displayPitch && (
+                <div className="pitch-meter-pointer" style={{ left: `${50 + centsDisplay}%` }} />
+              )}
             </div>
             <div className="pitch-meter-readout">
-              <strong>{Math.round(centsDisplay)} cents</strong> - {displayPitch ? tuningLabel : 'Waiting for voice'}
+              {displayPitch && (
+                <>
+                  <strong>{Math.round(centsDisplay)} cents</strong> - {tuningLabel}
+                </>
+              )}
             </div>
           </div>
 

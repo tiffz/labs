@@ -9,6 +9,7 @@ import {
 } from './timeSignatureUtils';
 import { PlaybackScheduler } from '../playback/scheduler';
 import { PreciseScheduler } from '../audio/preciseScheduler';
+import { QueuedSounds } from '../audio/queuedSounds';
 import {
   getMetronomeVisualDots,
   shouldClickAtVisualDot,
@@ -132,7 +133,7 @@ class RhythmPlayer {
   private metronomeResolution: 'sixteenth' | 'beat' = 'sixteenth';
   private metronomePlaybackPrefs: RhythmMetronomePlaybackPrefs | null = null;
   private voicePack = new VoicePackLoader();
-  private voiceSources: AudioBufferSourceNode[] = [];
+  private readonly queuedVoices = new QueuedSounds();
 
   /** Absolute AudioContext time where the loop iteration now PLAYING began. Read by aux schedulers. */
   private audioStartTimeSec = 0;
@@ -710,9 +711,7 @@ class RhythmPlayer {
           audioTime,
           evt.voiceVolume,
           evt.subdivDurationSec,
-          (source) => {
-            this.voiceSources.push(source);
-          },
+          (source) => this.queuedVoices.add(source, audioTime),
         );
       }
       if (this.metronomeEnabled && evt.shouldDrum && evt.drumSound) {
@@ -741,6 +740,7 @@ class RhythmPlayer {
     this.scheduler.beginSession();
 
     audioPlayer.stopAll();
+    this.queuedVoices.cancel();
 
     this.currentRhythm = null;
     this.onNotePlay = null;

@@ -27,6 +27,9 @@ export interface Instrument {
    */
   stopAll(fadeTimeMs?: number): void;
 
+  /** Call off the notes asked for after `now`; the rest ring on. */
+  cancelPending(now: number): void;
+
   /**
    * Schedule every currently-tracked voice to stop AT `atTime` on the audio clock.
    * Used for the loop-wrap choke (ADR 0025 step 3): cut the previous pass's ring-out
@@ -62,6 +65,8 @@ type TrackedVoice = {
    *  hard stop until the bus fade has reached silence, so sources are never cut
    *  mid-waveform (that abrupt cut is the audible click on pause/restart). */
   stop: (when?: number) => void;
+  /** Audio time the note was asked for. A synth may start it a few ms later. */
+  startAt: number;
 };
 
 /**
@@ -120,7 +125,7 @@ export abstract class BaseInstrument implements Instrument {
    * Register a voice so {@link stopAll} can stop it. Call `release` from the
    * voice's `onended` (or equivalent) so completed notes leave the set.
    */
-  protected trackVoice(stop: (when?: number) => void): () => void {
+  protected trackVoice(stop: (when?: number) => void, startAt: number): () => void {
     // Voice-steal the oldest when at the ceiling — bounds memory so a scheduling desync
     // can't OOM the tab (see MAX_ACTIVE_VOICES). Set iteration is insertion order = FIFO.
     if (this.activeVoices.size >= BaseInstrument.MAX_ACTIVE_VOICES) {
@@ -134,7 +139,7 @@ export abstract class BaseInstrument implements Instrument {
         }
       }
     }
-    const voice: TrackedVoice = { stop };
+    const voice: TrackedVoice = { stop, startAt };
     this.activeVoices.add(voice);
     return () => {
       this.activeVoices.delete(voice);
@@ -144,6 +149,14 @@ export abstract class BaseInstrument implements Instrument {
   /** Test / diagnostics — live tracked voices (scheduled or ringing). */
   get activeVoiceCount(): number {
     return this.activeVoices.size;
+  }
+
+  cancelPending(now: number): void {
+    for (const voice of this.activeVoices) {
+      if (voice.startAt <= now) continue;
+      this.activeVoices.delete(voice);
+      voice.stop();
+    }
   }
 
   stopAll(fadeTimeMs: number = 50): void {

@@ -18,6 +18,18 @@ Nested **`AGENTS.md`** for Project Encore. Root policy: [`../../AGENTS.md`](../.
 - App URL: `/encore/` with hash routes (`#/library`, `#/originals`, `#/originals/:id`, …).
 - E2E must click **Continue without Google** when the access gate appears.
 
+## Saved data (read before you touch a save, an editor, undo or the sync)
+
+Losing or silently changing one saved thing is the worst that can happen here. How it works: [`ARCHITECTURE.md`](ARCHITECTURE.md) § Sync.
+
+- **Every change goes through `db/libraryWrites.ts`**, from a screen through `useEncoreActions()`. Pass `from`, the row as the screen showed it, and `to`. The save merges only the difference, so what another device or tab changed meanwhile stays. Never write `encoreDb.songs`, `.performances` or `.repertoireExtras` yourself.
+- **An editor that stays open uses `useSongDraft`.** A field that nobody touched follows the stored row. A page that nobody types in saves nothing: no derived ids, no defaults, no sort order.
+- **An id that the app makes comes from what it points to** (`derivedLinkId`, `video-of-…`). With random ids, two devices that open the same old song make two links.
+- **A new field of a song or a performance does not compile until `drive/askable.ts` names it.** Give it a name if a person fills it: then the app asks when two devices differ. Else `null`.
+- **A row leaves only with its delete record.** Use `deleteLibraryRows`, or a step with `to: null`. A row that is gone without one counts as lost and comes back.
+- **Changed the sync or a merge?** Write a story in `drive/repertoireSyncCases.test.ts` that fails first. Then run `ENCORE_SYNC_SOAK=1 npx vitest run src/encore/drive/repertoireSyncHistories.test.ts` under the gate lock: random histories with two tabs, wrong clocks, lost and late uploads, and a device on older code.
+- **Older code must still read the file and open the database.** A tab can stay open for weeks, and a release can be rolled back. Only add to the file. This code writes back every field that it does not know, and so must yours.
+
 ## High-churn pitfalls
 
 - **Originals selection:** by `ChordMarker.id`, not `charIndex` (multiple chords per word).
@@ -28,6 +40,7 @@ Nested **`AGENTS.md`** for Project Encore. Root policy: [`../../AGENTS.md`](../.
 
 ## Tests
 
+- Saved data and sync: `ARCHITECTURE.md` § Tests
 - Navigation: `e2e/encore-originals-navigation.spec.ts`
 - Chord paint: `e2e/encore-originals-chord-paint.spec.ts`
 - Playback UI: `e2e/playback-ui-regressions.spec.ts`

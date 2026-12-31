@@ -3,6 +3,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { ensureLabsGoogleAccessTokenForDrive } from '../../shared/google/labsGoogleDriveAccess';
 import { useLabsBlockingJobs } from '../../shared/jobs/LabsBlockingJobContext';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import AddCollectionActions from '../components/AddCollectionActions';
 import BulkAddTagsDialog from '../components/BulkAddTagsDialog';
 import BulkSetSourceDialog from '../components/BulkSetSourceDialog';
@@ -57,6 +58,7 @@ export default function CollectionsTab({
   useEffect(() => mountGestureCollectionsScrollPerf(), []);
   useGestureMergeResume(true, onMessage, onError);
 
+  const touch = useIsTouchPointer();
   const { withBlockingJob } = useLabsBlockingJobs();
   const { flushDriveWrite } = useGestureDriveBackupContext();
   const [refreshingPackIds, setRefreshingPackIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -364,7 +366,7 @@ export default function CollectionsTab({
         <div className="gesture-empty-state">
           <Typography className="gesture-empty-title">No collections yet</Typography>
           <Typography className="gesture-empty-copy">
-            Sign in with Google, then drag a folder here or use Add. New collections require Google
+            Sign in with Google, then {touch ? '' : 'drag a folder here or '}use Add. New collections require Google
             Drive; tags and source links still save on this device once you have collections.
           </Typography>
           <AddCollectionActions upload={upload} onComplete={onMessage} onError={onError} />

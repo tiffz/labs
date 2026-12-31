@@ -28,15 +28,15 @@ import {
 } from 'react';
 import type { EncoreAppRoute } from '../routes/encoreAppHash';
 import { encoreAppHref, handleSpaLinkClick, navigateEncore, parseEncoreAppHash } from '../routes/encoreAppHash';
-import { useEncoreSync } from '../context/EncoreContext';
+import { useEncoreAuth, useEncoreSync } from '../context/EncoreContext';
 import { encoreScreenPaddingX } from '../theme/encoreM3Layout';
 import { encoreHairline, encoreRadius } from '../theme/encoreUiTokens';
 import { EncoreAppShell } from '../ui/EncoreAppShell';
 import { EncoreAccountMenu } from './EncoreAccountMenu';
 import { EncoreHeavyListTabPlaceholder } from './EncoreHeavyListTabPlaceholder';
 import { EncoreShareMenu } from './EncoreShareMenu';
+import { SyncAskDialog } from './SyncAskDialog';
 import { SyncConflictReviewDialog } from './SyncConflictReviewDialog';
-import { SyncConflictCoarseDialog } from './SyncConflictCoarseDialog';
 import { LibraryScreen as LibraryScreenBase } from './LibraryScreen';
 import { EncoreMediaPlaybackBar } from '../components/EncoreMediaPlaybackBar';
 import { EncoreMediaPlaybackYoutubeFloat } from '../components/EncoreMediaPlaybackYoutubeFloat';
@@ -176,31 +176,22 @@ export function EncoreMainShell(): React.ReactElement {
   const {
     syncState,
     syncMessage,
-    conflict,
-    conflictAnalysis,
-    resolveConflictWithChoices,
-    resolveConflictRemote,
-    resolveConflictLocal,
-    dismissConflict,
-    lastSilentMerge,
-    acknowledgeSilentMerge,
+    questions,
+    answerQuestions,
+    ask,
+    agree,
+    isAsking,
+    decideLater,
+    notice,
+    showNotice,
   } = useEncoreSync();
+  const { googleEmail } = useEncoreAuth();
   const [mainScrollEl, setMainScrollEl] = useState<HTMLElement | null>(null);
   const scrolled = useScrollTrigger({
     disableHysteresis: false,
     threshold: 8,
     target: mainScrollEl ?? undefined,
   });
-
-  const silentMergeMessage = lastSilentMerge
-    ? (() => {
-        const parts: string[] = [];
-        if (lastSilentMerge.localOnlyCount > 0) parts.push(`${lastSilentMerge.localOnlyCount} from this device`);
-        if (lastSilentMerge.remoteOnlyCount > 0) parts.push(`${lastSilentMerge.remoteOnlyCount} from Drive`);
-        if (parts.length === 0) return 'Merged with Google Drive.';
-        return `Merged ${parts.join(' + ')} from Google Drive.`;
-      })()
-    : null;
 
   const openShareFromHash = useCallback(() => {
     if (!bareSignedInShareHash()) return;
@@ -818,31 +809,35 @@ export function EncoreMainShell(): React.ReactElement {
       <EncoreMediaPlaybackDriveVideoFloat />
       <EncoreMediaPlaybackBar />
       <SyncConflictReviewDialog
-        open={Boolean(conflict?.conflict) && (conflictAnalysis?.bothEdited.length ?? 0) > 0}
-        analysis={conflictAnalysis}
-        onApply={(choices) => void resolveConflictWithChoices(choices)}
-        onDismiss={dismissConflict}
+        open={isAsking && !ask}
+        questions={questions}
+        onApply={(answers) => void answerQuestions(answers)}
+        onDismiss={decideLater}
       />
-      <SyncConflictCoarseDialog
-        open={Boolean(conflict?.conflict) && (conflictAnalysis?.bothEdited.length ?? 0) === 0}
-        onUseDrive={() => void resolveConflictRemote()}
-        onKeepLocal={() => void resolveConflictLocal()}
-        onDismiss={dismissConflict}
+      <SyncAskDialog
+        open={isAsking && Boolean(ask)}
+        ask={ask}
+        account={googleEmail}
+        onAgree={agree}
+        onDismiss={decideLater}
       />
       <Snackbar
-        open={Boolean(silentMergeMessage)}
-        autoHideDuration={4500}
+        key={notice?.text}
+        open={notice !== null}
+        autoHideDuration={notice?.stays ? null : 4500}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        onClose={acknowledgeSilentMerge}
+        onClose={(_, reason) => {
+          if (reason !== 'clickaway' || !notice?.stays) showNotice(null);
+        }}
         sx={{ bottom: { xs: 96, sm: 104 } }}
       >
         <Alert
-          onClose={acknowledgeSilentMerge}
-          severity="success"
+          onClose={() => showNotice(null)}
+          severity={notice?.severity}
           variant="filled"
           sx={{ borderRadius: 2 }}
         >
-          {silentMergeMessage}
+          {notice?.text}
         </Alert>
       </Snackbar>
     </EncoreAppShell>

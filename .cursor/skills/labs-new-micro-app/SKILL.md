@@ -1,50 +1,58 @@
 ---
 name: labs-new-micro-app
-description: Adds a new Labs micro-app with Vite entry, SPA shell guardrails, and import boundary registration. Use when creating src/<app>/index.html, a new micro-app directory, or registering an app in vite.config.
+description: Wires a new app into Labs once Tiff says keep going or asks for an empty app. Covers day one, then what it needs before it is listed or saves data. Use when adding an app folder under src.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-new-micro-app/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
 
 # Labs new micro-app
 
-## Checklist
+**Only after Tiff said "keep going"** to a [`labs-first-draft`](../labs-first-draft/SKILL.md) toy, or asked for an empty app in so many words. Otherwise go there first: a toy needs none of this.
 
-1. Copy [`src/shared/templates/app-index.starter.html`](../../../src/shared/templates/app-index.starter.html) → `src/<app>/index.html` (fill metadata, theme-color, cookie consent trio)
-2. Copy [`src/shared/templates/app-main.starter.tsx`](../../../src/shared/templates/app-main.starter.tsx) → `src/<app>/main.tsx` (it already passes `check:app-quality`); add `App.tsx`, `README.md`; optional `AGENTS.md` if high-churn; **`DESIGN.md`** when the app has a distinct visual identity
-3. Register in **`vite.config.ts`** multi-page inputs (if not auto-picked up)
-4. Register in **`src/shared/importBoundaries.test.ts`** and **`scripts/check-import-boundaries.mjs`**
-5. Add theme slice in **`src/shared/ui/theme/appTheme.ts`** + wire in `main.tsx` (`applyAppTheme('<app>')`)
-6. **`LabsBlockingJobProvider`** in `main.tsx` when the app uses Drive backup, blocking imports, or `useLabsBlockingJobs` (see Zine Box / Lyrefly)
-7. Add route to [`e2e/routeRegistry.ts`](../../../e2e/routeRegistry.ts) with `smoke: true` when boot-stable — this auto-enrolls the app in the 390px responsive floor (`e2e/smoke/responsive-all-apps.spec.ts`); build mobile-first per [`docs/RESPONSIVE_DESIGN.md`](../../../docs/RESPONSIVE_DESIGN.md) § Mobile interaction parity (primary CUJs completable at 390px)
-8. **Labs Home catalog** — add entry to [`src/labsHome/labsCatalog.manifest.json`](../../../src/labsHome/labsCatalog.manifest.json) (`stage`: `development` | `stable` | `unlisted`), run **`npm run generate:labs-catalog`**, add **`.app-icon.<app>`** CSS in [`public/styles/index.css`](../../../public/styles/index.css)
-9. **Knip** — register app paths in [`knip.config.ts`](../../../knip.config.ts) when the app adds non-standard entry files
-10. **Drive / Google** — when backup applies: `labsDrivePortfolioLayout.ts`, `labsGoogleSessionConsumers.ts`, portfolio backup hook
-11. **Public runtime assets** — if the app imports from `public/<app>/`, commit those files in the **same PR** as `src/<app>/` (manifest, media, favicon). Add `npm run <app>:validate-assets` + guardrail test when assets are required for typecheck/boot.
-12. **E2e smokes** — dedicated specs in `e2e/smoke/<app>-*.spec.ts`; register in `APP_SMOKE_SPECS` ([`scripts/run-scoped-e2e.mjs`](../../../scripts/run-scoped-e2e.mjs)) for scoped CI.
-13. **Shell hardening** — `LabsErrorBoundary` + `installLabsCrashHandlers('appId')` in `main.tsx`; `CUJs.md` skeleton.
-14. **Undo (Tier A)** — durable Dexie CRUD requires `LabsUndoProvider` + commit-returning mutation wrappers ([`src/shared/undo/README.md`](../../../src/shared/undo/README.md); enforced by `labsUndoTierACoverage.test.ts`)
-15. **Keyboard shortcuts help** — mount `LabsKeyboardShortcutsHost` with a `*KeyboardShortcutSections()` helper (`Ctrl/Cmd + ?`); the starter template includes the help-only host
-16. **URL state** — shareable view state syncs via shared urlHistory utilities ([`docs/URL_STATE_PATTERN.md`](../../../docs/URL_STATE_PATTERN.md), skill `labs-url-state`)
-17. **Visual routes** — mark the route `visual: true` in `routeRegistry.ts` once the shell is stable; baselines import from Linux CI artifacts only (skill `labs-visual-regression`)
-18. **Bundle baseline row** — run `npm run report:bundle-size -- --update-baseline` so the new app gets a row in `docs/bundle-size-baseline.json` (the gate fails on an app without one; see [`docs/PERFORMANCE_BUDGETS.md`](../../../docs/PERFORMANCE_BUDGETS.md))
-19. Run **`npm run check:app-quality`** — registry ↔ filesystem, CUJs, hardened `main.tsx`, vite entry
-20. Run **`npm run presubmit`** — `spaGuardrails.test.ts` must pass
+`<app>` is the folder name and the address. Do only the list the app needs now.
 
-## Keep practices current
+## Day one: live at its address, listed nowhere
 
-After landing a new app, if the checklist missed a step that CI caught, update **this skill** and optionally [`docs/DEVELOPMENT_AGENT_INDEX.md`](../../../docs/DEVELOPMENT_AGENT_INDEX.md) — same root-cause class as [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](../../../docs/CONTINUOUS_PROCESS_IMPROVEMENT.md) (`doc-drift`).
+1. **Page.** Copy [`app-index.starter.html`](../../../src/shared/templates/app-index.starter.html) to `src/<app>/index.html`. Fill in the title, description, colours and cookie lines, and add `public/icons/favicon-<app>.svg`. Put `<meta name="robots" content="noindex" />` in the head to keep it out of search. Rules: [`app-entry-html.mdc`](../../rules/app-entry-html.mdc).
+2. **Code.** Copy [`app-main.starter.tsx`](../../../src/shared/templates/app-main.starter.tsx) to `main.tsx` and [`app-layout.starter.css`](../../../src/shared/templates/app-layout.starter.css) to `<app>-layout.css`, replace every `TODO_APP`, and write `App.tsx` and `<app>.css`. The starter brings the error screen, the crash log and the shortcuts help. Move the whole `<main>` block, header and shell included, into `App.tsx`, as in [`src/lyrefly/App.tsx`](../../../src/lyrefly/App.tsx). `spaGuardrails.test.ts` looks for it there, and the layout file reaches the shell only from inside it.
+3. **Docs.** `README.md`, `CUJs.md` and `DESIGN.md`. Start them from the card and what Tiff chose, in your own words: the card quotes Tiff, and this repo is public.
+4. **Theme.** Add the app to [`appTheme.ts`](../../../src/shared/ui/theme/appTheme.ts). The starter reads it with `getAppTheme('<app>')`.
+5. **Build.** Add a line to `MULTI_APP_INPUTS` in `vite.config.ts`, and `index.html` and `main.tsx` to [`knip.config.ts`](../../../knip.config.ts). Nothing finds a new app for you.
+6. **Imports.** Add the name to both lists: [`importBoundaries.test.ts`](../../../src/shared/importBoundaries.test.ts) and [`check-import-boundaries.mjs`](../../../scripts/check-import-boundaries.mjs). Forget one and nothing fails; the app just goes unchecked.
+7. **Browser tests.** Add a row with `smoke: true, visual: false` to [`routeRegistry.ts`](../../../e2e/routeRegistry.ts), and a row to `APP_SMOKE_SPECS` in [`run-scoped-e2e.mjs`](../../../scripts/run-scoped-e2e.mjs) with both `app-shells.spec.ts` and `responsive-all-apps.spec.ts`, each with `grep: '/<app>/'`. Without the row, every later change to the app runs the whole suite. Without the second file, it skips the phone check.
+8. **Phone.** The main job must work at 390px ([`RESPONSIVE_DESIGN.md`](../../../docs/RESPONSIVE_DESIGN.md)). An app with no row in [`phoneFloorBaseline.json`](../../../e2e/smoke/phoneFloorBaseline.json) may have no accessibility faults and at most 3% small text. Fix them; do not add a row to pass.
+9. **Tier.** Add a row to [`app-quality-tiers.json`](../../../docs/app-quality-tiers.json), `experimental` unless Tiff says otherwise. Nothing fails without it, but the nightly run and the reviewers read it.
+10. **Size.** Both size checks fail on an app with no line. This writes them. It rewrites every app, so keep only your line in [`bundle-size-baseline.json`](../../../docs/bundle-size-baseline.json) and [`page-load-baseline.json`](../../../docs/page-load-baseline.json).
 
-Reference implementations: **Lyrefly** (unlisted catalog, `DESIGN.md`, workflow stepper, Drive), **Zine Box** (blocking jobs provider), **Muscle Memory** (public assets guardrails).
+    ```bash
+    node scripts/with-gate-lock.mjs sh -c 'npm run build && npm run report:bundle-size -- --skip-build --update-baseline && npm run check:page-load -- --update-baseline'
+    ```
 
-## Rules
+11. **Files it loads.** Commit anything under `public/<app>/` in the same pull request. Borrowed work needs its license and credit (`AGENTS.md` § Never).
+12. **Check.** `npm run check:app-quality`, then `npm run presubmit`.
 
-- [`.agents/rules/app-entry-html.mdc`](../../rules/app-entry-html.mdc) — shell invariants
-- No cross-app imports; shared code only via `src/shared/**`
-- User copy: [`docs/USER_COPY_STYLE.md`](../../../docs/USER_COPY_STYLE.md)
-- Non-trivial UX: [`labs-ux-journey`](../../skills/labs-ux-journey/SKILL.md) — journey sketch before UI code
+## Before it is listed
 
-## References
+1. **Catalog.** Add it to [`labsCatalog.manifest.json`](../../../src/labsHome/labsCatalog.manifest.json) and its icon to [`index.css`](../../../public/styles/index.css) as `.app-icon.<app>`, then run `npm run generate:labs-catalog`. Stages: `in-development` (shown on localhost only), `private` (shown when signed in to a private app), `experimental` and `stable` (public).
+2. **Analytics.** Give it a group in `APP_MAP` in [`analytics.js`](../../../public/scripts/analytics.js). A test fails if an app in the catalog has none.
+3. **Search.** If it is public, take out `noindex` and add it to [`sitemap.xml`](../../../public/sitemap.xml).
+4. **Pictures.** Set `visual: true` in the route row once the look is settled. A new catalog card also changes the home page pictures. Take both from the Linux run in CI, with skill [`labs-visual-regression`](../labs-visual-regression/SKILL.md).
+5. **Main journey.** Add `e2e/smoke/<app>-<journey>.spec.ts` with skill [`labs-e2e-smoke`](../labs-e2e-smoke/SKILL.md). That name joins the app's own run without a list.
+6. **Links and keys.** Put what is worth sharing in the address ([`labs-url-state`](../labs-url-state/SKILL.md)), and the app's shortcuts in the `Ctrl/Cmd + ?` list.
 
-- [`DEVELOPMENT.md`](../../../DEVELOPMENT.md) § SPA Shell Hardening
-- [`docs/DEVELOPMENT_AGENT_INDEX.md`](../../../docs/DEVELOPMENT_AGENT_INDEX.md)
-- [`docs/DOCUMENTATION_STRATEGY.md`](../../../docs/DOCUMENTATION_STRATEGY.md) — where to put `DESIGN.md`, `CUJs.md`
+## Before it saves data
+
+1. **Undo.** `LabsUndoProvider`, and changes that can be undone ([how](../../../src/shared/undo/README.md)).
+2. **Long jobs.** [`LabsBlockingJobProvider`](../../../src/shared/jobs/LabsBlockingJobContext.tsx) around imports, uploads and backup.
+3. **Google Drive.** Skill [`labs-drive-backup`](../labs-drive-backup/SKILL.md), plus the app's rows in [`labsDrivePortfolioLayout.ts`](../../../src/shared/drive/labsDrivePortfolioLayout.ts) and [`labsGoogleSessionConsumers.ts`](../../../src/shared/google/labsGoogleSessionConsumers.ts).
+4. **Synced data.** Run [`labs-architecture-review`](../labs-architecture-review/SKILL.md) on the data model before you build it.
+
+## If it plays sound on a clock
+
+Add a row to [`audioPatternRegistry.ts`](../../../src/shared/audio/platform/audioPatternRegistry.ts) and read [`SHARED_AUDIO_PLATFORM.md`](../../../docs/SHARED_AUDIO_PLATFORM.md).
+
+## Copy from
+
+**Maqam** (small, saves nothing), **Lyrefly** (Drive), **Zine Box** (long jobs), **Muscle Memory** (large files).
+
+If CI catches a step this page missed, fix the page in the same pull request.

@@ -11,6 +11,7 @@ import {
   driveUploadFileResumable,
 } from '../../shared/drive/driveFetch';
 import { formatMissingSidecarsMessage, runSidecarBatch } from '../../shared/drive/sidecarBatchTolerance';
+import { verifyUploadedSidecarSize } from '../../shared/drive/verifyUploadedSidecarSize';
 import { lyreflyDb } from '../db/lyreflyDb';
 import { sketchbookBlobIdsForSeed } from '../db/sketchbookMutations';
 import type { SketchbookAttachment, SketchbookSeed } from '../types';
@@ -129,6 +130,7 @@ export async function uploadLyreflySketchbookBlobs(
       const name = `${blobId}-${(row.blob as File).name ?? 'file'}`;
       const file = new File([row.blob], name, { type: row.blob.type || 'application/octet-stream' });
       const { id } = await driveUploadFileResumable(accessToken, file, [folderId], name);
+      await verifyUploadedSidecarSize(accessToken, id, file.size, `sketchbook “${seed.title ?? 'idea'}”`);
       added[blobId] = id;
     }
     if (Object.keys(added).length > 0) {

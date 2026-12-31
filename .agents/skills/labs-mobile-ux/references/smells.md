@@ -1,8 +1,8 @@
 # Mobile smells
 
 Each smell: what it looks like, why it happens, where the fix lives. **(M)** means
-`npm run mobile:ladder` measures it; the rest you catch by eye on the contact sheet. Fix values
-(gutters, sizes, breakpoints) live in [`docs/RESPONSIVE_DESIGN.md`](../../../../docs/RESPONSIVE_DESIGN.md)
+`npm run look` measures it, under the name shown; the rest you catch by eye on the contact sheet. Fix
+values (gutters, sizes, breakpoints) live in [`docs/RESPONSIVE_DESIGN.md`](../../../../docs/RESPONSIVE_DESIGN.md)
 — link to it, do not copy numbers from here.
 
 ## Layout
@@ -12,14 +12,14 @@ so it floats with a thin gutter on each side. _Fix:_ full-bleed bars under `md`
 (§ One gutter).
 
 **Stacked gutters.** Shell, section and card padding add up, so content fills two thirds of a
-390px screen. **(M)** as "no control within 24px of the left edge" under 640px. _Fix:_ § One gutter.
+390px screen. **(M)** as `wide-gutter`, under 640px. _Fix:_ § One gutter.
 
 **Implicit grid column.** A grid shell with no `grid-template-columns` sizes its column to the
-widest child; an `overflow: hidden` ancestor then cuts controls off. _Fix:_ § Every grid shell
+widest child; an `overflow: hidden` ancestor then cuts controls off. **(M)** as `cut-off`. _Fix:_ § Every grid shell
 names its column.
 
 **Fixed-width media.** A canvas or SVG with an inline pixel width (VexFlow's `resize()` writes one)
-overrides `width: 100%`. **(M)** as page sideways scroll. _Fix:_ remove the inline size after render
+overrides `width: 100%`. **(M)** as `sideways-scroll`. _Fix:_ remove the inline size after render
 and let the `viewBox` scale it.
 
 ## Toolbars
@@ -28,18 +28,18 @@ and let the `viewBox` scale it.
 count that changes at every width. **(M) partly:** only the two cases below. _Fix:_ § Toolbars.
 
 **Lone wrapped control.** The last button of a row wraps onto a line of its own (the drums trash
-icon at 360px). **(M)** _Fix:_ do the math (n × size + gaps vs room), then shrink the gap, or the
+icon at 360px). **(M)** as `ragged-row`. _Fix:_ do the math (n × size + gaps vs room), then shrink the gap, or the
 size on coarse pointers at that width, staying above the touch floor (§ Principles, item 5).
 
 **Stranded row.** A group of tools pushed to the right end of a row of its own, far from the
-controls it belongs with. **(M)** _Fix:_ keep it on its row with a grid area (§ Toolbars).
+controls it belongs with. **(M)** as `ragged-row`. _Fix:_ keep it on its row with a grid area (§ Toolbars).
 
 **Toolbar keyed to the window, not its column.** Right at 700, wrong at 1024, because a sidebar
 appears at `md` and the column shrinks back. _Fix:_ container query on the column (§ Toolbars).
 
 **Desktop squeezed.** Every desktop control is still on the bar, only smaller, and the content
-starts halfway down. **(M)** as the bar's share of the screen, its number of controls and its text
-sizes. _Fix:_ § Rank first, then lay out. Shrinking gaps is not a fix.
+starts halfway down. **(M)** as `heavy-bar`: its height, its number of controls and its text sizes.
+_Fix:_ § Rank first, then lay out. Shrinking gaps is not a fix.
 
 **Mixed heights.** Controls on one row at 28, 34 and 40px. **(M)** as `uneven-row`. _Fix:_ one
 height token on the outer frame of each control (§ Polish).
@@ -57,7 +57,7 @@ whenever it is not the default.
 
 **Menu of pills.** A menu whose rows are outlined buttons. _Fix:_ plain rows, one hover wash.
 
-**Tiny tap target.** **(M)** _Fix:_ coarse-pointer bump, per
+**Tiny tap target.** **(M)** as `small-target`. _Fix:_ coarse-pointer bump, per
 [`responsive-design.md`](../../../rules/responsive-design.md) item 7. Inside a field's edge, where
 a full-size target would break the field, the hard floor is enough.
 
@@ -75,9 +75,9 @@ _Fix:_ § Mobile interaction parity.
 **Clipped number.** "100" shows as "10" and half a zero. **(M)** as `number-cut-off`. _Fix:_
 § Polish.
 
-**Tiny text.** Readable text under 12px. **(M)** Icon-font ligatures are skipped.
+**Tiny text.** Readable text under 12px. **(M)** as `small-text`. Icon-font ligatures are skipped.
 
-**Card in card.** A framed panel inside a framed sheet. _Fix:_ the outer frame wins; drop the
+**Card in card.** A framed panel inside a framed sheet. **(M)** as `box-in-box`. _Fix:_ the outer frame wins; drop the
 inner border, radius and title.
 
 ## Dev-only noise

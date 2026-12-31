@@ -3,30 +3,18 @@
  */
 
 import type { Chord, VoicingOptions } from './chordTypes';
+import { pitchClassForNote } from './theory/pitchClass';
+
+const MIDDLE_C = 60;
+
+function rootToMidi(root: string): number | null {
+  const pitchClass = pitchClassForNote(root);
+  return pitchClass === null ? null : MIDDLE_C + pitchClass;
+}
 
 function getChordNotes(chord: Chord, clef: 'bass' | 'treble' = 'treble'): number[] {
   const { root, quality } = chord;
-  const rootMap: Record<string, number> = {
-    C: 60,
-    'C#': 61,
-    Db: 61,
-    D: 62,
-    'D#': 63,
-    Eb: 63,
-    E: 64,
-    F: 65,
-    'F#': 66,
-    Gb: 66,
-    G: 67,
-    'G#': 68,
-    Ab: 68,
-    A: 69,
-    'A#': 70,
-    Bb: 70,
-    B: 71,
-  };
-
-  const rootMidi = rootMap[root] || 60;
+  const rootMidi = rootToMidi(root) ?? MIDDLE_C;
   const intervals: Record<string, number[]> = {
     major: [0, 4, 7],
     minor: [0, 3, 7],
@@ -110,26 +98,7 @@ export function generateVoicing(
   let notes = getChordNotes(chord, clef);
 
   if (clef === 'bass') {
-    const rootMap: Record<string, number> = {
-      C: 60,
-      'C#': 61,
-      Db: 61,
-      D: 62,
-      'D#': 63,
-      Eb: 63,
-      E: 64,
-      F: 65,
-      'F#': 66,
-      Gb: 66,
-      G: 67,
-      'G#': 68,
-      Ab: 68,
-      A: 69,
-      'A#': 70,
-      Bb: 70,
-      B: 71,
-    };
-    const requestedBass = chord.bassRoot ? rootMap[chord.bassRoot] : undefined;
+    const requestedBass = chord.bassRoot ? rootToMidi(chord.bassRoot) : null;
     const bassNote = requestedBass ?? notes[0];
     const minBass = 40;
     const maxBass = 62;

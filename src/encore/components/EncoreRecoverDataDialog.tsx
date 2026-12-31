@@ -11,6 +11,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import HistoryIcon from '@mui/icons-material/History';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useEncoreSync } from '../context/useEncoreSync';
 import type { RecoveryCategory, SongRecoveryEntry } from '../drive/encoreDataRecovery';
 import {
   applyDataRecovery,
@@ -35,7 +36,6 @@ function formatRevisionDate(iso: string | undefined): string | null {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/** Build the default selection: every recoverable category ticked for every found song. */
 function selectAll(entries: SongRecoveryEntry[]): RecoverySelection {
   const selection: RecoverySelection = {};
   for (const entry of entries) selection[entry.songId] = entry.deltas.map((d) => d.category);
@@ -45,12 +45,13 @@ function selectAll(entries: SongRecoveryEntry[]): RecoverySelection {
 /**
  * Recover any repertoire content lost to a bad sync (deleted songs, media/file refs, misc resources,
  * lyrics, journals, deleted performances) by scanning Drive revision history plus local pre-sync
- * snapshots. Restore goes through the non-destructive merge + an undo snapshot, so it can only *add*
- * back content you no longer have — it never overwrites or removes anything present now. Selection is
- * per song, per category, so an intentional delete is opt-in.
+ * snapshots. Restore can only *add* back content you no longer have — it never overwrites or removes
+ * anything present now. Selection is per song, per category, and starts empty: a song deleted on purpose
+ * comes back only when picked.
  */
 export function EncoreRecoverDataDialog(props: EncoreRecoverDataDialogProps): ReactElement {
   const { open, accessToken, onClose } = props;
+  const { scheduleBackgroundSync } = useEncoreSync();
   const [phase, setPhase] = useState<Phase>('scanning');
   const [scan, setScan] = useState<RecoveryScanResult | null>(null);
   const [selection, setSelection] = useState<RecoverySelection>({});
@@ -68,7 +69,7 @@ export function EncoreRecoverDataDialog(props: EncoreRecoverDataDialogProps): Re
     try {
       const next = await scanRepertoireHistoryForRecovery(accessToken);
       setScan(next);
-      setSelection(selectAll(next.entries));
+      setSelection({});
       setPhase('results');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -104,11 +105,12 @@ export function EncoreRecoverDataDialog(props: EncoreRecoverDataDialogProps): Re
       const applied = await applyDataRecovery(accessToken, scan.entries, selection);
       setResult({ songs: applied.songsRestored, performances: applied.performancesRestored });
       setPhase('done');
+      scheduleBackgroundSync();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPhase('error');
     }
-  }, [accessToken, scan, selection]);
+  }, [accessToken, scan, scheduleBackgroundSync, selection]);
 
   const busy = phase === 'scanning' || phase === 'restoring';
   const scannedParts = scan

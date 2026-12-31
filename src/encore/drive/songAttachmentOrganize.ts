@@ -6,6 +6,7 @@ import type {
   EncoreSongAttachment,
 } from '../types';
 import { encoreDb, getSyncMeta } from '../db/encoreDb';
+import { updateLibraryRows } from '../db/libraryWrites';
 import { effectiveSongAttachments } from '../utils/songAttachments';
 import {
   driveCreateShortcut,
@@ -426,10 +427,7 @@ export async function reorganizeAllSongAttachments(
         }
       }
 
-      if (touched) {
-        const now = new Date().toISOString();
-        await encoreDb.songs.put({ ...nextSong, updatedAt: now });
-      }
+      if (touched) await updateLibraryRows({ songs: [{ from: song, to: nextSong }] });
     } catch {
       errors += 1;
     }

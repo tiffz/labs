@@ -22,7 +22,7 @@ import { useVexFlowMusicFontReady } from '../../shared/notation/useVexFlowMusicF
 import {
   generateChordClefBeams,
   redrawBeamedStemsIfMissing,
-  removeOrphanBeamedFlags,
+  removeBeamedNoteFlags,
   suppressBeamedNoteFlags,
 } from '../utils/chordNotationBeams';
 import { resizeVexFlowRenderer } from '../../shared/vexflow/resizeVexFlowRenderer';
@@ -168,7 +168,7 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
     }
     
     const currentStateKey = JSON.stringify({
-      progression: state.progression.name,
+      progression: state.progression.progression,
       key: state.key,
       tempo: state.tempo,
       timeSignature: state.timeSignature,
@@ -242,19 +242,25 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
       const idealMeasureWidth = (baseMeasureWidth + Math.max(0, (maxNotesPerMeasure - 4) * 15)) * idealScale;
       
       const maxMeasuresByWidth = Math.floor((containerWidth - 120) / idealMeasureWidth);
-      const measuresPerLine = maxMeasuresByWidth >= defaultMeasuresPerLine 
-        ? defaultMeasuresPerLine 
-        : Math.max(1, maxMeasuresByWidth);
+      const mostPerLine = Math.max(1, Math.min(defaultMeasuresPerLine, maxMeasuresByWidth));
+      const numLines = Math.ceil(totalMeasures / mostPerLine);
+      // Share the measures out over those lines: four go two and two, not three and one alone.
+      const measuresPerLine = numLines > 1 ? Math.ceil(totalMeasures / numLines) : mostPerLine;
       // When the screen sets the line length, fill it: a busy measure ran off a phone's edge, and a
       // plain one stopped short.
-      const measureWidth = measuresPerLine === defaultMeasuresPerLine
+      const measureWidth = mostPerLine === defaultMeasuresPerLine
         ? idealMeasureWidth
         : (containerWidth - LINE_START_PX - LINE_END_PX) / measuresPerLine;
-      const numLines = Math.ceil(totalMeasures / measuresPerLine);
 
       const normalizedKey = vexFlowKeyLabel(state.key);
       const keySig = keySignatureForSongKey(state.key);
-      const createStave = (clef: 'treble' | 'bass', x: number, y: number, width: number, opensLine: boolean) => {
+      const createStave = (
+        clef: 'treble' | 'bass',
+        x: number,
+        y: number,
+        width: number,
+        { opensLine, opensScore }: { opensLine: boolean; opensScore: boolean },
+      ) => {
         const stave = new Stave(x, y, width);
         if (!opensLine) return stave;
         stave.addClef(clef);
@@ -265,12 +271,16 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
             console.warn('Failed to add key signature:', e);
           }
         }
-        return stave.addTimeSignature(`${state.timeSignature.numerator}/${state.timeSignature.denominator}`);
+        // The meter never changes, so it is printed once.
+        return opensScore
+          ? stave.addTimeSignature(`${state.timeSignature.numerator}/${state.timeSignature.denominator}`)
+          : stave;
       };
 
       // Twelve eighths after three sharps are wider than a phone. Draw the whole score smaller, so
       // every note stays on the staff and every line stays the same size.
-      const opening = createStave('treble', 0, 0, measureWidth / idealScale, true).getNoteStartX();
+      const opening = createStave('treble', 0, 0, measureWidth / idealScale, { opensLine: true, opensScore: true })
+        .getNoteStartX();
       const roomPx = measureWidth - MEASURE_END_PX;
       const finalScale = styledChords.reduce((scale, styledChord) => {
         const measure = buildMeasure(styledChord, state);
@@ -316,15 +326,15 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
           const xPosition = (LINE_START_PX * scaleFactor) + (localMeasureIndex * (measureWidth * scaleFactor));
           const isLastMeasure = measureIndex === totalMeasures - 1;
           
-          const opensLine = localMeasureIndex === 0;
+          const opens = { opensLine: localMeasureIndex === 0, opensScore: measureIndex === 0 };
           const endBar = isLastMeasure ? BarlineType.REPEAT_END : BarlineType.SINGLE;
           const staveWidth = measureWidth * scaleFactor;
 
-          const trebleStave = createStave('treble', xPosition, trebleY, staveWidth, opensLine);
+          const trebleStave = createStave('treble', xPosition, trebleY, staveWidth, opens);
           trebleStave.setEndBarType(endBar);
           trebleStaves.push(trebleStave);
 
-          const bassStave = createStave('bass', xPosition, bassY, staveWidth, opensLine);
+          const bassStave = createStave('bass', xPosition, bassY, staveWidth, opens);
           bassStave.setEndBarType(endBar);
           bassStaves.push(bassStave);
         }
@@ -382,6 +392,7 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
           
           trebleBeams.forEach(beam => beam.setContext(context).draw());
           bassBeams.forEach(beam => beam.setContext(context).draw());
+          removeBeamedNoteFlags([...trebleBeams, ...bassBeams]);
 
           // Capture SVG element references for later highlight toggling
           for (const [clef, notes] of [['treble', trebleNotes], ['bass', bassNotes]] as const) {
@@ -457,10 +468,6 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
         barlineConnector.setContext(context).draw();
       }
 
-      if (containerRef.current) {
-        removeOrphanBeamedFlags(containerRef.current);
-      }
-
       // Apply initial highlights if any are active right now
       if (activeNoteGroups.size > 0) {
         applyHighlights(activeNoteGroups);
@@ -472,7 +479,7 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
         message: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined,
         state: {
-          progression: state.progression.name,
+          progression: state.progression.progression,
           key: state.key,
           timeSignature: state.timeSignature,
           stylingStrategy: state.stylingStrategy,

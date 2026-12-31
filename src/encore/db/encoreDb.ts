@@ -1,4 +1,4 @@
-import Dexie, { type Table } from 'dexie';
+import Dexie, { type Table, type Transaction } from 'dexie';
 import type {
   EncoreDriveUploadFolderOverrideLabels,
   EncoreDriveUploadFolderOverrides,
@@ -10,6 +10,7 @@ import type {
 } from '../types';
 import type { EncoreOriginalSong } from '../originals/types';
 import type { EncoreDriveContentIndex } from '../drive/encoreDriveContentIndex';
+import { buildWireFromTables, defaultRepertoireExtrasRow, serializeRepertoireWire } from '../drive/repertoireWire';
 
 export interface SyncMetaRow {
   id: 'default';
@@ -22,12 +23,6 @@ export interface SyncMetaRow {
   snapshotFileId?: string;
   /** ISO timestamp — updated when owner publishes `public_snapshot.json` (guest link content). */
   lastPublishedSnapshotAt?: string;
-  lastRemoteModified?: string;
-  lastRemoteEtag?: string;
-  /** Max song/performance `updatedAt` last successfully pushed */
-  lastSyncedLocalMaxUpdatedAt?: string;
-  lastSuccessfulPullAt?: string;
-  lastSuccessfulPushAt?: string;
   /** Drive folderId for the sharded repertoire layout (`Encore_App/repertoire/`). */
   shardedRepertoireFolderId?: string;
   /** Drive fileId of the manifest at `Encore_App/repertoire/manifest.json`. */
@@ -42,6 +37,7 @@ export interface SyncMetaRow {
   originalsManifestFileId?: string;
   originalsManifestRevision?: string;
   lastSyncedOriginalsMaxUpdatedAt?: string;
+  lastOriginalsPushAt?: string;
   /**
    * Per original, the manifest `updatedAt` of the shard version this device last pulled and merged
    * or wrote itself. A push may overwrite a shard only while the manifest still names that version;
@@ -111,30 +107,78 @@ export interface RepertoireExtrasRow {
    * → canonical Drive file). Rebuilt during organize; updated after uploads.
    */
   driveContentIndex?: EncoreDriveContentIndex;
-  /**
-   * Exercise run ids the user cleared locally — union merge skips these so deletes propagate
-   * across devices (see ADR 0019 follow-up).
-   */
+  /** The exercises that somebody cleared. One that a side lacks without being in here is lost, and comes back. */
   deletedExerciseRunIds?: string[];
-  /**
-   * Deleted-song tombstones as `id -> deletedAt` (ISO). The pull merge filters a song only when its
-   * tombstone `deletedAt >= song.updatedAt`, so a delete is not resurrected by a peer's stale copy
-   * yet a restored/re-edited song with a newer clock supersedes its tombstone (P0 + B1 fixes).
-   * Recorded/cleared via `encoreRepertoireTombstones`.
-   */
+  /** The deleted songs, `id -> deletedAt`. One that a side lacks without a record here is lost, and comes back. */
   deletedSongIds?: Record<string, string>;
-  /** Deleted-performance tombstones as `id -> deletedAt` (ISO); same clock-supersede semantics. */
   deletedPerformanceIds?: Record<string, string>;
   /**
-   * Deleted-original tombstones as `id -> deletedAt` (ISO); same clock-supersede semantics.
-   *
-   * Originals live in their own Dexie table and their own Drive shard layout, but their tombstones
-   * ride the repertoire extras row because that is the only single-row object both sides already
-   * merge. Without them `pullChangedOriginalsShards` had to infer deletes from manifest absence,
-   * which cannot tell "deleted on a peer" from "not pushed yet" — and chose to delete.
+   * The same for originals. Those have a table and files of their own, but every device merges the
+   * settings, so their records travel here. An original that is missing on Drive may only not have been
+   * sent yet: without a record, nothing here is deleted.
    */
   deletedOriginalIds?: Record<string, string>;
+  laterFields?: Record<string, unknown>;
   updatedAt: string;
+}
+
+/**
+ * How much a version of the library file holds: per device, the number of its last save that is in it.
+ * One version holds another when none of its numbers is lower.
+ */
+export type Saves = Record<string, number>;
+
+/** A field that two people, or one person twice, changed without seeing the other change. */
+export interface OpenQuestion {
+  kind: 'song' | 'performance';
+  rowId: string;
+  /** Leads to the field, as in a `Clash`. The row here holds this device's value. */
+  path: string[];
+  /** The other values. Drive holds the first until somebody answers; the next is asked after it. */
+  others: unknown[];
+}
+
+/** What the code before version 8 last knew of the library file. */
+export interface OlderCodeSaw {
+  /** Drive's time for the file. It asked for that only after it had read or sent the file. */
+  modifiedTime?: string;
+  /** The newest clock in the library then. */
+  newestClock: string;
+  /** When it last sent the library. */
+  sentAt: string;
+}
+
+/** What this device knows of the library file. It changes only together with the rows it describes. */
+export interface LibraryStateRow {
+  id: 'default';
+  /** What this device calls itself in {@link Saves}. */
+  device: string;
+  /** The highest number known here, for each device. */
+  saves: Saves;
+  /** The file that the copies are versions of, and the Google account it is in. */
+  fileId?: string;
+  account?: string;
+  /**
+   * The last versions that this device sent or read, oldest first, and when. `driveCopies` has their texts.
+   * Older code drops the {@link Saves}, so `has` can say more than the file itself: which of them it holds.
+   */
+  copies: { id: string; saves: Saves; has: Saves; at: number }[];
+  /**
+   * The version that Drive holds: its copy, and Drive's time for it. Without a copy, Drive holds nothing
+   * that can be read. Until the first sync, the copy is what the code before version 8 last knew of Drive.
+   */
+  onDrive?: { copyId?: string; modifiedTime?: string; olderCodeSaw?: OlderCodeSaw };
+  /** What {@link olderTablesNow} said at the last look into the tables of older code. */
+  olderTables?: string;
+  questions: OpenQuestion[];
+  /** Titles of what was deleted here and is back, until a sync that ends well has named them. */
+  kept?: string[];
+  /** Goes up with every change here. Only for words like "Backed up": a sync compares contents. */
+  edits: number;
+  /** The last of these edits that Drive holds. */
+  sentEdits: number;
+  /** When Drive last held all that this device had to send. */
+  syncedAt?: string;
 }
 
 export class EncoreDB extends Dexie {
@@ -145,6 +189,8 @@ export class EncoreDB extends Dexie {
   syncMeta!: Table<SyncMetaRow, string>;
   repertoireExtras!: Table<RepertoireExtrasRow, string>;
   dirtySync!: Table<DirtySyncRow, string>;
+  libraryState!: Table<LibraryStateRow, string>;
+  driveCopies!: Table<{ id: string; text: string }, string>;
 
   constructor() {
     super('encore-repertoire');
@@ -196,10 +242,105 @@ export class EncoreDB extends Dexie {
       repertoireExtras: 'id',
       dirtySync: 'id, kind, markedAt',
     });
+    // The library moves to tables of its own. A tab that still runs older code would write its old rows
+    // over newer ones, and a higher version does not shut it out: Dexie closes the database under it and
+    // then opens it again at whatever version it finds. So older code keeps the old tables, in a tab left
+    // open or after a rollback. It is one more device, which syncs through Drive. What it has changed
+    // comes over at the next start and in every sync (`takeFromOlderCode`).
+    this.version(8)
+      .stores({
+        librarySongs: 'id, updatedAt, title, artist, practicing',
+        libraryPerformances: 'id, songId, date, updatedAt, venueTag',
+        librarySettings: 'id',
+        libraryState: 'id',
+        driveCopies: 'id',
+      })
+      .upgrade(moveLibrary);
+    this.songs = this.table('librarySongs');
+    this.performances = this.table('libraryPerformances');
+    this.repertoireExtras = this.table('librarySettings');
   }
 }
 
+export function newLibraryState(): LibraryStateRow {
+  return { id: 'default', device: crypto.randomUUID(), saves: {}, copies: [], questions: [], edits: 0, sentEdits: 0 };
+}
+
+/** The library in the tables of the code before version 8, and which rows of it that code has not sent. */
+export async function readOlderTables(tx: Transaction) {
+  const songs: EncoreSong[] = await tx.table('songs').toArray();
+  const performances: EncorePerformance[] = await tx.table('performances').toArray();
+  const settings: RepertoireExtrasRow | undefined = await tx.table('repertoireExtras').get('default');
+  const meta: Record<string, string | undefined> = (await tx.table('syncMeta').get('default')) ?? {};
+  const saw: OlderCodeSaw = {
+    modifiedTime: meta.lastRemoteModified,
+    newestClock: meta.lastSyncedLocalMaxUpdatedAt ?? '',
+    sentAt: meta.lastSuccessfulPushAt ?? '',
+  };
+  const marks: DirtySyncRow[] = await tx.table('dirtySync').where('kind').notEqual('original').toArray();
+  const marked = new Set(marks.filter((mark) => mark.markedAt > saw.sentAt).map((mark) => mark.id));
+  /** `clock` is that of the row, or of its delete record. */
+  const isUnsent = (kind: DirtySyncRow['kind'], rowId: string, clock = '') =>
+    marked.has(dirtySyncRowKey(kind, rowId)) || clock > saw.newestClock;
+  const library = buildWireFromTables(songs, performances, settings ?? defaultRepertoireExtrasRow(''));
+  return { library, settings, saw, isUnsent, hasMarks: marked.size > 0 };
+}
+
+/** Another text as soon as older code has saved or synced something. Every sync asks for it, so it reads five rows. */
+export async function olderTablesNow(tx: Transaction): Promise<string> {
+  const newest = async (table: string, clock: string) =>
+    (await tx.table(table).orderBy(clock).reverse().filter((row) => row.kind !== 'original').first())?.[clock];
+  const meta = await tx.table('syncMeta').get('default');
+  return JSON.stringify([
+    await newest('songs', 'updatedAt'),
+    await newest('performances', 'updatedAt'),
+    await newest('dirtySync', 'markedAt'),
+    (await tx.table('repertoireExtras').get('default'))?.updatedAt,
+    meta?.lastSuccessfulPullAt,
+    meta?.lastSuccessfulPushAt,
+  ]);
+}
+
+/** The copy of the older tables as they were at the last look. */
+export const OLDER_TABLES = 'older tables';
+
+async function moveLibrary(tx: Transaction): Promise<void> {
+  const { library, settings, saw, isUnsent, hasMarks } = await readOlderTables(tx);
+  await tx.table('librarySongs').bulkPut(library.songs);
+  await tx.table('libraryPerformances').bulkPut(library.performances);
+  if (settings) await tx.table('librarySettings').put(settings);
+  // Older code sends this with its next write, and Drive would refuse that for good.
+  await tx.table('syncMeta').update('default', { lastRemoteEtag: undefined });
+
+  // What Drive holds, as far as the older code knew: this library, less the rows that it had not sent.
+  const songs = library.songs.filter((row) => !isUnsent('song', row.id, row.updatedAt));
+  const performances = library.performances.filter((row) => !isUnsent('performance', row.id, row.updatedAt));
+  // Where two versions of the settings differ, the later one stands. Those that wait to be sent come after
+  // any on Drive, and all others before. Only a mark tells, because a delete gave them a new clock too.
+  const exportedAt = saw.newestClock && isUnsent('extras', 'default') ? '9999' : '';
+  const copyId = 'before version 8';
+  await tx.table('driveCopies').bulkPut([
+    { id: copyId, text: serializeRepertoireWire({ ...library, songs, performances, exportedAt }) },
+    { id: OLDER_TABLES, text: serializeRepertoireWire(library) },
+  ]);
+  const hasUnsent = hasMarks || songs.length < library.songs.length || performances.length < library.performances.length;
+  await tx.table('libraryState').put({
+    ...newLibraryState(),
+    onDrive: { copyId, olderCodeSaw: saw },
+    olderTables: await olderTablesNow(tx),
+    edits: hasUnsent ? 1 : 0,
+  });
+}
+
 export const encoreDb = new EncoreDB();
+
+export async function getLibraryState(): Promise<LibraryStateRow> {
+  const state = await encoreDb.libraryState.get('default');
+  if (state) return state;
+  const fresh = newLibraryState();
+  await encoreDb.libraryState.put(fresh);
+  return fresh;
+}
 
 export async function getSyncMeta(): Promise<SyncMetaRow> {
   const row = await encoreDb.syncMeta.get('default');
@@ -294,17 +435,4 @@ export async function clearDirtyRows(entries: DirtyRowClearTarget[]): Promise<vo
       await encoreDb.dirtySync.bulkDelete(toDelete);
     }
   });
-}
-
-/**
- * Clear only the dirty rows the **repertoire** pull/merge owns (`song`, `performance`, `extras`).
- *
- * P0 data-loss fix: the repertoire pull used to call `dirtySync.clear()`, which also dropped
- * `kind: 'original'` rows that merge never looked at. An original created before its push landed
- * therefore lost its pending push intent, and the originals pull that runs next then saw it missing
- * from the remote manifest and deleted it — silently, with no tombstone and no way back. Originals
- * drain through their own pusher (`pushOriginalsDirtyShards`), so their intent must survive here.
- */
-export async function clearRepertoireDirtyRows(): Promise<void> {
-  await encoreDb.dirtySync.where('kind').notEqual('original').delete();
 }

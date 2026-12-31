@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useIsTouchPointer } from '../../../shared/layout/useViewportMatch';
 import { getAnatomyTermById } from '../../curriculum/anatomyTerms';
 import { getNodeById } from '../../curriculum';
 import { getModuleById } from '../../curriculum/modules';
@@ -23,6 +24,7 @@ import WarmupStructureCard from './WarmupStructureCard';
 import StudyGroupFocusCard from './StudyGroupFocusCard';
 
 function ContextCard() {
+  const touch = useIsTouchPointer();
   const mode = useMuscleStore((s) => s.mode);
   const bodyView = useMuscleStore((s) => s.bodyView);
   const atlasTabActive = useMuscleStore((s) => s.atlasTabActive);
@@ -168,9 +170,9 @@ function ContextCard() {
       <section className="muscle-context-card">
         {showModuleGuide ? <ModuleGuidePanel /> : null}
         <p className="muscle-context-card__empty">
-          {bodyView === 'full_body'
-            ? 'Hover or tap a structure on the full-body atlas to read its definition here.'
-            : 'Hover or tap a structure in the canvas to read its definition here.'}
+          {touch ? 'Tap' : 'Hover or tap'} a structure{' '}
+          {bodyView === 'full_body' ? 'on the full-body atlas' : 'in the canvas'} to read its
+          definition here.
         </p>
       </section>
     );

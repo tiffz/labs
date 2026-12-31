@@ -21,13 +21,25 @@ const docOnly = (f) =>
   );
 const e2eOnly = (f) => f.startsWith('e2e/') || f === 'playwright.config.ts';
 
-if (files.length > 0 && files.every(docOnly)) {
-  console.log('test:changed-apps: docs-only diff — skipping Vitest');
-  process.exit(0);
+// Shared tests that read app code off disk govern every app, so a per-app scoped run would skip
+// them on exactly the PR that breaks them. The set is derived, not listed — see repoWideGuardTests.mjs.
+function runRepoWideGuards() {
+  const repoWideGuards = listRepoWideGuardTests();
+  console.log(
+    `test:changed-apps: ${repoWideGuards.length} repo-wide guard tests`
+  );
+  execSync(
+    `npx vitest run ${repoWideGuards.join(' ')} --passWithNoTests ${vitestExtraArgs}`.trim(),
+    {
+      stdio: 'inherit',
+    }
+  );
 }
 
+// Guards read docs and browser specs too, so these diffs skip only the apps' own tests.
 if (files.length > 0 && files.every((f) => e2eOnly(f) || docOnly(f))) {
-  console.log('test:changed-apps: e2e-only diff — skipping Vitest');
+  console.log('test:changed-apps: docs or e2e only — just the guards');
+  runRepoWideGuards();
   process.exit(0);
 }
 
@@ -116,18 +128,7 @@ if (shared || apps.size === 0 || apps.size > 3) {
   process.exit(0);
 }
 
-// Shared tests that read app code off disk govern every app, so a per-app scoped run would skip
-// them on exactly the PR that breaks them. The set is derived, not listed — see repoWideGuardTests.mjs.
-const repoWideGuards = listRepoWideGuardTests();
-console.log(
-  `test:changed-apps: ${repoWideGuards.length} repo-wide guard tests`
-);
-execSync(
-  `npx vitest run ${repoWideGuards.join(' ')} --passWithNoTests ${vitestExtraArgs}`.trim(),
-  {
-    stdio: 'inherit',
-  }
-);
+runRepoWideGuards();
 
 for (const app of apps) {
   console.log(`test:changed-apps: vitest src/${app}`);

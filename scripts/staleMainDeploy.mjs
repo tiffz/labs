@@ -13,11 +13,12 @@
  * Decisions:
  * - `deployed`  head is what Pages serves. Nothing to do.
  * - `wait`      a CI/CD run for head is queued or running. It will deploy or fail on its own.
- * - `watched`   a push run for head finished. A person merged it and sees its result.
- * - `failed`    a run this job dispatched for head finished and head still is not live. Write it
- *               down; never dispatch again for the same sha, or a red main loops every hour.
+ * - `watched`   the push run for head passed, so it deployed head and someone rolled the site back.
+ * - `failed`    a run for head finished without deploying it. Write it down; never dispatch again for
+ *               the same sha, or a red main loops every hour.
  * - `dispatch`  nothing has tried to deploy head. Start CI/CD.
- * A cancelled run does not count: a newer run superseded it, or it can be started again.
+ * A cancelled push run gets that one dispatch. A cancelled dispatched run is a failed one, because a
+ * job that runs out of time ends `cancelled`.
  *
  * CLI: HEAD_SHA=... DEPLOYED_SHA=... RUNS_JSON='[{"event","status","conclusion"}]' node
  * scripts/staleMainDeploy.mjs → prints the decision, and appends `decision=` to $GITHUB_OUTPUT.
@@ -34,10 +35,10 @@ import { fileURLToPath } from 'node:url';
 export function staleMainDecision({ headSha, deployedSha, runs }) {
   if (!headSha) throw new Error('staleMainDecision: headSha is required');
   if (deployedSha !== null && deployedSha === headSha) return 'deployed';
-  const live = runs.filter((r) => r.conclusion !== 'cancelled');
-  if (live.some((r) => r.status !== 'completed')) return 'wait';
-  if (live.some((r) => r.event === 'push')) return 'watched';
-  if (live.some((r) => r.event === 'workflow_dispatch')) return 'failed';
+  if (runs.some((r) => r.status !== 'completed')) return 'wait';
+  const push = runs.filter((r) => r.event === 'push' && r.conclusion !== 'cancelled');
+  if (push.some((r) => r.conclusion === 'success')) return 'watched';
+  if (push.length > 0 || runs.some((r) => r.event === 'workflow_dispatch')) return 'failed';
   return 'dispatch';
 }
 

@@ -15,7 +15,7 @@ Quick reference for **which apps sync what**, **how OAuth reaches Drive**, and *
 
 | Family                | Apps                                       | Local store                     | Cloud artifact                                    | Merge policy                                           | Account UI                                       |
 | --------------------- | ------------------------------------------ | ------------------------------- | ------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------ |
-| **Encore repertoire** | Encore                                     | Dexie `encoreDb`                | `Encore_App/repertoire_data.json` + media folders | Row-level review; content-aware merge (ADR 0019)       | Encore account menu + `SyncConflictReviewDialog` |
+| **Encore repertoire** | Encore                                     | Dexie `encoreDb`                | `Encore_App/repertoire_data.json` + media folders | Three-way merge; asks per field (ADR 0020)             | Encore account menu + `SyncConflictReviewDialog` |
 | **Portfolio backup**  | Stanza, Scales, Gesture, Zine Box, Lyrefly | Dexie or reducer + app envelope | `Tiff Zhang Labs/{App}/progress.json` (+ blobs)   | Silent union; prompt only for `needsReview` (ADR 0020) | `LabsDriveAccountMenu`                           |
 
 Encore also uses Drive for uploads, picker, public snapshots, and guest reads — see [`src/encore/README.md`](../src/encore/README.md) § Browser API key + guest reads.
@@ -34,7 +34,7 @@ Encore also uses Drive for uploads, picker, public snapshots, and guest reads �
 
 | App      | Hook / context                       | Primary modules                                                                |
 | -------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| Encore   | `EncoreSyncContext`, `useEncoreAuth` | `repertoireSync.ts`, `encoreRepertoireMerge.ts`                                |
+| Encore   | `EncoreSyncContext`, `useEncoreAuth` | `repertoireSync.ts`, `repertoireLibraryMerge.ts`, `mergeThreeWay.ts`           |
 | Stanza   | `useStanzaDriveBackup`               | `stanzaDriveMerge.ts`, `stanzaDriveMainMediaSync.ts`, `stanzaDriveStemSync.ts` |
 | Scales   | `useScalesDriveBackup`               | Scales merge + progress reducer                                                |
 | Gesture  | `useGestureDriveBackup`              | `gestureDriveMerge.ts` (Drive-first packs)                                     |
@@ -48,7 +48,7 @@ Other micro-apps are local-only or URL-state only. Adding Drive: [`LOCAL_FIRST_S
 ## Agent checklist
 
 1. OAuth → confirm GIS vs BFF; never log tokens.
-2. Merge → Encore row review vs portfolio union (ADR 0020).
+2. Merge → Encore merges three ways and asks per field; portfolio apps take the union and ask per row (ADR 0020).
 3. Delete/remove → tombstone + merge filter + regression test.
 4. Blocking jobs → `LabsBlockingJobContext` only.
 5. Before merge/delete/push → [`DRIVE_SYNC_DATA_LOSS_PREVENTION.md`](DRIVE_SYNC_DATA_LOSS_PREVENTION.md).

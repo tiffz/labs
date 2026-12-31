@@ -9,9 +9,11 @@ Cross-app Drive v3 plumbing. App-agnostic: apps supply config, this layer owns t
 | REST client                                | `driveFetch.ts`, `driveFetchErrors.ts`, `driveResumableUpload.ts`                                                                                                    |
 | Portfolio backup (per-app `progress.json`) | `createLabsPortfolioDriveBackup.ts`, `labsDrivePortfolioLayout.ts`, `labsDrivePortfolioBackupConstants.ts`, `useLabsDrivePortfolioAutoSync.ts`                       |
 | Merge safety                               | `labsPortfolioDriveTombstones.ts` (deletion tombstones), `labsPortfolioConflictAnalysis.ts`, `labsDriveSyncGuard.ts`, `labsPortfolioSilentUnion.integration.test.ts` |
+| Write safety                               | `labsDriveWriteBaseline.ts` (write only over the version merged), `labsDriveKeepEveryRow.ts` (a merge that loses a row gets it back, and is counted)                 |
 | History / recovery                         | `labsPortfolioDriveHistoryRecovery.ts`, `labsDriveUndoRingDb.ts`, `useLabsPortfolioHistoryRecovery.ts`                                                               |
 | Folder import helpers                      | `resolveDriveFolderFromUserInput.ts`, `driveAncestry.ts`, `driveCollectPdfFilesRecursive.ts`                                                                         |
 | Public (keyless) reads                     | `buildPublicDriveAltMediaUrl.ts`, `fetchPublicDriveMediaBytes.ts`, `publicDriveFetchPolicy.test.ts`                                                                  |
+| Tests                                      | `test/inMemoryDriveFake.ts` (one fake Drive), `test/deviceHistories.ts` (random histories of several devices and tabs, played through an app's real sync)            |
 
 ## Contracts
 

@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { EncoreSong } from '../types';
 import type { SpotifyPlaylistTrackRow } from './spotifyApi';
@@ -23,7 +24,15 @@ vi.mock('./spotifyApi', async () => {
   };
 });
 
-import { runEncoreSpotifyPlaylistSync } from './encoreSpotifyPlaylistSync';
+import { encoreDb, getLibraryState } from '../db/encoreDb';
+import { saveLibraryRows } from '../db/libraryWrites';
+import { mergeSongWithImport } from '../import/findExistingSongForImport';
+import { withPracticingToggle } from '../repertoire/practicingToggle';
+import {
+  encoreSongStubFromSpotifyPlaylistRow,
+  runEncoreSpotifyPlaylistSync,
+  spotifyTrackIdsForPracticingSongs,
+} from './encoreSpotifyPlaylistSync';
 
 function song(overrides: Partial<EncoreSong>): EncoreSong {
   const iso = '2026-01-01T00:00:00.000Z';
@@ -73,8 +82,9 @@ function makeRun(opts: {
       clientId: 'cid',
       playlistId: 'pl',
       songs: opts.songs,
-      saveSong: async (s) => {
+      saveSong: async (_from, s) => {
         captured.saved.push(s);
+        return s;
       },
       setProgress: () => {},
       stubPracticing: true,
@@ -255,8 +265,9 @@ describe('runEncoreSpotifyPlaylistSync — deletion-aware sync', () => {
       clientId: 'cid',
       playlistId: 'pl',
       songs: [],
-      saveSong: async (s) => {
+      saveSong: async (_from, s) => {
         saved.push(s);
+        return s;
       },
       setProgress: () => {},
       stubPracticing: false,
@@ -265,5 +276,64 @@ describe('runEncoreSpotifyPlaylistSync — deletion-aware sync', () => {
       emptyRewriteMessage: 'empty',
     });
     expect(result.outcome).toBe('review');
+  });
+});
+
+/** With the real library, which writes only the difference between the two rows that it gets. */
+describe('runEncoreSpotifyPlaylistSync — more than one save of a song in one run', () => {
+  const saveSong = async (from: EncoreSong, to: EncoreSong) =>
+    (await saveLibraryRows({ songs: [{ from, to }] })).songs[0]!;
+  const stored = async () => (await encoreDb.songs.get('s1'))!;
+  const spotifyIds = (s: EncoreSong) => (s.referenceLinks ?? []).map((link) => link.spotifyTrackId);
+  const version = (trackId: string, title = 'Valerie') => row({ trackId, title, artist: 'Amy Winehouse' });
+
+  /** She practices the studio version of a song. The playlist held it at the last sync. */
+  async function syncWith(playlist: SpotifyPlaylistTrackRow[]) {
+    const studio = { id: 's1', title: 'Valerie', artist: 'Amy Winehouse', spotifyTrackId: 'studio', practicing: true };
+    await encoreDb.songs.put(song(studio));
+    fetchSpotifyPlaylistTracksMock.mockResolvedValue(playlist);
+    return runEncoreSpotifyPlaylistSync({
+      clientId: 'cid',
+      playlistId: 'pl',
+      songs: await encoreDb.songs.toArray(),
+      saveSong,
+      setProgress: () => {},
+      stubPracticing: true,
+      onMergedSong: (merged, now) => ({ ...merged, practicing: true, updatedAt: now }),
+      getRewriteSpotifyTrackIds: spotifyTrackIdsForPracticingSongs,
+      emptyRewriteMessage: 'no tracks to write',
+      previousTrackIds: ['studio'],
+    });
+  }
+
+  beforeEach(() => Promise.all(encoreDb.tables.map((table) => table.clear())));
+
+  it('keeps a song in Practice when the playlist holds another version of it now', async () => {
+    expect(await syncWith([version('live')])).toEqual({ outcome: 'complete' });
+
+    expect(await stored()).toMatchObject({ practicing: true });
+    expect(await stored()).not.toHaveProperty('practiceRemovedAt');
+    expect(spotifyIds(await stored())).toEqual(['studio', 'live']);
+    expect(replaceSpotifyPlaylistTracksMock).toHaveBeenCalledWith('cid', 'pl', ['studio']);
+  });
+
+  it('takes two versions of one song, one after the other, and asks nothing', async () => {
+    await syncWith([version('live', 'Valerie (Live)'), version('demo', 'Valerie (Demo)')]);
+
+    expect(spotifyIds(await stored())).toEqual(['studio', 'live', 'demo']);
+    expect((await getLibraryState()).questions).toEqual([]);
+  });
+
+  it('puts a song back into Practice when she says that a possible match is the same song', async () => {
+    const result = await syncWith([row({ trackId: 'jazz', title: 'Valerie Jazz Session', artist: 'Amy' })]);
+    expect(await stored()).toMatchObject({ practicing: false });
+    if (result.outcome !== 'review') throw new Error(`expected a review, got ${result.outcome}`);
+
+    const [{ match, row: found }] = result.suggestions;
+    const merged = mergeSongWithImport(match, encoreSongStubFromSpotifyPlaylistRow(found, { practicing: true }));
+    await saveSong(match, withPracticingToggle(merged, true));
+
+    expect(await stored()).toMatchObject({ practicing: true });
+    expect(await stored()).not.toHaveProperty('practiceRemovedAt');
   });
 });

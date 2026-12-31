@@ -3,7 +3,6 @@ import { normalizeSavedSearchFilterValues } from '../repertoire/repertoireSavedS
 import {
   buildWireFromTables,
   defaultRepertoireExtrasRow,
-  mergeRepertoireExtras,
   parseRepertoireWire,
   repertoireExtrasFromWire,
   serializeRepertoireWire,
@@ -124,6 +123,40 @@ describe('parseRepertoireWire', () => {
   });
 });
 
+it('a file that older code has written keeps every name and value, and only gets `saves`', () => {
+  const at = '2026-01-01T00:00:00.000Z';
+  const filterValues = normalizeSavedSearchFilterValues({ venue: ['Pub'] });
+  const written = {
+    version: 1,
+    exportedAt: at,
+    songs: [{ id: 's1', title: 'Song', artist: 'A', journalMarkdown: '', createdAt: at, updatedAt: at, fromLaterCode: 1 }],
+    performances: [{ id: 'p1', songId: 's1', date: '2026-01-01', venueTag: 'Pub', createdAt: at, updatedAt: at }],
+    venueCatalog: ['Pub'],
+    milestoneTemplate: [{ id: 'm1', label: 'Memorized', sortOrder: 0 }],
+    ownerDisplayName: 'Name',
+    currentlyLearningSpotifyPlaylistId: 'playlist',
+    lastSyncedLearningPlaylistTrackIds: ['track'],
+    repertoireSpotifySyncPerformedOnly: true,
+    repertoireSavedSearches: [
+      { id: 'q1', name: 'Pub', updatedAt: at, searchQuery: '', visibleFieldIds: ['venue'], filterValues },
+    ],
+    tableUi: { repertoire: { sorting: [{ id: 'title', desc: true }] } },
+    driveUploadFolderOverrides: { charts: 'folder' },
+    driveUploadFolderOverrideLabels: { charts: 'My charts' },
+    driveContentIndex: { hash: { driveFileId: 'f', mediaFileId: 'm', name: 'Chart', sampleLabels: ['Song'] } },
+    deletedExerciseRunIds: ['run'],
+    deletedSongIds: { s2: at },
+    deletedPerformanceIds: { p2: at },
+    deletedOriginalIds: { o1: at },
+  };
+  const file = parseRepertoireWire(JSON.stringify(written));
+  const settings = repertoireExtrasFromWire(file);
+  const sent = { ...buildWireFromTables(file.songs, file.performances, settings), exportedAt: at, saves: { laptop: 3 } };
+
+  expect(JSON.parse(serializeRepertoireWire(sent))).toEqual({ ...written, saves: { laptop: 3 } });
+  expect(parseRepertoireWire(serializeRepertoireWire(sent)).saves).toEqual({ laptop: 3 });
+});
+
 describe('song/performance delete tombstones (P0-1, clocked)', () => {
   it('round-trips the id -> deletedAt tombstone maps through the wire', () => {
     const iso = '2025-06-01T00:00:00.000Z';
@@ -155,34 +188,6 @@ describe('song/performance delete tombstones (P0-1, clocked)', () => {
     const row = repertoireExtrasFromWire(wire);
     expect(row.deletedSongIds).toEqual({ x: '2025-06-01T00:00:00.000Z' });
     expect(row.deletedPerformanceIds).toEqual({ y: '2025-06-01T00:00:00.000Z' });
-  });
-
-  it('mergeRepertoireExtras unions tombstones and keeps the latest deletedAt per id', () => {
-    const a = {
-      ...defaultRepertoireExtrasRow('2025-06-01T00:00:00.000Z'),
-      deletedSongIds: { s1: '2025-01-01T00:00:00.000Z', shared: '2025-01-01T00:00:00.000Z' },
-    };
-    const b = {
-      ...defaultRepertoireExtrasRow('2025-06-02T00:00:00.000Z'),
-      deletedSongIds: { s2: '2025-01-01T00:00:00.000Z', shared: '2025-09-09T00:00:00.000Z' },
-    };
-    const merged = mergeRepertoireExtras(a, b);
-    expect(Object.keys(merged.deletedSongIds ?? {}).sort()).toEqual(['s1', 's2', 'shared']);
-    expect(merged.deletedSongIds?.shared).toBe('2025-09-09T00:00:00.000Z'); // latest wins
-  });
-
-  it('mergeRepertoireExtras unions ORIGINALS tombstones too (a lost one means a delete never applies)', () => {
-    const a = {
-      ...defaultRepertoireExtrasRow('2025-06-01T00:00:00.000Z'),
-      deletedOriginalIds: { o1: '2025-01-01T00:00:00.000Z', shared: '2025-01-01T00:00:00.000Z' },
-    };
-    const b = {
-      ...defaultRepertoireExtrasRow('2025-06-02T00:00:00.000Z'),
-      deletedOriginalIds: { o2: '2025-01-01T00:00:00.000Z', shared: '2025-09-09T00:00:00.000Z' },
-    };
-    const merged = mergeRepertoireExtras(a, b);
-    expect(Object.keys(merged.deletedOriginalIds ?? {}).sort()).toEqual(['o1', 'o2', 'shared']);
-    expect(merged.deletedOriginalIds?.shared).toBe('2025-09-09T00:00:00.000Z');
   });
 
   it('drops blank ids on parse', () => {
