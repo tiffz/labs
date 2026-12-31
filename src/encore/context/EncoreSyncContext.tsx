@@ -258,10 +258,14 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
 
   const isAsking =
     (ask !== undefined && asking.includes(ask)) || questions.some(({ question }) => asking.includes(placeOf(question)));
-  // All is answered. What comes up later at the same place, in the middle of an edit, is a new question.
+  // Once all is answered, what comes up later at the same place, in the middle of an edit, is a new question.
+  const [wasAsking, setWasAsking] = useState(false);
+  if (isAsking !== wasAsking) {
+    setWasAsking(isAsking);
+    if (!isAsking) setAsking(NOT_ASKING);
+  }
   useEffect(() => {
     isAskingRef.current = isAsking;
-    if (!isAsking) setAsking(NOT_ASKING);
   }, [isAsking]);
   const syncState: SyncUiState = isSyncing
     ? 'syncing'
