@@ -121,6 +121,21 @@ describe('undo', () => {
     expect(await deletedSongs()).toHaveLength(1_200);
   });
 
+  it('of a change to 150 songs at once works, and so does a performance logged for each', async () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `many-${i}`);
+    await tab.saveLibraryRows({ songs: ids.map((id) => ({ from: null, to: testSong(id, 'Old') })) });
+    const { undo } = await tab.saveLibraryRows({
+      songs: ids.map((id) => ({ from: testSong(id, 'Old'), to: testSong(id, 'New') })),
+    });
+    await tab.saveLibraryRows({ performances: ids.map((id) => ({ from: null, to: testPerformance(id, 'Played') })) });
+    const titled = async (title: string) => (await tab.encoreDb.songs.toArray()).filter((song) => song.title === title);
+    expect(await titled('New')).toHaveLength(150);
+
+    expect(await undo()).toEqual([]);
+
+    expect(await titled('Old')).toHaveLength(150);
+  });
+
   it('of an added performance works though the app has put its video in a folder since', async () => {
     const { undo } = await tab.addPerformance(testPerformance('s1', 'New', { id: 'new' }));
     const added = (await tab.performance('new'))!;

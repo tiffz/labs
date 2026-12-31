@@ -158,8 +158,11 @@ export interface LibraryStateRow {
   /** The file that the copies are versions of, and the Google account it is in. */
   fileId?: string;
   account?: string;
-  /** The last versions that this device sent or read, oldest first, and when. `driveCopies` has their texts. */
-  copies: { id: string; saves: Saves; at: number }[];
+  /**
+   * The last versions that this device sent or read, oldest first, and when. `driveCopies` has their texts.
+   * Older code drops the {@link Saves}, so `has` can say more than the file itself: which of them it holds.
+   */
+  copies: { id: string; saves: Saves; has: Saves; at: number }[];
   /**
    * The version that Drive holds: its copy, and Drive's time for it. Without a copy, Drive holds nothing
    * that can be read. Until the first sync, the copy is what the code before version 8 last knew of Drive.
