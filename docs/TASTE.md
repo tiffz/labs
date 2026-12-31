@@ -75,7 +75,7 @@ Follow this page when you draw. Never use it to hold back a finished screen, or 
 - **Stop means silence.** Each source has its own volume, and the click is heard over the song.
 - **Loop ends, repeats, the highlight and the sound agree.**
 - **People can set it by hand first.** Detection is an extra, with a way to check it by ear.
-- **Sounds and players come from `src/shared/audio`,** never a new synthetic stand-in.
+- **Sounds and players come from `src/shared/audio`,** never a new synthetic stand-in. Only a draft may use plain tones, and it says so.
 
 ## Speed
 

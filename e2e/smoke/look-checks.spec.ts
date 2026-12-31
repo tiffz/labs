@@ -60,6 +60,12 @@ const CASES: { rule: string; bad: string; good: string }[] = [
     good: `<div class="row">${PLAY}<button>Stop</button></div>`,
   },
   {
+    // Big letters have air above them that hides nothing.
+    rule: 'covers',
+    bad: '<p style="margin: 0">One word</p><h1 style="margin: 0; font-size: 160px; line-height: 0.3"><span>auld</span></h1>',
+    good: '<p style="margin: 0">One word</p><h1 style="margin: 0; font-size: 160px; line-height: 0.7"><span>auld</span></h1>',
+  },
+  {
     // Two bars that both stay put: no scroll can uncover the button.
     rule: 'covers',
     bad: `<div class="bar">${PLAY}</div><div class="bar">We use cookies here</div>`,
@@ -428,6 +434,34 @@ test('the command names the dead button, no live one, and what it could not tell
   }, png);
   // The page is wider than the screen, and the mark still lies round the green button.
   expect(beside).toEqual(['ffff00ff', 'ffff00ff']);
+});
+
+test('the command opens a draft at the moment its address names', async () => {
+  test.setTimeout(60_000);
+  const out = test.info().outputPath();
+  const file = path.join(out, 'draft.html');
+  fs.writeFileSync(
+    file,
+    `<!DOCTYPE html>${STYLE}<h1></h1><script>document.querySelector('h1').textContent = location.hash || 'Sing'</script>`
+  );
+  const ran = await look(
+    out,
+    ...[file, `${file}#wrong`, '--widths', '390', '--seconds', '4']
+  );
+  expect(ran.stderr).toBe('');
+  const [sing, wrong, ...more] = fs
+    .readdirSync(out)
+    .filter((name) => name.endsWith('.plain.png'))
+    .sort();
+  expect([sing.slice(-19), wrong.slice(-25), more]).toEqual([
+    'draft-390.plain.png',
+    'draft_wrong-390.plain.png',
+    [],
+  ]);
+  const [one, other] = [sing, wrong].map((name) =>
+    fs.readFileSync(path.join(out, name), 'base64')
+  );
+  expect(one).not.toBe(other);
 });
 
 test('the command says when a page is not there, and gives up on one that freezes', async ({
