@@ -3,7 +3,13 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isGestureLocalChangePending } from './gestureChangeBus';
 import { gestureDb } from './gestureDb';
-import { applyGestureMergedPayload, supplementPackFilesFromLocalIndex } from './gestureLocalData';
+import { LabsDriveLocalChangedError } from '../../shared/drive/labsDriveWriteBaseline';
+import {
+  applyGestureMergedPayload,
+  readGestureLocalPayload,
+  recordGestureDraw,
+  supplementPackFilesFromLocalIndex,
+} from './gestureLocalData';
 
 describe('applyGestureMergedPayload', () => {
   beforeEach(async () => {
@@ -168,5 +174,20 @@ describe('applyGestureMergedPayload', () => {
     });
     expect(await gestureDb.packs.count()).toBe(1);
     expect(isGestureLocalChangePending()).toBe(false);
+  });
+
+  it('refuses to write over a drawing saved after the merge read the library', async () => {
+    const pack = {
+      id: 'pack-1',
+      driveFolderId: 'folder-1',
+      name: 'Cats',
+      linkedAt: '2026-01-01T00:00:00.000Z',
+      lastIndexedAt: '2026-01-01T00:00:00.000Z',
+    };
+    await gestureDb.packs.put(pack);
+    const basedOn = await readGestureLocalPayload();
+    await recordGestureDraw({ driveFileId: 'photo-1', packId: 'pack-1', durationMs: 1000 });
+    await expect(applyGestureMergedPayload(basedOn, basedOn)).rejects.toBeInstanceOf(LabsDriveLocalChangedError);
+    expect(await gestureDb.drawHistory.get('photo-1')).toBeDefined();
   });
 });

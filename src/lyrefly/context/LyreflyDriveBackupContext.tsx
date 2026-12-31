@@ -1,7 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- hook + provider share one Drive backup module */
 import {
   createContext,
-  useCallback,
   useContext,
   useMemo,
   type ReactNode,
@@ -16,7 +15,6 @@ import { getLabsDriveBackupRestrictionHashesFromEnv } from '../../shared/google/
 import { useLabsDriveSyncToastMessage } from '../../shared/google/useLabsDriveSyncToastMessage';
 import { useLabsGoogleSessionRefresh } from '../../shared/session/useLabsGoogleSessionRefresh';
 import { writeLyreflyLocalPayload } from '../drive/lyreflyLocalData';
-import type { LyreflySyncPayload } from '../drive/lyreflyDriveEnvelope';
 import { useLyreflyDriveBackup, lyreflyGoogleClientConfigured } from '../hooks/useLyreflyDriveBackup';
 
 export type LyreflyDriveBackupContextValue = {
@@ -40,11 +38,7 @@ export function useLyreflyDriveBackupContext(): LyreflyDriveBackupContextValue {
 }
 
 export function LyreflyDriveBackupProvider({ children }: { children: ReactNode }) {
-  const onMergePayload = useCallback(async (payload: LyreflySyncPayload) => {
-    await writeLyreflyLocalPayload(payload);
-  }, []);
-
-  const backup = useLyreflyDriveBackup({ onMergePayload });
+  const backup = useLyreflyDriveBackup({ onMergePayload: writeLyreflyLocalPayload });
 
   const { toastMessage, clearToast } = useLabsDriveSyncToastMessage(
     backup.message,

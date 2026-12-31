@@ -1,3 +1,4 @@
+import { assertLabsDriveLocalUnchanged } from '../../shared/drive/labsDriveWriteBaseline';
 import { getTombstonedFileIds } from '../drive/gestureDriveTombstones';
 import type { GesturePackFile, GestureSyncPayload } from '../types';
 import { gestureDb } from './gestureDb';
@@ -62,7 +63,10 @@ export function supplementPackFilesFromLocalIndex(params: {
 }
 
 /** Reports no local change: these rows came from Drive, and a report would push them straight back. */
-export async function applyGestureMergedPayload(payload: GestureSyncPayload): Promise<void> {
+export async function applyGestureMergedPayload(
+  payload: GestureSyncPayload,
+  basedOn?: GestureSyncPayload,
+): Promise<void> {
   const validPackIds = new Set(payload.packs.map((p) => p.id));
   const tombstonedFileIds = getTombstonedFileIds();
   const existingPacks = await gestureDb.packs.toArray();
@@ -115,6 +119,7 @@ export async function applyGestureMergedPayload(payload: GestureSyncPayload): Pr
       gestureDb.uploadDirectoryHandles,
     ],
     async () => {
+      assertLabsDriveLocalUnchanged(await readGestureLocalPayload(), basedOn);
       const orphanManifest = await gestureDb.uploadManifestFiles
         .filter((row) => !validPackIds.has(row.packId))
         .toArray();

@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { lyreflyDb } from '../db/lyreflyDb';
-import { writeLyreflyLocalPayload } from './lyreflyLocalData';
+import { LabsDriveLocalChangedError } from '../../shared/drive/labsDriveWriteBaseline';
+import { readLyreflyLocalPayload, writeLyreflyLocalPayload } from './lyreflyLocalData';
 
 describe('writeLyreflyLocalPayload', () => {
   beforeEach(async () => {
@@ -54,5 +55,14 @@ describe('writeLyreflyLocalPayload', () => {
 
     const row = await lyreflyDb.projects.get('proj-1');
     expect(row?.projectFolderId).toBe('drive-folder-abc');
+  });
+
+  it('refuses to write over a project made after the merge read the library', async () => {
+    const basedOn = await readLyreflyLocalPayload();
+    await writeLyreflyLocalPayload({
+      projects: [{ id: 'proj-new', title: 'Made mid-sync', status: 'draft', updatedAt: '2026-07-17T00:00:00.000Z' }],
+    });
+    await expect(writeLyreflyLocalPayload(basedOn, basedOn)).rejects.toBeInstanceOf(LabsDriveLocalChangedError);
+    expect(await lyreflyDb.projects.get('proj-new')).toBeDefined();
   });
 });

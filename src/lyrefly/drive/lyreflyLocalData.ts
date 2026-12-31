@@ -1,3 +1,4 @@
+import { assertLabsDriveLocalUnchanged } from '../../shared/drive/labsDriveWriteBaseline';
 import { lyreflyDb } from '../db/lyreflyDb';
 import { projectToSummary, type ComicProject } from '../types';
 import type { LyreflySyncPayload } from './lyreflyDriveEnvelope';
@@ -22,7 +23,10 @@ export async function readLyreflyLocalPayload(): Promise<LyreflySyncPayload> {
   };
 }
 
-export async function writeLyreflyLocalPayload(payload: LyreflySyncPayload): Promise<void> {
+export async function writeLyreflyLocalPayload(
+  payload: LyreflySyncPayload,
+  basedOn?: Pick<LyreflySyncPayload, 'projects'>,
+): Promise<void> {
   // Identities never delete. Write a merged row only when it is newer than what is here now: the
   // payload was read before the Drive fetch, so an edit made while the sync ran is newer than it
   // and must not be put back to the copy from the start of the sync.
@@ -47,6 +51,8 @@ export async function writeLyreflyLocalPayload(payload: LyreflySyncPayload): Pro
   await lyreflyDb.transaction('rw', lyreflyDb.projects, async () => {
     const incomingIds = new Set(payload.projects.map((p) => p.id));
     const existing = await lyreflyDb.projects.toArray();
+    // Only projects need this: every other table above keeps a row that is newer than the merge.
+    assertLabsDriveLocalUnchanged(existing.map(projectToSummary), basedOn?.projects);
     for (const project of existing) {
       if (!incomingIds.has(project.id)) {
         await lyreflyDb.projects.delete(project.id);

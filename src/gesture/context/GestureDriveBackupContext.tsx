@@ -1,7 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- hook + provider share one Drive backup module */
 import {
   createContext,
-  useCallback,
   useContext,
   useMemo,
   type ReactNode,
@@ -15,7 +14,6 @@ import { getLabsDriveBackupRestrictionHashesFromEnv } from '../../shared/google/
 import { useLabsGoogleSessionRefresh } from '../../shared/session/useLabsGoogleSessionRefresh';
 import { applyGestureMergedPayload } from '../db/gestureLocalData';
 import { resetGestureDriveAccessTokenFlight } from '../drive/readGestureDriveAccessToken';
-import type { GestureSyncPayload } from '../types';
 import {
   gestureGoogleClientConfigured,
   useGestureDriveBackup,
@@ -48,11 +46,7 @@ export function useGestureDriveBackupContext(): GestureDriveBackupContextValue {
 }
 
 export function GestureDriveBackupProvider({ children }: { children: ReactNode }) {
-  const onMergePayload = useCallback(async (payload: GestureSyncPayload) => {
-    await applyGestureMergedPayload(payload);
-  }, []);
-
-  const backup = useGestureDriveBackup({ onMergePayload });
+  const backup = useGestureDriveBackup({ onMergePayload: applyGestureMergedPayload });
 
   useLabsGoogleSessionRefresh(() => {
     resetGestureDriveAccessTokenFlight();

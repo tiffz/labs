@@ -17,7 +17,6 @@ import { getLabsDriveBackupRestrictionHashesFromEnv } from '../../shared/google/
 import { useLabsDriveSyncToastMessage } from '../../shared/google/useLabsDriveSyncToastMessage';
 import { useLabsGoogleSessionRefresh } from '../../shared/session/useLabsGoogleSessionRefresh';
 import { writeZineboxLocalPayload } from '../drive/zineboxLocalData';
-import type { ZineboxSyncPayload } from '../drive/zineboxDriveEnvelope';
 import {
   useZineboxDriveBackup,
   zineboxGoogleClientConfigured,
@@ -53,11 +52,7 @@ export function ZineboxDriveBackupProvider({ children }: { children: ReactNode }
     setAppToast(message);
   }, []);
 
-  const onMergePayload = useCallback(async (payload: ZineboxSyncPayload) => {
-    await writeZineboxLocalPayload(payload);
-  }, []);
-
-  const backup = useZineboxDriveBackup({ onMergePayload });
+  const backup = useZineboxDriveBackup({ onMergePayload: writeZineboxLocalPayload });
 
   const { toastMessage: driveSyncToast, clearToast: clearDriveSyncToast } = useLabsDriveSyncToastMessage(
     backup.message,
