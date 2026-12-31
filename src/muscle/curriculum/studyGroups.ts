@@ -283,19 +283,6 @@ export function getStudyGroupsForModule(moduleId: MuscleRegion): StudyGroup[] {
   return STUDY_GROUPS_BY_MODULE[moduleId] ?? [];
 }
 
-export function findStudyGroupById(moduleId: MuscleRegion, groupId: string): StudyGroup | undefined {
-  const walk = (groups: StudyGroup[]): StudyGroup | undefined => {
-    for (const g of groups) {
-      if (g.id === groupId) return g;
-      const nested = g.children.filter((c): c is StudyGroup => !isStudyGroupNodeRef(c));
-      const found = walk(nested);
-      if (found) return found;
-    }
-    return undefined;
-  };
-  return walk(getStudyGroupsForModule(moduleId));
-}
-
 /** Match a focused set of node ids to the nearest study group (order-insensitive). */
 export function findStudyGroupByNodeIds(
   moduleId: MuscleRegion,

@@ -35,7 +35,10 @@
       }
     ]
   },
-  "siblings": "Ruled out: the cat climbing into the box, which hides its button. Waiting 6 s for the cat did not fail the old test. The new test does not depend on that button. Two boxes can share a label (10 of 20,000 swaps kept theirs), so the test compares the drawing.",
+  "siblings": {
+    "search": "Every getAttribute, innerHTML, textContent and boundingBox in the Cats browser tests, on 2026-12-30, for one read straight after an action and used as the 'before'. The others read before the first action, or wait. Ruled out as the cause here: the cat climbing into the box, which hides its button.",
+    "found": []
+  },
   "wrongIf": "The test fails while expecting a look other than the starting one.",
   "fix": {
     "prs": ["this"],

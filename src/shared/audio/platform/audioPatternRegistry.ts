@@ -65,12 +65,6 @@ export const AUDIO_PATTERN_REGISTRY: Record<string, AppAudioPattern> = {
     drumScheduler: 'look-ahead-precise',
     mixBus: 'labs-audio-mix-bus',
   },
-  piano: {
-    clock: 'score-transport',
-    metronomeScheduler: 'look-ahead-score',
-    drumScheduler: 'look-ahead-score',
-    mixBus: 'labs-audio-mix-bus',
-  },
   scales: {
     clock: 'score-transport',
     metronomeScheduler: 'look-ahead-score',

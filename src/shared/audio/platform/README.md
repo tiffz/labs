@@ -6,14 +6,14 @@ Unified clocks, look-ahead scheduling, mix bus, drum players, and metronome UI f
 
 ## Layout
 
-| Directory     | Purpose                                                                            |
-| ------------- | ---------------------------------------------------------------------------------- |
-| `clocks/`     | `AudioClockSource` implementations — master, loop transport, score, media timeline |
-| `scheduling/` | `LookAheadAudioScheduler`, `scheduleDrumPatternWindow`, drum adapters              |
-| `mix/`        | `LabsAudioMixBus`, `useAudioMixBus`                                                |
-| `players/`    | `createDrumAudioPlayer` factory                                                    |
-| `metronome/`  | Preferences, `MetronomeRuntimeCoordinator`, split control UI                       |
-| `hooks/`      | Media-timeline metronome + drum schedulers                                         |
+| Directory     | Purpose                                                |
+| ------------- | ------------------------------------------------------ |
+| `clocks/`     | `MediaTimelineClock` and its timing helpers (Stanza)   |
+| `scheduling/` | `LookAheadAudioScheduler`, `scheduleDrumPatternWindow` |
+| `mix/`        | `LabsAudioMixBus`, `useAudioMixBus`                    |
+| `players/`    | `createDrumAudioPlayer` factory                        |
+| `metronome/`  | Preferences and split control UI                       |
+| `hooks/`      | Media-timeline metronome + drum schedulers             |
 
 ## Rules
 
@@ -23,14 +23,6 @@ Unified clocks, look-ahead scheduling, mix bus, drum players, and metronome UI f
 4. **Mix** — bind app sliders to `useAudioMixBus`; do not duplicate gain math.
 5. Register app patterns in `audioPatternRegistry.ts`; guardrails in `audioPatternRegistry.test.ts`.
 
-## Quick imports
+## Imports
 
-```ts
-import {
-  MediaTimelineClock,
-  scheduleDrumPatternWindow,
-  useAudioMixBus,
-  MetronomeSplitControl,
-  useMetronomePreferences,
-} from '../../shared/audio/platform';
-```
+Import from the file you need, or from `platform/metronome`. There is no top-level barrel.

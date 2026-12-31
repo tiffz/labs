@@ -42,7 +42,7 @@ Apply to each hotspot before calling the split "done":
 - [ ] Existing unit tests pass without modification.
 - [ ] `npm run typecheck` and `npx eslint <touched files>` are clean.
 - [ ] Knip is clean after the split (new shared helpers aren't dead code).
-- [ ] Visual-regression snapshots unchanged.
+- [ ] Visual-regression snapshots unchanged. If one changed, behavior changed: fix the code, not the snapshot.
 
 ## Per-hotspot notes (Phase 4 rollout targets)
 

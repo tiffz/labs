@@ -1,9 +1,9 @@
 import type { EncoreMediaLink, EncoreSong } from '../types';
 import type { SpotifyPlaylistTrackRow } from '../spotify/spotifyApi';
 import type { YouTubePlaylistItemRow } from '../youtube/youtubePlaylistApi';
-import { parseYoutubeTitleForSong, parseYoutubeTitleForSongWithContext } from './parseYoutubeTitleForSong';
+import { parseYoutubeTitleForSongWithContext } from './parseYoutubeTitleForSong';
 
-export { parseYoutubeTitleForSong, parseYoutubeTitleForSongWithContext };
+export { parseYoutubeTitleForSongWithContext };
 
 export type ImportRowKind = 'paired' | 'spotify_only' | 'youtube_only';
 

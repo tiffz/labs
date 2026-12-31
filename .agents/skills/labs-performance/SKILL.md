@@ -1,6 +1,6 @@
 ---
 name: labs-performance
-description: Profiles and fixes Labs interaction and sustained performance using CUJ budgets, Playwright interaction smokes, React render isolation, and Chrome trace when needed. Use when users report laggy UI, radio/checkbox delay, grid jank, or when adding performance benchmarks for critical user journeys.
+description: Profile and fix slow or janky UI against journey budgets. Use for laggy controls, slow grids, stutter, or when adding performance benchmarks for a critical user journey.
 ---
 
 # Labs performance
@@ -8,8 +8,6 @@ description: Profiles and fixes Labs interaction and sustained performance using
 **Read first:** [`docs/PERFORMANCE.md`](../../../docs/PERFORMANCE.md).  
 **Budgets (canonical thresholds + enforcement points):** [`docs/PERFORMANCE_BUDGETS.md`](../../../docs/PERFORMANCE_BUDGETS.md).  
 **Journeys:** [`docs/CRITICAL_USER_JOURNEYS.md`](../../../docs/CRITICAL_USER_JOURNEYS.md) → app `src/<app>/CUJs.md`.
-
-Optional deep trace audit: user-global skill **`web-perf`** (Chrome DevTools MCP) when configured.
 
 ## When to activate
 
@@ -31,7 +29,7 @@ npm run dev
 # Hard refresh affected route — HMR hides render-cascade bugs
 ```
 
-Use **`cursor-ide-browser`** or DevTools:
+Use DevTools in whatever browser your tool gives you. No DevTools? Measure with `e2e/helpers/interactionLatency.ts` instead.
 
 - React **Profiler** — record while repeating the laggy click; look for unexpected grid/card re-renders
 - **Performance** panel — long tasks > 50 ms on click

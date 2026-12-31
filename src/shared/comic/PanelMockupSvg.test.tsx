@@ -3,8 +3,16 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { defaultGeneratedLayout } from './layoutGenerate';
-import { defaultFillsForLayout } from './layoutPresets';
 import { PanelMockupSvg } from './PanelMockupSvg';
+import type { PanelFillSpec, PanelLayoutSpec } from './types';
+
+const defaultFillsForLayout = (layout: PanelLayoutSpec): PanelFillSpec[] =>
+  layout.panels.map((_, panelIndex) => ({
+    panelIndex,
+    composition: 'horizon-scene',
+    blocks: [],
+    text: { kind: 'none' },
+  }));
 
 describe('PanelMockupSvg background images', () => {
   it('renders no <image> elements when no background image is set', () => {

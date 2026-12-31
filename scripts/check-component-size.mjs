@@ -3,7 +3,7 @@
  * Fast 600-line new-file size ratchet (shared with `src/shared/componentSizeGuardrails.test.ts`).
  *
  * Wired into `npm run verify:quick` so oversized new files are caught in ~0.1s before commit,
- * not during the pre-commit Vitest hook (docs/PROCESS_BACKLOG.md).
+ * not during the pre-commit Vitest hook.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 export const COMPONENT_SIZE_THRESHOLD = 600;
 export const COMPONENT_SIZE_EXEMPT =
-  /(?:\.test\.|\.stories\.|generatedSharedCatalog|atlasMeshRegistry)|\.d\.ts$/;
+  /(?:\.test\.|\.stories\.|atlasMeshRegistry)|\.d\.ts$/;
 
 function walkTs(dir) {
   const out = [];

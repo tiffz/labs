@@ -1,7 +1,7 @@
 # Critical user journeys — Color Sight Trainer
 
 Durable workflows for manual checks, agent verification, and performance benchmarks.  
-UX sketch skill: [`labs-ux-journey`](../../.cursor/skills/labs-ux-journey/SKILL.md). Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
+UX sketch skill: [`labs-ux-journey`](../../.agents/skills/labs-ux-journey/SKILL.md). Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
 ---
 

@@ -106,21 +106,6 @@ export function estimateCompressedSize(
   return Math.round(size);
 }
 
-export function getCompressionDescription(options: PDFGenerationOptions): string {
-  if (options.compressionPreset !== 'custom') {
-    return COMPRESSION_PRESETS[options.compressionPreset].description;
-  }
-
-  const parts: string[] = [];
-  if (options.convertToJpeg) {
-    parts.push(`JPEG ${Math.round(options.jpegQuality * 100)}%`);
-  }
-  if (options.reduceResolution) {
-    parts.push(`${Math.round(options.resolutionScale * 100)}% resolution`);
-  }
-  return parts.length > 0 ? parts.join(' + ') : 'Custom - no compression';
-}
-
 export function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 Bytes';
   const k = 1024;
@@ -237,4 +222,3 @@ export function paperDimensionToPoints(value: number, unit: 'in' | 'cm' | 'mm'):
   if (unit === 'mm') return (value / 25.4) * 72;
   return (value / 2.54) * 72;
 }
-

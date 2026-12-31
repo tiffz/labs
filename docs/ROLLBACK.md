@@ -26,7 +26,7 @@ Choose a recent commit from `origin/main` that predates the regression.
 
 1. Open Actions -> `Rollback Deployment`.
 2. Enter the full known-good `commit_sha`.
-3. Run once with `dry_run=true` to validate (recommended).
+3. Run once with `dry_run=true` to validate (recommended). It does not touch a deploy that is running.
 4. Run again with `dry_run=false` to deploy.
 
 ## Safety Rails

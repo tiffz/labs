@@ -461,7 +461,7 @@ describe('what the scope job picks for a real diff', () => {
 
   it('no other script or workflow hides where a moved file came from', () => {
     // These choose no test: they read names for private terms, ask about one file, or look only at files that still exist.
-    const exempt = ['check-opsec.mjs', 'agent-hooks/session-start.mjs', 'check-react-hooks-ratchet.mjs', 'check-knip-exports-ratchet.mjs'];
+    const exempt = ['check-opsec.mjs', 'agent-hooks/session-start.mjs', 'check-react-hooks-ratchet.mjs'];
     const files = ['scripts', '.github', '.husky'].flatMap((dir) =>
       readdirSync(path.join(ROOT, dir), { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile())
@@ -512,7 +512,7 @@ describe('the browser tests in ci.yml', () => {
     it.each([
       ['only Markdown', ['docs/a.md', 'src/shared/README.md'], 'skip'],
       ['only CI failure records', ['docs/ci-failures/foo.json'], 'skip'],
-      ['agent guidance and git hooks', ['.agents/rules/x.md', '.cursor/rules/x.mdc', '.claude/rules/x.md', '.husky/pre-commit'], 'skip'],
+      ['agent guidance and git hooks', ['.agents/rules/x.md', '.claude/rules/x.md', '.husky/pre-commit'], 'skip'],
       ['only unit tests', ['src/shared/agentHooks.test.ts', 'src/drums/foo.test.tsx'], 'skip'],
       ['Markdown and one app', ['docs/a.md', 'src/drums/App.tsx'], 'scoped'],
       ['one app plus shared unit test and CI failure record', ['src/stanza/App.tsx', 'src/shared/foo.test.ts', 'docs/ci-failures/foo.json'], 'scoped'],
@@ -588,7 +588,7 @@ describe('skipping the nightly: has this commit already passed in full?', () => 
   it('every audit job asks first, and a skipped night reports nothing', () => {
     const names = [...NIGHTLY.split(/^jobs:$/m)[1].matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
     const audits = names.filter((n) => n !== 'needed' && n !== 'notify');
-    expect(audits.length).toBeGreaterThan(3);
+    expect(audits).toEqual(['vitest-cold', 'playwright-cold', 'lighthouse-portfolio']);
     for (const job of audits) {
       expect(jobText(NIGHTLY, job), job).toMatch(/^ {4}needs: needed$/m);
       expect(jobText(NIGHTLY, job), job).toMatch(/^ {4}if: needs\.needed\.outputs\.run != 'false'$/m);

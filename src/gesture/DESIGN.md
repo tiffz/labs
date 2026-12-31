@@ -14,7 +14,7 @@ Elevated defaults within the same family:
 
 - **Canvas wash** — dual radial gradients on `--gesture-app-bg` (sage + warm linen); fixed attachment. No headline gradients.
 - **Display type** — **Fraunces** for wordmark + section display; Cormorant for debrief stats / empty titles; Inter for UI.
-- **Wordmark** — `GestureWordmark`: Fraunces text-only **“The Gesture Room”** (no logomark; “The” slightly lighter). Favicon: monoline italic **g** (O2 upward hook, open tail) in [`design/gestureLogomarkPath.ts`](design/gestureLogomarkPath.ts).
+- **Wordmark** — `GestureWordmark`: Fraunces text-only **“The Gesture Room”** (no logomark; “The” slightly lighter). Favicon: monoline italic **g** (O2 upward hook, open tail) in [`favicon-gesture.svg`](../../public/icons/favicon-gesture.svg).
 - **Tabs** — segmented pill control on frosted paper, not underline tabs.
 - **Surfaces** — paper cards with hairline borders + optional `backdrop-filter`; still **no drop shadows** on chrome.
 - **Motion** — transform/opacity only (`--gesture-ease-out`); preview zoom on hover; card stagger on grid load. Respect `prefers-reduced-motion`.
@@ -28,7 +28,7 @@ Elevated defaults within the same family:
 | Surface      | `#f7f5f1` `--gesture-card-bg`     | Cards, menus, inputs               |
 | Ink          | `#2f332c` `--gesture-ink`         | Headings, primary text             |
 | Muted        | `#6f6c65` `--gesture-text-muted`  | Secondary copy, meta               |
-| Accent       | `#5f8566` `--gesture-accent`      | Buttons, links, progress, selected |
+| Accent       | `#4a6f51` `--gesture-accent`      | Buttons, links, progress, selected |
 | Accent hover | `#4d7154`                         | Button hover                       |
 | Soft sage    | `#d8e0d9` `--gesture-accent-soft` | Selection wash, drop zone          |
 | Warm neutral | `#e5dfd6` `--gesture-accent-warm` | Error banners, subtle fills        |
@@ -39,7 +39,7 @@ Elevated defaults within the same family:
 
 - **UI:** Inter (via app shell).
 - **Display:** Fraunces — wordmark (`GestureWordmark`); Cormorant for debrief h1, empty stat titles, debrief stat numbers only.
-- **Wordmark:** text-only Fraunces — `gesture-wordmark-*` in CSS. Favicon path in [`design/gestureLogomarkPath.ts`](design/gestureLogomarkPath.ts).
+- **Wordmark:** text-only Fraunces — `gesture-wordmark-*` in CSS. Favicon path in [`favicon-gesture.svg`](../../public/icons/favicon-gesture.svg).
 - **Section labels:** 0.68rem, uppercase, wide letter-spacing (`gesture-practice-label`).
 - **Body:** 0.92–0.98rem, relaxed line-height (~1.5–1.6).
 

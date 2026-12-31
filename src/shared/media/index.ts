@@ -1,5 +1,4 @@
 export {
-  LabsWikimediaImageSearch,
   type LabsWikimediaImageSearchProps,
   type LabsWikimediaImageSearchVariant,
 } from './LabsWikimediaImageSearch';
@@ -10,9 +9,7 @@ export {
   type LabsWikimediaImageFieldValue,
 } from './LabsWikimediaImageField';
 export {
-  fetchRandomScenicWikimediaImage,
   fetchScenicWikimediaImageForQuery,
-  fetchWikimediaResults,
   type LabsWikimediaImageResult,
 } from './labsWikimediaScenic';
-export { classifyWikimediaLicense, type LabsWikimediaLicenseFilter } from './wikimediaLicense';
+export { type LabsWikimediaLicenseFilter } from './wikimediaLicense';

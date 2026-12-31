@@ -35,7 +35,15 @@
       }
     ]
   },
-  "siblings": "Chords queued its clicks 0.5 s ahead too, and now queues them 1 s ahead. Stanza follows a player that can seek, so it keeps 0.5 s.",
+  "siblings": {
+    "search": "The other apps that queue clicks beside chords or drums. Stanza queues 0.5 s ahead on purpose: it follows a player that can seek.",
+    "found": [
+      {
+        "where": "Chords: its clicks were queued 0.5 s ahead, and are now queued 1 s ahead",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "A click goes missing in a run whose page never stalled for more than half a second.",
   "fix": {
     "prs": ["this"],

@@ -11,7 +11,7 @@
  *   node scripts/review-visual-diffs.mjs [run-id] --import   # then copy the actuals into baselines
  *
  * With no run id, it takes the newest failed CI/CD run on the current branch. Importing never
- * happens without --import: judge every diff first (skill labs-visual-judge).
+ * happens without --import: judge every diff first (skill labs-visual-regression).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, statSync } from 'node:fs';

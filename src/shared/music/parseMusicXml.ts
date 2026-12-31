@@ -489,7 +489,7 @@ function applyNavigationToMeasures(parts: ScorePart[], navigation: ScoreNavigati
 }
 
 /**
- * Parse partwise MusicXML from an existing {@link Document} (browser DOM or Node linkedom/happy-dom).
+ * Parse partwise MusicXML from an existing {@link Document} (browser DOM or Node jsdom).
  */
 export function parseMusicXmlFromDocument(doc: Document): PianoScore & { sections?: ParsedSections[] } {
   const errorNode = doc.querySelector('parsererror');

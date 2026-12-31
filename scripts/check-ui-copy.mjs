@@ -18,7 +18,7 @@ const srcRoot = path.join(repoRoot, 'src');
 const EM_DASH = '\u2014';
 
 /** Paths skipped entirely (tests, generated). */
-const SKIP_DIR_PARTS = new Set(['__test__', 'generatedSharedCatalog.ts']);
+const SKIP_DIR_PARTS = new Set(['__test__']);
 
 /** File path substrings that may legitimately contain em dashes in copy fixtures. */
 const ALLOWLIST_PATH_SNIPPETS = ['COPY_STYLE.md', '.test.', '.spec.'];
@@ -108,7 +108,7 @@ function inUserVisibleString(line, needle) {
 
 /**
  * AST-based JSX text extraction (TypeScript compiler API, already a repo
- * dependency — see scripts/generate-shared-catalog.mjs). Returns one entry
+ * dependency). Returns one entry
  * per physical line of rendered JSX text, correctly handling text that
  * wraps across multiple source lines inside a single JSXText node — the
  * gap a same-line regex heuristic cannot see.

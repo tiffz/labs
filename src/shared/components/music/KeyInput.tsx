@@ -17,7 +17,6 @@ import {
   musicInputRootClass,
   type MusicInputAppearance,
 } from './musicInputAppearance';
-export { KeyInputMenu, KeyModeToggle, KeyRelativeSwitch } from './KeyInputMenuParts';
 export type { KeyInputMenuProps, KeyModeToggleProps, KeyRelativeSwitchProps } from './KeyInputMenuParts';
 import './keyInput.css';
 

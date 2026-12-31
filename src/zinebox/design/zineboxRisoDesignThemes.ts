@@ -267,7 +267,3 @@ export const ZINEBOX_RISO_LAB_THEMES: readonly ZineboxDesignTheme[] = [
     },
   ),
 ];
-
-export function isZineboxRisoThemeId(id: string): boolean {
-  return ZINEBOX_RISO_LAB_THEMES.some((t) => t.id === id);
-}

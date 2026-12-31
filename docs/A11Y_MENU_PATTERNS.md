@@ -2,7 +2,7 @@
 
 Keyboard and focus patterns for Labs dropdowns, popovers, and settings panels. Canonical human detail: [`STYLE_GUIDE.md`](../STYLE_GUIDE.md) § Focus and motion. **Focus ring theming (tokens, inset vs outset, app shells):** [`FOCUS_THEMING.md`](FOCUS_THEMING.md).
 
-**Enforcement:** `.cursor/rules/react-a11y.mdc` · `eslint-plugin-jsx-a11y` · `npm run check:menu-a11y`
+**Enforcement:** `.agents/rules/ui.md` · `eslint-plugin-jsx-a11y` · `npm run check:menu-a11y`
 
 ## Triggers (buttons that open menus)
 

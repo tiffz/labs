@@ -1,3 +1,4 @@
+import { triggerBlobDownload } from '../../shared/utils/triggerBlobDownload';
 import type { MixamZipEntry } from '../../shared/zine';
 import {
   blankPageDataUrl,
@@ -5,18 +6,14 @@ import {
   bookletReadingPagesToSpreadViews,
   combineToSpreadImage,
   composeVerticalScrollBlob,
-  downloadBlob,
   loadImageFromDataUrl,
   splitSpreadImage,
 } from '../../shared/zine';
 import type { BookletPageInfo, SpreadInfo } from '../types';
 import { buildBookPages } from './spreadPairing';
-import {
-  buildBookletPageZipEntries,
-  downloadBookletPagesZip,
-} from './bookletPagesZip';
+import { downloadBookletPagesZip } from './bookletPagesZip';
 
-export { buildBookletPageZipEntries, downloadBookletPagesZip };
+export { downloadBookletPagesZip };
 export { composeVerticalScrollBlob } from '../../shared/zine';
 
 function safeBaseName(baseFileName: string): string {
@@ -60,7 +57,7 @@ export async function downloadBookletVerticalScroll(
   const segments = await collectVerticalScrollSegments(pages, spreads);
   const blob = await composeVerticalScrollBlob(segments);
   const fileName = `${safeBaseName(baseFileName)}-scroll.jpg`;
-  downloadBlob(blob, fileName);
+  triggerBlobDownload(blob, fileName);
   return { fileName };
 }
 
@@ -146,6 +143,6 @@ export async function downloadBookletSpreadsZip(
   }
   const zipBlob = await buildMixamZipBlob(entries);
   const fileName = `${safeBaseName(baseFileName)}-spreads.zip`;
-  downloadBlob(zipBlob, fileName);
+  triggerBlobDownload(zipBlob, fileName);
   return { entryCount: entries.length, fileName };
 }

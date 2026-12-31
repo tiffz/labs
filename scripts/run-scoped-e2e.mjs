@@ -16,126 +16,59 @@ import { join } from 'node:path';
 import { QUARANTINE_TAG } from './e2eQuarantine.mjs';
 import { playwrightTests } from './e2eReach.mjs';
 import { MAX_TEST_RUNS, lateSpecs, repeatableSpecs, runLate } from './e2eRepeat.mjs';
+import { listApps } from './lib/appPages.mjs';
 import { listChangedFiles, needsFullE2eSmoke, resolveBaseRef } from './lib/changedFiles.mjs';
 import { scopedSpecsForApp, scopedTestList } from './scopedE2eSpecs.mjs';
 
 /**
- * Explicit per-app entries. An app's own specs are added automatically, by name or folder
- * (scopedE2eSpecs.mjs); list only cross-app specs and greps here.
+ * Extra specs per app; an app without any needs no row. Every app gets its own specs, by name or
+ * folder (scopedE2eSpecs.mjs), its boot test and its phone check. List only cross-app specs here.
  */
 const APP_SMOKE_SPECS = {
   encore: [
     'e2e/smoke/drive-sync-merge-guards.spec.ts',
     'e2e/smoke/layout-heuristics-encore.spec.ts',
     'e2e/smoke/scroll-sanity-encore.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/encore/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/encore/' },
   ],
   gesture: [
     'e2e/smoke/drive-sync-merge-guards.spec.ts',
     'e2e/smoke/layout-heuristics-gesture.spec.ts',
     'e2e/smoke/scroll-sanity-gesture.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/gesture/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/gesture/' },
   ],
-  sight: [
-    'e2e/smoke/layout-heuristics-sight.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/sight/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/sight/' },
-  ],
+  sight: ['e2e/smoke/layout-heuristics-sight.spec.ts'],
   drums: [
     'e2e/smoke/metronome-advanced-settings.spec.ts',
     'e2e/smoke/layout-heuristics-drums.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/drums/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/drums/' },
   ],
   stanza: [
     'e2e/smoke/drive-sync-merge-guards.spec.ts',
     'e2e/smoke/layout-heuristics-stanza.spec.ts',
     'e2e/smoke/scroll-sanity-stanza.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/stanza/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/stanza/' },
   ],
-  words: [
-    'e2e/smoke/layout-heuristics-words.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/words/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/words/' },
-  ],
-  chords: [
-    'e2e/smoke/layout-heuristics-chords.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/chords/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/chords/' },
-  ],
-  story: [
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/story/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/story/' },
-  ],
+  words: ['e2e/smoke/layout-heuristics-words.spec.ts'],
+  chords: ['e2e/smoke/layout-heuristics-chords.spec.ts'],
   zinebox: [
     'e2e/smoke/drive-sync-merge-guards.spec.ts',
     'e2e/smoke/layout-heuristics-zinebox.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/zinebox/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/zinebox/' },
   ],
-  lyrefly: [
-    'e2e/smoke/drive-sync-merge-guards.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/lyrefly/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/lyrefly/' },
-  ],
-  palette: [
-    'e2e/smoke/palettegen.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/palette/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/palette/' },
-  ],
-  scrapboard: [
-    'e2e/smoke/scrapboard.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/scrapboard/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/scrapboard/' },
-  ],
-  muscle: [
-    'e2e/smoke/layout-heuristics-muscle.spec.ts',
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/muscle/' },
-  ],
-  midi: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/midi/' }],
-  maqam: [
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/maqam/' },
-  ],
-  cats: [
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/cats/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/cats/' },
-  ],
-  corp: [
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/corp/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/corp/' },
-  ],
-  count: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/count/' }],
-  forms: [
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/forms/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/forms/' },
-  ],
-  melodia: [
-    'e2e/smoke/layout-heuristics-melodia.spec.ts',
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/melodia/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/melodia/' },
-  ],
-  pitch: [
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/pitch/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/pitch/' },
-  ],
-  scales: [{ file: 'e2e/smoke/app-shells.spec.ts', grep: '/scales/' }],
-  ui: [
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/ui/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/ui/' },
-  ],
-  zines: [
-    { file: 'e2e/smoke/app-shells.spec.ts', grep: '/zines/' },
-    { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: '/zines/' },
-  ],
+  lyrefly: ['e2e/smoke/drive-sync-merge-guards.spec.ts'],
+  palette: ['e2e/smoke/palettegen.spec.ts'],
+  scrapboard: ['e2e/smoke/scrapboard.spec.ts'],
+  muscle: ['e2e/smoke/layout-heuristics-muscle.spec.ts'],
+  melodia: ['e2e/smoke/layout-heuristics-melodia.spec.ts'],
   labsHome: [
     'e2e/home-init.spec.ts',
     { file: 'e2e/smoke/app-shells.spec.ts', grep: 'boots /$' },
     { file: 'e2e/smoke/responsive-all-apps.spec.ts', grep: 'floor /$' },
   ],
 };
+
+/** The boot test and the phone check of one app. Muscle boots in its own spec (`ownBootSpec`). */
+const shellSpecs = (app) =>
+  [...(app === 'muscle' ? [] : ['app-shells']), 'responsive-all-apps'].map((spec) => ({
+    file: `e2e/smoke/${spec}.spec.ts`,
+    grep: `/${app}/`,
+  }));
 
 /** Write Playwright test-list lines to a file, hand its path to `run`, and return the exit code. */
 function withTestList(lines, run) {
@@ -232,9 +165,10 @@ if (apps.length === 0) {
 }
 
 const entries = [];
+const knownApps = listApps();
 for (const app of apps) {
-  const explicit = APP_SMOKE_SPECS[app];
-  if (!explicit) runFullSmoke(`no scoped map for ${app}`, replaced);
+  const explicit = [...(APP_SMOKE_SPECS[app] ?? []), ...(knownApps.includes(app) ? shellSpecs(app) : [])];
+  if (explicit.length === 0) runFullSmoke(`${app} is not an app`, replaced);
   entries.push(...scopedSpecsForApp(app, explicit));
 }
 

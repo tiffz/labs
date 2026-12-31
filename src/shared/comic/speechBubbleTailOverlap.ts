@@ -189,12 +189,3 @@ export function bubblesTailsOverlap(a: SpeechBubbleLayout, b: SpeechBubbleLayout
   if (wedgeHitsBubbleBody(tailWedge(b), a)) return true;
   return false;
 }
-
-export function anyBubbleTailsOverlap(bubbles: SpeechBubbleLayout[]): boolean {
-  for (let i = 0; i < bubbles.length; i++) {
-    for (let j = i + 1; j < bubbles.length; j++) {
-      if (bubblesTailsOverlap(bubbles[i]!, bubbles[j]!)) return true;
-    }
-  }
-  return false;
-}

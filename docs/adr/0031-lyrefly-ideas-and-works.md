@@ -2,8 +2,7 @@
 
 ## Status
 
-**Accepted** (October 2026). Design and review:
-[`docs/design-explorations/lyrefly-one-work-model.md`](../design-explorations/lyrefly-one-work-model.md).
+**Accepted** (October 2026).
 
 ## Context
 

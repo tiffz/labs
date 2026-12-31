@@ -110,7 +110,7 @@ function judge({ runIds, branches, pixels }) {
       const size = min === max ? `${max}` : `${min} to ${max}`;
       return {
         verdict: 'same-diff',
-        advice: `Same ${size}-pixel diff every run: a real change that needs one verdict, not a flake. Use skill labs-visual-judge.`,
+        advice: `Same ${size}-pixel diff every run: a real change that needs one verdict, not a flake. Use skill labs-visual-regression.`,
       };
     }
   }

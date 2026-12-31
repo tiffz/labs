@@ -10,9 +10,9 @@ import { describe, expect, it } from 'vitest';
  * until the Bravura music font is loaded, or it flashes fallback glyphs on cold load
  * (detached noteheads). The shared gate is `useVexFlowMusicFontReady()` (React) /
  * `ensureVexFlowFontsLoaded()` (imperative/export). Policy:
- * `.agents/rules/playback-ui-regressions.md` § Music font gate.
+ * `.agents/rules/playback.md` ("Music font").
  *
- * This is the `single-surface-guard` fix (docs/QUALITY_TOURNAMENT_2026-07.md Class A):
+ * This is the `single-surface-guard` fix (docs/CONTINUOUS_PROCESS_IMPROVEMENT.md):
  * the gate previously lived only on the drum surfaces. This test walks EVERY module
  * that constructs a VexFlow `Renderer` and asserts it routes through the gate, so a
  * new notation surface cannot silently skip it. Known-uncovered surfaces are on the

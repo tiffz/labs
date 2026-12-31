@@ -45,7 +45,3 @@ export function normalizeProgressionSeparators(input: string): string {
   const tokens = splitProgressionInput(input);
   return tokens.length > 0 ? joinProgressionTokens(tokens) : input.trim();
 }
-
-/** Human-readable separator examples for placeholders and errors. */
-export const CHORD_PROGRESSION_SEPARATOR_EXAMPLES =
-  '– — - , ; | → -> => or spaced /';

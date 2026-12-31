@@ -1,6 +1,6 @@
 ---
 name: labs-muscle-anatomy-export
-description: Z-Anatomy Blender export pipeline for Muscle Memory — audit coverage, export GLBs, validate budgets, sync bridge/registry, visual checklist. Use when exporting or fixing muscle 3D assets, atlas GLBs, or zAnatomyBridge.
+description: 'Z-Anatomy Blender export for Muscle Memory: coverage, GLBs, budgets, registry. Use when exporting or fixing muscle 3D assets, atlas GLBs, skin gaps or zAnatomyBridge.'
 ---
 
 # Labs muscle anatomy export
@@ -11,7 +11,7 @@ End-to-end workflow for Z-Anatomy → Muscle Memory GLBs. **Do not improvise** �
 
 - [`tools/muscle-anatomy/README.md`](../../../tools/muscle-anatomy/README.md) — prerequisites, CSV mapping, single-region Blender command
 - [`src/muscle/AGENTS.md`](../../../src/muscle/AGENTS.md) — runtime pitfalls, tests
-- [`docs/MUSCLE_QA.md`](../../../docs/MUSCLE_QA.md) — automated + visual QA (full-body atlas section)
+- [`src/muscle/CUJs.md`](../../../src/muscle/CUJs.md) § Manual checks — visual QA, full-body atlas
 - Budgets: [`src/muscle/muscleAssetPerfBudget.ts`](../../../src/muscle/muscleAssetPerfBudget.ts)
 
 ## When to use
@@ -101,7 +101,7 @@ Hard refresh `/muscle/#/` (Cmd+Shift+R) — HMR hides stale GLB cache.
 | Layer peel               | Depth 0 muscles readable; deeper peel reveals skeleton underneath                                                                      |
 | Orbit perf               | ~10 s manual drag without sustained judder (CUJ-001); deterministic budgets: `npx vitest run src/muscle/muscleAssetPerfBudget.test.ts` |
 
-Full protocol: [`docs/MUSCLE_QA.md`](../../../docs/MUSCLE_QA.md) § Full-body atlas.
+Full protocol: [`src/muscle/CUJs.md`](../../../src/muscle/CUJs.md) § Manual checks.
 
 ## Anti-patterns (learned)
 

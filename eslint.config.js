@@ -27,6 +27,7 @@ export default [
       'vite.config.js',
       'postcss.config.js',
       'tailwind.config.cjs',
+      'evals/**/*.mjs',
       'scripts/**/*.mjs',
       'scripts/**/*.js',
     ],
@@ -90,14 +91,6 @@ export default [
       // The two effect bugs this repo keeps writing: docs/REACT_EFFECTS.md.
       'labs-effects/guard-async-effect': 'error',
       'labs-effects/no-draft-reset-in-effect': 'error',
-      // Function size / complexity are held `off` here and tracked by an ADVISORY
-      // ratchet (scripts/check-complexity-ratchet.mjs, baseline complexity-baseline.json)
-      // that reports growth but never fails the build. The file-size guard
-      // (componentSizeGuardrails) catches whole god-files; these catch a single huge
-      // function or deeply-nested branch inside a small file. Burn the baseline down,
-      // then flip a rule to 'error' here and drop it from the ratchet's RULE_OVERRIDES.
-      complexity: 'off',
-      'max-lines-per-function': 'off',
       'react/react-in-jsx-scope': 'off',
       // Enforced after the SPA a11y audit. Keep these at 'error' so new
       // regressions block CI instead of silently accumulating.
@@ -169,7 +162,7 @@ export default [
   {
     files: [
       'src/shared/beat/regression/**/*.{ts,tsx}',
-      'src/shared/beat/bpmAccuracyTest.ts',
+      'evals/**/*.mjs',
       'scripts/**/*.{ts,mjs,js}',
     ],
     rules: {

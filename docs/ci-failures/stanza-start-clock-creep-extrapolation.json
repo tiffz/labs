@@ -36,7 +36,15 @@
       }
     ]
   },
-  "siblings": "Loop-wrap and jump-ahead tests still use steadyCrossing where a seek jump must settle; local start tests now use expectBeatAsClockStarts.",
+  "siblings": {
+    "search": "Every use of steadyCrossing in e2e/smoke/stanza-metronome-drums-grid.spec.ts. The loop-wrap and jump-ahead tests keep it, because there a seek has to settle. The YouTube start test keeps it too: it reads the fake player's clock, not Chromium's audio clock.",
+    "found": [
+      {
+        "where": "The local file start test: it measures with expectBeatAsClockStarts now",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "expectBeatAsClockStarts fails on a local start when dum.wav lands within 10 ms of the clock's first movement.",
   "fix": {
     "prs": [538],

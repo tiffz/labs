@@ -14,7 +14,7 @@ Count Me In exposes subdivisions, vocal counting, takadimi, and per-channel mix.
 
 2. **`MetronomeSplitControl`** — primary toggle + chevron opens `MetronomeAdvancedSettingsPanel`. Non-default prefs show indicator dot.
 
-3. **`MetronomeRuntimeCoordinator`** — when prefs equal app defaults and voice/drum off, delegate to legacy click path; otherwise sync `MetronomeEngine`.
+3. **`MetronomeRuntimeCoordinator`** (deleted 2026-12-30: no app used it; `rhythmMetronomeClick.ts` reads the preferences) — when prefs equal app defaults and voice/drum off, delegate to legacy click path; otherwise sync `MetronomeEngine`.
 
 4. **Count Me In** — keeps full-screen SubdivisionMixer; shares preference types and `useCountMetronomePreferences` hook only (no popover UX).
 

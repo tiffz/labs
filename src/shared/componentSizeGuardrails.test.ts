@@ -15,8 +15,7 @@ import { COMPONENT_SIZE_THRESHOLD, findNewOversizedFiles, scanComponentSizes } f
  *   A raw per-file line freeze taxed legitimate growth (a P0 data-loss fix was blocked by it)
  *   and rewarded artificial splits (extract-a-helper-just-to-pass hurts leanness). Line count
  *   is a poor proxy for complexity; per-unit complexity + the no-new-god-file gate are the real
- *   leanness signals. The baseline is now a watch-list, not a freeze. (Owner decision 2026-07-23;
- *   the follow-up is complexity/function-length lint rules — see PROCESS_BACKLOG.)
+ *   leanness signals. The baseline is now a watch-list, not a freeze. (Owner decision 2026-07-23.)
  * Generated data files are exempt.
  */
 const THRESHOLD = COMPONENT_SIZE_THRESHOLD;

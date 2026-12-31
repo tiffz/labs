@@ -108,8 +108,7 @@ function listSourceFiles(dir, found = []) {
     if (entry.isDirectory()) listSourceFiles(full, found);
     else if (
       /\.tsx?$/.test(entry.name) &&
-      !/\.(test|spec|d)\.tsx?$/.test(entry.name) &&
-      entry.name !== 'generatedSharedCatalog.ts'
+      !/\.(test|spec|d)\.tsx?$/.test(entry.name)
     ) {
       found.push(full);
     }

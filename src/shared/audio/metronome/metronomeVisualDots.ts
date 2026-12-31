@@ -80,16 +80,6 @@ export function getMetronomeVisualDots(
   );
 }
 
-export function getMetronomeVisualPositions(
-  timeSignature: TimeSignature,
-  subdivisionLevel: SubdivisionLevel,
-  voiceMode: VoiceMode = 'counting',
-): number[] {
-  return getMetronomeVisualDots(timeSignature, subdivisionLevel, voiceMode).map(
-    (d) => d.positionInSixteenths,
-  );
-}
-
 /** Whether rhythm playback should audibly click at this visual dot. */
 export function shouldClickAtVisualDot(
   dot: MetronomeVisualDot,

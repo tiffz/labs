@@ -36,7 +36,10 @@
       }
     ]
   },
-  "siblings": "No other test in the file names beats by rounding. The rest measure the distance to one expected moment.",
+  "siblings": {
+    "search": "The rest of the file, for a test that names beats by rounding. None does: they measure the distance to one expected moment.",
+    "found": []
+  },
   "wrongIf": "The test fails again with two hits at the same half second.",
   "fix": {
     "prs": ["this"],

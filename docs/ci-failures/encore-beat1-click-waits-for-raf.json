@@ -36,7 +36,10 @@
       }
     ]
   },
-  "siblings": "Chords drives its metronome on the same tick path as chords; Stanza cues both layers together on the media play event.",
+  "siblings": {
+    "search": "The other apps that play clicks beside other sound. Chords drives its metronome on the same tick as its chords. Stanza cues both layers together on the media play event.",
+    "found": []
+  },
   "wrongIf": "Click 1 lands late even when pollMetronome runs synchronously at anchor time before any animation frame.",
   "fix": {
     "prs": ["this"],

@@ -3,7 +3,7 @@ import { calendarDateFromIsoTimestamp, guessIsoDateFromFreeText } from './guessI
 /** @deprecated Use {@link guessIsoDateFromFreeText} — alias kept for existing imports. */
 export const guessDateFromImportText = guessIsoDateFromFreeText;
 
-export { calendarDateFromIsoTimestamp, guessIsoDateFromFreeText } from './guessIsoDateFromFreeText';
+export { calendarDateFromIsoTimestamp } from './guessIsoDateFromFreeText';
 
 export function performanceCalendarDateForBulkRow(opts: {
   fileName: string;

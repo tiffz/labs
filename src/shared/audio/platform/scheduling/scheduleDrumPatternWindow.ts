@@ -76,33 +76,3 @@ export type DrumSchedulerCallback = (
   tempo: number,
   audioCtx: AudioContext,
 ) => void;
-
-/** Build a ScorePlayback-compatible drum callback from pattern + volume refs. */
-export function createDrumPatternSchedulerCallback(
-  getRhythm: () => ParsedRhythm,
-  getTimeSignature: () => TimeSignature,
-  getVolume: () => number,
-): DrumSchedulerCallback {
-  return (scheduledUpTo, scheduleEnd, startTime, tempo, audioCtx) => {
-    void audioCtx;
-    scheduleDrumPatternWindow({
-      rhythm: getRhythm(),
-      timeSignature: getTimeSignature(),
-      tempo,
-      volume: getVolume(),
-      scheduledUpToBeats: scheduledUpTo,
-      scheduleEndBeats: scheduleEnd,
-      startAudioTime: startTime,
-      playAt: (sound, audioTime, vol) => {
-        // playAt is wired by DrumSchedulerAdapter
-        drumPatternPlayAtBridge(sound, audioTime, vol);
-      },
-    });
-  };
-}
-
-let drumPatternPlayAtBridge: DrumHitPlayAt = () => {};
-
-export function setDrumPatternPlayAtBridge(fn: DrumHitPlayAt): void {
-  drumPatternPlayAtBridge = fn;
-}

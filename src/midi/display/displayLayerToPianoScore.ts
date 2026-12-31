@@ -2,7 +2,7 @@ import type { NoteDuration, PianoScore, ScoreMeasure } from '../../shared/music/
 import { generateNoteId } from '../../shared/music/scoreTypes';
 import type { DisplayLayer, DisplayNote } from '../types';
 
-/** Middle C — same split as `parseMidi` / MusicXML import. */
+/** Middle C. */
 export const PIANO_SPLIT_MIDI = 60;
 
 /** Notes within this beat distance render as one chord head. */

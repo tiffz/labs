@@ -59,7 +59,7 @@ If a node is **in manifest** but invisible in the canvas, check:
 - `isPlausibleAnatomyMesh()` rejecting degenerate geometry in [`extractGlbMeshes.ts`](../../src/muscle/components/canvas/extractGlbMeshes.ts)
 - `shouldIncludeAtlasCompleteMesh()` loading decimated duplicates from `atlas_complete.glb` ([`fullBodyAtlasFilter.ts`](../../src/muscle/components/canvas/fullBodyAtlasFilter.ts))
 
-Add a row to [`docs/MUSCLE_QA.md`](../../docs/MUSCLE_QA.md) when you confirm a new failure mode.
+Add a row to [`src/muscle/CUJs.md`](../../src/muscle/CUJs.md) § Manual checks when you confirm a new failure mode.
 
 ## Trust checklist (manifest → file → runtime → canvas)
 

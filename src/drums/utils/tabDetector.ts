@@ -38,7 +38,3 @@ export function detectTabType(text: string): TabType {
 export function isTab(text: string): boolean {
   return detectTabType(text) !== 'unknown';
 }
-
-// Re-export detection functions for direct use
-export { isDrumTab } from './drumTabParser';
-export { isGuitarTab } from './guitarTabParser';

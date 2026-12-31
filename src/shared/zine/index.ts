@@ -9,16 +9,14 @@ export * from './verticalScrollExport';
 export * from './spreadPdfExport';
 export * from './bookletReadingOrder';
 export * from './bleedConfig';
-export { BleedGuideOverlay } from './BleedGuideOverlay';
 export type { BleedGuideOverlayProps } from './BleedGuideOverlay';
-export { downloadBleedTemplatePng, bleedTemplateFileName } from './downloadBleedTemplate';
+export { downloadBleedTemplatePng } from './downloadBleedTemplate';
 export type { BleedTemplateDownloadInput } from './downloadBleedTemplate';
 export {
   DEFAULT_LABS_PRINT_SPEC,
   LABS_BLEED_PRESETS,
   LABS_DPI_PRESETS,
   bleedConfigForLabsPrintSpec,
-  bleedInchesForLabsPrintSpec,
   labsPrintSpecSummary,
   trimSizeFromLabsPrintSpec,
   type LabsPrintSpec,

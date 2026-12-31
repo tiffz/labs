@@ -1,7 +1,7 @@
 # Guardrails must be falsifiable: the case histories
 
 The rule and its checklist are in
-[`guardrails-must-be-falsifiable.md`](../.agents/rules/guardrails-must-be-falsifiable.md). These are the
+[`testing.md`](../.agents/rules/testing.md). These are the
 failures behind it. In one session, four separate guardrails certified claims that were false
 while real bugs shipped underneath them:
 
@@ -9,7 +9,7 @@ while real bugs shipped underneath them:
 | ------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `audioPatternRegistry.test.ts`        | Stanza uses look-ahead scheduling and `LabsAudioMixBus` | Uses neither — zero `LabsAudioMixBus` imports in the app                                                                                         |
 | `toolingConfigGuardrails.test.ts`     | Playwright excludes agent worktrees                     | Could not distinguish that from "excludes **every** spec", which is what it did                                                                  |
-| `bpmAccuracyTest.ts`                  | Detected BPM is optimal                                 | Scored with the same onset detector that produced the estimate, over a ±5 BPM window — structurally blind to octave errors, the dominant failure |
+| `bpmAccuracyTest.ts` (deleted)        | Detected BPM is optimal                                 | Scored with the same onset detector that produced the estimate, over a ±5 BPM window — structurally blind to octave errors, the dominant failure |
 | `stanzaPracticeRailConstants.test.ts` | The default drum pattern is valid notation              | `toMatch(/[DTKS-]/)` passes if **any one** character is a drum token — `'xxxD'` passed, as did an all-rests pattern and a broken preset lookup   |
 
 ## The three shapes that cannot fail

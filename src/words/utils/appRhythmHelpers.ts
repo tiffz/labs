@@ -29,10 +29,6 @@ export function getTemplateSyncopationScore(notation: string): number {
   return score / Math.max(1, length);
 }
 
-export function volumeIconName(isMuted: boolean): string {
-  return isMuted ? 'volume_off' : 'volume_up';
-}
-
 export function snapBiasToLevel(raw: number): number {
   if (raw <= 25) return 0;
   if (raw <= 70) return 50;

@@ -19,12 +19,9 @@ import {
 } from './advancementRegimen';
 
 export {
-  getGuidedThresholdCriteria,
   resolveAdvancementRegimen,
   runMeetsPerfectBar,
   runMeetsGuidedThresholdBar,
-  runAdvancementOutcome,
-  runQualifiesForAdvancement,
   runOutcomeTier,
   type AdvancementRegimen,
   type AdvancementRegimenKind,

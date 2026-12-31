@@ -162,39 +162,3 @@ export function gestureKeyboardShortcutSections(): LabsKeyboardShortcutSection[]
     labsCommonHelpShortcutSection(),
   ];
 }
-
-/** Audit note: add app-specific sections here as shortcuts are documented. */
-export const KEYBOARD_SHORTCUTS_AUDIT_APPS = [
-  'words',
-  'drums',
-  'stanza',
-  'encore',
-  'sight',
-  'scales',
-  'cats',
-  'corp',
-  'gesture',
-  'piano',
-  'chords',
-  'zinebox',
-] as const;
-
-export function keyboardShortcutsAuditStatus(): Record<
-  (typeof KEYBOARD_SHORTCUTS_AUDIT_APPS)[number],
-  'documented' | 'partial' | 'pending'
-> {
-  return {
-    words: 'documented',
-    drums: 'documented',
-    stanza: 'documented',
-    encore: 'documented',
-    sight: 'documented',
-    scales: 'partial',
-    cats: 'pending',
-    corp: 'pending',
-    gesture: 'documented',
-    piano: 'pending',
-    chords: 'pending',
-    zinebox: 'documented',
-  };
-}

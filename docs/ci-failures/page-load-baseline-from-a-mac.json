@@ -66,7 +66,10 @@
     "Copying the numbers from the CI log into the baseline: the next person to run --update-baseline on a Mac would break CI again.",
     "Raising Maqam to 1162 KB: no visitor downloads that much, and the next run that counts the font once would look like an improvement."
   ],
-  "siblings": "Any baseline recorded on one machine and checked on another. Screenshots already have Linux-only baselines. The phone baseline counts faults and small text, and CI's repeat job passed with the numbers recorded here. The nightly agent also blocks requests through Playwright, but on the live site it counted and timed Maqam the same with and without that.",
+  "siblings": {
+    "search": "Every baseline recorded on one machine and checked on another. Screenshots already have Linux-only baselines. The phone baseline counts faults and small text, and CI's repeat job passed with the numbers recorded here. The nightly agent also blocks requests through Playwright, but on the live site it counted and timed Maqam the same with and without that.",
+    "found": []
+  },
   "wrongIf": "The numbers from a Mac and from CI differ by more than 15 KB for any app again.",
   "fix": {
     "prs": [403, 415],

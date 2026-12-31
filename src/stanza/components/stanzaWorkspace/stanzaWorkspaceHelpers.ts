@@ -8,9 +8,6 @@ export const STANZA_STEM_REORDER_MIME = 'text/x-stanza-stem-reorder';
 /** Only seek stems when drift exceeds this (avoids micro-seeks that sound like jitter). */
 export const STANZA_STEM_ALIGN_DRIFT_SEC = 0.32;
 
-/** Mix rail: narrow drag / spacer so label + mute stay compact and sliders get flex space. */
-export const STANZA_MIX_DRAG_COL_PX = 22;
-
 /** Main row trailing spacer. balances stem “remove” IconButton column for slider alignment. */
 export const STANZA_MIX_TRAIL_BALANCE_PX = 32;
 

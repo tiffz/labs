@@ -11,8 +11,9 @@ import { describe, expect, it } from 'vitest';
  */
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WRAPPER = path.join('shared', 'components', 'LabsMaterialReactTable.tsx');
-/** Exempt by name: the `/ui` catalog is generated and embeds shared components' source as text. */
-const EXEMPT = new Set([WRAPPER, path.join('ui', 'generatedSharedCatalog.ts')]);
+
+/** The `/ui` catalog quotes doc comments, and one of them names the raw table. */
+const CATALOG = path.join('ui', 'generatedSharedCatalog.ts');
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -30,7 +31,7 @@ const files = sourceFiles(SRC).map((file) => ({
 describe('Material React Table remount guard', () => {
   it('renders no raw <MaterialReactTable> outside the wrapper', () => {
     const raw = files
-      .filter((f) => !EXEMPT.has(f.rel) && /<MaterialReactTable[\s/>]/.test(f.text))
+      .filter((f) => f.rel !== WRAPPER && f.rel !== CATALOG && /<MaterialReactTable[\s/>]/.test(f.text))
       .map((f) => f.rel);
     expect(raw).toEqual([]);
   });

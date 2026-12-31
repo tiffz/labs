@@ -10,7 +10,7 @@ Accepted.
 
 GIS `initTokenClient` returns **short-lived access tokens only** — no refresh token. Background GIS is permanently off-limits per ADR 0010/0011.
 
-[ADR 0007 revision](./0007-revision-stanza-encore-federated-sync.md) and [`local-first-session-and-bff.md`](../design-explorations/local-first-session-and-bff.md) identified the standard fix: a **narrow Backend-for-Frontend (BFF)** that holds Google **refresh tokens** server-side and returns fresh access tokens on demand — without reintroducing GIS `prompt: 'none'`.
+[ADR 0007 revision](./0007-revision-stanza-encore-federated-sync.md) identified the standard fix: a **narrow Backend-for-Frontend (BFF)** that holds Google **refresh tokens** server-side and returns fresh access tokens on demand — without reintroducing GIS `prompt: 'none'`.
 
 **Constraints for v1:**
 
@@ -83,6 +83,5 @@ proxy is gone, guests read Drive directly, and the line now has a test.
 ## Links
 
 - [ADR 0010](./0010-encore-no-background-google-refresh.md) / [ADR 0011](./0011-labs-stanza-scales-no-background-google-refresh.md)
-- [`local-first-session-and-bff.md`](../design-explorations/local-first-session-and-bff.md)
 - [`workers/labs-session-bff/`](../../workers/labs-session-bff/)
 - [`src/shared/session/labsGoogleSessionPort.ts`](../../src/shared/session/labsGoogleSessionPort.ts)

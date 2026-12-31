@@ -239,11 +239,3 @@ export function worker(): string {
     pilot
   ]);
 }
-
-/**
- * Generates any occupation (alias for worker)
- */
-export function anyOccupation(): string {
-  return worker();
-}
-

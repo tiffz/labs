@@ -30,7 +30,7 @@ something else catches it earlier or cheaper, this one is redundant.
   fetched and cached. Cost: unbounded.
 
 This repo's risk posture is deliberately lopsided: high tolerance for behaviour breakage, near-zero
-for durability ([`major-change-review-gates.md`](../.agents/rules/major-change-review-gates.md)).
+for durability ([`shipping.md`](../.agents/rules/shipping.md)).
 Checks should be lopsided the same way.
 
 **Q3 — Accuracy.** Of the last 10 failures, how many were real defects?
@@ -65,9 +65,8 @@ A team repo can rely on someone noticing a yellow warning. This one cannot. An a
 open or update a GitHub issue on failure and close it on success. **An advisory check whose only
 output is a workflow log is deleted — it just hasn't been removed yet.**
 
-Two live examples of the failure mode: the nightly's `jscpd` and complexity ratchets are both
-labelled "advisory (never fails)" and neither has ever prompted an action; and
-`weekly-engineering-health.yml` ran `--fail-below 90` under `continue-on-error: true`, so the CI
+Two examples of the failure mode: the nightly's `jscpd` and complexity ratchets said "advisory
+(never fails)", never prompted an action, and were deleted on 2026-12-30; and `weekly-engineering-health.yml` ran `--fail-below 90` under `continue-on-error: true`, so the CI
 health monitor was warning into a log during the same ten days the nightly sat red.
 
 ## Four hard cases
@@ -82,7 +81,7 @@ red when the thing it guards breaks. A check nobody can make fail is deleted or 
 cheap it is. Cheap insurance is only insurance if it pays out.
 
 This is the same rule as
-[`guardrails-must-be-falsifiable.md`](../.agents/rules/guardrails-must-be-falsifiable.md), applied
+[`testing.md`](../.agents/rules/testing.md), applied
 to CI jobs instead of test files, and for the same reason: this repo has shipped four guardrails
 that could not fail and two whose coverage excluded the code they governed.
 
@@ -127,9 +126,8 @@ Measured example: `react-hooks-baseline.json` was created at 684 on 2026-07-22, 
 are titled "unblock CI". It has cost more in maintenance than it has recovered in debt.
 
 **Prefer per-file baselines over a single total.** Per-file localises the debt, lets a file reach
-zero and drop out of the map, and makes progress legible in a diff. `css-important-baseline.json` and
-`knip-exports-baseline.json` have the right shape; `react-hooks-baseline.json`'s single `total: 684`
-does not — nobody can tell from it whether anything improved.
+zero and drop out of the map, and makes progress legible in a diff. `css-important-baseline.json`
+has the right shape; `react-hooks-baseline.json`'s single `total: 684` does not — nobody can tell from it whether anything improved.
 
 ## Escape hatch
 

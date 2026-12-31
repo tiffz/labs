@@ -13,7 +13,6 @@ import { fitSteadyBeatGrid, nearestFittedBeat, type SteadyBeatGridFit } from './
 import type { TempoRegion } from './tempoRegions';
 import { createDefaultRegion } from './tempoRegions';
 import { detectGapsForResync, detectGapOnsets, type GapWithResync } from './gapFermataDetector';
-import { runQuickBpmAccuracyTest, formatBpmAccuracyReport } from './bpmAccuracyTest';
 import { analyzeTempoVariation } from './sectionalTempoAnalyzer';
 import { detectOnsets } from './analysis/onsets';
 import { alignBeatGridToDownbeat, resolveBeatOneAnchorTime } from '../audio/downbeatAlignment';
@@ -22,11 +21,6 @@ import { BEAT_ANALYSIS_SAMPLE_RATE } from './decodeMediaForBeat';
 import { getEssentia } from './essentiaSingleton';
 
 export { getEssentia };
-// Legacy detectors - DEPRECATED, kept for API compatibility
-/** @deprecated Fermata detection is disabled */
-export { detectFermatas, mergeFermataRegions } from './experimental/fermataDetector';
-/** @deprecated No longer actively maintained */
-export { detectTempoChanges, combineTempoRegions } from './experimental/tempoChangeDetector';
 
 export interface BeatAnalysisResult {
   bpm: number;
@@ -563,16 +557,6 @@ export async function analyzeBeat(
   const hasTempoVariance = false;
   
   reportProgress('Complete', 100);
-
-  // Run BPM accuracy test in background (non-blocking) - only in development
-  const isDev = typeof import.meta !== 'undefined' && (import.meta as ImportMeta).env?.DEV;
-  if (isDev) {
-    runQuickBpmAccuracyTest(audioBuffer, finalBpm, confidence, []).then(result => {
-      devLog('\n' + formatBpmAccuracyReport(result));
-    }).catch(err => {
-      console.warn('[BpmAccuracy] Test failed:', err);
-    });
-  }
 
   const beatOneTime = beats.length > 0 ? beats[0] : alignedMusicStartTime;
   offset = beatOneTime - alignedMusicStartTime;

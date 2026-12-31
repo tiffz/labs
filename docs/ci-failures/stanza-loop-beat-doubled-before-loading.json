@@ -35,7 +35,15 @@
       }
     ]
   },
-  "siblings": "The metronome and the drums share this clock, and both now ask the player. Local files say when they are seeking.",
+  "siblings": {
+    "search": "What else uses this clock. Local files say when they are seeking.",
+    "found": [
+      {
+        "where": "The metronome and the drums, which share the clock: both now ask the player",
+        "fixed": true
+      }
+    ]
+  },
   "wrongIf": "Beat 1 sounds twice in a run whose clock did not move between the seek and the loading.",
   "fix": {
     "prs": [405],

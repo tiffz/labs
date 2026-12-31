@@ -68,7 +68,19 @@
       }
     ]
   },
-  "siblings": "The first fix named the YouTube playhead as not covered, and nobody followed it up; it came back there. Drums and Encore playback were not checked.",
+  "siblings": {
+    "search": "The first fix named the YouTube playhead as not covered, nobody followed it up, and it came back there. On 2026-12-30, how the players behind Drums, Encore charts and the score player start and loop. The first two queue the opening beat at once, on the audio clock.",
+    "found": [
+      {
+        "where": "Stanza's YouTube playhead",
+        "fixed": true
+      },
+      {
+        "where": "src/shared/playback/scorePlayback.ts, when it loops",
+        "issue": "It queues beat 1 of the next pass a frame after it sees the end, so a slow frame can make it late. Read, not measured."
+      }
+    ]
+  },
   "wrongIf": "Beat 1 is late in a run whose trace shows the player's playing report itself on time, on a commit that has the immediate read.",
   "fix": {
     "prs": [383, 405, 437],

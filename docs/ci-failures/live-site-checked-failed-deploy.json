@@ -36,7 +36,10 @@
       }
     ]
   },
-  "siblings": "Any workflow_run consumer that triggers on CI/CD completion without checking conclusion == 'success'. Only live-site.yml uses workflow_run on CI/CD.",
+  "siblings": {
+    "search": "Every workflow that starts on another's workflow_run. Only live-site.yml does.",
+    "found": []
+  },
   "wrongIf": "Live site check runs after a failed CI/CD push to main and flags a 404 for a route that was never deployed.",
   "fix": {
     "prs": ["this"],

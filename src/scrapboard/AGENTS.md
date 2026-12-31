@@ -19,6 +19,20 @@ Nested **`AGENTS.md`**. Root policy: [`../../AGENTS.md`](../../AGENTS.md).
 - **Emoji chrome:** every face uses `.scrapboard-emoji` (+ `--sm` / `--md`) and `--scrapboard-emoji-font`. Never `overflow: hidden` on emoji parents (clips ears). Canvas markers: `EMOJI_FONT_STACK` + `emojiRasterize` outline.
 - **No Drive persistence** for boards in this app (session-local unless documented elsewhere).
 
+## Speech bubbles
+
+Code is in [`../shared/comic/`](../shared/comic/) (`speechBubble*.ts`). After any change run
+`npm run test:bubble-quality`: it checks hundreds of layouts plus 100 story pages.
+
+- **Never allowed:** clipped text, overlapping text, crossed tails, a tail on the wrong speaker, a bubble
+  over a face, broken reading order, or a bubble above its panel. A body may hang out sideways or below.
+- When bubbles collide: spread them sideways, then widen the gap, then shrink. Dropping lines is last.
+  If only an overlap would uncross two tails, leave them crossed.
+- Captions and sound effects are obstacles while placing, not something to fix afterwards.
+- A bubble and its tail are one outline. Panels too small for the dialogue are skipped, not failed.
+- **A new visual bug becomes a rule:** add a violation code in `panelTextLayoutInvariants.ts` (layout),
+  `speechBubbleQuality.ts` (reading) or `speechBubblePathGeometry.ts` (shape), and a unit test.
+
 ## Tests
 
 - Unit: `src/shared/comic/comicCast.test.ts`, `characterArrangements.test.ts`

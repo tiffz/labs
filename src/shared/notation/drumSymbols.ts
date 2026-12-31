@@ -131,23 +131,3 @@ export function drawDrumSymbol(
   svg.appendChild(symbolGroup);
   return symbolGroup;
 }
-
-/**
- * Get the symbol character for a drum sound (for text display)
- */
-export function getDrumSymbolChar(sound: DrumSound): string {
-  switch (sound) {
-    case 'dum':
-      return 'D';
-    case 'tak':
-      return 'T';
-    case 'ka':
-      return 'K';
-    case 'slap':
-      return 'S';
-    case 'rest':
-      return '·';
-    default:
-      return '?';
-  }
-}

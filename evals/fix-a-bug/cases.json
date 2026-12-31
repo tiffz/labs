@@ -1,0 +1,156 @@
+{
+  "a7a277b6": {
+    "symptom": "In Encore's song editor, a chart line that holds only chords and no lyrics disappears when I switch to Write Mode and edit anything. It should survive.",
+    "tests": ["src/shared/music/chordPro/chordChartLayout.test.ts"],
+    "area": ["src/shared/music", "src/encore"]
+  },
+  "903ee230": {
+    "symptom": "I edit the same Encore original on two devices that sync through Drive, and takes go missing. If I add a take on one device while the other is offline or syncing within the same few seconds, sometimes one device never shows the other's take, and sometimes one device's save wipes the other's take from Drive. I expect every take from both devices to end up on both, and once they agree, syncing again should not keep rewriting the song. A take I delete must stay deleted, even if the sync before it failed halfway.",
+    "tests": ["src/encore/originals/drive/originalsWriteBaseline.test.ts"],
+    "area": ["src/encore/originals", "src/encore/drive"]
+  },
+  "2001a2d4": {
+    "symptom": "In the forms app, the lines that mark where two forms cross no longer show up where the forms meet. Most are missing; the few I can see are small and sit near the middle of the scene, wherever the forms are. They should trace the place where the two forms overlap, also when the forms are moved, stretched or turned.",
+    "tests": ["src/forms/utils/intersectionComputer.test.ts"],
+    "area": ["src/forms"]
+  },
+  "ee99d873": {
+    "symptom": "When I play a looping rhythm in the drums app and switch to another browser tab, the start of every loop comes out as a burst: several notes sound at once, then it goes on normally. The loop should keep steady time in a hidden tab, just as it does when I am looking at it. Changing a metronome setting while the tab is hidden must not make clicks sound twice either.",
+    "tests": ["src/drums/utils/rhythmPlayer.test.ts"],
+    "area": ["src/drums", "src/shared/rhythm", "src/shared/playback"]
+  },
+  "172f65cc": {
+    "symptom": "In Lyrefly I had started a comic by hand, with a title and a note but no pages. When I imported my website, which has a comic with the same title, mine was linked to it but stayed empty. I expect a comic with no pages to get the site's pages and be marked finished, while the title and notes I wrote stay as they are. A comic that already has even one page of its own should keep its art and status.",
+    "tests": ["src/lyrefly/import/lyreflySiteImport.test.ts"],
+    "area": ["src/lyrefly"]
+  },
+  "9937ce72": {
+    "symptom": "Lyrefly's Drive sync says nothing when a sketchbook picture fails to download. If a picture was deleted on Drive, the sync should skip it, still fetch the rest, and end with the status \"1 file could not be downloaded from Drive (Gone sketch)\", naming the idea it belongs to. If the download fails for another reason, such as being offline, the sync should fail with that error so that it is tried again, not finish as if all was well. For the tests, `downloadMissingLyreflySketchbookBlobs(token, onLabel)` in src/lyrefly/drive/lyreflySketchbookSync.ts keeps its signature: status text goes to `onLabel`, and a failed sync rejects.",
+    "tests": ["src/lyrefly/drive/lyreflySketchbookSync.test.ts"],
+    "area": ["src/lyrefly/drive"]
+  },
+  "894dd586": {
+    "symptom": "In Encore Originals I cannot build an instrumental with Add chords. With a chord picked, a line that has no lyrics gives me nothing to click, and when a chord does get stamped on a line that already holds only chords, such as Am F, it replaces them. I want to stamp the picked chord onto a line with no words, empty or not, and have it added at the end each time: Am F, then C, then C again. For the tests, stamping such a line still goes through the `onStamp(sectionId, lineId, 0)` that `useOriginalsChartLayout` returns.",
+    "tests": ["src/encore/originals/hooks/useOriginalsChartLayout.test.ts"],
+    "area": ["src/encore/originals", "src/shared/music/chordPro"]
+  },
+  "b292fc36": {
+    "symptom": "Chord charts for instrumental sections do not work in Encore. A line with only the chords Am F C G plays just Am and F; I expect every chord to play, one bar each, also on a lyric line with more than two chords, and the shown length to match what plays. Importing a progression has a similar problem: on an empty section it says it worked but adds nothing, and on a line with only chords it leaves a single chord. Both should end up with one line that holds the whole progression, while lyric lines still get one chord each and ordinary lyric lines still last two bars.",
+    "tests": [
+      "src/shared/music/chordPro/applySectionProgression.test.ts",
+      "src/shared/music/chordPro/chartPlaybackSequence.test.ts"
+    ],
+    "area": ["src/shared/music", "src/encore/originals"]
+  },
+  "ab4fb451": {
+    "symptom": "In Muscle Memory, the arrow drawn on a muscle should run from its origin to its insertion, as an anatomy text gives them. At least one muscle has its arrow backwards, so I learned it the wrong way round. Please check every muscle that has an arrow and fix the wrong ones; do not add arrows to other muscles.",
+    "tests": ["src/muscle/curriculum/attachmentFacts.test.ts"],
+    "area": ["src/muscle/curriculum"]
+  },
+  "8df43d9f": {
+    "symptom": "Many of my Encore originals have a recorded take but never show \"Demo ready\", because they have no brainstorm notes, no typed-in chords, or no lyrics. My rule is simple: a song with a take is demo ready, whatever else is missing, and its current stage is then the takes stage, not an earlier one. A song without a take is not demo ready, and neither is one where I marked the takes stage as not done by hand.",
+    "tests": ["src/encore/originals/originalsWorkflowCompletion.test.ts"],
+    "area": ["src/encore/originals"]
+  },
+  "a73b57b8": {
+    "symptom": "Editing a selected note in the drums app often changes the wrong place. Replacing the first note after a space changes the note before it; in a bar that begins with a note held over from the bar before, every replace, delete or move hits the held note; replacing the rest that fills out a short bar overwrites the next bar; and moving a note into the middle of a held note, or moving that filler rest, garbles the bar. Each edit should change only the note I selected (and its repeats), and nothing else in the rhythm.",
+    "tests": ["src/drums/hooks/useRhythmSelection.property.test.ts"],
+    "area": ["src/drums", "src/shared/rhythm"]
+  },
+  "d0cfc753": {
+    "symptom": "When I start signing in with Google and then close the Google window, the app keeps saying \"Signing in…\" for about three minutes. It should give up within about three seconds and treat it as me closing the window, with the existing \"Google sign-in closed before finishing\" message. A sign-in that did succeed must still work when its result arrives a moment (up to about half a second) after the window has closed.",
+    "tests": ["src/shared/session/labsGoogleSessionPort.test.ts"],
+    "area": ["src/shared/session", "src/shared/google"]
+  },
+  "ecaa6f8a": {
+    "symptom": "In the count app the tempo sometimes climbs by itself until it hits the 300 limit. It went from about 100 to 300 while I was changing the subdivision, and I was not touching the tempo at all by then, though I had used the +1 button on my phone shortly before. The tempo should only keep moving while I am really holding the button, and stop however the press ends, including when I let go elsewhere or switch to another window.",
+    "tests": ["src/count/components/BpmControl.test.tsx"],
+    "area": ["src/count"]
+  },
+  "a8502121": {
+    "symptom": "In the maqam app, when I bend a key that the maqam does not use, the key shows something like \"B −503\", which I cannot read. It should be named as a note like the other keys: a bent B reads B½♭ (B½♭3 with its octave) and a bent F♯ reads F½♯. The spoken description can stay as it is.",
+    "tests": ["src/maqam/state/maqamTuning.test.ts"],
+    "area": ["src/maqam"]
+  },
+  "f1cf85bd": {
+    "symptom": "In Stanza I set the metronome's first beat a couple of seconds into the song, because the music does not start right on the beat. When playback reaches that point, the first click is often missing and I only hear the metronome from the second beat. I expect silence before the first beat, then a click exactly on it, once.",
+    "tests": ["src/shared/audio/metronome/gridMetronomePlayback.test.ts"],
+    "area": ["src/shared/audio", "src/stanza/hooks"]
+  },
+  "e4e66f56": {
+    "symptom": "The small LOCAL badge, which should only tell me that I am looking at the copy running on my own machine, showed up on the live site. It must never appear on a deployed site, even if that site was built in development mode by mistake. It should still show on localhost.",
+    "tests": ["src/shared/components/LocalDevBadge.test.tsx"],
+    "area": ["src/shared/components"]
+  },
+  "9536a95e": {
+    "symptom": "I removed a YouTube song from Stanza on my laptop, but it stays on my other device after a Drive sync, and later it comes back on the laptop too. Removing a song that came from a Drive file does carry over. YouTube removals should reach every device in the same way, and a damaged removal entry in the backup should be ignored without breaking the sync.",
+    "tests": ["src/stanza/drive/stanzaDriveEnvelope.test.ts"],
+    "area": ["src/stanza/drive"]
+  },
+  "0a437921": {
+    "symptom": "For some video files in Stanza, the timeline is longer than what the file can really play. When playback reaches the real end of the file, it gets stuck there and restarts the last instant over and over. Trying once to play on is fine, since some files do have more, but if it ends at the same spot again it should stop. Opening another song after that should still play past a false early end of its own.",
+    "tests": ["src/stanza/hooks/useStanzaTransportLoop.prematureEnd.test.ts"],
+    "area": ["src/stanza/hooks", "src/stanza/utils"]
+  },
+  "ea7cefa1": {
+    "symptom": "I lost some items from an app that backs up to Drive and tried to recover them from the backup history. It said there was nothing to recover, although the items were in a backup from only days ago. This happens on files with a long history. Recovery should find items from recent backups, and also from older ones that are pinned to be kept forever.",
+    "tests": ["src/shared/drive/labsPortfolioDriveHistoryRecovery.test.ts"],
+    "area": ["src/shared/drive"]
+  },
+  "ef16b920": {
+    "symptom": "In Learn Your Scales, the E♭ minor and A♭ minor scales and arpeggios open with an empty staff. Other minor scales show wrong note names, such as A♯ instead of B♭ in D minor. Every exercise should show its notes, with each scale step on its own letter and the right accidental for the key. For the tests, each sounding note in a generated score must carry `spelling`, a list with one written name per pitch in the form 'Bb/4' or 'C#/5' (add it to the ScoreNote type in src/shared/music/scoreTypes.ts).",
+    "tests": ["src/scales/curriculum/scoreGenerator.contentIntegrity.test.ts"],
+    "area": ["src/scales", "src/shared/music", "src/shared/notation"]
+  },
+  "39fac31a": {
+    "heldBack": true,
+    "symptom": "In Encore I play a song's chord chart with the metronome on. On a slow computer the first click comes audibly after the first chord, by about 70 ms, when the page is slow to draw its first frame; the later clicks are fine. The first click should sound with the first chord however slowly the page draws.",
+    "tests": ["src/shared/hooks/useChartChordPlayback.test.ts"],
+    "area": ["src/shared/hooks", "src/shared/audio/metronome"]
+  },
+  "f9f06f0c": {
+    "heldBack": true,
+    "symptom": "In Gesture, a photo upload to Google Drive that keeps failing while I am online starts over again and again and never stops. If Drive answers that it is too busy (429 or a 5xx), the upload has already done its own waiting and retrying, so it should stop at once with that error. If the connection itself keeps failing while I am online, it should stop with the error after the usual few quick retries, and in neither case say it is waiting for the network. When I really am offline, it should still wait and carry on once I am back.",
+    "tests": ["src/gesture/drive/gestureUploadNetwork.test.ts"],
+    "area": ["src/gesture/drive"]
+  },
+  "627b3a5e": {
+    "heldBack": true,
+    "symptom": "Visitors to the metronome at /count/ whose browser cannot open its local database get uncaught errors (\"Internal error opening backing store for indexedDB.open\"). It happens when the page loads the saved songs, and again when they save or delete one. The page should carry on with an empty song list, and none of the three should raise an error.",
+    "tests": ["src/count/hooks/useSongProfiles.test.ts"],
+    "area": ["src/count"]
+  },
+  "02c43f4e": {
+    "heldBack": true,
+    "symptom": "In Sight, a two-swatch flashcard (which one is lighter, warmer and so on) once in a while shows two swatches of exactly the same colour, so there is no right answer to pick. I have seen it on levels 2, 5, 6 and 7. The two swatches should always look different, and the marked answer must be true of the colours on screen.",
+    "tests": ["src/sight/generators/shownAnswer.contentIntegrity.test.ts"],
+    "area": ["src/sight"]
+  },
+  "0fb049bb": {
+    "heldBack": true,
+    "symptom": "Stanza should bring back an edit when I close the page before it finishes saving, but it does not always get this right. If one edit moved a section start and changed its beat offset, and another tab changed that section meanwhile, only one of the two comes back; fields saved in one edit should come back together or not at all. An edit is lost if I make it again after a sync changed the same field, or if I made it in the same millisecond as an earlier one that did save. Also, when the browser refuses to delete the leftover record of an edit, a save that worked is treated as failed.",
+    "tests": ["src/stanza/db/stanzaPendingEdits.test.ts"],
+    "area": ["src/stanza/db", "src/stanza/utils"]
+  },
+  "24317ccf": {
+    "heldBack": true,
+    "symptom": "In Lyrefly, when I rename an art version or change its date, the notes I wrote on it disappear. Also, if I make two quick edits to a version, such as new notes and then a new name, the second undoes the first. Notes should go away only when I empty them, and both edits should stick.",
+    "tests": ["src/lyrefly/db/lyreflyArtVersionMutations.test.ts"],
+    "area": ["src/lyrefly"]
+  },
+  "c29f742e": {
+    "heldBack": true,
+    "symptom": "Links that people share from Encore, Stanza and Lyrefly stop opening on the live site whenever our own session server is down, although the files are public on Google Drive. Opening a shared link should not involve any server of ours, even when one is configured. All it should need is the site's Google API key; without that key, shared links count as not set up.",
+    "tests": [
+      "src/shared/drive/buildPublicDriveAltMediaUrl.test.ts",
+      "src/shared/drive/publicDriveFetchPolicy.test.ts"
+    ],
+    "area": ["src/shared/drive"]
+  },
+  "a1a1b7cd": {
+    "heldBack": true,
+    "symptom": "Our unit tests are meant to fail when the code under test tries to reach the internet. A request made in a file's `beforeAll` is blocked, but nobody hears about it and the file passes. It should be reported with the file's first test, and `takeReachedHosts()` called in that test should list the host.",
+    "tests": ["src/shared/test/blockOutsideNetwork.test.ts"],
+    "area": ["src/shared/test", "src/shared/drive"]
+  }
+}
