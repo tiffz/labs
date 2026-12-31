@@ -10,6 +10,7 @@ import {
   AFTER_ENDING,
   AMBIENT,
   BEATS,
+  PROMOTIONS,
   catReview,
 } from './script';
 
@@ -22,7 +23,7 @@ const textIn = (value: unknown): string[] =>
       : [];
 
 const lines = textIn([
-  BEATS.map(({ say }) => say),
+  [...BEATS, ...PROMOTIONS].map(({ say }) => say),
   AFTER_CAT_REVIEW,
   AFTER_ENDING,
   AMBIENT,

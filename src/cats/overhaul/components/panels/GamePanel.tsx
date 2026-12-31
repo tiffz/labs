@@ -3,11 +3,9 @@ import JobPanel from './JobPanel';
 import MeritsPanel from './MeritsPanel';
 import ThingsPanel from './ThingsPanel';
 import type { Milestone, Award } from '../../data/achievementData';
-import { getAvailableMeritPoints } from '../../data/meritUpgradeData';
 import { isRoomFull } from '../../game/items';
 import type { GameState } from '../../game/types';
-import MaterialIcon from '../../icons/MaterialIcon';
-import type { EconomyCalculations } from '../../services/GameEconomyService';
+import { GameEconomyService, type EconomyCalculations } from '../../services/GameEconomyService';
 import { goalChoices } from '../../story/goals';
 import ReviewForm from '../../story/ReviewForm';
 import ReviewGoal from '../../story/ReviewGoal';
@@ -17,6 +15,7 @@ import {
   finish,
   isRevealed,
   openReview,
+  takeLastGoal,
 } from '../../story/progress';
 import type { Review } from '../../story/script';
 import type { Goal } from '../../story/types';
@@ -24,6 +23,9 @@ import '../../story/story.css';
 
 interface GamePanelProps {
   game: GameState;
+  /** The merits sheet is open. Its button sits beside the counters. */
+  showMerits: boolean;
+  onShowMerits: (isShown: boolean) => void;
   economy: EconomyCalculations;
   updateGame: React.Dispatch<React.SetStateAction<GameState>>;
   onPromote: (jobId: string) => void;
@@ -53,6 +55,8 @@ const FORM_EXIT_MS = 220;
  */
 const GamePanel: React.FC<GamePanelProps> = ({
   game,
+  showMerits,
+  onShowMerits,
   economy,
   updateGame,
   onPromote,
@@ -82,7 +86,6 @@ const GamePanel: React.FC<GamePanelProps> = ({
   }, [leaving]);
   const sheet = form ?? leaving;
 
-  const [showMerits, setShowMerits] = useState(false);
   const isCovered = form !== null || showMerits;
   const panel = useRef<HTMLDivElement>(null);
   const wasCovered = useRef(false);
@@ -92,8 +95,6 @@ const GamePanel: React.FC<GamePanelProps> = ({
       panel.current?.focus({ preventScroll: true });
     wasCovered.current = isCovered;
   }, [isCovered]);
-
-  const points = getAvailableMeritPoints(game.earnedMerits, game.spentMerits, game.story.merits);
 
   return (
     <div className="story-desk">
@@ -105,20 +106,6 @@ const GamePanel: React.FC<GamePanelProps> = ({
         role="group"
         aria-label="Game"
       >
-        {isRevealed.merits(game) && (
-          <button
-            type="button"
-            className="merits-button"
-            aria-label={`Merits, ${points} to spend`}
-            onClick={() => setShowMerits(true)}
-          >
-            <MaterialIcon icon="kid_star" />
-            Merits
-            <span key={points} className="merits-count">
-              {points}
-            </span>
-          </button>
-        )}
         <JobPanel
           game={game}
           payBoost={economy.boosts.pay}
@@ -133,6 +120,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
               currentTreats={game.treats}
               economy={economy}
               isRoomFull={(id) => isRoomFull(game, id)}
+              loveFrom={(id) => GameEconomyService.loveFromOneMore(game, id)}
             />
           )}
         </div>
@@ -142,6 +130,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
           <ReviewGoal
             game={game}
             onAsk={() => updateGame(askCat)}
+            onTakeLast={() => updateGame(takeLastGoal)}
           />
         )}
       </div>
@@ -151,7 +140,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
           className="story-panel review-sheet"
           role="dialog"
           aria-label="Merits"
-          onKeyDown={(event) => event.key === 'Escape' && setShowMerits(false)}
+          onKeyDown={(event) => event.key === 'Escape' && onShowMerits(false)}
         >
           <div className="merits-sheet-header">
             <h2>Merits</h2>
@@ -160,7 +149,7 @@ const GamePanel: React.FC<GamePanelProps> = ({
               className="story-action"
               // eslint-disable-next-line jsx-a11y/no-autofocus -- the sheet just opened over what had focus
               autoFocus
-              onClick={() => setShowMerits(false)}
+              onClick={() => onShowMerits(false)}
             >
               Close
             </button>

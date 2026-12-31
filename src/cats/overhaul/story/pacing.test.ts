@@ -3,10 +3,8 @@ import { appendFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYERS, lengthOf, play, type Report } from '../test/players';
 
-/** Before the game loads, because it reads `?try=` once. */
-vi.hoisted(() => {
-  if (process.env.TRY) window.history.replaceState(null, '', `?try=${process.env.TRY}`);
-});
+// The rules read the address as they load, so it comes before every import.
+vi.hoisted(() => window.history.replaceState(null, '', process.env.TRY ? `?try=${process.env.TRY}` : '/'));
 
 /**
  * Longest waits in seconds: the worst of five lucks in today's game, plus a tenth. **These numbers may
@@ -71,7 +69,6 @@ describe('five people play to the end', () => {
     // The longest step the game loop takes, so the cat keeps its pace on fewer frames.
     vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => setTimeout(() => draw(performance.now()), 25));
     vi.stubGlobal('cancelAnimationFrame', clearTimeout);
-    window.history.replaceState(null, '', process.env.TRY ? `?try=${process.env.TRY}` : '/');
     seedLuck(Number(process.env.SEED ?? 1));
   });
   afterEach(() => {
@@ -87,7 +84,8 @@ describe('five people play to the end', () => {
     const { firsts, goals, end } = report;
     expect(end, `not finished in an hour, and still on ${JSON.stringify(goals[goals.length - 1])}`).not.toBeNull();
     const now = measure(report);
-    for (const [what, most] of Object.entries(CEILINGS[player.name]))
+    // A proposal is measured, not held to today's numbers.
+    for (const [what, most] of process.env.TRY ? [] : Object.entries(CEILINGS[player.name]))
       expect.soft(now[what as keyof typeof now], what).toBeLessThanOrEqual(most);
 
     // The owner got stuck: "the game is too slow to start the automation loop".
@@ -96,6 +94,6 @@ describe('five people play to the end', () => {
     // The one who works out the best deal saves up instead.
     if (player.name !== 'best deal') expect(firstThing).toBeLessThan(75);
     // Love that feeds on itself once reached 10^260 in twenty minutes.
-    expect(end).toBeGreaterThan(12 * 60);
+    if (!process.env.TRY) expect(end).toBeGreaterThan(12 * 60);
   });
 });

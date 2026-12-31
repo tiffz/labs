@@ -1,4 +1,5 @@
 import { newStory } from '../story/progress';
+import { isTrying } from './tries';
 import type { GameState } from './types';
 
 export const newGame = (): GameState => ({
@@ -17,4 +18,5 @@ export const newGame = (): GameState => ({
   awardProgress: {},
   specialActions: { noseClicks: 0, earClicks: 0, cheekPets: 0, happyJumps: 0 },
   story: newStory(),
+  ...(isTrying('rules') && { treatsEarned: 0 }),
 });

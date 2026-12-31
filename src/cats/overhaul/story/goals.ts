@@ -1,4 +1,6 @@
+import { jobData } from '../data/jobData';
 import { isRoomFull, mostOf } from '../game/items';
+import { isTrying } from '../game/tries';
 import type { GameState } from '../game/types';
 import { GameEconomyService } from '../services/GameEconomyService';
 import { getThingPrice, thingsData, type ThingData } from '../data/thingsData';
@@ -7,11 +9,17 @@ import type { Goal, GoalKind } from './types';
 
 const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
 const times = (count: number) => (count === 1 ? 'once' : `${count} times`);
+/** Only new ones count, so the words say "more" once you own some. */
+const newOnes = (count: number, from: number, one: string, many: string) =>
+  `${count} ${from > 0 ? 'more ' : ''}${count === 1 ? one : many}`;
 
 interface GoalRule {
-  label: (count: number) => string;
+  /** `from` is how many you had when you chose it. */
+  label: (count: number, from: number) => string;
   /** Where the game stands. A goal counts from where it stood when you chose it. */
   now: (game: GameState) => number;
+  /** You can go no further, so the goal counts as reached. Without this it could never end. */
+  isSpent?: (game: GameState) => boolean;
 }
 
 /**
@@ -22,14 +30,14 @@ interface GoalRule {
 const GOALS: Record<GoalKind, GoalRule> = {
   first: { label: () => 'Make a good impression', now: ({ story }) => story.pets },
   promotions: { label: (n) => `Get promoted ${times(n)}`, now: ({ jobLevels }) => sum(jobLevels) },
-  job: { label: () => 'Start a new job', now: ({ jobLevels }) => Object.keys(jobLevels).length },
+  job: { label: () => 'Start a new job', now: ({ jobLevels }) => Object.keys(jobLevels).length, isSpent: ({ jobLevels }) => jobData.every(({ id }) => jobLevels[id]) },
   pets: { label: (n) => `Pet the cat ${times(n)}`, now: ({ story }) => story.pets },
-  feather: { label: (n) => `Play with the feather ${times(n)}`, now: ({ story }) => story.plays },
+  feather: { label: (n) => `Let the cat catch the feather ${times(n)}`, now: ({ story }) => story.plays },
   nose: { label: (n) => `Touch its nose ${times(n)}`, now: ({ specialActions }) => specialActions.noseClicks },
   cheeks: { label: (n) => `Pet its cheeks ${times(n)}`, now: ({ specialActions }) => specialActions.cheekPets },
-  things: { label: (n) => n === 1 ? 'Get something for the cat' : `Get ${n} things for the cat`, now: ({ thingQuantities }) => sum(thingQuantities) },
-  boxes: { label: (n) => n === 1 ? 'Get another box' : `Get ${n} boxes`, now: ({ thingQuantities }) => thingQuantities.cardboard_box ?? 0 },
-  treats: { label: () => 'Own every treat on Earth', now: ({ treats }) => treats },
+  things: { label: (n, from) => (from === 0 && n === 1 ? 'Get something for the cat' : `Get ${newOnes(n, from, 'thing', 'things')} for the cat`), now: ({ thingQuantities }) => sum(thingQuantities), isSpent: (game) => !fits(game, NOT_BOWLS) },
+  boxes: { label: (n, from) => (n === 1 ? (from === 0 ? 'Get a box' : 'Get another box') : `Get ${newOnes(n, from, 'box', 'boxes')}`), now: ({ thingQuantities }) => thingQuantities.cardboard_box ?? 0, isSpent: (game) => !fits(game, BOXES) },
+  treats: { label: () => 'Own every treat on Earth', now: ({ treats, treatsEarned }) => treatsEarned ?? treats },
 };
 
 export const isGoalKind = (kind: string): kind is GoalKind => Object.hasOwn(GOALS, kind);
@@ -39,16 +47,34 @@ export const REVIEWS_BEFORE_LAST = 14;
 /** Every treat on Earth. */
 const EVERY_TREAT = 1e7;
 
+/**
+ * A proposal, see `TRY.md`: the last goal comes with the ninth job, not after a count of forms. It asks
+ * for three minutes of your own pay, and counts what you earn, so spending never sets it back.
+ */
+const LAST_JOB = isTrying('rules') ? 'entrepreneur' : null;
+const LAST_SECONDS = 3 * 60;
+
+/** No more than one goal is left to choose. */
+export const isLastGoalNext = ({ jobLevels, story }: GameState) =>
+  LAST_JOB ? (jobLevels[LAST_JOB] ?? 0) > 0 : story.reviews + 1 >= REVIEWS_BEFORE_LAST;
+
+/** You reached the last goal, so the next form is the last. */
+export const isLastGoalDone = ({ story }: GameState) =>
+  LAST_JOB ? story.goal.kind === 'treats' && story.goal.done : story.reviews >= REVIEWS_BEFORE_LAST;
+
+/** Every treat on Earth is more than anyone counts. */
+export const isBeyondCounting = ({ kind }: Goal) => LAST_JOB !== null && kind === 'treats';
+
 export const FIRST_GOAL: Goal = { kind: 'first', from: 0, count: 60, reward: 1, done: false };
 
-export const goalLabel = ({ kind, count }: Goal) => GOALS[kind].label(count);
+export const goalLabel = ({ kind, count, from }: Goal) => GOALS[kind].label(count, from);
 
 /** Said beside the count, where the name alone does not say what to do. */
 export const goalUnit = ({ kind }: Goal) => (kind === 'first' ? 'pets' : '');
 
-/** How far along, never past the end. Selling a box can put it back a little. A full room is as far as you can go. */
+/** How far along, never past the end. Selling a box can put it back a little. */
 export const goalProgress = (game: GameState, { kind, from, count, done }: Goal = game.story.goal) =>
-  done || (kind === 'boxes' && !fits(game, BOXES)) || (kind === 'things' && !fits(game, thingsData)) ? count : Math.max(0, Math.min(count, GOALS[kind].now(game) - from));
+  done || GOALS[kind].isSpent?.(game) ? count : Math.max(0, Math.min(count, GOALS[kind].now(game) - from));
 
 /** How long a goal should take, at what you make when you choose it. Each asks a little more. */
 const secondsFor = ({ story }: GameState) => 60 + 40 * story.reviews;
@@ -134,7 +160,11 @@ export function goalChoices(game: GameState): Goal[] {
     reward: Math.ceil((2 + reviews) * effort),
     done: false,
   });
-  if (reviews + 1 >= REVIEWS_BEFORE_LAST) return [start('treats', EVERY_TREAT, 3)];
+  if (isLastGoalNext(game)) {
+    if (!LAST_JOB) return [start('treats', EVERY_TREAT, 3)];
+    const { treatsPerSecond } = GameEconomyService.calculateEconomy(game);
+    return [{ ...start('treats', treatsPerSecond * LAST_SECONDS, 3), from: GOALS.treats.now(game) }];
+  }
 
   const [withCat, count] = WITH_THE_CAT[reviews % WITH_THE_CAT.length];
   const promotions = promotionsInReach(game);

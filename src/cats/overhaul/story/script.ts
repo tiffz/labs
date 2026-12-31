@@ -50,8 +50,23 @@ export interface Beat {
 }
 
 const pets = (count: number) => (game: GameState) => game.story.pets >= count;
+/**
+ * A proposal, see `TRY.md`: the next job opens at level 3, so each job tells its lines on its first
+ * levels. From the level a line has today to the one it moves to.
+ */
+const EARLIER: Record<string, Record<number, number>> = isTrying('rules')
+  ? {
+      box_factory: { 3: 2, 4: 3, 6: 4, 9: 6, 13: 9 },
+      software_developer: { 3: 2, 5: 3, 7: 4 },
+      librarian: { 3: 2, 6: 3 },
+      chef: { 4: 2, 6: 3 },
+      artist: { 4: 2, 6: 3 },
+      detective: { 3: 2, 5: 3 },
+      scientist: { 4: 3 },
+    }
+  : {};
 const level = (job: string, at: number) => (game: GameState) =>
-  (game.jobLevels[job] ?? 0) >= at;
+  (game.jobLevels[job] ?? 0) >= (EARLIER[job]?.[at] ?? at);
 const owns =
   (thing: string, count = 1) =>
   (game: GameState) =>
@@ -85,7 +100,81 @@ const SWEET: Beat[] = (
   ] as const
 ).map(([id, when, ...say]) => ({ id, when, say: [...say], sweet: true }));
 
+/** The promotions that say nothing even so, by the level you reach. */
+const QUIET_STEPS: Record<string, Record<number, string>> = {
+  box_factory: {
+    5: 'four flaps. one coordinator.',
+    7: 'the flaps have a mission statement.',
+    8: 'enthusiasm is in the contract now.',
+    10: 'a parking space, marked in tape.',
+    11: 'the strategy fits in one box.',
+    12: 'the new chair is cardboard.',
+    13: 'one box, for your desk things.',
+  },
+  software_developer: {
+    5: 'the door has a sign.',
+    6: 'the sign got longer.',
+    7: 'two doors, to fit the sign.',
+    8: 'the printer is still broken.',
+  },
+  librarian: {
+    4: 'the books came in boxes. the boxes stayed.',
+    5: 'cats have their own number.',
+    6: 'the computer is overdue too.',
+    7: 'all knowledge is due back tuesday.',
+  },
+  chef: {
+    4: 'today, onions. tomorrow, onions.',
+    5: 'the hat is very tall.',
+    6: 'order up. it is tuna.',
+    7: 'a frozen dinner, with your face.',
+    8: 'a tire company called.',
+  },
+  artist: {
+    4: 'the client wants the circle bigger.',
+    5: 'the mood board is all black.',
+    6: 'the second circle took a week.',
+    7: 'next, a flying machine.',
+  },
+  detective: {
+    4: 'the new case: one broken vase.',
+    5: 'exhibit b is the other sock.',
+    6: 'the suspect was asleep all day.',
+    7: 'case closed. the folder will not close.',
+  },
+  scientist: {
+    2: 'the other group is asleep too.',
+    4: 'gravity, tested with a glass.',
+    5: 'more funding. it is mostly string.',
+    6: 'the lab coat was white once.',
+    7: 'the medal hangs very low.',
+  },
+  astronaut: {
+    2: 'the pen floats off the table.',
+    4: 'dinner is at six, earth time.',
+    5: 'sixteen sunrises a day. sixteen breakfasts.',
+    6: 'mars is red. no mice there either.',
+    7: 'the galaxy has no couch.',
+  },
+  entrepreneur: {
+    2: "the office is somebody's garage.",
+    4: 'every pitch is a cat app.',
+    5: 'the big idea is a bowl.',
+    6: 'the handshakes are very long.',
+    7: 'the economy is fish shaped.',
+  },
+};
+export const PROMOTIONS: Beat[] = Object.entries(QUIET_STEPS).flatMap(([job, steps]) =>
+  Object.entries(steps).map(([at, line]) => ({
+    id: `${job} ${at}`,
+    // Not `level`: a save from before a line was written would hear them all at once.
+    when: ({ jobLevels }) => jobLevels[job] === Number(at),
+    say: [line],
+  }))
+);
+
 export const BEATS: Beat[] = [
+  ...(isTrying('rules') ? PROMOTIONS : []),
   { id: 'cat', when: () => true, say: ['you have a cat.'] },
   ...SWEET,
   { id: 'allowed', when: pets(1), say: ['soft.'] },

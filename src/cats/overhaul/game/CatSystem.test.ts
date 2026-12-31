@@ -342,3 +342,35 @@ describe('Cat System Architecture', () => {
     });
   });
 }); 
+describe('a still feather', () => {
+  const play = () => {
+    const onPounceTriggered = vi.fn();
+    const cat = new CatGameStateManager(
+      { energy: 100 },
+      { onPounceTriggered, onPlayingTriggered: vi.fn(), onLoveGained: vi.fn(), onTreatsGained: vi.fn() }
+    ).getActions();
+    cat.toggleWandMode();
+    let now = 10_000;
+    /** The feather is looked at twice a second, whether or not it moved. */
+    const hold = (seconds: number) => {
+      for (let i = 0; i < 2 * seconds; i++) cat.processWandMovement({ x: 200, y: 200 }, (now += 500));
+    };
+    const tap = (times: number) => {
+      for (let i = 0; i < times; i++) cat.processWandClick((now += 150));
+    };
+    return { hold, tap, onPounceTriggered };
+  };
+
+  it('is left alone after one last leap, and one tap brings the cat back', () => {
+    const { hold, tap, onPounceTriggered } = play();
+    tap(20);
+    hold(4);
+    const leaps = onPounceTriggered.mock.calls.length;
+    expect(leaps).toBeGreaterThan(0);
+    hold(30);
+    expect(onPounceTriggered).toHaveBeenCalledTimes(leaps);
+    tap(1);
+    hold(4);
+    expect(onPounceTriggered).toHaveBeenCalledTimes(leaps + 1);
+  });
+});

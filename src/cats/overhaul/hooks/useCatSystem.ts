@@ -300,16 +300,19 @@ export const useCatSystem = ({
     let wandPosition = { x: 0, y: 0 };
     let lastPosition = { x: 0, y: 0 };
     let lastMoveTime = Date.now();
+    // Until then nobody knows where the feather is, and the cat would leap at the corner of the screen.
+    let hasMoved = false;
     let lastUpdateTime = Date.now();
     const velocityHistory: number[] = [];
 
     const handleMouseMove = (event: MouseEvent) => {
       wandPosition = { x: event.clientX, y: event.clientY };
       lastMoveTime = Date.now();
+      hasMoved = true;
     };
 
     const updateWandStats = () => {
-      if (!catGameStateRef.current) return;
+      if (!catGameStateRef.current || !hasMoved) return;
 
       const now = Date.now();
       const timeDelta = now - lastUpdateTime;

@@ -3,11 +3,14 @@ import { getThingTotalEffect, thingsData } from '../data/thingsData';
 import { FIRST_GOAL, isGoalKind } from '../story/goals';
 import { notInPlay, settleItems } from './items';
 import { newGame } from './newGame';
+import { isTrying } from './tries';
 import type { GameState } from './types';
 
-export const SAVE_KEY = 'cats:save:v1';
+/** Other rules make another game, so it never touches the save of this one. */
+const OWN = isTrying('rules') ? 'rules:' : '';
+export const SAVE_KEY = `cats:save:${OWN}v1`;
 /** The last save that would not load, kept so it can be rescued. */
-const BACKUP_KEY = 'cats:save:unreadable';
+const BACKUP_KEY = `cats:save:${OWN}unreadable`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { jobData, type JobData } from '../../data/jobData';
 import { getPromotionCost } from '../../systems/jobTrainingSystem';
 import { calculateInterviewCost } from '../../systems/interviewSystem';
+import { isTrying } from '../../game/tries';
 import type { GameState } from '../../game/types';
 import MaterialIcon from '../../icons/MaterialIcon';
 import HeartIcon from '../../icons/HeartIcon';
@@ -20,6 +21,12 @@ const formatRate = (rate: number) =>
   rate < 1e6
     ? rate.toLocaleString('en-US', { maximumFractionDigits: rate < 10 ? 1 : 0 })
     : formatAmount(rate);
+
+/** A proposal, see `TRY.md`: the dot also marks a job you hold, once you can pay for its next step. */
+const isStepReady = ({ jobLevels, love }: GameState, id: string) => {
+  const cost = isTrying('rules') ? getPromotionCost(id, jobLevels[id]) : null;
+  return cost !== null && love >= cost;
+};
 
 /** Long enough for a run of quick clicks to stop. */
 const SETTLE_MS = 700;
@@ -43,17 +50,22 @@ function StepButton({
   // The interview becomes the promotion under your finger, so the next click may not mean it.
   const kind = `${label.split(' ')[0]} ${rejections}`;
   const [settled, setSettled] = useState(kind);
+  /** Taps left over from the run that got you hired. Each starts the wait again. */
+  const [strays, setStrays] = useState(0);
   useEffect(() => {
     const timer = window.setTimeout(() => setSettled(kind), SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [kind]);
+  }, [kind, strays]);
   const canPress = isReady && settled === kind;
   return (
     <button
       type="button"
       className={`step-button ${isReady ? 'ready' : ''}`}
       // Not `disabled`: that would drop keyboard focus each time love runs out.
-      onClick={() => canPress && onClick()}
+      onClick={() => {
+        if (canPress) onClick();
+        else if (settled !== kind && rejections === 0) setStrays((count) => count + 1);
+      }}
       aria-disabled={!canPress}
     >
       <span
@@ -61,11 +73,13 @@ function StepButton({
         style={{ transform: `scaleX(${isReady ? 1 : love / cost})` }}
       />
       <span className="step-label">{label}</span>
-      <span className="step-cost">
-        <HeartIcon className="step-icon" />
-        {isReady ? '' : `${formatAmount(love)} / `}
-        {formatPrice(cost)}
-      </span>
+      {cost > 0 && (
+        <span className="step-cost">
+          <HeartIcon className="step-icon" />
+          {isReady ? '' : `${formatAmount(love)} / `}
+          {formatPrice(cost)}
+        </span>
+      )}
     </button>
   );
 }
@@ -97,23 +111,25 @@ const JobPanel: React.FC<JobPanelProps> = ({
   return (
     <section className="job-section" aria-label="Job">
       <div className="job-icons">
-        {jobs.length > 1 &&
-          jobs.map((job) => (
-            <button
-              key={job.id}
-              type="button"
-              className="job-icon-button"
-              aria-label={job.name}
-              aria-pressed={job === current}
-              title={job.name}
-              onClick={() => setChosen(job.id)}
-            >
-              <MaterialIcon icon={job.icon} />
-              {!game.jobLevels[job.id] && job !== current && (
-                <span className="news-dot" role="img" aria-label="New" />
-              )}
-            </button>
-          ))}
+        {jobs.map((job) => (
+          <button
+            key={job.id}
+            type="button"
+            className="job-icon-button"
+            aria-label={job.name}
+            aria-pressed={job === current}
+            title={job.name}
+            onClick={() => setChosen(job.id)}
+          >
+            <MaterialIcon icon={job.icon} />
+            {job !== current && (!game.jobLevels[job.id] || isStepReady(game, job.id)) && (
+              <span className="news-dot" role="img" aria-label={game.jobLevels[job.id] ? 'Promotion ready' : 'New'} />
+            )}
+          </button>
+        ))}
+        {jobData.slice(jobs.length).map(({ id }) => (
+          <span key={id} className="job-place" />
+        ))}
       </div>
       <div className="job-card">
         <MaterialIcon icon={current.icon} className="job-card-icon" />

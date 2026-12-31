@@ -1,5 +1,6 @@
 import React from 'react';
 import { getThingsByCategory, type ThingData } from '../../data/thingsData';
+import { isTrying } from '../../game/tries';
 import type { EconomyCalculations } from '../../services/GameEconomyService';
 import ThingCard from './ThingCard';
 
@@ -10,6 +11,8 @@ interface ThingsPanelProps {
   economy: EconomyCalculations;
   /** The room cannot show another, so the shop does not sell it. */
   isRoomFull: (thingId: string) => boolean;
+  /** What one more would add each second, when the card cannot work it out. */
+  loveFrom: (thingId: string) => number | undefined;
 }
 
 const ThingsPanel: React.FC<ThingsPanelProps> = ({
@@ -18,6 +21,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
   currentTreats,
   economy: { boosts, isCatFull },
   isRoomFull,
+  loveFrom,
 }) => {
   const hasBowl = (thingQuantities.ceramic_bowl ?? 0) > 0;
   const card = (thing: ThingData) => {
@@ -28,6 +32,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
         thing={thing}
         quantity={thingQuantities[thing.id] || 0}
         currentTreats={currentTreats}
+        adds={loveFrom(thing.id)}
         boost={
           isBowl ? 1 : thing.category === 'feeding' ? boosts.food : boosts.room
         }
@@ -42,6 +47,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
                 ? 'No room for another'
                 : undefined
         }
+        hidePrice={isBowl && isCatFull && isTrying('rules')}
         onPurchase={onPurchaseThing}
       />
     );

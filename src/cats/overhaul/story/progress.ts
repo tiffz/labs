@@ -1,5 +1,12 @@
 import type { GameState } from '../game/types';
-import { FIRST_GOAL, REVIEWS_BEFORE_LAST, goalProgress } from './goals';
+import {
+  FIRST_GOAL,
+  goalChoices,
+  goalProgress,
+  isBeyondCounting,
+  isLastGoalDone,
+  isLastGoalNext,
+} from './goals';
 import {
   AFTER_CAT_REVIEW,
   AFTER_ENDING,
@@ -71,9 +78,6 @@ export const isRevealed = {
     isRevealed.goal(game) && (game.earnedMerits.length > 0 || game.story.merits > 0),
 };
 
-/** You have done all there is to do, so you look at box 1 again. */
-const isLast = ({ story }: GameState) => story.reviews >= REVIEWS_BEFORE_LAST;
-
 export const canAskCat = (game: GameState) =>
   isRevealed.goal(game) &&
   !game.story.open &&
@@ -81,7 +85,20 @@ export const canAskCat = (game: GameState) =>
   game.story.goal.done;
 
 export const askCat = (game: GameState): GameState =>
-  canAskCat(game) ? patch(game, { open: isLast(game) ? 'ending' : 'cat' }) : game;
+  canAskCat(game) ? patch(game, { open: isLastGoalDone(game) ? 'ending' : 'cat' }) : game;
+
+/** The last goal waits on the goal card, and you take it when you like. Only in `?try=rules`. */
+export const lastGoalOnOffer = (game: GameState): Goal | null => {
+  const { goal, open, finished } = game.story;
+  if (open || finished || goal.done || isBeyondCounting(goal) || !isLastGoalNext(game)) return null;
+  const [last] = goalChoices(game);
+  return isBeyondCounting(last) ? last : null;
+};
+
+export const takeLastGoal = (game: GameState): GameState => {
+  const goal = lastGoalOnOffer(game);
+  return goal ? patch(game, { goal }) : game;
+};
 
 export const openReview = (game: GameState): Review | null =>
   game.story.open === null ? null : catReview(game);
