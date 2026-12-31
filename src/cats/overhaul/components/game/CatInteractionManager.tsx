@@ -10,7 +10,7 @@ import Cat from './Cat';
 import CatView from './CatView';
 import { calculateFinalLoveGain } from '../../systems/lovePerInteractionSystem';
 import type { CatInteractionManagerProps } from './catInteractionTypes';
-import { headTilt, pulseStartle, reportHeadPosition } from './catInteractionHelpers';
+import { MAX_TILT, headTilt, pulseStartle, reportHeadPosition } from './catInteractionHelpers';
 import { recordOverlayFrame, type MassBox } from './catOverlayFrame';
 import { useWorld } from '../../context/useWorld';
 // serverLogger temporarily disabled for noise reduction
@@ -34,6 +34,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   hearts,
   isSleeping,
   isDrowsy,
+  isLooking = false,
   onLoveGained,
   onCatPositionUpdate,
   trackSpecialAction,
@@ -396,6 +397,8 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
   
   const handleNoseClick = (event: React.MouseEvent) => {
     event.stopPropagation();
+    // A hop would carry the nose away from the next tap.
+    rapidClickTimestampsRef.current = [];
     
     // Track nose click for Boop award
     trackSpecialAction('noseClicks');
@@ -407,7 +410,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
     const loveFromNose = calculateFinalLoveGain(
       baseLovePerInteraction,
       'petting',
-      1, // No energy multiplier for nose clicks
+      1 + catEnergy / 100, // As much as any pet, since you may only have come close to the nose
       meritMultipliers
     );
     onLoveGained(loveFromNose);
@@ -523,7 +526,7 @@ const CatInteractionManager: React.FC<CatInteractionManagerProps> = ({
                       isHappyPlaying={isHappyPlaying}
                       isEarWiggling={isEarWiggling}
                        isTailFlicking={effectiveTailFlicking}
-                      headTiltAngle={headTiltAngle}
+                      headTiltAngle={headTiltAngle || (isLooking ? MAX_TILT : 0)}
                       pounceTarget={pounceTarget || { x: 0, y: 0 }}
                       wigglingEar={effectiveWigglingEar}
                       lastHeart={

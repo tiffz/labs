@@ -8,6 +8,7 @@ import { getThingPrice, thingsData } from '../data/thingsData';
 import { spawnFurniture } from '../engine/spawn';
 import { HOME } from '../engine/systems/CatChoiceSystem';
 import { BOUGHT_FURNITURE } from '../furniture/room';
+import { isRoomFull } from '../game/items';
 import { newGame } from '../game/newGame';
 import type { GameState } from '../game/types';
 import { useAchievementSystem } from '../hooks/useAchievementSystem';
@@ -20,7 +21,7 @@ import { useSleep } from '../hooks/useSleep';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { GameEconomyService } from '../services/GameEconomyService';
 import { goalChoices } from '../story/goals';
-import { askCat, canAskCat, chooseGoal, countPet, finish, isRevealed } from '../story/progress';
+import { askCat, canAskCat, chooseGoal, countPet, finish, isRevealed, lastGoalOnOffer, takeLastGoal } from '../story/progress';
 import { AFTER_CAT_REVIEW, BEATS } from '../story/script';
 import type { Goal } from '../story/types';
 import { useStory } from '../story/useStory';
@@ -90,6 +91,7 @@ function buttons(game: GameState): Button[] {
     ...(isRevealed.things(game) ? thingsData : [])
       // `ThingsPanel` greys these out.
       .filter(({ effectType }) => effectType === 'auto_love_rate' || (effectType === 'love_per_treat' ? hasBowl : !isCatFull))
+      .filter(({ id }) => !isRoomFull(game, id))
       .map((thing) => button('thing', thing.id, getThingPrice(thing, game.thingQuantities[thing.id] ?? 0), game.treats)),
     ...(isRevealed.merits(game) ? meritUpgradeData : [])
       .filter(({ id, maxLevel }) => (game.spentMerits[id] ?? 0) < maxLevel)
@@ -122,6 +124,7 @@ export interface Player {
 }
 type Touch = 'body' | 'nose' | 'cheeks' | 'ear' | 'feather';
 
+const NOTICE_SECONDS = 15;
 /** The cat needs about this long between two leaps at the feather. */
 const LEAP_SECONDS = 3;
 /** A nose is small. This share of taps at it lands, and the rest pet the cat. */
@@ -207,7 +210,9 @@ const isRealChoice = (game: GameState, goals: Goal[], player: Player) => {
 const least = <T,>(items: T[], by: (item: T) => number): T | undefined =>
   items.reduce<T | undefined>((best, item) => (best === undefined || by(item) < by(best) ? item : best), undefined);
 
-const isSaving = ({ story: { goal } }: GameState) => !goal.done && goal.kind === 'treats';
+/** With `treatsEarned` the last goal counts what comes in, and spending does it no harm. */
+const isSaving = ({ story: { goal }, treatsEarned }: GameState) =>
+  !goal.done && goal.kind === 'treats' && treatsEarned === undefined;
 /** Someone saving up only buys what barely dents it. */
 const isFine = (game: GameState) => (button: Button) =>
   button.isPaid && (button.kind !== 'thing' || !isSaving(game) || button.price * 10 <= game.treats);
@@ -365,6 +370,8 @@ export function play(player: Player, minutes: number): Report {
   const idle = { total: 0, longest: { from: 0, to: 0 } };
   let idleSince = 0;
   let second = 0;
+  /** When the last goal showed up on the goal card. A person takes it a little later. */
+  let offeredAt: number | null = null;
 
   /** A press of one button, or false when there is nothing to press. */
   const pressSomething = (): boolean => {
@@ -377,7 +384,10 @@ export function play(player: Player, minutes: number): Report {
       goals.push({ kind: goal.kind, from: second, to: second, isDone: false, realChoice: isRealChoice(game, choices, player) });
       updateState((now) => chooseGoal(now, goal));
     } else if (canAskCat(game)) updateState(askCat);
-    else {
+    else if (offeredAt !== null && second - offeredAt >= NOTICE_SECONDS && lastGoalOnOffer(game)) {
+      goals.push({ kind: 'treats', from: second, to: second, isDone: false, realChoice: false });
+      updateState(takeLastGoal);
+    } else {
       const button = player.next(buttons(game), game, player);
       if (!button) return false;
       press(result.current, button);
@@ -391,6 +401,9 @@ export function play(player: Player, minutes: number): Report {
     document.dispatchEvent(new MouseEvent('mousedown'));
     if (cat.isWandMode !== (where === 'feather')) cat.actions.toggleWandMode();
     if (where === 'feather') {
+      // A leap counts only if it meets the feather. Nothing is drawn here, and these two are in one place.
+      if (!document.querySelector('.wand-toy'))
+        document.body.insertAdjacentHTML('beforeend', '<i class="wand-toy"></i><i data-testid="cat-body"></i>');
       for (let i = 0; i < 4; i++) {
         cat.actions.handleWandMovement({ x: 200 + 90 * (i % 2), y: 200 });
         cat.actions.handleWandClick();
@@ -413,6 +426,7 @@ export function play(player: Player, minutes: number): Report {
   const look = () => {
     const { game } = result.current;
     for (const sight of sights(game)) firsts[sight] ??= second;
+    if (lastGoalOnOffer(game)) offeredAt ??= second;
     const { goal, open } = game.story;
     const latest = goals[goals.length - 1];
     if (!latest.isDone) Object.assign(latest, { to: second, isDone: goal.done });

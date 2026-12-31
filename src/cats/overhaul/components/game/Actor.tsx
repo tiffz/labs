@@ -31,6 +31,7 @@ interface ActorProps {
     hearts: Array<{ id: number; x: number; y: number; translateX: number; rotation: number; scale: number; animationDuration: number }>;
     isSleeping: boolean;
     isDrowsy: boolean;
+    isLooking?: boolean;
     onLoveGained: (amt: number) => void;
     onCatPositionUpdate?: (p: { x: number; y: number; z?: number }) => void;
     trackSpecialAction: (a: 'noseClicks' | 'earClicks' | 'cheekPets' | 'happyJumps') => void;
@@ -110,7 +111,11 @@ const Actor: React.FC<ActorProps> = ({ entityId, economy, mouseState, ui }) => {
           const FEED = () => {
             const now = performance.now();
             if (now - start > DURATION_MS) return;
-            world.runControls.set(entityId, { moveX: dir, moveZ: 0, boost: true });
+            // It lands on the feather, not past it.
+            const feather = document.querySelector('.wand-toy')?.getBoundingClientRect();
+            const body = document.querySelector('[data-testid="cat-body"]')?.getBoundingClientRect();
+            const isShort = !feather || !body || dir * (feather.left + feather.width / 2 - body.left - body.width / 2) > 40;
+            if (isShort) world.runControls.set(entityId, { moveX: dir, moveZ: 0, boost: true });
             requestAnimationFrame(FEED);
           };
           requestAnimationFrame(FEED);
@@ -145,6 +150,7 @@ const Actor: React.FC<ActorProps> = ({ entityId, economy, mouseState, ui }) => {
       hearts={ui.hearts}
       isSleeping={ui.isSleeping}
       isDrowsy={ui.isDrowsy}
+      isLooking={ui.isLooking}
       onLoveGained={ui.onLoveGained}
       onCatPositionUpdate={ui.onCatPositionUpdate}
       trackSpecialAction={ui.trackSpecialAction}

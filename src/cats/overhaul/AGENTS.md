@@ -27,7 +27,7 @@ _Meets Expectations_ runs on top of the real game, never beside it. The owner tu
 
 - **Words:** `story/script.ts`. A beat is a condition on the game plus a line or two. Keep lines short and never explain them; the owner found an earlier draft "overly verbose".
 - **Rules:** `story/progress.ts` decides what is told, revealed and reviewed.
-- **Pacing:** `story/pacing.test.ts` has five made-up people (`test/players.ts`) play the real game to its end. It fails when one gets stuck, or waits longer than today for something new. Its ceilings may only go down. Run it with `SHOW_PACING=<file>` before and after any price change, and with `TRY=<name>` to open the game at `?try=<name>`.
+- **Pacing:** `story/pacing.test.ts` has five made-up people (`test/players.ts`) play the real game to its end. It fails when one gets stuck, or waits longer than today for something new. Its ceilings may only go down. Run it with `SHOW_PACING=<file>` before and after any price change, and with `TRY=<name>` to open the game at `?try=<name>` ([`TRY.md`](TRY.md) lists the proposals).
 - **The joke, which the game never explains:** you treat the cat as your boss, and your boss does not care what you do. You leave a form on the floor and it steps on "Meets expectations". You read into that and set yourself a goal. Work never rates you: the owner found job reviews "random and forced".
 - **Goals are the backbone** (`story/goals.ts`): review, choose a goal, reach it, earn merits, ask again. Every goal says exactly what to do and never gets stuck: testers never worked out "Share 6 nice moments". The last one is every treat on Earth, and then you fill in line 1.
 - **Merits are the owner's design. Keep them.** Goals pay in merits, so do not add a second kind of upgrade beside them.

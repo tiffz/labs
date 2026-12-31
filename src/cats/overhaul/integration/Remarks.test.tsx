@@ -30,7 +30,7 @@ const saysOne = (lines: string[]) => screen.findByText((text) => lines.includes(
 // Both also count as an ordinary pet, whose remark came first and used up the quiet time.
 it('remarks on a cheek when you pet a cheek', async () => {
   now += 60_000;
-  act(() => void fireEvent.click(document.querySelector('#cheeks circle')!));
+  act(() => void fireEvent.click(document.querySelector('#cheeks :first-child')!));
   await saysOne(AMBIENT.cheekPet);
 });
 

@@ -61,7 +61,6 @@ Round 1 (three players) and round 2 (two finished; the genre expert was stopped 
 
 - Window perch, cat tree and catnip never appear when bought. Nor do a second bed or tree. One also missed the slow feeder and dispenser. These need drawings, shown to the owner as pictures before anything is built.
 - Later promotions say nothing. Early ones all have a joke.
-- "Get 3 boxes 0/3" while you own two. It means three more.
 - "+15% room" and "+25% pouncing" mean nothing.
 - The round buttons cover bowls and boxes, and the target button seems to do nothing.
 - Nothing says you keep your first job when you take a second.
@@ -69,7 +68,6 @@ Round 1 (three players) and round 2 (two finished; the genre expert was stopped 
 
 **One player**
 
-- Fast taps make the cat hop, and nose taps stop counting.
 - The cat walks off while you pet it. Cheek goals are hard when it sits on the counter.
 - "You know this box." repeats on every box.
 

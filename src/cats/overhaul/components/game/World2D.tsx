@@ -3,6 +3,8 @@ import BottomControlSvgIcon from '../../icons/BottomControlSvgIcon';
 import { cameraRange, catCoordinateSystem, initialSidePanelHeight } from '../../services/CatCoordinateSystem';
 import { ViewportProvider } from '../../context/ViewportContext';
 import { useWorld } from '../../context/useWorld';
+import type { World } from '../../engine';
+import { lookOf } from '../../furniture/look';
 
 // Viewport width calculation (for centering UI elements, not limiting camera)
 const getSidePanelWidth = () => {
@@ -26,7 +28,27 @@ interface World2DProps {
   onWandToggle?: () => void;
   playerControlMode?: boolean;
   onToggleRunMode?: () => void;
+  /** The ending: the camera goes back to the cat, wherever you were looking. */
+  isSitting?: boolean;
+  /** You are reading: the view stays where it is. */
+  isStill?: boolean;
   onViewportChange?: (floorRatio: number, isResizing: boolean) => void;
+}
+
+/** Long enough to see what you bought. */
+const SHOW_MS = 2200;
+/** The width of a round button and its gap. */
+const CLEAR_PX = 56;
+
+/** Where a thing in the room begins and ends, in the picture. */
+function sidesOf(world: World, id: string): { left: number; right: number } | null {
+  const at = world.transforms.get(id);
+  const renderable = world.renderables.get(id);
+  const look = renderable && lookOf(renderable);
+  if (!at || !look) return null;
+  const { x, scale } = catCoordinateSystem.catToScreen({ x: at.x, y: 0, z: at.z });
+  const half = ((look.bounds.right - look.bounds.left) * look.scale * scale) / 2;
+  return { left: x - half, right: x + half };
 }
 
 const World2D: React.FC<World2DProps> = ({ 
@@ -38,6 +60,8 @@ const World2D: React.FC<World2DProps> = ({
   onWandToggle,
   playerControlMode = false,
   onToggleRunMode,
+  isSitting = false,
+  isStill = false,
 }) => {
   const world = useWorld();
   
@@ -65,6 +89,7 @@ const World2D: React.FC<World2DProps> = ({
   /** After keyboard/button pan, skip smooth follow until idle so follow does not erase pan next tick. */
   const suppressCameraFollowUntilRef = useRef(0);
   const MANUAL_PAN_SUPPRESS_MS = 1200;
+  const shownRef = useRef({ id: '', until: 0 });
   /** Long enough to look round the room. The middle button, or a pet, goes back to the cat. */
   const LOOK_ROUND_MS = 20_000;
 
@@ -98,7 +123,13 @@ const World2D: React.FC<World2DProps> = ({
   
   const floorRatio = useSyncExternalStore(subscribeToRoom, readFloorRatio, readFloorRatio);
 
+  /** You look round by yourself, so the view stops showing what you bought. */
+  const stopShowing = () => {
+    shownRef.current = { id: '', until: 0 };
+  };
+
   const centerCatOnScreen = useCallback(() => {
+    stopShowing();
     isManualCenteringRef.current = true;
     suppressCameraFollowUntilRef.current = 0;
 
@@ -185,8 +216,18 @@ const World2D: React.FC<World2DProps> = ({
     if (!enableCameraFollow) return;
     let cachedCatId: string | null = null;
     const onTick = () => {
-      if (isManualCenteringRef.current) return;
-      if (performance.now() < suppressCameraFollowUntilRef.current) return;
+      if (isStill || isManualCenteringRef.current) return;
+      const now = performance.now();
+      if (world.arrival) {
+        shownRef.current = { id: world.arrival, until: now + SHOW_MS };
+        world.arrival = undefined;
+        // What you just bought matters more than where you looked before.
+        suppressCameraFollowUntilRef.current = 0;
+      }
+      const isShowing = shownRef.current.id !== '';
+      const sides = !isSitting && now < shownRef.current.until ? sidesOf(world, shownRef.current.id) : null;
+      if (!sides) stopShowing();
+      if (!isSitting && !sides && now < suppressCameraFollowUntilRef.current) return;
 
       // Cache the cat entity ID to avoid Map scan every frame
       if (!cachedCatId || !world.transforms.get(cachedCatId)) {
@@ -196,14 +237,21 @@ const World2D: React.FC<World2DProps> = ({
       if (!cachedCatId) return;
       const t = world.transforms.get(cachedCatId);
       if (!t) return;
+      // The feather stays where your hand is, so a view that slid along would pull it away from the leap.
+      if (wandMode && !sides && t.y > 0.5) return;
 
       const catScreenPos = catCoordinateSystem.catToScreen({ x: t.x, y: t.y, z: t.z });
       const vpWidth = viewportWidth;
-      cameraTargetRef.current = clampCameraX(catScreenPos.x - vpWidth / 2);
+      const atCat = catScreenPos.x - vpWidth / 2;
+      // No further from the cat than it takes to see the whole of the new thing, clear of the buttons.
+      cameraTargetRef.current = clampCameraX(
+        sides ? Math.min(sides.left - CLEAR_PX, Math.max(sides.right + CLEAR_PX - vpWidth, atCat)) : atCat
+      );
 
       const LERP = 0.15;
       const diff = cameraTargetRef.current - cameraXRef.current;
-      if (Math.abs(diff) < 0.5) {
+      const isStepping = isShowing && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (Math.abs(diff) < 0.5 || isStepping) {
         if (cameraXRef.current !== cameraTargetRef.current) {
           applyCameraX(cameraTargetRef.current);
         }
@@ -213,7 +261,7 @@ const World2D: React.FC<World2DProps> = ({
     };
     window.addEventListener('world-tick', onTick);
     return () => window.removeEventListener('world-tick', onTick);
-  }, [enableCameraFollow, viewportWidth, world, applyCameraX, clampCameraX]);
+  }, [enableCameraFollow, isSitting, isStill, wandMode, viewportWidth, world, applyCameraX, clampCameraX]);
 
   // Handle keyboard controls (camera pan when NOT in player control mode)
   useEffect(() => {
@@ -221,9 +269,11 @@ const World2D: React.FC<World2DProps> = ({
       if (playerControlMode) return;
       const panSpeed = 60;
       if (e.key === 'ArrowLeft') {
+        stopShowing();
         suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
         applyCameraX(clampCameraX(cameraXRef.current - panSpeed));
       } else if (e.key === 'ArrowRight') {
+        stopShowing();
         suppressCameraFollowUntilRef.current = performance.now() + MANUAL_PAN_SUPPRESS_MS;
         applyCameraX(clampCameraX(cameraXRef.current + panSpeed));
       } else if (e.key === 'ArrowUp') {
@@ -266,6 +316,7 @@ const World2D: React.FC<World2DProps> = ({
             className="pan-button pan-left"
             onClick={() => {
               suppressCameraFollowUntilRef.current = performance.now() + LOOK_ROUND_MS;
+              stopShowing();
               applyCameraX(clampCameraX(cameraXRef.current - 100));
             }}
             disabled={atLeftEnd}
@@ -276,6 +327,7 @@ const World2D: React.FC<World2DProps> = ({
             className="pan-button pan-right"
             onClick={() => {
               suppressCameraFollowUntilRef.current = performance.now() + LOOK_ROUND_MS;
+              stopShowing();
               applyCameraX(clampCameraX(cameraXRef.current + 100));
             }}
             disabled={atRightEnd}

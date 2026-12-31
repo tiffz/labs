@@ -49,9 +49,11 @@ export function reportHeadPosition(
   }
 }
 
+/** The furthest its head leans. */
+export const MAX_TILT = 7;
+
 /** How far the head leans when you pet a cheek: further out leans more. Left is negative. */
 export function headTilt(side: 'left' | 'right', clickXInCatSvg: number): number {
-  const MAX_TILT = 7;
   const MIN_TILT = 1;
   const [inner, outer] = side === 'left' ? [85, 35] : [115, 165];
   const clampedX = Math.max(Math.min(inner, outer), Math.min(Math.max(inner, outer), clickXInCatSvg));

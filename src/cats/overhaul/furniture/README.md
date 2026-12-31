@@ -28,7 +28,7 @@ Read [`DESIGN.md` § Art direction](../DESIGN.md#art-direction) before you chang
 
 Every room gets one of each piece in `ROOM_PIECES`. Things the player buys, such as the cat bed, go in `PIECES` and in `BOUGHT_FURNITURE` in `room.ts`, which says where they stand. They appear with the first purchase.
 
-Boxes and bowls are different. Each is a saved item (`game/items.ts`) with its own traits and place, so a player can own many, swap one or sell it.
+Boxes and bowls are different. (So is everything else in the shop with `?try=things`: see [`TRY.md`](../TRY.md).) Each is a saved item (`game/items.ts`) with its own traits and place, so a player can own many, swap one or sell it.
 
 **Traits are saved, never a seed.** Better art must not change a box someone loves.
 

@@ -115,6 +115,23 @@ describe('Interview System', () => {
     expect(performInterview('box_factory', 2).message).toBeUndefined();
   });
 
+  // Three of three testers noticed the same line again.
+  it('tells you every reason once before one comes back, whichever job turns you down', async () => {
+    vi.resetModules();
+    const { performInterview: ask } = await import('./interviewSystem');
+    const jobs = ['box_factory', 'chef', 'artist'];
+    for (let round = 0; round < 3; round++) {
+      // No luck, so nobody hires you.
+      vi.spyOn(Math, 'random').mockReturnValue(0.99);
+      const heard = Array.from(
+        { length: 18 },
+        (_, i) => ask(jobs[i % 3], i % 2).message
+      );
+      expect(new Set(heard).size).toBe(18);
+    }
+    vi.restoreAllMocks();
+  });
+
   describe('luck', () => {
     it('always turns you down twice for your first job', () => {
       const tries = Array.from({ length: 100 }, (_, i) => performInterview('box_factory', i % 2));

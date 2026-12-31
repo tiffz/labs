@@ -2,6 +2,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import StoryCaption from './StoryCaption';
+import { isPromotionLine } from './script';
 
 const caption = (lines: string[], isPaused = false) => (
   <StoryCaption lines={lines} said={lines.length} isPaused={isPaused} />
@@ -46,4 +47,21 @@ it('drops old lines rather than trail the game', () => {
   rerender(caption(['a', 'b', 'c', 'd', 'e']));
   wait(0);
   expect(shown()).toBe('d');
+});
+
+// Testers saw no line for four promotions: a faster promotion or an idle line pushed it out.
+it('shows the newest promotion at once, before older lines', () => {
+  const PROMOTIONS = ['a corner office. no boxes in it.', 'a museum wants the black circle.', 'treats are up nine percent.'];
+  expect(PROMOTIONS.every(isPromotionLine)).toBe(true);
+  const { rerender } = render(caption([]));
+  const told: string[] = [];
+  for (const promotion of PROMOTIONS) {
+    told.push(promotion, 'an idle line.');
+    rerender(caption([...told]));
+    wait(0);
+    expect(shown()).toBe(promotion);
+    wait(1000);
+  }
+  wait(1500);
+  expect(shown()).toBe('an idle line.');
 });
