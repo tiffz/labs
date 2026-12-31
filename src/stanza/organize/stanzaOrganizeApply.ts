@@ -18,22 +18,8 @@ import {
   writeStanzaLastSelectedSongId,
 } from '../db/stanzaLastSelectedSong';
 import { buildStanzaDriveEnvelope } from '../drive/stanzaDriveEnvelope';
-import {
-  addStanzaDriveTombstone,
-  clearStanzaDriveTombstone,
-  getStanzaDriveTombstoneFileIds,
-} from '../drive/stanzaDriveTombstones';
-import {
-  addStanzaLocalSongTombstone,
-  clearStanzaLocalSongTombstone,
-  getStanzaLocalSongTombstoneIds,
-} from '../drive/stanzaLocalSongTombstones';
+import { removedDriveSongs, removedSongRows, removedYoutubeSongs } from '../drive/stanzaDriveTombstones';
 import { pushStanzaDriveUndoSnapshot } from '../drive/stanzaDriveUndoSnapshots';
-import {
-  addStanzaYoutubeTombstone,
-  clearStanzaYoutubeTombstone,
-  getStanzaYoutubeTombstoneVideoIds,
-} from '../drive/stanzaYoutubeTombstones';
 import {
   planStanzaOrganizeMerge,
   type StanzaOrganizeMergePlan,
@@ -110,36 +96,26 @@ async function applyPlanWrites(plan: StanzaOrganizeMergePlan): Promise<{
   return { takesRemapped, takesDropped };
 }
 
-function writeTombstones(tombstones: StanzaOrganizeTombstones): {
-  addedDriveFileIds: string[];
-  addedYoutubeVideoIds: string[];
-  addedLocalSongIds: string[];
-  persisted: boolean;
-} {
-  const preDrive = getStanzaDriveTombstoneFileIds();
-  const preYoutube = getStanzaYoutubeTombstoneVideoIds();
-  const preLocal = getStanzaLocalSongTombstoneIds();
-
-  const addedDriveFileIds = tombstones.driveSourceFileIds.filter((id) => !preDrive.has(id));
-  const addedYoutubeVideoIds = tombstones.youtubeVideoIds.filter((id) => !preYoutube.has(id));
-  const addedLocalSongIds = tombstones.localSongIds.filter((id) => !preLocal.has(id));
-
-  for (const id of tombstones.driveSourceFileIds) addStanzaDriveTombstone(id);
-  for (const id of tombstones.youtubeVideoIds) addStanzaYoutubeTombstone(id);
-  for (const id of tombstones.localSongIds) addStanzaLocalSongTombstone(id);
-
-  // Verify every intended tombstone actually persisted — the underlying stores swallow a
-  // localStorage quota/private-mode failure, which would otherwise leave a dropped row with no
-  // tombstone (a silent resurrection gap). Surface it instead of hiding it.
-  const nowDrive = getStanzaDriveTombstoneFileIds();
-  const nowYoutube = getStanzaYoutubeTombstoneVideoIds();
-  const nowLocal = getStanzaLocalSongTombstoneIds();
-  const persisted =
-    tombstones.driveSourceFileIds.every((id) => nowDrive.has(id)) &&
-    tombstones.youtubeVideoIds.every((id) => nowYoutube.has(id)) &&
-    tombstones.localSongIds.every((id) => nowLocal.has(id));
-
-  return { addedDriveFileIds, addedYoutubeVideoIds, addedLocalSongIds, persisted };
+function writeTombstones(tombstones: StanzaOrganizeTombstones): { restore: () => void; persisted: boolean } {
+  const writes = [
+    { store: removedDriveSongs, ids: tombstones.driveSourceFileIds },
+    { store: removedYoutubeSongs, ids: tombstones.youtubeVideoIds },
+    { store: removedSongRows, ids: tombstones.localSongIds },
+  ].map(({ store, ids }) => {
+    const before = store.goneIds();
+    store.record(ids);
+    return { store, ids, added: ids.filter((id) => !before.has(id)) };
+  });
+  return {
+    // Only what this merge removed: an undo must not bring back a song removed earlier.
+    restore: () => writes.forEach(({ store, added }) => store.restore(added)),
+    // The stores swallow a full or blocked localStorage, which would leave a dropped row with no
+    // tombstone (a silent resurrection gap). Surface it instead of hiding it.
+    persisted: writes.every(({ store, ids }) => {
+      const gone = store.goneIds();
+      return ids.every((id) => gone.has(id));
+    }),
+  };
 }
 
 /**
@@ -189,8 +165,8 @@ export async function applyStanzaOrganizeMerge(
   // full cross-store atomicity is impossible; `writeTombstones` verifies persistence and the report
   // flags a failure.)
   const { takesRemapped, takesDropped } = await applyPlanWrites(plan);
-  const added = writeTombstones(plan.tombstones);
-  if (!added.persisted) {
+  const removal = writeTombstones(plan.tombstones);
+  if (!removal.persisted) {
     console.error(
       '[stanza-organize] tombstones did not persist; dropped rows may resurrect on the next Drive pull',
     );
@@ -202,7 +178,7 @@ export async function applyStanzaOrganizeMerge(
     droppedRows: plan.droppedRowIds.length,
     takesRemapped,
     takesDropped,
-    tombstonesPersisted: added.persisted,
+    tombstonesPersisted: removal.persisted,
   };
 
   const undo = async (): Promise<void> => {
@@ -215,10 +191,7 @@ export async function applyStanzaOrganizeMerge(
       for (const take of preTakes) await stanzaDb.takes.put(take);
     });
     writeStanzaLastSelectedSongId(preLastSelected);
-    // Reverse only the tombstones this apply added, so an undo does not re-delete rows on next pull.
-    for (const id of added.addedDriveFileIds) clearStanzaDriveTombstone(id);
-    for (const id of added.addedYoutubeVideoIds) clearStanzaYoutubeTombstone(id);
-    for (const id of added.addedLocalSongIds) clearStanzaLocalSongTombstone(id);
+    removal.restore();
   };
 
   const redo = async (): Promise<void> => {

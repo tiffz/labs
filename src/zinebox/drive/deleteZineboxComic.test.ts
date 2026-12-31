@@ -3,7 +3,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import 'fake-indexeddb/auto';
 import { zineboxDb } from '../db/zineboxDb';
 import { deleteZineboxComic } from './deleteZineboxComic';
-import { listZineboxComicTombstones } from './zineboxDriveTombstones';
+import { removedComics } from './zineboxDriveTombstones';
 
 describe('deleteZineboxComic', () => {
   beforeEach(async () => {
@@ -26,6 +26,6 @@ describe('deleteZineboxComic', () => {
     await deleteZineboxComic('comic-1');
 
     expect(await zineboxDb.comics.get('comic-1')).toBeUndefined();
-    expect(listZineboxComicTombstones().map((t) => t.id)).toContain('comic-1');
+    expect(removedComics.list().map((t) => t.id)).toContain('comic-1');
   });
 });

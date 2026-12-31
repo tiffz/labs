@@ -1,16 +1,7 @@
 import { LABS_DRIVE_APP_FOLDER_ZINEBOX } from '../../shared/drive/labsDrivePortfolioLayout';
 import type { LabsPortfolioDriveBackupConfig } from '../../shared/drive/labsPortfolioDriveBackupTypes';
 import { subscribeZineboxLocalChanges } from '../db/zineboxChangeBus';
-import {
-  zineboxComicTombstonesForEnvelope,
-  zineboxTombstoneComicIdsFromRemote,
-} from './deleteZineboxComic';
-import {
-  zineboxDeletedStackTombstonesForEnvelope,
-  zineboxDeletedStackIdsFromRemote,
-  zineboxRemovedStackMembershipIdsFromRemote,
-  zineboxStackMembershipRemovalTombstonesForEnvelope,
-} from './zineboxDriveStackTombstones';
+import { restoreZineboxPayload, ZINEBOX_TOMBSTONES, zineboxGoneIds } from './zineboxDriveTombstones';
 import {
   analyzeZineboxConflict,
   assessZineboxDriveBackupConflict,
@@ -71,41 +62,22 @@ export const zineboxPortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
     await signInZineboxGoogleDrive();
   },
   readLocalPayload: readZineboxLocalPayload,
-  buildEnvelope: (local) =>
-    buildZineboxDriveEnvelope(local, zineboxComicTombstonesForEnvelope(), {
-      deletedStackIds: zineboxDeletedStackTombstonesForEnvelope(),
-      removedStackMemberships: zineboxStackMembershipRemovalTombstonesForEnvelope(),
-    }),
+  buildEnvelope: buildZineboxDriveEnvelope,
   serializeEnvelope: serializeZineboxDriveEnvelope,
   parseEnvelope: parseZineboxDriveEnvelope,
   envelopeToPayload,
   mergePayload: (local, remote, options) => {
     const remoteEnvelope = options?.remoteEnvelope;
-    const tombstoneComicIds = remoteEnvelope
-      ? zineboxTombstoneComicIdsFromRemote(remoteEnvelope.deletedComicIds)
-      : undefined;
-    const deletedStackIds = remoteEnvelope
-      ? zineboxDeletedStackIdsFromRemote(remoteEnvelope.deletedStackIds)
-      : undefined;
-    const removedStackMemberships = remoteEnvelope
-      ? zineboxRemovedStackMembershipIdsFromRemote(remoteEnvelope.removedStackMemberships)
-      : undefined;
-    return mergeZineboxSyncPayload(local, remote, {
-      tombstoneComicIds,
-      deletedStackIds,
-      removedStackMemberships,
-    });
+    if (remoteEnvelope) ZINEBOX_TOMBSTONES.forEach((store) => store.mergeEnvelope(remoteEnvelope));
+    if (options?.restoring) restoreZineboxPayload(remote);
+    return mergeZineboxSyncPayload(local, remote, zineboxGoneIds());
   },
   formatMergeReport: formatZineboxDriveMergeReport,
   mergeReportHasRemoteChanges: zineboxMergeReportHasUserVisibleRemoteChanges,
-  resolveConflictChoices: ({ local, remoteEnvelope, choices }) =>
-    applyZineboxConflictChoices(local, envelopeToPayload(remoteEnvelope), choices, {
-      tombstoneComicIds: zineboxTombstoneComicIdsFromRemote(remoteEnvelope.deletedComicIds),
-      deletedStackIds: zineboxDeletedStackIdsFromRemote(remoteEnvelope.deletedStackIds),
-      removedStackMemberships: zineboxRemovedStackMembershipIdsFromRemote(
-        remoteEnvelope.removedStackMemberships,
-      ),
-    }),
+  resolveConflictChoices: ({ local, remoteEnvelope, choices }) => {
+    ZINEBOX_TOMBSTONES.forEach((store) => store.mergeEnvelope(remoteEnvelope));
+    return applyZineboxConflictChoices(local, envelopeToPayload(remoteEnvelope), choices, zineboxGoneIds());
+  },
   shouldPromptMerge: shouldPromptZineboxDriveMerge,
   assessConflict: assessZineboxDriveBackupConflict,
   analyzeConflict: ({ syncMeta, local, remoteEnvelope }) =>

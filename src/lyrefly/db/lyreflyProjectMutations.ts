@@ -1,6 +1,6 @@
 import { lyreflyDb, markLyreflyDirtyRow } from '../db/lyreflyDb';
 import { notifyLyreflyLocalChange } from '../db/lyreflyChangeBus';
-import { recordLyreflyProjectTombstone } from '../drive/lyreflyDriveTombstones';
+import { removedLyreflyProjects } from '../drive/lyreflyDriveTombstones';
 import { parseAndSortPageFiles } from '../../shared/zine/pageFileParser';
 import {
   displayNameFromParsedPageFile,
@@ -69,7 +69,7 @@ export async function deleteLyreflyProject(project: ComicProject): Promise<void>
   }
   await lyreflyDb.projects.delete(project.id);
 
-  recordLyreflyProjectTombstone(project.id);
+  removedLyreflyProjects.record([project.id]);
   notifyLyreflyLocalChange({ immediate: true });
 }
 

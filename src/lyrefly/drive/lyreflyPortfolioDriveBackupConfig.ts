@@ -1,7 +1,7 @@
 import { LABS_DRIVE_APP_FOLDER_LYREFLY } from '../../shared/drive/labsDrivePortfolioLayout';
 import type { LabsPortfolioDriveBackupConfig } from '../../shared/drive/labsPortfolioDriveBackupTypes';
 import { subscribeLyreflyLocalChanges } from '../db/lyreflyChangeBus';
-import { lyreflyProjectTombstonesForEnvelope, lyreflyDeletedProjectIds, restoreLyreflyProjects } from './lyreflyDriveTombstones';
+import { removedLyreflyProjects } from './lyreflyDriveTombstones';
 import {
   analyzeLyreflyConflict,
   assessLyreflyDriveBackupConflict,
@@ -66,26 +66,23 @@ export const lyreflyPortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
     await signInLyreflyGoogleDrive();
   },
   readLocalPayload: readLyreflyLocalPayload,
-  buildEnvelope: (local) =>
-    buildLyreflyDriveEnvelope(local, lyreflyProjectTombstonesForEnvelope()),
+  buildEnvelope: buildLyreflyDriveEnvelope,
   serializeEnvelope: serializeLyreflyDriveEnvelope,
   parseEnvelope: parseLyreflyDriveEnvelope,
   envelopeToPayload,
   mergePayload: (local, remote, options) => {
-    const remoteEnvelope = options?.remoteEnvelope;
-    if (options?.restoring) restoreLyreflyProjects(remote.projects.map((p) => p.id));
-    const tombstoneProjectIds = remoteEnvelope
-      ? lyreflyDeletedProjectIds(remoteEnvelope.deletedProjectIds)
-      : undefined;
-    const { payload, report } = mergeLyreflySyncPayload(local, remote, { tombstoneProjectIds });
-    return { payload, report };
+    if (options?.remoteEnvelope) removedLyreflyProjects.mergeEnvelope(options.remoteEnvelope);
+    if (options?.restoring) removedLyreflyProjects.restore(remote.projects.map((p) => p.id));
+    return mergeLyreflySyncPayload(local, remote, { tombstoneProjectIds: removedLyreflyProjects.goneIds() });
   },
   formatMergeReport: formatLyreflyDriveMergeReport,
   mergeReportHasRemoteChanges: lyreflyMergeReportHasUserVisibleRemoteChanges,
-  resolveConflictChoices: ({ local, remoteEnvelope, choices }) =>
-    applyLyreflyConflictChoices(local, envelopeToPayload(remoteEnvelope), choices, {
-      tombstoneProjectIds: lyreflyDeletedProjectIds(remoteEnvelope.deletedProjectIds),
-    }),
+  resolveConflictChoices: ({ local, remoteEnvelope, choices }) => {
+    removedLyreflyProjects.mergeEnvelope(remoteEnvelope);
+    return applyLyreflyConflictChoices(local, envelopeToPayload(remoteEnvelope), choices, {
+      tombstoneProjectIds: removedLyreflyProjects.goneIds(),
+    });
+  },
   shouldPromptMerge: shouldPromptLyreflyDriveMerge,
   assessConflict: assessLyreflyDriveBackupConflict,
   analyzeConflict: ({ syncMeta, local, remoteEnvelope }) =>

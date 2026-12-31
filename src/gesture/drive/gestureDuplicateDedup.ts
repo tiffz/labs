@@ -4,7 +4,7 @@ import { gestureDb } from '../db/gestureDb';
 import { addDrawCounts } from '../db/gestureDrawCounts';
 import { notifyGestureLocalChange } from '../db/gestureChangeBus';
 import { listGestureTrashableRootIds } from './gestureDriveLayout';
-import { addGestureDriveFileTombstones } from './gestureDriveTombstones';
+import { removedPhotos } from './gestureDriveTombstones';
 import type { GestureDuplicateGroup } from './gestureDuplicateDetection';
 
 export type ApplyGestureDuplicateDedupResult = {
@@ -92,9 +92,7 @@ export async function applyGestureDuplicateDedup(
     }
   }
 
-  if (trashedIds.length > 0) {
-    addGestureDriveFileTombstones(trashedIds);
-  }
+  removedPhotos.record(trashedIds);
 
   notifyGestureLocalChange();
   return { trashed, trashErrors, packFilesUpdated, drawHistoryUpdated };

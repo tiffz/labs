@@ -1,15 +1,9 @@
 import { driveGetFileMetadata } from '../../shared/drive/driveFetch';
 import { gestureDb } from '../db/gestureDb';
-import { notifyGestureLocalChange } from '../db/gestureChangeBus';
 import type { GesturePack } from '../types';
-import {
-  driveRowsToPackFiles,
-  indexGesturePackFromDrive,
-  listImagesInGesturePackFolder,
-  pickGesturePackCoverFileIds,
-} from './gesturePackIndex';
+import { indexGesturePackFromDrive } from './gesturePackIndex';
 import { parseDriveFolderIdFromInput } from './parseDriveFolderInput';
-import { clearGestureDriveFolderTombstone } from './gestureDriveTombstones';
+import { removedFolders } from './gestureDriveTombstones';
 import { reconcileDriveFolderMerges } from './gestureReconcileDriveFolderMerges';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -31,7 +25,7 @@ export async function linkPackFolderFromInput(
     throw new Error('That link is not a Drive folder. Choose a folder that holds your reference photos.');
   }
 
-  clearGestureDriveFolderTombstone(folderId);
+  removedFolders.restore([folderId]);
 
   const existing = await gestureDb.packs.where('driveFolderId').equals(folderId).first();
   const now = new Date().toISOString();
@@ -46,26 +40,7 @@ export async function linkPackFolderFromInput(
         source: 'link',
       };
 
-  const images = await listImagesInGesturePackFolder(accessToken, folderId);
-  const packFiles = driveRowsToPackFiles(pack, images);
-
-  await gestureDb.transaction('rw', gestureDb.packs, gestureDb.packFiles, async () => {
-    await gestureDb.packs.put({
-      ...pack,
-      photoIndexCount: packFiles.length,
-      coverFileIds: pickGesturePackCoverFileIds(packFiles),
-      lastIndexedAt: now,
-    });
-    const stale = await gestureDb.packFiles.where('packId').equals(pack.id).toArray();
-    const freshIds = new Set(packFiles.map((f) => f.driveFileId));
-    for (const row of stale) {
-      if (!freshIds.has(row.driveFileId)) await gestureDb.packFiles.delete(row.driveFileId);
-    }
-    await gestureDb.packFiles.bulkPut(packFiles);
-  });
-
-  notifyGestureLocalChange();
-  return { pack, imageCount: packFiles.length };
+  return { pack, imageCount: await indexGesturePackFromDrive(accessToken, pack, { linking: true }) };
 }
 
 export type RefreshPackFolderResult = {

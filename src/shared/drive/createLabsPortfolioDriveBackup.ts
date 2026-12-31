@@ -651,7 +651,7 @@ export function createLabsPortfolioDriveBackup<
           });
           if (!remoteSlice) continue;
           const beforeIds = new Set(historyRecovery.listEntityIds(local));
-          const { payload: merged } = config.mergePayload(local, remoteSlice);
+          const { payload: merged } = config.mergePayload(local, remoteSlice, { restoring: true });
           local = merged;
           const afterIds = new Set(historyRecovery.listEntityIds(local));
           if (!beforeIds.has(id) && afterIds.has(id)) restoredCount += 1;
