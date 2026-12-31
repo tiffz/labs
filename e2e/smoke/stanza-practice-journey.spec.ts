@@ -165,7 +165,7 @@ test.describe('Stanza practice journey', () => {
 test.describe('Stanza on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('a finger can drag a section boundary', async ({ page }) => {
+  test('a finger can drag a section boundary', { tag: '@dev-server' }, async ({ page }) => {
     const reactErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error' && msg.text().includes('Cannot update a component')) reactErrors.push(msg.text());

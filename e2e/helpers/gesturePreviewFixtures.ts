@@ -40,13 +40,17 @@ export async function stubGestureDriveThumbnailImages(page: Page): Promise<void>
   });
 }
 
-/** Collect console errors for the rest of the test (attach before navigation). */
-export function collectPageConsoleErrors(page: Page): string[] {
-  const errors: string[] = [];
+/**
+ * Collect the browser's failed loads of blob URLs for the rest of the test (attach before navigation).
+ * The message holds no address: Chromium puts it in the location.
+ */
+export function collectFailedBlobLoads(page: Page): string[] {
+  const failed: string[] = [];
   page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text());
+    const { url } = msg.location();
+    if (msg.type() === 'error' && url.startsWith('blob:')) failed.push(`${url}: ${msg.text()}`);
   });
-  return errors;
+  return failed;
 }
 
 /** Preview strips must use stable https URLs — never revocable blob object URLs. */

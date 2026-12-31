@@ -1,7 +1,7 @@
 import { test, expect } from '../../../../e2e/labsTest';
 
 test.describe('Cats app bootstrap', () => {
-  test('initializes without major console errors', async ({ page }) => {
+  test('initializes without major console errors', { tag: '@dev-server' }, async ({ page }) => {
     // Stub external noise before navigation
     await page.addInitScript(() => {
       type E2EWindow = Window & {

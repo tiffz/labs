@@ -191,7 +191,7 @@ async function main() {
     let pages = args;
     if (pages.length === 0) {
       const { apps, shared } = appsTouched(
-        git('diff', '--name-only', base).split('\n').filter(Boolean)
+        git('diff', '--no-renames', '--name-only', base).split('\n').filter(Boolean)
       );
       if (shared)
         console.log(
