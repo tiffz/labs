@@ -33,10 +33,12 @@ interface CatLife {
   isSleeping: boolean;
   /** The ending: it comes to the front of the rug, and stays there. */
   isCalled?: boolean;
+  /** You are reading the last form: it stays where it is. */
+  isStill?: boolean;
 }
 
 /** Puts your things in the room, and tells the cat what is going on. */
-export function useCatLife({ world, items, free, isDrowsy, isSleeping, isCalled = false }: CatLife) {
+export function useCatLife({ world, items, free, isDrowsy, isSleeping, isCalled = false, isStill = false }: CatLife) {
   const isFirst = useRef(true);
   useEffect(() => {
     const changed = syncItems(world, items);
@@ -53,8 +55,9 @@ export function useCatLife({ world, items, free, isDrowsy, isSleeping, isCalled 
       asleep: isSleeping,
       called: isCalled,
       still: prefersStill,
+      waits: isStill,
     });
-  }, [world, free, isDrowsy, isSleeping, isCalled]);
+  }, [world, free, isDrowsy, isSleeping, isCalled, isStill]);
 
   useEffect(() => {
     // The ending has its own line for this.

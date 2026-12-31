@@ -9,6 +9,7 @@ import { CatChoiceSystem, JumpImpulseSystem, MovementSystem, RunControlSystem, W
 vi.hoisted(() => window.history.replaceState(null, '', '/cats/overhaul/?try=ending&from=last-form'));
 
 const LINE = 'the cat is still here.';
+const LAST = 'that was the last review.';
 let now: number;
 let reduced: boolean;
 
@@ -60,7 +61,8 @@ function step(seconds: number) {
     });
 }
 
-const pets = () => JSON.parse(sessionStorage.getItem('cats:save:last-form')!).story.pets as number;
+const saved = () => JSON.parse(sessionStorage.getItem('cats:save:last-form')!);
+const pets = () => saved().story.pets as number;
 /** As a hand does it: down, then the click. */
 const pet = () => {
   fireEvent.pointerDown(screen.getByTestId('cat-body'));
@@ -84,6 +86,10 @@ describe('the last beat of the ending (?try=ending)', { timeout: 20_000 }, () =>
     sitDown();
     expect(seat()).toHaveFocus();
     expect(getUp()).toBeNull();
+    // The form stays as you left it, with nothing on it to press.
+    const form = document.querySelector('.review-sheet')!;
+    expect(form).toHaveTextContent('sits down.');
+    expect(form.querySelector('button')).toBeNull();
     step(1);
     expect(screen.queryByText(LINE)).toBeNull();
     let hearts = 0;
@@ -97,7 +103,7 @@ describe('the last beat of the ending (?try=ending)', { timeout: 20_000 }, () =>
     expect(cat().z).toBeGreaterThan(before);
     expect(screen.getByText(LINE)).toBeInTheDocument();
     expect(screen.queryByText('all of it, since day one.')).toBeNull();
-    expect(document.querySelector('.review-done')).toHaveTextContent('Meets expectations');
+    expect(document.querySelector('.review-sheet')).toBe(form);
   });
 
   it('takes no other touch, and "Get up" ends it', () => {
@@ -119,8 +125,16 @@ describe('the last beat of the ending (?try=ending)', { timeout: 20_000 }, () =>
     expect(getUp()).toHaveFocus();
     expect(getUp()).toHaveAccessibleName('Get up');
     fireEvent.click(getUp()!);
+    // The second half of a double click finds nothing to buy.
+    expect(document.querySelector('.story-panel')).toHaveAttribute('inert');
+    step(0.5);
+    expect(document.querySelector('.story-panel')).toHaveAttribute('inert');
+    step(0.5);
+    expect(document.querySelector('.story-panel')).not.toHaveAttribute('inert');
     expect(seat()).toBeNull();
     expect(isAsleep()).toBe(false);
+    // Said once, and it goes by itself.
+    expect(screen.getByText(LAST)).toBeInTheDocument();
     expect(screen.queryByText(LINE)).toBeNull();
     expect(document.querySelector('.game-layout')).not.toHaveClass('is-sitting');
     // The keyboard lands where it does after any other form.
@@ -129,6 +143,7 @@ describe('the last beat of the ending (?try=ending)', { timeout: 20_000 }, () =>
     const { x, z } = cat();
     step(15);
     expect(cat()).toMatchObject({ x, z });
+    expect(screen.queryByText(LAST)).toBeNull();
   });
 
   it('offers "Get up" a few seconds after the line, petted or not', () => {
@@ -191,6 +206,36 @@ describe('the last beat of the ending (?try=ending)', { timeout: 20_000 }, () =>
     expect(screen.getByText(LINE)).toBeInTheDocument();
     open();
     expect(seat()).toBeNull();
+  });
+
+  it('plays again from the finished form, also after a reload, and counts nothing twice', () => {
+    open();
+    sitDown();
+    step(13);
+    fireEvent.click(getUp()!);
+    step(1);
+    open();
+    const counts = () => {
+      const { story, earnedAwards, earnedMerits, specialActions } = saved();
+      return { story, earnedAwards, earnedMerits, specialActions };
+    };
+    const before = counts();
+    press('Meets expectations');
+    expect(document.querySelector('.review-sheet')).toHaveTextContent('sits down.');
+    press('Close');
+    step(1);
+    expect(document.querySelector('.review-sheet')).toBeNull();
+    press('Meets expectations');
+    press('Sit down');
+    expect(seat()).toHaveFocus();
+    step(9);
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    step(4);
+    fireEvent.click(getUp()!);
+    step(1);
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.queryByText(LAST)).toBeNull();
+    expect(counts()).toEqual(before);
   });
 
   it('waits while the tab is hidden', () => {

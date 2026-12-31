@@ -55,7 +55,8 @@ import { isLabsDebugFull } from '../../shared/debug/labsDebugAccess';
 import { spawnFurniture } from './engine/spawn';
 import { BOUGHT_FURNITURE } from './furniture/room';
 import { countPet } from './story/progress';
-import SittingDown from './story/SittingDown';
+import { AFTER_ENDING } from './story/script';
+import { isTrying } from './game/tries';
 import { useEnding } from './story/useEnding';
 import { useStory } from './story/useStory';
 
@@ -95,7 +96,7 @@ function App() {
     const head = document.querySelector('[data-testid="cat"] #head')?.getBoundingClientRect();
     if (head) riseSlowly(head.left + head.width / 2, head.top);
   }, [riseSlowly]);
-  const { step: endingStep, getUp } = useEnding({
+  const { step: endingStep, getUp, isReading, isAgain, readAgain, putAway, sitAgain } = useEnding({
     game: gameState,
     update: gameStateManager.updateState,
     world,
@@ -106,6 +107,9 @@ function App() {
   const isSaid = hasCatCome && endingStep !== 'look' && endingStep !== 'heart';
   const [hasSat, setHasSat] = useState(false);
   if (isSitting && !hasSat) setHasSat(true);
+
+  /** The room holds still while you read the last form. */
+  const isStill = isReading || (isTrying('ending') && gameState.story.open === 'ending');
 
   // The story and small observations share one log
   const notice = useStory(gameState, gameStateManager.updateState, isSitting);
@@ -372,6 +376,7 @@ function App() {
     isDrowsy,
     isSleeping,
     isCalled: isSitting && endingStep !== 'sit',
+    isStill,
   });
 
   const { picked, pickItem, putDown, rollPicked, sellPicked, takeBackPicked } =
@@ -412,8 +417,9 @@ function App() {
         <StoryCaption
           lines={gameState.story.log}
           said={gameState.story.said}
-          isPaused={gameState.story.open !== null}
-          isHeld={isSitting}
+          isPaused={gameState.story.open !== null || isReading}
+          isHeld={isSaid}
+          again={isAgain && isSaid ? AFTER_ENDING[AFTER_ENDING.length - 1] : undefined}
         />
       </div>
 
@@ -424,6 +430,7 @@ function App() {
           enableCameraFollow={true}
           wandMode={wandMode}
           isSitting={isSitting}
+          isStill={isStill}
           onWandToggle={catActions.toggleWandMode}
           playerControlMode={playerControlMode}
           onToggleRunMode={() => setPlayerControlMode(v => !v)}
@@ -502,12 +509,24 @@ function App() {
           availableMerits={availableMerits}
           earnedAwards={earnedAwards}
           availableAwards={availableAwards}
-          isSitting={isSitting}
+          ending={
+            isTrying('ending')
+              ? {
+                  isSitting,
+                  isSaid,
+                  onGetUp,
+                  isReading,
+                  onRead: readAgain,
+                  onClose: putAway,
+                  onSitAgain: sitAgain,
+                  isUp: hasSat && !isSitting && !isAgain,
+                }
+              : undefined
+          }
         />
-        {isSitting && <SittingDown isSaid={isSaid} onGetUp={onGetUp} />}
       </div>
 
-      {picked && gameState.story.open === null && (
+      {picked && gameState.story.open === null && !isReading && (
         <ItemCard
           item={picked.item}
           anchor={picked.anchor}

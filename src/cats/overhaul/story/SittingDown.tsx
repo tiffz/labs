@@ -10,7 +10,7 @@ interface SittingDownProps {
   onGetUp: () => void;
 }
 
-/** You are sitting down. The panel is empty, and after the last line it holds the one way back. */
+/** The foot of the last form while you sit. After the last line it holds the one way back. */
 export default function SittingDown({ isSaid, onGetUp }: SittingDownProps) {
   const seat = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -39,7 +39,7 @@ export default function SittingDown({ isSaid, onGetUp }: SittingDownProps) {
   }, []);
 
   return (
-    <div ref={seat} className="sitting-down" role="group" aria-label="Game" tabIndex={-1}>
+    <div ref={seat} className="story-actions sitting-down" role="group" aria-label="Game" tabIndex={-1}>
       {canGetUp && (
         <button ref={button} type="button" className="story-action" onClick={onGetUp}>
           Get up

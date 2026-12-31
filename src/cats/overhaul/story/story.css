@@ -1,6 +1,6 @@
 /* The story log, the review goal and the review form. Colours follow DESIGN.md. */
 .story-panel,
-.sitting-down {
+.last-review {
   --story-ink: #4a3326;
   --story-soft: #7a5c4b;
   --story-line: #ecd9c6;
@@ -1039,13 +1039,13 @@
   white-space: nowrap;
 }
 
-/* You sat down (`?try=ending`). What you can press fades where it stands, and nothing moves. The panel is
-   empty at once, or the shop shows for a moment as the form slides off. */
-.game-layout.is-sitting .story-panel:not(.review-sheet) > :not(.review-done) {
-  visibility: hidden;
-  /* Cards inside fade at their own pace, so hiding them is not enough. */
-  opacity: 0;
-  transition-property: none;
+/* You sat down (`?try=ending`). What you can press fades where it stands, and nothing moves. The form
+   stays as you left it. */
+.game-layout.is-sitting .review-sheet,
+.game-layout.is-sitting .review-form .chosen,
+.game-layout.is-sitting .review-paw,
+.game-layout.is-sitting .story-actions {
+  animation: none;
 }
 
 .game-layout.is-sitting .currency-display,
@@ -1057,8 +1057,7 @@
 
 .game-layout.got-up .currency-display,
 .game-layout.got-up .pan-button,
-.game-layout.got-up .bottom-controls,
-.game-layout.got-up .story-panel:not(.review-sheet) > :not(.review-done) {
+.game-layout.got-up .bottom-controls {
   animation: getting-up 0.7s ease-out;
 }
 
@@ -1075,15 +1074,54 @@
   }
 }
 
-.game-layout.is-sitting .side-panel-fixed {
-  position: relative;
+/* As tall as with its button. */
+.sitting-down {
+  min-height: 76px;
 }
 
-.sitting-down {
+@media (max-width: 768px) {
+  .sitting-down {
+    min-height: 69px;
+  }
+}
+
+@media (max-height: 560px) {
+  .sitting-down {
+    min-height: 57px;
+  }
+}
+
+/* Over the foot of the panel, so the shop stays put when it goes. */
+.last-review {
   position: absolute;
-  inset: 0;
+  z-index: 10;
+  inset: auto 0 0;
   display: grid;
-  place-items: center;
+  align-content: center;
+  height: 64px;
+  margin: 0;
+  box-sizing: border-box;
+  background: #fffaf2;
+  color: var(--story-ink);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.last-review span {
+  animation: story-fade-in 0.6s ease-out;
+}
+
+@media (max-width: 768px), (max-height: 560px) {
+  .last-review {
+    height: 57px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .last-review span {
+    animation: none;
+  }
 }
 
 /* No blue flash over the cat on a phone. */

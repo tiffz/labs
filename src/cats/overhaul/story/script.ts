@@ -216,6 +216,8 @@ export const AFTER_CAT_REVIEW: string[][] = [
 export const EXPECTATIONS = ['comes home.', 'has hands.', 'sits down.'];
 /** Said when you put the last form away. */
 export const AFTER_ENDING = ['all of it, since day one.', 'the cat is still here.'];
+/** Said when you get up again (`?try=ending`). */
+export const LAST_REVIEW = ['that was the last review.', 'the shop stays open.'];
 
 /** Small things you notice in passing. */
 export const AMBIENT = {

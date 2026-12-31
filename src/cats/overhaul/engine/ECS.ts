@@ -63,6 +63,8 @@ export interface CatWish {
   called?: boolean;
   /** You asked for less motion, so it is there at once. */
   still?: boolean;
+  /** You are reading, so it stays put until you are done. */
+  waits?: boolean;
 }
 
 export interface ShadowProps {

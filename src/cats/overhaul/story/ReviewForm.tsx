@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import BottomControlSvgIcon from '../icons/BottomControlSvgIcon';
 import { EXPECTATIONS, RATINGS, type Review } from './script';
 import { goalLabel } from './goals';
@@ -15,6 +15,12 @@ interface ReviewFormProps {
   goals: Goal[];
   onGoal: (goal: Goal) => void;
   onDone: () => void;
+  /** Box 1 was filled in before. */
+  isFilled?: boolean;
+  /** Puts the form away again, with nothing done. */
+  onClose?: () => void;
+  /** Takes the place of the buttons. */
+  foot?: ReactNode;
 }
 
 /** The same form every time, and the cat steps on the same box. */
@@ -25,11 +31,19 @@ export default function ReviewForm({
   onGoal,
   onDone,
   isLeaving,
+  isFilled = false,
+  onClose,
+  foot,
 }: ReviewFormProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   /** Lines of box 1 you have written. */
-  const [written, setWritten] = useState(0);
-  useEffect(() => heading.current?.focus(), []);
+  const [written, setWritten] = useState(isFilled ? EXPECTATIONS.length : 0);
+  const hasFoot = foot !== undefined;
+  useEffect(() => {
+    if (!hasFoot) heading.current?.focus();
+    // Only as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div
@@ -84,7 +98,7 @@ export default function ReviewForm({
           <dd>{comment}</dd>
         </dl>
       </section>
-      {!isLast ? (
+      {foot ?? (!isLast ? (
         <div
           className="story-actions goals"
           role="group"
@@ -119,8 +133,13 @@ export default function ReviewForm({
           >
             {written === 0 ? 'Fill in line 1' : written < EXPECTATIONS.length ? 'And' : 'Sit down'}
           </button>
+          {onClose && (
+            <button type="button" className="story-action" onClick={onClose}>
+              Close
+            </button>
+          )}
         </div>
-      )}
+      ))}
     </div>
   );
 }

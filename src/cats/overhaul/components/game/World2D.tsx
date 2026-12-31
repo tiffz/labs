@@ -28,6 +28,8 @@ interface World2DProps {
   onToggleRunMode?: () => void;
   /** The ending: the camera goes back to the cat, wherever you were looking. */
   isSitting?: boolean;
+  /** You are reading: the view stays where it is. */
+  isStill?: boolean;
   onViewportChange?: (floorRatio: number, isResizing: boolean) => void;
 }
 
@@ -41,6 +43,7 @@ const World2D: React.FC<World2DProps> = ({
   playerControlMode = false,
   onToggleRunMode,
   isSitting = false,
+  isStill = false,
 }) => {
   const world = useWorld();
   
@@ -188,7 +191,7 @@ const World2D: React.FC<World2DProps> = ({
     if (!enableCameraFollow) return;
     let cachedCatId: string | null = null;
     const onTick = () => {
-      if (isManualCenteringRef.current) return;
+      if (isStill || isManualCenteringRef.current) return;
       if (!isSitting && performance.now() < suppressCameraFollowUntilRef.current) return;
 
       // Cache the cat entity ID to avoid Map scan every frame
@@ -216,7 +219,7 @@ const World2D: React.FC<World2DProps> = ({
     };
     window.addEventListener('world-tick', onTick);
     return () => window.removeEventListener('world-tick', onTick);
-  }, [enableCameraFollow, isSitting, viewportWidth, world, applyCameraX, clampCameraX]);
+  }, [enableCameraFollow, isSitting, isStill, viewportWidth, world, applyCameraX, clampCameraX]);
 
   // Handle keyboard controls (camera pan when NOT in player control mode)
   useEffect(() => {

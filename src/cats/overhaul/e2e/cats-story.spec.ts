@@ -100,6 +100,7 @@ test.describe('Story and saving', () => {
       await page.waitForTimeout(600);
     }
     await expect(page.locator('.review-done')).toHaveText('Meets expectations');
+    await expect(page.locator('button.review-done, .review-done button')).toHaveCount(0);
     await expect(page.getByText('all of it, since day one.')).toBeVisible();
   });
 
@@ -107,27 +108,20 @@ test.describe('Story and saving', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/cats/overhaul/?try=ending&from=last-form&overlay=0');
     for (const name of ['Fill in line 1', 'And', 'And', 'Sit down']) {
-      if (name === 'Sit down')
-        // The shop must not show for even a frame as the form slides off.
-        await page.evaluate(() => {
-          const look = () => {
-            const shop = [...document.querySelectorAll('.is-sitting .story-panel:not(.review-sheet) *:not(.review-done)')];
-            if (shop.some((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })))
-              document.body.dataset.flashed = 'true';
-            requestAnimationFrame(look);
-          };
-          look();
-        });
       await page.getByRole('button', { name, exact: true }).click();
       await page.waitForTimeout(300);
     }
-    const steady = page.locator('.currency-chip, .control-button:visible, .side-panel-fixed, .review-done');
+    const form = page.locator('.review-sheet');
+    const { x, y } = (await form.boundingBox())!;
+    const steady = page.locator('.currency-chip, .control-button:visible, .side-panel-fixed');
     const places = () => steady.evaluateAll((all) => all.map((el) => JSON.stringify(el.getBoundingClientRect())));
     const before = await places();
     const wand = (await page.locator('.wand-button').boundingBox())!;
     const counters = page.locator('.currency-display');
     await expect(counters).toBeHidden({ timeout: 5000 });
-    await expect(page.locator('.review-done')).toHaveText('Meets expectations');
+    // The form stays, with nothing on it to press.
+    expect(await form.boundingBox()).toMatchObject({ x, y });
+    await expect(form.getByRole('button')).toHaveCount(0);
     await expect(page.getByText('the cat is still here.')).toBeVisible({ timeout: 15_000 });
     /** By place: the tail never holds still, and Playwright would wait for it. */
     const pet = async () => {
@@ -135,7 +129,6 @@ test.describe('Story and saving', () => {
       await page.mouse.click(cat.x + cat.width * 0.45, cat.y + cat.height * 0.8);
     };
     const shop = page.locator('.job-section');
-    await expect(shop).toBeHidden();
     await page.mouse.click(wand.x + wand.width / 2, wand.y + wand.height / 2);
     await page.mouse.click(200, 600);
     await pet();
@@ -147,7 +140,6 @@ test.describe('Story and saving', () => {
     await expect(page.locator('.heart').first()).toBeVisible();
     await expect(page.locator('.eye-sleeping')).toHaveClass(/hidden/);
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page.locator('body')).not.toHaveAttribute('data-flashed');
     const getUp = page.getByRole('button', { name: 'Get up' });
     await expect(getUp).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -164,8 +156,45 @@ test.describe('Story and saving', () => {
     expect(await page.evaluate(() => localStorage.getItem('cats:save:v1'))).toBeNull();
     await page.reload();
     await expect(page.locator('.review-done')).toHaveText('Meets expectations');
-    await expect(page.locator('.review-sheet')).toHaveCount(0);
+    await expect(form).toHaveCount(0);
   });
+
+  for (const [width, height] of [[390, 844], [844, 390], [1440, 900]])
+    test(`?try=ending: a double click on "Get up" buys nothing at ${width} x ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/cats/overhaul/?try=ending&from=last-form&overlay=0');
+      const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      const things = () =>
+        page.evaluate(() => JSON.parse(sessionStorage.getItem('cats:save:last-form')!).thingQuantities);
+      for (const name of ['Fill in line 1', 'And', 'And', 'Sit down']) await press(name);
+      const before = await things();
+      const getUp = page.getByRole('button', { name: 'Get up' });
+      await expect(getUp).toBeVisible({ timeout: 20_000 });
+      const box = (await getUp.boundingBox())!;
+      const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+      await page.mouse.click(...at, { clickCount: 2 });
+      await expect(page.getByText('the shop stays open.')).toBeVisible();
+      const button = () =>
+        page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, at);
+      for (let i = 0; i < 6; i++) {
+        expect(await button()).toBeUndefined();
+        await page.mouse.click(...at);
+        await page.waitForTimeout(300);
+      }
+      await expect(page.locator('.review-sheet')).toHaveCount(0);
+      expect(await things()).toEqual(before);
+      // The shop stays put when the line goes.
+      const card = page.locator('.thing-card').first();
+      await page.mouse.move(5, 200);
+      await page.waitForTimeout(400);
+      const place = await card.boundingBox();
+      await expect(page.getByText('the shop stays open.')).toHaveCount(0, { timeout: 12_000 });
+      expect(await card.boundingBox()).toEqual(place);
+      // The finished form opens again, and so does the scene.
+      await press('Meets expectations');
+      await press('Sit down');
+      await expect(page.locator('.sitting-down')).toBeFocused();
+    });
 
   test('?try=ending: your answers on the last form line up with the others', async ({ page }) => {
     await page.goto('/cats/overhaul/?try=ending&from=last-form&overlay=0');

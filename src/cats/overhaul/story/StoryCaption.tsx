@@ -15,6 +15,8 @@ interface StoryCaptionProps {
   isPaused: boolean;
   /** The last line of the story stays until you get up, and goes when you do. */
   isHeld?: boolean;
+  /** You sat down again. This line shows without being told twice. */
+  again?: string;
 }
 
 /** One line at a time, under the counters, where you are already looking. */
@@ -23,6 +25,7 @@ export default function StoryCaption({
   said,
   isPaused,
   isHeld = false,
+  again,
 }: StoryCaptionProps) {
   const [shown, setShown] = useState(said);
   const [isVisible, setIsVisible] = useState(false);
@@ -49,7 +52,7 @@ export default function StoryCaption({
     if (isHeld) return () => setIsVisible(false);
   }, [isHeld]);
 
-  const line = isVisible ? lines[lines.length - 1 - (said - shown)] : undefined;
+  const line = again ?? (isVisible ? lines[lines.length - 1 - (said - shown)] : undefined);
   return (
     <div className="story-caption" role="status">
       {line && <p key={shown}>{line}</p>}

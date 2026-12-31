@@ -33,6 +33,10 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
 ### 4. Make every label true (S)
 
 - **Problem:** A bowl says "+13.6 love/s" and adds about 111, five minutes in (simulated). Feeders count in "love per treat", so you cannot compare them. Testers could not read "+15% room", or "Get 3 boxes 0/3" when they owned two.
+- **Seen since, by the testers of item 10:**
+  - The pay on the job card is for that one job. The total is nowhere (three of three).
+  - "One more: +102, Total: +82" reads as a mistake (one tester).
+  - The award hint "All four paws off the floor." names any jump, but only the hop from five quick pets counts. That hop does count (checked in a browser). The cat's own hops, its leaps at the feather and Space do not. Reword the hint, or count them all.
 - **Change:** Each card shows the love a second you would gain: the sum after buying, less the sum now. Merit rows say what you would notice, such as "each pet is worth more". The goal says "3 more boxes". "You know this box." shows once.
 - **Test:** For every thing, across many saves, the number on the card matches what buying it changes. Bowls and both feeders fail today.
 - **Tiff sees first:** nothing. Put before and after in the report.
@@ -94,16 +98,17 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
 - **Test:** `room.test.ts` stays as strict as it is. Buy one of everything: each thing shows, and the cat uses it by itself. Then skill `labs-art-review`.
 - **Tiff sees first:** one sheet for each thing: three to six numbered shapes, the cat using them, and your pick. Add the small questions: green leaves, green or lilac boxes, cat-face boxes, and does the rug read as a rug?
 
-### 10. The last beat of the ending (M)
+### 10. The last beat of the ending (M): built, at `?try=ending`
 
 - **Problem:** The story plan ends on one heart you did not earn, and the whole game rests on it. The build stops at "Sit down" and two lines.
 - **Change:** After "Sit down" there is nothing to press. The counters fade where they stand. The cat comes to the front of the rug and tilts its head. One heart rises without a tap: "the cat is still here." Then it sleeps. Drop "all of it, since day one.", which nearly explains the joke. The next touch brings the counters back. The rating never changes.
-- **Test:** Of five fresh testers, four should say the cat came by itself, and none should call it a bug. Try it with reduced motion, and reload halfway.
+- **Built since:** petting works from the last line on, and "Get up" brings the shop back. The finished form stays while you sit, and "Meets expectations" opens it again.
+- **Test:** Of five fresh testers, four should say the cat came by itself, and none should call it a bug. Try it with reduced motion, and reload halfway. Two rounds so far: all five read it as meant.
 - **Tiff sees first:** a playable that starts at the last form.
 
 ### 11. Better lines, and fewer silent promotions (S)
 
-- **Problem:** 43 of 71 job levels say nothing, most of all in the last three jobs. Five lines break our own rules (`story/script.ts` 71, 95, 120, 128, 218). "whiskers twitch." and two award hints (`data/awardData.ts` 36, 64) name whiskers and paws, which the cat does not have.
+- **Problem:** 43 of 71 job levels say nothing, most of all in the last three jobs. Five lines break our own rules (`story/script.ts` 71, 95, 120, 128, 218). "whiskers twitch." and two award hints (`data/awardData.ts` 36, 64) name whiskers and paws, which the cat does not have. After item 10, two of three testers bought a late promotion and saw nothing happen.
 - **Change:** Follow `COPY_STYLE.md`. Write ten for each gap and keep three. Leave the form's paw and comments alone.
 - **Test:** The checks from item 6. The count of silent levels may only fall.
 - **Tiff sees first:** three lines for each moment, to pick or rewrite.

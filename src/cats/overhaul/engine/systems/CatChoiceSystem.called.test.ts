@@ -72,3 +72,17 @@ it('goes back to its own life afterwards', () => {
   world.catWishes.set(cat, { free: true });
   expect(pass(120, () => world.seats.get(cat) !== undefined)).not.toBeNull();
 });
+
+it('stops where it is while you read, sleepy or not, and goes on afterwards', () => {
+  world.catWishes.set(cat, { free: true });
+  world.catPlans.set(cat, { phase: 'walk', to: { x: 300, z: 300 }, seat: null, left: 9000 });
+  pass(0.5);
+  world.catWishes.set(cat, { free: true, waits: true, sleepy: true });
+  pass(1);
+  const { x, z } = world.transforms.get(cat)!;
+  pass(60);
+  expect(world.transforms.get(cat)).toMatchObject({ x, z });
+  world.catWishes.set(cat, { free: true });
+  pass(12);
+  expect(world.transforms.get(cat)!.x).not.toBe(x);
+});

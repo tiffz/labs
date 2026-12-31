@@ -47,6 +47,9 @@ interface Ending {
 /** What happens once you sit down (`?try=ending`). Null the rest of the time, and always without the address. */
 export function useEnding({ game, update, world, onHeart }: Ending) {
   const [step, setStep] = useState<EndingStep | null>(null);
+  /** You are looking at the last form again. None of this is saved, so nothing counts twice. */
+  const [isReading, setIsReading] = useState(false);
+  const [isAgain, setIsAgain] = useState(false);
   const isDue = isTrying('ending') && isSittingDown(game);
   // Another tab may bring back a game that has not ended.
   const next = step === null ? (isDue ? 'sit' : null) : game.story.finished ? step : null;
@@ -97,5 +100,12 @@ export function useEnding({ game, update, world, onHeart }: Ending) {
   }, [canWake]);
 
   const getUp = useCallback(() => setStep(null), []);
-  return { step, getUp };
+  const readAgain = useCallback(() => setIsReading(true), []);
+  const putAway = useCallback(() => setIsReading(false), []);
+  const sitAgain = useCallback(() => {
+    setIsReading(false);
+    setIsAgain(true);
+    setStep('sit');
+  }, []);
+  return { step, getUp, isReading, isAgain, readAgain, putAway, sitAgain };
 }

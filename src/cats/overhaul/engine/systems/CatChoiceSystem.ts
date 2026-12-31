@@ -194,7 +194,7 @@ export const CatChoiceSystem = (world: World, dtMs: number): void => {
         plan = rest(ms);
       } else if (plan.phase !== 'hop') plan = { ...plan, left: ms };
     };
-    if (wish.petted) wait(wish.curious && !wish.setOff ? CURIOUS_MS : Math.max(PETTED_MS, plan.phase === 'hop' ? 0 : plan.left));
+    if (wish.petted || wish.waits) wait(wish.curious && !wish.setOff ? CURIOUS_MS : Math.max(PETTED_MS, plan.phase === 'hop' ? 0 : plan.left));
     // It drops what it was doing, once, to see the new thing.
     if (wish.curious && !wish.noticed) wait(CURIOUS_MS);
     world.catWishes.set(id, { ...wish, petted: false, noticed: Boolean(wish.curious), setOff: wish.noticed && wish.setOff });
@@ -225,7 +225,7 @@ export const CatChoiceSystem = (world: World, dtMs: number): void => {
     } else {
       // Time stands still while it sleeps.
       const left = wish.asleep ? plan.left : plan.left - dtMs;
-      const wantsBed = Boolean(wish.sleepy) && seat?.sleep !== true;
+      const wantsBed = Boolean(wish.sleepy) && !wish.waits && seat?.sleep !== true;
       plan = wantsBed || left <= 0 ? (decide(world, id, at, isHome, wantsBed) ?? rest()) : { ...plan, left };
     }
     world.catPlans.set(id, plan);

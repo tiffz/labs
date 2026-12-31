@@ -10,6 +10,7 @@ import {
   AFTER_ENDING,
   AMBIENT,
   BEATS,
+  LAST_REVIEW,
   catReview,
 } from './script';
 
@@ -25,6 +26,7 @@ const lines = textIn([
   BEATS.map(({ say }) => say),
   AFTER_CAT_REVIEW,
   AFTER_ENDING,
+  LAST_REVIEW,
   AMBIENT,
 ]);
 const everything = [
