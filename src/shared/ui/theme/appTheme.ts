@@ -512,7 +512,7 @@ const THEMES: Record<AppThemeId, Theme> = {
   gesture: buildTheme({
     mode: 'light',
     fontFamily: "'Inter', 'Inter Fallback', 'Segoe UI', system-ui, sans-serif",
-    primary: '#5f8566',
+    primary: '#4a6f51',
     secondary: '#9a958d',
     backgroundDefault: '#e8e4dc',
     backgroundPaper: '#f7f5f1',
