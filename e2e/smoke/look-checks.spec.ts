@@ -404,12 +404,15 @@ test('the command names the dead button, no live one, and what it could not tell
   ]);
   expect(of('small-text'), 'each page has its own').toHaveLength(2);
 
-  const sheets = fs.readdirSync(out).filter((name) => name.endsWith('.png'));
+  const sheets = fs.readdirSync(out).filter((name) => name.endsWith('00.png'));
   expect(sheets.map((name) => name.slice(-10)).sort()).toEqual([
-    '1-1000.png',
     '2-1000.png',
+    'e-1000.png',
   ]);
-  const png = fs.readFileSync(path.join(out, sheets.sort()[0]), 'base64');
+  const plain = sheets.sort()[0].replace(/png$/, 'plain.png');
+  const size = fs.readFileSync(path.join(out, plain)).subarray(16, 24);
+  expect([size.readUInt32BE(0), size.readUInt32BE(4)]).toEqual([1000, 900]);
+  const png = fs.readFileSync(path.join(out, sheets[0]), 'base64');
   const beside = await page.evaluate(async (data) => {
     const file = await fetch(`data:image/png;base64,${data}`);
     const image = await createImageBitmap(await file.blob());

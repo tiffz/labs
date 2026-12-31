@@ -13,7 +13,7 @@ Copy it whole and fill in the brackets. Send the three at once, in the backgroun
 >
 > **Make** one screen and its first 30 seconds: what you see, what you do, what you get back, and what happens when you get it wrong. No second level, no menus, no saving, unless their words ask for it. Real names and real lines, as they would be in the finished thing. It must look right 390 and 1440 wide.
 >
-> **Save** one HTML file at [full path], with its styles, script, pictures and data inside and no outside requests. Save a rough page first, then add to it in pieces. Open nothing in that folder but your own page and pictures.
+> **Save** one HTML file at [full path], with its styles, script, pictures and data inside and no outside requests. Write straight away, since first ideas are fine: save a rough page, then add to it in pieces. Open nothing in that folder but your own page and pictures.
 >
 > **Look once:** `cd "[full path of the repo]" && npm run look -- "file://[full path of the page]" --widths 390,1440 --out "[full path of a folder]"`. Open the pictures, and play your 30 seconds once, right and wrong, in a browser or by script. Repair only what blocks a press or hides words, then stop. No more pictures, with this tool or any other. Half an hour in all: run `date` before you start and after each save.
 >
