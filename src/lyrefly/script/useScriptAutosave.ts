@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useDelayedSave } from '../../shared/hooks/useDelayedSave';
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
 import type { ScriptDocument } from '../types';
 import { saveScriptDocument } from './useScriptDocument';
@@ -28,7 +29,7 @@ export function useScriptAutosave(
   const [localHtml, setLocalHtml] = useState(document.markdown);
   const [committedHtml, setCommittedHtml] = useState(document.markdown);
   const [saving, setSaving] = useState(false);
-  const saveTimerRef = useRef<number | null>(null);
+  const { saves } = useDelayedSave(AUTOSAVE_MS);
   const loadedDocumentIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -48,7 +49,8 @@ export function useScriptAutosave(
         setLocalHtml(html);
         setCommittedHtml(html);
         onDocumentSaved(saved);
-        if (recordUndo) {
+        // After the editor closes, the undo stack belongs to the next page.
+        if (recordUndo && saves.isMounted()) {
           push({
             undo: () => {
               void persistHtml(previous, false);
@@ -62,39 +64,17 @@ export function useScriptAutosave(
         setSaving(false);
       }
     },
-    [committedHtml, document, onDocumentSaved, push],
-  );
-
-  const scheduleSave = useCallback(
-    (html: string) => {
-      if (saveTimerRef.current != null) {
-        window.clearTimeout(saveTimerRef.current);
-      }
-      saveTimerRef.current = window.setTimeout(() => {
-        if (html !== committedHtml) {
-          void persistHtml(html, true);
-        }
-        saveTimerRef.current = null;
-      }, AUTOSAVE_MS);
-    },
-    [committedHtml, persistHtml],
+    [committedHtml, document, onDocumentSaved, push, saves],
   );
 
   const handleChange = useCallback(
     (html: string) => {
       setLocalHtml(html);
-      scheduleSave(html);
+      if (html === committedHtml) saves.cancel(document.id);
+      else saves.schedule(document.id, () => persistHtml(html, true));
     },
-    [scheduleSave],
+    [committedHtml, document.id, persistHtml, saves],
   );
-
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current != null) {
-        window.clearTimeout(saveTimerRef.current);
-      }
-    };
-  }, []);
 
   const persistNow = useCallback((html: string) => persistHtml(html, true), [persistHtml]);
 

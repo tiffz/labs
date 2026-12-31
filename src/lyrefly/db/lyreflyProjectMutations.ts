@@ -36,6 +36,17 @@ export async function saveLyreflyProject(
 }
 
 /**
+ * Saves some fields of a project and leaves the rest as stored. Use this for a save that waits: the
+ * project it was scheduled with may have changed, or been deleted, by the time it runs.
+ */
+export async function patchLyreflyProject(id: string, patch: Partial<ComicProject>): Promise<void> {
+  const found = await lyreflyDb.projects.update(id, { ...patch, updatedAt: new Date().toISOString() });
+  if (!found) return;
+  await markLyreflyDirtyRow('project', id, 'upsert', id);
+  notifyLyreflyLocalChange();
+}
+
+/**
  * Deletes a project and all local rows scoped to it, then records a Drive tombstone so union merge
  * does not resurrect it on another device (see `lyreflyDriveTombstones.ts` + `lyreflyDriveMerge.ts`).
  * Drive package bytes under `projects/{id}/` are left in place (harmless orphan) — see

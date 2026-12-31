@@ -1,11 +1,12 @@
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useDelayedSave } from '../../shared/hooks/useDelayedSave';
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
-import { saveLyreflyProject } from '../db/lyreflyProjectMutations';
+import { patchLyreflyProject, saveLyreflyProject } from '../db/lyreflyProjectMutations';
 import {
   useLyreflyArchive,
   useLyreflyArtVersions,
@@ -49,7 +50,7 @@ export function ProjectWorkbench({ projectId, initialStage, onBack }: ProjectWor
   const { archive } = useLyreflyArchive(project?.archiveId);
 
   const [stage, setStage] = useState<LyreflyWorkflowStage>('brainstorm');
-  const brainstormTimerRef = useRef<number | null>(null);
+  const { saves: brainstormSaves } = useDelayedSave(BRAINSTORM_SAVE_MS);
 
   useEffect(() => {
     clear();
@@ -77,17 +78,9 @@ export function ProjectWorkbench({ projectId, initialStage, onBack }: ProjectWor
 
   const onBrainstormHtmlChange = useCallback(
     (html: string) => {
-      if (!project) return;
-      const next = { ...project, brainstormHtml: html };
-      if (brainstormTimerRef.current != null) {
-        window.clearTimeout(brainstormTimerRef.current);
-      }
-      brainstormTimerRef.current = window.setTimeout(() => {
-        void onPersistProject(next);
-        brainstormTimerRef.current = null;
-      }, BRAINSTORM_SAVE_MS);
+      brainstormSaves.schedule(projectId, () => patchLyreflyProject(projectId, { brainstormHtml: html }));
     },
-    [onPersistProject, project],
+    [brainstormSaves, projectId],
   );
 
   const onToggleStageComplete = useCallback(() => {
