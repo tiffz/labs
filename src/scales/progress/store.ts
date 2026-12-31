@@ -709,16 +709,16 @@ export function markGuidanceIntroduced(
   };
 }
 
-/** Store progress without reporting an edit: a pull that announced its own write would start a push. */
+/**
+ * Store progress without reporting an edit: a pull that announced its own write would start a push.
+ * It keeps the merged clock too. A new one would pass for practice here, and raise a sync question.
+ */
 export function storeProgressFromDrive(data: ScalesProgressData): void {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({ ...data, progressUpdatedAt: new Date().toISOString() }),
-  );
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
 export function saveProgress(data: ScalesProgressData): void {
-  storeProgressFromDrive(data);
+  storeProgressFromDrive({ ...data, progressUpdatedAt: new Date().toISOString() });
   for (const listener of progressSaveListeners) {
     listener();
   }

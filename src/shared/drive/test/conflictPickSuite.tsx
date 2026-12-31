@@ -112,6 +112,9 @@ export function conflictPickKit<TData>(app: ConflictPickApp<TData>) {
       advanceMinutes(1);
       await s.push();
     });
+    // B opens the app once more and edits nothing.
+    advanceMinutes(2);
+    await on(b, (s) => s.pull());
     advanceMinutes(10);
     if (newer === 'A') a.data = app.edit(a.data, 'A', true);
     advanceMinutes(10);
