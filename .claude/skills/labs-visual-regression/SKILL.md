@@ -58,7 +58,8 @@ those pictures too; do not land them silently.
 ## 3. Check
 
 Re-run the check that failed, or push and watch the visual step. Run `npm run presubmit` after you commit
-PNGs. A nightly **Run visual regression baselines** failure blocks: fix it or update with review.
+PNGs. A nightly **Run visual regression baselines** failure blocks: fix it or update with review. An
+advisory warning on `main` is a job to do, not noise.
 
 ## Commands
 
