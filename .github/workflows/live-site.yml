@@ -78,6 +78,9 @@ jobs:
 
       - name: Load every route on the live site
         id: live
+        # Less than the job's limit: a step that runs out of time fails, and the next step files the
+        # issue. A job that does is `cancelled`, which reads as "a newer run replaced this one".
+        timeout-minutes: 15
         run: npx playwright test -c playwright.live.config.ts
 
       # Main only: a manual run from a branch has someone watching it. Runs after any red step, not

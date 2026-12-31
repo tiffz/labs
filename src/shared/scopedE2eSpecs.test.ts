@@ -1,16 +1,18 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error -- plain .mjs script module, no types
+import { listSpecFilesOnDisk } from '../../scripts/e2eReach.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { SCOPED_SMOKE_EXCLUDE, derivedAppSmokeSpecs, scopedSpecsForApp, scopedTestList } from '../../scripts/scopedE2eSpecs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /**
- * App smoke specs are derived from their names, so a new `e2e/smoke/<app>-*.spec.ts` runs on that
- * app's PRs without a list edit. The hand list had drifted: `drums-toolbar-consistency` and
+ * App smoke specs are derived from their names, so a new `e2e/<app>-*.spec.ts`, in smoke/ or not,
+ * runs on that app's PRs without a list edit. The hand list had drifted: `drums-toolbar-consistency` and
  * `encore-originals-title-editing` existed but never ran on their app's PRs.
  */
 describe('scoped e2e specs are derived from file names', () => {
@@ -22,23 +24,47 @@ describe('scoped e2e specs are derived from file names', () => {
     expect(derivedAppSmokeSpecs('stanza', ROOT)).toContain('e2e/smoke/stanza-library.spec.ts');
   });
 
+  // These eight ran on no scoped PR, and main then counted the code as fully tested.
+  it.each([
+    ['encore', 'e2e/encore-originals-chord-paint.spec.ts'],
+    ['encore', 'e2e/encore-originals-navigation.spec.ts'],
+    ['stanza', 'e2e/stanza-stems-blob-urls.spec.ts'],
+    ['stanza', 'e2e/stanza-viewer-layout.spec.ts'],
+    ['cats', 'src/cats/overhaul/e2e/cats-contrast.spec.ts'],
+    ['cats', 'src/cats/overhaul/e2e/cats-init.spec.ts'],
+    ['cats', 'src/cats/overhaul/e2e/cats-steady-layout.spec.ts'],
+    ['cats', 'src/cats/overhaul/e2e/cats-things.spec.ts'],
+  ])('%s runs %s', (app, spec) => {
+    expect(derivedAppSmokeSpecs(app, ROOT)).toContain(spec);
+  });
+
+  it('every spec runs with some app, or is left out by name with a reason', () => {
+    const apps = readdirSync(path.join(ROOT, 'src'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+    const derived = apps.flatMap((app) => derivedAppSmokeSpecs(app, ROOT));
+    const runner = readFileSync(path.join(ROOT, 'scripts/run-scoped-e2e.mjs'), 'utf8');
+    const unaccounted = listSpecFilesOnDisk(ROOT).filter(
+      (f: string) => !f.endsWith('.visual.spec.ts') && !derived.includes(f) && !runner.includes(`'${f}'`) && !SCOPED_SMOKE_EXCLUDE[f],
+    );
+    expect(unaccounted, 'name it for its app, list it in APP_SMOKE_SPECS, or give a reason in SCOPED_SMOKE_EXCLUDE').toEqual([]);
+  });
+
   it('leaves out the named exclusions, and only those', () => {
     expect(derivedAppSmokeSpecs('encore', ROOT)).not.toContain('e2e/smoke/encore-typing-latency.spec.ts');
     for (const excluded of Object.keys(SCOPED_SMOKE_EXCLUDE)) {
-      expect(readdirSync(path.join(ROOT, 'e2e/smoke')), `${excluded} no longer exists; remove it from the exclusions`).toContain(
-        path.basename(excluded),
-      );
+      expect(existsSync(path.join(ROOT, excluded)), `${excluded} no longer exists; remove it from the exclusions`).toBe(true);
     }
   });
 
   it('does not take another app\'s specs by prefix', () => {
     // Prefixes end at the hyphen: "count" must not pick up "counter-…".
     const root = mkdtempSync(path.join(tmpdir(), 'scoped-e2e-'));
-    mkdirSync(path.join(root, 'e2e/smoke'), { recursive: true });
-    for (const f of ['count-tap.spec.ts', 'counter-reset.spec.ts', 'count-notes.ts']) {
-      writeFileSync(path.join(root, 'e2e/smoke', f), '');
+    const own = ['e2e/count-in.spec.ts', 'e2e/smoke/count-tap.spec.ts', 'src/count/e2e/a.spec.ts', 'src/count/new/e2e/b.spec.ts'];
+    const others = ['e2e/smoke/counter-reset.spec.ts', 'e2e/smoke/count-notes.ts', 'src/counter/e2e/c.spec.ts', 'src/count/e2e/d.visual.spec.ts'];
+    for (const f of [...own, ...others]) {
+      mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+      writeFileSync(path.join(root, f), '');
     }
-    expect(derivedAppSmokeSpecs('count', root)).toEqual(['e2e/smoke/count-tap.spec.ts']);
+    expect(derivedAppSmokeSpecs('count', root)).toEqual(own);
   });
 
   it('keeps explicit entries and does not duplicate a derived one', () => {

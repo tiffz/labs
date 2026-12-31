@@ -551,14 +551,15 @@ body,
   transition: var(--labs-control-transition);
 }
 
-.words-button:disabled {
+.words-button:disabled,
+.words-button[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
 /* A finger leaves :hover behind after a tap, and the button would stay raised. */
 @media (hover: hover) {
-  .words-button:hover:not(:disabled) {
+  .words-button:hover:not(:disabled, [aria-disabled='true']) {
     transform: var(--labs-control-hover-translate);
     box-shadow: var(--labs-control-hover-shadow);
   }

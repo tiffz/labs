@@ -39,7 +39,7 @@ export const footNodes = [
     layout: { position: [0.22, -1.4, 0.1], scale: [0.12, 0.04, 0.08] },
     cameraPresetKey: 'foot',
   }),
-  muscle('muscle_peroneus_longus', 'Peroneus longus', 'foot', 1, 'cylinder', {
+  muscle('muscle_peroneus_longus', 'Peroneus longus', 'foot', 0, 'cylinder', {
     layout: { position: [0.3, -1.35, -0.02], scale: [0.06, 0.2, 0.06] },
     cameraPresetKey: 'foot',
   }),

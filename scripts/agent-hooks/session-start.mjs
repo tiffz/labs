@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * SessionStart hook for Antigravity (.agents/hooks.json): bring this folder up to date with main.
+ * SessionStart hook for Antigravity (.agents/hooks.json) and Claude Code (.claude/settings.json):
+ * bring this folder up to date with main.
  *
- * Antigravity opens the owner's own checkout, and nobody pulls it. On 2026-12-30 it was 19 commits
- * behind, so every conversation read old rules. A clean `main` moves forward here. Anything else
- * stays as it is, and the agent hears how far behind it is. It must never hold up a conversation:
- * with no network, or on any error, it prints `{}`. Guard: src/shared/agentHooks.test.ts.
+ * Antigravity and local Claude sessions open an existing checkout that may lag main, so a fresh
+ * conversation can read old rules. A clean `main` moves forward here. Anything else stays as it
+ * is, and the agent hears how far behind it is. It must never hold up a conversation: with no
+ * network, or on any error, it prints `{}`. Guards: src/shared/agentHooks.test.ts,
+ * src/shared/sessionStartHook.test.ts.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -15,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const LOCKF = '/usr/bin/lockf';
 const FETCH_MS = 10_000;
+const STDIN_MS = 250;
 
 const run = (program, args, options = {}) =>
   execFileSync(program, args, {
@@ -25,6 +28,54 @@ const run = (program, args, options = {}) =>
     ...options,
   }).trim();
 const git = (...args) => run('git', args);
+
+function readStdinPayload() {
+  if (process.stdin.isTTY) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let raw = '';
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      process.stdin.pause();
+      try {
+        resolve(raw.trim() ? JSON.parse(raw) : null);
+      } catch {
+        resolve(null);
+      }
+    };
+    const timer = setTimeout(done, STDIN_MS);
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      raw += chunk;
+    });
+    process.stdin.on('end', done);
+    process.stdin.on('error', done);
+  });
+}
+
+function isClaudeCodeCaller(payload) {
+  if (payload && typeof payload === 'object') {
+    if ('hook_event_name' in payload) return true;
+    if ('hookEventName' in payload) return false;
+    if ('session_id' in payload) return true;
+  }
+  return Boolean(process.env.CLAUDE_PROJECT_DIR);
+}
+
+function formatOutput(message, isClaudeCode) {
+  if (!message) return {};
+  if (isClaudeCode) {
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'SessionStart',
+        additionalContext: message,
+      },
+    };
+  }
+  return { injectSteps: [{ systemMessage: { systemMessage: message } }] };
+}
 
 function moveForward() {
   if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') return false;
@@ -59,10 +110,12 @@ function catchUp() {
   );
 }
 
+let payload = null;
 let message = null;
 try {
+  payload = await readStdinPayload();
   message = catchUp();
 } catch {
   // Say nothing. Old rules are better than no conversation.
 }
-console.log(JSON.stringify(message ? { injectSteps: [{ systemMessage: { systemMessage: message } }] } : {}));
+console.log(JSON.stringify(formatOutput(message, isClaudeCodeCaller(payload))));

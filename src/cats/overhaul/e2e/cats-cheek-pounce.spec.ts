@@ -21,7 +21,7 @@ test.describe('Cats cheek pet and pounce flow', () => {
     await page.route('**/__debug_snapshot', r => r.fulfill({ status: 204 }));
   });
 
-  test('rapid cheek pets do not error and can trigger jump', async ({ page }) => {
+  test('rapid cheek pets do not error and can trigger jump', { tag: '@dev-server' }, async ({ page }) => {
     const errors: string[] = [];
     page.on('console', m => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', e => errors.push(String(e)));

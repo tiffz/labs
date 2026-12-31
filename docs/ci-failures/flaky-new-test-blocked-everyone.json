@@ -17,7 +17,7 @@
   "match": [
     {
       "test": "stanza-metronome-drums-grid.spec.ts",
-      "error": "dum\\.wav at (-\\d+)? ms from the music"
+      "error": "(?:wrap \\d+|song wrap): dum\\.wav at (-\\d+)? ms from the music"
     }
   ],
   "whys": {

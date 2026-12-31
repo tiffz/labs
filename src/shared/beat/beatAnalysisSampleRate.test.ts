@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { BEAT_ANALYSIS_SAMPLE_RATE } from './decodeMediaForBeat';
 import { getEssentia } from './essentiaSingleton';

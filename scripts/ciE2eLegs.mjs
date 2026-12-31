@@ -3,7 +3,7 @@
  * Which e2e legs ci.yml starts, as `legs=[...]` in $GITHUB_OUTPUT (e2eRepeat.mjs).
  *
  *   node scripts/ciE2eLegs.mjs origin/main scoped   on a pull request
- *   node scripts/ciE2eLegs.mjs '' skip              on a push, which repeats nothing
+ *   node scripts/ciE2eLegs.mjs '' full              on a push, which repeats nothing
  */
 import { appendFileSync } from 'node:fs';
 import { changedSpecs, e2eLegs } from './e2eRepeat.mjs';

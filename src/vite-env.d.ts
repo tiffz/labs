@@ -11,7 +11,7 @@ interface ImportMetaEnv {
   readonly VITE_LABS_SESSION_BFF_URL?: string;
   /** Crash beacon `/v1/crash` URL (ADR 0016). Set from the repo variable of the same name; unset = no beacon. */
   readonly VITE_LABS_CRASH_BEACON_URL?: string;
-  /** `1` compiles the e2e seed hooks into a production build. CI e2e-prod-build only; never deployed. */
+  /** `1` compiles the e2e seed hooks into a production build. CI's e2e smoke legs only; never deployed. */
   readonly VITE_LABS_E2E_HOOKS?: string;
 }
 

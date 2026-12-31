@@ -1,6 +1,6 @@
 import { test, expect } from '../labsTest';
 import {
-  collectPageConsoleErrors,
+  collectFailedBlobLoads,
   prepareGestureE2ePage,
   stubGestureDriveThumbnailImages,
 } from '../helpers/gesturePreviewFixtures';
@@ -20,7 +20,7 @@ test.describe('Gesture practice interaction latency', () => {
   });
 
   test('session length radios respond within budget', async ({ page }) => {
-    const consoleErrors = collectPageConsoleErrors(page);
+    const failedBlobLoads = collectFailedBlobLoads(page);
     await page.goto('/gesture/?e2eSeed=1');
 
     const limitedRadio = page.getByRole('radio', { name: 'Limited session length' });
@@ -39,10 +39,7 @@ test.describe('Gesture practice interaction latency', () => {
     });
     reportInteractionLatency(toEndlessMs, DEFAULT_INTERACTION_BUDGET_MS, 'session length: endless');
 
-    const blobErrors = consoleErrors.filter(
-      (line) => line.includes('ERR_FILE_NOT_FOUND') && line.includes('blob:'),
-    );
-    expect(blobErrors).toEqual([]);
+    expect(failedBlobLoads).toEqual([]);
   });
 
   test('timer preset toggle responds within budget', async ({ page }) => {

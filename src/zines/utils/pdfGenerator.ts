@@ -1,6 +1,7 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 import { saveAs } from 'file-saver';
 import type { BookletPageInfo, SpreadInfo, PDFGenerationOptions, PDFResult } from '../types';
+import { afterPaint } from '../../shared/utils/afterPaint';
 import { convertToCMYK } from './imageProcessor';
 import { organizeIntoSpreads } from './spreadOrganizer';
 import { calculateRequiredContentPages } from './spreadPairing';
@@ -151,7 +152,7 @@ async function createSpreadFromPages(
     leftImage = result.image;
     leftWidth = result.width;
     leftHeight = result.height;
-    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    await afterPaint();
   }
   
   // Process right page
@@ -160,7 +161,7 @@ async function createSpreadFromPages(
     rightImage = result.image;
     rightWidth = result.width;
     rightHeight = result.height;
-    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    await afterPaint();
   }
   
   // Use consistent dimensions (prefer left page dimensions)
@@ -231,7 +232,7 @@ async function generateMixamPDF(
       onProgress((i + 1) / totalSpreads);
     }
     
-    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    await afterPaint();
     
     try {
       // Determine standard page dimensions from the first available page
@@ -253,7 +254,7 @@ async function generateMixamPDF(
       
       if (spread.type === 'explicit-spread' && spread.explicitSpread) {
         const { image } = await embedImage(pdfDoc, spread.explicitSpread.imageData, options);
-        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+        await afterPaint();
         
         // Scale spread to match expected dimensions (2x standard page width)
         // This ensures explicit spreads are the same size as two paired pages
@@ -315,11 +316,11 @@ async function generateDistributionPDF(
       onProgress((i + 1) / totalPages);
     }
     
-    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    await afterPaint();
     
     try {
       const { image, width, height } = await embedImage(pdfDoc, pageData.imageData, options);
-      await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      await afterPaint();
       const page = pdfDoc.addPage([width, height]);
       page.drawImage(image, { x: 0, y: 0, width, height });
     } catch (error) {
@@ -704,7 +705,7 @@ async function createImposedPage(
     });
   }
   
-  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  await afterPaint();
 }
 
 /**

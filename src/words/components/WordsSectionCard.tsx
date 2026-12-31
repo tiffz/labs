@@ -135,6 +135,9 @@ export default function WordsSectionCard({
   metronomeEnabled,
 }: WordsSectionCardProps) {
   const isPhone = useIsNarrowViewport(WORDS_PHONE_MAX_WIDTH_PX);
+  // `aria-disabled`, not `disabled`: the press that moves a section to an end would drop the focus.
+  const isFirst = sections[0]?.id === section.id;
+  const isLast = sections[sections.length - 1]?.id === section.id;
   const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   return (
@@ -304,8 +307,8 @@ export default function WordsSectionCard({
                 triggerRef={moreTriggerRef}
                 sectionDisplayName={sectionDisplayName}
                 isLocked={section.isLocked}
-                isFirst={sections[0]?.id === section.id}
-                isLast={sections[sections.length - 1]?.id === section.id}
+                isFirst={isFirst}
+                isLast={isLast}
                 onRandomize={onToggleRandomizeMenu}
                 onToggleLock={onToggleLock}
                 onScrollIntoNotation={onScrollIntoNotation}
@@ -355,7 +358,8 @@ export default function WordsSectionCard({
                 <button
                   type="button"
                   className="words-button words-button-icon words-icon-tooltip"
-                  onClick={onMoveUp}
+                  aria-disabled={isFirst}
+                  onClick={isFirst ? undefined : onMoveUp}
                   aria-label={`Move ${sectionDisplayName} up`}
                 >
                   <span className="material-symbols-outlined">
@@ -367,7 +371,8 @@ export default function WordsSectionCard({
                 <button
                   type="button"
                   className="words-button words-button-icon words-icon-tooltip"
-                  onClick={onMoveDown}
+                  aria-disabled={isLast}
+                  onClick={isLast ? undefined : onMoveDown}
                   aria-label={`Move ${sectionDisplayName} down`}
                 >
                   <span className="material-symbols-outlined">
@@ -379,7 +384,8 @@ export default function WordsSectionCard({
                 <button
                   type="button"
                   className="words-button words-button-icon words-button-danger words-icon-tooltip"
-                  onClick={onRemove}
+                  aria-disabled={isFirst && isLast}
+                  onClick={isFirst && isLast ? undefined : onRemove}
                   aria-label={`Remove ${sectionDisplayName}`}
                 >
                   <span className="material-symbols-outlined">delete</span>

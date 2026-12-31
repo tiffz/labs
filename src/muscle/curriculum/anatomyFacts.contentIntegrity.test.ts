@@ -19,6 +19,8 @@ import { Z_ANATOMY_BRIDGE } from './zAnatomyBridge';
  *      https://openstax.org/books/anatomy-and-physiology-2e/
  * TMA: https://teachmeanatomy.info/
  * Kenhub (second check of each layer): https://www.kenhub.com/en/library/anatomy/
+ * StatPearls: https://www.ncbi.nlm.nih.gov/books/ (NBK number given where cited)
+ * Elsevier: https://www.elsevier.com/resources/anatomy/muscular-system/
  */
 const nodeById = new Map(ALL_NODES.map((n) => [n.id, n]));
 
@@ -369,23 +371,23 @@ describe('3D parts belong to the structure they light up', () => {
  */
 const LAYERS: Array<[muscle: string, name: RegExp, depth: 0 | 2, source: string]> = [
   ['External oblique', /^External (abdominal )?oblique/, 0, 'OS 11.4; TMA'],
-  ['Latissimus dorsi', /^Latissimus dorsi/, 0, 'TMA, superficial back'],
+  ['Latissimus dorsi', /^Latissimus dorsi/, 0, 'TMA, superficial back; StatPearls NBK537216'],
   ['Trapezius', /trapezius/i, 0, 'TMA, superficial back'],
   ['Pectoralis major', /pectoralis major/i, 0, 'TMA, pectoral region'],
   ['Sternocleidomastoid', /^Sternocleidomastoid/, 0, 'Wikipedia'],
   ['Platysma', /^Platysma/, 0, 'Wikipedia'],
-  ['Brachioradialis', /^Brac?h?ioradialis/, 0, 'TMA, posterior forearm, superficial'],
+  ['Brachioradialis', /^Brac?h?ioradialis/, 0, 'TMA, posterior forearm, superficial; Elsevier'],
   ['Extensor carpi radialis longus', /^Extensor carpi radialis longus/, 0, 'TMA, superficial'],
   ['Extensor digitorum', /^Extensor digitorum(\.r)?$/, 0, 'TMA, superficial'],
   ['Flexor carpi radialis', /^Flexor carpi radialis/, 0, 'OS 11.5; TMA'],
   ['Gluteus maximus', /^Gluteus maximus/, 0, 'TMA'],
   ['Tensor fasciae latae', /^Tensor fasciae latae/, 0, 'TMA, superficial gluteal'],
   ['Sartorius', /^Sartorius/, 0, 'TMA'],
-  ['Gracilis', /^Gracilis/, 0, 'TMA, most superficial of the medial thigh'],
+  ['Gracilis', /^Gracilis/, 0, 'Kenhub, most superficial hip adductor; StatPearls'],
   ['Gastrocnemius', /gastrocnemius(?! orig)/i, 0, 'OS 11.6; TMA'],
-  ['Fibularis longus', /^(Fibularis|Peroneus) longus/, 0, 'TMA, lateral leg'],
-  ['Abductor hallucis', /^Abductor hallucis/, 0, 'TMA, first plantar layer'],
-  ['Flexor digitorum brevis', /^Flexor digitorum brevis/, 0, 'TMA, first plantar layer'],
+  ['Fibularis longus', /^(Fibularis|Peroneus) longus/, 0, 'TMA, lateral leg; StatPearls NBK539705'],
+  ['Abductor hallucis', /^Abductor hallucis/, 0, 'TMA, first plantar layer; Elsevier'],
+  ['Flexor digitorum brevis', /^Flexor digitorum brevis/, 0, 'TMA, first plantar layer; Elsevier'],
   ['Piriformis', /^Piriformis/, 2, 'OS 11.6; TMA, deep gluteal'],
   ['Gemelli', /gemellus/i, 2, 'OS 11.6; TMA, deep gluteal'],
   ['Quadratus femoris', /^Quadratus femoris/, 2, 'OS 11.6; TMA, deep gluteal'],
@@ -407,29 +409,6 @@ const LIES_UNDER: Array<[deeper: string, over: string]> = [
   ['muscle_splenius_capitis', 'muscle_trapezius_upper'],
 ];
 
-/**
- * Labelled intermediate, but superficial in the sources. The atlas layers are generated
- * by `scripts/sync-atlas-mesh-registry.mjs`, which has no pattern for these names, so the fix belongs
- * there. Listed so a new mistake still fails; not counted as checked.
- */
-const KNOWN_WRONG_LAYERS = [
-  // Superficial, but muscle-study-journey.spec.ts pins the torso peel count that this would change.
-  'Latissimus dorsi',
-  // Study cards held back until their atlas parts can move too, or the peel would split the muscle.
-  'Gracilis',
-  'Peroneus longus',
-  'Abductor hallucis on medial process of calcaneal tuberosity.001',
-  'Abductor hallucis on medial process of calcaneal tuberosity.002',
-  'Abductor hallucis on medial process of calcaneal tuberosity.r',
-  'Bracioradialis muscle-Humeral insertion.r',
-  'Fibularis longus on lateral side of fibula.r',
-  'Flexor digitorum brevis on 3d medial phalanx.r',
-  'Flexor digitorum brevis on medial process of calcaneal tube',
-  'Flexor digitorum brevis on medial process of calcaneal tubero.r',
-  "Gracilis on 'patte d'oie'.r",
-  'Gracilis muscle-Pubic insertion.r',
-];
-
 describe('muscle layers', () => {
   const muscles = ALL_NODES.filter((n) => n.type === 'muscle');
 
@@ -437,7 +416,7 @@ describe('muscle layers', () => {
     const parts = muscles.filter((n) => name.test(n.name));
     expect(parts.length).toBeGreaterThan(0);
     const wrong = parts.filter((n) => n.layerDepth !== depth).map((n) => n.name);
-    expect(wrong.sort()).toEqual(parts.map((n) => n.name).filter((n) => KNOWN_WRONG_LAYERS.includes(n)).sort());
+    expect(wrong).toEqual([]);
   });
 
   it.each(LIES_UNDER)('%s lies under %s', (deeper, over) => {
