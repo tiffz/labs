@@ -76,6 +76,7 @@
     "test:e2e:prod": "VITE_LABS_E2E_HOOKS=1 NODE_ENV=production vite build && LABS_E2E_PREVIEW=1 npm run test:e2e:smoke",
     "test:e2e:repeat": "node scripts/with-gate-lock.mjs node scripts/run-repeat-e2e.mjs",
     "test:e2e:quarantine": "playwright test --project=e2e --grep @flaky --workers=1 --pass-with-no-tests",
+    "test:e2e:dev-server": "playwright test --project=e2e --grep @dev-server --grep-invert \"@soak|@flaky\"",
     "test:e2e:soak": "playwright test --project=e2e --grep @soak --grep-invert @flaky --workers=1",
     "test:e2e:playback": "playwright test e2e/playback-ui-regressions.spec.ts",
     "test:e2e:interaction": "playwright test \"e2e/smoke/.*interaction.*\\.spec\\.ts$\"",

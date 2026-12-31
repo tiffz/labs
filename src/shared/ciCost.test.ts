@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +42,13 @@ function jobText(workflow: string, job: string): string {
   const [, rest] = workflow.split(new RegExp(`^ {2}${job}:$`, 'm'));
   if (rest === undefined) throw new Error(`no job ${job}`);
   return rest.split(/^ {2}[\w-]+:$/m)[0];
+}
+
+/** Runs one of the `scope` job's scripts as ci.yml does, and returns what it hands to the next job. */
+function scopeOutput(script: string, args: string[], cwd = ROOT): string {
+  const out = path.join(mkdtempSync(path.join(tmpdir(), 'ci-cost-')), 'output');
+  execFileSync('node', [path.join(ROOT, 'scripts', script), ...args], { cwd, env: { ...process.env, GITHUB_OUTPUT: out } });
+  return readFileSync(out, 'utf8').trim();
 }
 
 describe('skipping tests on main: has every test already passed on this exact code?', () => {
@@ -194,6 +201,26 @@ describe('skipping tests on main: has every test already passed on this exact co
     for (const event of ['pull_request', 'workflow_dispatch']) expect(answer(['M1'], [{ commit: 'M1' }], event)).toBe('false');
   });
 
+  it('asks on a push only: a pull request would answer with its own copy of the script', () => {
+    const steps: Step[] = workflowJobSteps(CI, 'scope');
+    const asks = steps.filter((s) => /ciTestedTree\.mjs(?! --record)/.test(s.run));
+    expect(asks.map((s) => s.if)).toEqual(["github.event_name == 'push'"]);
+  });
+
+  it('takes no answer as "run everything", wherever ci.yml reads it', () => {
+    // `jobResults` below runs the job conditions on an empty answer. These are the steps' own reads.
+    const reads = CI.split('\n').filter((line) => line.includes('steps.tested.outputs.tested')).map((line) => line.trim());
+    expect(reads).toEqual([
+      'tested: ${{ steps.tested.outputs.tested }}',
+      "vitest_mode: ${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.vitest-scope.outputs.mode }}",
+      '--tested "${{ steps.tested.outputs.tested }}"',
+      "if: steps.tested.outputs.tested != 'true'",
+    ]);
+    for (const event of ['push', 'workflow_dispatch', 'pull_request']) {
+      expect(scopeOutput('ciE2eScope.mjs', ['--event', event, '--base-ref', '', '--tested', ''])).toBe('mode=full');
+    }
+  });
+
   it('writes the record from the modes the run really used, against the base it was scoped by', () => {
     const steps: Step[] = workflowJobSteps(CI, 'scope');
     const at = (name: string) => steps.findIndex((s) => s.name === name);
@@ -228,13 +255,23 @@ describe('skipping tests on main: has every test already passed on this exact co
  * nothing tested, or stops the deploy without a word (#120, #121).
  */
 type Result = 'success' | 'failure' | 'cancelled' | 'skipped';
-type Run = { event: string; tested?: boolean; mode?: string; broken?: Record<string, Result> };
+type Run = { event: string; tested?: boolean | ''; mode?: string; broken?: Record<string, Result> };
 
 const JOBS = [...CI.split(/^jobs:$/m)[1].matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
 /** Branch protection on `main`, read with `gh api` on 2026-12-30. */
 const REQUIRED = ['checks', 'build', 'vitest', 'e2e', 'e2e-prod-build'];
 
-function jobResults({ event, tested = false, mode = 'full', broken = {} }: Run): Record<string, Result> {
+/** `jobResults` makes these values up, so check that `scope` really passes on what its steps found. */
+it.each([
+  'e2e_mode: ${{ steps.e2e-scope.outputs.mode }}',
+  'tested: ${{ steps.tested.outputs.tested }}',
+  "vitest_mode: ${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.vitest-scope.outputs.mode }}",
+])('scope hands on %s', (binding) => {
+  expect(jobText(CI, 'scope')).toContain(`\n      ${binding}\n`);
+});
+
+/** Only a push asks whether its code was tested, so on any other event the answer is empty. */
+function jobResults({ event, tested = event === 'push' ? false : '', mode = 'full', broken = {} }: Run): Record<string, Result> {
   const outputs: Record<string, string> = {
     tested: String(tested),
     e2e_mode: tested ? 'skip' : mode,
@@ -363,6 +400,45 @@ describe('which jobs of ci.yml run', () => {
   });
 });
 
+/**
+ * On a pull request these scripts are the pull request's own copies. They cannot stop `vitest`, whose
+ * scope is worked out in ci.yml itself, so a broken one fails here.
+ */
+describe('what the scope job picks for a real diff', () => {
+  function branch(...changed: string[]) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ci-scope-'));
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir, stdio: 'ignore' });
+    git('init', '-q', '-b', 'main');
+    git('commit', '-q', '--allow-empty', '-m', 'base');
+    git('checkout', '-q', '-b', 'pr');
+    for (const file of changed) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), 'x');
+    }
+    git('add', '.');
+    git('commit', '-q', '-m', 'change');
+    return dir;
+  }
+
+  it.each([
+    [['src/shared/a.ts'], 'full', ['smoke-1', 'smoke-2', 'visual'], 'full'],
+    [['src/drums/a.ts'], 'scoped', ['smoke-1', 'visual'], 'scoped'],
+    [['src/drums/e2e/a.spec.ts'], 'scoped', ['smoke-1', 'visual', 'repeat'], 'scoped'],
+    [['docs/a.md'], 'skip', [], 'full'],
+    // The scoped Vitest runner lives in scripts/, so a change there must not be tested by it.
+    [['scripts/a.mjs', 'src/drums/a.ts'], 'full', ['smoke-1', 'smoke-2', 'visual'], 'full'],
+  ])('%j', (changed, mode, legs, vitest) => {
+    const cwd = branch(...changed);
+    expect(scopeOutput('ciE2eScope.mjs', ['--event', 'pull_request', '--base-ref', 'main', '--tested', ''], cwd)).toBe(`mode=${mode}`);
+    expect(scopeOutput('ciE2eLegs.mjs', ['main', mode], cwd)).toBe(`legs=${JSON.stringify(legs)}`);
+    const script: string = workflowJobSteps(CI, 'scope').find((s: Step) => s.name === 'Detect vitest scope').run;
+    const out = path.join(cwd, 'output');
+    execFileSync('bash', ['-e', '-c', script], { cwd, env: { ...process.env, BASE_REF: 'main', GITHUB_OUTPUT: out } });
+    expect(readFileSync(out, 'utf8')).toBe(`mode=${vitest}\n`);
+  });
+});
+
 describe('the browser tests in ci.yml', () => {
   it('serves both smoke legs a production build, made in the leg', () => {
     // Without the variable Playwright starts the dev server, and the leg passes on the wrong build.
@@ -375,6 +451,14 @@ describe('the browser tests in ci.yml', () => {
     expect(steps[at('--expect-e2e-hooks')].if).toBe(build.if);
     expect(at('npx vite build')).toBeLessThan(at('test:e2e:smoke'));
     expect(legs).toMatch(/NODE_ENV: production\n\s+VITE_APP_ENV: production\n\s+VITE_LABS_E2E_HOOKS: '1'/);
+  });
+
+  it.each([['path: out/', 0], ['path: dist/', 1], ['path: dist  # a comment', 1]])('a leg that uploads "%s" exits %i', (upload, status) => {
+    const cwd = mkdtempSync(path.join(tmpdir(), 'ci-dist-'));
+    mkdirSync(path.join(cwd, '.github/workflows'), { recursive: true });
+    const build = '  build:\n    steps:\n    - run: npm run build\n      env:\n        NODE_ENV: production\n';
+    writeFileSync(path.join(cwd, '.github/workflows/ci.yml'), `jobs:\n${build}  e2e-legs:\n    steps:\n    - with:\n        ${upload}\n`);
+    expect(spawnSync('node', [path.join(ROOT, 'scripts/check-prod-build-mode.mjs')], { cwd }).status).toBe(status);
   });
 
   describe('the e2e scope step', () => {

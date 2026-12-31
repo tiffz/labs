@@ -2,7 +2,7 @@ import { test, expect } from '../labsTest';
 import {
   GESTURE_E2E_PACK_ID,
   assertGesturePreviewStripHttps,
-  collectPageConsoleErrors,
+  collectFailedBlobLoads,
   prepareGestureE2ePage,
   stubGestureDriveThumbnailImages,
 } from '../helpers/gesturePreviewFixtures';
@@ -17,7 +17,7 @@ async function stubDriveThumbnailImages(page: Parameters<typeof stubGestureDrive
  */
 test.describe('Gesture preview strip', () => {
   test('loads two visible preview images per collection card', async ({ page }) => {
-    const consoleErrors = collectPageConsoleErrors(page);
+    const failedBlobLoads = collectFailedBlobLoads(page);
     await prepareGestureE2ePage(page);
     await stubDriveThumbnailImages(page);
 
@@ -33,10 +33,7 @@ test.describe('Gesture preview strip', () => {
 
     await assertGesturePreviewStripHttps(strip, 2);
 
-    const blobErrors = consoleErrors.filter(
-      (line) => line.includes('ERR_FILE_NOT_FOUND') && line.includes('blob:'),
-    );
-    expect(blobErrors, 'preview strip should not reference revoked blob URLs').toEqual([]);
+    expect(failedBlobLoads, 'preview strip should not reference revoked blob URLs').toEqual([]);
   });
 
   test('practice select cards load two https preview images', async ({ page }) => {

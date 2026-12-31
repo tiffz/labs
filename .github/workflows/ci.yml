@@ -94,8 +94,8 @@ jobs:
       # `skip` = no browser test to run: tested code (below), or a diff that no page loads.
       e2e_mode: ${{ steps.e2e-scope.outputs.mode }}
       # `true` only on a push whose exact code earlier runs tested in full (scripts/ciTestedTree.mjs).
-      # Then `checks`, `vitest` and the e2e jobs are skipped, and `deploy` accepts that. Never true on a pull request, where a
-      # skipped required check would count as a pass.
+      # Then `checks`, `vitest` and the e2e jobs are skipped, and `deploy` accepts that. Empty on any
+      # other event, because the step does not run there.
       tested: ${{ steps.tested.outputs.tested }}
       vitest_mode: ${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.vitest-scope.outputs.mode }}
     permissions:
@@ -107,8 +107,12 @@ jobs:
       with:
         fetch-depth: 0  # Need history to detect file changes
 
+    # Pushes only. On a pull request this would be the pull request's own copy of the script, and a
+    # `true` from it would skip the required checks, which GitHub counts as passed. No answer means
+    # that everything runs.
     - name: Did every test already pass on this exact code
       id: tested
+      if: github.event_name == 'push'
       env:
         GH_TOKEN: ${{ github.token }}
       run: node scripts/ciTestedTree.mjs
@@ -151,7 +155,8 @@ jobs:
         BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
       run: |
         CHANGED="$(git diff --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
-        if echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|vite\.config|vitest\.config|package|\.github/workflows/)'; then
+        # `scripts/` holds the scoped runner, so a pull request that edits it must not use it.
+        if echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|vite\.config|vitest\.config|package|scripts/|\.github/workflows/)'; then
           echo "mode=full" >> $GITHUB_OUTPUT
           echo "Cross-cutting changes — full Vitest"
         elif [ -z "$CHANGED" ]; then
@@ -411,9 +416,10 @@ jobs:
   #   either mode: a PR that adds or changes a spec also starts repeat, which runs it several times
   #   (scripts/e2eRepeat.mjs).
   # The smoke legs test a production build with the e2e seed hooks in it, which is what visitors get:
-  # React's dev mode hid real bugs (#290). `visual` and `repeat` use the dev server. Each smoke leg
-  # makes its own build (about 45 s), which costs less than a job to share one. It never leaves the
-  # leg: `build` makes the one that deploys (scripts/check-prod-build-mode.mjs).
+  # React's dev mode hid real bugs (#290). `visual` and `repeat` use the dev server, and `visual` also
+  # runs the tests tagged @dev-server. Each smoke leg makes its own build (about 45 s), which costs
+  # less than a job to share one. It never leaves the leg: `build` makes the one that deploys
+  # (scripts/check-prod-build-mode.mjs).
   # The shard steps stay literal (not --shard=${{ matrix... }}) so check:e2e-reach can read them and
   # fail if a shard goes missing.
   e2e-legs:
@@ -518,6 +524,15 @@ jobs:
       env:
         LABS_PICTURES_DIR: ${{ runner.temp }}/pages
       run: npm run test:e2e:visual
+
+    # React prints most warnings only in development, so on the smoke legs' build these tests cannot
+    # fail for one (e2eDevServerTag.test.ts). Every app's, in scoped mode too: they take under a
+    # minute. In its own folders, because Playwright empties the ones it writes to.
+    - name: Run the tests that need a development build
+      if: "!cancelled() && matrix.leg == 'visual'"
+      env:
+        PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/dev-server
+      run: npm run test:e2e:dev-server -- --output=test-results/dev-server
 
     # For a person to look at, never a gate: the checks above already said yes or no, and they pass a
     # page that changed by less than 1%. This one shows any change.

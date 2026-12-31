@@ -66,7 +66,9 @@ since 2026-12-30). **Class:** bugs that dev StrictMode or the unminified dev bun
 reverting the `useLayoutEffect` in `LabsMaterialReactTable.tsx` fails
 `encore-repertoire-view-toggle.spec.ts` here and passes it on the dev server. **Record before it became
 required:** 80 runs from 2026-12-20 to 2026-12-27, 6 red, all real. **Cost:** a build of
-about 50 s in each smoke leg, less than the dev-server run it replaced.
+about 50 s in each smoke leg, less than the dev-server run it replaced. It hides React's own warnings, so
+the tests that read the console run on the dev server as well, in `e2e (visual)`. **Falsified:** a component
+that updates another while it renders, planted in Stanza and Cats, fails all 9 there and none on the build.
 
 **`e2e (repeat)`** (added 2026-12-18, inside the required `e2e` check). **Class:** a browser test that
 passes only sometimes, caught on the PR that adds or changes it. Nothing else covers it, because every

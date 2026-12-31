@@ -19,7 +19,7 @@ On PRs and `main`, `CI/CD` runs **parallel jobs** (each with `timeout-minutes` s
 | **`scope`**  | What changed, whether this code was already tested in full, and the opsec scan. Not a required check: when it fails, `e2e` fails                       |
 | **`checks`** | Guardrail contracts (import boundaries, agent-docs, doc-links, ui-copy, css-important, catalogs, workflows), lint, typecheck, knip                     |
 | **`vitest`** | Scoped (`run-changed-app-tests.mjs`) or full `npm test` per `scope`, with **one retry** in CI for rare worker teardown flakes; audio regression report |
-| **`e2e`**    | Passes when every leg did: smoke on a production build, visual, repeat (see below). `e2e-prod-build` repeats its result                                |
+| **`e2e`**    | Passes when every leg did: smoke on a production build, visual (with the `@dev-server` tests), repeat (see below). `e2e-prod-build` repeats its result |
 | **`build`**  | Production build (artifact reused by `deploy` — no second compile on `main`) + advisory bundle report                                                  |
 
 **Advisory in CI (non-deploy-gating), enforced in presubmit:** **`react-hooks-ratchet`** runs the held-off React Compiler `react-hooks/*` rules across `src` vs a committed baseline. It runs in presubmit (with `--cache`) and in CI as its own job — it shows red on a regression, but is not a required branch-protection check or deploy gate. See § Required status checks.

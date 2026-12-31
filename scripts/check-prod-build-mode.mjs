@@ -73,7 +73,7 @@ for (const { file, job } of BUILDERS) {
     );
   }
   // The e2e legs build with the hooks in the same workflow, so their dist/ must never leave the job.
-  const others = fs.readFileSync(file, 'utf8').replace(block, '');
+  const others = fs.readFileSync(file, 'utf8').replace(block, '').replace(/\s#.*$/gm, '');
   // `!` drops files from an upload, so a line that starts with it is fine.
   if (/^\s*(-\s*)?(path:\s*)?['"]?(\.\/|\*+\/|\$\{\{ *github\.workspace *\}\}\/)*dist(\/|['"]?\s*$)/m.test(others.replace(blockAt(others, /^ {2}deploy:\s*$/) ?? '', ''))) {
     failures.push(`${file}: a job other than the one that builds the deployed artifact uploads dist/.`);

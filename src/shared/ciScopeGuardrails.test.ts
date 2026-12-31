@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -40,6 +42,34 @@ describe('scoped Vitest always runs the repo-wide guards', () => {
     const runner = fs.readFileSync(path.join(SCRIPTS, 'run-changed-app-tests.mjs'), 'utf8');
     expect(runner).toMatch(/import \{ listRepoWideGuardTests \} from '\.\/repoWideGuardTests\.mjs'/);
     expect(runner).toMatch(/npx vitest run \$\{repoWideGuards\.join\(' '\)\}/);
+  });
+
+  it.each([
+    ['a browser spec and an app doc', ['e2e/smoke/encore-new.spec.ts', 'src/encore/CUJs.md']],
+    ['an app doc alone', ['src/encore/CUJs.md']],
+  ])('runs them, and no app tests, for %s', (_what, changed) => {
+    const dir = fs.mkdtempSync(path.join(tmpdir(), 'labs-guards-'));
+    const write = (file: string, text: string, mode?: number) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text, { mode });
+    };
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir, stdio: 'ignore' });
+    git('init', '-q', '-b', 'main');
+    write('src/shared/guard.test.ts', "import fs from 'node:fs';");
+    write('bin/npx', '#!/bin/sh\necho "$@" >> npx.log\n', 0o755); // stands in for Vitest
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    git('checkout', '-q', '-b', 'pr');
+    for (const file of changed) write(file, 'x');
+    git('add', '.');
+    git('commit', '-q', '-m', 'change');
+    execFileSync('node', [path.join(SCRIPTS, 'run-changed-app-tests.mjs'), 'main', '--', '--retry=1'], {
+      cwd: dir,
+      env: { ...process.env, CI: 'true', PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` },
+      stdio: 'ignore',
+    });
+    expect(fs.readFileSync(path.join(dir, 'npx.log'), 'utf8')).toBe('vitest run src/shared/guard.test.ts --passWithNoTests --retry=1\n');
   });
 
   it('enrols every shared test that reads source off disk', async () => {
@@ -96,8 +126,6 @@ describe('local presubmit scoping (scripts/lib/changedFiles.mjs)', () => {
       // @ts-expect-error -- plain .mjs script module, no types
       '../../scripts/lib/changedFiles.mjs'
     );
-    const { execFileSync } = await import('node:child_process');
-    const { tmpdir } = await import('node:os');
     const dir = fs.mkdtempSync(path.join(tmpdir(), 'labs-changed-files-'));
     try {
       const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });

@@ -66,6 +66,13 @@ it runs the tests in 0.58 of the time. The dev server still gets the `visual` an
 nightly, and your own presubmit. The hooks never reach the site: `build` makes the build that deploys,
 and [`check-prod-build-mode.mjs`](../scripts/check-prod-build-mode.mjs) fails if they are in it.
 
+**Tests that read the console also run on the dev server.** React prints most warnings only in
+development, so on the built site a test that expects no console errors misses them. Such a test
+carries the tag `@dev-server`, and `e2e (visual)` runs all of them after its screenshots, in full and
+scoped mode alike. There are 9, and they take about 10 seconds. They stay in the smoke legs too, about
+8 test seconds more, because they also check what the page does on the built site.
+`e2eDevServerTag.test.ts` fails on a test that reads the console without the tag.
+
 `repeat` runs each new or changed spec once late, then up to 10 times and at most 150 test runs in all
 ([`FLAKY_TESTS.md`](FLAKY_TESTS.md#tests-that-race-the-app)). When the changed spec files hold more than
 50 tests, it runs them late and warns that it did not repeat them.
@@ -94,15 +101,15 @@ See [`docs/TEST_STRATEGY.md`](TEST_STRATEGY.md) and [`docs/ENGINEERING_HEALTH.md
 
 On a pull request, the workflow detects the paths that differ from its base:
 
-| Changed paths                                                                                   | Vitest                                                                        | E2e                                                | Visual                                           |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------ |
-| `src/shared/**`, `src/types/**`, `vite.config.*`, `vitest.config.*`, `package*.json`, workflows | Full `npm test`                                                               | Full smoke: every spec, minus `@soak` and `@flaky` | Full matrix, **blocking**                        |
-| 1–3 apps `src/<app>/**` only (no shared)                                                        | Scoped via `run-changed-app-tests.mjs` (`--retry=1` in CI) + repo-wide guards | Scoped e2e via `run-scoped-e2e.mjs` (≤3 apps)      | Scoped via `run-scoped-visual.mts`, **blocking** |
-| Only `*.md` files                                                                               | Skipped locally (`docs-only` presubmit); CI runs it, since guards read docs   | Skipped: no page loads a `.md` file                | Skipped                                          |
-| Push to `main` with code already tested in full ([§ Runner budget](#runner-budget))             | Skipped                                                                       | Skipped                                            | Skipped                                          |
-| Any other push to `main`, or a run started by hand                                              | Full                                                                          | Full smoke                                         | Full matrix                                      |
+| Changed paths                                                                                                 | Vitest                                                                        | E2e                                                | Visual                                           |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------ |
+| `src/shared/**`, `src/types/**`, `vite.config.*`, `vitest.config.*`, `package*.json`, `scripts/**`, workflows | Full `npm test`                                                               | Full smoke: every spec, minus `@soak` and `@flaky` | Full matrix, **blocking**                        |
+| 1–3 apps `src/<app>/**` only (no shared)                                                                      | Scoped via `run-changed-app-tests.mjs` (`--retry=1` in CI) + repo-wide guards | Scoped e2e via `run-scoped-e2e.mjs` (≤3 apps)      | Scoped via `run-scoped-visual.mts`, **blocking** |
+| Only `*.md` files                                                                                             | Skipped locally (`docs-only` presubmit); CI runs it, since guards read docs   | Skipped: no page loads a `.md` file                | Skipped                                          |
+| Push to `main` with code already tested in full ([§ Runner budget](#runner-budget))                           | Skipped                                                                       | Skipped                                            | Skipped                                          |
+| Any other push to `main`, or a run started by hand                                                            | Full                                                                          | Full smoke                                         | Full matrix                                      |
 
-Vitest scoping mirrors local `npm run test:changed-apps` in CI when the diff touches ≤3 apps and not `src/shared/**`. E2e changes still trigger full smoke via cross-cutting detection in the workflow.
+Vitest scoping mirrors local `npm run test:changed-apps` in CI when the diff touches ≤3 apps and neither `src/shared/**` nor `scripts/**`. E2e changes still trigger full smoke via cross-cutting detection in the workflow.
 
 ### Repo-wide guards always run
 
@@ -111,7 +118,7 @@ A scoped run is `src/<app>` **plus every repo-wide guard test**. A guard test is
 ones (`*regression*`, `*audit*`, `*benchmark*`, `*stress*`, `*.integration.*`). Import boundaries
 forbid shared code from importing an app, so reading disk is the only way a shared test can govern
 app code — which makes the set derivable. [`scripts/repoWideGuardTests.mjs`](../scripts/repoWideGuardTests.mjs)
-computes it; a new scanning guard joins by existing. About 35 files, ~15s.
+computes it; a new scanning guard joins by existing. A diff of only docs and `e2e/` files runs the guards alone. About 75 files, ~25s.
 
 Why: until 2026-10-27 this was a hand-written list of three. `sidecarBatchTolerance.test.ts` walks
 `src/**` for Drive downloaders and was not on it, so #287 (Lyrefly only) merged an unguarded
@@ -188,8 +195,10 @@ Replayed on the 113 pushes from 2026-12-26 to 2026-12-30, 75 skip.
 
 GitHub skips a job when any job above it was skipped, unless its `if` says otherwise. So `deploy` spells
 out its rule: nothing above it failed or was cancelled, `build` passed, and a job may be skipped only when
-`scope` says earlier runs tested this exact code in full. On a pull request that answer is always no, because
-GitHub lets a skipped required check pass. `ciCost.test.ts` works out from `ci.yml` which jobs run in each
+`scope` says earlier runs tested this exact code in full. `scope` asks only on a push. A pull request would
+answer with its own copy of the script, and GitHub lets a skipped required check pass. No answer means that
+everything runs. `scripts/**` gets full Vitest for the same reason: the scoped runner lives there.
+A pull request can still edit `ci.yml` itself and skip a required check; only review stops that. `ciCost.test.ts` works out from `ci.yml` which jobs run in each
 case, and breaks each job in turn.
 
 **Guardrails.** `check:workflows` (presubmit and CI) runs

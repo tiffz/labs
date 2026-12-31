@@ -149,6 +149,10 @@ hook's name to `E2E_HOOK_MARKERS` there.
 
 - CI's smoke legs run on a production build with the seed hooks. Try it: `npm run test:e2e:prod`. A
   dev-server endpoint (`/__debug_*`) does not exist there, so stub it.
+- A test that reads the console needs `{ tag: '@dev-server' }` after its title. React prints most
+  warnings only in development, so on the built site the test cannot fail for one. `e2e (visual)` runs
+  the tagged tests on the dev server too: `npm run test:e2e:dev-server`. To test for a crash, listen
+  for `pageerror`, which works on both and needs no tag.
 - Full suite: `npm run test:e2e:smoke` on shared/cross-app changes.
 - New or changed specs run once late, then up to 10 times on the PR (`e2e (repeat)`,
   [`FLAKY_TESTS.md`](FLAKY_TESTS.md#tests-that-race-the-app)). Presubmit runs them late too. By hand:
