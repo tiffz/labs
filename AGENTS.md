@@ -25,7 +25,8 @@ only once Tiff says keep going or asks for an empty app.
 
 1. **Repeat the exact steps on the exact screen, link or file they named, and look**
    (`npm run look -- /<app>/`) after your last edit: same state, menus open. If Tiff sent a picture, put
-   yours next to it. Then write one line: is the fault gone, and what would they point at next? Fix that first.
+   yours next to it. Then write one line: is the reported fault gone, and what would they point at next? Fix that
+   first.
 2. **Fix it everywhere:** the same fault in its siblings, in every state, and in every app that uses the
    part. That is part of the request, not beyond it.
 3. **Lose nothing by accident.** If you replaced, restyled or shared a part, list what the old one did and
