@@ -36,7 +36,6 @@ function formatRevisionDate(iso: string | undefined): string | null {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/** Build the default selection: every recoverable category ticked for every found song. */
 function selectAll(entries: SongRecoveryEntry[]): RecoverySelection {
   const selection: RecoverySelection = {};
   for (const entry of entries) selection[entry.songId] = entry.deltas.map((d) => d.category);
@@ -47,7 +46,8 @@ function selectAll(entries: SongRecoveryEntry[]): RecoverySelection {
  * Recover any repertoire content lost to a bad sync (deleted songs, media/file refs, misc resources,
  * lyrics, journals, deleted performances) by scanning Drive revision history plus local pre-sync
  * snapshots. Restore can only *add* back content you no longer have — it never overwrites or removes
- * anything present now. Selection is per song, per category, so an intentional delete is opt-in.
+ * anything present now. Selection is per song, per category, and starts empty: a song deleted on purpose
+ * comes back only when picked.
  */
 export function EncoreRecoverDataDialog(props: EncoreRecoverDataDialogProps): ReactElement {
   const { open, accessToken, onClose } = props;
@@ -69,7 +69,7 @@ export function EncoreRecoverDataDialog(props: EncoreRecoverDataDialogProps): Re
     try {
       const next = await scanRepertoireHistoryForRecovery(accessToken);
       setScan(next);
-      setSelection(selectAll(next.entries));
+      setSelection({});
       setPhase('results');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
