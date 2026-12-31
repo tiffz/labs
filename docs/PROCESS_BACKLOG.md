@@ -1,6 +1,6 @@
 # Backlog
 
-Open work only, checked against the code on 2026-12-30. Delete an item when it ships. Add one as
+Open work only, checked against the code on 2026-12-31. Delete an item when it ships. Add one as
 `- P2` plus a root cause label from [this list](CONTINUOUS_PROCESS_IMPROVEMENT.md), in a sentence or two. `#n` is
 a pull request; "audit n" is a finding of the July 2026 Drive audit.
 
@@ -9,6 +9,9 @@ a pull request; "audit n" is a finding of the July 2026 Drive audit.
 Every known way to lose something a person saved, with the month it was found.
 
 - P1 `silent-durability-failure`: Safari can refuse a Stanza save, and the app says nothing. Store audio in its own table (`stanzaDb.ts`) and say when a save fails. (December 2026)
+- P2 `silent-durability-failure`: Lyrefly, the Gesture Room and Encore lose the last words when the tab closes within half a second of typing. Stanza's note in localStorage never does; Encore already saves once the page hides (`useSongDraft.ts`). (December 2026)
+- P2: when one device rewrites a Lyrefly comic's notes, another can keep the old text, as a pull stamps the clock (`lyreflyLocalData.ts`). (December 2026)
+- P2: two devices that set drum patterns on two sections of one Stanza song at once keep only one, and a deleted section returns if the other device then edits sections. (December 2026)
 - P2 `missing invariant`: seven Drive merge files have no rule per field, so a new field can vanish in a merge (list in `mergePolicyEnumeratorGuardrails.test.ts`). (July 2026, audit 3)
 - P2: Lyrefly keeps this device's cover, print spec, palette and final art even when Drive's are newer, and does not ask (`lyreflyPackageFieldMerge.ts`). (July 2026, audit 4)
 - P2: Zine Box's "Clear library" debug button also deletes backed-up comics on every other device. Its confirm text says local files only (`clearZineboxLocalData.ts`). (July 2026, audit 5)
@@ -22,7 +25,8 @@ Every known way to lose something a person saved, with the month it was found.
 - P2: Stanza reads a damaged practice overlay as "none", then overwrites it with no version check (`stanzaPracticeOverlaySync.ts`). (July 2026, audit 22)
 - P2: a Lyrefly push does not stop when this device has fewer pages than Drive, and history recovery covers the gallery only. (July 2026, audit 26)
 - P2: do not turn on `VITE_ENCORE_SHARDED_SYNC`. Its pull replaces whole rows and deletes any the manifest lacks. Fix or remove `repertoireSharded.ts`. (July 2026)
-- P2: a "keep mine" choice in a sync conflict is lost if another device saves while the dialog is open. (December 2026, #336)
+- P2: a "keep mine" choice in a sync conflict is lost if another device saves while the dialog is open. Stanza does not ask again then. (December 2026, #336)
+- P3: a Zine Box comic that you delete and bring back can lose its stack. (December 2026)
 - P3: Encore recovery skips a performance that still exists but lost notes (`encoreDataRecovery.ts`). (July 2026, audit 2)
 - P3: Encore matches deleted exercise runs by run id across all songs, safe only while ids are UUIDs. (July 2026, audit 7)
 
@@ -38,6 +42,7 @@ What can lose data is in the list above.
 - P2 `test gap`: check in a signed-in tab that Google lets the browser read `Retry-After`. If not, every wait falls back to plain backoff.
 - P3: after each silent pull the shared factory pushes, changed or not (audit 31). That push also saves edits made during a flush, whose change notice is dropped, so fix both together.
 - P3: Drive requests have a concurrency cap but no rate limit (audit 32), and Encore thumbnail lookups do not share one in flight (audit 30).
+- P3: sending Encore's originals starts from zero when it takes over two minutes, and leaves double files on Drive. Tried, and it works: 20 at a time, each batch with its own manifest (`originalsSharded.ts`).
 - P3: Gesture trashes photos before it records the delete marks (audit 13), and a change notice armed during a merge can fire after it (audit 33).
 - P3: a conflicted silent pull costs one extra pull; history restore applies locally, then asks (#336).
 - P3: only Gesture and Encore's performance editor say when Drive makes an upload wait. Elsewhere it looks stuck.
@@ -50,9 +55,14 @@ What can lose data is in the list above.
 - P2 `render-cascade`: the Encore song page and Performances re-render on every playback tick. Give `useEncoreMediaPlaybackHoverProps` a slow `isPlaying` slice; `PerformancesScreen` needs only the controls hook.
 - P2: any Encore save rebuilds lists for the whole library, and no test uses a big one. Start with a 500-song fixture.
 - P2 (owner): Encore opens on a table, not on what to do next, and scores each original by stage. Options: a front door, no row score, fewer default columns, Originals as its own app.
+- P2: Encore can start the clicks without the first chord when the page stalls for 200 ms right after Play. Queue click 1, the chord, then the other clicks. `encore-originals-chord-paint.spec.ts:22` fails now and then because of it.
+- P2: Stanza's beat 1 may sound 80 to 95 ms before the music of a local file. Measured on Linux only, so measure it on a Mac first.
 - P2 `wrong-io-tier`: Zine Studio keeps full pages as data URLs; use blobs.
 - P2: Encore song page links and both bulk imports skip the owned-or-copy rule (ADR 0029). Also merge the upload wrappers, file-type lists and Drive URL parsers.
 - P3: Encore's empty Performances screen is a help page.
+- P3: Encore's words: some 25 places can show a raw "Failed to fetch" (use `plainWords` in `EncoreSyncContext.tsx`), and deleting an original says "This cannot be undone.", which is wrong (`OriginalSongPage.tsx`).
+- P3: Encore has no undo button on a phone, only the line after a delete. Offline, a page never opened before stays blank and does not say why.
+- P3: the Gesture Room has two muted text colours, `#595650` and `#6f6c65`. Keep one.
 - P3 (owner): Encore's Originals has no stated limits, "Spark It" (ADR 0012) was never built, and nobody has judged whether Wrapped earns its keep.
 - P3: Zine Studio's BookReader prepares every page before it opens.
 - P3 `main-thread-jank`: Stanza blocks for 60 to 80 ms at a time in playback (dev). Profile `vite preview` first.
@@ -71,7 +81,7 @@ What can lose data is in the list above.
 
 ## Tech debt
 
-- P2: move Stanza's Drive hook onto `createLabsPortfolioDriveBackup`, then Encore's sync.
+- P2: move Stanza's Drive hook onto `createLabsPortfolioDriveBackup`.
 - P3: split files when you next touch them: `StanzaWorkspace` (4,646 lines), Scales `SessionScreen`, Encore `LibraryScreen`, `PlaylistImportDialog`, `useSongPageMediaHub`, `PracticeExerciseFocusDialog`, `VexFlowRenderer` (one 1,000-line effect), `ScoreDisplay`, `DrumAccompaniment`, `speechBubbleLayout`, `vite.config.ts`, `appSharedThemes.css`.
 - P3: ratchets to lower: React Compiler rules (617), [`!important`](CSS_IMPORTANT_AUDIT.md) (253), import cycles (`sharedModuleCycles.test.ts`).
 - P3: remove the dead `piano` theme.
