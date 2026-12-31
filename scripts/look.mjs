@@ -1,18 +1,20 @@
 #!/usr/bin/env node
-/* global window, document, createImageBitmap, OffscreenCanvas -- in functions the browser runs */
+/* global window, document, HTMLMediaElement, createImageBitmap, OffscreenCanvas -- in functions the browser runs */
 /**
- * Look at a screen the way a person does, before you call it done: a picture at each width, every menu and
- * panel open, every button pressed once (tapped below 900px, clicked above), and a list of the faults a
- * script can measure.
+ * Look at a screen the way a person does, before you call it done: a picture at each width, menus and panels
+ * open, one of each kind of button pressed (tapped below 900px, clicked above), and a list of the faults a
+ * script can measure. It says what it had no time for. It never presses links, fields, checkboxes or sliders.
  *
  *   npm run look -- /words/ "/drums/?rhythm=D-T-"      at 390, 768 and 1440px
  *   npm run look -- ~/drafts/a.html ~/drafts/b.html    pages in files, which need no server
- *   npm run look -- /words/ --widths 360,700,750x342   a width, or a width x height. Fewer reach more buttons
+ *   npm run look -- /words/ --widths 360,700,750x342   a width, or a width x height
+ *   npm run look -- /words/ --seconds 90               press for so long at each width. 40 leaves much of a big app
  *   npm run look -- /words/ --press "More for Verse"   press this first, then look (repeat it for a path)
  *   npm run look -- /words/ --full --out ~/shots       picture the whole page, not its first screen, and put the sheets there
  *   npm run look -- /words/ --base https://labs.tiffzhang.com
  *
- * It is a tool, not a gate: it exits 0 when it finds faults, and 1 only when it could not look.
+ * It is a tool, not a gate: it exits 0 when it finds faults, and 1 only when it could not look. It gives up on a
+ * page after four times those seconds, since it holds this Mac's one lock.
  */
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
@@ -33,13 +35,11 @@ import { runTouchTargetHeuristicInBrowser } from '../e2e/helpers/touchTargetHeur
 import { isBlockedExternalUrl } from '../e2e/labsTest';
 import { resolveDevServerPort } from './labs-dev-port.mjs';
 
-/** For each page and width. */
-const PRESS_SECONDS = 40;
 const MOST_LISTED = 45;
 /** Signing in, leaving and deleting are not for a script to try. A reset has nothing to do yet. */
 const LEAVE_ALONE = /\b(sign|log) ?(in|up|out)\b|\b(delete|remove|erase|clear|discard|reset|google|spotify|drive|connect|back|home)\b/i;
 /** Worst first. Things under one lid share a line; from `cut-off` on, things built alike do; from `arrow-not-shared` on, a whole page does. */
-const RULES = ['console-error', 'does-nothing', 'cannot-press', 'off-screen', 'covers', 'page-jumps', 'sideways-scroll', 'cut-off', 'sticks-out', 'number-cut-off',
+const RULES = ['no-answer', 'console-error', 'does-nothing', 'cannot-press', 'off-screen', 'covers', 'page-jumps', 'sideways-scroll', 'cut-off', 'sticks-out', 'number-cut-off',
   'stray-scroll', 'out-of-line', 'uneven-row', 'uneven-edge', 'arrow-off-centre', 'arrow-touches-text', 'ragged-row', 'heavy-bar', 'wide-gutter',
   'box-in-box', 'said-twice', 'color-contrast', 'small-target', 'arrow-not-shared', 'wrong-font', 'small-text'];
 
@@ -47,6 +47,7 @@ const { values: options, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     widths: { type: 'string', default: '390,768,1440' },
+    seconds: { type: 'string', default: '40' },
     press: { type: 'string', multiple: true, default: [] },
     full: { type: 'boolean' },
     base: { type: 'string' },
@@ -57,23 +58,25 @@ if (!positionals.length) throw new Error('Name a route or an .html file: npm run
 /** npm runs this in the repo, wherever it was typed. */
 const typed = (file) => path.resolve(process.env.INIT_CWD ?? '.', file);
 const OUT = options.out ? typed(options.out) : path.resolve('.cache/look');
-const targets = positionals.map((page) => {
-  const file = page.startsWith('file:') ? fileURLToPath(page) : typed(page);
-  if (!page.endsWith('.html') || !fs.existsSync(file)) return { page };
-  return { page: path.join(path.basename(path.dirname(file)), path.basename(file)), url: pathToFileURL(file).href };
+const SECONDS = Number(options.seconds) || 40;
+const targets = positionals.map((given, i) => {
+  const file = given.startsWith('file:') ? fileURLToPath(given) : typed(given);
+  const found = given.endsWith('.html') && fs.existsSync(file);
+  // Its name stands in the list and names its sheets, so it has to be short and its own.
+  const page = found ? file.split(path.sep).slice(-2).join('/').slice(-60) : given.slice(0, 60);
+  return { page: positionals.length > 1 ? `${page} (${i + 1})` : page, url: found ? pathToFileURL(file).href : given };
 });
 
 const started = Date.now();
 let { base } = options;
-let server;
-if (!base && targets.some(({ url }) => !url)) {
+if (!base && targets.some(({ url }) => !/^\w+:/.test(url))) {
   const root = process.cwd();
   base = `http://127.0.0.1:${resolveDevServerPort(root, {})}`;
   // Another checkout may hold the port, so ask for a file that only this one has.
-  if (!(await fetch(`${base}/@fs${encodeURI(root)}/package.json`).then((r) => r.ok, () => false))) {
+  if (!(await fetch(`${base}/@fs${encodeURI(root)}/package.json`, { signal: AbortSignal.timeout(9000) }).then((r) => r.ok, () => false))) {
     const { createServer } = await import('vite');
     const port = resolveDevServerPort(root);
-    server = await createServer({ server: { port, open: false }, logLevel: 'error' });
+    const server = await createServer({ server: { port, open: false }, logLevel: 'error' });
     await server.listen();
     base = `http://127.0.0.1:${port}`;
   }
@@ -97,36 +100,48 @@ const samePicture = async (...pictures) =>
     return a.length === b.length && a.every((shade, i) => Math.abs(shade - b[i]) < 8);
   }, pictures);
 
+const blocked = new Set();
 /** Every fault, state and miss of one page at one size. */
-async function lookAt(target, size, { pressed, openers }) {
+async function lookAt(target, size) {
   const [width, height = width < 900 ? 844 : 900] = size.split('x').map(Number);
   const touch = width < 900;
-  const url = target.url ?? new URL(target.page, base).href;
+  const url = new URL(target.url, base).href;
   const { origin } = new URL(url);
   const context = await browser.newContext({ baseURL: base, viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce', bypassCSP: true, serviceWorkers: 'block' });
-  await context.route((to) => isBlockedExternalUrl(to.href) && to.origin !== origin, (route) => route.abort('blockedbyclient'));
+  await context.route((to) => isBlockedExternalUrl(to.href) && to.origin !== origin, (route) => {
+    blocked.add(new URL(route.request().url()).host);
+    return route.abort('blockedbyclient');
+  });
   // The dev server has tools that start test runs and write files.
   await context.route(/\/__(debug|regression)/, (route) => route.fulfill({ status: 204 }));
   // On a live site a press may ask for things, never send them.
-  if (options.base) await context.route('**', (route) => (/GET|HEAD|OPTIONS/.test(route.request().method()) ? route.fallback() : route.abort('blockedbyclient')));
-  // Copying succeeds, and copies nothing: the clipboard belongs to the person at this Mac. No crash report goes out either.
-  await context.addInitScript('globalThis.__name = (f) => f; navigator.sendBeacon = () => true; if (navigator.clipboard) navigator.clipboard.writeText = navigator.clipboard.write = async () => {}');
+  if (isBlockedExternalUrl(url)) await context.route('**', (route) => (/GET|HEAD|OPTIONS/.test(route.request().method()) ? route.fallback() : route.abort('blockedbyclient')));
+  await context.addInitScript('globalThis.__name = (f) => f');
   await context.addInitScript(seedRandomInBrowser);
   await context.addInitScript(installLook);
-  await context.addInitScript(() =>
+  await context.addInitScript(() => {
+    // Copying succeeds, and copies nothing: the clipboard belongs to the person at this Mac. No crash report goes out either.
+    navigator.sendBeacon = () => true;
+    if (navigator.clipboard) navigator.clipboard.writeText = navigator.clipboard.write = async () => {};
+    // The probe below hears notes, not files. A file goes on, as two notes that lie apart do.
+    const { play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function () {
+      window.__heardSounds.push({ heard: 0 }, { heard: 1 });
+      return play.call(this);
+    };
     document.addEventListener('DOMContentLoaded', () => {
       const style = document.createElement('style');
       style.textContent = `.labs-local-dev-badge { display: none }
         *, ::before, ::after { transition-duration: 1ms !important; animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; caret-color: transparent !important }`;
       document.head.append(style);
-    })
-  );
+    });
+  });
   const page = waitForAppOnLoad(await context.newPage());
   await installHeardSoundsProbe(page);
   const cdp = await context.newCDPSession(page);
-  const look = (what, ...given) => page.evaluate(([name, rest]) => window.look[name](...rest), [what, given]);
+  const look = (what, ...given) => page.evaluate(([name, rest]) => window.__labsLook[name](...rest), [what, given]);
 
-  const [faults, states, missed, met] = [[], [], [], new Set()];
+  const [faults, states, tried, missed, left, idle, met] = [[], [], [], [], [], [], new Set()];
   let here = 'page';
   const report = (rule, name, box, detail) => {
     const key = `${rule} ${name}`.replace(/\d+/g, '#');
@@ -138,7 +153,8 @@ async function lookAt(target, size, { pressed, openers }) {
   let effects = 0;
   let waiting = 0;
   page.on('popup', (popup) => (effects++, popup.close()));
-  page.on('dialog', (dialog) => (effects++, dialog.dismiss()));
+  // "Leave site?" comes up when we reload, and no would keep us there.
+  page.on('dialog', (dialog) => (effects++, dialog.type() === 'beforeunload' ? dialog.accept() : dialog.dismiss()));
   for (const event of ['download', 'filechooser']) page.on(event, () => effects++);
   page.on('request', () => waiting++);
   for (const event of ['requestfinished', 'requestfailed']) page.on(event, () => waiting--);
@@ -156,10 +172,13 @@ async function lookAt(target, size, { pressed, openers }) {
     loads++;
     await page.mouse.move(0, 0);
     await page.goto('about:blank', { waitUntil: 'load' });
-    if (origin !== 'null') await cdp.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
+    // A file has no origin, yet it saves.
+    await cdp.send('Storage.clearDataForOrigin', { origin: origin === 'null' ? 'file://' : origin, storageTypes: 'all' });
     if (/\/encore\/.*#/.test(url)) await enterEncoreApp(page);
     const answer = await page.goto(url);
     if (answer && !answer.ok()) throw new Error(`it answered ${answer.status()}`);
+    // The dev server answers a path it does not know with the home page.
+    if (origin !== 'null' && new URL(page.url()).pathname !== '/' && (await page.title()) === 'Tiff Zhang Labs') throw new Error('there is no such page or file');
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
     await page.waitForFunction(() => document.fonts.status === 'loaded' && !document.documentElement.classList.contains('icons-pending'), null, { timeout: 5000, polling: 100 }).catch(() => {});
     await settle();
@@ -176,7 +195,7 @@ async function lookAt(target, size, { pressed, openers }) {
     states.push({ ...clip, name, png: await page.screenshot(opened ? { clip } : { fullPage: true }) });
     if (opened?.past > 1) report('off-screen', opened.name, opened.box, `${opened.past}px of it is off the screen`);
 
-    const rootSelector = opened ? '[data-look-panel]' : 'body';
+    const rootSelector = opened ? '[data-labs-look]' : 'body';
     for (const f of await look('faults', rootSelector)) report(f.rule, f.name, f.box, f.detail);
     for (const f of await page.evaluate(runPolishHeuristicInBrowser, rootSelector)) report(f.rule, f.control, f.box, f.detail);
     const ask = async (helper) => (await page.evaluate(helper, { rootSelector })).details ?? {};
@@ -193,18 +212,18 @@ async function lookAt(target, size, { pressed, openers }) {
   const heard = () => page.evaluate(() => window.__heardSounds.length);
   const tap = async ({ x, y }) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   /** A closed menu hands the focus back to its button, with a ring and a tooltip. */
-  const unfocus = () => page.evaluate(() => window.look.open() || document.activeElement?.blur());
+  const unfocus = () => page.evaluate(() => window.__labsLook.open() || document.activeElement?.blur());
   /** All a person sees, less the marks that a pointer and the focus leave. No picture when the words already differ from `before`. */
-  const sight = async (before) => {
+  const sight = async (fullPage, before) => {
     if (touch) await page.mouse.move(0, 0);
     await unfocus();
     const words = `${page.url()} ${await look('layout')}`;
     if (before && words !== before.words) return null;
-    const picture = await page.screenshot({ style: '[role="tooltip"] { display: none !important }' });
-    return { words, picture: picture.toString('base64') };
+    const picture = await page.screenshot({ fullPage, style: '[role="tooltip"] { display: none !important }' });
+    return { words, fullPage, picture: picture.toString('base64') };
   };
   const unseen = async (before) => {
-    const now = await sight(before);
+    const now = await sight(before.fullPage, before);
     return now !== null && samePicture(now.picture, before.picture);
   };
   /** Press a control and say what changed, or null when it could not be pressed. `sure` on a fresh page. */
@@ -226,14 +245,14 @@ async function lookAt(target, size, { pressed, openers }) {
     if (!touch && spot.icon && !control.opens && control.nth < 3 && !control.tipped) {
       control.tipped = true;
       await unfocus();
-      // Of an icon alone only its tooltip says what it does. Ours wait 350ms, and a press may close them.
-      await page.waitForTimeout(330);
-      const tip = await look('tip');
+      // Of an icon alone only its tooltip says what it does. Ours come after 350ms, stay 80ms too long, and may close at a press.
+      let tip;
+      for (let tries = 0; tries < 6 && !tip; tries++) tip = await page.waitForTimeout(100).then(() => look('tip'));
       const state = here;
-      if (tip) await capture(`${called([...control.trail, control])} (tooltip)`, tip, spot.box);
+      if (tip) await capture(`${control.where} (tooltip)`, tip, spot.box);
       here = state;
     }
-    const before = control.opens && !sure ? null : await sight();
+    const before = control.opens && !sure ? null : await sight(sure);
     await look('before');
     const already = await heard();
     effects = 0;
@@ -250,19 +269,12 @@ async function lookAt(target, size, { pressed, openers }) {
       // A panel may go on growing for a moment after it opens.
       if (waiting > 0 || calm < (change.opened ? 3 : 1)) continue;
       // Of a thing that should open something, it is enough to know that nothing has.
-      const quiet = !change.opened && (!before || (!change.moved && !effects && (await heard()) === already));
+      const quiet = !change.opened && (!before || (!change.moved && !change.typing && !effects && (await heard()) === already));
       // Give it longer where the answer counts.
       if (quiet && (sure || !before) && tries < 6) continue;
       same = quiet && (!before || (await unseen(before)));
       // A panel may have come up between those two looks.
       if (same || JSON.stringify(await look('after')) === now) break;
-    }
-    if (same && control.spent) {
-      // The chosen one of a set does nothing when chosen again. It is that if it loses its looks to another.
-      const rival = await look('rival', LEAVE_ALONE.source);
-      if (rival) await tap(rival);
-      await page.waitForTimeout(300);
-      same = !(await look('replaced'));
     }
     // A tune goes on after the press, and its notes lie apart.
     if ((await heard()) > already) await page.waitForTimeout(200);
@@ -276,11 +288,11 @@ async function lookAt(target, size, { pressed, openers }) {
   };
   /** Close panels until no more than this many are left: with Escape, then by pressing what opened the last. Says how many are. */
   const shut = async (depth, opener) => {
-    for (const way of [...(opener?.unfolds ? [] : ['Escape', 'Escape']), ...(opener?.opens ? [opener] : [])]) {
+    for (const way of !opener ? [] : opener.unfolds ? [opener] : ['Escape', 'Escape', opener]) {
       const up = await look('open');
       if (up <= depth) break;
       const spot = way.key && (await look('aim', way.key));
-      if (way === 'Escape') await page.keyboard.press(way);
+      if (!way.key) await page.keyboard.press(way);
       else if (spot && !spot.over) await tap(spot);
       // A second Escape while the first still works would shut the panel behind it too.
       for (let tries = 0; tries < 8 && (await look('open')) >= up; tries++) await page.waitForTimeout(80);
@@ -290,24 +302,20 @@ async function lookAt(target, size, { pressed, openers }) {
 
   const queue = [];
   const sorts = {};
-  const add = (control) => {
-    queue.push(control);
-    // What opens something first, the innermost while its panel is up. Then what is on the page, and the like of many last.
-    queue.sort((a, b) => b.opens - a.opens || (a.opens ? b.trail.length - a.trail.length : a.more - b.more || a.trail.length - b.trail.length));
-  };
   const enlist = async (trail, panel) => {
     for (const control of await look('controls', panel)) {
       if (met.has(control.key)) continue;
       met.add(control.key);
-      const why = control.behind ? 'behind a dialog' : !control.opens && LEAVE_ALONE.test(control.name) && 'left alone';
-      if (why) missed.push({ ...control, name: `${called([...trail, control])} (${why})` });
-      if (why) continue;
+      const where = [...trail, control].map(({ name }) => name.replace(/^.*?"(.*)"$/, '$1')).join(' > ');
       const sort = control.key.split(' ')[0];
-      sorts[sort] = (sorts[sort] ?? 0) + 1;
-      add({ ...control, trail, nth: sorts[sort], more: sorts[sort] > (trail.length ? 3 : 8) });
+      const nth = (sorts[sort] = (sorts[sort] ?? 0) + 1);
+      if (control.behind) missed.push(`${where} (behind a dialog)`);
+      else if (!control.opens && LEAVE_ALONE.test(control.name)) left.push(where);
+      else queue.push({ ...control, trail, where, nth, more: nth > (trail.length ? 3 : 8) });
     }
+    // What opens something first, the innermost while its panel is up. Then what is on the page, and the like of many last.
+    queue.sort((a, b) => b.opens - a.opens || (a.opens ? b.trail.length - a.trail.length : a.more - b.more || a.trail.length - b.trail.length));
   };
-  const called = (trail) => trail.map(({ name }) => name.replace(/^.*?"(.*)"$/, '$1')).join(' > ');
   /** The controls whose panels are open now, or null when only a reload brings the page back. */
   let at = [];
   /** Open this path of panels, and leave open what it shares with the last. Says whether that worked. */
@@ -322,14 +330,20 @@ async function lookAt(target, size, { pressed, openers }) {
 
   await open();
   await capture('page');
+  // On a page that moves by itself no button looks dead. Some move only once the pointer has.
+  await page.mouse.move(width / 2, height / 2).then(settle);
+  const still = await sight();
+  await page.waitForTimeout(600);
+  const moves = !(await unseen(still));
+
   await enlist(at);
-  const deadline = Date.now() + PRESS_SECONDS * 1000;
-  /** Press it, and picture what that opens. Says which it did, or null when it could not. */
-  const visit = async (control, name) => {
+  const deadline = Date.now() + SECONDS * 1000;
+  /** Press it, and picture what that opens. Says whether it could. */
+  const visit = async (control) => {
     const { trail, opens } = control;
     let fresh;
     const attempt = async () => {
-      here = called(trail) || 'page';
+      here = trail.at(-1)?.where ?? 'page';
       const had = loads;
       at = (await reach(trail)) ? trail : null;
       fresh = loads > had;
@@ -341,101 +355,86 @@ async function lookAt(target, size, { pressed, openers }) {
       at = null;
       change = await attempt();
     }
-    if (!change) return null;
-    if (change.dead) report('does-nothing', control.name, change.place, 'nothing to see or hear after a press');
+    if (!change) return false;
+    if (change.dead && control.on) idle.push(control.where);
+    else if (change.dead) report('does-nothing', control.name, change.place, 'nothing to see or hear after a press');
     if (change.jump) report('page-jumps', control.name, change.place, change.jump);
-    // What goes on playing would pass for the work of the next button. So would the press of a neighbour.
-    if (change.plays || control.spent) at = null;
-    if (!change.opened || !(opens || change.opened.floats)) return 'pressed';
-    if (!opens) openers.add(control.key);
+    // What goes on playing would pass for the work of the next button.
+    if (change.plays) at = null;
+    if (!change.opened || !(opens || change.opened.floats)) return true;
     Object.assign(control, { opens: true, unfolds: !change.opened.floats });
-    await capture(name, change.opened, change.from);
+    await capture(control.where, change.opened, change.from);
     at = [...trail, control];
-    if (at.length < 3) await enlist(at, '[data-look-panel]');
-    return 'opens';
+    if (at.length < 3) await enlist(at, '[data-labs-look]');
+    return true;
   };
-  const others = [];
-  while (queue.length || others.length) {
-    if (!queue.length) await Promise.all(others.splice(0));
-    // What another width found to open something comes first here too.
-    const [control] = queue.splice(Math.max(0, queue.findIndex(({ key }) => openers.has(key))), 1);
-    if (!control) continue;
-    control.opens ||= openers.has(control.key);
-    // A click can fail where a tap works: a button that redraws itself as it takes the focus loses the click.
-    const once = control.more ? control.key : `${touch ? 'tap' : 'click'} ${control.key}`;
-    const other = !control.opens && pressed.get(once);
-    if (other) {
-      // Another width has this one. It comes back here if it opens something, or if that width could not press it.
-      others.push(other.then((known) => known === 'pressed' || add({ ...control, opens: known === 'opens' })));
-      continue;
-    }
-    const name = called([...control.trail, control]);
-    if (Date.now() < deadline) {
-      const visiting = visit(control, name).catch(() => null);
-      pressed.set(once, visiting);
-      if (await visiting) continue;
-      pressed.delete(once);
-      at = null;
-    }
-    missed.push({ ...control, name });
+  while (queue.length) {
+    const control = queue.shift();
+    const asked = Date.now() < deadline && !page.isClosed();
+    const done = asked && (await visit(control).catch(() => false));
+    (done ? tried : missed).push(control.where);
+    if (done) continue;
+    at = null;
+    if (asked && page.isClosed()) report('no-answer', control.name, null, 'the page had not answered a press of it when the time ran out');
   }
   await context.close();
-  return { page: target.page, size, width, height, faults, states, missed };
+  return { page: target.page, size, width, height, faults, states, tried, missed, left, idle, moves };
 }
 
 /** One picture of every state, its faults numbered as in the list. */
 async function sheet(printer, { page: from, size, width, height, states, faults }) {
   const text = (s) => s.replace(/[<&]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const cells = states.map((state, i) => {
+  let [columns, area] = [0, 0];
+  const figures = states.map((state, i) => {
     const marks = faults.filter((f) => f.box && f.state === state.name);
     // The first picture goes down to the last fault in it, within reason.
     const lowest = Math.max(height, ...marks.map(({ box }) => box[1] + box[3] + 24));
     const tall = i ? state.height : Math.min(state.png.readUInt32BE(20), options.full ? Infinity : Math.min(height + 900, lowest));
     const span = state.width < 500 ? 1 : i || width < 900 ? 2 : 4;
     const z = Math.min(1, (span * 372 - 12) / state.width);
-    return { state, marks, span, z, tall: tall * z };
-  });
-  // About as wide as it is tall: that shrinks least when a model reads it. Each state goes as high up as it fits.
-  const columns = Math.max(cells[0].span, Math.round(Math.sqrt(cells.reduce((sum, { span, tall }) => sum + span * (tall + 32), 0) / 372)));
-  const tops = Array(columns).fill(12);
-  const figures = cells.map(({ state, marks, span, z, tall }) => {
-    const free = tops.slice(span - 1).map((_, column) => Math.max(...tops.slice(column, column + span)));
-    const top = Math.min(...free);
-    const column = free.indexOf(top);
-    tops.fill(top + tall + 32, column, column + span);
+    const rows = Math.ceil(tall * z) + 32;
+    columns ||= span;
+    area += span * rows;
     const place = ([l, t, w, h]) => `left:${(l - state.x) * z}px;top:${(t - state.y) * z}px;width:${w * z}px;height:${h * z}px`;
-    return `<figure style="left:${12 + column * 372}px;top:${top}px;width:${span * 372 - 12}px">${text(state.name)}<div style="width:${state.width * z}px;height:${tall}px"><img width="${state.width * z}" src="data:image/png;base64,${state.png.toString('base64')}">
+    return `<figure style="grid-area:span ${rows} / span ${span}">${text(state.name)}<div style="width:${state.width * z}px;height:${tall * z}px"><img width="${state.png.readUInt32BE(16) * z}" src="data:image/png;base64,${state.png.toString('base64')}">
       ${marks.map(({ n, box }) => `<i style="${place(box)}"><b>${n}</b></i>`).join('')}</div></figure>`;
   });
+  // About as wide as it is tall: that shrinks least when a model reads it. Each state goes as high up as it fits.
+  columns = Math.max(columns, Math.round(Math.sqrt(area / 372)));
   const paper = await printer.newPage({ viewport: { width: 12 + columns * 372, height: 400 } });
   await paper.setContent(`<!DOCTYPE html><style>
-    body { margin: 0; height: ${Math.max(...tops)}px; background: #ddd; font: 13px system-ui }
-    figure { position: absolute; margin: 0; white-space: nowrap; overflow: hidden }
+    body { margin: 12px; display: grid; grid: auto-flow dense 1px / repeat(${columns}, 360px); column-gap: 12px; background: #ddd; font: 13px system-ui }
+    figure { margin: 0; white-space: nowrap; overflow: hidden }
     div { position: relative; overflow: hidden } i { position: absolute; outline: 2px solid #f0f }
     b { position: absolute; right: 0; bottom: 100%; background: #f0f; color: #fff; font: bold 11px system-ui; padding: 0 3px }</style>${figures.join('')}`);
-  const file = path.join(OUT, `${from.replace(/\.html$/, '').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home'}-${size}.png`);
+  const file = path.join(OUT, `${from.replace(/\.html\b/, '').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home'}-${size}.png`);
   await paper.screenshot({ path: file, fullPage: true });
   await paper.close();
   return file;
 }
 
 const looks = [];
+const fail = (why) => {
+  process.exitCode = 1;
+  console.error(why);
+};
 for (const target of targets) {
-  // Side by side in one browser. What one width has pressed, the others skip, unless it opens something.
-  const pressed = new Map();
-  const openers = new Set();
+  // A page that freezes never answers again. To close it is to fail all that waits for it. (The first is our desk.)
+  const timer = setTimeout(() => {
+    fail(`Gave up on ${target.page} after ${4 * SECONDS} s`);
+    for (const context of browser.contexts().slice(1)) void context.close();
+  }, 4000 * SECONDS);
   const sizes = options.widths.split(',');
-  const each = await Promise.allSettled(sizes.map((size) => lookAt(target, size, { pressed, openers })));
-  each.forEach(({ value, reason }, i) => {
-    if (value) return looks.push({ ...value, missed: value.missed.filter(({ opens, key }) => opens || !['', 'tap ', 'click '].some((by) => pressed.has(by + key))).map(({ name }) => name) });
-    process.exitCode = 1;
-    console.error(`Could not look at ${target.page} at ${sizes[i]}: ${reason.message.split('\n')[0]}`);
-  });
+  const each = await Promise.allSettled(sizes.map((size) => lookAt(target, size)));
+  clearTimeout(timer);
+  each.forEach(({ value, reason }, i) => (value ? looks.push(value) : fail(`Could not look at ${target.page} at ${sizes[i]}: ${reason.message.split('\n')[0]}`)));
 }
+// What nobody saw is not without faults.
+if (!looks.length) process.exit();
 const alike = ({ page, rule, name, detail }) => {
   const from = (first) => RULES.indexOf(rule) >= RULES.indexOf(first);
   const what = /^(covers|cannot-press)$/.test(rule) ? detail.split(' lies over')[0] : from('arrow-not-shared') ? '' : (from('cut-off') && /^\w+\.[\w-]+/.exec(name)?.[0]) || name;
-  return [page, rule, what].join('|').replace(/\d+/g, '#');
+  return [page, rule, what.replace(/\d+/g, '#')].join('|');
 };
 const groups = Object.values(Object.groupBy(looks.flatMap(({ faults }) => faults), alike));
 groups.sort(([a], [b]) => RULES.indexOf(a.rule) - RULES.indexOf(b.rule));
@@ -448,15 +447,21 @@ const lines = groups.map((group, i) => {
 console.log(lines.slice(0, MOST_LISTED).join('\n') || 'No faults a script can measure.');
 const all = path.join(OUT, 'faults.txt');
 if (lines.length > MOST_LISTED) console.log(`... and ${lines.length - MOST_LISTED} more, in ${all}`);
+const tell = (what, names) => {
+  if (!names.length) return;
+  console.log(`${what}: ${names.slice(0, 5).join('; ')}${names.length > 5 ? `; and ${names.length - 5} more, in ${all}` : ''}`);
+  lines.push(`${what}: ${names.join('; ')}`);
+};
 for (const { page } of targets) {
-  const missed = [...new Set(looks.filter((seen) => seen.page === page).flatMap((seen) => seen.missed))];
-  // Those it had no time for come first, and of them the ones on the page itself.
-  const rank = (name) => name.split(' > ').length + (/\((behind a dialog|left alone)\)$/.test(name) ? 9 : 0);
-  missed.sort((a, b) => rank(a) - rank(b));
-  if (!missed.length) continue;
-  console.log(`Not reached on ${page}: ${missed.length}, such as ${missed.slice(0, 5).join('; ')}. All: ${all}`);
-  lines.push(`Not reached on ${page}: ${missed.join('; ')}`);
+  const seen = looks.filter((one) => one.page === page);
+  const every = (list) => [...new Set(seen.flatMap((one) => one[list]))];
+  const [tried, depth] = [every('tried'), (name) => name.split(' > ').length];
+  tell(`Not reached on ${page}`, every('missed').filter((name) => !tried.includes(name)).sort((a, b) => depth(a) - depth(b)));
+  tell(`Left alone on ${page}`, every('left'));
+  tell(`Did nothing on ${page}, perhaps because already on`, every('idle'));
+  if (seen.some(({ moves }) => moves)) console.log(`${page} moves by itself, so a dead button there would not show.`);
 }
+tell('Blocked, so the pages did without', [...blocked]);
 fs.writeFileSync(all, `${lines.join('\n')}\n`);
 console.log('Now open each sheet: a script misses most of what an eye sees.');
 await browser.close();
@@ -465,5 +470,4 @@ const printer = await chromium.launch();
 for (const seen of looks) console.log(await sheet(printer, seen));
 console.log(`${Math.round((Date.now() - started) / 1000)} s`);
 await printer.close();
-await server?.close();
 process.exit();

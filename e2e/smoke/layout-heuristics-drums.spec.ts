@@ -114,7 +114,7 @@ test.describe('Drums layout heuristics', () => {
   });
 
   // docs/RESPONSIVE_DESIGN.md § Toolbars. A bar that lets flex-wrap decide strands its last group
-  // on a row of its own, as this one did at every width from 641 to 1024.
+  // on a row of its own; `npm run mobile:ladder` found this at every width from 641 to 1024.
   test('900px: Play is the one filled button, and the rhythm tools fold behind ⋯', async ({
     page,
   }) => {

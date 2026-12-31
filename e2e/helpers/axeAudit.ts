@@ -30,8 +30,10 @@ export async function runAxeAudit(
   page: Page,
   { rootSelector, rules }: AxeAuditOptions = {}
 ): Promise<AxeViolation[]> {
+  // axe takes that name on the page. What the page itself calls so must be there again after.
+  const own = await page.evaluateHandle('window.axe');
   await page.addScriptTag({ path: AXE_PATH });
-  return page.evaluate(async ({ selector, only }) => {
+  return page.evaluate(async ({ selector, only, own }) => {
     type AxeResults = {
       violations: Array<{
         id: string;
@@ -47,6 +49,7 @@ export async function runAxeAudit(
       ? document.querySelector(selector)
       : document.documentElement;
     if (!root) throw new Error(`axe: nothing matches ${selector}`);
+    Object.assign(window, { axe: own });
     const { violations } = await axe.run(root, {
       resultTypes: ['violations'],
       runOnly: only ?? {
@@ -62,5 +65,5 @@ export async function runAxeAudit(
         count: nodes.length,
         examples: nodes.slice(0, 3).map(({ target }) => target.join(' ')),
       }));
-  }, { selector: rootSelector, only: rules });
+  }, { selector: rootSelector, only: rules, own });
 }

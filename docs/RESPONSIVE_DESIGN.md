@@ -216,7 +216,7 @@ When you touch layout or CSS on a primary route:
 
 ```bash
 npm run verify:layout
-npm run look -- /<app>/   # pictures at 390, 768 and 1440 with every menu open + measured faults
+npm run look -- /<app>/ --widths 360,700,1440   # pictures with the menus open + measured faults
 ```
 
 The floor test proves an app works on a phone; `npm run look` shows whether it looks right. Skill

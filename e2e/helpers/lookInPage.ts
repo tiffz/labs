@@ -7,7 +7,8 @@ type Mark = { el: Element; box: DOMRect; text: string; control: Element | null }
 
 declare global {
   interface Window {
-    look: ReturnType<typeof installLook>;
+    /** Pages have a `look` of their own. */
+    __labsLook: ReturnType<typeof installLook>;
   }
 }
 
@@ -15,15 +16,14 @@ export function installLook() {
   const PRESS = 'button, summary, [role="button"], [role="tab"], [role="switch"], [role="combobox"], [role^="menuitem"], [aria-haspopup]';
   const CONTROL = `${PRESS}, a[href], input, select, textarea, [role="slider"], [role="option"]`;
   const OPENS = 'summary, [aria-haspopup]:not([aria-haspopup="false"]), [aria-expanded="false"], [role="combobox"]';
-  /** Pressing these does nothing, and should not. */
-  const SPENT = ':disabled, [aria-disabled="true"], [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]';
+  /** Already on, so pressing it may rightly do nothing. */
+  const ON = '[aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]';
   const PICTURE = 'svg, img, canvas, video, iframe, [type="checkbox"], [type="radio"], [type="range"], .material-icons, [class*="material-symbols"]';
   const DIALOG = '[role="dialog"]';
   const CLEAR = /^rgba\(.*, 0\)$|^transparent$/;
 
   const css = (el: Element) => getComputedStyle(el);
   const px = parseFloat;
-  const everything = () => [...document.body.querySelectorAll('*')];
   const boxOf = (el: Element) => el.getBoundingClientRect();
   const rect = (left: number, top: number, right: number, bottom: number) => new DOMRect(left, top, right - left, bottom - top);
   const around = (a: DOMRect, b: DOMRect) => rect(Math.min(a.left, b.left), Math.min(a.top, b.top), Math.max(a.right, b.right), Math.max(a.bottom, b.bottom));
@@ -277,33 +277,31 @@ export function installLook() {
 
   // What a press did.
   let button: Element | null = null;
-  let rival: Element | null = null;
   let was = new Map<Element, DOMRect>();
   let wasY = 0;
   const panels: Element[] = [];
   const boxesNow = () => {
-    const kept = everything().filter((el) => !el.closest('.MuiTouchRipple-root, [role="tooltip"], script, style, svg *') && boxOf(el).width && drawn(el));
+    const kept = [...document.body.querySelectorAll('*')].filter((el) => !el.closest('.MuiTouchRipple-root, [role="tooltip"], script, style, svg *') && boxOf(el).width && drawn(el));
     return new Map(kept.map((el) => [el, boxOf(el)] as const));
   };
   const listed = (selector?: string) => {
     const modal = selector ? null : [...document.querySelectorAll('[aria-modal="true"], dialog[open]')].filter(visible).at(-1);
     return [...document.querySelectorAll(`${selector ?? 'body'} :is(${PRESS})`)]
-      .filter((el) => visible(el) && !el.matches(`input, select, a[href], ${SPENT}`) && !el.parentElement!.closest(PRESS))
-      .map((el) => ({ el, key: `${kind(el)} ${name(el)}`.replace(/\d+/g, '#'), name: name(el), opens: el.matches(OPENS), behind: Boolean(modal && !modal.contains(el)), spent: chosen(el) }))
-      .sort((a, b) => Number(a.spent) - Number(b.spent));
+      .filter((el) => visible(el) && !el.matches('input, select, a[href], :disabled, [aria-disabled="true"], [aria-roledescription]') && !el.parentElement!.closest(PRESS))
+      .map((el) => ({ el, key: `${kind(el)} ${name(el)}`.replace(/\d+/g, '#'), name: name(el), opens: el.matches(OPENS), behind: Boolean(modal && !modal.contains(el)), on: el.matches(ON) || chosen(el) }))
+      .sort((a, b) => Number(a.on) - Number(b.on));
   };
-  /** The others of its set that can be pressed. */
-  const others = (el: Element) => [...(el.parentElement?.children ?? [])].filter((other) => other !== el && kind(other, 1) === kind(el, 1) && !other.matches(SPENT));
-  /** It looks unlike the rest of its set, so it may be the chosen one. Choosing that again does nothing. */
+  /** It looks unlike the rest of its set, so it may be the one that is on. */
   const chosen = (el: Element) => {
     const paint = (one: Element) => [css(one).color, css(one).backgroundColor, css(one).borderColor, css(one).fontWeight].join();
-    return others(el).length > 1 && !others(el).map(paint).includes(paint(el));
+    const others = [...el.parentElement!.children].filter((other) => other !== el && kind(other, 1) === kind(el, 1)).map(paint);
+    return others.length > 1 && !others.includes(paint(el));
   };
   /** Mark a panel for the helpers to measure, and say how much of it the screen cuts off. */
   const panelAt = (el: Element | null | undefined, floats: string) => {
-    document.querySelector('[data-look-panel]')?.removeAttribute('data-look-panel');
+    document.querySelector('[data-labs-look]')?.removeAttribute('data-labs-look');
     if (!el) return null;
-    el.setAttribute('data-look-panel', '');
+    el.setAttribute('data-labs-look', '');
     const [box, { right, bottom }] = [boxOf(el), screen()];
     const past = Math.max(0, -box.left, box.right - right, ...(floats === 'fixed' ? [-box.top, box.bottom - bottom] : []));
     return { name: name(el), box: shape(box), past: Math.round(past), floats };
@@ -311,11 +309,8 @@ export function installLook() {
 
   const look = {
     faults,
-    /** What can be pressed, one of each kind. */
-    controls: (selector?: string) => {
-      const some = listed(selector);
-      return some.filter(({ key }, i) => some.findIndex((c) => c.key === key) === i).map(({ key, name: called, opens, behind, spent }) => ({ key, name: called, opens, behind, spent }));
-    },
+    /** What can be pressed. Those of one kind share a key. */
+    controls: (selector?: string) => listed(selector).map((control) => ({ ...control, el: null })),
     /** Find a control again, after a reload too: where to press it, and what lies over it there. */
     aim: (key: string) => {
       const el = (button = listed().find((c) => c.key === key)?.el ?? null);
@@ -328,7 +323,7 @@ export function installLook() {
       if (over()) el.scrollIntoView({ block: 'center', behavior: 'instant' });
       const box = shape(boxOf(el));
       // The picture of the page starts at its top. Panels and fixed bars stay where the screen shows them.
-      const stays = layer(el, /fixed/) || el.closest('[data-look-panel]');
+      const stays = layer(el, /fixed/) || el.closest('[data-labs-look]');
       const place = [box[0], box[1] + (stays ? 0 : Math.round(scrollY)), box[2], box[3]];
       return { x: midX(boxOf(el)), y: midY(boxOf(el)), box, place, over: over(), icon: !words(el) };
     },
@@ -370,16 +365,9 @@ export function installLook() {
       });
       const scrolled = Math.round(Math.abs(scrollY - wasY));
       if (opened?.floats && scrolled > 3) moved.push({ name: 'the page', by: scrolled });
-      return { opened, moved: moved.sort((a, b) => b.by - a.by)[0] ?? null, from: button && boxOf(button).width ? shape(boxOf(button)) : null };
+      const typing = document.activeElement?.matches('input, textarea, [contenteditable="true"]');
+      return { opened, typing, moved: moved.sort((a, b) => b.by - a.by)[0] ?? null, from: button && boxOf(button).width ? shape(boxOf(button)) : null };
     },
-    /** Where to press another of the button's set, if one is in view and not to be left alone. */
-    rival: (leaveAlone: string) => {
-      const free = (el: Element) => !new RegExp(leaveAlone, 'i').test(name(el)) && el.contains(document.elementFromPoint(midX(boxOf(el)), midY(boxOf(el))));
-      rival = others(button!).find(free) ?? null;
-      return rival && { x: midX(boxOf(rival)), y: midY(boxOf(rival)) };
-    },
-    /** Whether that chose it in the button's place, or shut the panel. A main button only looks chosen, and goes on doing so. */
-    replaced: () => Boolean(rival && (!visible(rival) || (chosen(rival) && !chosen(button!)))),
     /** The newest tooltip on screen, if there is one. */
     tip: () => panelAt([...document.querySelectorAll('[role="tooltip"]')].filter((el) => [el, ...el.querySelectorAll('*')].some((e) => texts(e).length && visible(e))).at(-1), 'fixed'),
     /** How many of the panels that came up are still on screen. One under another is hidden from screen readers only. */
@@ -390,6 +378,6 @@ export function installLook() {
     },
     layout: () => [...boxesNow()].map(([el, box]) => `${join(texts(el))} ${shape(box).join()}`).join(' '),
   };
-  Object.assign(window, { look });
+  window.__labsLook = look;
   return look;
 }

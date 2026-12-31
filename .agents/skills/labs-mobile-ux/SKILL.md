@@ -19,11 +19,12 @@ apps. Rule: [`responsive-design.md`](../../rules/responsive-design.md).
 npm run look -- /<app>/ --widths 360,390,430,550,700,820,1024
 ```
 
-It uses this checkout's dev server, or starts one. It opens every menu and panel (by touch below
-900px), lists the faults it measured, worst first, and writes one contact sheet per width to
-`.cache/look/`. Without `--widths` it looks at 390, 768 and 1440. Flags: `--press "Button name"`
-(press this first), `--full` (the whole page, not one screen), `--out <folder>` (put the sheets there),
-`--base <url>` (e.g. the live site).
+It uses this checkout's dev server, or starts one. It opens menus and panels (by touch below 900px),
+lists the faults it measured, worst first, says what it did not reach, and writes one contact sheet
+per width to `.cache/look/`. Without `--widths` it looks at 390, 768 and 1440. Flags:
+`--press "Button name"` (press this first), `--seconds 90` (press more of a big app), `--full` (the
+whole page, not one screen), `--out <folder>` (put the sheets there), `--base <url>` (e.g. the live
+site).
 
 The in-between widths matter most. Apps get tested at 390 and 1280; 550 and 820 are where layouts
 nobody looked at live.

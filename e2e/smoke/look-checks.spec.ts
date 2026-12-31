@@ -1,6 +1,6 @@
 /**
  * Proof that each check `npm run look` adds (e2e/helpers/lookInPage.ts) can fail, and passes the same
- * thing done well. The checks it borrows have their own tests. The last test runs the whole command.
+ * thing done well. The checks it borrows have their own tests. The last two tests run the whole command.
  */
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -160,20 +160,21 @@ const CASES: { rule: string; bad: string; good: string }[] = [
   },
 ];
 
-for (const { rule, bad, good } of CASES) {
-  test(`look calls this ${rule}: ${bad.slice(0, 110)}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 700 });
-    const faults = async (html: string) => {
-      await page.setContent(`<!DOCTYPE html>${STYLE}${html}`);
-      await page.evaluate(installLook);
-      return page.evaluate(() => window.look.faults());
-    };
-    expect([...new Set((await faults(bad)).map((f) => f.rule))]).toEqual([
-      rule,
-    ]);
-    expect(await faults(good), 'the same thing done well').toEqual([]);
-  });
-}
+test('look catches every fault, and passes the same thing done well', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const faults = async (html: string) => {
+    await page.setContent(`<!DOCTYPE html>${STYLE}${html}`);
+    await page.evaluate(installLook);
+    return page.evaluate(() => window.__labsLook.faults());
+  };
+  for (const { rule, bad, good } of CASES) {
+    const rules = (await faults(bad)).map((fault) => fault.rule);
+    expect([...new Set(rules)], bad).toEqual([rule]);
+    expect(await faults(good), good).toEqual([]);
+  }
+});
 
 /** Press the first button and say what changed. */
 const PRESSES: {
@@ -218,60 +219,63 @@ const PRESSES: {
   },
 ];
 
-for (const { what, html, change } of PRESSES) {
-  test(`look sees ${what}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 700 });
+test('look sees what a press changed', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  for (const { what, html, change } of PRESSES) {
     await page.setContent(`<!DOCTYPE html>${STYLE}${html}`);
     await page.evaluate(installLook);
     await page.evaluate(() => {
-      window.look.aim(window.look.controls()[0].key);
-      window.look.before();
+      window.__labsLook.aim(window.__labsLook.controls()[0].key);
+      window.__labsLook.before();
     });
     await page.getByRole('button').first().click();
-    expect(await page.evaluate(() => window.look.after())).toMatchObject(
-      change
-    );
-  });
-}
+    const seen = await page.evaluate(() => window.__labsLook.after());
+    expect(seen, what).toMatchObject(change);
+  }
+});
 
-test('look does not try what lies behind a dialog', async ({ page }) => {
-  await page.setContent(
-    `<!DOCTYPE html>${STYLE}${PLAY}<div role="dialog" aria-modal="true" class="card"><button>Close</button></div>`
-  );
-  await page.evaluate(installLook);
-  expect(await page.evaluate(() => window.look.controls())).toMatchObject([
+test('look knows what to press, and what may be on already', async ({
+  page,
+}) => {
+  const controls = async (html: string) => {
+    await page.setContent(`<!DOCTYPE html>${STYLE}${html}`);
+    await page.evaluate(installLook);
+    return page.evaluate(() => window.__labsLook.controls());
+  };
+  expect(
+    await controls(
+      `${PLAY}<div role="dialog" aria-modal="true" class="card"><button>Close</button></div>`
+    ),
+    'what lies behind a dialog'
+  ).toMatchObject([
     { name: 'button "Play"', behind: true },
     { name: 'button "Close"', behind: false },
   ]);
-});
-
-test('look presses the control it names, not the one already chosen', async ({
-  page,
-}) => {
-  await page.setContent(
-    `<!DOCTYPE html>${STYLE}<div class="row"><button style="background: gold">2/4</button><button>3/4</button><button>4/4</button></div>`
-  );
-  await page.evaluate(installLook);
-  const [control, ...rest] = await page.evaluate(() => window.look.controls());
-  expect(control).toMatchObject({ name: 'button "3/4"', spent: false });
-  expect(rest, 'one of each kind').toEqual([]);
-  const { x } = (await page.getByText('3/4').boundingBox())!;
-  const spot = await page.evaluate((key) => window.look.aim(key), control.key);
-  expect(spot!.box[0]).toBe(Math.round(x));
-});
-
-test('look tries a button that looks unlike its neighbours, but last', async ({
-  page,
-}) => {
-  await page.setContent(
-    `<!DOCTYPE html>${STYLE}<div class="row"><button style="border: 0">Import</button><button>Verse</button><button>Chorus</button></div>`
-  );
-  await page.evaluate(installLook);
-  expect(await page.evaluate(() => window.look.controls())).toMatchObject([
-    { name: 'button "Verse"', spent: false },
-    { name: 'button "Chorus"', spent: false },
-    { name: 'button "Import"', spent: true },
+  expect(
+    await controls(
+      '<div class="row"><button style="border: 0">Import</button><button>Verse</button><button>Chorus</button></div><button aria-pressed="true">Click</button>'
+    ),
+    'marked as on, or unlike its neighbours'
+  ).toMatchObject([
+    { name: 'button "Verse"', on: false },
+    { name: 'button "Chorus"', on: false },
+    { name: 'button "Import"', on: true },
+    { name: 'button "Click"', on: true },
   ]);
+
+  const [control, ...rest] = await controls(
+    '<div class="row"><button style="background: gold">2/4</button><button>3/4</button><button>4/4</button></div>'
+  );
+  expect(control).toMatchObject({ name: 'button "3/4"', on: false });
+  expect(new Set(rest.map(({ key }) => key)), 'one of a kind').toEqual(
+    new Set([control.key])
+  );
+  const { x } = (await page.getByText('3/4').boundingBox())!;
+  const spot = await page.evaluate(
+    (key) => window.__labsLook.aim(key),
+    control.key
+  );
+  expect(spot!.box[0], 'the one it names').toBe(Math.round(x));
 });
 
 test('look scrolls to a control that its list half hides', async ({ page }) => {
@@ -280,73 +284,169 @@ test('look scrolls to a control that its list half hides', async ({ page }) => {
   );
   await page.evaluate(installLook);
   const spot = await page.evaluate(() =>
-    window.look.aim(window.look.controls()[1].key)
+    window.__labsLook.aim(window.__labsLook.controls()[1].key)
   );
   expect(spot!.over).toBeNull();
   await page.mouse.click(spot!.x, spot!.y);
   await expect(page.getByText('Square wave')).toBeFocused();
 });
 
+/** Run the command as a person would. When they do it holds a lock, so it may never hang. */
+const look = async (out: string, ...given: string[]) => {
+  const args = ['scripts/look.mjs', ...given, '--out', out];
+  const ran = promisify(execFile)(
+    path.resolve('node_modules/.bin/tsx'),
+    args,
+    { timeout: 150_000 }
+  );
+  const { stdout, stderr, code } = await ran.then(
+    (done) => ({ ...done, code: 0 }),
+    (failed) => failed
+  );
+  const faults: string[] = stdout
+    .split('\n')
+    .filter((line: string) => /^ *\d+ .*\] [a-z-]+: /.test(line));
+  return { stdout, stderr, code, faults };
+};
+const SILENCE =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+
 /**
- * What has made a dead button look alive: a tooltip that is slow to come, a rise under the pointer, a tune that
- * plays on, looks that pass for the chosen one of a set. And what looks dead or shut and is not: that chosen one, a guide
- * that a press closes.
+ * What has made a dead button look alive: a tooltip, a rise under the pointer, a tune that plays on. And what looked
+ * dead, shut or lost and is not. Two names on this page are ones that the command could take, and the title is the one
+ * by which it knows our home page. Nothing here races the command: the tooltip comes when it has asked twice, the panel
+ * at its third glance, and the tooltip of the button before is gone 80ms after it takes aim.
  */
-const TRAPS = `<!DOCTYPE html>${STYLE}<style>button:hover { transform: translateY(-1px) } .foot { position: absolute; bottom: 8px; margin: 0 }</style>
-  <p><button onclick="tune(); setInterval(tune, 600)">Play</button></p>
-  <p><button onmouseenter="this.wait = setTimeout(() => tip.hidden = false, 350)" onmouseleave="clearTimeout(this.wait); tip.hidden = true" onblur="tip.hidden = true" aria-label="Dead"><svg width="20" height="20"></svg></button></p>
-  <p><button onclick="this.style.background = 'gold'">Save</button></p>
-  <p><button onclick="beep()">Tap</button></p>
-  <p><button onclick="setTimeout(() => late.hidden = false, 350)">Sounds</button></p>
-  <p>${['Major', 'Minor', 'Blues', 'Dorian'].map((key, i) => `<button onclick="for (const b of this.parentElement.children) b.style.background = b === this ? 'gold' : ''"${['style="background: gold"', 'disabled'][i] ?? ''}>${key}</button>`).join('')}</p>
-  <p><button onclick="console.error('Deleted')">Delete</button><button onclick="beep()">Undo</button><button onclick="beep()">Redo</button><button style="background: gold">Export</button></p>
+const TRAPS = `<!DOCTYPE html><title>Tiff Zhang Labs</title>${STYLE}<style>button:hover { transform: translateY(-1px) }</style>
+  <p><button onclick="localStorage.played = 1; tune(); setInterval(tune, 600)">Play</button></p>
+  <p id="axe"><button aria-label="Dead" style="background: lime; border: 0; width: 60px" onmouseenter="asked = 0" onmouseleave="asked = NaN; tip.hidden = true"><svg width="20" height="20"></svg></button></p>
+  <p id="once"><button onclick="glances = 0">Sounds</button></p>
+  <p>${['Major', 'Minor', 'Blues'].map((key, i) => `<button onclick="for (const b of this.parentElement.children) b.style.background = b === this ? 'gold' : ''"${i ? '' : ' style="background: gold"'}>${key}</button>`).join('')}</p>
+  <p><button role="tab" aria-selected="true">Songs</button></p>
+  <p><button aria-pressed="true" onclick="this.ariaPressed = 'false'; console.error('Click is off')">Click</button></p>
   <p onmouseenter="guide.hidden = false" onmouseleave="guide.hidden = true" style="width: 60px"><button aria-expanded="false" onclick="guide.hidden = !guide.hidden">Help</button></p>
+  <p><button onclick="new Audio('${SILENCE}').play().catch(() => {})">Song</button></p>
+  <p><button onclick="field.focus()">Find</button> <input id="field" aria-label="Title"></p>
+  <p><button onclick="below.style.background = 'gold'">Mark</button></p>
+  <p><button aria-roledescription="draggable">Drag</button></p>
+  <p><button onclick="console.error('Deleted')">Delete</button></p>
+  <img src="https://example.com/cat.png" alt="">
+  <div id="look"></div>
   <div id="guide" hidden class="card" style="position: absolute; left: 120px; top: 380px"><div style="width: 60px; overflow: hidden; white-space: nowrap">Dum, tak and ka</div></div>
-  <p class="foot">Credits</p><p class="foot" style="left: 300px">Licenses</p><div class="bar" style="height: 60px"></div>
+  <div id="old" role="tooltip" hidden style="position: absolute; left: 90px; top: 20px">Make it bigger</div>
   <div id="tip" role="tooltip" hidden style="position: absolute; left: 90px; top: 60px; width: 60px; overflow: hidden; white-space: nowrap">It does nothing</div>
   <div id="late" hidden class="card" style="position: absolute; left: 120px; top: 150px"><button onclick="this.textContent = 'Grand'">Piano</button>
-    <p><button style="background: gold">Soft</button><button onclick="late.hidden = true">Loud</button><button onclick="late.hidden = true">Full</button></p>
     <div style="width: 60px; overflow: hidden; white-space: nowrap">Sampled from a grand</div></div>
+  <div style="width: 1600px; height: 400px"></div>
+  <p id="below">Chorus</p>
+  <div style="height: 100px"></div>
+  <p class="row" style="font-size: 10px"><span>Credits</span><span>Licenses</span></p>
+  <div class="bar" style="height: 60px"></div>
   <script>
+    var look = 1;
+    if (localStorage.played) once.remove();
     const audio = new AudioContext();
-    const beep = (after = 0) => { const note = audio.createOscillator(); note.connect(audio.destination); note.start(audio.currentTime + after); note.stop(audio.currentTime + after + 0.05); };
-    const tune = () => [0, 0.2, 0.4].forEach(beep);
+    const tune = () => [0, 0.2, 0.4].forEach((after) => { const note = audio.createOscillator(); note.connect(audio.destination); note.start(audio.currentTime + after); });
+    let [asked, glances, until] = [NaN, NaN, 0];
+    const { aim, tip: ask, after: glance } = __labsLook;
+    __labsLook.aim = (key) => ((until = performance.now() + 80), aim(key));
+    __labsLook.tip = () => (++asked === 2 && (tip.hidden = false), (old.hidden = performance.now() > until), ask());
+    __labsLook.after = () => (++glances === 3 && (late.hidden = false), (look === 1 && axe.id === 'axe') || console.error('A name is gone'), glance());
     onkeydown = ({ key }) => key === 'Escape' && (late.hidden = true);
+    onbeforeunload = (event) => event.preventDefault();
   </script>`;
+const MOVES = `<!DOCTYPE html>${STYLE}${PLAY}<p id="lamp">On air</p><p style="font-size: 10px">Credits</p>
+  <script>setInterval(() => (lamp.style.background = \`hsl(\${(Date.now() / 10) % 360} 90% 50%)\`), 50)</script>`;
 
-test('the command names the dead buttons and no live one, and opens a panel that no markup tells of', async () => {
-  test.setTimeout(90_000);
-  const file = test.info().outputPath('traps.html');
-  fs.writeFileSync(file, TRAPS);
-  const { stdout } = await promisify(execFile)(
-    path.resolve('node_modules/.bin/tsx'),
-    [
-      'scripts/look.mjs',
-      pathToFileURL(file).href,
-      ...['--widths', '1000,1400'],
-      ...['--out', path.dirname(file)],
-    ]
-  );
-  const faults = stdout.split('\n').filter((line) => /^ *\d+ /.test(line));
-  expect(faults.filter((line) => line.includes('does-nothing'))).toEqual([
+test('the command names the dead button, no live one, and what it could not tell', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  // Longer than a file's name may be, and alike but for the number that the command adds.
+  const out = test.info().outputPath();
+  const files = [TRAPS, MOVES].map((html, i) => {
+    const folder = path.join(out, `${i} a long name `.repeat(9));
+    const file = path.join(folder, `${'and more '.repeat(20)}.html`);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(file, html);
+    return pathToFileURL(file).href;
+  });
+  const ran = await look(out, ...files, '--widths', '1000', '--seconds', '90');
+  expect(ran.stderr).toBe('');
+  expect(ran.code).toBe(0);
+  const of = (rule: string) =>
+    ran.faults.filter((line) => line.includes(` ${rule}:`));
+
+  expect(of('does-nothing')).toEqual([
     expect.stringContaining('button "Dead"'),
-    expect.stringContaining('button "Export"'),
   ]);
-  const cut = faults.filter((line) => line.includes('cut-off'));
-  expect(cut.map((line) => /\[.*\]/.exec(line)![0]).sort()).toEqual([
-    '[Dead (tooltip)]',
-    '[Help]',
-    '[Sounds]',
+  expect(ran.stdout).toContain('already on: Major; Songs; Click\n');
+  expect(of('console-error'), 'pressed though on, no name gone').toEqual([
+    expect.stringContaining('Click is off'),
   ]);
-  // One bar over two things is one fault.
-  expect(faults.filter((line) => line.includes('covers'))).toEqual([
+  expect(ran.stdout).toMatch(/Left alone on .*: Delete\n/);
+  expect(ran.stdout).not.toContain('Not reached');
+  expect(ran.stdout).toContain('the pages did without: example.com\n');
+  expect(ran.stdout.match(/.+(?= moves by itself)/g)).toEqual([
+    expect.stringMatching(/ \(2\)$/),
+  ]);
+
+  const cut = of('cut-off').map((line) => /\[.*\]/.exec(line)![0]);
+  expect(cut.sort()).toEqual(['[Dead (tooltip)]', '[Help]', '[Sounds]']);
+  expect(of('covers'), 'one bar over two things is one fault').toEqual([
     expect.stringContaining('(+1 like it)'),
   ]);
-  // It is pressed at one width, then pictured and measured at both.
-  expect(stdout).toContain('1000,1400 [Sounds]');
-  expect(stdout).toContain('1, such as Delete (left alone)');
-  expect(stdout).not.toContain('Deleted');
-  expect(fs.readdirSync(path.dirname(file)).join()).toMatch(
-    /traps-1000.png.*traps-1400.png/
+  expect(of('small-text'), 'each page has its own').toHaveLength(2);
+
+  const sheets = fs.readdirSync(out).filter((name) => name.endsWith('.png'));
+  expect(sheets.map((name) => name.slice(-10)).sort()).toEqual([
+    '1-1000.png',
+    '2-1000.png',
+  ]);
+  const png = fs.readFileSync(path.join(out, sheets.sort()[0]), 'base64');
+  const beside = await page.evaluate(async (data) => {
+    const file = await fetch(`data:image/png;base64,${data}`);
+    const image = await createImageBitmap(await file.blob());
+    const paper = new OffscreenCanvas(1000, 900).getContext('2d')!;
+    paper.drawImage(image, -12, 0);
+    const pixels = new Uint32Array(
+      paper.getImageData(0, 0, 1000, 900).data.buffer
+    );
+    const lime = 0xff00ff00;
+    return [pixels.indexOf(lime) - 1, pixels.lastIndexOf(lime) + 1].map((i) =>
+      pixels[i].toString(16)
+    );
+  }, png);
+  // The page is wider than the screen, and the mark still lies round the green button.
+  expect(beside).toEqual(['ffff00ff', 'ffff00ff']);
+});
+
+test('the command says when a page is not there, and gives up on one that freezes', async ({
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const out = test.info().outputPath();
+  const file = path.join(out, 'freezes.html');
+  fs.writeFileSync(
+    file,
+    `<!DOCTYPE html>${STYLE}<button onclick="for (;;);">Loop</button>`
   );
+  expect(
+    await look(out, '/nowhere/', '--base', baseURL!, '--widths', '390')
+  ).toEqual({
+    stdout: '',
+    stderr:
+      'Could not look at /nowhere/ at 390: there is no such page or file\n',
+    code: 1,
+    faults: [],
+  });
+  const ran = await look(
+    out,
+    ...[pathToFileURL(file).href, '--widths', '390', '--seconds', '4']
+  );
+  expect(ran.stderr).toMatch(/^Gave up on .*freezes.html after 16 s\n$/);
+  expect(ran.faults).toEqual([
+    expect.stringContaining('no-answer: button "Loop"'),
+  ]);
+  expect(ran.code).toBe(1);
 });
