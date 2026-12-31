@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 
 # If user is attempting an empty commit, don't run expensive checks.
-INITIAL_STAGED_FILES="$(git diff --cached --name-only)"
+INITIAL_STAGED_FILES="$(git diff --no-renames --cached --name-only)"
 if [ -z "$INITIAL_STAGED_FILES" ]; then
   echo "No staged files; skipping pre-commit checks."
   exit 0
@@ -38,7 +38,7 @@ if [ -n "$(git status --porcelain -- $GENERATED_GUIDANCE)" ]; then
   echo "Staged updated agent guidance (generated copies for Claude Code)."
 fi
 
-STAGED_FILES="$(git diff --cached --name-only)"
+STAGED_FILES="$(git diff --no-renames --cached --name-only)"
 if [ -z "$STAGED_FILES" ]; then
   echo "No staged files after catalog sync; skipping pre-commit checks."
   exit 0
@@ -78,7 +78,7 @@ npm run knip
 # ── Slow checks (only if code files changed) ─────────────────────────
 
 # Check if any TypeScript/JavaScript files are staged
-if git diff --cached --name-only --quiet -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' 'package*.json' 'vite.config.*' 'vitest.config.*' 'tsconfig*.json' 'eslint.config.*'; then
+if git diff --no-renames --cached --name-only --quiet -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' 'package*.json' 'vite.config.*' 'vitest.config.*' 'tsconfig*.json' 'eslint.config.*'; then
   echo "No TypeScript/JavaScript files changed, skipping tests..."
 else
   npm run typecheck

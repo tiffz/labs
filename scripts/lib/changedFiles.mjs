@@ -25,16 +25,17 @@ function linesOf(cmd, cwd) {
     .filter(Boolean);
 }
 
+/** Both ends of a move, hence `--no-renames`: a file that left `src/shared` can break every app. */
 export function listChangedFiles(baseRef, { cwd = process.cwd(), ci = Boolean(process.env.CI) } = {}) {
   const files = new Set();
   try {
-    for (const f of linesOf(`git diff --name-only ${baseRef}...HEAD`, cwd)) files.add(f);
+    for (const f of linesOf(`git diff --no-renames --name-only ${baseRef}...HEAD`, cwd)) files.add(f);
   } catch {
-    for (const f of linesOf(`git diff --name-only ${baseRef} HEAD`, cwd)) files.add(f);
+    for (const f of linesOf(`git diff --no-renames --name-only ${baseRef} HEAD`, cwd)) files.add(f);
   }
   if (!ci) {
     try {
-      for (const f of linesOf('git diff --name-only HEAD', cwd)) files.add(f);
+      for (const f of linesOf('git diff --no-renames --name-only HEAD', cwd)) files.add(f);
       for (const f of linesOf('git ls-files --others --exclude-standard', cwd)) files.add(f);
     } catch {
       // Non-git or shallow edge case: committed diff above is the best available signal.
@@ -81,7 +82,7 @@ export function needsFullE2eSmoke(files) {
 
 /**
  * Classify a changed-file list into CI e2e mode (`skip` | `scoped` | `full`).
- * Single source of truth for both `ci.yml` and `e2e-prod-build.yml` (`scripts/ciE2eScope.mjs`).
+ * Used by `scripts/ciE2eScope.mjs`.
  */
 export function classifyCiE2eScope(changedFiles) {
   const files = changedFiles.filter(Boolean);

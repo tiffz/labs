@@ -91,9 +91,12 @@ jobs:
     outputs:
       beat_changed: ${{ steps.beat-changes.outputs.beat_changed }}
       e2e_legs: ${{ steps.e2e-legs.outputs.legs }}
-      # `skip` = nothing to test: a pull request already passed on this exact code. Steps skip, not
-      # jobs: a skipped job anywhere above `deploy` would make GitHub skip the deploy too.
-      e2e_mode: ${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.e2e-scope.outputs.mode }}
+      # `skip` = no browser test to run: tested code (below), or a diff that no page loads.
+      e2e_mode: ${{ steps.e2e-scope.outputs.mode }}
+      # `true` only on a push whose exact code earlier runs tested in full (scripts/ciTestedTree.mjs).
+      # Then `checks`, `vitest` and the e2e jobs are skipped, and `deploy` accepts that. Empty on any
+      # other event, because the step does not run there.
+      tested: ${{ steps.tested.outputs.tested }}
       vitest_mode: ${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.vitest-scope.outputs.mode }}
     permissions:
       contents: read
@@ -104,25 +107,15 @@ jobs:
       with:
         fetch-depth: 0  # Need history to detect file changes
 
-    - name: Did a pull request already pass on this exact code
+    # Pushes only. On a pull request this would be the pull request's own copy of the script, and a
+    # `true` from it would skip the required checks, which GitHub counts as passed. No answer means
+    # that everything runs.
+    - name: Did every test already pass on this exact code
       id: tested
+      if: github.event_name == 'push'
       env:
         GH_TOKEN: ${{ github.token }}
       run: node scripts/ciTestedTree.mjs
-
-    # Uploaded before the tests finish. The lookup on main also requires this run to end green.
-    - name: Record which code this pull request tests
-      if: github.event_name == 'pull_request'
-      run: git rev-parse 'HEAD^{tree}' > tested-tree.txt
-
-    - name: Upload the tested-code record
-      if: github.event_name == 'pull_request'
-      uses: actions/upload-artifact@v7
-      with:
-        name: ${{ steps.tested.outputs.artifact }}
-        path: tested-tree.txt
-        overwrite: true  # re-run attempts upload the same name
-        retention-days: 14
 
     - name: Check for shared tempo analysis file changes
       id: beat-changes
@@ -134,7 +127,7 @@ jobs:
           BASE_REF="${{ github.event.before }}"
         fi
 
-        if git diff --name-only "$BASE_REF" HEAD 2>/dev/null | grep -q '^src/shared/beat/'; then
+        if git diff --no-renames --name-only "$BASE_REF" HEAD 2>/dev/null | grep -q '^src/shared/beat/'; then
           echo "beat_changed=true" >> $GITHUB_OUTPUT
           echo "Shared tempo analysis files changed - will run full benchmarks"
         else
@@ -147,23 +140,23 @@ jobs:
       run: >-
         node scripts/ciE2eScope.mjs
         --event "${{ github.event_name }}"
-        --base-ref "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
+        --base-ref "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
         --tested "${{ steps.tested.outputs.tested }}"
 
     - name: Pick the e2e legs
       id: e2e-legs
-      run: node scripts/ciE2eLegs.mjs "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}" "${{ steps.tested.outputs.tested == 'true' && 'skip' || steps.e2e-scope.outputs.mode }}"
+      run: node scripts/ciE2eLegs.mjs "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}" "${{ steps.e2e-scope.outputs.mode }}"
 
     - name: Detect vitest scope
       id: vitest-scope
+      # Pull requests only. Like the browser tests, a push to main runs everything or nothing: the
+      # commit before it may never have passed. An empty BASE_REF gives no diff, so the full run.
+      env:
+        BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
       run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          BASE_REF="origin/${{ github.base_ref }}"
-        else
-          BASE_REF="${{ github.event.before }}"
-        fi
-        CHANGED="$(git diff --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
-        if echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|vite\.config|vitest\.config|package|\.github/workflows/)'; then
+        CHANGED="$(git diff --no-renames --name-only "$BASE_REF" HEAD 2>/dev/null || true)"
+        # `scripts/` holds the scoped runner, so a pull request that edits it must not use it.
+        if echo "$CHANGED" | grep -qE '^(src/shared/|src/types/|vite\.config|vitest\.config|package|scripts/|\.github/workflows/)'; then
           echo "mode=full" >> $GITHUB_OUTPUT
           echo "Cross-cutting changes — full Vitest"
         elif [ -z "$CHANGED" ]; then
@@ -180,8 +173,43 @@ jobs:
           fi
         fi
 
+    # What this run tests, for a later push to main. Uploaded before the tests finish, so the lookup
+    # also requires every job that `deploy` needs to have passed.
+    - name: Name the record of what this run tests
+      if: steps.tested.outputs.tested != 'true'
+      id: record
+      env:
+        E2E_MODE: ${{ steps.e2e-scope.outputs.mode }}
+        VITEST_MODE: ${{ steps.vitest-scope.outputs.mode }}
+        BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+      run: |
+        node scripts/ciTestedTree.mjs --record
+        git rev-parse 'HEAD^{tree}' > tested-tree.txt
+
+    - name: Upload the record
+      if: steps.record.outputs.artifact != ''
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.record.outputs.artifact }}
+        path: tested-tree.txt
+        overwrite: true  # re-run attempts upload the same name
+        retention-days: 14
+
+    # Here, not in `checks`, because it reads commit messages and emails as well as files. A squash
+    # merge writes a new commit, so this must run on every push, also when `checks` is skipped. A
+    # failure here fails the required `e2e` check. Needs no packages.
+    - name: Opsec guard (redacted denylist and email checks)
+      env:
+        OPSEC_DENY_TERMS: ${{ secrets.OPSEC_DENY_TERMS }}
+        OPSEC_ALLOWED_EMAILS: ${{ secrets.OPSEC_ALLOWED_EMAILS }}
+        OPSEC_REQUIRE_DENYLIST: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.OPSEC_REQUIRE_DENYLIST || '' }}
+        OPSEC_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+      run: npm run check:opsec
+
   # Static gates: guardrail contracts, lint, typecheck, knip.
   checks:
+    needs: scope
+    if: needs.scope.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -236,14 +264,6 @@ jobs:
 
     - name: Workflow guardrails (single Pages deploy)
       run: npm run check:workflows
-
-    - name: Opsec guard (redacted denylist and email checks)
-      env:
-        OPSEC_DENY_TERMS: ${{ secrets.OPSEC_DENY_TERMS }}
-        OPSEC_ALLOWED_EMAILS: ${{ secrets.OPSEC_ALLOWED_EMAILS }}
-        OPSEC_REQUIRE_DENYLIST: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.OPSEC_REQUIRE_DENYLIST || '' }}
-        OPSEC_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-      run: npm run check:opsec
 
     - name: Knip ignore config comments
       run: npm run check:knip-config
@@ -340,6 +360,7 @@ jobs:
 
   vitest:
     needs: scope
+    if: needs.scope.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -347,13 +368,11 @@ jobs:
       HUSKY: 0
     steps:
     - name: Checkout code
-      if: needs.scope.outputs.vitest_mode != 'skip'
       uses: actions/checkout@v7
       with:
         fetch-depth: 0  # Scoped Vitest diffs against merge base
 
     - name: Setup project (Node + cached deps)
-      if: needs.scope.outputs.vitest_mode != 'skip'
       uses: ./.github/actions/setup-project
 
     - name: Run tests (full)
@@ -361,21 +380,18 @@ jobs:
       env:
         INCLUDE_BEAT_BENCHMARK: ${{ needs.scope.outputs.beat_changed }}
       # One retry in CI absorbs rare Vitest worker teardown flakes (BroadcastChannel).
-      # The session worker's tests sit outside the root project, so a full run used to skip them.
+      # The session worker sits outside the root project, so a full run used to skip its tests and types.
       run: |
         npm test -- --retry=1
+        npm ci --prefix workers/labs-session-bff --no-audit --no-fund
         npm run test:session-bff
+        npm run typecheck:session-bff
 
     - name: Run tests (scoped)
       if: needs.scope.outputs.vitest_mode == 'scoped'
       env:
         INCLUDE_BEAT_BENCHMARK: ${{ needs.scope.outputs.beat_changed }}
-      run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          node scripts/run-changed-app-tests.mjs "origin/${{ github.base_ref }}" -- --retry=1
-        else
-          node scripts/run-changed-app-tests.mjs "${{ github.event.before }}" -- --retry=1
-        fi
+      run: node scripts/run-changed-app-tests.mjs "origin/${{ github.base_ref }}" -- --retry=1
 
     - name: Upload audio regression report
       if: always()
@@ -396,11 +412,17 @@ jobs:
   #   scoped mode: smoke-1 runs the scoped e2e, visual the scoped visual; smoke-2 has nothing to do.
   #   either mode: a PR that adds or changes a spec also starts repeat, which runs it several times
   #   (scripts/e2eRepeat.mjs).
+  # The smoke legs test a production build with the e2e seed hooks in it, which is what visitors get:
+  # React's dev mode hid real bugs (#290). `visual` and `repeat` use the dev server, and `visual` also
+  # runs the tests tagged @dev-server. Each smoke leg makes its own build (about 45 s), which costs
+  # less than a job to share one. It never leaves the leg: `build` makes the one that deploys
+  # (scripts/check-prod-build-mode.mjs).
   # The shard steps stay literal (not --shard=${{ matrix... }}) so check:e2e-reach can read them and
   # fail if a shard goes missing.
   e2e-legs:
     name: e2e (${{ matrix.leg }})
     needs: scope
+    if: needs.scope.outputs.e2e_mode != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -410,32 +432,44 @@ jobs:
     env:
       NODE_ENV: test
       HUSKY: 0
+      LABS_E2E_PREVIEW: ${{ startsWith(matrix.leg, 'smoke-') && '1' || '' }}
     steps:
     - name: Checkout code
-      if: needs.scope.outputs.e2e_mode != 'skip'
       uses: actions/checkout@v7
       with:
         fetch-depth: 0  # Scoped e2e diffs against merge base
 
     - name: Setup project (Node + cached deps)
-      if: needs.scope.outputs.e2e_mode != 'skip'
       uses: ./.github/actions/setup-project
 
     - name: Resolve Playwright version
-      if: needs.scope.outputs.e2e_mode != 'skip'
       id: playwright-version
       run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
     - name: Cache Playwright browsers
-      if: needs.scope.outputs.e2e_mode != 'skip'
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
     - name: Install Playwright browsers
-      if: needs.scope.outputs.e2e_mode != 'skip'
       run: npx playwright install --with-deps chromium
+
+    - name: Production build with e2e hooks (never deployed)
+      if: startsWith(matrix.leg, 'smoke-')
+      env:
+        NODE_ENV: production
+        VITE_APP_ENV: production
+        VITE_LABS_E2E_HOOKS: '1'
+        # Guest links read Drive with this key. The smokes fake Drive's reply, so any value works.
+        VITE_GOOGLE_API_KEY: e2e-placeholder
+      run: npx vite build
+
+    # Proves the deploy check's hook markers still match the code: a renamed hook would otherwise
+    # leave the `build` job's no-hooks check silently blind.
+    - name: Hooks present in this build
+      if: startsWith(matrix.leg, 'smoke-')
+      run: node scripts/check-prod-build-mode.mjs --expect-e2e-hooks
 
     # Every spec in the Playwright `e2e` project, wherever it lives (e2e/, e2e/smoke/, src/<app>/e2e/),
     # minus @soak, split in two. Includes playback-ui-regressions, which used to be its own step.
@@ -447,18 +481,14 @@ jobs:
       if: needs.scope.outputs.e2e_mode == 'full' && matrix.leg == 'smoke-2'
       run: npm run test:e2e:smoke -- --shard=2/2
 
+    # Scoped mode is for pull requests only. A push to main runs everything or, on tested code, nothing.
     - name: Run e2e smoke tests (scoped)
       if: needs.scope.outputs.e2e_mode == 'scoped' && matrix.leg == 'smoke-1'
-      run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          node scripts/run-scoped-e2e.mjs "origin/${{ github.base_ref }}"
-        else
-          node scripts/run-scoped-e2e.mjs "${{ github.event.before }}"
-        fi
+      run: node scripts/run-scoped-e2e.mjs "origin/${{ github.base_ref }}"
 
     # A test that passes only sometimes must fail on the PR that adds it, not on everyone else's.
     - name: Repeat new and changed browser tests
-      if: needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'repeat'
+      if: matrix.leg == 'repeat'
       run: node scripts/run-repeat-e2e.mjs "origin/${{ github.base_ref }}"
 
     # Audio regression hashes are already covered by Vitest
@@ -473,12 +503,7 @@ jobs:
       if: needs.scope.outputs.e2e_mode == 'scoped' && matrix.leg == 'visual'
       env:
         LABS_PICTURES_DIR: ${{ runner.temp }}/pages
-      run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          npx tsx scripts/run-scoped-visual.mts "origin/${{ github.base_ref }}"
-        else
-          npx tsx scripts/run-scoped-visual.mts "${{ github.event.before }}"
-        fi
+      run: npx tsx scripts/run-scoped-visual.mts "origin/${{ github.base_ref }}"
 
     - name: Run visual regression screenshots (full matrix, blocking)
       # Broad diffs (src/shared/**, tooling, config) previously got NO visual coverage at PR time:
@@ -497,16 +522,25 @@ jobs:
         LABS_PICTURES_DIR: ${{ runner.temp }}/pages
       run: npm run test:e2e:visual
 
+    # React prints most warnings only in development, so on the smoke legs' build these tests cannot
+    # fail for one (e2eDevServerTag.test.ts). Every app's, in scoped mode too: they take under a
+    # minute. In its own folders, because Playwright empties the ones it writes to.
+    - name: Run the tests that need a development build
+      if: "!cancelled() && matrix.leg == 'visual'"
+      env:
+        PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/dev-server
+      run: npm run test:e2e:dev-server -- --output=test-results/dev-server
+
     # For a person to look at, never a gate: the checks above already said yes or no, and they pass a
     # page that changed by less than 1%. This one shows any change.
     - name: Picture the pages that look different
-      if: "!cancelled() && github.event_name == 'pull_request' && needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'visual'"
+      if: "!cancelled() && github.event_name == 'pull_request' && matrix.leg == 'visual'"
       continue-on-error: true
       timeout-minutes: 10
       run: node scripts/page-pictures.mjs --taken "$RUNNER_TEMP/pages" --base "origin/${{ github.base_ref }}"
 
     - name: Upload page pictures
-      if: "!cancelled() && github.event_name == 'pull_request' && needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'visual'"
+      if: "!cancelled() && github.event_name == 'pull_request' && matrix.leg == 'visual'"
       uses: actions/upload-artifact@v7
       with:
         name: page-pictures
@@ -527,18 +561,35 @@ jobs:
           test-results/**
 
   # The required check: branch protection and deploy.needs name `e2e`. It passes only when every
-  # leg passed. `always()` matters: without it a failed leg would SKIP this job, and GitHub counts
-  # a skipped required check as passing.
+  # leg passed, or when `scope` worked and found no browser test to run. `always()` matters: without
+  # it a failed leg would SKIP this job, and GitHub counts a skipped required check as passing.
   e2e:
     needs: [scope, e2e-legs]
-    if: always()
+    if: always() && needs.scope.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
     - name: Every e2e leg passed
       run: |
-        echo "e2e legs: ${{ needs.e2e-legs.result }}"
-        test "${{ needs.e2e-legs.result }}" = success
+        echo "scope: ${{ needs.scope.result }}, mode: ${{ needs.scope.outputs.e2e_mode }}, legs: ${{ needs.e2e-legs.result }}"
+        test "${{ needs.scope.result }}" = success
+        test "${{ needs.e2e-legs.result }}" = success ||
+          test "${{ needs.scope.outputs.e2e_mode }} ${{ needs.e2e-legs.result }}" = "skip skipped"
+
+  # Branch protection also requires a check with this name, from when the production build had its own
+  # workflow. The smoke legs do that work now, so this repeats their result. Once an owner takes the
+  # name out of branch protection, delete this job (docs/CI_RELIABILITY.md § Required status checks).
+  e2e-prod-build:
+    needs: [scope, e2e-legs]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Every e2e leg passed
+      run: |
+        test "${{ needs.scope.result }}" = success
+        test "${{ needs.e2e-legs.result }}" = success ||
+          test "${{ needs.scope.outputs.e2e_mode }} ${{ needs.e2e-legs.result }}" = "skip skipped"
 
   # Puts the pictures on the pull request. A job of its own, because its token can write: it installs
   # nothing and runs no app code. Not a required check. A fork's token cannot write, so it is skipped.
@@ -637,15 +688,24 @@ jobs:
         retention-days: 1
 
   deploy:
-    # MUST equal the branch-protection required status checks (checks, vitest, e2e, build).
-    # The deploy ships exactly what the merge gate approved — if a job gates the deploy but
-    # not the merge, a PR merges green and the deploy silently skips (see #120/#121).
-    # `react-hooks-ratchet` is an advisory debt ratchet (visible on the PR, not a ship gate),
-    # so it is deliberately NOT here. Guarded by scripts/check-ci-gating.mjs.
-    needs: [checks, vitest, e2e, build]
+    # Every job here except `scope` MUST be a branch-protection required check, and every required check
+    # must be here, except `e2e-prod-build`, which only repeats `e2e`. If a job gates the deploy but not
+    # the merge, a PR merges green and the deploy silently skips (see #120/#121). `scope` needs no
+    # check of its own: when it fails, `e2e` fails. `react-hooks-ratchet` is an advisory debt ratchet
+    # (visible on the PR, not a ship gate), so it is deliberately NOT here. Guarded by
+    # scripts/check-ci-gating.mjs.
+    needs: [scope, checks, vitest, e2e, build]
     runs-on: ubuntu-latest
     timeout-minutes: 40  # three 10-minute deploy attempts plus the waits between them
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # `!cancelled()` replaces GitHub's own rule, which skips a job when any job above it was skipped.
+    # So this line must ask for each result: nothing failed or was cancelled, the build passed, and a
+    # skipped job is fine only when earlier runs tested this exact code in full. ciCost.test.ts runs it.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && needs.build.result == 'success'
+      && (needs.scope.outputs.tested == 'true' || !contains(needs.*.result, 'skipped'))
     concurrency:
       group: pages-deploy-${{ github.ref }}
       cancel-in-progress: true

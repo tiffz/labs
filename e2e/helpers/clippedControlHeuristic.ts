@@ -74,7 +74,7 @@ export function runClippedControlHeuristicInBrowser(
   const interactive = root.querySelectorAll(
     'button, a[href], input, select, textarea, [role="button"], [role="tab"], [role="menuitem"]',
   );
-  const offenders: Array<{ tag: string; label: string; left: number; right: number }> = [];
+  const offenders: Array<{ tag: string; label: string; left: number; right: number; box: number[] }> = [];
 
   for (const el of interactive) {
     const rect = el.getBoundingClientRect();
@@ -95,6 +95,7 @@ export function runClippedControlHeuristicInBrowser(
         `.${el.className?.toString?.().slice(0, 60) ?? ''}`,
       left: Math.round(rect.left),
       right: Math.round(rect.right),
+      box: [rect.left, rect.top, rect.width, rect.height].map(Math.round),
     });
     if (offenders.length >= maxReported) break;
   }

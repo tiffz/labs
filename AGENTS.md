@@ -23,10 +23,13 @@ only once Tiff says keep going or asks for an empty app.
 
 ## Before you call it done
 
-- **Before you call a fix done, repeat the exact steps on the exact screen that was named, and look.** Look
-  at any screen after your last edit, menus open. If Tiff sent a picture, put yours next to it. Then write
-  one line: is the fault gone, and what would they point at next? Fix that first.
-- Follow [`shipping.md`](.agents/rules/shipping.md).
+1. **Repeat the exact steps on the exact screen, link or file they named, and look** (`npm run look -- /<app>/`) after your last edit: same state, menus open. If Tiff sent a picture, put yours next to it. Then write one line: is the reported fault gone, and what would they point at next? Fix that first.
+2. **Fix it everywhere:** the same fault in its siblings, in every state, and in every app that uses the part. That is part of the request, not beyond it.
+3. **Lose nothing by accident.** If you replaced, restyled or shared a part, list what the old one did and showed (`git show origin/main:<file>`). Tick off each item, or say why it went.
+4. **Try real data at real size:** the largest file, hundreds of items, an empty start, a slow connection.
+5. **A bug that came back:** name the cause you proved and the test that fails without your fix.
+
+Follow [`shipping.md`](.agents/rules/shipping.md).
 
 ## Precedence
 
@@ -59,8 +62,6 @@ differs, trust the code, say so, and fix or delete the doc in the same change. T
   ([`PR_WORKFLOW.md`](docs/PR_WORKFLOW.md) § Splitting), stopping mid-refactor
   ([`DEVELOPMENT.md`](DEVELOPMENT.md) § Iteration handoff).
 - **Page load audits:** [`docs/LIGHTHOUSE_AUDIT.md`](docs/LIGHTHOUSE_AUDIT.md).
-- **Before a large cut or rewrite of the guidance or a reviewer:** run [`evals/`](evals/README.md) in a cloud
-  session.
 - **Agents that run unattended:** [`docs/AGENT_LOOPS.md`](docs/AGENT_LOOPS.md), `npm run loops`.
 
 ## Boundaries
@@ -141,6 +142,5 @@ merges anything that saves, syncs, deletes or signs in.
   needs localhost **or** the signed-in owner. Gate every mutating, destructive or data-dump control on
   `isLabsDebugFull()` and read-only readouts on `isLabsDebugVisible()`. Never expose the dev server's
   `/__debug_*` endpoints, tokens or PII in any tier.
-- **Getting debug data:** in local dev, use a `/__debug_*` pipe and read the file yourself; do not ask
-  the user to forward it ([`platform.md`](.agents/rules/platform.md)). In
-  production, use **Copy bundle** in LabsDebugDock; nothing sends it to you automatically.
+- **Getting debug data:** read it yourself ([`platform.md`](.agents/rules/platform.md) § Data from a
+  running app).

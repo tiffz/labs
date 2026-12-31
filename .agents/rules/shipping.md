@@ -7,7 +7,6 @@ trigger: always_on
 
 Land it by default ([`AGENTS.md`](../../AGENTS.md) § Ship by default). A bad deploy is cheap to revert;
 lost user data is not. Only § Ask first there needs a human: a big diff or a `protected` app does not.
-An unattended loop keeps its own merge limits ([`AGENT_LOOPS.md`](../../docs/AGENT_LOOPS.md)).
 
 ## Verify
 

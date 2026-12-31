@@ -65,7 +65,6 @@ What can lose data is in the list above.
 
 ## Checks and process
 
-- P2 `silent-wrong-answer`: `e2e-prod-build` closes its issue after one green run. Wait for two, like `liveSiteIssue.mjs`.
 - P3 `guardrail-coverage-gap`: `check:page-load` cannot see downloads from other sites.
 - P3 `heavy-page-ci-flake`: a Chords page hung for 25 s once (`chords-progression-playback.spec.ts`). If it returns, pause it and read the stack.
 - P3 `test gap`: no visual test for Muscle (`e2e/routeRegistry.ts`), and `App.test.tsx` in cats and drums is mostly mocks.
@@ -77,7 +76,7 @@ What can lose data is in the list above.
 
 - P2: move Stanza's Drive hook onto `createLabsPortfolioDriveBackup`, then Encore's sync.
 - P3: split files when you next touch them: `StanzaWorkspace` (4,646 lines), Scales `SessionScreen`, Encore `LibraryScreen`, `PlaylistImportDialog`, `useSongPageMediaHub`, `PracticeExerciseFocusDialog`, `VexFlowRenderer` (one 1,000-line effect), `ScoreDisplay`, `DrumAccompaniment`, `speechBubbleLayout`, `vite.config.ts`, `appSharedThemes.css`.
-- P3: ratchets to lower: React Compiler rules (617), [`!important`](CSS_IMPORTANT_AUDIT.md) (258), import cycles (`sharedModuleCycles.test.ts`).
+- P3: ratchets to lower: React Compiler rules (617), [`!important`](CSS_IMPORTANT_AUDIT.md) (253), import cycles (`sharedModuleCycles.test.ts`).
 - P3: remove the dead `piano` theme.
 - P3: `labs-session-bff` needs `@cloudflare/workers-types` 5.
 - P3: the debug dock lacks a shortcut key, and `?debug` is lost on navigation (ADR 0026).

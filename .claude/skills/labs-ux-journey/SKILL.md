@@ -68,7 +68,7 @@ Answer before coding:
 
 - [ ] **`npm run verify:layout`** when layout/CSS changed on primary surfaces (mandatory before done)
 - [ ] Responsive floor for the app: `npx playwright test e2e/smoke/responsive-all-apps.spec.ts --grep "/<app>/"`
-- [ ] The look step in [`AGENTS.md`](../../../AGENTS.md) § Before you call it done
+- [ ] All five steps in [`AGENTS.md`](../../../AGENTS.md) § Before you call it done
 - [ ] Add or extend e2e smoke if invariant is testable (see [`docs/E2E_SMOKE_CONVENTIONS.md`](../../../docs/E2E_SMOKE_CONVENTIONS.md))
 - [ ] If grid + controls on same screen → read [`docs/PERFORMANCE.md`](../../../docs/PERFORMANCE.md); consider CUJ row + interaction smoke
 - [ ] `npx eslint` zero warnings on touched files

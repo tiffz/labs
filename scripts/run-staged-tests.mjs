@@ -15,7 +15,7 @@ function run(cmd, env = {}) {
   });
 }
 
-const files = execSync('git diff --cached --name-only', { encoding: 'utf8' }).split('\n').filter(Boolean);
+const files = execSync('git diff --no-renames --cached --name-only', { encoding: 'utf8' }).split('\n').filter(Boolean);
 if (files.length === 0) {
   console.log('test:staged: no staged files');
   process.exit(0);

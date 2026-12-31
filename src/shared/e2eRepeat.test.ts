@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error -- plain .mjs script module, no types
-import { LATE_MS, MAX_TEST_RUNS, changedSpecs, e2eLegs, fileFilter, repeatableSpecs, repeatsFor, runsLate } from '../../scripts/e2eRepeat.mjs';
+import { LATE_MS, MAX_TEST_RUNS, changedSpecs, e2eLegs, fileFilter, lateSpecs, repeatableSpecs, repeatsFor, runsLate } from '../../scripts/e2eRepeat.mjs';
 // @ts-expect-error -- plain .mjs script module, no types
 import { workflowJobSteps } from '../../scripts/e2eReach.mjs';
 
@@ -40,7 +40,9 @@ describe('repeating new and changed browser tests', () => {
   it('makes a late run late: the variable the runner sets slows the browser and reaches every spec', async () => {
     // Each link can break in silence, and then the late run is a normal run that finds nothing.
     const read = (file: string) => readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
-    expect(read('scripts/run-repeat-e2e.mjs')).toContain('LABS_E2E_LATE_MS: String(LATE_MS)');
+    expect(read('scripts/e2eRepeat.mjs')).toContain('LABS_E2E_LATE_MS: String(LATE_MS)');
+    expect(read('scripts/run-repeat-e2e.mjs')).toContain('runLate(specs)');
+    expect(read('scripts/run-scoped-e2e.mjs')).toContain('runLate(late)');
     expect(read('e2e/labsTest.ts')).toContain('lagBetweenFindAndUse(page, LATE_MS)');
     expect(LATE_MS).toBeGreaterThanOrEqual(500);
 
@@ -69,7 +71,7 @@ describe('repeating new and changed browser tests', () => {
     expect(e2eLegs(['e2e/smoke/a.spec.ts'])).toEqual(['smoke-1', 'smoke-2', 'visual', 'repeat']);
     expect(e2eLegs([], 'scoped')).toEqual(['smoke-1', 'visual']);
     expect(e2eLegs(['e2e/smoke/a.spec.ts'], 'scoped')).toEqual(['smoke-1', 'visual', 'repeat']);
-    expect(e2eLegs(['e2e/smoke/a.spec.ts'], 'skip')).toEqual(['smoke-1']);
+    expect(e2eLegs(['e2e/smoke/a.spec.ts'], 'skip')).toEqual([]);
   });
 
   it('does not read a failed diff as "no specs changed"', () => {
@@ -80,15 +82,54 @@ describe('repeating new and changed browser tests', () => {
     const ci = readFileSync(path.resolve(__dirname, '../../.github/workflows/ci.yml'), 'utf8');
     const step = (job: string, script: string) =>
       workflowJobSteps(ci, job).find((s: { run: string }) => s.run.includes(script));
-    expect(step('e2e-legs', 'run-repeat-e2e.mjs').if).toBe(
-      "needs.scope.outputs.e2e_mode != 'skip' && matrix.leg == 'repeat'"
-    );
+    expect(step('e2e-legs', 'run-repeat-e2e.mjs').if).toBe("matrix.leg == 'repeat'");
     // The matrix, the job output and the step id must join up, or the leg never starts.
     expect(ci).toContain('leg: ${{ fromJSON(needs.scope.outputs.e2e_legs) }}');
     expect(ci).toContain('e2e_legs: ${{ steps.e2e-legs.outputs.legs }}');
     expect(ci).toMatch(/id: e2e-legs\n +run: node scripts\/ciE2eLegs\.mjs/);
     const legsRun = step('scope', 'ciE2eLegs.mjs').run;
     expect(legsRun).toContain("github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)");
-    expect(legsRun).toContain("steps.tested.outputs.tested == 'true' && 'skip' || steps.e2e-scope.outputs.mode");
+    expect(legsRun).toContain('steps.e2e-scope.outputs.mode');
+  });
+});
+
+describe('a local scoped run makes the changed browser specs late, before the push', () => {
+  const test = (file: string, tags: string[] = [], project = 'e2e') => ({ project, file, tags, grepTitle: [file, ...tags].join(' ') });
+  const changed = ['e2e/smoke/a.spec.ts', 'src/cats/e2e/b.spec.ts', 'e2e/smoke/deleted.spec.ts'];
+  const tests = [...changed.slice(0, 2), 'e2e/smoke/other.spec.ts'].map((file) => test(file));
+  const plain = () => '';
+
+  it('runs each one late in place of its normal run', () => {
+    const files = changed.slice(0, 2);
+    expect(lateSpecs(changed, tests, plain)).toEqual({ late: files, replaced: files, tooMany: false });
+    expect(lateSpecs([], tests, plain)).toEqual({ late: [], replaced: [], tooMany: false });
+  });
+
+  it('keeps the normal run of a spec that a late run covers only in part', () => {
+    const [file] = changed;
+    const soak = [...tests, test(file, ['@soak'])];
+    expect(lateSpecs([file], soak, plain)).toEqual({ late: [file], replaced: [], tooMany: false });
+    const skipsItself = () => "test.skip(LATE_MS > 0, 'a double tap')";
+    expect(lateSpecs([file], tests, skipsItself)).toEqual({ late: [file], replaced: [], tooMany: false });
+  });
+
+  it('keeps the normal run of a spec whose helper drops its check in a late run', () => {
+    // The real files: interactionLatency.ts skips every latency budget when LATE_MS is set.
+    const read = (file: string) => readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+    const budget = 'e2e/smoke/words-practice-interaction.spec.ts';
+    const ordinary = 'e2e/smoke/muscle-boot.spec.ts';
+    expect(read(budget)).not.toContain('LATE_MS');
+    expect(lateSpecs([budget, ordinary], [test(budget), test(ordinary)], read)).toEqual({
+      late: [budget, ordinary],
+      replaced: [ordinary],
+      tooMany: false,
+    });
+  });
+
+  it('leaves a quarantined spec, and more tests than it can afford, to the normal run', () => {
+    const [file] = changed;
+    expect(lateSpecs([file], [test(file, ['@flaky'])], plain)).toEqual({ late: [], replaced: [], tooMany: false });
+    const many = Array.from({ length: MAX_TEST_RUNS + 1 }, () => test(file));
+    expect(lateSpecs([file], many, plain)).toEqual({ late: [], replaced: [], tooMany: true });
   });
 });

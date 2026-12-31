@@ -17,7 +17,7 @@ description: Adds or extends Labs Playwright e2e smokes — fixtures, routeRegis
 2. **Helper** — `e2e/helpers/<app><Surface>.ts` for reusable chrome assertions or Drive/API stubs.
 3. **Spec** — `e2e/smoke/<app>-<surface>.spec.ts`; assert user-visible outcomes, not implementation.
 4. **routeRegistry** — update notes when boot coverage changes; `app-shells.spec.ts` picks up `smoke: true` rows automatically.
-5. **Scoped map** — nothing to do for `e2e/smoke/<app>-*.spec.ts`: the app's own run finds it. Add a spec with another name to `APP_SMOKE_SPECS` in [`scripts/run-scoped-e2e.mjs`](../../../scripts/run-scoped-e2e.mjs).
+5. **Scoped run** — a spec named `e2e/smoke/<app>-*` or `e2e/<app>-*`, or in `src/<app>/**/e2e/`, joins its app's run by itself. List any other in `APP_SMOKE_SPECS` in [`scripts/run-scoped-e2e.mjs`](../../../scripts/run-scoped-e2e.mjs), or leave it out with a reason in `SCOPED_SMOKE_EXCLUDE`.
 6. **CUJs.md** — link spec path in `src/<app>/CUJs.md` when the journey is durable.
 7. **Verify** — `npm run test:e2e:smoke` (or targeted `npx playwright test e2e/smoke/<spec>.ts` while iterating).
 

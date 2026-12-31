@@ -21,7 +21,7 @@ test.describe('Room furniture', () => {
     await page.route('**/__debug_snapshot', r => r.fulfill({ status: 204 }));
   });
 
-  test('renders the starting room without console errors', async ({ page }) => {
+  test('renders the starting room without console errors', { tag: '@dev-server' }, async ({ page }) => {
     const errors: string[] = [];
     page.on('console', m => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', e => errors.push(String(e)));

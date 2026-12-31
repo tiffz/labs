@@ -46,7 +46,7 @@ export function judgeEdit(filePath, cwd = process.cwd()) {
   if (!hit) return null;
   return {
     decision: 'deny',
-    reason: `${rel} is generated, so this edit would be overwritten. Edit ${hit.source} and run \`${hit.command}\`.`,
+    reason: `${rel} is not edited by hand. Edit ${hit.source} and run \`${hit.command}\`, which writes every copy in use.`,
   };
 }
 

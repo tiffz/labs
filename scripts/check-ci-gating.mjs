@@ -11,7 +11,7 @@
  * (`react-hooks-ratchet` gated the deploy but was not a required check).
  *
  * This script can only read the repo, not GitHub branch protection. So it enforces the
- * repo half of the invariant: `deploy.needs` must equal REQUIRED_CHECKS below. Keeping
+ * repo half of the invariant: `deploy.needs` must equal REQUIRED_CHECKS below, plus `scope`. Keeping
  * that list, the branch-protection required checks, and docs/CI_RELIABILITY.md in sync
  * is the human half — the doc carries the exact `gh api` command to set them.
  *
@@ -21,11 +21,16 @@
 import { readFileSync } from 'node:fs';
 
 // The canonical gating set. MUST equal ci.yml deploy.needs AND the `main` branch-protection
-// required status checks. `scope` is excluded (a needs-dependency of the test jobs, not a
-// deploy gate). `react-hooks-ratchet` is excluded on purpose: it is an advisory debt ratchet
-// (visible on the PR, ratchet-down by design), not a ship gate — keeping it out of deploy.needs
-// is what stops a green PR from silently skipping the deploy.
+// required status checks, apart from the two names below. `react-hooks-ratchet` is excluded on
+// purpose: it is an advisory debt ratchet (visible on the PR, ratchet-down by design), not a ship
+// gate. Keeping it out of deploy.needs is what stops a green PR from silently skipping the deploy.
 const REQUIRED_CHECKS = ['build', 'checks', 'e2e', 'vitest'];
+// `deploy` reads scope's result and its `tested` answer. It is not a required check, and needs none:
+// when it fails, `e2e` fails, so the pull request cannot merge.
+const DEPLOY_ALSO_NEEDS = 'scope';
+// Required by branch protection, but only a second name for the e2e legs' result, so it runs on pull
+// requests alone. Without a job of this name every pull request waits for ever.
+const SECOND_NAME = { job: 'e2e-prod-build', needs: 'e2e-legs' };
 
 const ciPath = '.github/workflows/ci.yml';
 const doc = 'docs/CI_RELIABILITY.md';
@@ -53,7 +58,7 @@ const deployNeeds = needsMatch[1]
   .filter(Boolean)
   .sort();
 
-const expected = [...REQUIRED_CHECKS].sort();
+const expected = [...REQUIRED_CHECKS, DEPLOY_ALSO_NEEDS].sort();
 const missing = expected.filter((c) => !deployNeeds.includes(c));
 const extra = deployNeeds.filter((c) => !expected.includes(c));
 
@@ -73,9 +78,17 @@ if (missing.length || extra.length) {
   fail(lines.join('\n'));
 }
 
+const secondName = ci.match(new RegExp(`^ {2}${SECOND_NAME.job}:\\n {4}needs: \\[([^\\]]*)\\]$`, 'm'));
+if (!secondName?.[1].split(', ').includes(SECOND_NAME.needs)) {
+  fail(
+    `branch protection requires "${SECOND_NAME.job}", so ${ciPath} needs a job of that name that needs ` +
+      `${SECOND_NAME.needs}. Take the name out of branch protection first (${doc}), then out of this script.`,
+  );
+}
+
 // The doc must name every gating job, so the human-maintained branch-protection list stays honest.
 const docText = readFileSync(doc, 'utf8');
-const undocumented = expected.filter((c) => !docText.includes(c));
+const undocumented = [...expected, SECOND_NAME.job].filter((c) => !docText.includes(c));
 if (undocumented.length) {
   fail(
     `${doc} does not mention required check(s): ${undocumented.join(', ')}. ` +
@@ -84,5 +97,5 @@ if (undocumented.length) {
 }
 
 console.log(
-  `check:ci-gating: ok (deploy.needs == required checks: ${expected.join(', ')}; documented in ${doc})`,
+  `check:ci-gating: ok (deploy.needs == ${DEPLOY_ALSO_NEEDS} + required checks: ${REQUIRED_CHECKS.join(', ')}; ${SECOND_NAME.job} repeats e2e; documented in ${doc})`,
 );

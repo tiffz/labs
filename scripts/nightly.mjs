@@ -188,7 +188,7 @@ function busyApps() {
       !finished.has(branch) &&
       Date.now() - Number(committed) * 1000 < RECENT_MS
     )
-      mark(there('diff', '--name-only', 'origin/main...HEAD'), branch);
+      mark(there('diff', '--no-renames', '--name-only', 'origin/main...HEAD'), branch);
   }
   return busy;
 }
@@ -436,7 +436,7 @@ const commands = {
       log,
       evidence,
       now: Date.now(),
-      changed: git('diff', '--name-only', `${base}..HEAD`).split('\n'),
+      changed: git('diff', '--no-renames', '--name-only', `${base}..HEAD`).split('\n'),
       allPages: ROUTES(),
       measuredThisCode: evidence && same(evidence.after.sha, 'HEAD'),
       measuredOldCode: evidence && same(evidence.before.sha, base),

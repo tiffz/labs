@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -9,18 +11,18 @@ const CI_YML = path.join(REPO_ROOT, '.github/workflows/ci.yml');
 describe('CI scoped check parity', () => {
   const ciYaml = fs.readFileSync(CI_YML, 'utf8');
 
-  it('passes push parent SHA to scoped e2e (not bare run-scoped-e2e.mjs)', () => {
-    expect(ciYaml).toMatch(/run-scoped-e2e\.mjs "\$\{\{ github\.event\.before \}\}"/);
-  });
-
-  it('passes PR base ref to scoped e2e', () => {
+  // A push to main never runs scoped browser tests (ciCost.test.ts), so there is one call to check.
+  it('passes PR base ref to scoped e2e, and never calls it bare', () => {
+    expect(ciYaml.match(/run-scoped-(e2e|visual)\.\w+ "origin\//g)).toHaveLength(2);
+    expect(ciYaml.match(/run-scoped-(e2e|visual)\.\w+/g)).toHaveLength(2);
     expect(ciYaml).toMatch(
       /run-scoped-e2e\.mjs "origin\/\$\{\{ github\.base_ref \}\}"/,
     );
   });
 
+  // Nor scoped Vitest: the commit before a push may never have passed (scripts/ciTestedTree.mjs).
   it('mirrors the same base-ref pattern for scoped Vitest', () => {
-    expect(ciYaml).toMatch(/run-changed-app-tests\.mjs "\$\{\{ github\.event\.before \}\}"/);
+    expect(ciYaml.match(/run-changed-app-tests\.mjs "/g)).toHaveLength(1);
     expect(ciYaml).toMatch(
       /run-changed-app-tests\.mjs "origin\/\$\{\{ github\.base_ref \}\}"/,
     );
@@ -40,6 +42,34 @@ describe('scoped Vitest always runs the repo-wide guards', () => {
     const runner = fs.readFileSync(path.join(SCRIPTS, 'run-changed-app-tests.mjs'), 'utf8');
     expect(runner).toMatch(/import \{ listRepoWideGuardTests \} from '\.\/repoWideGuardTests\.mjs'/);
     expect(runner).toMatch(/npx vitest run \$\{repoWideGuards\.join\(' '\)\}/);
+  });
+
+  it.each([
+    ['a browser spec and an app doc', ['e2e/smoke/encore-new.spec.ts', 'src/encore/CUJs.md']],
+    ['an app doc alone', ['src/encore/CUJs.md']],
+  ])('runs them, and no app tests, for %s', (_what, changed) => {
+    const dir = fs.mkdtempSync(path.join(tmpdir(), 'labs-guards-'));
+    const write = (file: string, text: string, mode?: number) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text, { mode });
+    };
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir, stdio: 'ignore' });
+    git('init', '-q', '-b', 'main');
+    write('src/shared/guard.test.ts', "import fs from 'node:fs';");
+    write('bin/npx', '#!/bin/sh\necho "$@" >> npx.log\n', 0o755); // stands in for Vitest
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    git('checkout', '-q', '-b', 'pr');
+    for (const file of changed) write(file, 'x');
+    git('add', '.');
+    git('commit', '-q', '-m', 'change');
+    execFileSync('node', [path.join(SCRIPTS, 'run-changed-app-tests.mjs'), 'main', '--', '--retry=1'], {
+      cwd: dir,
+      env: { ...process.env, CI: 'true', PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` },
+      stdio: 'ignore',
+    });
+    expect(fs.readFileSync(path.join(dir, 'npx.log'), 'utf8')).toBe('vitest run src/shared/guard.test.ts --passWithNoTests --retry=1\n');
   });
 
   it('enrols every shared test that reads source off disk', async () => {
@@ -95,8 +125,6 @@ describe('local presubmit scoping (scripts/lib/changedFiles.mjs)', () => {
       // @ts-expect-error -- plain .mjs script module, no types
       '../../scripts/lib/changedFiles.mjs'
     );
-    const { execFileSync } = await import('node:child_process');
-    const { tmpdir } = await import('node:os');
     const dir = fs.mkdtempSync(path.join(tmpdir(), 'labs-changed-files-'));
     try {
       const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
@@ -110,6 +138,12 @@ describe('local presubmit scoping (scripts/lib/changedFiles.mjs)', () => {
 
       expect(listChangedFiles('main', { cwd: dir, ci: true })).toEqual([]);
       expect(listChangedFiles('main', { cwd: dir, ci: false })).toEqual(['docs-note.md']);
+
+      // A move is a change at both ends: a file that left src/shared can break every app.
+      git('mv', 'README.md', 'MOVED.md');
+      expect(listChangedFiles('main', { cwd: dir, ci: false })).toEqual(['MOVED.md', 'README.md', 'docs-note.md']);
+      git('commit', '-m', 'move');
+      expect(listChangedFiles('HEAD~1', { cwd: dir, ci: true })).toEqual(['MOVED.md', 'README.md']);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

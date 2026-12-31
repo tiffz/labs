@@ -4,7 +4,7 @@ Quarterly snapshot of development-system quality. Update after each audit.
 
 **Commands:** `npm run report:ci-health` · `npm run ci:causes` · `npm run report:bundle-size` · `npm run audit:lighthouse -- --smoke-all --production` · **Nightly Portfolio Audit** workflow (Vitest + Playwright + Lighthouse)
 
-Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml) (Mondays 09:00 UTC). Fails, and files or updates the `ci-health` issue, when `npm run ci:causes` has something to do; closes the issue when it has nothing. The success rate is in the issue, but no longer gates it.
+Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/workflows/weekly-engineering-health.yml) (Mondays 09:00 UTC). Fails, and files or updates the `ci-health` issue, when `npm run ci:causes` has something to do; closes the issue when it has nothing. The success rate and the files with three or more fixes in 14 days are in the issue, but do not gate it.
 
 ## Response protocol: the weekly health job is red
 
@@ -58,33 +58,16 @@ Weekly gate: [`.github/workflows/weekly-engineering-health.yml`](../.github/work
   11 of the 12 files fixed that day; the miss is in [`REACT_EFFECTS.md`](REACT_EFFECTS.md) § What checks
   this. **Cost:** no extra run. **Review** if half of its new hits need a disable comment.
 
-## Checks on probation
+## Newest blocking checks
 
-Advisory lanes with a written promotion rule. Each files a GitHub issue when a run nobody watches goes
-red, and closes it on green ([`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md) § The solo rule). Two kinds of
-run count ([`scripts/ciUnattendedRun.mjs`](../scripts/ciUnattendedRun.mjs)): a push to `main`, and a
-Dependabot PR. Dependabot PRs merge themselves on green required checks, and that merge starts no
-workflow on `main` (GitHub runs none for pushes made with `GITHUB_TOKEN`), so the PR run is the only
-run there is. #341 went red on this lane and merged with nothing filed before this changed. Only a
-green `main` push closes the issue: the failures here can come and go, and one green PR run is not
-proof.
-
-- **`e2e-prod-build`** (added 2026-10-27, its own workflow `e2e-prod-build.yml` since 2026-12-13 so
-  that a newer push to `main` cannot cancel it). The e2e smokes against `vite preview` of a
-  `VITE_LABS_E2E_HOOKS=1` production build. **Class:** bugs dev StrictMode or the unminified dev
-  bundle hides; nothing else covers it, because the `e2e` job runs the dev server. **Falsified:**
-  reverting the `useLayoutEffect` in `LabsMaterialReactTable.tsx` fails
-  `encore-repertoire-view-toggle.spec.ts` here and passes it on the dev server. **Promote** to a
-  required check (add it to `deploy.needs`, `scripts/check-ci-gating.mjs` and branch protection)
-  once 20 consecutive runs show no failure that was not a real defect. **Demote or delete** under
-  the three-strike rule if it goes red three `main` pushes running without a real defect.
-  **Record, 2026-12-27:** 80 runs since its last false alarm on 2026-12-20, 6 red, all real: a bug in
-  the app (`words-link-gets-old-rhythm-back`), a mismatched ffmpeg update, and four runs of two merges
-  that crossed. So it has earned promotion. #425 merged while it was red. `e2e-prod-build.yml` now
-  fast-passes non-browser PRs in-job (no `paths-ignore` deadlock on doc PRs) so it is safe to require
-  in branch protection.
-
-## Newest blocking check
+**The browser smoke on a production build** (its own advisory workflow from 2026-10-27, the `e2e` smoke legs
+since 2026-12-30). **Class:** bugs that dev StrictMode or the unminified dev bundle hides. **Falsified:**
+reverting the `useLayoutEffect` in `LabsMaterialReactTable.tsx` fails
+`encore-repertoire-view-toggle.spec.ts` here and passes it on the dev server. **Record before it became
+required:** 80 runs from 2026-12-20 to 2026-12-27, 6 red, all real. **Cost:** a build of
+about 50 s in each smoke leg, less than the dev-server run it replaced. It hides React's own warnings, so
+the tests that read the console run on the dev server as well, in `e2e (visual)`. **Falsified:** a component
+that updates another while it renders, planted in Stanza and Cats, fails all 9 there and none on the build.
 
 **`e2e (repeat)`** (added 2026-12-18, inside the required `e2e` check). **Class:** a browser test that
 passes only sometimes, caught on the PR that adds or changes it. Nothing else covers it, because every
@@ -150,6 +133,12 @@ _(Record pruned tests, removed duplicate patterns, retired flaky quarantines eac
   and CI. Nothing is uncovered — the ratchet at zero was a gate in costume, and presubmit was
   running `typecheck` (app config) beside it for a second full compile that could not fail
   independently.
+- **`check:jscpd-ratchet`** (2026-12-30). A nightly job that could not fail and never prompted an action.
+  **Class now uncovered:** growth in copied code. Two bugs caused by it reopen the idea.
+- **`check:complexity-ratchet`** (2026-12-30). Deleted for the same reason. **Class now uncovered:** long or tangled
+  functions; `check:component-size` still limits component files.
+- **`check:knip-exports-ratchet`** (2026-12-30). **Now covered by:** `npm run knip`, which fails on any
+  unused export, with no baseline. Nothing is uncovered.
 
 Decide keep-vs-delete with [`CI_CHECK_VALUE.md`](CI_CHECK_VALUE.md), and record every deletion here
 with the defect class it leaves uncovered.
