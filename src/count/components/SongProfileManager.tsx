@@ -59,7 +59,13 @@ export function SongProfileManager({
           onKeyDown={(e) => e.key === 'Enter' && void handleSave()}
           aria-label="Profile name"
         />
-        <button className="pulse-save-btn" onClick={() => void handleSave()} type="button">
+        {/* `aria-disabled`, not `disabled`: saving empties the name, and would drop the focus. */}
+        <button
+          className="pulse-save-btn"
+          onClick={() => void handleSave()}
+          type="button"
+          aria-disabled={!name.trim()}
+        >
           SAVE
         </button>
       </div>

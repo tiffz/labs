@@ -893,7 +893,11 @@ body {
   color: var(--pulse-accent);
   cursor: pointer;
 }
-.pulse-save-btn:hover {
+.pulse-save-btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pulse-save-btn:hover:not([aria-disabled='true']) {
   background: var(--pulse-accent);
   color: var(--pulse-bg);
 }

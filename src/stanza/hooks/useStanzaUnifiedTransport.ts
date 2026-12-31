@@ -63,6 +63,8 @@ export type UseStanzaUnifiedTransportOptions = {
   transposeStemBusPlaybackActive: boolean;
   primaryMixKey: string;
   stemMixKey: string;
+  /** The drums and the click, told as a local seek or a pause begins, to hold for the music or stop with it. */
+  accompanimentRef: MutableRefObject<{ seeking: () => void; pausing: () => void }>;
 };
 
 export type UseStanzaUnifiedTransportResult = {
@@ -127,6 +129,7 @@ export function useStanzaUnifiedTransport(
     transposeStemBusPlaybackActive,
     primaryMixKey,
     stemMixKey,
+    accompanimentRef,
   } = opts;
 
   const syncTransposeMirrorFromMain = useCallback(() => {
@@ -335,6 +338,9 @@ export function useStanzaUnifiedTransport(
       const el = getLocalMainMedia();
       if (el) {
         el.currentTime = t;
+        // Now, not on the next frame: a busy page draws it after the seek is over, when nothing shows
+        // that the music landed on a beat.
+        accompanimentRef.current.seeking();
       }
       stemAudioRefs.current.forEach((a) => {
         try {
@@ -358,6 +364,7 @@ export function useStanzaUnifiedTransport(
       scheduleSeekFrame,
       syncTransposeMirrorFromMain,
       getLocalMainMedia,
+      accompanimentRef,
       durationRef,
       timeRef,
       seekDisplayRafRef,
@@ -547,6 +554,7 @@ export function useStanzaUnifiedTransport(
   const pauseUnified = useCallback(() => {
     pauseAskedRef.current = true;
     playWhenReadyRef.current = false;
+    accompanimentRef.current.pausing();
     if (usesYoutubeTransport) {
       ytControllerRef.current?.pause();
       pauseStemAudios();
@@ -563,6 +571,7 @@ export function useStanzaUnifiedTransport(
     ytControllerRef,
     transposeMirrorRef,
     transposeStemBusRef,
+    accompanimentRef,
   ]);
 
   return {

@@ -50,7 +50,7 @@ const SUPERFICIAL_PATTERNS = [
   /\btibialis anterior\b/i,
   /\bbiceps brachii\b/i,
   /\btriceps brachii\b/i,
-  /\bbrachioradialis\b/i,
+  /\bbrach?ioradialis\b/i, // Z-Anatomy spells one part "Bracioradialis"
   /\bmasseter\b/i,
   /\btemporalis muscle\b/i,
   /\bfrontalis\b/i,
@@ -64,6 +64,10 @@ const SUPERFICIAL_PATTERNS = [
   /\bhamstring/i,
   /\bvastus lateralis\b/i,
   /\brectus femoris\b/i,
+  /\bgracilis\b/i,
+  /\b(?:fibularis|peroneus) longus\b/i,
+  /\babductor hallucis\b/i,
+  /\bflexor digitorum brevis\b/i,
 ];
 
 function classifyMuscleLayerDepth(displayName) {

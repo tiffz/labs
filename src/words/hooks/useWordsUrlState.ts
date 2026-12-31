@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { SoundType } from '../../shared/music/soundOptions';
+import {
+  needsNumeralsMark,
+  NUMERALS_MARK,
+  NUMERALS_PARAM,
+} from '../../shared/music/chordProgressionText';
 import type { SongKey } from '../../shared/music/songKeyFormat';
 import type { TimeSignature } from '../../shared/rhythm/types';
 import type { SongSection } from '../../shared/music/songSections';
@@ -126,6 +131,9 @@ export function useWordsUrlState(
         URL_PARAM_SECTIONS,
         encodeBase64UrlUtf8(JSON.stringify({ sections: state.sections, songKey: state.songKey }))
       );
+      if (state.sections.some((section) => needsNumeralsMark(section.chordProgressionInput ?? ''))) {
+        params.set(NUMERALS_PARAM, NUMERALS_MARK);
+      }
     }
     // The default song's rhythm goes without saying, unless a link gave it another one.
     const hasOwnRhythm =
