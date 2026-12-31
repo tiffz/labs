@@ -1,10 +1,9 @@
 # Games
 
-Sources are listed in [`src/corp/wontfix/DESIGN.md`](../../../../src/corp/wontfix/DESIGN.md).
-
 ## On the card
 
-- **Genre:** what in a still picture tells a player of that genre that this is one of those?
+Add a row for each of these:
+
 - **Danger:** what runs out, or what is after you? A gentle game has none: say what you look forward to instead.
 - **Next thing:** what is always filling up on screen?
 - **Few rules that combine:** a new rule must do something with two old ones.
@@ -27,3 +26,5 @@ Sources are listed in [`src/corp/wontfix/DESIGN.md`](../../../../src/corp/wontfi
 - Ask each stranger when they would have closed it, and why.
 - A script can find dull stretches and broken balance. It cannot time a person.
 - Say plainly what nobody has judged. Agents cannot tell you whether it is funny or fun.
+
+Sources, for the curious: [`src/corp/wontfix/DESIGN.md`](../../../../src/corp/wontfix/DESIGN.md).

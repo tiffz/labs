@@ -107,6 +107,12 @@ const CASES: { rule: string; bad: string; good: string }[] = [
     good: '<div class="row" style="align-items: baseline"><b style="font-size: 26px">100</b><span>bpm</span></div>',
   },
   {
+    // A line drawn through words is no box round them.
+    rule: 'out-of-line',
+    bad: '<div class="row"><b style="background: linear-gradient(#ddd, #ddd)">Ada</b><span style="position: relative; top: 3px">librarian</span></div>',
+    good: '<div class="row" style="align-items: baseline"><b style="font-size: 26px; background: linear-gradient(red, red) 0 56% / 100% 2px no-repeat">Ada</b><span>librarian</span></div>',
+  },
+  {
     rule: 'uneven-edge',
     bad: '<div class="card" style="margin-left: 4px; width: 250px">Verse</div><div class="card" style="width: 150px">Chorus</div>',
     good: '<div class="card" style="width: 250px">Verse</div><div class="card" style="width: 150px">Chorus</div>',
