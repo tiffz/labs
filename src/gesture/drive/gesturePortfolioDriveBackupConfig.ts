@@ -105,6 +105,7 @@ export const gesturePortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
   }),
   readSyncMeta: readGestureDriveSyncMeta,
   writeSyncMeta: writeGestureDriveSyncMeta,
+  rowBase: { lists: ['packs'] },
   subscribeLocalChanges: (onChange) =>
     subscribeGestureLocalChanges((event) => onChange(event ?? {})),
   // Photos live in the user's own Drive folders (no uploads from the envelope path),

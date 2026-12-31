@@ -107,7 +107,7 @@ export async function runLabsDriveWriteWithReconcile(opts: {
 /** Backup content with sorted keys, without the fields that move when nothing was edited. */
 function backupContent(json: string, selfMovingFields: readonly string[]): string {
   return JSON.stringify(JSON.parse(json), (key, value: unknown) => {
-    if (key === 'exportedAt' || selfMovingFields.includes(key)) return undefined;
+    if (key === 'exportedAt' || key === 'syncMark' || selfMovingFields.includes(key)) return undefined;
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
     return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)));
   });

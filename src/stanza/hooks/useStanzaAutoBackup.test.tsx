@@ -117,7 +117,7 @@ it(
     const view = renderHook(() => useStanzaDriveBackup(), { wrapper: LabsBlockingJobProvider });
     await waitFor(() => expect(view.result.current.latestRemoteEnvelope).not.toBeNull());
     await updateStanzaSongRow(song.id, (row) => ({ ...row, localVideoThumbnailBlob: new Blob(['x']) }));
-    expect(localStorage.getItem('labs_drive_needs_push_Stanza')).toBe('1');
+    expect(localStorage.getItem('labs_drive_needs_push_Stanza')).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, PAST_THE_PUSH_MS));
     expect(drive.writes).toBe(0);
     expect(localStorage.getItem('labs_drive_needs_push_Stanza')).toBeNull();
@@ -191,6 +191,43 @@ it(
     expect(drive.uploads).toBe(uploads);
     expect(drive.writes).toBe(0);
     view.unmount();
+  },
+  DRIVE_WAIT_MS,
+);
+
+it(
+  'does not put an old value over a newer edit from another device',
+  async () => {
+    const calibrated = (bpm: number, updatedAt: number) => ({
+      ...song,
+      updatedAt,
+      metronomeSongCalibration: { bpm, anchorMediaTime: 0, source: 'tap' as const },
+    });
+    await stanzaDb.songs.put(calibrated(111, 1));
+    const onDrive = (bpm: number, updatedAt: number) =>
+      JSON.stringify({ ...JSON.parse(drive.body), songs: [calibrated(bpm, updatedAt)] });
+    // The other device corrected the tempo. This one only opens.
+    drive.body = onDrive(112, 2);
+    const view = openStanza();
+    await waitFor(() => expect(view.result.current.latestRemoteEnvelope).not.toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, PAST_THE_PUSH_MS)));
+    expect(drive.writes).toBe(0);
+    expect(drive.body).toContain('"bpm":112');
+    view.unmount();
+  },
+  DRIVE_WAIT_MS,
+);
+
+it(
+  'sends a speed change made just before the app closed, though it does not make the song newer',
+  async () => {
+    const first = openStanza();
+    await waitFor(() => expect(first.result.current.latestRemoteEnvelope).not.toBeNull());
+    await updateStanzaSongRow(song.id, (row) => ({ ...row, playbackRate: 0.75 }));
+    first.unmount();
+    const next = openStanza();
+    await waitFor(() => expect(drive.body).toContain('"playbackRate":0.75'), { timeout: DRIVE_WAIT_MS });
+    next.unmount();
   },
   DRIVE_WAIT_MS,
 );

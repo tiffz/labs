@@ -64,6 +64,8 @@ const PROJECT_SUMMARY_MERGE_POLICY = {
   projectFolderId: localThenRemote,
 } satisfies LyreflyFieldMergePolicy<ComicProjectSummary>;
 
+export const LYREFLY_SUMMARY_FIELD_COUNT = Object.keys(PROJECT_SUMMARY_MERGE_POLICY).length;
+
 function mergeProject(local: ComicProjectSummary, remote: ComicProjectSummary): ComicProjectSummary {
   return mergeLyreflyRowByPolicy(PROJECT_SUMMARY_MERGE_POLICY, local, remote, {
     preferLocal: local.updatedAt >= remote.updatedAt,

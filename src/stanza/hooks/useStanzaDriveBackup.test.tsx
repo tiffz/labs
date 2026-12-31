@@ -72,7 +72,8 @@ vi.mock('../drive/stanzaPracticeOverlaySync', async (importOriginal) => ({
 const autoSync = vi.hoisted(() => ({
   flushDriveWrite: null as null | ((opts?: { silent?: boolean }) => Promise<unknown>),
 }));
-vi.mock('../../shared/drive/useLabsDrivePortfolioAutoSync', () => ({
+vi.mock('../../shared/drive/useLabsDrivePortfolioAutoSync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../shared/drive/useLabsDrivePortfolioAutoSync')>()),
   useLabsDrivePortfolioAutoSync: (opts: { flushDriveWrite: (o?: { silent?: boolean }) => Promise<unknown> }) => {
     autoSync.flushDriveWrite = opts.flushDriveWrite;
     return { scheduleAutoPush: () => {}, resumeAutoPush: () => {} };

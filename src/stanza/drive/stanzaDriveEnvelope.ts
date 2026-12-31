@@ -81,9 +81,13 @@ export interface StanzaDriveEnvelopeV1 {
   deletedLocalSongIds?: StanzaLocalSongTombstone[];
 }
 
+/** Songs as the backup file holds them. */
+export const stanzaSongsForDrive = (rows: readonly StanzaSong[]): StanzaSongDriveRow[] =>
+  rows.map(songWithoutBlob);
+
 export async function buildStanzaDriveEnvelope(): Promise<StanzaDriveEnvelopeV1> {
   const rows = await stanzaDb.songs.toArray();
-  const songs: StanzaSongDriveRow[] = rows.map(songWithoutBlob);
+  const songs = stanzaSongsForDrive(rows);
   const deletedDriveSourceFileIds = readStanzaDriveTombstones();
   const deletedYoutubeVideoIds = readStanzaYoutubeTombstones();
   const deletedLocalSongIds = readStanzaLocalSongTombstones();

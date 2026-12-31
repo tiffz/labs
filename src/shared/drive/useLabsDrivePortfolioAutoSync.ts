@@ -13,7 +13,8 @@ function needsPushStorageKey(persistKey: string): string {
   return `labs_drive_needs_push_${persistKey}`;
 }
 
-function readPersistedNeedsPush(persistKey: string | undefined): boolean {
+/** True while this browser holds an edit that no push has sent. */
+export function readPersistedNeedsPush(persistKey: string | undefined): boolean {
   if (!persistKey) return false;
   try {
     return localStorage.getItem(needsPushStorageKey(persistKey)) === '1';

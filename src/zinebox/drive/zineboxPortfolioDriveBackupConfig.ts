@@ -123,6 +123,7 @@ export const zineboxPortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
   }),
   readSyncMeta: readZineboxDriveSyncMeta,
   writeSyncMeta: writeZineboxDriveSyncMeta,
+  rowBase: { lists: ['comics', 'collections'] },
   subscribeLocalChanges: (onChange) =>
     subscribeZineboxLocalChanges((event) => onChange(event ?? {})),
   uploadSidecars: (token, appFolderId, local, onLabel) =>

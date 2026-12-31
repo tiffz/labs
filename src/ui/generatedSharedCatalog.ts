@@ -18743,6 +18743,49 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsdriverowbase-ts-createlabsdriverowbase",
+    "name": "createLabsDriveRowBase",
+    "path": "src/shared/drive/labsDriveRowBase.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Names one save of `progress.json` and the saves merged into it, newest first.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdriverowbase-ts-labsdriverowbase",
+    "name": "LabsDriveRowBase",
+    "path": "src/shared/drive/labsDriveRowBase.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Names one save of `progress.json` and the saves merged into it, newest first.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdriverowbase-ts-labsdriverowbaseconfig",
+    "name": "LabsDriveRowBaseConfig",
+    "path": "src/shared/drive/labsDriveRowBase.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Names one save of `progress.json` and the saves merged into it, newest first.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsdrivesyncguard-ts-assertlabsdrivewriteallowed",
     "name": "assertLabsDriveWriteAllowed",
     "path": "src/shared/drive/labsDriveSyncGuard.ts",
@@ -19822,6 +19865,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-uselabsdriveportfolioautosync-ts-readpersistedneedspush",
+    "name": "readPersistedNeedsPush",
+    "path": "src/shared/drive/useLabsDrivePortfolioAutoSync.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True while this browser holds an edit that no push has sent.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {

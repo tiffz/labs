@@ -19,6 +19,7 @@ import {
 import {
   applyLyreflyConflictChoices,
   formatLyreflyDriveMergeReport,
+  LYREFLY_SUMMARY_FIELD_COUNT,
   lyreflyMergeReportHasUserVisibleRemoteChanges,
   mergeLyreflySyncPayload,
   type LyreflyDriveMergeReport,
@@ -103,6 +104,7 @@ export const lyreflyPortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
   }),
   readSyncMeta: readLyreflyDriveSyncMeta,
   writeSyncMeta: writeLyreflyDriveSyncMeta,
+  rowBase: { lists: ['projects'], fieldCount: LYREFLY_SUMMARY_FIELD_COUNT },
   subscribeLocalChanges: (onChange) =>
     subscribeLyreflyLocalChanges((event) => onChange(event ?? {})),
   uploadSidecars: uploadLyreflyProjectSidecars,

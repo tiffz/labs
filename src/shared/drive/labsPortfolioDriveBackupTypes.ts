@@ -1,3 +1,4 @@
+import type { LabsDriveRowBaseConfig } from './labsDriveRowBase';
 import type { LabsPortfolioConflictAnalysis } from './labsPortfolioConflictAnalysis';
 import type { LabsPortfolioConflictChoice } from '../google/LabsPortfolioConflictReviewDialog';
 import type { LabsDrivePortfolioLocalChangeEvent } from './useLabsDrivePortfolioAutoSync';
@@ -87,6 +88,8 @@ export type LabsPortfolioDriveBackupConfig<
   }) => { payload: TPayload; report: TMergeReport };
   readSyncMeta: () => LabsPortfolioDriveSyncMeta;
   writeSyncMeta: (meta: LabsPortfolioDriveSyncMeta) => void;
+  /** Row lists that merge from what both devices last shared. See `labsDriveRowBase.ts`. */
+  rowBase?: Omit<LabsDriveRowBaseConfig, 'appFolderName'>;
   /** Backup fields that change without an edit. A push that would change only these is skipped. */
   selfMovingFields?: readonly string[];
   subscribeLocalChanges: (onChange: (event: LabsDrivePortfolioLocalChangeEvent) => void) => () => void;
