@@ -23,7 +23,7 @@ paths:
 
 Read [`PLAYBACK_HOOK_PATTERN.md`](../../src/shared/hooks/PLAYBACK_HOOK_PATTERN.md) and [`PLAYBACK_RENDERING_AUDIT.md`](../../src/shared/music/PLAYBACK_RENDERING_AUDIT.md) first. Smokes: `e2e/playback-ui-regressions.spec.ts`.
 
-- **When a sound plays:** read [`SHARED_AUDIO_PLATFORM.md`](../../docs/SHARED_AUDIO_PLATFORM.md) before you change it. Queue every click and note ahead on the audio clock, by more than a slow frame lasts. Never play one from an animation frame or an effect at the moment it is due: those are this repo's late, lost and doubled beats.
+- **When a sound plays:** read [`SHARED_AUDIO_PLATFORM.md`](../../docs/SHARED_AUDIO_PLATFORM.md) before you change it. Queue every click and note ahead on the audio clock, by 0.25 s or more (charts 1 s). Never play one from an animation frame or an effect at the moment it is due: those are this repo's late, lost and doubled beats.
 - **Loading:** `!data` is not "not found". Derive `activeSong = draft ?? live.entity` while rendering.
 - **Stable props:** no inline `{}` into `DrumNotationMini`, score renderers or pickers in portals.
 - **Stop:** check `playbackGenerationRef` after every `await`, and use the real `stopAll()`. Test stopping during a slow `ensureInstrument`.
