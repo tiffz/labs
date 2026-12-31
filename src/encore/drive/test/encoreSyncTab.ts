@@ -24,6 +24,9 @@ import { valueAt } from '../mergeThreeWay';
 import { defaultRepertoireExtrasRow, parseRepertoireWire, repertoireExtrasFromWire } from '../repertoireWire';
 import { ENCORE_KINDS, changeSettings, changeShow, changeSong, viewOf } from './libraryAsPlaces';
 
+// Each tab loads the app's modules anew. On a busy CI runner two of them took more than the usual 5 seconds.
+vi.setConfig({ hookTimeout: 60_000 });
+
 export const LIBRARY_FILE_ID = 'repertoire-file';
 export const TOKEN = 'test-token';
 
