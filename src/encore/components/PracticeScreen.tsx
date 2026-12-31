@@ -143,21 +143,20 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
 }: PracticeScreenBodyProps): React.ReactElement {
   const theme = useTheme();
 
-  const practicingSongsCacheRef = useRef<EncoreSong[]>([]);
   const venueOptionsCacheRef = useRef<string[]>([]);
   const panelSongPerformancesCacheRef = useRef<EncorePerformance[]>([]);
 
   const clientId =
     (import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined)?.trim() ?? '';
 
-  const practicingSongs = useMemo(() => {
-    if (!practiceTabActive) return practicingSongsCacheRef.current;
-    const next = songs
-      .filter((s) => Boolean(s.practicing))
-      .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-    practicingSongsCacheRef.current = next;
-    return next;
-  }, [practiceTabActive, songs]);
+  // `songs` is already frozen while the tab is hidden.
+  const practicingSongs = useMemo(
+    () =>
+      songs
+        .filter((s) => Boolean(s.practicing))
+        .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })),
+    [songs],
+  );
 
   const [playlistField, setPlaylistField] = useState('');
   useEffect(() => {
