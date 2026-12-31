@@ -57,6 +57,7 @@ const loadPdfGenerator = () =>
 import { createAppAnalytics } from '../shared/utils/analytics';
 import { triggerBlobDownload } from '../shared/utils/triggerBlobDownload';
 import SkipToMain from '../shared/components/SkipToMain';
+import { useIsTouchPointer } from '../shared/layout/useViewportMatch';
 
 const analytics = createAppAnalytics('zines');
 
@@ -224,6 +225,7 @@ const App: React.FC = () => {
   const [_pendingPlaceholderSlot, setPendingPlaceholderSlot] = useState<string | null>(null);
   void _pendingPlaceholderSlot; // Used by placeholder file input handler
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const touch = useIsTouchPointer();
   
   // =============================================
   // Derived state: Minizine slot images
@@ -1375,7 +1377,7 @@ const App: React.FC = () => {
     >
       <div aria-hidden="true" className={minimal ? 'text-2xl mb-1' : 'text-4xl mb-2'}>{isDraggingFiles ? '📥' : '🖼️'}</div>
       <p className={`font-heading font-bold text-teal-700 ${minimal ? 'text-base' : 'text-lg'}`}>
-        {isDraggingFiles ? 'Drop images here!' : 'Click or drag images to upload'}
+        {isDraggingFiles ? 'Drop images here!' : touch ? 'Tap to upload images' : 'Click or drag images to upload'}
       </p>
       {!minimal && (
         <p className="text-sm text-stone-500 mt-2">

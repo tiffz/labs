@@ -16,6 +16,7 @@ import {
   type PanelTextBlock,
   type SfxLoudness,
 } from '../../shared/comic';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import { LabsWikimediaImageField, type LabsWikimediaImageResult } from '../../shared/media';
 import type { ScrapboardBoardState } from '../hooks/useScrapboardBoard';
 import { ScrapboardArrangementField } from './ScrapboardArrangementField';
@@ -52,6 +53,7 @@ export function ScrapboardPanelTextEditor({ board }: ScrapboardPanelTextEditorPr
     randomizePanelStaging,
     randomizePhotos,
   } = board;
+  const touch = useIsTouchPointer();
   const fill = fills.find((row) => row.panelIndex === selectedPanelIndex);
   const blocks = fill?.blocks ?? [];
   const panelBackground = fill?.backgroundImage ?? null;
@@ -133,7 +135,7 @@ export function ScrapboardPanelTextEditor({ board }: ScrapboardPanelTextEditorPr
   return (
     <section className="scrapboard-panel-text scrapboard-controls__section" data-testid="scrapboard-panel-text">
       <h2 className="scrapboard-section-title">Panel {selectedPanelIndex + 1}</h2>
-      <p className="scrapboard-section-hint">Click a panel on the page, or pick a tab.</p>
+      <p className="scrapboard-section-hint">{touch ? 'Tap' : 'Click'} a panel on the page, or pick a tab.</p>
 
       <div className="scrapboard-panel-tabs" role="tablist" aria-label="Panels">
         {layout.panels.map((_, index) => {

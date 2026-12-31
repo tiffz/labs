@@ -497,8 +497,7 @@ function BpmMultiDemo({
         <header>inline panel (embed in a chip / menu)</header>
         <div
           style={{
-            width: 300,
-            maxWidth: '100%',
+            maxWidth: 300,
             border: '1px solid var(--theme-border, #d5d9e2)',
             borderRadius: 10,
             padding: 12,
@@ -924,6 +923,7 @@ function StagedUploadPanelDemo() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button
           type="button"
+          className="ui-demo-button"
           onClick={() =>
             staged.stageFiles([
               new File([new Uint8Array(48_000)], 'Bedroom demo.mp3', { type: 'audio/mpeg' }),
@@ -933,7 +933,11 @@ function StagedUploadPanelDemo() {
         >
           Stage 2 files
         </button>
-        <button type="button" onClick={() => staged.stageLink('https://drive.google.com/file/d/demo/view')}>
+        <button
+          type="button"
+          className="ui-demo-button"
+          onClick={() => staged.stageLink('https://drive.google.com/file/d/demo/view')}
+        >
           Stage a Drive link
         </button>
       </div>

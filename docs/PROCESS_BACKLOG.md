@@ -55,7 +55,7 @@ What can lose data is in the list above.
 - P2 (owner): Encore opens on a table, not on what to do next, and scores each original by stage. Options: a front door, no row score, fewer default columns, Originals as its own app.
 - P2 `wrong-io-tier`: Zine Studio keeps full pages as data URLs; use blobs.
 - P2: Encore song page links and both bulk imports skip the owned-or-copy rule (ADR 0029). Also merge the upload wrappers, file-type lists and Drive URL parsers.
-- P3: Encore's empty Performances screen is a help page, and empty Repertoire shows "Add song" twice.
+- P3: Encore's empty Performances screen is a help page.
 - P3 (owner): Encore's Originals has no stated limits, "Spark It" (ADR 0012) was never built, and nobody has judged whether Wrapped earns its keep.
 - P3: Zine Studio's BookReader prepares every page before it opens.
 - P3 `main-thread-jank`: Stanza blocks for 60 to 80 ms at a time in playback (dev). Profile `vite preview` first.

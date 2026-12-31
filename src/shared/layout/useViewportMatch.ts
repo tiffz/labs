@@ -55,3 +55,13 @@ export function useViewportMatch(query: string): boolean {
 export function useIsNarrowViewport(maxWidthPx = 900): boolean {
   return useViewportMatch(`(max-width: ${maxWidthPx}px)`);
 }
+
+/**
+ * True when the main pointer is a finger.
+ *
+ * For the words of a hint: "tap" and "pinch" in place of "click", "scroll" and "drop". Do not use
+ * the width for that. A narrow window on a laptop still has a mouse, and a tablet is wide.
+ */
+export function useIsTouchPointer(): boolean {
+  return useViewportMatch('(pointer: coarse)');
+}

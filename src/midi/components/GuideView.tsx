@@ -27,7 +27,7 @@ export function GuideView() {
       }}>
         Follow the highlighted step. Play the notes when the metronome cues you.
       </Typography>
-      <Stack direction="row" spacing={1} className="midi-riff-steps" sx={{
+      <Stack direction="row" spacing={1} useFlexGap className="midi-riff-steps" sx={{
         flexWrap: "wrap"
       }}>
         {riff.steps.map((step, i) => (

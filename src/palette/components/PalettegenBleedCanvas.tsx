@@ -4,6 +4,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import type { ReactElement } from 'react';
 
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import type { PalettegenGalleryEntry } from '../hooks/usePalettegenGallery';
 
 export type PalettegenBleedCanvasProps = {
@@ -22,13 +23,16 @@ function textColorForHex(hex: string): string {
 }
 
 export function PalettegenBleedCanvas({ entry, onCopied, onUseAsSeed }: PalettegenBleedCanvasProps): ReactElement {
+  const touch = useIsTouchPointer();
   if (!entry) {
     return (
       <div className="palettegen-bleed palettegen-bleed--empty" data-testid="palettegen-bleed">
         <div className="palettegen-bleed__empty-art" aria-hidden />
         <div className="palettegen-bleed__empty-copy">
           <p className="palettegen-bleed__empty-title">Your palette fills the room</p>
-          <p className="palettegen-bleed__empty-hint">Regenerate palettes, drop photos anywhere, or open Style to tune the look.</p>
+          <p className="palettegen-bleed__empty-hint">
+            Regenerate palettes{touch ? '' : ', drop photos anywhere,'} or open Style to tune the look.
+          </p>
         </div>
       </div>
     );

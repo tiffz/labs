@@ -114,6 +114,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {"name":"AppShellLayout","kind":"component","path":"src/shared/layout/AppShellLayout.tsx","summary":"Shared column → workbench → scroll → content + footer shell."},
   {"name":"useViewportMatch","kind":"hook","path":"src/shared/layout/useViewportMatch.ts","summary":"Live `matchMedia` result, correct from the first render onward."},
   {"name":"useIsNarrowViewport","kind":"hook","path":"src/shared/layout/useViewportMatch.ts","summary":"True while the viewport is at or below `maxWidthPx`."},
+  {"name":"useIsTouchPointer","kind":"hook","path":"src/shared/layout/useViewportMatch.ts","summary":"True when the main pointer is a finger."},
   {"name":"LabsWikimediaImageField","kind":"component","path":"src/shared/media/LabsWikimediaImageField.tsx","summary":"Dense Wikimedia picker: closed state shows a thumbnail (or empty slot); click opens an `AnchoredPopover` with {@link LabsWikimediaImageSearch} — or embed search inline."},
   {"name":"LabsWikimediaImageSearch","kind":"component","path":"src/shared/media/LabsWikimediaImageSearch.tsx","summary":"Wikimedia Commons photo search with a client-side license filter."},
   {"name":"useLabsDownloadFormatMenu","kind":"hook","path":"src/shared/media/convert/useLabsDownloadFormatMenu.tsx","summary":"One download button, any number of formats."},

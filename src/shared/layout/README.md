@@ -39,6 +39,10 @@ Shared breakpoint scale and checklist: [`docs/RESPONSIVE_DESIGN.md`](../../../do
 
 Shell padding tokens (`--labs-shell-pad-*`) step at 640px / 900px. Apps should collapse toolbars and lower grid `minmax` under those widths rather than inventing one-off breakpoints.
 
+## Rows that scroll sideways
+
+A phone shows no scroll bar, so a row cut at the edge looks broken, or complete. Put `ref={fadeScrollEdge}` ([`fadeScrollEdge.ts`](fadeScrollEdge.ts)) on the element that scrolls: it fades the right edge while more of the row lies there.
+
 ## In-content sticky chrome
 
 When a panel scrolls but toolbars inside it should stick (not the global app header), use [`in-content-sticky.css`](in-content-sticky.css):

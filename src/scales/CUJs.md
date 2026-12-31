@@ -18,7 +18,7 @@ Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
 ### Success criteria
 
-- Input gateway only appears when no enabled MIDI device and mic is inactive.
+- Input gateway only appears when no enabled MIDI device and mic is inactive. "Not now", Escape or a click outside closes it; starting a scale asks again.
 - Session screen responds to note input without multi-second freeze.
 
 ### Automation

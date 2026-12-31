@@ -1,3 +1,4 @@
+import { fadeScrollEdge } from '../../shared/layout/fadeScrollEdge';
 import { handleSpaLinkClick, zineboxLibraryHref, type ZineboxLibraryParams } from '../routes/zineboxHash';
 
 type LibraryFilterPillsProps = {
@@ -21,7 +22,7 @@ export default function LibraryFilterPills({
 
   return (
     <div className="zinebox-filter-pills-wrap">
-      <div className="zinebox-filter-pills" role="toolbar" aria-label="Library filters">
+      <div className="zinebox-filter-pills" role="toolbar" aria-label="Library filters" ref={fadeScrollEdge}>
       <a
         href={pillHref({ filter: 'all', source: null, tag: null })}
         className={`zinebox-pill${statusActive('all') ? ' zinebox-pill--active' : ''}`}

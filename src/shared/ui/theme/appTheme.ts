@@ -133,6 +133,20 @@ function buildTypography(config: AppThemeConfig) {
   };
 }
 
+/**
+ * Side padding in px for a button with an edge you can see: filled or outlined.
+ *
+ * In pixels on purpose. It used to be a multiple of the app's 4px or 5px spacing unit, which left
+ * 5 to 10px, so the words nearly touched the edge. A text button has no edge, so it keeps the tight
+ * padding that lines it up with the text around it.
+ */
+function edgePadding(paddingInline: number) {
+  return [
+    { props: { variant: 'contained' as const }, style: { paddingInline } },
+    { props: { variant: 'outlined' as const }, style: { paddingInline } },
+  ];
+}
+
 function buildTheme(config: AppThemeConfig): Theme {
   const readable = Boolean(config.readable);
   const polish = Boolean(config.materialPolish);
@@ -189,14 +203,17 @@ function buildTheme(config: AppThemeConfig): Theme {
             paddingInline: theme.spacing(readable ? 1.75 : 1.5),
             ...(readable ? { fontSize: '1rem' } : {}),
             ...(polish ? { letterSpacing: '0.02em' } : {}),
+            variants: edgePadding(16),
           }),
           sizeSmall: ({ theme }) => ({
             minHeight: readable ? 36 : 32,
             paddingInline: theme.spacing(1.25),
+            variants: edgePadding(12),
           }),
           sizeLarge: ({ theme }) => ({
             minHeight: readable ? 52 : 44,
             paddingInline: theme.spacing(readable ? 2.25 : 2),
+            variants: edgePadding(20),
           }),
           ...(polish
             ? {

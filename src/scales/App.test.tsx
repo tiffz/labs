@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LabsBlockingJobProvider } from '../shared/jobs/LabsBlockingJobContext';
 import App from './App';
 
@@ -23,5 +23,23 @@ describe('Learn Your Scales App', () => {
       </LabsBlockingJobProvider>,
     );
     expect(screen.getByText(/skip to main content/i)).toBeInTheDocument();
+  });
+
+  it('lets you look around without a piano, and asks again when you start', async () => {
+    render(
+      <LabsBlockingJobProvider>
+        <App />
+      </LabsBlockingJobProvider>,
+    );
+    const askingForInput = () => screen.queryByRole('dialog', { name: 'Connect your piano' });
+
+    await waitFor(() => expect(askingForInput()).toBeInTheDocument());
+    fireEvent.keyDown(askingForInput()!, { key: 'Escape' });
+    await waitFor(() => expect(askingForInput()).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: /practice now/i }));
+    await waitFor(() => expect(askingForInput()).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(askingForInput()).toBeNull());
   });
 });

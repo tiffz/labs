@@ -4,6 +4,7 @@ import { DndContext } from '@dnd-kit/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useLabsBlockingJobs } from '../../shared/jobs/LabsBlockingJobContext';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import { mockImportFromDrive, ZINEBOX_E2E_SCROLL_GRID_COMIC_COUNT } from '../db/mockDriveImport';
 import { importLocalPdfFiles } from '../drive/importLocalPdfs';
 import { useStackDnD } from '../hooks/useStackDnD';
@@ -53,6 +54,7 @@ export default function LibraryView({
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [localBatchFiles, setLocalBatchFiles] = useState<File[] | null>(null);
   const [activeStack, setActiveStack] = useState<ZineboxCollection | null>(null);
+  const touch = useIsTouchPointer();
   const { dndContextProps, dragOverlay } = useStackDnD(comics, collections);
 
   const hydrated = comicsHydrated && collectionsHydrated;
@@ -237,7 +239,11 @@ export default function LibraryView({
         <div className="zinebox-library-body zinebox-library-body--empty">
           <div className="zinebox-empty__body">
             <h2>Start your library</h2>
-            <p>Drop PDF zines anywhere on this page, or click Upload zines in the header.</p>
+            <p>
+              {touch
+                ? 'Tap Upload zines to add your PDFs.'
+                : 'Drop PDF zines anywhere on this page, or click Upload zines in the header.'}
+            </p>
           </div>
           {importFeedback}
         </div>
