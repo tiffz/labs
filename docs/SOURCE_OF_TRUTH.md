@@ -4,29 +4,8 @@ Use this file as the canonical map for where engineering guidance lives.
 
 ## Precedence
 
-When guidance conflicts, resolve in this order:
-
-1. Enforced configuration and code
-   - `package.json` scripts
-   - `.github/workflows/*.yml`
-   - `.husky/*`
-   - `vite.config.ts`, `playwright.config.ts`, `tsconfig.json`
-   - `eslint.config.js` (includes enforced `jsx-a11y` rules)
-   - Cursor rules — see [`.cursor/rules/README.md`](../.cursor/rules/README.md) (not a partial list here)
-   - Test-based guardrails: `src/shared/importBoundaries.test.ts`, `src/shared/spaGuardrails.test.ts`
-2. `DEVELOPMENT.md` (repo-level architectural decisions)
-   2a. `docs/adr/*.md` — accepted Architecture Decision Records ([`docs/adr/README.md`](adr/README.md)); durable context and alternatives. If an ADR and `DEVELOPMENT.md` diverge on intent, reconcile in one PR; default to the **newer accepted ADR** for architectural intent until `DEVELOPMENT.md` is updated.
-3. `STYLE_GUIDE.md` (TypeScript + UI/A11y conventions for editing code)
-4. `docs/USER_COPY_STYLE.md` (default voice and patterns for user-visible copy; app `COPY_STYLE.md` files add domain-only rules)
-5. Root `README.md` (onboarding and command quick reference)
-6. App-level docs (`src/<app>/README.md`, `src/<app>/AGENTS.md`, `src/<app>/DEVELOPMENT.md`)
-7. Root `AGENTS.md` (cross-cutting agent workflow; legacy: `GEMINI.md` redirects here)
-
-### Agent precedence (coding assistants)
-
-When **AI agents** receive conflicting instructions, use [`AGENTS.md`](../AGENTS.md) § Agent precedence (user chat → user rules/skills → nearest AGENTS.md + scoped rules → app README → DEVELOPMENT.md). Human doc precedence above still applies when the user has not given explicit chat overrides.
-
-**The two orderings are intentional, not a conflict:** the human list ranks _documents_ by authority for what the codebase policy is; the agent list ranks _instruction sources_ for what to do this session. Both agree that enforced config beats prose, and session-scoped user instructions never rewrite repo policy.
+When guidance conflicts, follow [`AGENTS.md`](../AGENTS.md) § Precedence, the only order. If an ADR and
+`DEVELOPMENT.md` differ, fix both in one pull request.
 
 ## Scope by Document Type
 
@@ -71,14 +50,14 @@ When **AI agents** receive conflicting instructions, use [`AGENTS.md`](../AGENTS
 
 Full checklist: [`DOCUMENTATION_STRATEGY.md`](DOCUMENTATION_STRATEGY.md) § Maintaining docs (agents).
 
-Short form: `AGENTS.md` routes → skill/rule → one canonical doc. Add what the agent lacks; omit what it knows ([Agent Skills](https://agentskills.io/home) progressive disclosure). When paths change, update nested `src/<app>/AGENTS.md` Start-here lists in the same PR.
+Short form: skill or rule → one canonical doc. Add what the agent lacks; omit what it knows ([Agent Skills](https://agentskills.io/home) progressive disclosure). When paths change, update nested `src/<app>/AGENTS.md` Start-here lists in the same PR.
 
 ## Audit Targets
 
 During code review and **quarterly maintenance** (or after major agent-workflow changes), verify:
 
 - [`AGENTS.md`](../AGENTS.md), [`.cursor/rules/README.md`](../.cursor/rules/README.md), [`.cursor/skills/README.md`](../.cursor/skills/README.md), and commands in `package.json` stay aligned.
-- Each repo skill under [`.cursor/skills/`](../.cursor/skills/README.md): `name` matches directory; `description` includes trigger keywords for its workflow; task routing table in `AGENTS.md` still points at the skill. Run `npm run check:agent-docs` (and optional `npx skills-ref validate .cursor/skills/<name>` per [Agent Skills spec](https://agentskills.io/specification)).
+- Each repo skill under [`.cursor/skills/`](../.cursor/skills/README.md): `name` matches directory; `description` includes trigger keywords for its workflow; at most 200 characters. Run `npm run check:agent-docs` (and optional `npx skills-ref validate .cursor/skills/<name>` per [Agent Skills spec](https://agentskills.io/specification)).
 - CI behavior described in docs matches `.github/workflows/*`.
 - Hook behavior described in docs matches `.husky/*`.
 - Shared boundary documentation matches `src/shared/importBoundaries.test.ts`.
@@ -87,6 +66,6 @@ During code review and **quarterly maintenance** (or after major agent-workflow 
 - SPA shell policy in `DEVELOPMENT.md` ("SPA Shell Hardening", "Accessibility Baseline", "Cross-Platform Viewport", "Bundle Splitting") matches:
   - `src/shared/spaGuardrails.test.ts` (asserts every `src/*/index.html` and `App.tsx` follows the policy)
   - `src/shared/templates/app-index.starter.html` (canonical HTML starter)
-  - `.cursor/rules/app-entry-html.mdc`, `.cursor/rules/spa-css-conventions.mdc`, `.cursor/rules/react-a11y.mdc`
+  - `.cursor/rules/platform.mdc`, `.cursor/rules/ui.mdc`
   - `eslint.config.js` enforced `jsx-a11y` rule set
   - `vite.config.ts` `manualChunks` map and `transformIndexHtml` install-block script

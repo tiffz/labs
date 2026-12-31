@@ -16,7 +16,7 @@ Reference photos are shown via OAuth **thumbnail URLs** in `<img>` elements (wit
 
 ## Design
 
-**Linen (polished)** — editorial serif wordmark, layered linen canvas, segmented tabs, preview hover zoom, sage accent `#5f8566`.
+**Linen (polished)** — editorial serif wordmark, layered linen canvas, segmented tabs, preview hover zoom, sage accent `#4a6f51`.
 
 Full principles for agents: [`DESIGN.md`](DESIGN.md) · upload UX: [`UPLOAD_UX.md`](UPLOAD_UX.md) · tokens: [`design/linenTheme.ts`](design/linenTheme.ts)
 

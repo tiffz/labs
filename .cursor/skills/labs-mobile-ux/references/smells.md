@@ -58,14 +58,14 @@ whenever it is not the default.
 **Menu of pills.** A menu whose rows are outlined buttons. _Fix:_ plain rows, one hover wash.
 
 **Tiny tap target.** **(M)** as `small-target`. _Fix:_ coarse-pointer bump, per
-[`responsive-design.mdc`](../../../rules/responsive-design.mdc) item 7. Inside a field's edge, where
+[`ui.mdc`](../../../rules/ui.mdc) § Layout. Inside a field's edge, where
 a full-size target would break the field, the hard floor is enough.
 
 **Stretched field.** A number field grown to 300px with its value adrift in the middle. _Fix:_ grow
 with `flex: 1`, cap with `max-width`.
 
 **Competing primaries.** Two or three filled buttons in one phone screen. _Fix:_ one primary
-([`ux-restraint.mdc`](../../../rules/ux-restraint.mdc) rule 4).
+([`ui.mdc`](../../../rules/ui.mdc) § Take away first).
 
 **Hover or drag only.** A tooltip, reveal-on-hover button, or HTML5 drag-and-drop with no tap path.
 _Fix:_ § Mobile interaction parity.

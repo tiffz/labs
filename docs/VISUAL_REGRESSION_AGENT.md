@@ -2,7 +2,7 @@
 
 How AI agents review screenshot diffs, decide update vs bug, and keep baselines aligned with **Linux CI** (canonical).
 
-Related: [`REGRESSION_WORKFLOW.md`](REGRESSION_WORKFLOW.md) · skill [`labs-visual-regression`](../.cursor/skills/labs-visual-regression/SKILL.md) · rule [`.cursor/rules/visual-regression-agent.mdc`](../.cursor/rules/visual-regression-agent.mdc)
+Related: [`REGRESSION_WORKFLOW.md`](REGRESSION_WORKFLOW.md) · skill [`labs-visual-regression`](../.cursor/skills/labs-visual-regression/SKILL.md) · rule [`.cursor/rules/testing.mdc`](../.cursor/rules/testing.mdc)
 
 ## Why agents care
 
@@ -63,7 +63,7 @@ Or locally after `npm run test:e2e:visual`:
 
 ### 2. Review each failure (human or vision)
 
-Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) (skill [`labs-visual-judge`](../.cursor/skills/labs-visual-judge/SKILL.md)) — Tier 1 must-fix rows are never baselined over. Summary verdicts:
+Classify every diff triplet against [`VISUAL_JUDGE_RUBRIC.md`](VISUAL_JUDGE_RUBRIC.md) — Tier 1 must-fix rows are never baselined over. Summary verdicts:
 
 | Verdict            | Signals                                                                                                                                | Action                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |

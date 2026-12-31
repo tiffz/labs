@@ -3,8 +3,8 @@
   "usageWindowDays": 90,
   "usageUpdated": null,
   "tiers": {
-    "protected": "Do not regress. Full rigor: labs-qa-review + labs-ux-review on major changes, blocking visual/e2e, guardrails required, no sweeping rewrite without an architecture pass.",
-    "standard": "Normal rigor: scoped tests, the labs-local-review trio at merge, gates by usual right-sizing.",
+    "protected": "Do not regress. Full rigor: labs-review-qa + labs-review-ux-design on major changes, blocking visual/e2e, guardrails required, no sweeping rewrite without an architecture pass.",
+    "standard": "Normal rigor: scoped tests, skill labs-review for a large, risky or unfamiliar change.",
     "experimental": "Move fast: sweeping changes fine with minimal testing; skip heavy gates; promote when usage rises or it graduates to stable."
   },
   "apps": {

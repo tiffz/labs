@@ -18,7 +18,7 @@ Nested **`AGENTS.md`** for Cat Clicker. Root policy: [`../../AGENTS.md`](../../A
 ## Pitfalls
 
 - **ECS boundaries** — game logic in systems/components; do not bypass the world projection layer (see `WorldProjectionConsistency.test.ts`).
-- **Large shell:** `App.tsx` (~740 lines) — use skill `labs-component-decomposition` before adding major UI blocks.
+- **Large shell:** `App.tsx` (~740 lines) — follow [`COMPONENT_DECOMPOSITION_PATTERN.md`](../../docs/COMPONENT_DECOMPOSITION_PATTERN.md) before adding major UI blocks.
 - **No cross-app imports** — shared code only via `src/shared/**`.
 
 ## Tests

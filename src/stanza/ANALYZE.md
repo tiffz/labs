@@ -12,7 +12,7 @@ UX contract for optional upload analysis (tempo, section suggestions). Product s
 ## Agent pointers
 
 - Tempo/octave regressions: update TEST_MATRIX + run `ioiTempoHint.test.ts`.
-- Scope rule: [`.cursor/rules/beat-analysis-scope.mdc`](../../.cursor/rules/beat-analysis-scope.mdc).
+- Scope rule: [`.cursor/rules/stanza.mdc`](../../.cursor/rules/stanza.mdc).
 - Do not reintroduce `src/beat/` app routes.
 
 ## Beat 1 anchor (phase vs BPM)

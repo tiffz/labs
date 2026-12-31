@@ -28,7 +28,7 @@ Post it before any question, picture or code, in under 250 words. Read [`docs/TA
 
 - A long spec is input, not a to-do list. Most of it goes under Later.
 - **Ask nothing before the pictures. Decide, write it under "I assumed", and show them.** In a test, agents asked 108 questions, and the answers would have corrected 2 of 36 drafts. Ask only when the request can mean two different things to build, or when it touches sign-in, spending, copyright or the loss of a feature ([`AGENTS.md`](../../../AGENTS.md) § Ask first).
-- The card is the journey sketch that [`ux-journey-mandatory.md`](../../rules/ux-journey-mandatory.md) asks for.
+- The card is the journey sketch that [`AGENTS.md`](../../../AGENTS.md) § Always asks for.
 
 ## 2. Show three pictures
 

@@ -97,7 +97,7 @@ no pull-then-rewrite recovery (QA-6); tab-close flush lacks keepalive/persisted 
 
 ## UX (restraint-led — validates the UX-restraint rules)
 
-The reviewer found exactly the over-design classes the new `ux-restraint` rules target:
+The reviewer found exactly the over-design classes the new UX restraint rules target:
 
 - **Empty library duplicates its CTAs and instruction ⨯restraint#3** (UX-1) — header
   shows "Add song"+"Import" + a sentence, and the card below repeats both + the sentence.

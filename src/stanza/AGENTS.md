@@ -9,7 +9,7 @@ Nested **`AGENTS.md`** for Stanza. Root policy: [`../../AGENTS.md`](../../AGENTS
 3. [`../../docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) — transport clocks, loop/skip invariants, test map.
 4. [`../../docs/STANZA_RESILIENCE.md`](../../docs/STANZA_RESILIENCE.md) — long-session stability, wake lock, crash observability.
 5. **Undo:** [`../shared/undo/README.md`](../shared/undo/README.md) — keyboard-first; `persistSong` commit boundaries.
-6. `.cursor/rules/stanza-viewer-layout.mdc` — no viewer width in `sx`; CSS tokens only.
+6. `.cursor/rules/stanza.mdc` — no viewer width in `sx`; CSS tokens only.
 
 ## Layout contract
 
@@ -46,10 +46,10 @@ When changing Stanza backup / restore:
 4. **Conflict merge must `markPullSucceeded()`** — otherwise auto-push stays gated on a fresh device.
 5. **README + envelope comments** stay aligned with on-disk folders (`main_audio/`, `stem_audio/`).
 
-Rule: `.cursor/rules/stanza-drive-sync.mdc`
+Rule: `.cursor/rules/drive-sync.mdc`
 
 ## Viewer layout checklist (agents)
 
 1. Song viewer layout is **CSS-only** — see `LAYOUT.md` and `stanza-viewer-layout.css`.
 2. E2e asserts horizontal alignment and that the media stack sits above the library footer (`e2e/stanza-viewer-layout.spec.ts`).
-3. **Never** cap the library panel with `max-height: *vh` + viewport lock — it obscures the video (see `.cursor/rules/stanza-viewer-layout.mdc`).
+3. **Never** cap the library panel with `max-height: *vh` + viewport lock — it obscures the video (see `.cursor/rules/stanza.mdc`).

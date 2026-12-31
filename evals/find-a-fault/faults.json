@@ -1,0 +1,223 @@
+[
+  {
+    "app": "count",
+    "id": "count-plus-dead",
+    "what": "The +1 button beside the tempo does nothing: the number stays the same.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/count/components/BpmControl.tsx",
+        "find": "bpm + 1)",
+        "put": "bpm)"
+      }
+    ]
+  },
+  {
+    "app": "count",
+    "id": "count-voice-off-lit",
+    "what": "The VOICE button is lit green like a switched-on button while it says OFF.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/count/App.tsx",
+        "find": "`pulse-sound-toggle ${voiceGain > 0 ? \"is-active\" : \"\"}`",
+        "put": "\"pulse-sound-toggle is-active\""
+      }
+    ]
+  },
+  {
+    "app": "count",
+    "id": "count-profiles-clipped",
+    "what": "The PROFILES button at the top right is cut off, so its word is not whole.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/count/styles/pulse.css",
+        "find": ".pulse-header-btn {",
+        "put": ".pulse-header-btn { max-width: 74px; overflow: hidden; white-space: nowrap;"
+      }
+    ]
+  },
+  {
+    "app": "count",
+    "id": "count-play-jump",
+    "what": "The beats and everything under the big play button jump down when the beat starts, and back up when it stops.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/count/styles/pulse.css",
+        "find": ".pulse-play-btn.is-active {",
+        "put": ".pulse-play-btn.is-active { margin-bottom: 64px;"
+      }
+    ]
+  },
+  {
+    "app": "count",
+    "id": "count-tempos-uneven",
+    "what": "The small tempo buttons (40, 50, 60 and so on) do not line up: every third one sits lower than its row.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/count/styles/pulse.css",
+        "find": ".pulse-bpm-preset {",
+        "put": ".pulse-bpm-preset:nth-child(3n) { position: relative; top: 7px; } .pulse-bpm-preset {"
+      }
+    ]
+  },
+  {
+    "app": "count",
+    "id": "count-still-says-play",
+    "what": "The big button still says PLAY while the beat is running, when it should say STOP.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/count/App.tsx",
+        "find": "playing ? \"STOP\" : \"PLAY\"",
+        "put": "\"PLAY\""
+      }
+    ]
+  },
+  {
+    "app": "sight",
+    "id": "sight-practice-grey",
+    "what": "The main Practice button on the first screen is dull grey and looks switched off, though it works.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/sight/components/landing/SightHero.tsx",
+        "find": "height: 52,",
+        "put": "height: 52, bgcolor: \"#2a2a2e\", color: \"#5c5c63\","
+      }
+    ]
+  },
+  {
+    "app": "sight",
+    "id": "sight-right-says-wrong",
+    "what": "After a right answer the app says \"Not quite\", beside a green tick.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/sight/components/reveal/CompactVerdict.tsx",
+        "find": "passed ? \"Correct\" : \"Not quite\"",
+        "put": "\"Not quite\""
+      }
+    ]
+  },
+  {
+    "app": "sight",
+    "id": "sight-exercises-dead",
+    "what": "The Exercises link on the first screen does nothing.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/sight/App.tsx",
+        "find": "onOpenMap: () => setPhase(\"map\")",
+        "put": "onOpenMap: () => {}"
+      }
+    ]
+  },
+  {
+    "app": "sight",
+    "id": "sight-swatches-uneven",
+    "what": "The two colour squares in a question are not level: the right one sits lower than the left one.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/sight/sight.css",
+        "find": ".sight-compare-swatches {",
+        "put": ".sight-compare-swatch:last-child { position: relative; top: 14px; } .sight-compare-swatches {"
+      }
+    ]
+  },
+  {
+    "app": "sight",
+    "id": "sight-question-faint",
+    "what": "The question above the colour squares is grey on grey and too faint to read easily.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/sight/sight.css",
+        "find": ".sight-prompt {",
+        "put": ".sight-prompt { opacity: 0.22;"
+      }
+    ]
+  },
+  {
+    "app": "sight",
+    "id": "sight-header-overlap",
+    "what": "In practice, the level name at the top is printed over the app's title, so both are hard to read.",
+    "phone": false,
+    "plant": [
+      {
+        "url": "/sight/sight.css",
+        "find": ".sight-level-nav {",
+        "put": ".sight-level-nav { position: relative; left: -110px;"
+      }
+    ]
+  },
+  {
+    "app": "drums",
+    "id": "drums-backspace-dead",
+    "what": "The delete-last-note button (a backspace arrow above the notation) does nothing.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/drums/App.tsx",
+        "find": "onDeleteLast: handleDeleteLast",
+        "put": "onDeleteLast: () => {}"
+      }
+    ]
+  },
+  {
+    "app": "drums",
+    "id": "drums-load-clipped",
+    "what": "The words on the Load rhythm button are cut off.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/drums/styles/drums.css",
+        "find": ".load-rhythm-button__label {",
+        "put": ".load-rhythm-button__label { max-width: 4.1rem; overflow: hidden;"
+      }
+    ]
+  },
+  {
+    "app": "drums",
+    "id": "drums-share-says-deleted",
+    "what": "After the share button is pressed, the message says \"Rhythm deleted\", though nothing was deleted.",
+    "phone": false,
+    "plant": [
+      {
+        "url": "/drums/App.tsx",
+        "find": "\"Link copied\"",
+        "put": "\"Rhythm deleted\""
+      }
+    ]
+  },
+  {
+    "app": "drums",
+    "id": "drums-notes-uneven",
+    "what": "In the note palette, every second column of single notes sits lower than its neighbours, so the rows are uneven.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/drums/styles/drums.css",
+        "find": ".palette-button-simple {",
+        "put": "td:nth-child(even) > .palette-button-simple { position: relative; top: 9px; } .palette-button-simple {"
+      }
+    ]
+  },
+  {
+    "app": "drums",
+    "id": "drums-play-jump",
+    "what": "Everything below the top bar jumps down when Play is pressed, and back up on Stop.",
+    "phone": "both",
+    "plant": [
+      {
+        "url": "/drums/styles/drums.css",
+        "find": ".collapsible-section-title {",
+        "put": ".playback-controls-bar:has(.stop-button) { margin-bottom: 72px; } .collapsible-section-title {"
+      }
+    ]
+  }
+]

@@ -30,7 +30,7 @@ something else catches it earlier or cheaper, this one is redundant.
   fetched and cached. Cost: unbounded.
 
 This repo's risk posture is deliberately lopsided: high tolerance for behaviour breakage, near-zero
-for durability ([`major-change-review-gates.md`](../.agents/rules/major-change-review-gates.md)).
+for durability ([`shipping.md`](../.agents/rules/shipping.md)).
 Checks should be lopsided the same way.
 
 **Q3 — Accuracy.** Of the last 10 failures, how many were real defects?
@@ -82,7 +82,7 @@ red when the thing it guards breaks. A check nobody can make fail is deleted or 
 cheap it is. Cheap insurance is only insurance if it pays out.
 
 This is the same rule as
-[`guardrails-must-be-falsifiable.md`](../.agents/rules/guardrails-must-be-falsifiable.md), applied
+[`testing.md`](../.agents/rules/testing.md), applied
 to CI jobs instead of test files, and for the same reason: this repo has shipped four guardrails
 that could not fail and two whose coverage excluded the code they governed.
 

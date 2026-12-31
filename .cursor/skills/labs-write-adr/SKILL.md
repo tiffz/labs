@@ -1,6 +1,6 @@
 ---
 name: labs-write-adr
-description: Adds or updates Labs Architecture Decision Records for material cross-cutting decisions. Use when changing client routing, static hosting, OAuth, storage, sync contracts, micro-app boundaries, import layers, or when the user asks for an ADR.
+description: Write or update an Architecture Decision Record. Use when changing client routing, hosting, OAuth, storage, sync contracts, app boundaries or import layers, or when asked for an ADR.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-write-adr/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
@@ -15,7 +15,7 @@ Add when a change is **hard to reverse**, **crosses apps or hosting**, or **will
 
 **Skip** for routine features, one-off UI, or internal refactors unless they establish a pattern others must follow.
 
-Read [`.agents/rules/architecture-decisions.mdc`](../../rules/architecture-decisions.mdc) if it is not already in your context.
+Read [`.agents/rules/platform.mdc`](../../rules/platform.mdc) if it is not already in your context.
 
 ## Format
 

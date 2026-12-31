@@ -6,10 +6,10 @@ Index: [`docs/CRITICAL_USER_JOURNEYS.md`](../../docs/CRITICAL_USER_JOURNEYS.md).
 
 **Primary goal:** Open Zines and navigate spreads.
 
-| Step | Action           | Performance budget (p95)                                                                                                   | Verification                   |
-| ---- | ---------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| 1    | Open `/zines/`   | Reader chrome ≤ 3 s (dev hard refresh)                                                                                     | `e2e/smoke/app-shells.spec.ts` |
-| 2    | Navigate spreads | Page turn ≤ `DEFAULT_INTERACTION_BUDGET_MS` (400 ms); display tier stays https-only (rule `zines-image-display-tiers.mdc`) | manual                         |
+| Step | Action           | Performance budget (p95)                                                                               | Verification                   |
+| ---- | ---------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| 1    | Open `/zines/`   | Reader chrome ≤ 3 s (dev hard refresh)                                                                 | `e2e/smoke/app-shells.spec.ts` |
+| 2    | Navigate spreads | Page turn ≤ `DEFAULT_INTERACTION_BUDGET_MS` (400 ms); display tier stays https-only (rule `zines.mdc`) | manual                         |
 
 ## CUJ-002: Make a minizine print sheet
 

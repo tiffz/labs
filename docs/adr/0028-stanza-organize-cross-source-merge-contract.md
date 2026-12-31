@@ -5,7 +5,8 @@
 **Accepted** (July 2026) — the owner approved building the full Organize merge (detection, review UI,
 and both same-source and cross-source merge) to this contract. The merge apply-path is implemented and
 every clause below is enforced with a test (see **Implementation**). It still lands on `main` only
-after `labs-qa-review` and the owner's listen-test.
+after `labs-qa-review` and the owner's listen-test. **Amended 30 December 2026:** that review is now
+the agent `labs-review-qa`, sent by skill `labs-review`.
 
 ## Context
 

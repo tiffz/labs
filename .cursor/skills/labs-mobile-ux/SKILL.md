@@ -1,6 +1,6 @@
 ---
 name: labs-mobile-ux
-description: Find and fix what looks wrong on phones and tablets in a Labs app — picture it at seven widths with every menu open, read the contact sheets, check each against a named smell list, fix, re-shoot. Use when a user says an app "looks weird on mobile", "jumbled", "cramped", has "weird margins on phone", or asks to make an app responsive or check it on a narrow screen.
+description: Find and fix what looks wrong on phones and tablets. Use when an app looks weird, jumbled or cramped on mobile, has odd margins, or must be made responsive or checked on a narrow screen.
 ---
 
 <!-- AUTO-GENERATED from .agents/skills/labs-mobile-ux/SKILL.md — do not edit directly. Edit the source and run `npm run generate:agent-guidance`. -->
@@ -13,7 +13,7 @@ Inset bars, stacked gutters and a toolbar that strands its last button on a row 
 pass it. This skill covers that gap.
 
 Standards: [`docs/RESPONSIVE_DESIGN.md`](../../../docs/RESPONSIVE_DESIGN.md) § Conventions for Labs
-apps. Rule: [`responsive-design.mdc`](../../rules/responsive-design.mdc).
+apps. Rule: [`ui.mdc`](../../rules/ui.mdc).
 
 ## 1. Look at every width
 
@@ -58,11 +58,11 @@ sheet or panel) is new UI: post the [`labs-ux-journey`](../labs-ux-journey/SKILL
 Look again and read the new sheets. Then add a test that fails on the old code — the
 drums specs in `e2e/smoke/layout-heuristics-drums.spec.ts` show the shapes (rows share a top, a
 box stays inside its card). Revert the fix, watch it fail, restore it
-([`guardrails-must-be-falsifiable.mdc`](../../rules/guardrails-must-be-falsifiable.mdc)).
+([`testing.mdc`](../../rules/testing.mdc)).
 
 ## 5. Get a second eye on big changes
 
-For a layout restructure, run [`labs-ux-review`](../labs-ux-review/SKILL.md) and hand the reviewer
+For a layout restructure, send `labs-review-ux-design` (skill [`labs-review`](../labs-review/SKILL.md)) and hand it
 the contact sheets, not your diff, so it judges what a user sees.
 
 ## 6. Codify what was new

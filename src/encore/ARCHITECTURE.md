@@ -159,11 +159,11 @@ Writes: push marks → `pushDirtyShards` + manifest → the one file as safety n
 
 ## Media model
 
-Songs: `referenceLinks` / `backingLinks` as `EncoreMediaLink[]` — mutate via [`repertoire/songMediaLinks.ts`](repertoire/songMediaLinks.ts). Legacy `spotifyTrackId` / `youtubeVideoId` mirrored by helpers. Performances: `videos[]` + `primaryVideoId` (`performanceVideoModel`). Practice Listen↔Play DnD: `practiceResourceOrder.ts` + rule `encore-practice-resource-dnd.mdc`.
+Songs: `referenceLinks` / `backingLinks` as `EncoreMediaLink[]` — mutate via [`repertoire/songMediaLinks.ts`](repertoire/songMediaLinks.ts). Legacy `spotifyTrackId` / `youtubeVideoId` mirrored by helpers. Performances: `videos[]` + `primaryVideoId` (`performanceVideoModel`). Practice Listen↔Play DnD: `practiceResourceOrder.ts` + rule `encore.mdc`.
 
 ## Client performance (list tabs)
 
-Keep-alive tabs in `EncoreMainShell` (`display: none` when inactive). Gate heavy work with `listActive` / `heavyListTabActive`. Frozen tab bodies: `useEncoreTabFrozenSnapshot`. Prefer slice hooks over `useEncore()`. Media: control plane vs transport contexts so `timeupdate` does not re-render grids. Rule: `encore-list-tab-performance.mdc`. Budgets: [`CUJs.md`](CUJs.md) CUJ-001.
+Keep-alive tabs in `EncoreMainShell` (`display: none` when inactive). Gate heavy work with `listActive` / `heavyListTabActive`. Frozen tab bodies: `useEncoreTabFrozenSnapshot`. Prefer slice hooks over `useEncore()`. Media: control plane vs transport contexts so `timeupdate` does not re-render grids. Rule: `encore.mdc`. Budgets: [`CUJs.md`](CUJs.md) CUJ-001.
 
 MRT: stable row/cell `sx`, debounced search, accurate `columns` memo deps; virtualization defaults in `encoreMrtTableDefaults.ts`. Offscreen Drive thumbs: `useEncoreInViewport`.
 

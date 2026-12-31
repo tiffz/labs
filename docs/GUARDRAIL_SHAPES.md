@@ -1,7 +1,7 @@
 # Guardrails must be falsifiable: the case histories
 
 The rule and its checklist are in
-[`guardrails-must-be-falsifiable.md`](../.agents/rules/guardrails-must-be-falsifiable.md). These are the
+[`testing.md`](../.agents/rules/testing.md). These are the
 failures behind it. In one session, four separate guardrails certified claims that were false
 while real bugs shipped underneath them:
 

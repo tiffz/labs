@@ -18,7 +18,7 @@ Personal musical repertoire companion: **local-first** (Dexie) with optional **G
 
 ## Product constraints
 
-- **Originals** — separate tab/domain (brainstorm, ChordPro, demos). IndexedDB `originals` + Drive `Encore_App/Originals/`. Does not mix into repertoire `EncoreSong` rows (v1). ADR [0012](../../docs/adr/0012-encore-originals-local-first-domain.md). Layout: `.cursor/rules/encore-originals-layout.mdc`.
+- **Originals** — separate tab/domain (brainstorm, ChordPro, demos). IndexedDB `originals` + Drive `Encore_App/Originals/`. Does not mix into repertoire `EncoreSong` rows (v1). ADR [0012](../../docs/adr/0012-encore-originals-local-first-domain.md). Layout: `.cursor/rules/encore.mdc`.
 - **Milestones** — structured progress checklist; **practice journal** (Markdown) for nuance; **Practicing** is a boolean (does not auto-sync from milestones); **performances** store accompaniment for gig history.
 - **Without Google:** library stays in this browser. **With Google:** Drive backup (`drive.file`), folder listing for bulk import (`drive.metadata.readonly`), practice Docs under `Encore_App/Practice exports/`, YouTube playlist read (`youtube.readonly`). Spotify optional (Account menu).
 

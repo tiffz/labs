@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ASSIGNMENT, SHELLS, simpleCommands } from './shellCommands.mjs';
+import { ASSIGNMENT, PREFIXES, SHELLS, simpleCommands } from './shellCommands.mjs';
 
 const LOCK_SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../with-gate-lock.mjs');
 /** macOS only: several sessions share the owner's laptop. A Linux box or CI runner has one job. */
@@ -25,10 +25,6 @@ const MAX_SCRIPT_BYTES = 1_000_000;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?(?::\d+)?$/;
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 const GLOB = /[*]/;
-/** Words that can stand before the program without changing what runs. */
-const PREFIXES = new Set(
-  'env export command time nohup exec nice caffeinate if then else elif do while until ! {'.split(' '),
-);
 const INFO_FLAGS = new Set(['--version', '-v', '-V', '--help', '-h', '--list', '--print-config', '--showConfig']);
 
 /** A script that opens a browser or starts one of the heavy tools. */
@@ -57,7 +53,7 @@ const LIGHT_RUNS = [
 function withoutRedirects(words) {
   const kept = [];
   for (let i = 0; i < words.length; i++) {
-    const redirect = /^\d*[<>]+(.*)$/.exec(words[i]);
+    const redirect = /^(?:\d*|&)[<>]+(.*)$/s.exec(words[i]);
     if (!redirect) kept.push(words[i]);
     else if (redirect[1] === '') i += 1; // its file is the next word
   }
