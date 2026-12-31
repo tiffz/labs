@@ -122,7 +122,7 @@ Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBa
 - [ ] Merge test: local edit + remote edit → both preserved or explicit user choice
 - [ ] Sidecar uploaded **before** envelope if bytes live outside JSON
 - [ ] Post-merge hydrate if sidecar referenced from merged rows
-- [ ] `notify*LocalChange({ immediate: true })` on bulk import (auto-sync priming skip)
+- [ ] `notify*LocalChange({ immediate: true })` on bulk import (sends at once, without the 3 s wait)
 
 ### Delete or “remove from collection” UX
 

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdtempSync,
@@ -9,12 +10,24 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /** `scripts/with-gate-lock.mjs`: one heavy gate at a time across every checkout on a machine. */
 
 const root = resolve(__dirname, '../..');
 const WRAPPER = join(root, 'scripts/with-gate-lock.mjs');
+
+/** On Linux a dead process stays listed (state Z) until its parent collects it. That one is gone. */
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    if (process.platform !== 'linux') return true;
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return !stat.slice(stat.lastIndexOf(')')).startsWith(') Z');
+  } catch {
+    return false;
+  }
+}
 
 // Runs on macOS (`lockf`) and Linux (`flock`), including CI.
 const hasLockTool =
@@ -115,14 +128,12 @@ describe.skipIf(!hasLockTool)('with-gate-lock', () => {
     const first = start(`sh -c 'echo $$ >> "$LOG"; exec sleep 60'; true`);
     await expect.poll(lines, { timeout: 10_000 }).toHaveLength(1);
     const grandchild = Number(lines()[0]);
-    expect(() => process.kill(grandchild, 0)).not.toThrow();
+    expect(isRunning(grandchild)).toBe(true);
+    // `done` also waits for the survivor to close its output, so a late death would pass.
+    const exited = once(first.child, 'exit');
     first.child.kill('SIGTERM');
-    await first.done;
-    // Linux keeps a killed orphan's pid until init collects it, a moment after the gate exits.
-    await vi.waitFor(
-      () => expect(() => process.kill(grandchild, 0)).toThrow(),
-      { timeout: 5_000 }
-    );
+    await exited;
+    expect(isRunning(grandchild)).toBe(false);
     expect((await start('echo b-start >> "$LOG"').done).code).toBe(0);
   }, 20_000);
 });
