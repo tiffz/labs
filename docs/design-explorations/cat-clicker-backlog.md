@@ -143,13 +143,16 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
 
 ## Seen in blind testing of `?try=all`, not yet done
 
-Three testers (AI agents), 2026-12-31.
+Five testers (AI agents) in two rounds, 2026-12-31.
 
-- **The middle:** one would stop at 5:45 and one at 10:26, both because every job is the same loop. One went on to the end. Items 13 and 15 are aimed at this.
+- **The middle:** four of five would stop, at 5:45, 9:47, 9:56 and 10:26, because every job is the same loop. Two saw the ending; the last one loved it. Items 13 and 15 are aimed at this.
 - **Pay:** one tap pays far more than any furniture until late.
-- **The heap:** the right side of the room fills up into one pile (three of three).
-- **The empty floor:** a tap where the cat was a moment ago does nothing (two of three).
+- **The empty floor:** a tap where the cat was a moment ago does nothing (two of five).
 - **The first screen:** nothing on it hints that the story leads somewhere.
+- **The late game has nothing left to weigh** (both testers of the last round, who would stop at 9:47 and 9:56): love runs 50 times past the next price, and most of the shop says "Enough of these for now", which is not true of a thing you can own once.
+- **The heap** (five of five): both ends of the room fill up while the middle stays empty. After nine minutes boxes lie on bowls and a post stands across the cat's face.
+- **Lines that did not fit the moment:** "the cat can smell the treats" before you own any, "the cat comes back to you" as it walks to its box, "the cat prefers the box it came in" as it goes to the tree. "A maze with dinner in it." is drawn as a bowl with a lump.
+- **Quiet rules:** nothing says old jobs keep paying, that a click with the wand out is not a pet, or that the target button finds the cat.
 
 ## Ideas to keep
 

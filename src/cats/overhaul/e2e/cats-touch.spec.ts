@@ -43,7 +43,7 @@ for (const [width, height] of [
 
 test('the nose leaves the cheeks alone on a small phone', async ({ page }) => {
   await open(page, 360, 740);
-  for (const cheek of ['#cheeks circle:first-child', '#cheeks circle:last-child']) {
+  for (const cheek of ['#cheeks :first-child', '#cheeks :last-child']) {
     await tap(page, `[data-testid="cat"] ${cheek}`, [[0, 0], [0, 4], [0, 0], [0, 4]]);
     await page.waitForTimeout(1500);
   }

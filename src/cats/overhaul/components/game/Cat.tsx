@@ -412,22 +412,24 @@ const Cat = React.forwardRef<SVGSVGElement, CatProps>(
 
               {/* Face */}
               <g id="face" transform="translate(0, -5)">
-                {/* Cheeks (invisible click targets) */}
+                {/* Cheeks (invisible click targets). They reach well below the nose, where people look for them. */}
                 <g id="cheeks">
                   {/* Left Cheek */}
-                  <circle
-                    cx="60"
-                    cy="95"
-                    r="25"
+                  <ellipse
+                    cx="55"
+                    cy="110"
+                    rx="28"
+                    ry="33"
                     fill="rgba(0,0,0,0)"
                     style={{ cursor: wandMode ? 'default' : 'pointer' }}
                     onClick={(e) => onCheekClick('left', e)}
                   />
                   {/* Right Cheek */}
-                  <circle
-                    cx="140"
-                    cy="95"
-                    r="25"
+                  <ellipse
+                    cx="145"
+                    cy="110"
+                    rx="28"
+                    ry="33"
                     fill="rgba(0,0,0,0)"
                     style={{ cursor: wandMode ? 'default' : 'pointer' }}
                     onClick={(e) => onCheekClick('right', e)}

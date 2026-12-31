@@ -49,7 +49,8 @@ const EVERY_TREAT = 1e7;
 
 /**
  * A proposal, see `TRY.md`: the last goal comes with the ninth job, not after a count of forms. It asks
- * for three minutes of your own pay as it stands then, which takes one to two as pay grows, and counts what you earn, so spending never sets it back.
+ * for three minutes of your own pay as it stands then, which takes 40 seconds to two minutes as pay grows,
+ * and counts what you earn, so spending never sets it back.
  */
 const LAST_JOB = isTrying('rules') ? 'entrepreneur' : null;
 const LAST_SECONDS = 3 * 60;

@@ -44,6 +44,19 @@ test.describe('Cats cheek pet and pounce flow', () => {
     expect(severe, severe.join('\n')).toHaveLength(0);
   });
 
+  test('its cheeks reach below the nose, and the middle of the cat stays a plain pet', async ({ page }) => {
+    await page.goto('/cats/overhaul/?overlay=0');
+    await expect(page.getByTestId('cat')).toBeVisible();
+    const isCheek = await page.evaluate(() => {
+      const cheeks = document.querySelector<SVGGElement>('#cheeks')!;
+      return [[63, 138], [137, 138], [100, 120]].map(([x, y]) => {
+        const at = new DOMPoint(x, y).matrixTransform(cheeks.getScreenCTM()!);
+        return cheeks.contains(document.elementFromPoint(at.x, at.y));
+      });
+    });
+    expect(isCheek).toEqual([true, true, false]);
+  });
+
   test('the cat has the feather once it lands, and that is not petting', async ({ page }) => {
     await page.goto('/cats/overhaul/?overlay=0');
     const { x, y, width, height } = (await page.getByTestId('cat').boundingBox())!;
