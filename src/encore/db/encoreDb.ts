@@ -171,6 +171,8 @@ export interface LibraryStateRow {
   /** What {@link olderTablesNow} said at the last look into the tables of older code. */
   olderTables?: string;
   questions: OpenQuestion[];
+  /** Titles of what was deleted here and is back, until a sync that ends well has named them. */
+  kept?: string[];
   /** Goes up with every change here. Only for words like "Backed up": a sync compares contents. */
   edits: number;
   /** The last of these edits that Drive holds. */
@@ -243,8 +245,8 @@ export class EncoreDB extends Dexie {
     // The library moves to tables of its own. A tab that still runs older code would write its old rows
     // over newer ones, and a higher version does not shut it out: Dexie closes the database under it and
     // then opens it again at whatever version it finds. So older code keeps the old tables, in a tab left
-    // open or after a rollback. It is one more device, which syncs through Drive. What it could not send
-    // comes over at the next start (`takeFromOlderCode`).
+    // open or after a rollback. It is one more device, which syncs through Drive. What it has changed
+    // comes over at the next start and in every sync (`takeFromOlderCode`).
     this.version(8)
       .stores({
         librarySongs: 'id, updatedAt, title, artist, practicing',
@@ -284,15 +286,18 @@ export async function readOlderTables(tx: Transaction) {
   return { library, settings, saw, isUnsent, hasMarks: marked.size > 0 };
 }
 
-/** Another text as soon as older code has saved something. Every start asks for it, so it reads four rows. */
+/** Another text as soon as older code has saved or synced something. Every sync asks for it, so it reads five rows. */
 export async function olderTablesNow(tx: Transaction): Promise<string> {
   const newest = async (table: string, clock: string) =>
     (await tx.table(table).orderBy(clock).reverse().filter((row) => row.kind !== 'original').first())?.[clock];
+  const meta = await tx.table('syncMeta').get('default');
   return JSON.stringify([
     await newest('songs', 'updatedAt'),
     await newest('performances', 'updatedAt'),
     await newest('dirtySync', 'markedAt'),
     (await tx.table('repertoireExtras').get('default'))?.updatedAt,
+    meta?.lastSuccessfulPullAt,
+    meta?.lastSuccessfulPushAt,
   ]);
 }
 

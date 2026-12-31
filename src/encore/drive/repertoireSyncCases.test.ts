@@ -146,17 +146,23 @@ async function updateLaptop(left: {
   wait(HOUR);
 }
 
-/** Older code saves on the laptop, in a tab that was still open or after a rollback. Then Encore starts again. */
-async function saveWithOlderCode(change: (older: Dexie) => Promise<unknown>): Promise<void> {
-  laptop.encoreDb.close();
+/** Older code saves on the laptop, in a tab that is still open beside this code. */
+async function saveInOldTab(change: (older: Dexie) => Promise<unknown>): Promise<void> {
   const older = await openOlderDatabase(laptopBrowser);
   await change(older);
   older.close();
   wait(MINUTE);
+}
+
+/** The same while Encore is closed, or after a rollback. Then Encore starts again. */
+async function saveWithOlderCode(change: (older: Dexie) => Promise<unknown>): Promise<void> {
+  laptop.encoreDb.close();
+  await saveInOldTab(change);
   laptop = await openEncoreTab(laptopBrowser);
 }
 
-let laptopBrowser = new IDBFactory();
+const browserAtStart = new IDBFactory();
+let laptopBrowser = browserAtStart;
 let tabsAtStart: [EncoreTab, EncoreTab];
 
 beforeAll(async () => {
@@ -176,6 +182,7 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
     now = Date.parse('2026-01-01T10:00:00.000Z');
     vi.setSystemTime(now);
     drive = openTestDrive(etagReadable, () => now);
+    laptopBrowser = browserAtStart;
     [laptop, laptopTab2] = tabsAtStart;
     await laptop.forgetEverything();
     await phone.forgetEverything();
@@ -188,6 +195,16 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       wait(HOUR);
 
       expect(titles((await everywhere()).songs)).toEqual(['Added before signing in', 'From the phone']);
+    });
+
+    it('leaves the name on Drive as it is when this device had one of its own, and adds its venues', async () => {
+      drive.writeLibrary([testSong('s1', 'From the phone')], [], { ownerDisplayName: 'Name on Drive', venueCatalog: ['The Cellar'] });
+      wait(MINUTE);
+      await laptop.saveRepertoireSettings({}, { ownerDisplayName: 'Name typed here', venueCatalog: ['Home'] });
+      await save(laptop);
+
+      expect(drive.readLibrary()).toMatchObject({ ownerDisplayName: 'Name on Drive', venueCatalog: ['Home', 'The Cellar'] });
+      expect(await laptop.settings()).toMatchObject({ ownerDisplayName: 'Name on Drive' });
     });
 
     it('merges first when it is only a small save', async () => {
@@ -505,6 +522,53 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       const { songs, performances } = await everywhere();
       expect(songs[0]).toMatchObject({ title: 'Start', journalMarkdown: 'An hour of notes', performanceKey: 'Eb' });
       expect(performances.map(({ notes }) => notes)).toEqual(['First show', 'Tonight']);
+    });
+
+    it('is named too when the phone has only logged a performance of it', async () => {
+      await phone.addPerformance(testPerformance('s1', 'Tonight', { id: 's1:tonight' }));
+      await laptop.deleteLibraryRows({ songIds: ['s1'] });
+      await save(laptop);
+      await save(phone);
+
+      expect(await sync(laptop)).toMatchObject({ ok: true, kept: ['Start'] });
+      expect(titles((await everywhere()).songs)).toEqual(['Other', 'Start']);
+    });
+
+    it('is named too when an old tab here has changed it', async () => {
+      await laptop.deleteLibraryRows({ songIds: ['s1'] });
+      await save(laptop);
+      await saveInOldTab(async (older) => {
+        await older.table('songs').put(testSong('s1', 'Start', { journalMarkdown: 'Old tab notes', updatedAt: new Date().toISOString() }));
+        await older.table('dirtySync').put(mark('song', 's1'));
+      });
+
+      expect(await sync(laptop)).toMatchObject({ ok: true, kept: ['Start'] });
+      expect(await laptop.song('s1')).toMatchObject({ journalMarkdown: 'Old tab notes' });
+    });
+
+    it('is named by the next sync when Drive refused the upload right after', async () => {
+      await deleteWhatThePhoneChanges();
+      await laptop.editSong('s2', { title: 'Other title' });
+      const { fetch: answer } = drive;
+      vi.stubGlobal('fetch', async (...request: Parameters<typeof fetch>) =>
+        request[1]?.method === 'PATCH' ? new Response('{}', { status: 400 }) : answer(...request),
+      );
+      expect(await sync(laptop)).toMatchObject({ ok: false });
+      vi.stubGlobal('fetch', answer);
+
+      expect(await sync(laptop)).toMatchObject({ ok: true, kept: ['Start'] });
+      expect((await sync(laptop)).kept).toBeUndefined();
+    });
+
+    it('is not named when the phone took its own delete back', async () => {
+      const { undo } = await phone.deleteLibraryRows({ songIds: ['s1'] });
+      await save(phone);
+      await sync(laptop);
+      await undo();
+      await save(phone);
+
+      expect((await sync(laptop)).kept).toBeUndefined();
+      expect(await titlesOn(laptop)).toEqual(['Other', 'Start']);
     });
 
     it('undo after the next sync loses nothing and asks nothing', async () => {
@@ -1077,6 +1141,18 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       expect(performances.map((row) => row.notes)).toContain('Tonight: went very well');
     });
 
+    it('of a deleted performance leaves it away when the phone has deleted its song since, and says so', async () => {
+      const { undo } = await laptop.deleteLibraryRows({ performanceIds: ['s1:show'] });
+      await save(laptop);
+      await sync(phone);
+      await phone.deleteLibraryRows({ songIds: ['s1'] });
+      await save(phone);
+      await sync(laptop);
+
+      expect(await undo()).toEqual(['a performance']);
+      expect(await everywhere()).toMatchObject({ songs: [], performances: [] });
+    });
+
     it('of a deleted song brings it back on the phone, which knew of the delete', async () => {
       const { undo } = await laptop.deleteLibraryRows({ songIds: ['s1'] });
       await save(laptop);
@@ -1085,6 +1161,37 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       await undo();
 
       expect(await everywhere()).toMatchObject({ songs: [{ title: 'Start' }], performances: [{ notes: 'First show' }] });
+    });
+
+    it.each<[string, () => Promise<{ undo: () => Promise<string[]> }>]>([
+      ['a deleted song', () => laptop.deleteLibraryRows({ songIds: ['s1'] })],
+      ['a removed video', () => laptop.editPerformance('s1:show', { videos: [] })],
+      ['a cleared exercise', () => laptop.editSong('s1', { practiceExerciseRuns: [] })],
+      ['emptied notes', () => laptop.editSong('s1', { journalMarkdown: '' })],
+    ])('of %s asks again what was still open, and the phone keeps its own words', async (_what, change) => {
+      await laptop.editSong('s1', { practiceExerciseRuns: [exercise('r1', 'Start')] });
+      await laptop.editPerformance('s1:show', { videos: [video('v1')] });
+      await save(laptop);
+      await sync(phone);
+      for (const [tab, words] of [[phone, 'From the phone'], [laptop, 'From the laptop']] as const) {
+        wait(MINUTE);
+        await tab.editSong('s1', { journalMarkdown: words, practiceExerciseRuns: [exercise('r1', words)] });
+        await tab.editPerformance('s1:show', { videos: [video('v1', `https://example.com/${words.slice(9)}`)] });
+      }
+      await save(phone);
+      await sync(laptop);
+      const open = await asked(laptop);
+      expect(open).toHaveLength(3);
+      const { undo } = await change();
+      await save(laptop);
+
+      expect(await undo()).toEqual([]);
+      const sorted = (questions: typeof open) => questions.map((question) => JSON.stringify(question)).sort();
+      expect(sorted(await asked(laptop))).toEqual(sorted(open));
+      await save(laptop);
+      await sync(phone);
+      expect(await phone.song('s1')).toMatchObject({ journalMarkdown: 'From the phone', practiceExerciseRuns: [{ answers: ['From the phone'] }] });
+      expect((await phone.encoreDb.performances.get('s1:show'))!.videos).toMatchObject([{ externalVideoUrl: 'https://example.com/phone' }]);
     });
   });
 
@@ -1634,22 +1741,37 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
         await save(tablet);
       }
 
-      it('takes what older code corrected and deleted, and asks nothing', async () => {
+      it('takes what older code changed and deleted, and asks about words that both changed', async () => {
         await phone.editSong('s1', { journalMarkdown: 'Went wel' });
         await phone.editPerformance('s1:show', { notes: 'Tonight' });
         await save(phone);
         saveWithOlderFile(({ songs }) => ({
-          songs: change(songs, 's1', { journalMarkdown: 'Went well' }),
+          songs: change(songs, 's1', { journalMarkdown: 'Went well', performanceKey: 'Eb' }),
           performances: [],
           deletedPerformanceIds: { 's1:show': new Date().toISOString() },
         }));
         await saveOnTop();
         await sync(phone);
 
-        expect(await asked(phone)).toEqual([]);
+        // Older code may have corrected the words, or never have read them. It does not say.
+        expect(await asked(phone)).toEqual([['journalMarkdown', 'Went wel', 'Went well']]);
+        await choose(phone, 'drive');
         const { songs, performances } = await everywhere();
-        expect(songs).toContainEqual(expect.objectContaining({ journalMarkdown: 'Went well' }));
+        expect(songs).toContainEqual(expect.objectContaining({ journalMarkdown: 'Went well', performanceKey: 'Eb' }));
         expect(performances).toEqual([]);
+      });
+
+      it('from a page that had not read it: a new device lets go of none of it, and asks', async () => {
+        const page = drive.readLibrary();
+        await phone.editSong('s1', { title: 'New title', journalMarkdown: 'An hour of notes' });
+        await save(phone);
+        await tablet.forgetEverything();
+        await sync(tablet);
+        saveWithOlderFile(({ songs }) => ({ songs: change(songs, 's1', { performanceKey: 'Eb' }) }), page);
+        await sync(tablet);
+
+        expect(await tablet.song('s1')).toMatchObject({ title: 'New title', journalMarkdown: 'An hour of notes', performanceKey: 'Eb' });
+        expect(await asked(tablet)).toEqual([['title', 'New title', 'Start']]);
       });
 
       it('takes what this device changed after older code had read it, and asks nothing', async () => {
@@ -1742,6 +1864,20 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
         expect(titles((await everywhere()).songs)).toEqual(['Tablet title', 'Unwanted']);
       });
 
+      it('does not cost the notes that this device had sent with older code', async () => {
+        const before = drive.readLibrary();
+        saveWithOlderFile(({ songs }) => ({ songs: change(songs, 's1', { journalMarkdown: 'An hour of notes' }) }));
+        await sync(laptop);
+        saveWithOlderFile(({ songs }) => ({ songs: change(songs, 's2', { performanceKey: 'Eb' }) }), before);
+        await saveOnTop();
+        await sync(laptop);
+
+        expect(await asked(laptop)).toEqual([]);
+        const { songs } = await everywhere();
+        expect(songs).toContainEqual(expect.objectContaining({ title: 'Start', journalMarkdown: 'An hour of notes' }));
+        expect(songs).toContainEqual(expect.objectContaining({ title: 'Unwanted', performanceKey: 'Eb' }));
+      });
+
       it('gets back the words that older code wrote over without having read them', async () => {
         const before = drive.readLibrary();
         await phone.editSong('s1', { journalMarkdown: 'An hour of notes' });
@@ -1755,6 +1891,81 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
         const { songs } = await everywhere();
         expect(songs).toContainEqual(expect.objectContaining({ title: 'New title', journalMarkdown: 'An hour of notes' }));
         expect(await asked(phone)).toEqual([]);
+      });
+    });
+
+    describe('from an old page that has read nothing since it started', () => {
+      /** Older code writes all that it has, with a change to one song. */
+      function saveOldPage({ songs, performances, ...settings }: RepertoireWirePayload, change: Partial<EncoreSong>, id = 's1') {
+        wait(MINUTE);
+        const at = new Date().toISOString();
+        const changed = songs.map((song) => (song.id === id ? { ...song, ...change, updatedAt: at } : song));
+        drive.writeLibrary(changed, performances, { ...settings, saves: undefined, exportedAt: at });
+      }
+
+      it.each([1, 15])('keeps what this device has changed in the same song, in %i saves', async (saves) => {
+        const page = drive.readLibrary();
+        const milestoneTemplate = [{ id: 'm1', label: 'Memorized', sortOrder: 0 }];
+        await laptop.saveRepertoireSettings({ milestoneTemplate: [] }, { milestoneTemplate });
+        for (let n = 1; n <= saves; n += 1) {
+          wait(5 * MINUTE);
+          await laptop.editSong('s1', { title: `Start ${n}`, journalMarkdown: `${n} hours of notes` });
+          await save(laptop);
+        }
+        saveOldPage(page, { performanceKey: 'Eb' });
+
+        const { songs, settings } = await everywhere();
+        expect(songs[0]).toMatchObject({ title: `Start ${saves}`, journalMarkdown: `${saves} hours of notes`, performanceKey: 'Eb' });
+        expect(settings).toMatchObject({ milestoneTemplate });
+        expect([await asked(laptop), await asked(phone)]).toEqual([[], []]);
+      });
+
+      it('takes no notes away when it saves the song again as it was, and asks about the title', async () => {
+        const page = drive.readLibrary();
+        await laptop.editSong('s1', { title: 'New title', journalMarkdown: 'An hour of notes' });
+        await save(laptop);
+        saveOldPage(page, {});
+        await sync(laptop);
+
+        expect(await laptop.song('s1')).toMatchObject({ title: 'New title', journalMarkdown: 'An hour of notes' });
+        expect(await asked(laptop)).toEqual([['title', 'New title', 'Start']]);
+        await sync(phone);
+        expect(await phone.song('s1')).toMatchObject({ title: 'Start', journalMarkdown: 'An hour of notes' });
+      });
+
+      it('asks nothing when it sends words again that it had read from here', async () => {
+        await laptop.editSong('s1', { title: 'First words' });
+        await save(laptop);
+        const page = drive.readLibrary();
+        await laptop.editSong('s1', { title: 'Last words' });
+        await save(laptop);
+        saveOldPage(page, { title: 'Other title' }, 's2');
+        await sync(laptop);
+
+        expect(await titlesOn(laptop)).toEqual(['Last words', 'Other title']);
+        expect(await asked(laptop)).toEqual([]);
+      });
+
+      it('does not bring back words that somebody has put right here since', async () => {
+        const page = drive.readLibrary();
+        saveOldPage(page, { title: 'Typo' });
+        await sync(laptop);
+        await laptop.editSong('s1', { title: 'Start' });
+        await save(laptop);
+        saveOldPage(page, { title: 'Typo', performanceKey: 'Eb' });
+
+        expect((await everywhere()).songs[0]).toMatchObject({ title: 'Start', performanceKey: 'Eb' });
+        expect(await asked(laptop)).toEqual([]);
+      });
+
+      it('asks about words that both have changed', async () => {
+        const page = drive.readLibrary();
+        await laptop.editSong('s1', { journalMarkdown: 'Notes from the laptop' });
+        await save(laptop);
+        saveOldPage(page, { journalMarkdown: 'Notes from the old page' });
+        await sync(laptop);
+
+        expect(await asked(laptop)).toEqual([['journalMarkdown', 'Notes from the laptop', 'Notes from the old page']]);
       });
     });
 
@@ -1855,6 +2066,114 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       expect(await titlesOn(laptop)).toEqual(['Other', 'Start', 'Unwanted']);
     });
 
+    describe('counts at the next sync though it says "sent"', () => {
+      /** Drive refused what the old tab had to send. "Retry sync" then only read the file, and forgot the rest. */
+      const typeAndRetry = (change: (older: Dexie, at: string) => Promise<unknown>) =>
+        saveWithOlderCode(async (older) => {
+          await change(older, new Date().toISOString());
+          wait(MINUTE);
+          const at = new Date().toISOString();
+          await older.table('dirtySync').clear();
+          await older.table('syncMeta').update('default', { lastSyncedLocalMaxUpdatedAt: at, lastSuccessfulPullAt: at });
+        });
+
+      it('and comes over: notes, a name, a new song and a deleted one', async () => {
+        await sync(laptop);
+        await typeAndRetry(async (older, at) => {
+          await older.table('songs').update('s1', { journalMarkdown: 'An hour of notes', updatedAt: at });
+          await older.table('songs').put(testSong('s4', 'New song'));
+          await older.table('songs').delete('s2');
+          await older.table('performances').delete('s2:show');
+          await older.table('repertoireExtras').update('default', {
+            ownerDisplayName: 'New name', deletedSongIds: { s2: at }, deletedPerformanceIds: { 's2:show': at }, updatedAt: at,
+          });
+        });
+
+        const { songs, performances, settings } = await everywhere();
+        expect(settings).toMatchObject({ ownerDisplayName: 'New name' });
+        expect(titles(songs)).toEqual(['New song', 'Other', 'Start']);
+        expect(songs).toContainEqual(expect.objectContaining({ title: 'Start', journalMarkdown: 'An hour of notes' }));
+        expect(performances).toEqual([]);
+        expect([await asked(laptop), await asked(phone)]).toEqual([[], []]);
+      });
+
+      it('and stays here with a question when the phone has changed the same song since', async () => {
+        await sync(laptop);
+        await typeAndRetry((older, at) => older.table('songs').update('s1', { journalMarkdown: 'An hour of notes', updatedAt: at }));
+        await phone.editSong('s1', { performanceKey: 'Eb', journalMarkdown: 'From the phone' });
+        await save(phone);
+        await sync(laptop);
+
+        expect(await asked(laptop)).toEqual([['journalMarkdown', 'An hour of notes', 'From the phone']]);
+        await sync(phone);
+        expect(await phone.song('s1')).toMatchObject({ performanceKey: 'Eb', journalMarkdown: 'From the phone' });
+      });
+    });
+
+    it('does not come back once it was sent and somebody has put it right here, though the old tab saves again', async () => {
+      await sync(laptop);
+      await saveInOldTab(async (older) => {
+        const at = new Date().toISOString();
+        await older.table('songs').update('s1', { title: 'Typo', updatedAt: at });
+        const [songs, performances] = [await older.table('songs').toArray(), await older.table('performances').toArray()];
+        drive.writeLibrary(songs, performances, { ownerDisplayName: 'Old name', exportedAt: at });
+        await older.table('syncMeta').update('default', { lastSyncedLocalMaxUpdatedAt: at, lastSuccessfulPushAt: at });
+      });
+      await sync(laptop);
+      await laptop.editSong('s1', { title: 'Start' });
+      await save(laptop);
+      await typeWithOlderCode('s1', { performanceKey: 'Eb' });
+
+      const { songs } = await everywhere();
+      expect(songs).toContainEqual(expect.objectContaining({ title: 'Start', performanceKey: 'Eb' }));
+      expect(await asked(laptop)).toEqual([]);
+    });
+
+    it('does not put a name that older code had only read over a later one from the phone', async () => {
+      await sync(laptop);
+      await phone.saveRepertoireSettings({ ownerDisplayName: 'Old name' }, { ownerDisplayName: 'Typo' });
+      await save(phone);
+      await saveWithOlderCode(async (older) => {
+        const at = new Date().toISOString();
+        await older.table('repertoireExtras').update('default', { ownerDisplayName: 'Typo', updatedAt: at });
+        await older.table('syncMeta').update('default', { lastSyncedLocalMaxUpdatedAt: at, lastSuccessfulPullAt: at });
+      });
+      await phone.saveRepertoireSettings({ ownerDisplayName: 'Typo' }, { ownerDisplayName: 'New name' });
+      await save(phone);
+
+      expect(await everywhere()).toMatchObject({ settings: { ownerDisplayName: 'New name' } });
+    });
+
+    it('does not bring back a name that older code had only read, and that somebody has put right here', async () => {
+      await sync(laptop);
+      await phone.saveRepertoireSettings({ ownerDisplayName: 'Old name' }, { ownerDisplayName: 'Typo' });
+      await save(phone);
+      await sync(laptop);
+      await laptop.saveRepertoireSettings({ ownerDisplayName: 'Typo' }, { ownerDisplayName: 'Old name' });
+      await save(laptop);
+      wait(HOUR);
+      await saveInOldTab(async (older) => {
+        const at = new Date().toISOString();
+        await older.table('repertoireExtras').update('default', { ownerDisplayName: 'Typo', updatedAt: at });
+        await older.table('syncMeta').update('default', { lastSyncedLocalMaxUpdatedAt: at, lastSuccessfulPullAt: at });
+      });
+
+      expect(await everywhere()).toMatchObject({ settings: { ownerDisplayName: 'Old name' } });
+    });
+
+    it('goes together with what this code had changed in the same performance before a rollback', async () => {
+      await sync(laptop);
+      await laptop.editPerformance('s2:show', { notes: 'From this code' });
+      await save(laptop);
+      await saveWithOlderCode(async (older) => {
+        await older.table('performances').update('s2:show', { venueTag: 'Blue Room', updatedAt: new Date().toISOString() });
+        await older.table('dirtySync').put(mark('performance', 's2:show'));
+      });
+
+      expect((await everywhere()).performances[0]).toMatchObject({ notes: 'From this code', venueTag: 'Blue Room' });
+      expect(await asked(laptop)).toEqual([]);
+    });
+
     it('is asked about when this code has changed the same words', async () => {
       await laptop.editSong('s1', { title: 'From this code' });
       await typeWithOlderCode('s1', { title: 'From older code' });
@@ -1903,6 +2222,98 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       await updateLaptop({ songs, settings: { deletedSongIds }, fileSeen: '2025-12-31T00:00:00.000Z' });
 
       expect(titles((await everywhere()).songs)).toEqual(['From the phone', 'Start', 'Undone and redone']);
+    });
+
+    it.each(['here', 'on the phone'])('brings a song back with its performances when it was deleted %s and changed on the other side', async (where) => {
+      const songs = [testSong('s1', 'Start'), testSong('s2', 'Other')];
+      const shows = [
+        testPerformance('s1', 'First show'),
+        testPerformance('s1', 'Second show', { id: 'p2' }),
+        testPerformance('s1', 'Deleted by itself before', { id: 'p3' }),
+      ];
+      const syncedAt = new Date().toISOString();
+      drive.writeLibrary(songs, shows);
+      const fileSeen = drive.libraryFile().modifiedTime;
+      wait(HOUR);
+      const before = new Date().toISOString();
+      wait(HOUR);
+      const at = new Date().toISOString();
+      const deleted = { deletedSongIds: { s1: at }, deletedPerformanceIds: { 's1:show': at, p2: at, p3: before } };
+      const changed = [{ ...songs[0]!, performanceKey: 'Eb', updatedAt: at.replace('T12', 'T13') }, songs[1]!];
+      if (where === 'here') {
+        const marks = [
+          mark('song', 's1', 'delete', at),
+          ...Object.entries(deleted.deletedPerformanceIds).map(([id, when]) => mark('performance', id, 'delete', when)),
+        ];
+        drive.writeLibrary(changed, shows);
+        await updateLaptop({ songs: [songs[1]!], settings: deleted, marks, syncedAt, fileSeen });
+      } else {
+        drive.writeLibrary([songs[1]!], [], { ...deleted, exportedAt: at });
+        await updateLaptop({ songs: changed, performances: shows, marks: [mark('song', 's1')], syncedAt, fileSeen });
+      }
+
+      const library = await everywhere();
+      expect(titles(library.songs)).toEqual(['Other', 'Start']);
+      expect(library.performances.map(({ notes }) => notes)).toEqual(['Second show', 'First show']);
+    });
+
+    describe('when a video link was corrected, and older code let each device keep its own', () => {
+      const show = (link: string, notes = 'First show') => testPerformance('s1', notes, { videos: [video('v1', link)] });
+      const linksOnDrive = () => drive.readLibrary().performances.map((row) => row.videos![0]!.externalVideoUrl);
+
+      it.each([
+        ['here', 'https://example.com/new', 'https://example.com/old'],
+        ['on the phone', 'https://example.com/old', 'https://example.com/new'],
+      ])('%s: asks which one is right', async (_where, here, there) => {
+        const songs = [testSong('s1', 'Start')];
+        drive.writeLibrary(songs, [show(there)]);
+        await updateLaptop({ songs, performances: [show(here)] });
+        await sync(laptop);
+
+        expect(await asked(laptop)).toEqual([['externalVideoUrl', here, there]]);
+        expect(linksOnDrive()).toEqual([there]);
+      });
+
+      it('here: asks too when the phone has changed the notes of that performance since', async () => {
+        const songs = [testSong('s1', 'Start')];
+        await updateLaptop({ songs, performances: [show('https://example.com/new')], fileSeen: 'an earlier one' });
+        drive.writeLibrary(songs, [show('https://example.com/old', 'Notes from the phone')]);
+        await sync(laptop);
+
+        expect(await asked(laptop)).toEqual([['externalVideoUrl', 'https://example.com/new', 'https://example.com/old']]);
+        expect(await laptop.encoreDb.performances.toArray()).toMatchObject([{ notes: 'Notes from the phone' }]);
+      });
+
+      it('later on the phone: takes the new link without a question', async () => {
+        const songs = [testSong('s1', 'Start')];
+        drive.writeLibrary(songs, [show('https://example.com/old')]);
+        await updateLaptop({ songs, performances: [show('https://example.com/old')] });
+        await sync(laptop);
+        await sync(phone);
+        await phone.editPerformance('s1:show', { videos: [video('v1', 'https://example.com/new')] });
+        await save(phone);
+        await sync(laptop);
+
+        expect(await asked(laptop)).toEqual([]);
+        expect((await laptop.performance('s1:show'))!.videos).toMatchObject([{ externalVideoUrl: 'https://example.com/new' }]);
+      });
+
+      it.each(['nobody', 'the phone'])('nowhere: asks nothing about 200 songs when %s has saved since', async (who) => {
+        const ids = Array.from({ length: 200 }, (_, i) => `s${i}`);
+        const songs = ids.map((id) => testSong(id, id, { practiceExerciseRuns: [exercise(`r-${id}`, 'Answer')] }));
+        const performances = ids.map((id) => testPerformance(id, id, { videos: [video(`v-${id}`)] }));
+        drive.writeLibrary(songs, performances);
+        const fileSeen = drive.libraryFile().modifiedTime;
+        if (who === 'the phone') {
+          await sync(phone);
+          await phone.editPerformance('s7:show', { notes: 'From the phone' });
+          await save(phone);
+        }
+        await updateLaptop({ songs, performances, fileSeen });
+        await sync(laptop);
+
+        expect(await asked(laptop)).toEqual([]);
+      });
     });
 
     it("does not let last month's settings win over today's, though they still count as not sent", async () => {

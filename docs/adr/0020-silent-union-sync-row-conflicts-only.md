@@ -25,12 +25,13 @@ equal clocks.
 3. **A question is about one field, and it blocks nothing.** This device keeps its value, Drive keeps its
    own, and everything else goes on syncing until somebody answers. An answer counts only for the value that
    the dialog showed. The app asks only about what a person types or picks (`askable.ts`). Settings never ask.
-4. **Without a base, a careful union.** That is so at the first sync, for a new file, and after a device with
-   older code has written, because older code drops `saves`. The newer row stands, and the exercises, answers
-   and videos of both stay (ADR 0019).
+4. **Without a base, a careful union.** That is so at the first sync and for a new file. The newer row stands,
+   and the exercises, answers and videos of both stay (ADR 0019). Older code drops `saves`. After it has
+   written, the last version that older code wrote is the likely base of each row, and the app asks where
+   nobody can tell who changed what.
 5. **Older code is one more device.** Since version 8 of the database the library has tables of its own, so a
    tab that still runs older code cannot write over it. Such a tab, or the app after a rollback, keeps the old
-   tables and syncs through Drive. What it could not send comes over when the new code starts (`olderCode.ts`).
+   tables and syncs through Drive. What it has changed comes over when the new code starts, and in every sync (`olderCode.ts`).
 
 **What else we looked at.** A higher database version alone does not shut out an old tab: Dexie closes the
 database under it and opens it again at the version that it finds. Correcting clocks helps against wrong

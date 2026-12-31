@@ -73,8 +73,8 @@ test.describe('Drive sync merge guards', () => {
 
   test('encore: an exercise that was cleared here does not come back from a file that older code has written', () => {
     const here = { ...encoreLibrary('2026-01-02T00:00:00.000Z', null), deletedExerciseRunIds: ['run-1'] };
-    const { songs } = uniteWithFile(here, encoreLibrary('2026-01-01T00:00:00.000Z', ['filled']));
-    expect(songs[0]?.practiceExerciseRuns).toEqual([]);
+    const { theirs } = uniteWithFile(here, encoreLibrary('2026-01-01T00:00:00.000Z', ['filled']));
+    expect(theirs.songs[0]?.practiceExerciseRuns).toEqual([]);
   });
 
   test('encore originals content merge keeps filled lyrics over newer sparse remote', () => {
@@ -104,8 +104,8 @@ test.describe('Drive sync merge guards', () => {
   test('encore: a newer copy without answers does not clobber the filled ones', () => {
     const filled = encoreLibrary('2026-01-01T00:00:00.000Z', ['filled']);
     const emptyAndNewer = encoreLibrary('2026-01-02T00:00:00.000Z', ['']);
-    for (const { songs } of [uniteWithFile(filled, emptyAndNewer), uniteWithFile(emptyAndNewer, filled)]) {
-      expect(songs[0]?.practiceExerciseRuns).toMatchObject([{ answers: ['filled'] }]);
+    for (const { theirs } of [uniteWithFile(filled, emptyAndNewer), uniteWithFile(emptyAndNewer, filled)]) {
+      expect(theirs.songs[0]?.practiceExerciseRuns).toMatchObject([{ answers: ['filled'] }]);
     }
   });
 });

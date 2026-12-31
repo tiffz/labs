@@ -4,28 +4,32 @@ import { clockAfter, latest } from '../db/rowClock';
 import type { EncorePerformance, EncoreSong, RepertoireWirePayload } from '../types';
 import { sameJson } from '../utils/sameJson';
 import { askableName, changedByPerson, mergeRow } from './askable';
-import { mergeThreeWay, pathIn, replaceAt, valueAt } from './mergeThreeWay';
+import { mergeThreeWay, pathIn, replaceAt, valueAt, type Clash } from './mergeThreeWay';
 import { askAbout, askWithoutDrive, settle, withDriveValues } from './openQuestions';
 
 /** A version of the whole library: a file from Drive, or what this device holds, in the file's shape. */
 export type Library = RepertoireWirePayload;
+
+export const NOTHING: Library = {
+  version: 1, exportedAt: '', songs: [], performances: [], deletedSongIds: undefined, deletedPerformanceIds: undefined,
+};
 
 type Kind = OpenQuestion['kind'];
 type Row = EncoreSong | EncorePerformance;
 type DeleteRecords = Record<string, string>;
 
 /** The rows of one kind in one version of the library, and when it says that others were deleted. */
-interface Side<T extends Row> {
+export interface Side<T extends Row> {
   rows: Map<string, T>;
   deleted: DeleteRecords;
 }
 
 const byId = <T extends Row>(rows: readonly T[]) => new Map(rows.map((row) => [row.id, row]));
-const songsOf = (library: Library): Side<EncoreSong> => ({
+export const songsOf = (library: Library): Side<EncoreSong> => ({
   rows: byId(library.songs),
   deleted: library.deletedSongIds ?? {},
 });
-const performancesOf = (library: Library): Side<EncorePerformance> => ({
+export const performancesOf = (library: Library): Side<EncorePerformance> => ({
   rows: byId(library.performances),
   deleted: library.deletedPerformanceIds ?? {},
 });
@@ -93,50 +97,122 @@ const withoutRuns = (song: EncoreSong, cleared: ReadonlySet<string>): EncoreSong
     ? { ...song, practiceExerciseRuns: song.practiceExerciseRuns.filter(({ id }) => !cleared.has(id)) }
     : song;
 
+/** The row without a value where two versions of it clash. The merge then asks. */
+const unsureOf = <T extends Row>(row: T, clashes: readonly Clash[]): T =>
+  clashes.reduce((next, { path }) => replaceAt(next, path, undefined), row);
+
 /**
- * What the file on Drive should hold, when it does not tell whether it has all of `known`, which is what
- * this device last knew of it: at the first sync, or after older code has written it.
+ * What a file says that older code has written, seen from `known`, which is what this device last knew of
+ * Drive. Such a file has whole rows, and does not tell which version it has grown from. The tables that older
+ * code keeps on this device are such a file too.
  *
- * The newer copy of a row stands whole, and gets the exercises, answers and videos that only the older one
- * has. With `shared`, a version that both have grown from, it gets every change that only the older one has.
- * A delete record counts for a row that its own side lacks, unless the row is newer.
+ * A row gets what each side has changed since `start`, a version that both have grown from. Without one it is
+ * the first of `guesses` that is older than both sides: the versions that this device kept, the likeliest
+ * first. Then the row also keeps each exercise, answer and video that this device knows of. Without any start
+ * every field that differs counts as changed on both sides.
+ *
+ * Where both sides changed the same thing, `base` has no value for it. So the merge asks.
  */
-export function uniteWithFile(known: Library, file: Library, shared?: Library): Library {
-  const unite = <T extends Row>(kind: Kind, was: Side<T> | undefined, mine: Side<T>, theirs: Side<T>, both: (newer: T, older: T) => T) =>
-    [...new Set([...mine.rows.keys(), ...theirs.rows.keys()])].flatMap((id): T | [] => {
-      const [m, t, before] = [mine.rows.get(id), theirs.rows.get(id), was?.rows.get(id)];
-      if (m && t) {
-        const [newer, older]: [T, T] = latest(m.updatedAt) > latest(t.updatedAt) ? [m, t] : [t, m];
-        return before ? mergeRow(kind, before, newer, older, { stands: 'mine' }).merged : both(newer, older);
-      }
-      const [row, here, there]: [T, Side<T>, Side<T>] = m ? [m, mine, theirs] : [t!, theirs, mine];
-      // Older code kept its own record of a row that it had put back.
-      const deletedAt = here.deleted[id] === undefined ? there.deleted[id] : undefined;
-      return deletedAt !== undefined && deletedAt >= latest(row.updatedAt) ? [] : row;
-    });
+export function uniteWithFile(
+  known: Library,
+  file: Library,
+  start?: Library,
+  guesses: readonly Library[] = [],
+): { base: Library; theirs: Library } {
+  const unsure = new Map<Row, Row>();
   const clearedHere = new Set(known.deletedExerciseRunIds);
   const cleared = new Set([...clearedHere, ...(file.deletedExerciseRunIds ?? [])]);
   const all = <T>(first: T[] | undefined, second: T[] | undefined) =>
     mergeThreeWay(undefined, first, second, { stands: 'mine' }).merged;
-  const knownSongs = songsOf(known);
+  const [songsHere, songsThere] = [songsOf(known), songsOf(file)];
   // The song in which this device cleared an exercise may not be in `known`, because it was never sent.
-  const songs = file.songs.map((song) => (knownSongs.rows.has(song.id) ? song : withoutRuns(song, clearedHere)));
+  for (const [id, song] of songsThere.rows) if (!songsHere.rows.has(id)) songsThere.rows.set(id, withoutRuns(song, clearedHere));
 
-  return putTogether(
-    known,
-    file,
-    mergeThreeWay(undefined, settingsOf(known), settingsOf(file), {
-      stands: latest(known.exportedAt) > latest(file.exportedAt) ? 'mine' : 'theirs',
-    }).merged,
-    unite('song', shared && songsOf(shared), knownSongs, songsOf({ ...file, songs }), (newer, older) => ({
-      ...newer,
-      practiceExerciseRuns: all(newer.practiceExerciseRuns, withoutRuns(older, cleared).practiceExerciseRuns),
-    })),
-    unite('performance', shared && performancesOf(shared), performancesOf(known), performancesOf(file), (newer, older) => ({
-      ...newer,
-      videos: all(newer.videos, older.videos),
-    })),
+  function unite<T extends Row>(
+    kind: Kind,
+    sideOf: (library: Library) => Side<T>,
+    [here, there]: [Side<T>, Side<T>],
+    withAll: (row: T, other: T) => T,
+    isBackWithSong: (row: T, deletedAt: string, songs: Side<EncoreSong>) => boolean,
+  ): T[] {
+    const sureRows = start && sideOf(start).rows;
+    const guessedRows = guesses.map((library) => sideOf(library).rows);
+    return [...new Set([...here.rows.keys(), ...there.rows.keys()])].flatMap((id): T | [] => {
+      const [m, t, sure] = [here.rows.get(id), there.rows.get(id), sureRows?.get(id)];
+      // Every change gives a row a later clock, so neither side has grown from a version that is later.
+      const isOlder = (row: T) => [m, t].every((side) => !side || latest(row.updatedAt) <= latest(side.updatedAt));
+      const from = sure ?? guessedRows.flatMap((rows) => rows.get(id) ?? []).find(isOlder);
+
+      if (m && t) {
+        // This device has read this very row before, so it is no news.
+        if (!sure && guessedRows.some((rows) => sameJson(rows.get(id), t))) return m;
+        const isLaterThere = latest(t.updatedAt) > latest(m.updatedAt);
+        // Later, and as it was at the start: somebody took a change back, or saved it again without one. Nobody
+        // can tell, so every field counts as changed.
+        const isAsAtStart = from !== undefined && !sure && isLaterThere && sameContent(t, from);
+        const { merged, clashes } = mergeRow(kind, isAsAtStart ? undefined : from, t, m, { stands: 'mine' });
+        // Two uploads crossed, or the row is a version that this device never read. Nobody can tell a change
+        // in it from words that somebody has taken back since.
+        const isOpen = !sure && !isLaterThere;
+        unsure.set(m, unsureOf(m, isOpen ? mergeRow(kind, undefined, merged, m, { stands: 'mine' }).clashes : clashes));
+        return sure ? merged : withAll(merged, m);
+      }
+
+      const row = (m ?? t)!;
+      const [own, other, otherSongs] = m ? [here, there, songsThere] : [there, here, songsHere];
+      // Older code kept its own record of a row that it had put back.
+      const deletedAt = own.deleted[id] === undefined ? other.deleted[id] : undefined;
+      if (deletedAt === undefined || isBackWithSong(row, deletedAt, otherSongs)) return row;
+      const isLater = latest(row.updatedAt) > deletedAt;
+      const isChanged = (version: T | undefined) => version !== undefined && changedByPerson(kind, version, row);
+      return (m ? isLater || isChanged(sure) : isChanged(from) || (isLater && !sure)) ? row : [];
+    });
+  }
+
+  const songs = unite('song', songsOf, [songsHere, songsThere], (row, other) => ({
+    ...row,
+    practiceExerciseRuns: all(row.practiceExerciseRuns, withoutRuns(other, cleared).practiceExerciseRuns),
+  }), () => false);
+  const stays = byId(songs);
+  const performances = unite('performance', performancesOf, [performancesOf(known), performancesOf(file)], (row, other) => ({
+    ...row,
+    videos: all(row.videos, other.videos),
+  }), ({ songId }, deletedAt, { rows, deleted }) => {
+    const songDeletedAt = rows.has(songId) ? undefined : deleted[songId];
+    return songDeletedAt !== undefined && stays.has(songId) && deletedAt >= songDeletedAt;
+  });
+  const from = start ?? guesses[0];
+  const settings = mergeThreeWay(from && settingsOf(from), settingsOf(known), settingsOf(file), {
+    stands: latest(known.exportedAt) > latest(file.exportedAt) ? 'mine' : 'theirs',
+  }).merged;
+  // Settings have no clock to tell that a guess is too late. So whatever this device has in a list stays.
+  const allSettings = start ? settings : mergeThreeWay(undefined, settings, settingsOf(known), { stands: 'mine' }).merged;
+  const inBase = <T extends Row>(rows: readonly T[]) => rows.map((row) => (unsure.get(row) as T | undefined) ?? row);
+  return {
+    base: { ...known, songs: inBase(known.songs), performances: inBase(known.performances) },
+    theirs: putTogether(known, file, allSettings, songs, performances),
+  };
+}
+
+/**
+ * Older code let each device keep its own version of a video that both had, with the clock of the later row. So
+ * nobody can tell which of two links or names is the later one. `base` gets no value for them: the merge asks.
+ */
+export function askAboutVideos(start: { base: Library; theirs: Library }, mine: Library, file: Library): typeof start {
+  const here = performancesOf(mine).rows;
+  const clashes = new Map(
+    file.performances.map((row) => {
+      const { clashes: all } = mergeRow('performance', undefined, here.get(row.id) ?? row, row, { stands: 'mine' });
+      return [row.id, all.filter(({ path }) => path[0] === 'videos')];
+    }),
   );
+  const withValues = (library: Library, valueOf: (clash: Clash) => unknown): Library => ({
+    ...library,
+    performances: library.performances.map((row) =>
+      (clashes.get(row.id) ?? []).reduce((next, clash) => replaceAt(next, clash.path, valueOf(clash)), row),
+    ),
+  });
+  return { base: withValues(start.base, () => undefined), theirs: withValues(start.theirs, ({ theirs }) => theirs) };
 }
 
 /** A clock for a merged row. Older code keeps the copy with the newest one, so a new mix needs a later one. */
@@ -144,6 +220,12 @@ function clockOf(row: Row, mine: Row | undefined, theirs: Row | undefined, delet
   if (theirs && sameContent(row, theirs) && latest(theirs.updatedAt) > deletedAt) return theirs.updatedAt;
   if (mine && sameContent(row, mine) && latest(mine.updatedAt) > latest(theirs?.updatedAt, deletedAt)) return mine.updatedAt;
   return clockAfter(latest(mine?.updatedAt, theirs?.updatedAt, deletedAt));
+}
+
+/** `names` and `more`, each once. Undefined when there are none. */
+export function withNames(names: readonly string[] = [], more: readonly string[]): string[] | undefined {
+  const all = [...new Set([...names, ...more])];
+  return all.length > 0 ? all : undefined;
 }
 
 export interface LibraryMerge {
@@ -217,8 +299,7 @@ export function mergeLibraries(input: {
   const startOfBoth = <T extends Row>(kind: Kind, here: T, there: T): T | undefined =>
     startsOf(kind, here, there).reduce<T | undefined>((start, version) => {
       if (!start) return version;
-      const { clashes } = mergeRow(kind, undefined, start, version, { stands: 'mine' });
-      return clashes.reduce((row, { path }) => replaceAt(row, path, undefined), start);
+      return unsureOf(start, mergeRow(kind, undefined, start, version, { stands: 'mine' }).clashes);
     }, undefined);
 
   // Whoever wrote `theirs` has seen what it wrote before.
@@ -309,7 +390,11 @@ export function mergeLibraries(input: {
   }
 
   const settings = mergeThreeWay(settingsOf(base), settingsOf(mine), settingsOf(theirs), { stands: 'mine' }).merged;
-  const kept = cameBack.map((row) => titleOf(row, songById.get('songId' in row ? row.songId : row.id)));
+  // A song is back too when another device has logged a performance of it.
+  const knownShows = new Set(copies.flatMap((copy) => copy.performances.map(({ id }) => id)));
+  const playedSince = new Set(performances.filter(({ id }) => !knownShows.has(id)).map(({ songId }) => songId));
+  const isBack = ({ id }: EncoreSong) => playedSince.has(id) && hereSongs.deleted[id] !== undefined && !hereSongs.rows.has(id);
+  const kept = [...cameBack, ...songs.filter(isBack)].map((row) => titleOf(row, songById.get('songId' in row ? row.songId : row.id)));
   return { library: putTogether(mine, theirs, settings, songs, performances), questions, kept: [...new Set(kept)], putBack };
 }
 

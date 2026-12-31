@@ -1,9 +1,32 @@
+import { reportRowsPutBack } from '../../shared/drive/labsDriveKeepEveryRow';
 import { appendLabsCrashLogEntry } from '../../shared/utils/labsCrashLog';
-import { encoreDb, getLibraryState, OLDER_TABLES, olderTablesNow, readOlderTables, type OlderCodeSaw } from '../db/encoreDb';
+import {
+  encoreDb,
+  getLibraryState,
+  OLDER_TABLES,
+  olderTablesNow,
+  readOlderTables,
+  type OlderCodeSaw,
+  type OpenQuestion,
+  type Saves,
+} from '../db/encoreDb';
 import { readCopies, readCopy, readLibrary, writeLibrary } from '../db/libraryWrites';
 import { latest } from '../db/rowClock';
+import type { EncorePerformance, EncoreSong } from '../types';
 import { sameJson } from '../utils/sameJson';
-import { mergeLibraries, sameLibrary, settingsOf, type Library } from './repertoireLibraryMerge';
+import {
+  mergeLibraries,
+  NOTHING,
+  performancesOf,
+  sameLibrary,
+  settingsOf,
+  songsOf,
+  uniteWithFile,
+  withEveryRow,
+  withNames,
+  type Library,
+  type Side,
+} from './repertoireLibraryMerge';
 import { parseRepertoireWire, serializeRepertoireWire } from './repertoireWire';
 
 /*
@@ -11,9 +34,25 @@ import { parseRepertoireWire, serializeRepertoireWire } from './repertoireWire';
  * after a rollback. To this code it is one more device. Its files carry no `saves`.
  *
  * Once no device runs that code any more, this file can go, with `readOlderTables`, `olderTablesNow` and
- * `OlderCodeSaw` in `encoreDb.ts`, and `OLDER_CODE`, `olderCodeWrote` and `has` in `repertoireSync.ts`. The
- * move to version 8 stays for as long as some browser may still hold the old tables.
+ * `OlderCodeSaw` in `encoreDb.ts`, `olderCodeWrote` and `has` in `repertoireSync.ts`, and the `guesses` of
+ * `uniteWithFile`. The move to version 8 stays for as long as some browser may still hold the old tables.
  */
+
+/** The name in `saves` for all older code together. Its number is Drive's time for the last file it wrote. */
+export const OLDER_CODE = 'older code';
+
+/** True for the saves of a file that older code wrote itself. */
+export const isByOlderCode = (saves: Saves) => Object.keys(saves).join() === OLDER_CODE;
+
+/**
+ * `copies` in the order in which an old page may have started from them. It reads Drive only when it starts
+ * and at "Retry sync", so most likely it knows the last file that older code wrote. If not, the oldest is safe.
+ * A device that has never read a file by older code cannot tell what such a page knows: it has no start.
+ */
+export function startsOfOlderCode(copies: readonly Library[]): Library[] {
+  const last = copies.filter(({ saves = {} }) => isByOlderCode(saves)).at(-1);
+  return last ? [last, ...copies] : [];
+}
 
 /**
  * True when nobody has written the file since older code last read or sent it. That code asked for the time
@@ -43,71 +82,137 @@ export function isWhatOlderCodeSaw(
   );
 }
 
+type Kind = OpenQuestion['kind'];
+
+const clockIn = <T extends EncoreSong | EncorePerformance>({ rows, deleted }: Side<T>, id: string) =>
+  latest(rows.get(id)?.updatedAt ?? deleted[id]);
+
+/** The rows and delete records of older code as they were at the last look, but for those that are `news`. */
+function sinceLastLook(was: Library, now: Library, isNews: (kind: Kind, id: string, clock: string) => boolean) {
+  const pick = <T extends EncoreSong | EncorePerformance>(kind: Kind, before: Side<T>, after: Side<T>) => {
+    const ids = new Set([before, after].flatMap(({ rows, deleted }) => [...rows.keys(), ...Object.keys(deleted)]));
+    const sides = [...ids].map((id) => ({ id, side: isNews(kind, id, clockIn(after, id)) ? after : before }));
+    return {
+      rows: sides.flatMap(({ id, side }) => side.rows.get(id) ?? []),
+      deleted: Object.fromEntries(sides.flatMap(({ id, side }) => (side.deleted[id] ? [[id, side.deleted[id]]] : []))),
+    };
+  };
+  const songs = pick('song', songsOf(was), songsOf(now));
+  const performances = pick('performance', performancesOf(was), performancesOf(now));
+  return {
+    songs: songs.rows,
+    performances: performances.rows,
+    deletedSongIds: songs.deleted,
+    deletedPerformanceIds: performances.deleted,
+  };
+}
+
+/** `library` with the rows of `more` that it lacks. */
+const withRowsOf = (library: Library, more: Library): Library => {
+  const lacking = <T extends { id: string }>(rows: T[], others: T[]) => {
+    const ids = new Set(rows.map(({ id }) => id));
+    return [...rows, ...others.filter(({ id }) => !ids.has(id))];
+  };
+  return {
+    ...library,
+    songs: lacking(library.songs, more.songs),
+    performances: lacking(library.performances, more.performances),
+  };
+};
+
 /**
- * Merge in what older code has saved since the last look and has not sent. Nothing else reads its tables.
- * What it has sent or read is on Drive, and comes from there.
+ * Merge in what older code has saved here since the last look. Every start looks, and every sync once this
+ * device is in step with Drive. So nothing that an old tab has sent counts as new later on.
+ *
+ * What older code calls not sent is news. What it calls sent may never have reached Drive: after a save that
+ * Drive refused, "Retry sync" could forget what waited. If it is later than what Drive has, it is news too.
+ * If Drive has something later, the old tab has either typed it or read it from Drive. Nobody can tell, so
+ * it stays here with a question, and Drive keeps its own.
+ *
+ * Returns true when the library has changed.
  */
-function takeFromOlderCode(): Promise<void> {
+function lookAtOlderCode(isInStep: boolean): Promise<{ isChange: boolean; putBack: number }> {
   return encoreDb.transaction('rw', encoreDb.tables, async (tx) => {
     const state = await getLibraryState();
     const olderTables = await olderTablesNow(tx);
-    if (olderTables === state.olderTables) return;
+    if (olderTables === state.olderTables) return { isChange: false, putBack: 0 };
 
     const { library, settings, isUnsent } = await readOlderTables(tx);
-    const text = serializeRepertoireWire(library);
-    const [was, now, mine] = [await readCopy(OLDER_TABLES), parseRepertoireWire(text), await readLibrary()];
-    const unsentIds = (kind: 'song' | 'performance', rows: readonly { id: string; updatedAt: string }[], records = {}) =>
-      new Set(
-        [...rows.map((row) => [row.id, row.updatedAt]), ...Object.entries<string>(records)].flatMap(([id, clock]) =>
-          isUnsent(kind, id!, clock) ? id! : [],
-        ),
-      );
-    const songIds = unsentIds('song', now.songs, now.deletedSongIds);
-    const performanceIds = unsentIds('performance', now.performances, now.deletedPerformanceIds);
+    // Settings count by the clock that older code gave them, not by that of this look.
+    const now = { ...parseRepertoireWire(serializeRepertoireWire(library)), exportedAt: settings?.updatedAt ?? '' };
+    const copies = await readCopies(state);
+    const was = (await readCopy(OLDER_TABLES)) ?? NOTHING;
+    const mine = await readLibrary();
+    const held = state.onDrive?.copyId ? ((await readCopy(state.onDrive.copyId)) ?? mine) : mine;
+    const { deletedSongIds, deletedPerformanceIds, deletedOriginalIds, deletedExerciseRunIds } = mine;
+    // What Drive lacks is as it is here.
+    const known = { ...withRowsOf(held, mine), deletedSongIds, deletedPerformanceIds, deletedOriginalIds, deletedExerciseRunIds };
 
-    /** This library, but what older code has not sent is as in `version`, one of its own. */
-    const withUnsent = (version: Partial<Library>): Library => {
-      const rows = <T extends { id: string }>(own: T[], older: T[] = [], ids: Set<string>) => [
-        ...own.filter(({ id }) => !ids.has(id)),
-        ...older.filter(({ id }) => ids.has(id)),
-      ];
-      const records = (own = {}, older = {}, isMeant: (id: string) => boolean) => ({
-        ...own,
-        ...Object.fromEntries(Object.entries<string>(older).filter(([id]) => isMeant(id))),
-      });
-      return {
-        ...mine,
-        ...(isUnsent('extras', 'default', settings?.updatedAt) && settingsOf({ ...mine, ...version })),
-        songs: rows(mine.songs, version.songs, songIds),
-        performances: rows(mine.performances, version.performances, performanceIds),
-        deletedSongIds: records(mine.deletedSongIds, version.deletedSongIds, (id) => songIds.has(id)),
-        deletedPerformanceIds: records(mine.deletedPerformanceIds, version.deletedPerformanceIds, (id) => performanceIds.has(id)),
-        // An original has no clock here, so a record counts once: when it is new.
-        deletedOriginalIds: records(mine.deletedOriginalIds, version.deletedOriginalIds, (id) => !was?.deletedOriginalIds?.[id]),
-        deletedExerciseRunIds: [...(mine.deletedExerciseRunIds ?? []), ...(version.deletedExerciseRunIds ?? [])],
-      };
+    const starts = startsOfOlderCode(copies);
+    const onDrive = { song: songsOf(known), performance: performancesOf(known) };
+    const isLaterThanDrive = (kind: Kind, id: string, clock: string) =>
+      clock > (kind === 'song' ? clockIn(onDrive.song, id) : clockIn(onDrive.performance, id));
+    const areSettingsNews =
+      isUnsent('extras', 'default', settings?.updatedAt) ||
+      (isInStep && !copies.some((copy) => sameJson(settingsOf(copy), settingsOf(now))));
+    const news = {
+      ...(areSettingsNews ? now : was),
+      ...sinceLastLook(was, now, (kind, id, clock) => isUnsent(kind, id, clock) || (isInStep && isLaterThanDrive(kind, id, clock))),
+      deletedOriginalIds: now.deletedOriginalIds,
+      deletedExerciseRunIds: now.deletedExerciseRunIds,
     };
-    const { library: merged, questions } = mergeLibraries({
-      base: withUnsent(was ?? {}),
-      mine,
-      theirs: withUnsent(now),
-      questions: state.questions,
-      copies: await readCopies(state),
+    // An original has no clock here, so a record counts once: when it is new.
+    const newOriginals = Object.entries(now.deletedOriginalIds ?? {}).filter(([id]) => !was.deletedOriginalIds?.[id]);
+    const file = { ...news, deletedOriginalIds: Object.fromEntries(newOriginals) };
+    const { base, theirs } = uniteWithFile(known, file, was, starts);
+    const sure = mergeLibraries({ base, mine, theirs, questions: state.questions, copies });
+
+    const rowsIn = ({ songs, performances }: Library) => [...songs, ...performances];
+    const nameOf = ({ id, updatedAt }: EncoreSong | EncorePerformance) => `${id} ${updatedAt}`;
+    const seen = new Set([news, known, ...copies].flatMap(rowsIn).map(nameOf));
+    const here = new Set(rowsIn(sure.library).map(({ id }) => id));
+    const maybe = new Set(isInStep ? rowsIn(now).flatMap((row) => (here.has(row.id) && !seen.has(nameOf(row)) ? row.id : [])) : []);
+    const more = { ...sure.library, ...sinceLastLook(was, now, (_kind, id) => maybe.has(id)) };
+    const isSure = ({ id }: EncoreSong | EncorePerformance) => !maybe.has(id);
+    const merge = mergeLibraries({
+      base: { ...sure.library, songs: sure.library.songs.filter(isSure), performances: sure.library.performances.filter(isSure) },
+      mine: uniteWithFile(sure.library, more, was, starts).theirs,
+      theirs: sure.library,
+      questions: sure.questions,
     });
-    await writeLibrary(mine, merged);
-    await encoreDb.driveCopies.put({ id: OLDER_TABLES, text });
-    const edits = state.edits + (sameLibrary(mine, merged) ? 0 : 1);
-    await encoreDb.libraryState.put({ ...state, olderTables, questions, edits });
+
+    const { library: whole, putBack } = withEveryRow(merge.library, [mine, theirs]);
+    const isChange = !sameLibrary(mine, whole);
+    await writeLibrary(mine, whole);
+    await encoreDb.driveCopies.put({ id: OLDER_TABLES, text: serializeRepertoireWire(isInStep ? now : news) });
+    await encoreDb.libraryState.put({
+      ...state,
+      olderTables: isInStep ? olderTables : state.olderTables,
+      questions: merge.questions,
+      kept: withNames(state.kept, sure.kept),
+      edits: state.edits + (isChange ? 1 : 0),
+    });
+    return { isChange, putBack };
   });
 }
 
-// Every start looks, before anything else reads the library. A fault here must not keep the library shut:
-// the next start looks again.
-const report = () =>
-  appendLabsCrashLogEntry({
-    appId: 'encore',
-    route: '/encore/',
-    message: 'Encore could not read what older code saved.',
-    source: 'window-error',
-  });
-encoreDb.on('ready', () => takeFromOlderCode().catch(report), true);
+/** A fault in the tables of older code must not keep the library shut, nor stop a sync: the next one looks again. */
+export const takeFromOlderCode = (isInStep = false): Promise<boolean> =>
+  lookAtOlderCode(isInStep).then(
+    ({ isChange, putBack }) => {
+      reportRowsPutBack('encore', putBack);
+      return isChange;
+    },
+    () => {
+      appendLabsCrashLogEntry({
+        appId: 'encore',
+        route: '/encore/',
+        message: 'Encore could not read what older code saved.',
+        source: 'window-error',
+      });
+      return false;
+    },
+  );
+
+// Every start looks, before anything else reads the library.
+encoreDb.on('ready', () => takeFromOlderCode(), true);

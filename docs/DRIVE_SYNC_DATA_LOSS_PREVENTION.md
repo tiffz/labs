@@ -110,8 +110,8 @@ sends an ETag to a web page, and an answer can get lost anyway. Instead the file
   not contain the save that went missing, and to its device the change is still a change.
 - A field that two devices changed is asked about. Until somebody answers, this device keeps its value and
   Drive keeps its own. Everything else goes on syncing.
-- A file without `saves` comes from older code. Then Encore unites both libraries with care: the newer row
-  stands, and exercises, answers and videos of both stay.
+- A file without `saves` comes from older code. Then the last version that older code wrote is the likely base
+  of each row. Exercises, answers and videos of both stay, and Encore asks where nobody can tell.
 - No clock decides who changed what. Clocks only order what nobody is asked about, and what older code reads.
 
 `repertoireSyncHistories.test.ts` plays random histories of several devices and tabs through the real sync
@@ -121,6 +121,16 @@ and database, with wrong clocks, lost and late uploads, and a device on older co
 Known limits: when three devices write in the same moment and Drive hides the ETag, something undone, cleared
 or removed can come back (in up to 5 of 1,000 random histories). And a performance that two devices deleted
 can come back with its song, when the clocks of both ran behind the one that wrote it (1 of 1,800).
+
+Further limits:
+
+- Two devices on older code that change one song can lose one of the changes. Older code takes the later song
+  whole, and did so before.
+- Encore asks more than it must. After an old page has saved twice, a second device with the new code is asked
+  about each field that changed since its last sync. Both values are in the question.
+- A device that visits a second Google account and comes back brings back what another device deleted meanwhile.
+  To let the delete stand would drop words typed here before it and not sent yet.
+- Undo on one device leaves a question open on the other, though only one of them still has a change.
 
 Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBaseline.test.ts`, and for
 Encore's library those in [`src/encore/ARCHITECTURE.md`](../src/encore/ARCHITECTURE.md) § Tests.

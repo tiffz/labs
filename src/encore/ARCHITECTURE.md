@@ -52,12 +52,15 @@ On the device, in the one row of `libraryState`:
 
 | What                                            | Field                                                   |
 | ----------------------------------------------- | ------------------------------------------------------- |
-| The last 10 versions that it sent or read       | `copies`, each with its `saves`; texts in `driveCopies` |
+| The last 10 versions that it sent or read       | `copies`: `saves`, the saves in it (`has`), when (`at`) |
+| Their texts, and the older tables at last look  | `driveCopies`                                           |
+| Whether older code has saved here since then    | `olderTables`                                           |
 | Which of them Drive holds, and Drive's time     | `onDrive`                                               |
 | Each open question: row, field, Drive's value   | `questions`                                             |
 | Its random name, and the numbers that it knows  | `device`, `saves`                                       |
 | The file and Google account they all belong to  | `fileId`, `account`                                     |
 | Whether all is sent: for words like "Backed up" | `edits`, `sentEdits`, `syncedAt`                        |
+| Deleted songs that are back: names to tell      | `kept`                                                  |
 
 These change only in the transaction of the rows that they describe.
 
@@ -69,7 +72,9 @@ These change only in the transaction of the rows that they describe.
 
 Nobody has to notice a lost answer, a late upload, or two uploads that cross. The next file does not contain the save that went missing, so to its device the change is still a change.
 
-If the file contains none of the copies, there is no base. That is so at the first sync, for a new library file, and after a device with older code has written. Then `uniteWithFile` works out what Drive should hold: the newer copy of a row stands, and the exercises, answers and videos of both stay.
+If the file contains none of the copies, there is no base. That is so at the first sync, and for a new library file. Then `uniteWithFile` works out what Drive should hold: the newer copy of a row stands, and the exercises, answers and videos of both stay.
+
+A file that older code wrote does not say what it contains. For each row the likely base is the last version that older code wrote, or else the oldest copy with that row. A device that has read no file by older code has no such base. Where nobody can tell a change from words that somebody took back, the app asks.
 
 In another Google account this device starts as a new one. What it deleted before does not count there.
 
@@ -114,11 +119,11 @@ The first sync waits for **`libraryReady`**, and then until the page has painted
 
 ## Dexie (`db/encoreDb.ts`)
 
-Schema v8. The library has tables of its own since then: `librarySongs`, `libraryPerformances`, `librarySettings` (in code still `encoreDb.songs`, `.performances`, `.repertoireExtras`), `libraryState` and `driveCopies`. Older code keeps the old tables `songs`, `performances` and `repertoireExtras`. A higher version does not shut an open old tab out, and with one set of tables that tab would write old rows over newer ones. So an old tab, or the app after a rollback, is one more device that syncs through Drive. What it could not send comes over at the next start (`drive/olderCode.ts`).
+Schema v8. The library has tables of its own since then: `librarySongs`, `libraryPerformances`, `librarySettings` (in code still `encoreDb.songs`, `.performances`, `.repertoireExtras`), `libraryState` and `driveCopies`. Older code keeps the old tables `songs`, `performances` and `repertoireExtras`. A higher version does not shut an open old tab out, and with one set of tables that tab would write old rows over newer ones. So an old tab, or the app after a rollback, is one more device that syncs through Drive. What it has changed comes over at the next start and in every sync, even if it calls it sent (`drive/olderCode.ts`).
 
 Also here: `originals`, `originalTakeBlobs`, `syncMeta`, and `dirtySync` (`<kind>:<rowId>`), the push marks of originals and of the opt-in shards. A sync of the library must not touch the marks of kind `original`: an original without its mark is never sent. The originals pull removes a row only when it has a delete record (P0). The library itself needs no marks.
 
-Every change to a song or a performance goes through [`db/libraryWrites.ts`](db/libraryWrites.ts) as `from` (the row as the screen showed it) and `to`. Only the sync itself and the opt-in shards write those rows another way. One transaction merges the difference into the stored row and saves it with its clock and delete record. Undo takes the difference back the same way, and leaves what somebody has changed since.
+Every change to a song or a performance goes through [`db/libraryWrites.ts`](db/libraryWrites.ts) as `from` (the row as the screen showed it) and `to`. Only the sync itself, `drive/olderCode.ts` and the opt-in shards write those rows another way. One transaction merges the difference into the stored row and saves it with its clock and delete record. Undo takes the difference back the same way, and leaves what somebody has changed since.
 
 ## Drive modules
 
