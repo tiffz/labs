@@ -155,6 +155,21 @@ it('undo leaves what somebody has changed since, and says which', async () => {
   expect(mocks.showNotice).toHaveBeenCalledExactlyOnceWith({ text: 'Kept a newer change to One.', severity: 'info' });
 });
 
+it('says that a change could not be saved, until one is', async () => {
+  vi.spyOn(laptop.encoreDb, 'transaction').mockRejectedValueOnce(new Error('No room'));
+  await expect(act(() => saveSong('s1', { title: 'Edited' }))).rejects.toThrow('No room');
+  expect(mocks.showNotice).toHaveBeenCalledExactlyOnceWith({
+    text: 'Encore could not save your last change. Keep this page open and try again.',
+    severity: 'warning',
+    stays: true,
+  });
+  expect(undoStack.canUndo).toBe(false);
+
+  await act(() => saveSong('s1', { title: 'Edited' }));
+  expect(mocks.showNotice).toHaveBeenLastCalledWith(null);
+  expect((await laptop.song('s1'))?.title).toBe('Edited');
+});
+
 it('sends nothing and makes no undo step when nothing changed', async () => {
   await act(() => saveSong('s1', { title: 'One' }));
   await act(async () => actions.saveRepertoireExtras(await laptop.settings(), { ownerDisplayName: 'Old name' }));

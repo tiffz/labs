@@ -46,6 +46,7 @@ export function songToSave(draft: EncoreSong): EncoreSong {
 export type SongDraft = ReturnType<typeof openSongDraft>;
 
 const ignore = () => undefined;
+const TRY_AGAIN_MS = 5_000;
 
 /**
  * A song that is open in an editor. What nobody touched here follows the stored song, so that a change
@@ -111,9 +112,13 @@ export function openSongDraft(song: EncoreSong, initialOptions: SongDraftOptions
     return saving;
   };
 
-  /** Save what is left when the screen goes, or may go. */
+  /** Save what is left when the screen goes, or may go. The draft keeps what the device cannot store yet. */
   const saveRest = async (): Promise<void> => {
-    if (options.autosaveMs && (state.from || state.draft.title.trim())) await saveNow().catch(ignore);
+    if (!options.autosaveMs || !(state.from || state.draft.title.trim())) return;
+    await saveNow().catch(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void saveRest(), TRY_AGAIN_MS);
+    });
   };
 
   const set = (next: SetStateAction<EncoreSong | null>): void => {

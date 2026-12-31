@@ -93,12 +93,21 @@ export function EncoreActionsProvider({ children }: { children: ReactNode }): Re
   const { withBlockingJob } = useEncoreBlockingJobs();
   const { push: pushUndo, isReplayingRef } = useLabsUndo();
 
+  const hasFailedRef = useRef(false);
+
   /** Finish a change to the library: send it to Drive soon, and make it one undo step. */
   const commit = useCallback(
     async <Write extends LibraryWrite>(write: Promise<Write>, { takeUndo }: SaveOptions = {}): Promise<Write> => {
       // Read before the wait: what a running undo saves must not become an undo step of its own.
       const isReplaying = isReplayingRef.current;
-      const done = await write;
+      const done = await write.catch((e: unknown) => {
+        hasFailedRef.current = true;
+        const text = 'Encore could not save your last change. Keep this page open and try again.';
+        showNotice({ text, severity: 'warning', stays: true });
+        throw e;
+      });
+      if (hasFailedRef.current) showNotice(null);
+      hasFailedRef.current = false;
       if (!done.isChange) return done;
       scheduleBackgroundSync();
       const thenSync = (step: () => Promise<string[]>) => async () => {

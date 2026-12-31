@@ -102,6 +102,20 @@ describe('what a person types', () => {
     expect(await tab.song('s1')).toMatchObject({ title: 'Start' });
   });
 
+  it.each(['stays', 'leaves the page'])('is saved a little later when the device could not store it, and she %s', async (what) => {
+    const draft = await open();
+    saveSong.mockRejectedValueOnce(new Error('No room'));
+    type(draft, { title: 'Last words' });
+    if (what === 'leaves the page') draft.close();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await tab.song('s1')).toMatchObject({ title: 'Start' });
+    expect(draft.now().draft).toMatchObject({ title: 'Last words' });
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    await saveSong.mock.results[1]?.value;
+    expect(await tab.song('s1')).toMatchObject({ title: 'Last words' });
+  });
+
   it('is saved when the person leaves the page at once', async () => {
     const draft = await open();
     type(draft, { title: 'Last words' });
