@@ -460,4 +460,6 @@ export interface RepertoireWirePayload {
    * simply has not been pushed yet.
    */
   deletedOriginalIds?: Record<string, string>;
+  /** Fields of the file that only a later release knows. This one keeps them, and writes them back. */
+  laterFields?: Record<string, unknown>;
 }

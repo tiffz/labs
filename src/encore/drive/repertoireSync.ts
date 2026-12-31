@@ -1,4 +1,3 @@
-import type { Table } from 'dexie';
 import { maybePinDailyDriveFileRevision } from '../../shared/drive/driveRevisionPinning';
 import { reportRowsPutBack } from '../../shared/drive/labsDriveKeepEveryRow';
 import {
@@ -6,13 +5,14 @@ import {
   labsDriveBaselineAt,
   labsDriveRemoteMovedSinceBaseline,
 } from '../../shared/drive/labsDriveWriteBaseline';
-import { encoreDb, getLibraryState, type LibraryStateRow, type Saves } from '../db/encoreDb';
-import { inLibraryTransaction } from '../db/libraryWrites';
+import { encoreDb, getLibraryState, newLibraryState, type LibraryStateRow, type Saves } from '../db/encoreDb';
+import { inLibraryTransaction, readCopies, readCopy, readLibrary, writeLibrary } from '../db/libraryWrites';
 import { clockAfter } from '../db/rowClock';
 import { sameJson } from '../utils/sameJson';
 import { ensureEncoreDriveLayout, forgetLibraryFile } from './bootstrapFolders';
 import { DriveHttpError, driveGetFileMetadata, driveGetMedia, drivePatchJsonMedia } from './driveFetch';
 import { keepSafetyCopy } from './encoreDriveUndoSnapshots';
+import { isWhatOlderCodeSaw } from './olderCode';
 import {
   countChangedRows,
   libraryForDrive,
@@ -23,13 +23,7 @@ import {
   type Library,
 } from './repertoireLibraryMerge';
 import { isShardedSyncEnabled, pullChangedShards } from './repertoireSharded';
-import {
-  buildWireFromTables,
-  defaultRepertoireExtrasRow,
-  parseRepertoireWire,
-  repertoireExtrasFromWire,
-  serializeRepertoireWire,
-} from './repertoireWire';
+import { parseRepertoireWire, serializeRepertoireWire } from './repertoireWire';
 import { withinTime } from './withinTime';
 
 /*
@@ -50,6 +44,8 @@ const WRITE_MS = 120_000;
 /** How often one sync looks at Drive before it leaves the rest to the next one. */
 const LOOKS = 12;
 const COPIES = 10;
+/** The name in `saves` for all older code together. Its number is Drive's time for the last file it wrote. */
+const OLDER_CODE = 'older code';
 
 const NOTHING: Library = {
   version: 1, exportedAt: '', songs: [], performances: [], deletedSongIds: undefined, deletedPerformanceIds: undefined,
@@ -74,41 +70,20 @@ export interface RepertoireSyncResult {
   ask?: 'file cannot be read' | 'another account';
   /** Set when both this device and Drive had changes: how many rows each brought. */
   autoMerged?: { localOnlyCount: number; remoteOnlyCount: number };
+  /** The titles of what this device had deleted, and what stays because another device changed it. */
+  kept?: string[];
 }
 
-/** This device's library as it would read back from the file, so that only real changes look like one. */
-async function readLibrary(): Promise<Library> {
-  const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow('');
-  const rows = [await encoreDb.songs.toArray(), await encoreDb.performances.toArray()] as const;
-  return parseRepertoireWire(serializeRepertoireWire(buildWireFromTables(...rows, extras)));
-}
-
-/** Write what differs between two versions of this device's library. */
-async function writeLibrary(before: Library, after: Library): Promise<void> {
-  const write = async <T extends { id: string }>(table: Table<T, string>, old: T[], now: T[]) => {
-    const was = new Map(old.map((row) => [row.id, row]));
-    await table.bulkPut(now.filter((row) => !sameJson(was.get(row.id), row)));
-    for (const { id } of now) was.delete(id);
-    await table.bulkDelete([...was.keys()]);
-  };
-  await write(encoreDb.songs, before.songs, after.songs);
-  await write(encoreDb.performances, before.performances, after.performances);
-
-  const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow('');
-  const next = { ...repertoireExtrasFromWire(after), updatedAt: extras.updatedAt };
-  if (!sameJson(next, extras)) await encoreDb.repertoireExtras.put({ ...next, updatedAt: clockAfter(extras.updatedAt) });
-}
-
-async function readCopy(id: string | undefined): Promise<Library | undefined> {
-  const copy = id === undefined ? undefined : await encoreDb.driveCopies.get(id);
-  return copy && parseRepertoireWire(copy.text);
-}
-
-/** Keep a version of the file. The oldest makes room, but never the one that Drive holds. */
+/**
+ * Keep a version of the file. The oldest makes room, but never the one that Drive holds. Another device may
+ * have started a slow upload from the newest one that is some minutes old, so many small saves in a row do
+ * not push that one out either.
+ */
 async function keepCopy(state: LibraryStateRow, text: string, saves: Saves): Promise<string> {
-  const copy = { id: crypto.randomUUID(), saves };
+  const copy = { id: crypto.randomUUID(), saves, at: Date.now() };
   await encoreDb.driveCopies.put({ id: copy.id, text });
-  const oldest = state.copies.find(({ id }) => id !== state.onDrive?.copyId);
+  const startOfUpload = state.copies.filter(({ at }) => at < copy.at - LOOK_OR_READ_MS - WRITE_MS).at(-1);
+  const oldest = state.copies.find((old) => old.id !== state.onDrive?.copyId && old !== startOfUpload);
   const others = state.copies.length < COPIES ? state.copies : state.copies.filter((old) => old !== oldest);
   state.copies = [...others, copy];
   return copy.id;
@@ -171,38 +146,76 @@ function changeState<T>(seen: SeenOnDrive, change: (state: LibraryStateRow) => P
   });
 }
 
+const timeOf = (modifiedTime: string | undefined) => Date.parse(modifiedTime ?? '') || 0;
+
+/** The version that this device and the file have both grown from, and what the file says from there. */
+async function findBase(state: LibraryStateRow, mine: Library, file: Library, modifiedTime: string | undefined) {
+  const { copies, onDrive } = state;
+  // Settings from before the first sync give way to those on Drive.
+  const held = (await readCopy(onDrive?.copyId)) ?? { ...mine, ...NOTHING };
+  // This device has merged all that the file holds: an older upload landed over a newer one, or nobody has
+  // written since the older code last saw it.
+  const isKnown = file.saves ? holds(state.saves, file.saves) : isWhatOlderCodeSaw(file, modifiedTime, held, onDrive?.olderCodeSaw);
+  if (isKnown) return { base: file, theirs: file };
+
+  const shared = file.saves && (await sharedLibrary(copies, file.saves));
+  // Older code drops the numbers. When it has written since this device last looked, they no longer tell
+  // whether the file holds what this device knew.
+  const olderCodeWrote = !file.saves || copies.length === 0 || (file.saves[OLDER_CODE] ?? 0) > timeOf(onDrive?.modifiedTime);
+  if (olderCodeWrote) {
+    const known = { ...held, deletedSongIds: mine.deletedSongIds, deletedPerformanceIds: mine.deletedPerformanceIds };
+    return { base: known, theirs: uniteWithFile(known, file, shared) };
+  }
+  if (shared) return { base: shared, theirs: file };
+  // Three devices can cross in such a way that this one never saw what the others started from. Then it
+  // cannot tell an old value from a changed one: it asks about what differs, and lets nothing go.
+  const nothing = { ...held, ...NOTHING };
+  return { base: nothing, theirs: uniteWithFile(nothing, file) };
+}
+
+/** True when the file has a row that was deleted here or by `base`. Only the kept copies tell more about it. */
+function hasRowBack(base: Library, mine: Library, file: Library): boolean {
+  const isBack = (table: 'songs' | 'performances', records: Record<string, string> = {}) => {
+    const [known, here] = [new Set(base[table].map(({ id }) => id)), new Set(mine[table].map(({ id }) => id))];
+    return file[table].some(({ id }) => (here.has(id) ? !known.has(id) : records[id] !== undefined));
+  };
+  return isBack('songs', mine.deletedSongIds) || isBack('performances', mine.deletedPerformanceIds);
+}
+
 /** Merge a version of the file into this device. */
 async function mergeFile(state: LibraryStateRow, text: string, file: Library, modifiedTime: string | undefined) {
   const mine = await readLibrary();
-  // This device has merged all that the file holds: an older upload landed over a newer one, or nobody has
-  // written since the older code last saw it.
-  const isKnown = file.saves ? holds(state.saves, file.saves) : modifiedTime && modifiedTime === state.onDrive?.olderCodeSaw;
-  const shared = isKnown ? file : file.saves && (await sharedLibrary(state.copies, file.saves));
-  // Settings from before the first sync give way to those on Drive.
-  const held = (await readCopy(state.onDrive?.copyId)) ?? { ...mine, ...NOTHING };
-  // Three devices can cross in such a way that this one never saw what the others started from. Then it
-  // cannot tell an old value from a changed one: it asks about what differs, and lets nothing go.
-  const isCrossing = file.saves !== undefined && state.copies.length > 0;
-  const { deletedSongIds, deletedPerformanceIds } = mine;
-  const known = isCrossing ? { ...held, ...NOTHING } : { ...held, deletedSongIds, deletedPerformanceIds };
-  const merge = mergeLibraries({
-    base: shared ?? known,
-    mine,
-    theirs: shared ? file : uniteWithFile(known, file),
-    questions: state.questions,
-  });
+  const { base, theirs } = await findBase(state, mine, file, modifiedTime);
+  const copies = hasRowBack(base, mine, theirs) ? await readCopies(state) : [];
+  const merge = mergeLibraries({ base, mine, theirs, questions: state.questions, copies });
   const { library, putBack } = withEveryRow(merge.library, [mine, file]);
   await writeLibrary(mine, library);
 
   // Older code writes no `saves`. Its versions count by Drive's clock, like the saves of one more device.
-  const saves = file.saves ?? { 'older code': Date.parse(modifiedTime ?? '') || 0 };
+  const saves = file.saves ?? { [OLDER_CODE]: timeOf(modifiedTime) };
   // Somebody else saves under this device's name: its data was copied to a new computer, or is a backup.
   if ((saves[state.device] ?? 0) > (state.saves[state.device] ?? 0)) state.device = crypto.randomUUID();
   state.onDrive = { copyId: await keepCopy(state, text, saves), modifiedTime };
   state.saves = newestSaves(state.saves, saves);
   state.questions = merge.questions;
   const hasUnsent = findUnsent(state, library, file) !== undefined;
-  return { mine, library, putBack: merge.putBack + putBack, hasUnsent };
+  return { mine, library, kept: merge.kept, putBack: merge.putBack + putBack, hasUnsent };
+}
+
+/**
+ * Go on in another account, as a new device there. What this device knew of the file in the last account, and
+ * what was deleted there, says nothing about this one.
+ */
+function startInAccount(seen: SeenOnDrive, account: string | null | undefined) {
+  return changeState(seen, async (state) => {
+    const { questions } = state;
+    const nothing = { fileId: undefined, onDrive: undefined, syncedAt: undefined };
+    Object.assign(state, newLibraryState(), nothing, { account: account ?? undefined, questions, edits: 1 });
+    await encoreDb.repertoireExtras.update('default', {
+      deletedSongIds: undefined, deletedPerformanceIds: undefined, deletedOriginalIds: undefined, deletedExerciseRunIds: undefined,
+    });
+    return true;
+  });
 }
 
 /** Look at the file. Undefined when this account cannot see it. */
@@ -235,13 +248,14 @@ async function bringInStep(
   { isCurrent = () => true, account, isSmallSave = false, answer }: RepertoireSyncOptions,
 ): Promise<RepertoireSyncResult> {
   let autoMerged: RepertoireSyncResult['autoMerged'];
+  let kept: string[] | undefined;
   const stopped = { ok: false };
-  const mayAdd = answer === 'add to this account';
 
   for (let look = 1; look <= LOOKS; look += 1) {
     const { repertoireFileId: fileId } = await ensureEncoreDriveLayout(accessToken);
     const seen = await getLibraryState();
-    const isAnother = seen.account && account && seen.account !== account;
+    const mayAdd = answer === 'add to this account' || (await encoreDb.songs.count()) === 0;
+    const isAnother = Boolean(seen.account && account && seen.account !== account);
     if (isAnother && !mayAdd) return { ok: false, ask: 'another account' };
     const onDrive = await lookAtFile(accessToken, fileId);
     if (!isCurrent()) return stopped;
@@ -250,14 +264,15 @@ async function bringInStep(
       // Another account cannot see the file, and that looks the same as a file that is gone for good. Before
       // the first sync there is nothing to ask: the songs here have not been in any account.
       const mayBeAnothers = !onDrive && seen.onDrive !== undefined && (seen.account ?? '') !== (account ?? '');
-      if (mayBeAnothers && !mayAdd && (await encoreDb.songs.count()) > 0) return { ok: false, ask: 'another account' };
+      if (mayBeAnothers && !mayAdd) return { ok: false, ask: 'another account' };
+      if (isAnother || mayBeAnothers) await startInAccount(seen, account);
       await forgetLibraryFile(fileId);
       continue;
     }
 
     const { modifiedTime, size, etag } = onDrive;
-    const hasMoved = labsDriveRemoteMovedSinceBaseline(labsDriveBaselineAt(seen.onDrive?.modifiedTime), onDrive);
-    if (hasMoved || seen.fileId !== fileId) {
+    // An account that sees this very file has a new address, or shares the file. It is read to put that on record.
+    if (isAnother || labsDriveRemoteMovedSinceBaseline(labsDriveBaselineAt(seen.onDrive?.modifiedTime), onDrive)) {
       const file = await readFile(accessToken, fileId, size);
       if (!isCurrent()) return stopped;
       if (!file.library && answer !== 'replace the file') return { ok: false, ask: 'file cannot be read' };
@@ -271,6 +286,7 @@ async function bringInStep(
       });
       if (!merge || !file.library) continue;
       reportRowsPutBack('encore', merge.putBack);
+      if (merge.kept.length > 0) kept = [...new Set([...(kept ?? []), ...merge.kept])];
       const remoteOnlyCount = countChangedRows(merge.mine, merge.library);
       if (remoteOnlyCount > 0) {
         await keepSafetyCopy(merge.mine, isSmallSave);
@@ -280,7 +296,7 @@ async function bringInStep(
       if (isShardedSyncEnabled()) await pullChangedShards(accessToken);
       // The next look comes right before the upload, so that no other save slips in between.
       if (merge.hasUnsent) continue;
-      return { ok: true, autoMerged };
+      return { ok: true, autoMerged, kept };
     }
 
     const next = await changeState(seen, async (state) => {
@@ -302,7 +318,7 @@ async function bringInStep(
     if (!next) continue;
     reportRowsPutBack('encore', next.putBack);
     const { upload } = next;
-    if (!upload) return { ok: true, autoMerged };
+    if (!upload) return { ok: true, autoMerged, kept };
     if (!isCurrent()) return stopped;
     try {
       const written = await withinTime(WRITE_MS, (signal) =>
@@ -314,7 +330,7 @@ async function bringInStep(
         Object.assign(state, { sentEdits: upload.edits, syncedAt: new Date().toISOString() });
         return true;
       });
-      if (isRecorded) return { ok: true, autoMerged };
+      if (isRecorded) return { ok: true, autoMerged, kept };
     } catch (e) {
       // Another device was faster, or somebody deleted the file. The next look tells.
       if (!(e instanceof DriveHttpError && (e.status === 412 || e.status === 404))) throw e;

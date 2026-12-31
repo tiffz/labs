@@ -105,7 +105,7 @@ describe('the update to version 8', () => {
     expect((await tab.encoreDb.songs.toArray()).map((song) => song.title)).toEqual(['Saved in the new tab', 'Added in the new tab']);
   });
 
-  it('can be rolled back: the app of before opens the database and finds its library as it left it', async () => {
+  it('can be rolled back: the app of before finds its library as it left it, and what it adds comes over later', async () => {
     const { browser, older } = await browserWithOlderLibrary();
     older.close();
     const tab = await openEncoreTab(browser);
@@ -121,7 +121,19 @@ describe('the update to version 8', () => {
     rolledBack.close();
 
     const again = await openEncoreTab(browser);
-    expect(await again.encoreDb.songs.toArray()).toEqual([]);
+    expect(await again.encoreDb.songs.toArray()).toMatchObject([{ title: 'Added after the rollback' }]);
+  });
+
+  it('opens the library even when the older tables make no sense', async () => {
+    const { browser } = await browserWithOlderLibrary();
+    const { encoreDb } = await openEncoreTab(browser);
+    await encoreDb.driveCopies.put({ id: 'older tables', text: 'nonsense' });
+    encoreDb.close();
+    const older = await openOlderDatabase(browser);
+    await older.table('songs').put({ id: 's2', updatedAt: '2099-01-01T00:00:00.000Z' });
+    older.close();
+
+    expect(await (await openEncoreTab(browser)).song('s1')).toMatchObject({ title: 'Start' });
   });
 
   it.each([

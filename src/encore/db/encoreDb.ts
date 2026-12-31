@@ -118,6 +118,7 @@ export interface RepertoireExtrasRow {
    * sent yet: without a record, nothing here is deleted.
    */
   deletedOriginalIds?: Record<string, string>;
+  laterFields?: Record<string, unknown>;
   updatedAt: string;
 }
 
@@ -137,6 +138,16 @@ export interface OpenQuestion {
   others: unknown[];
 }
 
+/** What the code before version 8 last knew of the library file. */
+export interface OlderCodeSaw {
+  /** Drive's time for the file. It asked for that only after it had read or sent the file. */
+  modifiedTime?: string;
+  /** The newest clock in the library then. */
+  newestClock: string;
+  /** When it last sent the library. */
+  sentAt: string;
+}
+
 /** What this device knows of the library file. It changes only together with the rows it describes. */
 export interface LibraryStateRow {
   id: 'default';
@@ -147,14 +158,15 @@ export interface LibraryStateRow {
   /** The file that the copies are versions of, and the Google account it is in. */
   fileId?: string;
   account?: string;
-  /** The last versions that this device sent or read, oldest first. `driveCopies` has their texts. */
-  copies: { id: string; saves: Saves }[];
+  /** The last versions that this device sent or read, oldest first, and when. `driveCopies` has their texts. */
+  copies: { id: string; saves: Saves; at: number }[];
   /**
    * The version that Drive holds: its copy, and Drive's time for it. Without a copy, Drive holds nothing
-   * that can be read. Until the first sync, the copy is what the code before version 8 last knew of Drive,
-   * and `olderCodeSaw` is the time of the version that it last saw.
+   * that can be read. Until the first sync, the copy is what the code before version 8 last knew of Drive.
    */
-  onDrive?: { copyId?: string; modifiedTime?: string; olderCodeSaw?: string };
+  onDrive?: { copyId?: string; modifiedTime?: string; olderCodeSaw?: OlderCodeSaw };
+  /** What {@link olderTablesNow} said at the last look into the tables of older code. */
+  olderTables?: string;
   questions: OpenQuestion[];
   /** Goes up with every change here. Only for words like "Backed up": a sync compares contents. */
   edits: number;
@@ -228,7 +240,8 @@ export class EncoreDB extends Dexie {
     // The library moves to tables of its own. A tab that still runs older code would write its old rows
     // over newer ones, and a higher version does not shut it out: Dexie closes the database under it and
     // then opens it again at whatever version it finds. So older code keeps the old tables, in a tab left
-    // open or after a rollback, and is one more device that syncs through Drive.
+    // open or after a rollback. It is one more device, which syncs through Drive. What it could not send
+    // comes over at the next start (`takeFromOlderCode`).
     this.version(8)
       .stores({
         librarySongs: 'id, updatedAt, title, artist, practicing',
@@ -244,35 +257,71 @@ export class EncoreDB extends Dexie {
   }
 }
 
-function newLibraryState(): LibraryStateRow {
+export function newLibraryState(): LibraryStateRow {
   return { id: 'default', device: crypto.randomUUID(), saves: {}, copies: [], questions: [], edits: 0, sentEdits: 0 };
 }
 
-async function moveLibrary(tx: Transaction): Promise<void> {
+/** The library in the tables of the code before version 8, and which rows of it that code has not sent. */
+export async function readOlderTables(tx: Transaction) {
   const songs: EncoreSong[] = await tx.table('songs').toArray();
   const performances: EncorePerformance[] = await tx.table('performances').toArray();
-  const settings: RepertoireExtrasRow[] = await tx.table('repertoireExtras').toArray();
-  await tx.table('librarySongs').bulkPut(songs);
-  await tx.table('libraryPerformances').bulkPut(performances);
-  await tx.table('librarySettings').bulkPut(settings);
-
+  const settings: RepertoireExtrasRow | undefined = await tx.table('repertoireExtras').get('default');
   const meta: Record<string, string | undefined> = (await tx.table('syncMeta').get('default')) ?? {};
+  const saw: OlderCodeSaw = {
+    modifiedTime: meta.lastRemoteModified,
+    newestClock: meta.lastSyncedLocalMaxUpdatedAt ?? '',
+    sentAt: meta.lastSuccessfulPushAt ?? '',
+  };
+  const marks: DirtySyncRow[] = await tx.table('dirtySync').where('kind').notEqual('original').toArray();
+  const marked = new Set(marks.filter((mark) => mark.markedAt > saw.sentAt).map((mark) => mark.id));
+  /** `clock` is that of the row, or of its delete record. */
+  const isUnsent = (kind: DirtySyncRow['kind'], rowId: string, clock = '') =>
+    marked.has(dirtySyncRowKey(kind, rowId)) || clock > saw.newestClock;
+  const library = buildWireFromTables(songs, performances, settings ?? defaultRepertoireExtrasRow(''));
+  return { library, settings, saw, isUnsent, hasMarks: marked.size > 0 };
+}
+
+/** Another text as soon as older code has saved something. Every start asks for it, so it reads four rows. */
+export async function olderTablesNow(tx: Transaction): Promise<string> {
+  const newest = async (table: string, clock: string) =>
+    (await tx.table(table).orderBy(clock).reverse().filter((row) => row.kind !== 'original').first())?.[clock];
+  return JSON.stringify([
+    await newest('songs', 'updatedAt'),
+    await newest('performances', 'updatedAt'),
+    await newest('dirtySync', 'markedAt'),
+    (await tx.table('repertoireExtras').get('default'))?.updatedAt,
+  ]);
+}
+
+/** The copy of the older tables as they were at the last look. */
+export const OLDER_TABLES = 'older tables';
+
+async function moveLibrary(tx: Transaction): Promise<void> {
+  const { library, settings, saw, isUnsent, hasMarks } = await readOlderTables(tx);
+  await tx.table('librarySongs').bulkPut(library.songs);
+  await tx.table('libraryPerformances').bulkPut(library.performances);
+  if (settings) await tx.table('librarySettings').put(settings);
   // Older code sends this with its next write, and Drive would refuse that for good.
   await tx.table('syncMeta').update('default', { lastRemoteEtag: undefined });
 
   // What Drive holds, as far as the older code knew: this library, less the rows that it had not sent.
-  const marks: DirtySyncRow[] = await tx.table('dirtySync').where('kind').notEqual('original').toArray();
-  const unsent = new Set(marks.filter((mark) => mark.markedAt >= (meta.lastSuccessfulPushAt ?? '')).map((mark) => mark.id));
-  const isSent = (kind: DirtySyncRow['kind']) => (row: { id: string; updatedAt?: string }) =>
-    !unsent.has(dirtySyncRowKey(kind, row.id)) && (row.updatedAt ?? '') <= (meta.lastSyncedLocalMaxUpdatedAt ?? '');
-  const sent = [songs.filter(isSent('song')), performances.filter(isSent('performance'))] as const;
+  const songs = library.songs.filter((row) => !isUnsent('song', row.id, row.updatedAt));
+  const performances = library.performances.filter((row) => !isUnsent('performance', row.id, row.updatedAt));
+  // Where two versions of the settings differ, the later one stands. Those that wait to be sent come after
+  // any on Drive, and all others before. Only a mark tells, because a delete gave them a new clock too.
+  const exportedAt = saw.newestClock && isUnsent('extras', 'default') ? '9999' : '';
   const copyId = 'before version 8';
-  const settingsRow = settings[0] ?? defaultRepertoireExtrasRow('');
-  const known = { ...buildWireFromTables(...sent, settingsRow), exportedAt: settingsRow.updatedAt };
-  await tx.table('driveCopies').put({ id: copyId, text: serializeRepertoireWire(known) });
-  const hasUnsent = unsent.size > 0 || sent[0].length < songs.length || sent[1].length < performances.length;
-  const onDrive = { copyId, olderCodeSaw: meta.lastRemoteModified };
-  await tx.table('libraryState').put({ ...newLibraryState(), onDrive, edits: hasUnsent ? 1 : 0 });
+  await tx.table('driveCopies').bulkPut([
+    { id: copyId, text: serializeRepertoireWire({ ...library, songs, performances, exportedAt }) },
+    { id: OLDER_TABLES, text: serializeRepertoireWire(library) },
+  ]);
+  const hasUnsent = hasMarks || songs.length < library.songs.length || performances.length < library.performances.length;
+  await tx.table('libraryState').put({
+    ...newLibraryState(),
+    onDrive: { copyId, olderCodeSaw: saw },
+    olderTables: await olderTablesNow(tx),
+    edits: hasUnsent ? 1 : 0,
+  });
 }
 
 export const encoreDb = new EncoreDB();

@@ -113,8 +113,8 @@ export function parseRepertoireWire(json: string): RepertoireWirePayload {
     throw new Error('Invalid repertoire_data.json');
   }
   const exportedAt = data.exportedAt ?? new Date().toISOString();
-  return {
-    version: 1,
+  const known = {
+    version: 1 as const,
     exportedAt,
     saves: parseSaves(data.saves),
     songs: data.songs as EncoreSong[],
@@ -144,7 +144,9 @@ export function parseRepertoireWire(json: string): RepertoireWirePayload {
     deletedSongIds: parseDeleteRecords(data.deletedSongIds, exportedAt),
     deletedPerformanceIds: parseDeleteRecords(data.deletedPerformanceIds, exportedAt),
     deletedOriginalIds: parseDeleteRecords(data.deletedOriginalIds, exportedAt),
-  } satisfies EveryFieldOf<RepertoireWirePayload>;
+  } satisfies EveryFieldOf<Omit<RepertoireWirePayload, 'laterFields'>>;
+  const later = Object.entries(data).filter(([key]) => !(key in known));
+  return { ...known, laterFields: later.length > 0 ? Object.fromEntries(later) : undefined };
 }
 
 /** Older code writes the file without this field. */
@@ -223,8 +225,8 @@ function parseMrtPrefs(raw: unknown): EncoreTableUiBundle['repertoire'] {
   return { columnVisibility, columnOrder, sorting };
 }
 
-export function serializeRepertoireWire(payload: RepertoireWirePayload): string {
-  return JSON.stringify(payload, null, 0);
+export function serializeRepertoireWire({ laterFields, ...known }: RepertoireWirePayload): string {
+  return JSON.stringify({ ...laterFields, ...known });
 }
 
 export function buildWireFromTables(
@@ -255,6 +257,7 @@ export function buildWireFromTables(
     deletedSongIds: nonEmptyTombstones(extras.deletedSongIds),
     deletedPerformanceIds: nonEmptyTombstones(extras.deletedPerformanceIds),
     deletedOriginalIds: nonEmptyTombstones(extras.deletedOriginalIds),
+    laterFields: extras.laterFields,
   } satisfies EveryFieldOf<Omit<RepertoireWirePayload, 'saves'>>;
 }
 
@@ -290,6 +293,7 @@ export function repertoireExtrasFromWire(wire: RepertoireWirePayload): Repertoir
     deletedSongIds: nonEmptyTombstones(wire.deletedSongIds),
     deletedPerformanceIds: nonEmptyTombstones(wire.deletedPerformanceIds),
     deletedOriginalIds: nonEmptyTombstones(wire.deletedOriginalIds),
+    laterFields: wire.laterFields,
     updatedAt: wire.exportedAt,
   } satisfies EveryFieldOf<RepertoireExtrasRow>;
 }

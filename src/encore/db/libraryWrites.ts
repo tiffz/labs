@@ -2,12 +2,26 @@ import type { Table } from 'dexie';
 import { changedByPerson, isByPerson, mergeRow } from '../drive/askable';
 import { mergeThreeWay, pathIn, replaceAt, valueAt, type Clash } from '../drive/mergeThreeWay';
 import { askAbout, settle } from '../drive/openQuestions';
+import { performancesWith, titleOf, versionsOf, type Library } from '../drive/repertoireLibraryMerge';
 import { isShardedSyncEnabled } from '../drive/repertoireSharded';
-import { defaultRepertoireExtrasRow, parseRepertoireWire } from '../drive/repertoireWire';
+import {
+  buildWireFromTables,
+  defaultRepertoireExtrasRow,
+  parseRepertoireWire,
+  repertoireExtrasFromWire,
+  serializeRepertoireWire,
+} from '../drive/repertoireWire';
 import type { EncorePerformance, EncoreSong } from '../types';
 import { sameJson } from '../utils/sameJson';
-import { encoreDb, getLibraryState, markDirtyRows, type OpenQuestion, type RepertoireExtrasRow } from './encoreDb';
-import { clockAfter } from './rowClock';
+import {
+  encoreDb,
+  getLibraryState,
+  markDirtyRows,
+  type LibraryStateRow,
+  type OpenQuestion,
+  type RepertoireExtrasRow,
+} from './encoreDb';
+import { clockAfter, latest } from './rowClock';
 
 /*
  * Every change to the library goes through here. A change says what the row was like when the screen, or
@@ -46,10 +60,42 @@ export function inLibraryTransaction<T>(run: () => Promise<T>): Promise<T> {
   );
 }
 
+/** This device's library as it would read back from the file, so that only real changes look like one. */
+export async function readLibrary(): Promise<Library> {
+  const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow('');
+  const rows = [await encoreDb.songs.toArray(), await encoreDb.performances.toArray()] as const;
+  return parseRepertoireWire(serializeRepertoireWire(buildWireFromTables(...rows, extras)));
+}
+
+/** Save the outcome of a merge: what differs between two versions of this device's library. */
+export async function writeLibrary(before: Library, after: Library): Promise<void> {
+  const write = async <T extends { id: string }>(table: Table<T, string>, old: T[], now: T[]) => {
+    const was = new Map(old.map((row) => [row.id, row]));
+    await table.bulkPut(now.filter((row) => !sameJson(was.get(row.id), row)));
+    for (const { id } of now) was.delete(id);
+    await table.bulkDelete([...was.keys()]);
+  };
+  await write(encoreDb.songs, before.songs, after.songs);
+  await write(encoreDb.performances, before.performances, after.performances);
+
+  const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow('');
+  const next = { ...repertoireExtrasFromWire(after), updatedAt: extras.updatedAt };
+  if (!sameJson(next, extras)) await encoreDb.repertoireExtras.put({ ...next, updatedAt: clockAfter(extras.updatedAt) });
+}
+
+export async function readCopy(id: string | undefined): Promise<Library | undefined> {
+  const copy = id === undefined ? undefined : await encoreDb.driveCopies.get(id);
+  return copy && parseRepertoireWire(copy.text);
+}
+
+/** The versions of the library that this device sent or read, oldest first. */
+export async function readCopies({ copies }: LibraryStateRow): Promise<Library[]> {
+  return (await Promise.all(copies.map(({ id }) => readCopy(id)))).flatMap((library) => library ?? []);
+}
+
 type Kind = OpenQuestion['kind'];
 type Row = EncoreSong | EncorePerformance;
 
-const latest = (...clocks: (string | undefined)[]) => clocks.map((clock) => clock ?? '').sort().at(-1) ?? '';
 const goesAway = <T extends Row>(steps: RowStep<T>[] = []) => steps.flatMap(({ from, to }) => (from && !to ? from.id : []));
 
 /** Take `steps`, and return the steps that take them back. An undo leaves alone what has changed since. */
@@ -61,6 +107,8 @@ function takeSteps(steps: LibrarySteps, isUndo: boolean) {
     const clearedRuns = new Set(settings.deletedExerciseRunIds);
     const kept: Row[] = [];
     const changes: { kind: Kind; rowId: string; op: 'upsert' | 'delete' }[] = [];
+    let copies: Library[] | undefined;
+    const versions = async <T extends Row>(kind: Kind, id: string) => versionsOf<T>((copies ??= await readCopies(state)), kind, id);
 
     // A song takes its performances with it, at one time. A merge knows by that time that they went together.
     const goneSongs = goesAway(steps.songs);
@@ -99,12 +147,18 @@ function takeSteps(steps: LibrarySteps, isUndo: boolean) {
           }
           continue;
         }
-        if (isUndo && Boolean(now) !== Boolean(from)) {
-          kept.push(now ?? to);
-          continue;
+        if (from && !now) {
+          // Somebody has deleted the row. Only a change that a person made meanwhile brings it back.
+          if (isUndo) kept.push(to);
+          if (isUndo || !changedByPerson(kind, from, to)) continue;
         }
-        const { merged, clashes }: { merged: T; clashes: Clash[] } = now
-          ? mergeRow(kind, from, to, now, { stands: isUndo ? 'theirs' : 'mine', emptyCounts: isUndo })
+        // A row that is gone was changed before it went, maybe. One that is back after a delete lacks what only
+        // the deleted one had, and the oldest version is the one that both started from.
+        const last = from && !now ? (await versions<T>(kind, id)).at(-1) : undefined;
+        const there = now ?? (last && latest(last.updatedAt) > latest(from?.updatedAt) ? last : undefined);
+        const was = from ?? (isUndo && now ? (await versions<T>(kind, id))[0] : null);
+        const { merged, clashes }: { merged: T; clashes: Clash[] } = there
+          ? mergeRow(kind, was, to, there, { stands: isUndo ? 'theirs' : 'mine', emptyCounts: isUndo && from !== null })
           : { merged: to, clashes: [] };
         // A clash in a clock, or in an id that the app made, is nobody's change.
         if (isUndo && clashes.some(({ path }) => isByPerson(kind, path))) kept.push(merged);
@@ -118,11 +172,11 @@ function takeSteps(steps: LibrarySteps, isUndo: boolean) {
         );
         const isSame = now && sameJson({ ...row, updatedAt: '' }, { ...now, updatedAt: '' });
         if (isSame && sameJson(questions, open)) continue;
-        const next = { ...row, updatedAt: clockAfter(latest(now?.updatedAt, records[kind][id])) };
+        const next = { ...row, updatedAt: clockAfter(latest(there?.updatedAt, records[kind][id])) };
         rows.set(id, next);
         put.set(id, next);
         delete records[kind][id];
-        for (const run of runsIn(now)) clearedRuns.add(run.id);
+        for (const run of runsIn(there)) clearedRuns.add(run.id);
         for (const run of runsIn(next)) clearedRuns.delete(run.id);
         state.questions = [...elsewhere, ...questions];
         changes.push({ kind, rowId: id, op: 'upsert' });
@@ -130,21 +184,35 @@ function takeSteps(steps: LibrarySteps, isUndo: boolean) {
       }
       await table.bulkPut([...put.values()]);
       await table.bulkDelete(back.flatMap(({ from, to }) => (!from && to && !rows.has(to.id) ? to.id : [])));
-      return { back, stored: rowSteps.flatMap(({ to }) => (to && rows.get(to.id)) || []) };
+      return { back, stored: rowSteps.flatMap(({ to }) => (to ? (rows.get(to.id) ?? to) : [])) };
     }
 
-    // A performance keeps its song. When somebody has deleted that meanwhile, a new performance brings it
-    // back. An undo is older than the delete, so it leaves both alone.
+    // A song that somebody has deleted meanwhile comes back when a person types in it or logs a performance
+    // of it. The performances that went with it come back too. An undo is older than the delete, so it leaves
+    // all of them alone.
+    const isGone = async (songId: string) => records.song[songId] !== undefined && !(await encoreDb.songs.get(songId));
     const songSteps = [...(steps.songs ?? [])];
     const performancesToTake: typeof performanceSteps = [];
+    const songsBack: string[] = [];
+    for (const { from, to } of isUndo ? [] : songSteps) {
+      if (from && to && changedByPerson('song', from, to) && (await isGone(to.id))) songsBack.push(to.id);
+    }
     for (const step of performanceSteps) {
       const { songId } = step.to ?? step.from!;
-      const isGone =
-        step.to && records.song[songId] && !songSteps.some(({ to }) => to?.id === songId) && !(await encoreDb.songs.get(songId));
-      const song = isGone && !isUndo && (await songInCopies(songId, state.copies.map((copy) => copy.id)));
-      if (song) songSteps.push({ from: null, to: song });
-      if (isGone && isUndo) kept.push(step.to!);
+      const isAlone = step.to && !songSteps.some(({ to }) => to?.id === songId) && (await isGone(songId));
+      const song = isAlone && !isUndo && (await versions<EncoreSong>('song', songId)).at(-1);
+      if (song) {
+        songSteps.push({ from: null, to: song });
+        songsBack.push(songId);
+      }
+      if (isAlone && isUndo) kept.push(step.to!);
       else performancesToTake.push(step);
+    }
+    for (const songId of songsBack) {
+      for (const to of performancesWith((copies ??= await readCopies(state)), songId)) {
+        const wentWithIt = (records.performance[to.id] ?? '') >= records.song[songId]!;
+        if (wentWithIt && !performancesToTake.some((step) => step.to?.id === to.id)) performancesToTake.push({ from: null, to });
+      }
     }
 
     const performances = await takeRows('performance', encoreDb.performances, performancesToTake, new Set());
@@ -161,7 +229,9 @@ function takeSteps(steps: LibrarySteps, isUndo: boolean) {
       await encoreDb.libraryState.put({ ...state, edits: state.edits + 1 });
       if (isShardedSyncEnabled()) await markDirtyRows(changes);
     }
-    const titles = await Promise.all(kept.map(titleOf));
+    const titles = await Promise.all(
+      kept.map(async (row) => titleOf(row, await encoreDb.songs.get('songId' in row ? row.songId : row.id))),
+    );
     return {
       back: { songs: songs.back, performances: performances.back },
       kept: titles,
@@ -172,21 +242,6 @@ function takeSteps(steps: LibrarySteps, isUndo: boolean) {
 }
 
 const runsIn = (row: Row | undefined) => (row && 'practiceExerciseRuns' in row && row.practiceExerciseRuns) || [];
-
-async function titleOf(row: Row): Promise<string> {
-  const song = 'title' in row ? row : await encoreDb.songs.get(row.songId);
-  return song?.title.trim() || 'a performance';
-}
-
-/** The newest copy of the library that still has this song. */
-async function songInCopies(songId: string, copyIds: string[]): Promise<EncoreSong | undefined> {
-  for (const id of copyIds.reverse()) {
-    const copy = await encoreDb.driveCopies.get(id);
-    const song = copy && parseRepertoireWire(copy.text).songs.find((row) => row.id === songId);
-    if (song) return song;
-  }
-  return undefined;
-}
 
 /** Undo and redo of a change. Each is the way back from what the last one did. */
 function backAndForth<Steps>(back: Steps, take: (steps: Steps) => Promise<{ back: Steps; kept: string[] }>) {
