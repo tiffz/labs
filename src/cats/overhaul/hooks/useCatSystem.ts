@@ -345,7 +345,7 @@ export const useCatSystem = ({
       const isLeaping = animationControllerRef.current?.getReactState().isPouncing ?? false;
       const isDue = now - lastDrawnAt >= 500;
       
-      if (process.env.NODE_ENV !== 'test' && isStillWandMode && ((isLeaping && !wasLeaping) || (isDue && hasRecentMovement && hasSignificantMovement))) {
+      if (import.meta.env.MODE !== 'test' && isStillWandMode && ((isLeaping && !wasLeaping) || (isDue && hasRecentMovement && hasSignificantMovement))) {
         lastDrawnAt = now;
         forceUpdateRef.current?.();
       }
@@ -354,9 +354,9 @@ export const useCatSystem = ({
 
     document.addEventListener('mousemove', handleMouseMove);
     
-    // Smart interval that only runs when needed and less frequently
+    // Off in unit tests only. NODE_ENV is also 'test' in CI's browser tests, where the cat then ignored the feather.
     let interval: NodeJS.Timeout | undefined;
-    if (process.env.NODE_ENV !== 'test') {
+    if (import.meta.env.MODE !== 'test') {
       // Any slower, and a wave is back where it began by the next look, so the cat sees no feather move.
       interval = setInterval(updateWandStats, 100);
     }
