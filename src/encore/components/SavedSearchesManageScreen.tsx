@@ -328,8 +328,9 @@ export function SavedSearchesManageScreen(props?: {
 
   const replaceSavedSearch = useCallback(
     (next: EncoreRepertoireSavedSearch) => {
-      const list = extrasRef.current.repertoireSavedSearches ?? [];
-      void saveRepertoireExtras({
+      const shown = extrasRef.current;
+      const list = shown.repertoireSavedSearches ?? [];
+      void saveRepertoireExtras(shown, {
         repertoireSavedSearches: list.map((x) => (x.id === next.id ? next : x)),
       });
     },
@@ -338,8 +339,9 @@ export function SavedSearchesManageScreen(props?: {
 
   const deleteSavedSearch = useCallback(
     (id: string) => {
-      const list = extrasRef.current.repertoireSavedSearches ?? [];
-      void saveRepertoireExtras({
+      const shown = extrasRef.current;
+      const list = shown.repertoireSavedSearches ?? [];
+      void saveRepertoireExtras(shown, {
         repertoireSavedSearches: list.filter((x) => x.id !== id),
       });
     },

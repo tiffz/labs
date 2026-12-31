@@ -7,16 +7,15 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { encoreDb, markDirtyRow, markDirtyRows, type RepertoireExtrasRow } from '../db/encoreDb';
+import {
+  deleteLibraryRows,
+  saveLibraryRows,
+  saveRepertoireSettings,
+  type LibraryWrite,
+  type RepertoireSettings,
+} from '../db/libraryWrites';
 import type { EncorePerformance, EncoreSong } from '../types';
 import { syncSongLegacyMediaIds } from '../repertoire/songMediaLinks';
-import { defaultRepertoireExtrasRow } from '../drive/repertoireWire';
-import {
-  clearDeletedPerformanceIds,
-  clearDeletedSongIds,
-  recordDeletedPerformanceIds,
-  recordDeletedSongIds,
-} from '../drive/encoreRepertoireTombstones';
 import { publishSnapshotToDrive, type BuildPublicSnapshotOptions } from '../drive/publicSnapshot';
 import { reorganizeAllDriveUploads, type ReorganizeDriveUploadsResult } from '../drive/driveReorganize';
 import {
@@ -31,38 +30,39 @@ import { useEncoreAuth } from './EncoreAuthContext';
 import { useEncoreLibraryExtras } from './EncoreLibraryContext';
 import { useEncoreSync } from './useEncoreSync';
 import { useEncoreBlockingJobs } from './EncoreBlockingJobContext';
-import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
+import { useLabsUndo, type LabsUndoCommit } from '../../shared/undo/LabsUndoContext';
+
+/** What a screen made of a row. `from` is the row that the screen started with, or null for a new one. */
+export interface RowChange<T> {
+  from: T | null;
+  to: T;
+}
+
+export interface SaveOptions {
+  /** Takes the undo step, to make one out of many. Without it, each save is an undo step of its own. */
+  takeUndo?: (step: LabsUndoCommit) => void;
+}
 
 /**
- * Mutation surface: every Encore-data write goes through here. Writes touch only the affected
- * Dexie row; the live query in {@link EncoreLibraryContext} re-emits the change. We no longer
- * `refreshLibrary()` the entire library after each save.
+ * Mutation surface: every Encore-data write goes through here. Only the difference between `from` and
+ * `to` is written, over the row as it is now: somebody may have changed it since the screen read it.
+ * The live query in {@link EncoreLibraryContext} re-emits the change.
  */
 export interface EncoreActionsContextValue {
-  /**
-   * Persist a song.
-   *
-   * Pass `silentUndo: true` for autosave-driven writes that should not push a per-tick undo entry
-   * (e.g. SongPage debounced autosave). When silent, the caller is responsible for pushing a
-   * single combined undo at the explicit commit boundary (e.g. on navigate-away).
-   */
-  saveSong: (song: EncoreSong, options?: { silentUndo?: boolean }) => Promise<void>;
+  /** Returns the song as it is stored now, with what others have changed meanwhile. */
+  saveSong: (from: EncoreSong | null, to: EncoreSong, options?: SaveOptions) => Promise<EncoreSong>;
   deleteSong: (id: string) => Promise<void>;
-  savePerformance: (p: EncorePerformance, options?: { silentUndo?: boolean }) => Promise<void>;
+  savePerformance: (from: EncorePerformance | null, to: EncorePerformance) => Promise<EncorePerformance>;
   deletePerformance: (id: string) => Promise<void>;
-  /**
-   * Atomic bulk write for songs. All rows are persisted in one Dexie transaction, one undo entry
-   * is pushed, and the debounced Drive push is triggered once. Use this for "set practicing on N",
-   * "add tag to N", row import flows.
-   */
-  bulkSaveSongs: (songs: EncoreSong[]) => Promise<void>;
+  /** Many songs in one transaction, as one undo step: "set practicing on N", "add tag to N", imports. */
+  bulkSaveSongs: (changes: RowChange<EncoreSong>[]) => Promise<void>;
   /** Atomic bulk delete for songs (also removes their performances). */
   bulkDeleteSongs: (ids: string[]) => Promise<void>;
-  /** Atomic bulk write for performances. */
-  bulkSavePerformances: (performances: EncorePerformance[]) => Promise<void>;
+  bulkSavePerformances: (changes: RowChange<EncorePerformance>[]) => Promise<void>;
   /** Atomic bulk delete for performances. */
   bulkDeletePerformances: (ids: string[]) => Promise<void>;
-  saveRepertoireExtras: (patch: Partial<Omit<RepertoireExtrasRow, 'id'>>) => Promise<void>;
+  /** Change the settings named in `to`. `from` holds them as the screen showed them. */
+  saveRepertoireExtras: (from: RepertoireSettings, to: RepertoireSettings) => Promise<void>;
   setOwnerDisplayName: (name: string) => Promise<void>;
   publishPublicSnapshot: (options?: BuildPublicSnapshotOptions) => Promise<{
     fileId: string;
@@ -78,18 +78,10 @@ export interface EncoreActionsContextValue {
 
 export const EncoreActionsContext = createContext<EncoreActionsContextValue | null>(null);
 
-function cloneRow<T>(value: T): T {
-  return structuredClone(value);
-}
-
-/**
- * Restore a deleted row with a fresh `updatedAt` so its clock supersedes its delete tombstone across
- * devices (B1): the pull merge only filters a row when its tombstone `deletedAt >= row.updatedAt`,
- * so a restored row must be stamped after the delete or a peer that still holds the tombstone would
- * silently re-drop it. Undo of a delete is a re-creation event, so a fresh clock is correct.
- */
-function restoredFromDelete<T extends { updatedAt: string }>(row: T, at: string): T {
-  return { ...row, updatedAt: at };
+function keptText([first, ...others]: string[]): string {
+  return others.length > 0
+    ? `Kept newer changes to ${first} and ${others.length} more.`
+    : `Kept a newer change to ${first}.`;
 }
 
 export function EncoreActionsProvider({ children }: { children: ReactNode }): ReactElement {
@@ -97,435 +89,113 @@ export function EncoreActionsProvider({ children }: { children: ReactNode }): Re
   const { effectiveDisplayName, repertoireExtras } = useEncoreLibraryExtras();
   const driveUploadFolderOverridesRef = useRef(repertoireExtras.driveUploadFolderOverrides);
   driveUploadFolderOverridesRef.current = repertoireExtras.driveUploadFolderOverrides;
-  const { scheduleBackgroundSync } = useEncoreSync();
+  const { scheduleBackgroundSync, showNotice } = useEncoreSync();
   const { withBlockingJob } = useEncoreBlockingJobs();
   const { push: pushUndo, isReplayingRef } = useLabsUndo();
 
-  const saveSong = useCallback(
-    async (song: EncoreSong, options?: { silentUndo?: boolean }) => {
-      const previous = await encoreDb.songs.get(song.id);
-      const synced = syncSongLegacyMediaIds(song);
-      const willPushUndo = !isReplayingRef.current && !options?.silentUndo;
-      const prevSnap = willPushUndo && previous ? cloneRow(previous) : undefined;
-      const nextSnap = willPushUndo ? cloneRow(synced) : undefined;
-      await encoreDb.songs.put(synced);
-      await markDirtyRow('song', synced.id, 'upsert');
+  const hasFailedRef = useRef(false);
+
+  /** Finish a change to the library: send it to Drive soon, and make it one undo step. */
+  const commit = useCallback(
+    async <Write extends LibraryWrite>(write: Promise<Write>, { takeUndo }: SaveOptions = {}): Promise<Write> => {
+      // Read before the wait: what a running undo saves must not become an undo step of its own.
+      const isReplaying = isReplayingRef.current;
+      const done = await write.catch((e: unknown) => {
+        hasFailedRef.current = true;
+        const text = 'Encore could not save your last change. Keep this page open and try again.';
+        showNotice({ text, severity: 'warning', stays: true });
+        throw e;
+      });
+      if (hasFailedRef.current) showNotice(null);
+      hasFailedRef.current = false;
+      if (!done.isChange) return done;
       scheduleBackgroundSync();
-      if (googleAccessToken && previous && previous.title !== synced.title) {
-        renameSongPerformanceVideoShortcuts(googleAccessToken, synced, driveUploadFolderOverridesRef.current);
-      }
-      if (willPushUndo && nextSnap) {
-        const id = synced.id;
-        pushUndo({
-          undo: async () => {
-            if (prevSnap) {
-              await encoreDb.songs.put(prevSnap);
-              await markDirtyRow('song', id, 'upsert');
-            } else {
-              await encoreDb.songs.delete(id);
-              await markDirtyRow('song', id, 'delete');
-            }
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.songs.put(nextSnap);
-            await markDirtyRow('song', id, 'upsert');
-            scheduleBackgroundSync();
-          },
-        });
-      }
+      const thenSync = (step: () => Promise<string[]>) => async () => {
+        const kept = await step();
+        if (kept.length > 0) showNotice({ text: keptText(kept), severity: 'info' });
+        scheduleBackgroundSync();
+      };
+      const step = { undo: thenSync(done.undo), redo: thenSync(done.redo) };
+      if (takeUndo) takeUndo(step);
+      else if (!isReplaying) pushUndo(step);
+      return done;
     },
-    [googleAccessToken, isReplayingRef, pushUndo, scheduleBackgroundSync],
+    [isReplayingRef, pushUndo, scheduleBackgroundSync, showNotice],
   );
 
-  const deleteSong = useCallback(
-    async (id: string) => {
-      const prevSong = await encoreDb.songs.get(id);
-      if (!prevSong) return;
-      const prevPerfs = await encoreDb.performances.where('songId').equals(id).toArray();
-      const willPushUndo = !isReplayingRef.current;
-      const songSnap = willPushUndo ? cloneRow(prevSong) : undefined;
-      const perfsSnap = willPushUndo ? prevPerfs.map((p) => cloneRow(p)) : undefined;
-      await encoreDb.transaction('rw', encoreDb.songs, encoreDb.performances, async () => {
-        await encoreDb.songs.delete(id);
-        await encoreDb.performances.where('songId').equals(id).delete();
-      });
-      const perfIdsToDelete = prevPerfs.map((p) => p.id);
-      await markDirtyRows([
-        { kind: 'song', rowId: id, op: 'delete' },
-        ...perfIdsToDelete.map((pid) => ({ kind: 'performance' as const, rowId: pid, op: 'delete' as const })),
-      ]);
-      await recordDeletedSongIds([id]);
-      await recordDeletedPerformanceIds(perfIdsToDelete);
-      scheduleBackgroundSync();
-      if (willPushUndo && songSnap && perfsSnap) {
-        pushUndo({
-          undo: async () => {
-            const restoredAt = new Date().toISOString();
-            await encoreDb.transaction('rw', encoreDb.songs, encoreDb.performances, async () => {
-              await encoreDb.songs.put(restoredFromDelete(songSnap, restoredAt));
-              await Promise.all(
-                perfsSnap.map((perf) => encoreDb.performances.put(restoredFromDelete(perf, restoredAt))),
-              );
-            });
-            await markDirtyRows([
-              { kind: 'song', rowId: songSnap.id, op: 'upsert' },
-              ...perfsSnap.map((p) => ({ kind: 'performance' as const, rowId: p.id, op: 'upsert' as const })),
-            ]);
-            // Restore clears the tombstones so the merge does not re-filter the recovered rows.
-            await clearDeletedSongIds([songSnap.id]);
-            await clearDeletedPerformanceIds(perfsSnap.map((p) => p.id));
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.transaction('rw', encoreDb.songs, encoreDb.performances, async () => {
-              await encoreDb.songs.delete(id);
-              await encoreDb.performances.where('songId').equals(id).delete();
-            });
-            await markDirtyRows([
-              { kind: 'song', rowId: id, op: 'delete' },
-              ...perfIdsToDelete.map((pid) => ({ kind: 'performance' as const, rowId: pid, op: 'delete' as const })),
-            ]);
-            await recordDeletedSongIds([id]);
-            await recordDeletedPerformanceIds(perfIdsToDelete);
-            scheduleBackgroundSync();
-          },
-        });
+  const saveSong = useCallback(
+    async (from: EncoreSong | null, to: EncoreSong, options?: SaveOptions) => {
+      const { songs } = await commit(saveLibraryRows({ songs: [{ from, to: syncSongLegacyMediaIds(to) }] }), options);
+      const stored = songs[0]!;
+      if (googleAccessToken && from && from.title !== stored.title) {
+        renameSongPerformanceVideoShortcuts(googleAccessToken, stored, driveUploadFolderOverridesRef.current);
       }
+      return stored;
     },
-    [isReplayingRef, pushUndo, scheduleBackgroundSync],
+    [commit, googleAccessToken],
   );
 
   const savePerformance = useCallback(
-    async (p: EncorePerformance, options?: { silentUndo?: boolean }) => {
-      const toSave = syncPerformanceLegacyVideoFields(normalizeEncorePerformance(p));
-      const previous = await encoreDb.performances.get(toSave.id);
-      const willPushUndo = !isReplayingRef.current && !options?.silentUndo;
-      const prevSnap = willPushUndo && previous ? cloneRow(previous) : undefined;
-      const nextSnap = willPushUndo ? cloneRow(toSave) : undefined;
-      await encoreDb.performances.put(toSave);
-      await markDirtyRow('performance', toSave.id, 'upsert');
-      scheduleBackgroundSync();
-      if (willPushUndo && nextSnap) {
-        pushUndo({
-          undo: async () => {
-            if (prevSnap) {
-              await encoreDb.performances.put(prevSnap);
-              await markDirtyRow('performance', toSave.id, 'upsert');
-            } else {
-              await encoreDb.performances.delete(toSave.id);
-              await markDirtyRow('performance', toSave.id, 'delete');
-            }
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.performances.put(nextSnap);
-            await markDirtyRow('performance', toSave.id, 'upsert');
-            scheduleBackgroundSync();
-          },
-        });
-      }
+    async (from: EncorePerformance | null, to: EncorePerformance) => {
+      const tidied = syncPerformanceLegacyVideoFields(normalizeEncorePerformance(to));
+      const { performances } = await commit(saveLibraryRows({ performances: [{ from, to: tidied }] }));
+      const stored = performances[0]!;
       if (googleAccessToken) {
         syncSavedPerformanceVideoShortcuts({
           accessToken: googleAccessToken,
-          performance: toSave,
+          performance: stored,
           driveUploadFolderOverrides: driveUploadFolderOverridesRef.current,
           onUpdated: scheduleBackgroundSync,
         });
       }
+      return stored;
     },
-    [googleAccessToken, isReplayingRef, pushUndo, scheduleBackgroundSync],
-  );
-
-  const deletePerformance = useCallback(
-    async (id: string) => {
-      const prev = await encoreDb.performances.get(id);
-      if (!prev) return;
-      const willPushUndo = !isReplayingRef.current;
-      const snap = willPushUndo ? cloneRow(prev) : undefined;
-      await encoreDb.performances.delete(id);
-      await markDirtyRow('performance', id, 'delete');
-      await recordDeletedPerformanceIds([id]);
-      scheduleBackgroundSync();
-      if (willPushUndo && snap) {
-        pushUndo({
-          undo: async () => {
-            await encoreDb.performances.put(restoredFromDelete(snap, new Date().toISOString()));
-            await markDirtyRow('performance', id, 'upsert');
-            await clearDeletedPerformanceIds([id]);
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.performances.delete(id);
-            await markDirtyRow('performance', id, 'delete');
-            await recordDeletedPerformanceIds([id]);
-            scheduleBackgroundSync();
-          },
-        });
-      }
-    },
-    [isReplayingRef, pushUndo, scheduleBackgroundSync],
+    [commit, googleAccessToken, scheduleBackgroundSync],
   );
 
   const bulkSaveSongs = useCallback(
-    async (songs: EncoreSong[]) => {
-      if (songs.length === 0) return;
-      const synced = songs.map((s) => syncSongLegacyMediaIds(s));
-      const previousById = new Map<string, EncoreSong | undefined>();
-      for (const s of synced) {
-        previousById.set(s.id, await encoreDb.songs.get(s.id));
-      }
-      const willPushUndo = !isReplayingRef.current;
-      const prevSnaps = willPushUndo
-        ? synced.map((s) => {
-            const prev = previousById.get(s.id);
-            return prev ? cloneRow(prev) : undefined;
-          })
-        : undefined;
-      const nextSnaps = willPushUndo ? synced.map((s) => cloneRow(s)) : undefined;
-      await encoreDb.transaction('rw', encoreDb.songs, async () => {
-        await Promise.all(synced.map((s) => encoreDb.songs.put(s)));
-      });
-      await markDirtyRows(synced.map((s) => ({ kind: 'song' as const, rowId: s.id, op: 'upsert' as const })));
-      scheduleBackgroundSync();
-      if (willPushUndo && prevSnaps && nextSnaps) {
-        pushUndo({
-          undo: async () => {
-            await encoreDb.transaction('rw', encoreDb.songs, async () => {
-              await Promise.all(
-                synced.map((s, i) => {
-                  const prev = prevSnaps[i];
-                  return prev ? encoreDb.songs.put(prev) : encoreDb.songs.delete(s.id);
-                }),
-              );
-            });
-            await markDirtyRows(
-              synced.map((s, i) => ({
-                kind: 'song' as const,
-                rowId: s.id,
-                op: prevSnaps[i] ? ('upsert' as const) : ('delete' as const),
-              })),
-            );
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.transaction('rw', encoreDb.songs, async () => {
-              await Promise.all(nextSnaps.map((s) => encoreDb.songs.put(s)));
-            });
-            await markDirtyRows(nextSnaps.map((s) => ({ kind: 'song' as const, rowId: s.id, op: 'upsert' as const })));
-            scheduleBackgroundSync();
-          },
-        });
-      }
+    async (changes: RowChange<EncoreSong>[]) => {
+      await commit(saveLibraryRows({ songs: changes.map(({ from, to }) => ({ from, to: syncSongLegacyMediaIds(to) })) }));
     },
-    [isReplayingRef, pushUndo, scheduleBackgroundSync],
+    [commit],
+  );
+
+  const bulkSavePerformances = useCallback(
+    async (changes: RowChange<EncorePerformance>[]) => {
+      await commit(saveLibraryRows({ performances: changes }));
+    },
+    [commit],
   );
 
   const bulkDeleteSongs = useCallback(
     async (ids: string[]) => {
-      if (ids.length === 0) return;
-      const willPushUndo = !isReplayingRef.current;
-      const songSnaps: EncoreSong[] = [];
-      const perfSnaps: EncorePerformance[] = [];
-      if (willPushUndo) {
-        for (const id of ids) {
-          const s = await encoreDb.songs.get(id);
-          if (s) songSnaps.push(cloneRow(s));
-          const ps = await encoreDb.performances.where('songId').equals(id).toArray();
-          for (const p of ps) perfSnaps.push(cloneRow(p));
-        }
-      }
-      const collectedPerfIds = perfSnaps.map((p) => p.id);
-      await encoreDb.transaction('rw', encoreDb.songs, encoreDb.performances, async () => {
-        await Promise.all(ids.map((id) => encoreDb.songs.delete(id)));
-        await Promise.all(
-          ids.map((id) => encoreDb.performances.where('songId').equals(id).delete()),
-        );
-      });
-      await markDirtyRows([
-        ...ids.map((id) => ({ kind: 'song' as const, rowId: id, op: 'delete' as const })),
-        ...collectedPerfIds.map((pid) => ({ kind: 'performance' as const, rowId: pid, op: 'delete' as const })),
-      ]);
-      await recordDeletedSongIds(ids);
-      await recordDeletedPerformanceIds(collectedPerfIds);
-      scheduleBackgroundSync();
-      if (willPushUndo) {
-        pushUndo({
-          undo: async () => {
-            const restoredAt = new Date().toISOString();
-            await encoreDb.transaction('rw', encoreDb.songs, encoreDb.performances, async () => {
-              await Promise.all(songSnaps.map((s) => encoreDb.songs.put(restoredFromDelete(s, restoredAt))));
-              await Promise.all(
-                perfSnaps.map((p) => encoreDb.performances.put(restoredFromDelete(p, restoredAt))),
-              );
-            });
-            await markDirtyRows([
-              ...songSnaps.map((s) => ({ kind: 'song' as const, rowId: s.id, op: 'upsert' as const })),
-              ...perfSnaps.map((p) => ({ kind: 'performance' as const, rowId: p.id, op: 'upsert' as const })),
-            ]);
-            await clearDeletedSongIds(songSnaps.map((s) => s.id));
-            await clearDeletedPerformanceIds(perfSnaps.map((p) => p.id));
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.transaction('rw', encoreDb.songs, encoreDb.performances, async () => {
-              await Promise.all(ids.map((id) => encoreDb.songs.delete(id)));
-              await Promise.all(
-                ids.map((id) => encoreDb.performances.where('songId').equals(id).delete()),
-              );
-            });
-            await markDirtyRows([
-              ...ids.map((id) => ({ kind: 'song' as const, rowId: id, op: 'delete' as const })),
-              ...collectedPerfIds.map((pid) => ({ kind: 'performance' as const, rowId: pid, op: 'delete' as const })),
-            ]);
-            await recordDeletedSongIds(ids);
-            await recordDeletedPerformanceIds(collectedPerfIds);
-            scheduleBackgroundSync();
-          },
-        });
-      }
+      await commit(deleteLibraryRows({ songIds: ids }));
     },
-    [isReplayingRef, pushUndo, scheduleBackgroundSync],
-  );
-
-  const bulkSavePerformances = useCallback(
-    async (performances: EncorePerformance[]) => {
-      if (performances.length === 0) return;
-      const previousById = new Map<string, EncorePerformance | undefined>();
-      for (const p of performances) {
-        previousById.set(p.id, await encoreDb.performances.get(p.id));
-      }
-      const willPushUndo = !isReplayingRef.current;
-      const prevSnaps = willPushUndo
-        ? performances.map((p) => {
-            const prev = previousById.get(p.id);
-            return prev ? cloneRow(prev) : undefined;
-          })
-        : undefined;
-      const nextSnaps = willPushUndo ? performances.map((p) => cloneRow(p)) : undefined;
-      await encoreDb.transaction('rw', encoreDb.performances, async () => {
-        await Promise.all(performances.map((p) => encoreDb.performances.put(p)));
-      });
-      await markDirtyRows(
-        performances.map((p) => ({ kind: 'performance' as const, rowId: p.id, op: 'upsert' as const })),
-      );
-      scheduleBackgroundSync();
-      if (willPushUndo && prevSnaps && nextSnaps) {
-        pushUndo({
-          undo: async () => {
-            await encoreDb.transaction('rw', encoreDb.performances, async () => {
-              await Promise.all(
-                performances.map((p, i) => {
-                  const prev = prevSnaps[i];
-                  return prev ? encoreDb.performances.put(prev) : encoreDb.performances.delete(p.id);
-                }),
-              );
-            });
-            await markDirtyRows(
-              performances.map((p, i) => ({
-                kind: 'performance' as const,
-                rowId: p.id,
-                op: prevSnaps[i] ? ('upsert' as const) : ('delete' as const),
-              })),
-            );
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.transaction('rw', encoreDb.performances, async () => {
-              await Promise.all(nextSnaps.map((p) => encoreDb.performances.put(p)));
-            });
-            await markDirtyRows(
-              nextSnaps.map((p) => ({ kind: 'performance' as const, rowId: p.id, op: 'upsert' as const })),
-            );
-            scheduleBackgroundSync();
-          },
-        });
-      }
-    },
-    [isReplayingRef, pushUndo, scheduleBackgroundSync],
+    [commit],
   );
 
   const bulkDeletePerformances = useCallback(
     async (ids: string[]) => {
-      if (ids.length === 0) return;
-      const willPushUndo = !isReplayingRef.current;
-      const snaps: EncorePerformance[] = [];
-      if (willPushUndo) {
-        for (const id of ids) {
-          const p = await encoreDb.performances.get(id);
-          if (p) snaps.push(cloneRow(p));
-        }
-      }
-      await encoreDb.transaction('rw', encoreDb.performances, async () => {
-        await Promise.all(ids.map((id) => encoreDb.performances.delete(id)));
-      });
-      await markDirtyRows(ids.map((id) => ({ kind: 'performance' as const, rowId: id, op: 'delete' as const })));
-      await recordDeletedPerformanceIds(ids);
-      scheduleBackgroundSync();
-      if (willPushUndo) {
-        pushUndo({
-          undo: async () => {
-            const restoredAt = new Date().toISOString();
-            await encoreDb.transaction('rw', encoreDb.performances, async () => {
-              await Promise.all(
-                snaps.map((p) => encoreDb.performances.put(restoredFromDelete(p, restoredAt))),
-              );
-            });
-            await markDirtyRows(
-              snaps.map((p) => ({ kind: 'performance' as const, rowId: p.id, op: 'upsert' as const })),
-            );
-            await clearDeletedPerformanceIds(snaps.map((p) => p.id));
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.transaction('rw', encoreDb.performances, async () => {
-              await Promise.all(ids.map((id) => encoreDb.performances.delete(id)));
-            });
-            await markDirtyRows(ids.map((id) => ({ kind: 'performance' as const, rowId: id, op: 'delete' as const })));
-            await recordDeletedPerformanceIds(ids);
-            scheduleBackgroundSync();
-          },
-        });
-      }
+      await commit(deleteLibraryRows({ performanceIds: ids }));
     },
-    [isReplayingRef, pushUndo, scheduleBackgroundSync],
+    [commit],
   );
 
+  const deleteSong = useCallback((id: string) => bulkDeleteSongs([id]), [bulkDeleteSongs]);
+  const deletePerformance = useCallback((id: string) => bulkDeletePerformances([id]), [bulkDeletePerformances]);
+
   const saveRepertoireExtras = useCallback(
-    async (patch: Partial<Omit<RepertoireExtrasRow, 'id'>>) => {
-      const now = new Date().toISOString();
-      const cur = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow(now);
-      const next: RepertoireExtrasRow = { ...cur, ...patch, id: 'default', updatedAt: now };
-      const willPushUndo = !isReplayingRef.current;
-      const prevSnap = willPushUndo ? cloneRow(cur) : undefined;
-      const nextSnap = willPushUndo ? cloneRow(next) : undefined;
-      await encoreDb.repertoireExtras.put(next);
-      await markDirtyRow('extras', 'default', 'upsert');
-      scheduleBackgroundSync();
-      if (willPushUndo && prevSnap && nextSnap) {
-        pushUndo({
-          undo: async () => {
-            await encoreDb.repertoireExtras.put(prevSnap);
-            await markDirtyRow('extras', 'default', 'upsert');
-            scheduleBackgroundSync();
-          },
-          redo: async () => {
-            await encoreDb.repertoireExtras.put(nextSnap);
-            await markDirtyRow('extras', 'default', 'upsert');
-            scheduleBackgroundSync();
-          },
-        });
-      }
+    async (from: RepertoireSettings, to: RepertoireSettings) => {
+      await commit(saveRepertoireSettings(from, to));
     },
-    [isReplayingRef, pushUndo, scheduleBackgroundSync],
+    [commit],
   );
 
   const setOwnerDisplayName = useCallback(
     async (name: string) => {
-      const trimmed = name.trim();
-      await saveRepertoireExtras({ ownerDisplayName: trimmed || undefined });
+      await saveRepertoireExtras(repertoireExtras, { ownerDisplayName: name.trim() || undefined });
     },
-    [saveRepertoireExtras],
+    [repertoireExtras, saveRepertoireExtras],
   );
 
   const publishPublicSnapshot = useCallback(
@@ -542,8 +212,8 @@ export function EncoreActionsProvider({ children }: { children: ReactNode }): Re
     if (!googleAccessToken) throw new Error('Not signed in');
     return withBlockingJob('Organizing files in Google Drive…', () =>
       reorganizeAllDriveUploads(googleAccessToken),
-    );
-  }, [googleAccessToken, withBlockingJob]);
+    ).finally(scheduleBackgroundSync);
+  }, [googleAccessToken, scheduleBackgroundSync, withBlockingJob]);
 
   const value = useMemo<EncoreActionsContextValue>(
     () => ({

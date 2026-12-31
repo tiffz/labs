@@ -18494,6 +18494,32 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-labsdrivekeepeveryrow-ts-keepeveryrow",
+    "name": "keepEveryRow",
+    "path": "src/shared/drive/labsDriveKeepEveryRow.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "The last check on a merge result before it is saved, on this device or on Drive: every row that was there before is still there, or somebody deleted it. A row that is gone without a delete record means the merge has a fault. It goes back in, and it is counted. `before` holds the rows of both sides as they were. `wasDeleted` says whether a delete record covers this copy of a row. When both sides had a lost row, the newer copy goes back.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsdrivekeepeveryrow-ts-reportrowsputback",
+    "name": "reportRowsPutBack",
+    "path": "src/shared/drive/labsDriveKeepEveryRow.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Tell the crash alarm that a merge dropped rows: how many, with no titles and no ids.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-labsdriveportfoliobackupconstants-ts-labs-drive-auto-pull-interval-ms",
     "name": "LABS_DRIVE_AUTO_PULL_INTERVAL_MS",
     "path": "src/shared/drive/labsDrivePortfolioBackupConstants.ts",
@@ -19739,16 +19765,218 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-test-devicehistories-ts-change",
+    "name": "Change",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-devicetab",
+    "name": "DeviceTab",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-history",
+    "name": "History",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-kinds",
+    "name": "Kinds",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person can do with each kind of thing: type texts in it, and put other things in it. `''` is the library.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-libraryapp",
+    "name": "LibraryApp",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-playhistory",
+    "name": "playHistory",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-question",
+    "name": "Question",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What the app asks: one side or the other. Usually that is one text each.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-randomhistory",
+    "name": "randomHistory",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-shrinkhistory",
+    "name": "shrinkHistory",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Drop what happens, piece by piece, for as long as the history still fails.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-token",
+    "name": "token",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-undostep",
+    "name": "UndoStep",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-view",
+    "name": "View",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-world",
+    "name": "World",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-test-inmemorydrivefake-ts-createinmemorydrivefake",
     "name": "createInMemoryDriveFake",
     "path": "src/shared/drive/test/inMemoryDriveFake.ts",
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Faithful in-memory Google Drive fake shared across write-baseline tests (Lyrefly, Originals, etc.). Mirrors real Drive v3 behavior: - Moves `modifiedTime` and increments `etag` on every write. - Enforces HTTP `If-Match` (throws 412 when the etag no longer matches). - Serves trashed files by id with `trashed: true` (real Drive only hides trashed files from `trashed=false` listings — it does NOT 404 them on `files.get` or `files.update`).",
+    "description": "Faithful in-memory Google Drive fake shared across write-baseline tests (Lyrefly, Originals, etc.). Mirrors real Drive v3 behavior: - Moves `modifiedTime` and increments `etag` on every write. - Enforces HTTP `If-Match` (throws 412 when the etag no longer matches). - Serves trashed files by id with `trashed: true` (real Drive only hides trashed files from `trashed=false` listings — it does NOT 404 them on `files.get` or `files.update`). `now` sets Drive's clock, for code that compares its own times with Drive's. Without it, Drive starts on 1 December 2026 and moves one second per write. To run an app's real `driveFetch.ts` against it, use `serveInMemoryDrive`.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-cutconnection",
+    "name": "CutConnection",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
     "demoId": null
   },
   {
@@ -19782,6 +20010,21 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-inmemorydrivefake",
+    "name": "InMemoryDriveFake",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-test-inmemorydrivefake-ts-inmemorydrivefile",
     "name": "InMemoryDriveFile",
     "path": "src/shared/drive/test/inMemoryDriveFake.ts",
@@ -19794,6 +20037,79 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-inmemorydriverequest",
+    "name": "InMemoryDriveRequest",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-interruptiontime",
+    "name": "InterruptionTime",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "When an interruption runs: before Drive gets the request, or between its answer and the app.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-requestfate",
+    "name": "RequestFate",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What becomes of one request. A tab that has closed waits for no answer.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-servedinmemorydrive",
+    "name": "ServedInMemoryDrive",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-serveinmemorydrive",
+    "name": "serveInMemoryDrive",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Answers `fetch` from an in-memory Drive, so a test can run an app's whole sync, `driveFetch.ts` included: `vi.stubGlobal('fetch', served.fetch)`. It knows files by id (metadata, content and content writes), lists of files, and new folders and JSON files. Nobody has seen yet whether Drive lets a page read its ETag, so a sync has to be right both ways. Run its tests with `etagReadable` true and false.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
     "demoId": null
   },
   {

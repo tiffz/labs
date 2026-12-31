@@ -33,8 +33,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { readyStagedUploads, stagedSourceName, type LabsStagedUploadSource } from '../../shared/upload/stagedUploads';
 import { useLabsStagedUploads } from '../../shared/upload/useLabsStagedUploads';
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
+import type { EncoreActionsContextValue, RowChange } from '../context/EncoreActionsContext';
 import { useEncoreBlockingJobs } from '../context/EncoreBlockingJobContext';
-import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
 import { useEncore } from '../context/EncoreContext';
 import { ensureEncoreDriveLayout } from '../drive/bootstrapFolders';
 import { resolveDriveUploadFolderId, type DriveUploadFolderLayout } from '../drive/resolveDriveUploadFolder';
@@ -230,8 +230,8 @@ export function BulkPerformanceImportDialog(props: {
   songs: EncoreSong[];
   googleAccessToken: string | null;
   spotifyLinked: boolean;
-  onSaveSong: (song: EncoreSong) => Promise<void>;
-  onSavePerformances: (rows: EncorePerformance[]) => Promise<void>;
+  onSaveSong: EncoreActionsContextValue['saveSong'];
+  onSavePerformances: EncoreActionsContextValue['bulkSavePerformances'];
 }): ReactElement {
   const { open, onClose, songs, googleAccessToken, spotifyLinked, onSaveSong, onSavePerformances } = props;
   const { connectSpotify, spotifyConnectError, clearSpotifyConnectError, performances, repertoireExtras } = useEncore();
@@ -644,7 +644,7 @@ export function BulkPerformanceImportDialog(props: {
             const totalRows = ready.length;
             let rowStep = 0;
             const now = new Date().toISOString();
-            const perf: EncorePerformance[] = [];
+            const perf: RowChange<EncorePerformance>[] = [];
             const failed: { id: string; message: string }[] = [];
             for (const item of ready) {
               const r = item.plan;
@@ -673,9 +673,7 @@ export function BulkPerformanceImportDialog(props: {
                     ...(folderMeta.performanceKey?.trim() ? { performanceKey: folderMeta.performanceKey.trim() } : {}),
                     ...(folderMeta.tags?.length ? { tags: folderMeta.tags } : {}),
                   };
-                  // Seed milestones like every other create path; this one hand-rolls its literal to fold in
-              // folder-derived metadata and silently skipped the template.
-              await onSaveSong(applyTemplateProgressToSong(song, repertoireExtras.milestoneTemplate));
+                  await onSaveSong(null, song);
                   songId = song.id;
                   keepSong(song.id);
                 } else if (r.newSongManual) {
@@ -689,7 +687,7 @@ export function BulkPerformanceImportDialog(props: {
                     ...(folderMeta.performanceKey?.trim() ? { performanceKey: folderMeta.performanceKey.trim() } : {}),
                     ...(folderMeta.tags?.length ? { tags: folderMeta.tags } : {}),
                   };
-                  await onSaveSong(applyTemplateProgressToSong(withFolder, repertoireExtras.milestoneTemplate));
+                  await onSaveSong(null, withFolder);
                   songId = withFolder.id;
                   keepSong(withFolder.id);
                 }
@@ -731,7 +729,9 @@ export function BulkPerformanceImportDialog(props: {
                 }
 
                 if (r.linkedPerformanceId) {
-                  const prev = performances.find((p) => p.id === r.linkedPerformanceId);
+                  // A video and the shortcut to it belong to one performance, and make one change of it.
+                  const change = perf.find(({ to }) => to.id === r.linkedPerformanceId);
+                  const prev = change?.to ?? performances.find((p) => p.id === r.linkedPerformanceId);
                   if (!prev) {
                     rowStep += 1;
                     setBlockingProgress(totalRows ? rowStep / totalRows : null);
@@ -741,7 +741,7 @@ export function BulkPerformanceImportDialog(props: {
                   const nextNotes = prev.notes?.includes(importLine)
                     ? prev.notes
                     : [prev.notes?.trim(), importLine].filter(Boolean).join('\n');
-                  perf.push({
+                  const to = {
                     ...prev,
                     songId,
                     date: r.date,
@@ -751,26 +751,30 @@ export function BulkPerformanceImportDialog(props: {
                     ...(r.folderAccompanimentTags?.length
                       ? { accompanimentTags: r.folderAccompanimentTags }
                       : {}),
-                    updatedAt: now,
-                  });
+                  };
+                  if (change) change.to = to;
+                  else perf.push({ from: prev, to });
                   rowStep += 1;
                   setBlockingProgress(totalRows ? rowStep / totalRows : null);
                   continue;
                 }
 
                 perf.push({
-                  id: crypto.randomUUID(),
-                  songId,
-                  date: r.date,
-                  venueTag: r.venue.trim() || 'Venue',
-                  videoTargetDriveFileId: videoFileId || undefined,
-                  externalVideoUrl: undefined,
-                  notes: `Imported: ${r.name}`,
-                  ...(r.folderAccompanimentTags?.length
-                    ? { accompanimentTags: r.folderAccompanimentTags }
-                    : {}),
-                  createdAt: now,
-                  updatedAt: now,
+                  from: null,
+                  to: {
+                    id: crypto.randomUUID(),
+                    songId,
+                    date: r.date,
+                    venueTag: r.venue.trim() || 'Venue',
+                    videoTargetDriveFileId: videoFileId || undefined,
+                    externalVideoUrl: undefined,
+                    notes: `Imported: ${r.name}`,
+                    ...(r.folderAccompanimentTags?.length
+                      ? { accompanimentTags: r.folderAccompanimentTags }
+                      : {}),
+                    createdAt: now,
+                    updatedAt: now,
+                  },
                 });
               } catch (e) {
                 failed.push({ id: item.id, message: describePerfImportError(e) });
@@ -795,7 +799,6 @@ export function BulkPerformanceImportDialog(props: {
     staged,
     updatePlan,
     performances,
-    repertoireExtras.milestoneTemplate,
     onSavePerformances,
     onSaveSong,
     handleClose,

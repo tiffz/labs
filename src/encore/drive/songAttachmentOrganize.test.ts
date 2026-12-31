@@ -1,5 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import { buildSongAttachmentDriveName } from './songAttachmentOrganize';
+import 'fake-indexeddb/auto';
+import { describe, expect, it, vi } from 'vitest';
+import { encoreDb, patchSyncMeta } from '../db/encoreDb';
+import { saveLibraryRows } from '../db/libraryWrites';
+import { driveCreateShortcut } from './driveFetch';
+import { buildSongAttachmentDriveName, reorganizeAllSongAttachments } from './songAttachmentOrganize';
+import { FOLDERS, testSong } from './test/encoreSyncTab';
+
+vi.mock('./driveFetch', () => ({
+  driveGetFileMetadata: vi.fn(async (_token: string, id: string) => ({ id, name: 'Chart.pdf', parents: ['outside'] })),
+  driveCreateShortcut: vi.fn(async () => ({ id: 'shortcut' })),
+  driveMoveFile: vi.fn(),
+  driveRenameFile: vi.fn(),
+}));
 
 describe('buildSongAttachmentDriveName', () => {
   it('uses title, artist, and extension for charts without a key', () => {
@@ -40,5 +52,26 @@ describe('buildSongAttachmentDriveName', () => {
         '.mp3',
       ),
     ).toBe('A - B.mp3');
+  });
+});
+
+describe('reorganizeAllSongAttachments', () => {
+  it('keeps the title that somebody saves on one song while it works on another', async () => {
+    await patchSyncMeta(FOLDERS);
+    const [first, second] = ['s1', 's2'].map((id) =>
+      testSong(id, 'Start', { attachments: [{ kind: 'chart', driveFileId: `chart-${id}` }] }),
+    );
+    await encoreDb.songs.bulkPut([first!, second!]);
+    vi.mocked(driveCreateShortcut).mockImplementationOnce(async () => {
+      await saveLibraryRows({ songs: [{ from: second!, to: { ...second!, title: 'Saved meanwhile' } }] });
+      return { id: 'shortcut' };
+    });
+
+    expect(await reorganizeAllSongAttachments('tok')).toMatchObject({ shortcutsCreated: 2, errors: 0 });
+
+    expect(await encoreDb.songs.get('s2')).toMatchObject({
+      title: 'Saved meanwhile',
+      attachments: [{ driveFileId: 'chart-s2', encoreShortcutDriveFileId: 'shortcut' }],
+    });
   });
 });

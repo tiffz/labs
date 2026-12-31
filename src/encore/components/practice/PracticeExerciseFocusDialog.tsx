@@ -52,6 +52,7 @@ import {
   applyPositionalLyricsFallback,
   effectiveGeniusLyricsSource,
   effectiveLyricsSections,
+  exerciseRunById,
   geniusSearchUrlForSong,
   lyricsExerciseSectionDisplayLabel,
   lyricsRewriteProgressFromSections,
@@ -63,8 +64,9 @@ import {
   nineQuestionsProgress,
   parseGeniusLyricsIntoSections,
   serializeLyricsSectionsToRaw,
-  setSingleRunForKind,
+  songWithExerciseRun,
   songWithSyncedLyricsInOwnWordsAndResyncNarrative,
+  songWithoutExerciseRun,
   touchExerciseRun,
   unmarkExerciseRunCompleted,
 } from '../../practice/encorePracticeExerciseModel';
@@ -74,7 +76,10 @@ import {
 } from '../../practice/encorePracticeExerciseExport';
 import { syncPracticeExerciseGoogleDoc } from '../../practice/googleDocsExerciseExport';
 import { EncoreTiptapAnswerField } from '../../ui/EncoreTiptapAnswerField';
+import type { EncoreActionsContextValue } from '../../context/EncoreActionsContext';
 import type { EncoreBlockingJobsApi } from '../../context/EncoreBlockingJobContext';
+import { songToSave } from '../../hooks/songDraft';
+import { useOpenSongDraft } from '../../hooks/useSongDraft';
 import type {
   EncoreCharacterNineQuestionsExerciseRun,
   EncoreLyricsExerciseSection,
@@ -99,9 +104,8 @@ export type PracticeExerciseFocusDialogProps = {
    */
   signInWithGoogle: () => Promise<void>;
   withBlockingJob: EncoreBlockingJobsApi['withBlockingJob'];
+  saveSong: EncoreActionsContextValue['saveSong'];
   onClose: () => void;
-  onPersistSong: (next: EncoreSong) => void | Promise<void>;
-  onClearDraft: () => void;
 };
 
 const SlideUpTransition = forwardRef(function SlideUpTransition(
@@ -111,25 +115,28 @@ const SlideUpTransition = forwardRef(function SlideUpTransition(
   return <Slide direction="up" ref={ref} {...props} />;
 });
 
-function stampUpdatedAt(song: EncoreSong): EncoreSong {
-  return { ...song, updatedAt: new Date().toISOString() };
+/** The song with its run as the editors need it: in sections, and with the lyrics that the song has. */
+function songWithEditableRun(song: EncoreSong, runId: string): EncoreSong {
+  const run = exerciseRunById(song, runId);
+  if (run?.kind === 'lyricsInOwnWords') {
+    const editable = { ...run, sections: effectiveLyricsSections(run), lines: undefined };
+    const lyrics = effectiveGeniusLyricsSource(song, editable);
+    if (editable.sections.length > 0 || !lyrics.trim()) return songWithExerciseRun(song, editable);
+    return songWithExerciseRun(song, {
+      ...editable,
+      sections: parseGeniusLyricsIntoSections(lyrics),
+      pastedLyrics: undefined,
+    });
+  }
+  const parsed = run?.kind === 'lyricsSectionNarrative' ? parseGeniusLyricsIntoSections(song.lyricsSourceGenius ?? '') : [];
+  if (run?.kind !== 'lyricsSectionNarrative' || parsed.length === 0) return song;
+  return songWithExerciseRun(song, { ...run, sections: mergeParsedNarrativeSectionsWithExisting(parsed, run.sections) });
 }
 
-function cloneRun(run: EncorePracticeExerciseRun): EncorePracticeExerciseRun {
-  if (run.kind === 'lyricsInOwnWords') {
-    return {
-      ...run,
-      sections: effectiveLyricsSections(run),
-      lines: undefined,
-    };
-  }
-  if (run.kind === 'lyricsSectionNarrative') {
-    return {
-      ...run,
-      sections: run.sections.map((s) => ({ ...s })),
-    };
-  }
-  return { ...run, answers: [...run.answers] };
+/** The lyrics that somebody corrected in the exercise are the song's lyrics too. */
+function songWithLyricsOfRun(song: EncoreSong, runId: string): EncoreSong {
+  const run = exerciseRunById(song, runId);
+  return run?.kind === 'lyricsInOwnWords' ? songWithSyncedLyricsInOwnWordsAndResyncNarrative(song, run) : song;
 }
 
 export function PracticeExerciseFocusDialog({
@@ -142,9 +149,8 @@ export function PracticeExerciseFocusDialog({
   googleAccessToken,
   signInWithGoogle,
   withBlockingJob,
+  saveSong,
   onClose,
-  onPersistSong,
-  onClearDraft,
 }: PracticeExerciseFocusDialogProps): ReactElement {
   const [exportMenuAnchor, setExportMenuAnchor] = useState<null | HTMLElement>(null);
   const [exportFeedback, setExportFeedback] = useState<{
@@ -155,225 +161,87 @@ export function PracticeExerciseFocusDialog({
 
   // Defer the heavy editor subtree (dozens of autosizing inputs + lyrics parse) until the
   // fullscreen slide-in finishes, so opening feels instant instead of freezing the click while
-  // the inputs mount and measure. The toolbar handlers read `latestRunRef` (seeded with
-  // `initialRun`), so export / save still work during the brief pre-mount window.
+  // the inputs mount and measure.
   const [bodyReady, setBodyReady] = useState(false);
 
-  // Snapshot of `drivePracticeExportGoogleDocId` mirrored from the editor's live run, used for
-  // the export menu label ("Save to" vs "Update"). Updated only when the underlying id changes,
-  // so typing in the editor doesn't re-render the dialog shell. See `onDirty` below.
-  const [googleDocIdMirror, setGoogleDocIdMirror] = useState<string | null>(
-    run.drivePracticeExportGoogleDocId?.trim() ?? null,
-  );
-  useEffect(() => {
-    setGoogleDocIdMirror(run.drivePracticeExportGoogleDocId?.trim() ?? null);
-  }, [run.drivePracticeExportGoogleDocId]);
-
-  // The initial state the editor mounts with — computed once per (run id, song id, lyrics
-  // source) tuple, so the editor remounts only when the user opens a different exercise or
-  // external lyrics change. The editor owns `local` from then on and the dialog only reads
-  // through `latestRunRef` / `editorRef.getCurrentRun()`.
-  const initialRun = useMemo(() => {
-    const base = cloneRun(run);
-    if (base.kind === 'lyricsInOwnWords') {
-      const src = effectiveGeniusLyricsSource(song, base);
-      if (effectiveLyricsSections(base).length === 0 && src.trim()) {
-        return { ...base, sections: parseGeniusLyricsIntoSections(src), pastedLyrics: undefined };
-      }
-    }
-    if (base.kind === 'lyricsSectionNarrative') {
-      const src = song.lyricsSourceGenius?.trim() ?? '';
-      const parsed = parseGeniusLyricsIntoSections(src);
-      return { ...base, sections: mergeParsedNarrativeSectionsWithExisting(parsed, base.sections) };
-    }
-    return base;
-    // Omit `run.updatedAt`: autosave bumps it and we would otherwise wipe the editor mid-typing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional narrow deps (see above)
-  }, [run.id, run.kind, song.lyricsSourceGenius, song.id]);
+  /**
+   * The exercise has a draft of its own beside the song page's, and saves only what was typed in it. The
+   * dialog does not draw itself again at each key press: the editors keep the run that they show, and tell
+   * it to the draft.
+   */
+  const exercise = useOpenSongDraft(song, {
+    saveSong,
+    autosaveMs: 1100,
+    prepare: (stored) => songWithEditableRun(stored, run.id),
+    tidy: (draft) => songToSave(songWithLyricsOfRun(draft, run.id)),
+  })!;
+  const runInDraft = exerciseRunById(exercise.now().draft, run.id) ?? run;
 
   const geniusUrl = useMemo(() => geniusSearchUrlForSong(songTitle, songArtist), [songTitle, songArtist]);
   const catalog = ENCORE_PRACTICE_EXERCISE_CATALOG[run.kind];
 
-  const persistSong = useCallback(
-    (next: EncoreSong): void | Promise<void> => onPersistSong(stampUpdatedAt(next)),
-    [onPersistSong],
-  );
-
-  const songRef = useRef(song);
-  songRef.current = song;
   // Mirrors `googleAccessToken` so the Google Doc export handler can re-read the token after
   // an interactive sign-in resolves (the prop will have updated by the next render, but the
   // click closure captured the old value).
   const googleAccessTokenRef = useRef(googleAccessToken);
   googleAccessTokenRef.current = googleAccessToken;
-  // The editor is the source of truth for the in-progress run; this ref mirrors its latest
-  // value so the dialog's export / mark-complete / autosave handlers can read it without
-  // forcing the dialog to re-render on every keystroke. Seeded once at mount — the dialog
-  // remounts when the user opens a different exercise (parent passes `key={focusedRun.id}`),
-  // so subsequent updates only ever come from the editor via `onEditorDirty`. We never
-  // re-sync from `initialRun` because doing so could overwrite an in-flight typing snapshot
-  // with the version reflected back through Dexie after autosave.
-  const latestRunRef = useRef<EncorePracticeExerciseRun>(initialRun);
   const editorRef = useRef<EncoreExerciseEditorHandle | null>(null);
-  const readOnlyRef = useRef(readOnly);
-  readOnlyRef.current = readOnly;
-  const autosaveTimerRef = useRef<number | null>(null);
+  /** The run that the editor and the draft agree on. */
+  const shownRunRef = useRef<EncorePracticeExerciseRun>(runInDraft);
 
-  /** Writes the current dialog draft to Dexie via `saveSong` (awaitable for crash / tab-hide safety). */
-  const flushDraftToDb = useCallback(async (): Promise<void> => {
-    if (readOnlyRef.current) return;
-    if (autosaveTimerRef.current != null) {
-      window.clearTimeout(autosaveTimerRef.current);
-      autosaveTimerRef.current = null;
-    }
-    const latestSong = songRef.current;
-    const latestRun = latestRunRef.current;
-    if (latestRun.kind === 'lyricsInOwnWords') {
-      await Promise.resolve(
-        persistSong(
-          songWithSyncedLyricsInOwnWordsAndResyncNarrative(
-            latestSong,
-            latestRun as EncoreLyricsInOwnWordsExerciseRun,
-          ),
-        ),
-      );
-      return;
-    }
-    await Promise.resolve(persistSong(setSingleRunForKind(latestSong, touchExerciseRun(latestRun))));
-  }, [persistSong]);
-
-  const persistDraft = useCallback(() => {
-    void flushDraftToDb();
-  }, [flushDraftToDb]);
-
-  /** Debounced autosave: fewer Dexie live-query churns than sub-second while typing. */
-  const AUTOSAVE_MS = 1100;
-
-  /**
-   * Editor-driven dirty notification. Stays entirely ref-based: updating `latestRunRef` and
-   * rescheduling the autosave timer never triggers a dialog re-render, so typing only re-renders
-   * the editor that actually changed. We mirror the Google Doc id into React state only when
-   * it actually changes (export flow), which keeps the menu label accurate without per-keystroke
-   * dialog work.
-   */
   const onEditorDirty = useCallback<EncoreExerciseDirtyCallback>(
-    (newRun) => {
-      latestRunRef.current = newRun;
-      const nextId = newRun.drivePracticeExportGoogleDocId?.trim() ?? null;
-      setGoogleDocIdMirror((prev) => (prev === nextId ? prev : nextId));
-      if (readOnlyRef.current) return;
-      if (autosaveTimerRef.current != null) window.clearTimeout(autosaveTimerRef.current);
-      autosaveTimerRef.current = window.setTimeout(() => {
-        autosaveTimerRef.current = null;
-        void flushDraftToDb();
-      }, AUTOSAVE_MS);
+    (typed) => {
+      if (typed === shownRunRef.current) return;
+      const touched = touchExerciseRun(typed);
+      shownRunRef.current = touched;
+      exercise.set((now) => now && songWithExerciseRun(now, touched));
     },
-    [flushDraftToDb],
+    [exercise],
   );
 
-  // Cancel any pending autosave on unmount (e.g. user closes the dialog before the debounce fires).
-  useEffect(() => {
-    return () => {
-      if (autosaveTimerRef.current != null) {
-        window.clearTimeout(autosaveTimerRef.current);
-        autosaveTimerRef.current = null;
-      }
-    };
-  }, []);
+  // Another device answered a question, or this dialog changed the run itself.
+  useEffect(
+    () =>
+      exercise.subscribe(() => {
+        const now = exerciseRunById(exercise.now().draft, run.id);
+        if (!now || now === shownRunRef.current) return;
+        shownRunRef.current = now;
+        editorRef.current?.replaceRun(now);
+      }),
+    [exercise, run.id],
+  );
 
-  useEffect(() => {
-    if (!open || readOnly) return;
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') void flushDraftToDb();
-    };
-    const onPageHide = () => {
-      void flushDraftToDb();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', onPageHide);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', onPageHide);
-    };
-  }, [open, readOnly, flushDraftToDb]);
+  const currentRun = useCallback(
+    () => editorRef.current?.getCurrentRun() ?? shownRunRef.current,
+    [],
+  );
+  const changeRun = useCallback(
+    (mutate: (now: EncorePracticeExerciseRun) => EncorePracticeExerciseRun) => {
+      exercise.change((now) => songWithExerciseRun(now, mutate(currentRun())));
+    },
+    [exercise, currentRun],
+  );
 
-  const handleRequestClose = useCallback(() => {
-    void flushDraftToDb().finally(() => onClose());
-  }, [flushDraftToDb, onClose]);
-
-  const handleMarkComplete = useCallback(async () => {
-    if (readOnlyRef.current) return;
-    if (autosaveTimerRef.current != null) {
-      window.clearTimeout(autosaveTimerRef.current);
-      autosaveTimerRef.current = null;
-    }
-    const current = editorRef.current?.getCurrentRun() ?? latestRunRef.current;
-    const latestSong = songRef.current;
-    try {
-      if (current.kind === 'lyricsInOwnWords') {
-        const completed = markExerciseRunCompleted(touchExerciseRun(current));
-        await Promise.resolve(
-          persistSong(
-            songWithSyncedLyricsInOwnWordsAndResyncNarrative(
-              latestSong,
-              completed as EncoreLyricsInOwnWordsExerciseRun,
-            ),
-          ),
-        );
-      } else {
-        await Promise.resolve(
-          persistSong(setSingleRunForKind(latestSong, markExerciseRunCompleted(touchExerciseRun(current)))),
-        );
-      }
-    } finally {
-      onClose();
-    }
-  }, [onClose, persistSong]);
+  const handleMarkComplete = useCallback(() => {
+    changeRun(markExerciseRunCompleted);
+    onClose();
+  }, [changeRun, onClose]);
 
   const handleClearDraft = useCallback(() => {
-    if (readOnlyRef.current) return;
-    onClearDraft();
-  }, [onClearDraft]);
+    exercise.change((now) => songWithoutExerciseRun(now, run.id));
+    onClose();
+  }, [exercise, onClose, run.id]);
 
-  /**
-   * Reverts a completed exercise to a draft so the user can keep editing. We patch the
-   * editor's local snapshot through the imperative handle (otherwise the editor would still
-   * autosave back the `status: 'completed'` it captured at mount) and persist immediately —
-   * the dialog stays open and the parent re-renders with `readOnly=false`.
-   */
-  const handleReopenForEditing = useCallback(async () => {
-    const current = editorRef.current?.getCurrentRun() ?? latestRunRef.current;
-    if (current.status !== 'completed') return;
-    const reopened = unmarkExerciseRunCompleted(current);
-    editorRef.current?.replaceRun(reopened);
-    latestRunRef.current = reopened;
-    if (autosaveTimerRef.current != null) {
-      window.clearTimeout(autosaveTimerRef.current);
-      autosaveTimerRef.current = null;
-    }
-    const latestSong = songRef.current;
-    if (reopened.kind === 'lyricsInOwnWords') {
-      await Promise.resolve(
-        persistSong(
-          songWithSyncedLyricsInOwnWordsAndResyncNarrative(
-            latestSong,
-            reopened as EncoreLyricsInOwnWordsExerciseRun,
-          ),
-        ),
-      );
-      return;
-    }
-    await Promise.resolve(persistSong(setSingleRunForKind(latestSong, reopened)));
-  }, [persistSong]);
+  /** Reverts a completed exercise to a draft so the user can keep editing. The dialog stays open. */
+  const handleReopenForEditing = useCallback(() => changeRun(unmarkExerciseRunCompleted), [changeRun]);
 
   const handleDownloadPdf = useCallback(async () => {
     setExportMenuAnchor(null);
-    const current = editorRef.current?.getCurrentRun() ?? latestRunRef.current;
-    const latestSong = songRef.current;
+    const current = currentRun();
     try {
       await withBlockingJob('Building PDF…', async () => {
-        const bytes = await buildPracticeExercisePdfBytes(latestSong, current);
-        downloadPracticeExercisePdf(latestSong, current, bytes);
+        const bytes = await buildPracticeExercisePdfBytes(song, current);
+        downloadPracticeExercisePdf(song, current, bytes);
       });
     } catch (e) {
       setExportFeedback({
@@ -381,7 +249,7 @@ export function PracticeExerciseFocusDialog({
         message: e instanceof Error ? e.message : 'Could not build PDF.',
       });
     }
-  }, [withBlockingJob]);
+  }, [currentRun, song, withBlockingJob]);
 
   /**
    * "Save to Google Docs" handler. When the user clicks this without a Drive token, run the
@@ -411,35 +279,32 @@ export function PracticeExerciseFocusDialog({
     }
 
     const accessToken = googleAccessTokenRef.current;
-    const current = editorRef.current?.getCurrentRun() ?? latestRunRef.current;
-    const latestSong = songRef.current;
+    const current = currentRun();
     const hadDoc = Boolean(current.drivePracticeExportGoogleDocId?.trim());
+    let exportedDocId: string | null = null;
     try {
       await withBlockingJob(
         hadDoc ? 'Updating Google Doc…' : 'Creating Google Doc…',
         async () => {
           const res = await syncPracticeExerciseGoogleDoc({
             accessToken,
-            song: latestSong,
+            song,
             run: current,
           });
-          const next = { ...current, ...res } as EncorePracticeExerciseRun;
-          editorRef.current?.replaceRun(next);
-          latestRunRef.current = next;
-          setGoogleDocIdMirror(next.drivePracticeExportGoogleDocId?.trim() ?? null);
-          persistSong(setSingleRunForKind(latestSong, touchExerciseRun(next)));
+          exportedDocId = res.drivePracticeExportGoogleDocId?.trim() ?? null;
+          changeRun((now) => touchExerciseRun({ ...now, ...res }));
         },
       );
-      const exportedDocId = latestRunRef.current?.drivePracticeExportGoogleDocId?.trim() ?? null;
+      const docId = exportedDocId;
       setExportFeedback({
         severity: 'success',
         message: hadDoc ? 'Google Doc updated.' : 'Google Doc created.',
-        action: exportedDocId
+        action: docId
           ? {
               label: 'Open',
               onClick: () => {
                 window.open(
-                  `https://docs.google.com/document/d/${encodeURIComponent(exportedDocId)}/edit`,
+                  `https://docs.google.com/document/d/${encodeURIComponent(docId)}/edit`,
                   '_blank',
                   'noopener,noreferrer',
                 );
@@ -454,51 +319,42 @@ export function PracticeExerciseFocusDialog({
         message: e instanceof Error ? e.message : 'Could not sync Google Doc.',
       });
     }
-  }, [persistSong, signInWithGoogle, withBlockingJob]);
+  }, [changeRun, currentRun, signInWithGoogle, song, withBlockingJob]);
 
-  const googleDocWebUrl = googleDocIdMirror
-    ? `https://docs.google.com/document/d/${encodeURIComponent(googleDocIdMirror)}/edit`
+  const googleDocId = run.drivePracticeExportGoogleDocId?.trim();
+  const googleDocWebUrl = googleDocId
+    ? `https://docs.google.com/document/d/${encodeURIComponent(googleDocId)}/edit`
     : null;
 
   const lyricsMainLayout = run.kind === 'lyricsInOwnWords';
 
-  // Stable handler for the commit-canonical-lyrics flow used by inline blur + Apply Full Lyrics.
-  // Closes over `songRef` so a new `song` from autosave doesn't recreate the callback.
-  const handleCommitLyrics = useCallback(
-    (nextRun: EncoreLyricsInOwnWordsExerciseRun) => {
-      persistSong(songWithSyncedLyricsInOwnWordsAndResyncNarrative(songRef.current, nextRun));
-    },
-    [persistSong],
-  );
-
   const body =
-    initialRun.kind === 'lyricsInOwnWords' ? (
+    runInDraft.kind === 'lyricsInOwnWords' ? (
       <LyricsExerciseEditor
-        key={initialRun.id}
+        key={run.id}
         ref={editorRef}
         readOnly={readOnly}
-        initialRun={initialRun}
+        initialRun={runInDraft}
         geniusUrl={geniusUrl}
         onDirty={onEditorDirty}
-        onCommitLyrics={handleCommitLyrics}
       />
-    ) : initialRun.kind === 'lyricsSectionNarrative' ? (
+    ) : runInDraft.kind === 'lyricsSectionNarrative' ? (
       <SectionNarrativeEditor
-        key={initialRun.id}
+        key={run.id}
         ref={editorRef}
         readOnly={readOnly}
         song={song}
-        initialRun={initialRun}
+        initialRun={runInDraft}
         geniusUrl={geniusUrl}
         onDirty={onEditorDirty}
-        onPersistSong={persistSong}
+        onChangeSong={exercise.change}
       />
     ) : (
       <NineQuestionsEditor
-        key={initialRun.id}
+        key={run.id}
         ref={editorRef}
         readOnly={readOnly}
-        initialRun={initialRun}
+        initialRun={runInDraft}
         onDirty={onEditorDirty}
       />
     );
@@ -506,7 +362,7 @@ export function PracticeExerciseFocusDialog({
   return (
     <Dialog
       open={open}
-      onClose={handleRequestClose as (event: object, reason: 'backdropClick' | 'escapeKeyDown') => void}
+      onClose={onClose}
       fullScreen
       aria-labelledby="practice-exercise-focus-title"
       slots={{
@@ -533,7 +389,7 @@ export function PracticeExerciseFocusDialog({
             py: { xs: 1, sm: 0.5 },
           }}
         >
-          <IconButton edge="start" onClick={handleRequestClose} aria-label="Close exercise">
+          <IconButton edge="start" onClick={onClose} aria-label="Close exercise">
             <CloseIcon />
           </IconButton>
           <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -581,7 +437,7 @@ export function PracticeExerciseFocusDialog({
               <>
                 <Tooltip title="Reopen this exercise so you can keep editing it">
                   <Button
-                    onClick={() => void handleReopenForEditing()}
+                    onClick={handleReopenForEditing}
                     startIcon={<UndoIcon />}
                     sx={{
                       textTransform: 'none',
@@ -594,7 +450,7 @@ export function PracticeExerciseFocusDialog({
                     Mark in progress
                   </Button>
                 </Tooltip>
-                <Button onClick={handleRequestClose} sx={{ textTransform: 'none', fontWeight: 600, flexShrink: 0 }}>
+                <Button onClick={onClose} sx={{ textTransform: 'none', fontWeight: 600, flexShrink: 0 }}>
                   Close
                 </Button>
               </>
@@ -630,14 +486,14 @@ export function PracticeExerciseFocusDialog({
               <>
                 <Button
                   variant="outlined"
-                  onClick={persistDraft}
+                  onClick={() => void exercise.save()}
                   sx={{ textTransform: 'none', fontWeight: 700, flexShrink: 0 }}
                 >
                   Save draft
                 </Button>
                 <Button
                   variant="contained"
-                  onClick={() => void handleMarkComplete()}
+                  onClick={handleMarkComplete}
                   sx={{ textTransform: 'none', fontWeight: 700, flexShrink: 0 }}
                 >
                   Mark complete
@@ -666,7 +522,7 @@ export function PracticeExerciseFocusDialog({
             <AddToDriveIcon fontSize="small" aria-hidden />
           </ListItemIcon>
           <ListItemText
-            primary={googleDocIdMirror ? 'Update Google Doc' : 'Save to Google Docs'}
+            primary={googleDocId ? 'Update Google Doc' : 'Save to Google Docs'}
             secondary={
               googleAccessToken
                 ? 'Same Doc is updated each time you sync'
@@ -834,11 +690,11 @@ function sourceBodyTextForLyricsSection(sec: EncoreLyricsExerciseSection | undef
 
 /**
  * Imperative handle each editor exposes so the dialog can read the in-progress run on demand
- * (for export, mark-complete, autosave flush) without having to mirror typing state back up.
+ * (for export and mark-complete) without having to mirror typing state back up.
  * Keeping `local` inside the editor is what stops every keystroke from re-rendering the dialog
  * shell (AppBar, Toolbar, Buttons, Menu, Snackbar) — see {@link PracticeExerciseFocusDialog}.
  *
- * `replaceRun` is used by Google Doc export to splice the returned doc id into the live run.
+ * `replaceRun` shows a run that changed outside the editor: on another device, or by a button of the dialog.
  */
 type EncoreExerciseEditorHandle = {
   getCurrentRun: () => EncorePracticeExerciseRun;
@@ -850,7 +706,7 @@ type EncoreExerciseDirtyCallback = (run: EncorePracticeExerciseRun) => void;
 
 /**
  * Stable empty-sections reference. `initialRun` is always normalized to a populated `sections`
- * array (see `cloneRun`), so the editor reads `local.sections` directly instead of calling
+ * array (see `songWithEditableRun`), so the editor reads `local.sections` directly instead of calling
  * `effectiveLyricsSections` — which deep-clones every section/line on every keystroke. Reusing
  * one frozen array keeps the empty-state render identity stable too.
  */
@@ -1066,9 +922,7 @@ const LyricsSectionTitleInput = memo(function LyricsSectionTitleInput({
 /**
  * Owns its `local` state so the parent dialog never re-renders on a keystroke. Exposes the
  * current run + a replacer through {@link EncoreExerciseEditorHandle}, and notifies the parent
- * via `onDirty` after each change. `onCommitLyrics` is reserved for the "commit canonical
- * lyrics to the song" flow (inline-blur + Apply Full Lyrics) — autosave handles routine
- * persistence on its own debounce.
+ * via `onDirty` after each change.
  */
 const LyricsExerciseEditor = forwardRef<
   EncoreExerciseEditorHandle,
@@ -1077,10 +931,9 @@ const LyricsExerciseEditor = forwardRef<
     initialRun: EncoreLyricsInOwnWordsExerciseRun;
     geniusUrl: string;
     onDirty: EncoreExerciseDirtyCallback;
-    onCommitLyrics: (nextRun: EncoreLyricsInOwnWordsExerciseRun) => void;
   }
 >(function LyricsExerciseEditor(
-  { readOnly, initialRun, geniusUrl, onDirty, onCommitLyrics },
+  { readOnly, initialRun, geniusUrl, onDirty },
   ref,
 ): ReactElement {
   const theme = useTheme();
@@ -1145,8 +998,7 @@ const LyricsExerciseEditor = forwardRef<
       lines: undefined,
     };
     setLocal(nextRun);
-    onCommitLyrics(nextRun);
-  }, [readOnly, onCommitLyrics]);
+  }, [readOnly]);
 
   const patchLine = useCallback(
     (sectionIdx: number, lineIdx: number, patch: Partial<{ original: string; rewrite: string }>) => {
@@ -1218,9 +1070,8 @@ const LyricsExerciseEditor = forwardRef<
       lines: undefined,
     };
     setLocal(nextRun);
-    onCommitLyrics(nextRun);
     setBulkDialogOpen(false);
-  }, [bulkDraft, readOnly, onCommitLyrics]);
+  }, [bulkDraft, readOnly]);
 
   return (
     <Stack spacing={2} sx={{ width: 1 }}>
@@ -1518,9 +1369,8 @@ const SectionNarrativeAnswerRow = memo(function SectionNarrativeAnswerRow({
  * via `onDirty` after each change.
  *
  * Note: `lyricsSourceGenius` is read off the live `song` prop (which the dialog passes through
- * stably). When the user pastes brand-new lyrics in the empty state, the editor calls
- * `onPersistSong` directly — that persist will re-flow `song` from the parent and the
- * conditional below detects the now-present lyrics on the next render.
+ * stably). When the user pastes brand-new lyrics in the empty state, the editor changes the
+ * song itself. The saved song then comes back as `song`, with its lyrics.
  */
 const SectionNarrativeEditor = forwardRef<
   EncoreExerciseEditorHandle,
@@ -1530,18 +1380,16 @@ const SectionNarrativeEditor = forwardRef<
     initialRun: EncoreLyricsSectionNarrativeExerciseRun;
     geniusUrl: string;
     onDirty: EncoreExerciseDirtyCallback;
-    onPersistSong: (next: EncoreSong) => void | Promise<void>;
+    onChangeSong: (mutate: (now: EncoreSong) => EncoreSong) => void;
   }
 >(function SectionNarrativeEditor(
-  { readOnly, song, initialRun, geniusUrl, onDirty, onPersistSong },
+  { readOnly, song, initialRun, geniusUrl, onDirty, onChangeSong },
   ref,
 ): ReactElement {
   const theme = useTheme();
   const [local, setLocal] = useState<EncoreLyricsSectionNarrativeExerciseRun>(initialRun);
   const localRef = useRef(local);
   localRef.current = local;
-  const songRef = useRef(song);
-  songRef.current = song;
 
   useImperativeHandle(
     ref,
@@ -1595,10 +1443,9 @@ const SectionNarrativeEditor = forwardRef<
       const mergedNarrative = mergeParsedNarrativeSectionsWithExisting(parsed, currentRun.sections);
       const nextRun = touchExerciseRun({ ...currentRun, sections: mergedNarrative });
       setLocal(nextRun as EncoreLyricsSectionNarrativeExerciseRun);
-      const nextSong = setSingleRunForKind({ ...songRef.current, lyricsSourceGenius: canon }, nextRun);
-      onPersistSong(nextSong);
+      onChangeSong((now) => songWithExerciseRun({ ...now, lyricsSourceGenius: canon }, nextRun));
     },
-    [onPersistSong, readOnly],
+    [onChangeSong, readOnly],
   );
 
   const handlePasteLyricsBlur = useCallback(() => {
@@ -1907,8 +1754,7 @@ const CharacterNineQuestionItem = memo(function CharacterNineQuestionItem({
 /**
  * Owns its `local` state so the parent dialog never re-renders on a keystroke. Exposes the
  * current run + a replacer through {@link EncoreExerciseEditorHandle}, and notifies the parent
- * via `onDirty` after each change (the dialog uses that for autosave and to keep
- * `latestRunRef` warm for export / mark-complete handlers).
+ * via `onDirty` after each change.
  */
 const NineQuestionsEditor = forwardRef<
   EncoreExerciseEditorHandle,

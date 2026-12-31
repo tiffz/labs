@@ -15,7 +15,7 @@ import type { StanzaSong } from '../db/stanzaDb';
  *
  * The `satisfies Record<keyof StanzaSong, StanzaSongMergeDisposition>` below turns that silent
  * data bug into a COMPILE error: a new field on `StanzaSong` fails the build until someone
- * classifies it. Encore's `SONG_MERGE_POLICY` / `PERFORMANCE_MERGE_POLICY` use the same guard;
+ * classifies it. The tables in Encore's `askable.ts` use the same guard;
  * Stanza had none, which is why the drift went unnoticed.
  *
  * `stanzaDriveMerge` also reads this table to decide which fields to take off a Drive row, so a

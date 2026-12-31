@@ -8,8 +8,11 @@
  *
  * The baseline is Drive's `modifiedTime`, not its etag. Reads never move `modifiedTime`, and
  * the PATCH response returns the exact value for the version this device wrote, so the
- * baseline can never adopt a version this device has not seen. The HTTP `If-Match` still uses
- * the etag read just before the write, so nothing can land between the check and the write.
+ * baseline can never adopt a version this device has not seen.
+ *
+ * The HTTP `If-Match` uses the etag read just before the write, so nothing can land between the check
+ * and the write. That is an extra: it is not known whether Drive sends an etag to a web page. Without
+ * one, two devices can write in the same moment, and the later write replaces the earlier one.
  */
 
 import { DriveHttpError } from './driveFetch';

@@ -1,11 +1,27 @@
 import { expect, test } from '../labsTest';
 import { labsDriveAutoPushAllowed } from '../../src/shared/drive/labsDriveSyncGuard';
+import { uniteWithFile, type Library } from '../../src/encore/drive/repertoireLibraryMerge';
 import { mergeOriginalSongPreservingContent } from '../../src/encore/originals/drive/encoreOriginalsMerge';
 import type { EncoreOriginalSong } from '../../src/encore/originals/types';
 import { mergeLyreflySyncPayload } from '../../src/lyrefly/drive/lyreflyDriveMerge';
 import type { LyreflySyncPayload } from '../../src/lyrefly/drive/lyreflyDriveEnvelope';
 import { mergeZineboxSyncPayload } from '../../src/zinebox/drive/zineboxDriveMerge';
 import type { ZineboxSyncPayload } from '../../src/zinebox/drive/zineboxDriveEnvelope';
+
+/** Encore's library with one song that has one exercise, or none. */
+function encoreLibrary(updatedAt: string, answers: string[] | null): Library {
+  const startedAt = '2026-01-01T00:00:00.000Z';
+  const run = { id: 'run-1', kind: 'characterNineQuestions' as const, status: 'draft' as const, startedAt, updatedAt };
+  const song = { id: 's1', title: 'Because of You', artist: 'A', journalMarkdown: '', createdAt: startedAt, updatedAt };
+  return {
+    version: 1,
+    exportedAt: updatedAt,
+    songs: [{ ...song, practiceExerciseRuns: answers ? [{ ...run, answers }] : [] }],
+    performances: [],
+    venueCatalog: [],
+    milestoneTemplate: [],
+  };
+}
 
 /**
  * Drive sync merge / stewardship guards — runs merge + gate logic in Node (no live Drive / OAuth).
@@ -55,20 +71,10 @@ test.describe('Drive sync merge guards', () => {
     expect(payload.projects).toHaveLength(0);
   });
 
-  test('encore exercise run tombstones block union resurrection', async () => {
-    const { mergeExerciseRunLists } = await import('../../src/encore/drive/encoreRepertoireMerge');
-    const run = {
-      id: 'run-deleted',
-      kind: 'characterNineQuestions' as const,
-      status: 'draft' as const,
-      startedAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      answers: ['a'],
-    };
-    const merged = mergeExerciseRunLists([], [run], {
-      deletedRunIds: new Set(['run-deleted']),
-    });
-    expect(merged).toBeUndefined();
+  test('encore: an exercise that was cleared here does not come back from a file that older code has written', () => {
+    const here = { ...encoreLibrary('2026-01-02T00:00:00.000Z', null), deletedExerciseRunIds: ['run-1'] };
+    const { theirs } = uniteWithFile(here, encoreLibrary('2026-01-01T00:00:00.000Z', ['filled']));
+    expect(theirs.songs[0]?.practiceExerciseRuns).toEqual([]);
   });
 
   test('encore originals content merge keeps filled lyrics over newer sparse remote', () => {
@@ -95,44 +101,11 @@ test.describe('Drive sync merge guards', () => {
     expect(merged.tempo).toBe(100);
   });
 
-  test('sparse empty local must not clobber filled remote on song merge (repertoire)', async () => {
-    const { mergeSongPreservingExercises } = await import(
-      '../../src/encore/drive/encoreRepertoireMerge'
-    );
-    const filled = {
-      id: 'song',
-      title: 'Because of You',
-      artist: 'A',
-      journalMarkdown: '',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      practiceExerciseRuns: [
-        {
-          id: 'run-1',
-          kind: 'characterNineQuestions' as const,
-          status: 'draft' as const,
-          startedAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
-          answers: ['filled'],
-        },
-      ],
-    };
-    const sparseNewer = {
-      ...filled,
-      practiceExerciseRuns: [
-        {
-          id: 'run-1',
-          kind: 'characterNineQuestions' as const,
-          status: 'draft' as const,
-          startedAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-02T00:00:00.000Z',
-          answers: [''],
-        },
-      ],
-      updatedAt: '2026-01-02T00:00:00.000Z',
-    };
-    const merged = mergeSongPreservingExercises(filled, sparseNewer);
-    const first = merged.practiceExerciseRuns?.[0];
-    expect(first?.kind === 'characterNineQuestions' ? first.answers?.[0] : undefined).toBe('filled');
+  test('encore: a newer copy without answers does not clobber the filled ones', () => {
+    const filled = encoreLibrary('2026-01-01T00:00:00.000Z', ['filled']);
+    const emptyAndNewer = encoreLibrary('2026-01-02T00:00:00.000Z', ['']);
+    for (const { theirs } of [uniteWithFile(filled, emptyAndNewer), uniteWithFile(emptyAndNewer, filled)]) {
+      expect(theirs.songs[0]?.practiceExerciseRuns).toMatchObject([{ answers: ['filled'] }]);
+    }
   });
 });

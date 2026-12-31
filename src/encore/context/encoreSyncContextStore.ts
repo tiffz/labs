@@ -1,43 +1,45 @@
 import { createContext } from 'react';
-import type { ConflictAnalysis, SyncCheckResult } from '../drive/repertoireSync';
+import type { QuestionAnswer } from '../db/libraryWrites';
+import type { RepertoireSyncResult } from '../drive/repertoireSync';
+import type { ShownQuestion } from './useOpenQuestions';
 
 /**
- * `deferred`: a conflict the user dismissed ("Decide later") without resolving. Local edits diverge
- * from Drive and were never pushed, so the status surface must say "not backed up" rather than
- * silently reverting to "Backed up" (S4). Cleared by the next successful sync/resolve.
+ * `conflict`: a dialog asks about something. `deferred`: something is open and nobody is being asked, after
+ * "Decide later" or when a small save met it. Then not everything here is on Drive, so the account menu
+ * must not say "Backed up".
  */
 export type SyncUiState = 'idle' | 'syncing' | 'error' | 'conflict' | 'deferred';
 
-/** Fired after the merge half of a silent auto-merge completes; consumers can show a toast. */
-export type SilentAutoMergeSummary = {
-  localOnlyCount: number;
-  remoteOnlyCount: number;
-};
+/** One line at the bottom of the screen. */
+export interface EncoreNotice {
+  text: string;
+  severity: 'success' | 'info' | 'warning';
+  /** It says what to do before the app can go on, so it does not leave by itself. */
+  stays?: boolean;
+}
 
-/**
- * Sync surface: Drive sync state machine, conflict view, debounced background push.
- */
+/** Drive sync state, what only a person can decide, and the debounced background push. */
 export type EncoreSyncContextValue = {
   syncState: SyncUiState;
+  /** Why the last sync failed. */
   syncMessage: string | null;
-  /** Re-run Drive bootstrap / pull. No-op when not signed in. */
+  /** Sync now, and ask again about what was put off. No-op when not signed in. */
   retryDriveSync: () => Promise<void>;
-  /** Debounced silent push of `repertoire_data.json`. Coalesces rapid local writes. */
+  /** Debounced silent push. Coalesces rapid local writes. */
   scheduleBackgroundSync: () => void;
-  /** Set when `runInitialSyncIfPossible` returns a row-level conflict that needs user input. */
-  conflict: SyncCheckResult | null;
-  /** Detailed analysis (which rows conflict / which are auto-mergeable) — populated alongside `conflict`. */
-  conflictAnalysis: ConflictAnalysis | null;
-  /** Resolve every "both edited" row at once with the user's per-row choice. */
-  resolveConflictWithChoices: (choices: Map<string, 'local' | 'remote'>) => Promise<void>;
-  /** Convenience: pick "use Drive everywhere". */
-  resolveConflictRemote: () => Promise<void>;
-  /** Convenience: pick "keep this device everywhere". */
-  resolveConflictLocal: () => Promise<void>;
-  dismissConflict: () => void;
-  /** Most recent silent auto-merge summary; cleared after toasting. */
-  lastSilentMerge: SilentAutoMergeSummary | null;
-  acknowledgeSilentMerge: () => void;
+  /** Every field that this device and Drive hold differently. */
+  questions: ShownQuestion[];
+  /** An answer to a value that has changed since the dialog showed it does nothing: that question stays open. */
+  answerQuestions: (answers: QuestionAnswer[]) => Promise<void>;
+  /** What stopped the last sync before it changed anything. */
+  ask: RepertoireSyncResult['ask'] | null;
+  /** Go on: replace the file that cannot be read, or add the songs to this account. */
+  agree: () => void;
+  /** True while a dialog should ask about `ask`, or else about `questions`. */
+  isAsking: boolean;
+  decideLater: () => void;
+  notice: EncoreNotice | null;
+  showNotice: (notice: EncoreNotice | null) => void;
 };
 
 /**

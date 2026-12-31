@@ -73,7 +73,8 @@ import {
   useEncoreLibraryExtras,
   useEncoreLibraryTables,
 } from '../context/EncoreContext';
-import type { EncoreActionsContextValue } from '../context/EncoreActionsContext';
+import type { EncoreActionsContextValue, RowChange } from '../context/EncoreActionsContext';
+import { sameJson } from '../utils/sameJson';
 import type { RepertoireExtrasRow } from '../db/encoreDb';
 import { useEncoreBlockingJobs } from '../context/EncoreBlockingJobContext';
 import { ensureSpotifyAccessToken } from '../spotify/pkce';
@@ -832,9 +833,9 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
 
   const persistRepertoireTablePrefs = useCallback(
     (patch: Partial<EncoreMrtTablePrefs>) => {
-      const cur = extrasRef.current.tableUi ?? {};
-      const nextRep: EncoreMrtTablePrefs = { ...(cur.repertoire ?? {}), ...patch };
-      void saveRepertoireExtras({ tableUi: { ...cur, repertoire: nextRep } });
+      const shown = extrasRef.current;
+      const repertoire: EncoreMrtTablePrefs = { ...shown.tableUi?.repertoire, ...patch };
+      void saveRepertoireExtras(shown, { tableUi: { ...shown.tableUi, repertoire } });
     },
     [saveRepertoireExtras],
   );
@@ -1039,11 +1040,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
 
   const onGridTagsCommit = useCallback(
     (song: EncoreSong, next: string[]) => {
-      void saveSong({
-        ...song,
-        tags: next.length ? next : undefined,
-        updatedAt: new Date().toISOString(),
-      });
+      void saveSong(song, { ...song, tags: next.length ? next : undefined });
     },
     [saveSong],
   );
@@ -1058,7 +1055,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
       const now = new Date().toISOString();
       const updates = tableData
         .filter((row) => selectedSongIds.has(row.song.id))
-        .map((row) => withPracticingToggle(row.song, practicing, now));
+        .map(({ song }) => ({ from: song, to: withPracticingToggle(song, practicing, now) }));
       await bulkSaveSongs(updates);
       setRowSelection({});
     },
@@ -1068,13 +1065,9 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
   const bulkAddTag = useCallback(async () => {
     const tag = bulkTagInput.trim();
     if (!tag) return;
-    const now = new Date().toISOString();
     const updates = tableData
       .filter((row) => selectedSongIds.has(row.song.id))
-      .map((row) => {
-        const next = normalizeSongTags([...(row.song.tags ?? []), tag]);
-        return { ...row.song, tags: next.length ? next : undefined, updatedAt: now };
-      });
+      .map(({ song }) => ({ from: song, to: { ...song, tags: normalizeSongTags([...(song.tags ?? []), tag]) } }));
     await bulkSaveSongs(updates);
     setBulkTagInput('');
     setBulkTagOpen(false);
@@ -1113,7 +1106,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
         if (!token) {
           throw new Error('Connect Spotify from the Account menu, then try again.');
         }
-        const toSave: EncoreSong[] = [];
+        const toSave: RowChange<EncoreSong>[] = [];
         let unchanged = 0;
         let errors = 0;
         const n = eligible.length;
@@ -1127,12 +1120,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             if (title === song.title.trim() && artist === song.artist.trim()) {
               unchanged += 1;
             } else {
-              toSave.push({
-                ...song,
-                title,
-                artist,
-                updatedAt: new Date().toISOString(),
-              });
+              toSave.push({ from: song, to: { ...song, title, artist } });
             }
           } catch {
             errors += 1;
@@ -1239,11 +1227,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
               tags={tags}
               suggestions={tagFilterOptions}
               onCommit={(next) => {
-                void saveSong({
-                  ...song,
-                  tags: next.length ? next : undefined,
-                  updatedAt: new Date().toISOString(),
-                });
+                void saveSong(song, { ...song, tags: next.length ? next : undefined });
               }}
             />
           );
@@ -1275,11 +1259,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
                   placeholder="Set key"
                   clearable
                   onChange={(next) => {
-                    void saveSong({
-                      ...song,
-                      performanceKey: next.trim() || undefined,
-                      updatedAt: new Date().toISOString(),
-                    });
+                    void saveSong(song, { ...song, performanceKey: next.trim() || undefined });
                   }}
                 />
               </Box>
@@ -1387,7 +1367,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
                 onChange={(e) => {
                   // `withPracticingToggle` centralizes the tombstone bookkeeping the Spotify
                   // Learning Playlist sync relies on (set on stop, cleared on re-add).
-                  void saveSong(withPracticingToggle(s, e.target.checked));
+                  void saveSong(s, withPracticingToggle(s, e.target.checked));
                 }}
                 sx={{ p: 0.5, ml: -0.5 }}
                 slotProps={{
@@ -1826,6 +1806,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
     (updater: Parameters<NonNullable<Parameters<typeof useMaterialReactTable<EncoreRepertoireMrtRow>>[0]['onColumnVisibilityChange']>>[0]) => {
       setRepColVis((prev) => {
         const next = typeof updater === 'function' ? (updater as (p: typeof prev) => typeof prev)(prev) : updater;
+        if (sameJson(next, prev)) return prev;
         persistRepertoireTablePrefs({ columnVisibility: next });
         return next;
       });
@@ -1842,6 +1823,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             ? ensureEncoreMrtSelectLeading(ensureEncoreMrtRowActionsInOrder(nextRaw))
             : ensureEncoreMrtRowActionsInOrder(nextRaw);
         const normalized = withEncoreMrtTrailingSpacer(normalizeEncoreMrtColumnOrder(next));
+        if (sameJson(normalized, base)) return prev;
         persistRepertoireTablePrefs({ columnOrder: normalized });
         return normalized;
       });
@@ -1852,6 +1834,8 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
     (updater: Parameters<NonNullable<Parameters<typeof useMaterialReactTable<EncoreRepertoireMrtRow>>[0]['onSortingChange']>>[0]) => {
       setRepSorting((prev) => {
         const next = typeof updater === 'function' ? (updater as (p: typeof prev) => typeof prev)(prev) : updater;
+        // The table sets its own sort order again as it opens. That is no change to save.
+        if (sameJson(next, prev)) return prev;
         persistRepertoireTablePrefs({ sorting: next });
         return next;
       });
@@ -2362,7 +2346,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             setMenuAnchor(null);
             if (!song) return;
             void (async () => {
-              if (!(await confirmDeleteSong({ title: `Delete “${song.title}” from your library?`, message: 'This cannot be undone.' }))) return;
+              if (!(await confirmDeleteSong({ title: `Delete “${song.title}” from your library?`, message: 'Its performances go too.' }))) return;
               void deleteSong(song.id);
             })();
           }}
@@ -2427,9 +2411,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
         googleAccessToken={googleAccessToken}
         spotifyLinked={spotifyLinked}
         onSaveSong={saveSong}
-        onSavePerformances={async (rows) => {
-          await bulkSavePerformances(rows);
-        }}
+        onSavePerformances={bulkSavePerformances}
       />
       <BulkScoreImportDialog
         open={bulkScoreOpen}
@@ -2450,7 +2432,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             setPerfEditing(null);
           }}
           onSave={async (p) => {
-            await savePerformance(p);
+            await savePerformance(perfEditing, p);
           }}
           onDelete={
             perfEditing
@@ -2574,8 +2556,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            This deletes the songs from your library on this device (and from Drive after the next sync). Performances
-            linked to these songs may become orphaned.
+            Their performances go too.
           </Typography>
         </DialogContent>
         <DialogActions sx={encoreDialogActionsSx}>

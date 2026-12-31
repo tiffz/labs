@@ -28,7 +28,6 @@ import type { SystemStyleObject } from '@mui/system';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useEncore } from '../context/EncoreContext';
 import { useDebouncedSpotifyTrackSearch } from '../hooks/useDebouncedSpotifyTrackSearch';
-import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
 import { withPracticingToggle } from '../repertoire/practicingToggle';
 import { encoreSongStubFromSpotifySearchTrack } from '../spotify/encoreSpotifyPlaylistSync';
 import type { SpotifySearchTrack } from '../spotify/spotifyApi';
@@ -80,7 +79,7 @@ type Mode = 'search' | 'create';
 export function AddToPracticeDialog(props: AddToPracticeDialogProps): React.ReactElement {
   const { open, onClose, onAdded } = props;
   const theme = useTheme();
-  const { songs, performances, saveSong, repertoireExtras, spotifyLinked } = useEncore();
+  const { songs, performances, saveSong, spotifyLinked } = useEncore();
   const spotifyClientId = (import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined)?.trim() ?? '';
   const spotifySearchEnabled = Boolean(spotifyClientId && spotifyLinked);
 
@@ -120,7 +119,7 @@ export function AddToPracticeDialog(props: AddToPracticeDialogProps): React.Reac
         // `withPracticingToggle` also clears any `practiceRemovedAt` tombstone so the Spotify
         // Learning Playlist sync won't immediately un-add this song on the next round-trip.
         const next = withPracticingToggle(song, true);
-        await saveSong(next);
+        await saveSong(song, next);
         onAdded(next);
         onClose();
       } finally {
@@ -135,18 +134,15 @@ export function AddToPracticeDialog(props: AddToPracticeDialogProps): React.Reac
       setBusyId(track.id);
       try {
         const now = new Date().toISOString();
-        const synced: EncoreSong = applyTemplateProgressToSong(
-          withPracticingToggle(encoreSongStubFromSpotifySearchTrack(track, { practicing: true }), true, now),
-          repertoireExtras.milestoneTemplate,
-        );
-        await saveSong(synced);
-        onAdded(synced);
+        const song = withPracticingToggle(encoreSongStubFromSpotifySearchTrack(track, { practicing: true }), true, now);
+        await saveSong(null, song);
+        onAdded(song);
         onClose();
       } finally {
         setBusyId(null);
       }
     },
-    [onAdded, onClose, repertoireExtras.milestoneTemplate, saveSong],
+    [onAdded, onClose, saveSong],
   );
 
   const enterCreateMode = useCallback(() => {
@@ -172,19 +168,16 @@ export function AddToPracticeDialog(props: AddToPracticeDialogProps): React.Reac
       // Route through `withPracticingToggle` for consistency with the pick-existing path. A
       // brand-new draft has no tombstone, so the no-op clear is harmless and any future copy /
       // template-based path that DOES carry one is auto-corrected.
-      const synced: EncoreSong = applyTemplateProgressToSong(
-        withPracticingToggle(baseSong, true, now),
-        repertoireExtras.milestoneTemplate,
-      );
-      await saveSong(synced);
-      onAdded(synced);
+      const song = withPracticingToggle(baseSong, true, now);
+      await saveSong(null, song);
+      onAdded(song);
       onClose();
     } catch (e) {
       setCreateError(e instanceof Error ? e.message : String(e));
     } finally {
       setCreateSaving(false);
     }
-  }, [canSubmitCreate, createDraft, onAdded, onClose, repertoireExtras.milestoneTemplate, saveSong]);
+  }, [canSubmitCreate, createDraft, onAdded, onClose, saveSong]);
 
   const trimmedQuery = query.trim();
   const hasAnyResults = available.length > 0 || alreadyPracticing.length > 0;

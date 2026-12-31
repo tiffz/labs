@@ -3,22 +3,16 @@ import {
   migrateLegacyLocalStorageUndoRing,
   pushLabsDriveUndoRingSnapshot,
 } from '../../shared/drive/labsDriveUndoRingDb';
-import { encoreDb } from '../db/encoreDb';
-import {
-  buildWireFromTables,
-  defaultRepertoireExtrasRow,
-  serializeRepertoireWire,
-} from './repertoireWire';
+import type { RepertoireWirePayload } from '../types';
+import { serializeRepertoireWire } from './repertoireWire';
 
 const LEGACY_KEY = 'encore_drive_undo_snapshots_v1';
 const MAX = 10;
-
-export type EncoreDriveUndoSnapshotTrigger = 'pre-pull' | 'pre-merge' | 'manual-backup';
+const ONE_DAY_MS = 24 * 60 * 60_000;
 
 export type EncoreDriveUndoSnapshot = {
   createdAt: number;
   label: string;
-  trigger: EncoreDriveUndoSnapshotTrigger;
   wireJson: string;
 };
 
@@ -45,26 +39,24 @@ export async function readEncoreDriveUndoSnapshots(): Promise<EncoreDriveUndoSna
   return rows.map((r) => ({
     createdAt: r.createdAt,
     label: r.label,
-    trigger: r.trigger as EncoreDriveUndoSnapshotTrigger,
     wireJson: r.payloadJson,
   }));
 }
 
-export async function snapshotEncoreRepertoireBeforeSync(
-  trigger: EncoreDriveUndoSnapshotTrigger,
-): Promise<void> {
+/**
+ * Keep this device's library as it was before a merge changed it. Merges run many times in an evening, so
+ * one only adds a copy when there is none from the last 24 hours.
+ */
+export async function keepSafetyCopy(library: RepertoireWirePayload): Promise<void> {
   try {
     await ensureMigrated();
-    const songs = await encoreDb.songs.toArray();
-    const performances = await encoreDb.performances.toArray();
-    const now = new Date().toISOString();
-    const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow(now);
-    const wire = buildWireFromTables(songs, performances, extras);
+    const [newest] = await listLabsDriveUndoRingSnapshots('encore', 1);
+    if (newest && Date.now() - newest.createdAt < ONE_DAY_MS) return;
     await pushLabsDriveUndoRingSnapshot(
       'encore',
-      serializeRepertoireWire(wire),
-      trigger,
-      new Date(now).toLocaleString(),
+      serializeRepertoireWire(library),
+      'pre-pull',
+      new Date().toLocaleString(),
       MAX,
     );
   } catch {

@@ -9,7 +9,8 @@ function renderSection(song: EncoreSong) {
   return render(
     <PracticeExercisesSection
       song={song}
-      onPersistSong={vi.fn()}
+      onChangeSong={vi.fn()}
+      saveSong={vi.fn()}
       googleAccessToken={null}
       signInWithGoogle={vi.fn(async () => {})}
       withBlockingJob={vi.fn() as never}

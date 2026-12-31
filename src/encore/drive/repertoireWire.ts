@@ -1,6 +1,4 @@
-import { unionDeletedExerciseRunIds } from './encoreExerciseRunTombstones';
-import { parseTombstones, unionDeletedRowIds } from './encoreRepertoireTombstones';
-import type { RepertoireExtrasRow } from '../db/encoreDb';
+import type { RepertoireExtrasRow, Saves } from '../db/encoreDb';
 import type { EncoreDriveContentIndex } from './encoreDriveContentIndex';
 import {
   derivePlaylistImportTagsFromFilters,
@@ -57,8 +55,8 @@ function parseRepertoireSavedSearches(raw: unknown): EncoreRepertoireSavedSearch
     const o = item as Record<string, unknown>;
     const id = typeof o.id === 'string' ? o.id.trim() : '';
     const name = typeof o.name === 'string' ? o.name.trim() : '';
-    let updatedAt = typeof o.updatedAt === 'string' ? o.updatedAt.trim() : '';
-    if (!updatedAt) updatedAt = new Date().toISOString();
+    // Not the time of reading: then the search would look changed at every sync.
+    const updatedAt = typeof o.updatedAt === 'string' ? o.updatedAt.trim() : '';
     if (!id || !name) continue;
     const searchQuery = typeof o.searchQuery === 'string' ? o.searchQuery : '';
     const visibleFieldIds = Array.isArray(o.visibleFieldIds)
@@ -106,15 +104,19 @@ export function defaultRepertoireExtrasRow(iso: string): RepertoireExtrasRow {
   return { id: 'default', venueCatalog: [], milestoneTemplate: [], updatedAt: iso };
 }
 
+/** With this check, a new field does not compile until it is read, sent and kept. A sync would drop it. */
+type EveryFieldOf<T> = { [K in keyof Required<T>]: T[K] | undefined };
+
 export function parseRepertoireWire(json: string): RepertoireWirePayload {
   const data = JSON.parse(json) as Partial<RepertoireWirePayload>;
   if (data.version !== 1 || !Array.isArray(data.songs) || !Array.isArray(data.performances)) {
     throw new Error('Invalid repertoire_data.json');
   }
   const exportedAt = data.exportedAt ?? new Date().toISOString();
-  return {
-    version: 1,
+  const known = {
+    version: 1 as const,
     exportedAt,
+    saves: parseSaves(data.saves),
     songs: data.songs as EncoreSong[],
     performances: data.performances as EncorePerformance[],
     venueCatalog: Array.isArray(data.venueCatalog) ? data.venueCatalog : undefined,
@@ -139,11 +141,27 @@ export function parseRepertoireWire(json: string): RepertoireWirePayload {
     driveUploadFolderOverrideLabels: parseDriveUploadFolderOverrideLabels(data.driveUploadFolderOverrideLabels),
     driveContentIndex: parseDriveContentIndex(data.driveContentIndex),
     deletedExerciseRunIds: parseStringIdArray(data.deletedExerciseRunIds),
-    // Tombstones parse both the clock map and the legacy id-only array (pre-clock wires).
-    deletedSongIds: parseTombstones(data.deletedSongIds, exportedAt),
-    deletedPerformanceIds: parseTombstones(data.deletedPerformanceIds, exportedAt),
-    deletedOriginalIds: parseTombstones(data.deletedOriginalIds, exportedAt),
-  };
+    deletedSongIds: parseDeleteRecords(data.deletedSongIds, exportedAt),
+    deletedPerformanceIds: parseDeleteRecords(data.deletedPerformanceIds, exportedAt),
+    deletedOriginalIds: parseDeleteRecords(data.deletedOriginalIds, exportedAt),
+  } satisfies EveryFieldOf<Omit<RepertoireWirePayload, 'laterFields'>>;
+  const later = Object.entries(data).filter(([key]) => !(key in known));
+  return { ...known, laterFields: later.length > 0 ? Object.fromEntries(later) : undefined };
+}
+
+/** Older code writes the file without this field. */
+function parseSaves(raw: unknown): Saves | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, number] => typeof entry[1] === 'number'));
+}
+
+/** Delete records, `id -> deletedAt`. The first files had ids only: those count from when the file was written. */
+function parseDeleteRecords(raw: unknown, writtenAt: string): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const records = Object.entries(Array.isArray(raw) ? Object.fromEntries(raw.map((id) => [id, writtenAt])) : raw)
+    .map(([id, at]): [string, unknown] => [id.trim(), typeof at === 'string' ? at.trim() : at])
+    .filter((entry): entry is [string, string] => entry[0] !== '' && typeof entry[1] === 'string' && entry[1] !== '');
+  return records.length > 0 ? Object.fromEntries(records) : undefined;
 }
 
 /** Parse a wire string-id list (tombstones): trim, drop blanks, or `undefined` when absent/empty. */
@@ -207,8 +225,8 @@ function parseMrtPrefs(raw: unknown): EncoreTableUiBundle['repertoire'] {
   return { columnVisibility, columnOrder, sorting };
 }
 
-export function serializeRepertoireWire(payload: RepertoireWirePayload): string {
-  return JSON.stringify(payload, null, 0);
+export function serializeRepertoireWire({ laterFields, ...known }: RepertoireWirePayload): string {
+  return JSON.stringify({ ...laterFields, ...known });
 }
 
 export function buildWireFromTables(
@@ -239,7 +257,8 @@ export function buildWireFromTables(
     deletedSongIds: nonEmptyTombstones(extras.deletedSongIds),
     deletedPerformanceIds: nonEmptyTombstones(extras.deletedPerformanceIds),
     deletedOriginalIds: nonEmptyTombstones(extras.deletedOriginalIds),
-  };
+    laterFields: extras.laterFields,
+  } satisfies EveryFieldOf<Omit<RepertoireWirePayload, 'saves'>>;
 }
 
 /** Derive `repertoireExtras` row from a parsed wire payload (used after pull). */
@@ -247,13 +266,10 @@ export function repertoireExtrasFromWire(wire: RepertoireWirePayload): Repertoir
   const fromPerformances = [...new Set(wire.performances.map((p) => p.venueTag.trim()).filter(Boolean))].sort(
     (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }),
   );
-  const venueCatalog =
-    wire.venueCatalog && wire.venueCatalog.length > 0
-      ? [...wire.venueCatalog]
-      : fromPerformances;
   return {
     id: 'default',
-    venueCatalog,
+    // Only a file from before the catalog lacks it. An empty one means that somebody emptied it.
+    venueCatalog: wire.venueCatalog ?? fromPerformances,
     milestoneTemplate: wire.milestoneTemplate ?? [],
     ownerDisplayName: wire.ownerDisplayName?.trim() || undefined,
     currentlyLearningSpotifyPlaylistId: wire.currentlyLearningSpotifyPlaylistId?.trim() || undefined,
@@ -277,8 +293,9 @@ export function repertoireExtrasFromWire(wire: RepertoireWirePayload): Repertoir
     deletedSongIds: nonEmptyTombstones(wire.deletedSongIds),
     deletedPerformanceIds: nonEmptyTombstones(wire.deletedPerformanceIds),
     deletedOriginalIds: nonEmptyTombstones(wire.deletedOriginalIds),
+    laterFields: wire.laterFields,
     updatedAt: wire.exportedAt,
-  };
+  } satisfies EveryFieldOf<RepertoireExtrasRow>;
 }
 
 /** Shallow-copy a tombstone map, or `undefined` when absent/empty. */
@@ -286,98 +303,4 @@ function nonEmptyTombstones(
   map: Record<string, string> | undefined,
 ): Record<string, string> | undefined {
   return map && Object.keys(map).length > 0 ? { ...map } : undefined;
-}
-
-/** Every key of `T`, optional ones included: a merge result typed with it cannot leave a field out. */
-type EveryFieldOf<T> = { [K in keyof Required<T>]: T[K] | undefined };
-
-/**
- * Merge local and remote extras without silently dropping local-only settings on conflict resolve.
- *
- * The result is checked against {@link EveryFieldOf}, so a field added to `RepertoireExtrasRow` does not
- * compile until it gets a merge rule here. Before that check an optional field could be left out of
- * the literal and vanish on every pull (Drive red-team #1–#3).
- */
-export function mergeRepertoireExtras(
-  local: RepertoireExtrasRow,
-  remote: RepertoireExtrasRow,
-): RepertoireExtrasRow {
-  const localNewer = (local.updatedAt ?? '') >= (remote.updatedAt ?? '');
-  const venueCatalog = [
-    ...new Set([...(local.venueCatalog ?? []), ...(remote.venueCatalog ?? [])]),
-  ].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-
-  const searchesById = new Map<string, NonNullable<RepertoireExtrasRow['repertoireSavedSearches']>[number]>();
-  for (const s of [...(local.repertoireSavedSearches ?? []), ...(remote.repertoireSavedSearches ?? [])]) {
-    searchesById.set(s.id, s);
-  }
-
-  const pick = <T>(l: T | undefined, r: T | undefined): T | undefined => (localNewer ? l ?? r : r ?? l);
-
-  const mergedOverrides = {
-    ...(remote.driveUploadFolderOverrides ?? {}),
-    ...(local.driveUploadFolderOverrides ?? {}),
-  };
-  const mergedOverrideLabels = {
-    ...(remote.driveUploadFolderOverrideLabels ?? {}),
-    ...(local.driveUploadFolderOverrideLabels ?? {}),
-  };
-
-  const trackIds = [
-    ...new Set([
-      ...(local.lastSyncedLearningPlaylistTrackIds ?? []),
-      ...(remote.lastSyncedLearningPlaylistTrackIds ?? []),
-    ]),
-  ];
-
-  const merged = {
-    id: 'default',
-    venueCatalog,
-    milestoneTemplate: pick(local.milestoneTemplate, remote.milestoneTemplate) ?? [],
-    ownerDisplayName: pick(local.ownerDisplayName, remote.ownerDisplayName),
-    currentlyLearningSpotifyPlaylistId: pick(
-      local.currentlyLearningSpotifyPlaylistId,
-      remote.currentlyLearningSpotifyPlaylistId,
-    ),
-    lastSyncedLearningPlaylistTrackIds: trackIds.length > 0 ? trackIds : undefined,
-    repertoireSpotifySyncPerformedOnly: pick(
-      local.repertoireSpotifySyncPerformedOnly,
-      remote.repertoireSpotifySyncPerformedOnly,
-    ),
-    repertoireSavedSearches: searchesById.size > 0 ? [...searchesById.values()] : undefined,
-    tableUi: pick(local.tableUi, remote.tableUi),
-    driveUploadFolderOverrides:
-      Object.keys(mergedOverrides).length > 0 ? mergedOverrides : undefined,
-    driveUploadFolderOverrideLabels:
-      Object.keys(mergedOverrideLabels).length > 0 ? mergedOverrideLabels : undefined,
-    driveContentIndex: pick(local.driveContentIndex, remote.driveContentIndex),
-    deletedExerciseRunIds: unionDeletedExerciseRunIds(
-      local.deletedExerciseRunIds,
-      remote.deletedExerciseRunIds,
-    ),
-    deletedSongIds: unionDeletedRowIds(local.deletedSongIds, remote.deletedSongIds),
-    deletedPerformanceIds: unionDeletedRowIds(local.deletedPerformanceIds, remote.deletedPerformanceIds),
-    deletedOriginalIds: unionDeletedRowIds(local.deletedOriginalIds, remote.deletedOriginalIds),
-    updatedAt:
-      [local.updatedAt, remote.updatedAt].sort((a, b) => b.localeCompare(a))[0] ?? new Date().toISOString(),
-  } satisfies EveryFieldOf<RepertoireExtrasRow>;
-  return merged;
-}
-
-export function maxUpdatedAt(songs: EncoreSong[], performances: EncorePerformance[]): string {
-  let max = '';
-  for (const s of songs) {
-    if (s.updatedAt > max) max = s.updatedAt;
-  }
-  for (const p of performances) {
-    if (p.updatedAt > max) max = p.updatedAt;
-  }
-  return max;
-}
-
-/** Include repertoire extras clock so venue/milestone-only edits trigger sync. */
-export function maxRepertoireClock(songs: EncoreSong[], performances: EncorePerformance[], extrasUpdatedAt?: string): string {
-  const base = maxUpdatedAt(songs, performances);
-  if (extrasUpdatedAt && extrasUpdatedAt > base) return extrasUpdatedAt;
-  return base;
 }

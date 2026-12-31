@@ -5,7 +5,6 @@ import {
   performanceRole,
   type PerformanceScope,
 } from '../performances/performanceRole';
-import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
 import AddIcon from '@mui/icons-material/Add';
 import Alert from '@mui/material/Alert';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
@@ -76,6 +75,7 @@ import {
   useEncoreLibraryTables,
 } from '../context/EncoreContext';
 import type { EncoreActionsContextValue } from '../context/EncoreActionsContext';
+import { sameJson } from '../utils/sameJson';
 import type { RepertoireExtrasRow } from '../db/encoreDb';
 import { useEncoreOriginalsLibrary } from '../context/EncoreOriginalsLibraryContext';
 import type { EncoreOriginalSong } from '../originals/types';
@@ -313,9 +313,9 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
 
   const persistPerformancesTablePrefs = useCallback(
     (patch: Partial<EncoreMrtTablePrefs>) => {
-      const cur = extrasRef.current.tableUi ?? {};
-      const nextPerf: EncoreMrtTablePrefs = { ...(cur.performances ?? {}), ...patch };
-      void saveRepertoireExtras({ tableUi: { ...cur, performances: nextPerf } });
+      const shown = extrasRef.current;
+      const performances: EncoreMrtTablePrefs = { ...shown.tableUi?.performances, ...patch };
+      void saveRepertoireExtras(shown, { tableUi: { ...shown.tableUi, performances } });
     },
     [saveRepertoireExtras],
   );
@@ -662,10 +662,9 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
   const applyBulkVenue = useCallback(async () => {
     const v = bulkVenueDraft.trim();
     if (!v) return;
-    const now = new Date().toISOString();
     const updates = data
       .filter((row) => selectedPerfIds.has(row.perf.id))
-      .map((row) => ({ ...row.perf, venueTag: v, updatedAt: now }));
+      .map(({ perf }) => ({ from: perf, to: { ...perf, venueTag: v } }));
     await bulkSavePerformances(updates);
     setBulkVenueOpen(false);
     setBulkVenueDraft('');
@@ -673,7 +672,6 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
   }, [bulkVenueDraft, data, selectedPerfIds, bulkSavePerformances]);
 
   const applyBulkAccompaniment = useCallback(async () => {
-    const now = new Date().toISOString();
     // Always sort by ENCORE_ACCOMPANIMENT_TAGS order so the saved value is canonical.
     const orderTags = (tags: ReadonlyArray<EncoreAccompanimentTag>): EncoreAccompanimentTag[] =>
       ENCORE_ACCOMPANIMENT_TAGS.filter((o) => tags.includes(o));
@@ -688,11 +686,7 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
           for (const tag of draftSet) merged.add(tag);
           return orderTags([...merged]);
         })();
-        return {
-          ...row.perf,
-          accompanimentTags: next.length ? next : undefined,
-          updatedAt: now,
-        };
+        return { from: row.perf, to: { ...row.perf, accompanimentTags: next.length ? next : undefined } };
       });
     await bulkSavePerformances(updates);
     setBulkAccOpen(false);
@@ -708,9 +702,8 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
   }, [bulkDeletePerformances, selectedPerfIds]);
 
   const updatePerformance = useCallback(
-    async (next: EncorePerformance) => {
-      const now = new Date().toISOString();
-      await savePerformance({ ...next, updatedAt: now });
+    async (performance: EncorePerformance, change: Partial<EncorePerformance>) => {
+      await savePerformance(performance, { ...performance, ...change });
     },
     [savePerformance],
   );
@@ -809,6 +802,7 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
     (updater: Parameters<NonNullable<Parameters<typeof useMaterialReactTable<PerfMrtRow>>[0]['onColumnVisibilityChange']>>[0]) => {
       setPerfColVis((prev) => {
         const next = typeof updater === 'function' ? (updater as (p: typeof prev) => typeof prev)(prev) : updater;
+        if (sameJson(next, prev)) return prev;
         persistPerformancesTablePrefs({ columnVisibility: next });
         return next;
       });
@@ -828,6 +822,7 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
             ? ensureEncoreMrtSelectLeading(ensureEncoreMrtRowActionsInOrder(nextRaw))
             : ensureEncoreMrtRowActionsInOrder(nextRaw);
         const normalized = withEncoreMrtTrailingSpacer(normalizeEncoreMrtColumnOrder(next));
+        if (sameJson(normalized, base)) return prev;
         persistPerformancesTablePrefs({ columnOrder: normalized });
         return normalized;
       });
@@ -838,6 +833,8 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
     (updater: Parameters<NonNullable<Parameters<typeof useMaterialReactTable<PerfMrtRow>>[0]['onSortingChange']>>[0]) => {
       setPerfSorting((prev) => {
         const next = typeof updater === 'function' ? (updater as (p: typeof prev) => typeof prev)(prev) : updater;
+        // The table sets its own sort order again as it opens. That is no change to save.
+        if (sameJson(next, prev)) return prev;
         persistPerformancesTablePrefs({ sorting: next });
         return next;
       });
@@ -1567,9 +1564,7 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
          * their own per-row machinery.
          */
         onCreateSong={(song) => {
-          // Seed milestones, as AddSongDialog and AddToPracticeDialog do. A song created here is
-          // a normal library song and its song page should not look half-built.
-          void saveSong(applyTemplateProgressToSong(song, repertoireExtras.milestoneTemplate));
+          void saveSong(null, song);
           setPickSongOpen(false);
           setPickQuery('');
           setPerfEditing(null);
@@ -1608,9 +1603,7 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
         googleAccessToken={googleAccessToken}
         spotifyLinked={spotifyLinked}
         onSaveSong={saveSong}
-        onSavePerformances={async (rows) => {
-          await bulkSavePerformances(rows);
-        }}
+        onSavePerformances={bulkSavePerformances}
       />
       <BulkScoreImportDialog
         open={bulkScoreOpen}
@@ -1638,7 +1631,7 @@ const PerformancesScreenBody = memo(function PerformancesScreenBody({
             eventSeedRef.current = null;
           }}
           onSave={async (perf) => {
-            await savePerformance(perf);
+            await savePerformance(perfEditing, perf);
           }}
           onDelete={
             perfEditing

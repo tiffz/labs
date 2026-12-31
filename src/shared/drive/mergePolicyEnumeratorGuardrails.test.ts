@@ -9,11 +9,11 @@ import { describe, expect, it } from 'vitest';
  * Drive apps sync a local library against a remote copy and merge them row by row.
  * When a merge takes the whole row by `updatedAt` (last-writer-wins), a newer-but-sparser
  * copy silently drops fields the other side filled — the "Because of You" data-loss class
- * (ADR 0019, docs/DRIVE_SYNC_DATA_LOSS_PREVENTION.md). The fix is a compile-enforced
- * per-field policy map: `SONG_MERGE_POLICY` in `encore/drive/encoreRepertoireMerge.ts` is
- * typed `satisfies Record<keyof EncoreSong, MergePolicy>`, so adding a field to the entity
- * without classifying its merge disposition fails typecheck. Lyrefly's row merges use the
- * resolver form, `satisfies LyreflyFieldMergePolicy<Entity>`: one resolver function per key.
+ * (ADR 0019, docs/DRIVE_SYNC_DATA_LOSS_PREVENTION.md). One fix is a compile-enforced
+ * per-field policy map, typed `satisfies Record<keyof Entity, MergePolicy>`, so adding a field to the
+ * entity without classifying its merge disposition fails typecheck. Lyrefly's row merges use the
+ * resolver form, `satisfies LyreflyFieldMergePolicy<Entity>`: one resolver function per key. The other
+ * fix is Encore's: `mergeThreeWay` goes through every field that a row has, whatever its type says.
  *
  * This test is the sibling of `shared/notation/vexFlowMusicFontGateGuardrails.test.ts`:
  * exactly as that one walks every module that constructs a VexFlow `Renderer` and asserts
@@ -45,11 +45,11 @@ const EXPORTS_MERGE_FN = /export (async )?function merge\w+/;
 // a merge named for the synced payload / library / progress / record set it folds together.
 const ENTITY_LWW_IDIOM = /\b\w+\.updatedAt\s*>=?\s*\w+\.updatedAt\b/;
 const ENTITY_MERGE_NAME = /\bmerge\w*(SyncPayload|IntoLocalLibrary|IntoRows|Progress|Records|ByUpdatedAt)\b/;
-// It is GATED when it defines or drives an enforced `satisfies Record<keyof X, MergePolicy>`
-// map, or a `satisfies LyreflyFieldMergePolicy<X>` resolver map. Detected on code with comments stripped so a mere mention (e.g. a `TODO: give this a
-// policy like SONG_MERGE_POLICY` note) does not read as coverage.
+// It is GATED when it defines an enforced `satisfies Record<keyof X, MergePolicy>` map or a
+// `satisfies LyreflyFieldMergePolicy<X>` resolver map, or when it hands its rows to Encore's merge of
+// every field. Detected on code with comments stripped, so that a mere mention does not read as coverage.
 const POLICY_MAP_DEFINITION = /satisfies (Record<keyof \w+, MergePolicy>|\w*FieldMergePolicy<\w+>)/;
-const POLICY_DRIVEN_SYMBOL = /\b(SONG_MERGE_POLICY|songMergePolicyKeys|mergeSongRecords|mergeSongPreservingExercises)\b/;
+const MERGES_EVERY_FIELD = /\bmergeRow\(/;
 
 /**
  * Burn-down ledger: Drive entity merges NOT yet behind a compile-enforced `MergePolicy` map.
@@ -59,7 +59,7 @@ const POLICY_DRIVEN_SYMBOL = /\b(SONG_MERGE_POLICY|songMergePolicyKeys|mergeSong
  * set — give the entity a policy map and delete the row. Do not add a row without a policy
  * first unless the entity genuinely cannot use one (say why).
  *
- * Wiring each row up means the same move made for `EncoreSong`: declare
+ * Wiring each row up means: declare
  * `const X_MERGE_POLICY = { ... } satisfies Record<keyof Entity, MergePolicy>` and drive the
  * merge from `Object.keys(X_MERGE_POLICY)` instead of a spread + hand-listed fields.
  *
@@ -81,6 +81,9 @@ const MERGE_POLICY_LEDGER = new Set<string>([
   'scales/drive/scalesDriveMerge.ts',
   'zinebox/drive/zineboxDriveMerge.ts',
 ]);
+
+/** One module of each kind that the gate knows. */
+const GATED = ['encore/drive/repertoireLibraryMerge.ts', 'lyrefly/drive/lyreflyPackageFieldMerge.ts'];
 
 function listSourceFiles(): string[] {
   const out: string[] = [];
@@ -118,26 +121,26 @@ function mergeSurfaces(): string[] {
     .map((file) => path.relative(SRC_ROOT, file).replaceAll('\\', '/'));
 }
 
-/** A surface is gated when it defines or is driven by an enforced `MergePolicy` map. */
+/** A surface is gated when no field of its rows can be left out of the merge unnoticed. */
 function isGated(rel: string): boolean {
   const code = stripComments(fs.readFileSync(path.join(SRC_ROOT, rel), 'utf8'));
-  return POLICY_MAP_DEFINITION.test(code) || POLICY_DRIVEN_SYMBOL.test(code);
+  return POLICY_MAP_DEFINITION.test(code) || MERGES_EVERY_FIELD.test(code);
 }
 
 describe('Drive MergePolicy gate — enumerate all merge surfaces', () => {
   const surfaces = mergeSurfaces();
 
   it('finds Drive entity merge surfaces (guards the detector itself)', () => {
-    // If this drops (e.g. a merge-helper rename), the ratchet would silently pass. The
-    // policy-gated song merge must always be present.
-    expect(surfaces).toContain('encore/drive/encoreRepertoireMerge.ts');
+    // If this drops (e.g. a merge-helper rename), the ratchet would silently pass. Both kinds of gated
+    // merge must always be present.
+    expect(surfaces).toEqual(expect.arrayContaining(GATED));
     expect(surfaces.length).toBeGreaterThanOrEqual(8);
   });
 
-  it('the policy-gated song merge is actually detected as gated', () => {
-    // Sanity on the gate detector: the one wired surface must read as gated, else every
+  it.each(GATED)('%s is detected as gated', (rel) => {
+    // Sanity on the gate detector: the wired surfaces must read as gated, else every
     // ungated surface would slip through as "already covered".
-    expect(isGated('encore/drive/encoreRepertoireMerge.ts')).toBe(true);
+    expect(isGated(rel)).toBe(true);
   });
 
   it('every Drive entity merge routes through an enforced MergePolicy map (or is a ledgered burn-down)', () => {

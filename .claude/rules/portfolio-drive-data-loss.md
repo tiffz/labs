@@ -35,4 +35,4 @@ paths:
 
 ## Tests required
 
-Touch merge module → run app `*DriveMerge.test.ts`. Touch shared auto-sync → `useLabsDrivePortfolioAutoSync.test.ts`. Encore merge → `encoreRepertoireMerge.test.ts` + `encoreDataRecovery.test.ts`.
+Touch merge module → run app `*DriveMerge.test.ts`. Touch shared auto-sync → `useLabsDrivePortfolioAutoSync.test.ts`. Encore merge → `mergeThreeWay.test.ts` + `repertoireSyncCases.test.ts` + `repertoireSyncHistories.test.ts` + `encoreDataRecovery.test.ts`.

@@ -12,7 +12,6 @@ import {
   type RepertoireHistorySnapshot,
   type SongRecoveryEntry,
 } from './encoreDataRecovery';
-import { SONG_MERGE_POLICY } from './encoreRepertoireMerge';
 
 function song(id: string, over: Partial<EncoreSong> = {}): EncoreSong {
   return {
@@ -85,6 +84,24 @@ describe('buildDataRecoveryPlan', () => {
     expect(plan[0].deltas.find((d) => d.category === 'exerciseAnswers')?.count).toBe(3);
   });
 
+  it('counts the words in every kind of exercise, and no empty field', () => {
+    const dates = { status: 'draft' as const, startedAt: 't', updatedAt: 't' };
+    const line = (rewrite: string) => ({ original: 'la la', rewrite });
+    const history = [
+      snap('rev', [
+        song('s', {
+          practiceExerciseRuns: [
+            nineQuestions('nq', ['a', '', '<p>&nbsp;</p>']),
+            { id: 'own', kind: 'lyricsInOwnWords', ...dates, sections: [{ title: 'Verse', lines: [line('mine'), line(' ')] }] },
+            { id: 'story', kind: 'lyricsSectionNarrative', ...dates, sections: [{ title: 'Verse', narrative: 'She leaves' }] },
+          ],
+        }),
+      ]),
+    ];
+    const [entry] = buildDataRecoveryPlan({ songs: [song('s')], performances: NO_PERF }, history);
+    expect(entry.deltas).toEqual([{ category: 'exerciseAnswers', count: 3, label: '3 answers' }]);
+  });
+
   it('recovers a deleted song with all its content', () => {
     const history = [
       snap('rev', [
@@ -98,9 +115,52 @@ describe('buildDataRecoveryPlan', () => {
     const plan = buildDataRecoveryPlan({ songs: [], performances: NO_PERF }, history);
     expect(plan).toHaveLength(1);
     expect(plan[0].songMissingLocally).toBe(true);
-    const categories = plan[0].deltas.map((d) => d.category).sort();
-    expect(categories).toEqual(['exerciseAnswers', 'lyrics', 'mediaRefs']);
+    expect(plan[0].deltas.map((d) => d.category)).toEqual(['song']);
+    expect(buildSongRestore(plan[0], undefined, ['song'])).toEqual(history[0].songs[0]);
     expect(plan[0].sourceModifiedTime).toBe('2026-03-01T00:00:00.000Z');
+  });
+
+  it('offers a deleted song that has only a title', () => {
+    const [entry] = buildDataRecoveryPlan({ songs: [], performances: NO_PERF }, [snap('rev', [song('gone')])]);
+    expect(entry).toMatchObject({ songMissingLocally: true, deltas: [{ category: 'song', count: 1, label: 'song' }] });
+  });
+
+  it('brings a deleted song and performance back as they were last, and from older versions only what is ticked', () => {
+    const at = (day: number) => `2026-06-0${day}T00:00:00.000Z`;
+    const first = song('gone', {
+      title: 'Valery',
+      journalMarkdown: 'first words',
+      lyricsSourceGenius: 'verse',
+      referenceLinks: [mediaLink('m1'), mediaLink('m2')],
+      updatedAt: at(1),
+    });
+    const last = song('gone', { title: 'Valerie', journalMarkdown: 'last words', updatedAt: at(3) });
+    const show = (venueTag: string, day: number) => ({ ...perf('p1', 'gone'), venueTag, updatedAt: at(day) });
+    // Drive lists its versions oldest first. What this device kept later can still hold an older row.
+    const [entry] = buildDataRecoveryPlan({ songs: [], performances: NO_PERF }, [
+      snap('rev:1', [first], [show('Martunis', 1)], at(1)),
+      snap('rev:2', [song('gone', { title: 'Valeri', updatedAt: at(2) })], [show('Martuni', 2)], at(2)),
+      snap('rev:3', [last], [show("Martuni's", 3)], at(3)),
+      snap('local:1', [first], [show('Martunis', 1)], at(4)),
+    ]);
+
+    expect(entry.deltas.map((d) => d.label)).toEqual(['song', '2 media links', 'lyrics', '1 performance']);
+    expect(buildSongRestore(entry, undefined, ['song'])).toEqual(last);
+    expect(buildSongRestore(entry, undefined, ['song', 'lyrics'])).toEqual({ ...last, lyricsSourceGenius: 'verse' });
+    expect(entry.recoveredPerformances.map((p) => p.venueTag)).toEqual(["Martuni's"]);
+    expect(entry.sourceModifiedTime).toBe(at(3));
+  });
+
+  it('names the last version that holds what a surviving song lacks', () => {
+    const at = (day: number) => `2026-06-0${day}T00:00:00.000Z`;
+    const now = song('s', { updatedAt: at(4) });
+    const [entry] = buildDataRecoveryPlan({ songs: [now], performances: NO_PERF }, [
+      snap('rev:1', [song('s', { journalMarkdown: 'first words', updatedAt: at(1) })], [], at(1)),
+      snap('rev:2', [song('s', { journalMarkdown: 'last words', updatedAt: at(2) })], [], at(2)),
+      snap('rev:4', [now], [], at(4)),
+    ]);
+    expect(entry.recoveredSong.journalMarkdown).toBe('last words');
+    expect(entry.sourceModifiedTime).toBe(at(2));
   });
 
   it('recovers lost media links on a surviving song without downgrading current', () => {
@@ -166,6 +226,7 @@ describe('buildSongRestore', () => {
     title: 'Song s',
     songMissingLocally: false,
     deltas: [],
+    lastSong: song('s', { journalMarkdown: 'last words' }),
     recoveredSong: song('s', {
       referenceLinks: [mediaLink('keep'), mediaLink('lost')],
       lyricsSourceGenius: 'recovered lyrics',
@@ -188,17 +249,25 @@ describe('buildSongRestore', () => {
     expect(buildSongRestore(entry, live, ['deletedPerformances'])).toBeUndefined();
   });
 
-  it('recreates a deleted song from the recovered superset', () => {
+  it('brings a deleted song back with its performances, though only these are selected', () => {
     const missingEntry: SongRecoveryEntry = { ...entry, songMissingLocally: true };
-    const next = buildSongRestore(missingEntry, undefined, ['mediaRefs', 'lyrics']);
-    expect(next?.id).toBe('s');
-    expect(next?.lyricsSourceGenius).toBe('recovered lyrics');
+    expect(buildSongRestore(missingEntry, undefined, ['deletedPerformances'])).toEqual(entry.lastSong);
+    expect(buildSongRestore(missingEntry, undefined, [])).toBeUndefined();
+  });
+
+  it('fills up a song that another device brought back since the scan, when the song is selected', () => {
+    const missingEntry: SongRecoveryEntry = { ...entry, songMissingLocally: true };
+    const next = buildSongRestore(missingEntry, song('s', { title: 'New title' }), ['song']);
+    expect(next).toEqual(song('s', { title: 'New title', journalMarkdown: 'last words' }));
   });
 });
 
-describe('recovery reconstruction honors SONG_MERGE_POLICY for every non-lww field', () => {
-  // Rich historical copy: every union/preserve field carries content.
-  const richHistorical = song('rich', {
+describe('what the newer copy of a song lacks', () => {
+  const RICH = {
+    id: 'rich',
+    title: 'Old title',
+    artist: 'Old artist',
+    createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     albumArtUrl: 'https://art/x',
     spotifyTrackId: 'spot-1',
@@ -209,31 +278,28 @@ describe('recovery reconstruction honors SONG_MERGE_POLICY for every non-lww fie
     journalMarkdown: 'my journal',
     lyricsSourceGenius: '[Verse 1]\nla la',
     practiceExerciseRuns: [nineQuestions('run-1', ['answer'])],
+    sheetMusicDriveFileId: 'att-1',
+    backingTrackDriveFileId: 'bk-file',
     recordingDriveFileIds: ['rec-1'],
     attachments: [{ kind: 'chart', driveFileId: 'att-1' }],
     miscResources: [misc('m-1')],
-  });
-  // Sparse but NEWER current copy: none of that content, newer clock — the #1/#2/#3 loss shape.
-  const sparseNewer = song('rich', { updatedAt: '2026-09-01T00:00:00.000Z', journalMarkdown: '' });
+    practicing: true,
+    instrumental: true,
+    practiceRemovedAt: '2026-01-02T00:00:00.000Z',
+    milestoneProgress: { memorized: { state: 'done' } },
+    songOnlyMilestones: [{ id: 'own', label: 'Own', state: 'todo' }],
+    tags: ['Pop'],
+    // A new field of a song does not compile until it is here, so none can be left out of a recovery.
+  } satisfies Required<EncoreSong>;
+  const sparse = song('rich', { updatedAt: '2026-09-01T00:00:00.000Z' });
+  const [entry] = buildDataRecoveryPlan({ songs: [sparse], performances: NO_PERF }, [snap('rev:1', [RICH])]);
+  const fields = Object.keys(RICH) as (keyof EncoreSong)[];
 
-  const plan = buildDataRecoveryPlan(
-    { songs: [sparseNewer], performances: NO_PERF },
-    [snap('rev:1', [richHistorical])],
-  );
-  const recovered = plan[0]?.recoveredSong;
-
-  const NON_LWW_FIELDS = (Object.keys(SONG_MERGE_POLICY) as (keyof typeof SONG_MERGE_POLICY)[]).filter(
-    (k) => SONG_MERGE_POLICY[k] !== 'lww',
-  );
-
-  it('reconstructs a recovery entry for the sparse current song', () => {
-    expect(recovered).toBeDefined();
+  it.each(fields.filter((field) => !sparse[field]))('gets %s from history', (field) => {
+    expect(entry.recoveredSong[field]).toEqual(RICH[field]);
   });
 
-  // One assertion per non-lww field: a newly classified union/preserve field with no merge wiring
-  // (or one missing from the rich fixture above) fails here as well as at the type level.
-  it.each(NON_LWW_FIELDS)('preserves rich %s over the newer sparse copy', (field) => {
-    expect(recovered?.[field]).toBeDefined();
-    expect(recovered?.[field]).toEqual(richHistorical[field]);
+  it.each(fields.filter((field) => sparse[field]))('keeps its own %s', (field) => {
+    expect(entry.recoveredSong[field]).toEqual(sparse[field]);
   });
 });

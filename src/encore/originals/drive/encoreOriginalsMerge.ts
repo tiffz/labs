@@ -5,7 +5,7 @@
  * `lyricsAndChords`, `sectionPlaybackOverrides`, brainstorm, takes, etc. Protected fields
  * always merge non-destructively onto a newer-wins scalar base.
  */
-import { isBlankExerciseAnswer } from '../../drive/encoreRepertoireMerge';
+import { isEmpty } from '../../drive/mergeThreeWay';
 import type { EncoreMiscResource } from '../../types';
 import { remapSectionPlaybackOverridesForChordPro } from '../remapSectionPlaybackOverrides';
 import type { OriginalsSectionPlaybackOverride } from '../sectionPlaybackOverrides';
@@ -18,8 +18,8 @@ import {
 } from '../types';
 
 function pickFilledText(a: string | undefined, b: string | undefined, preferAWhenTie: boolean): string {
-  const aBlank = isBlankExerciseAnswer(a);
-  const bBlank = isBlankExerciseAnswer(b);
+  const aBlank = isEmpty(a);
+  const bBlank = isEmpty(b);
   if (!aBlank && bBlank) return a ?? '';
   if (!bBlank && aBlank) return b ?? '';
   if (aBlank && bBlank) return preferAWhenTie ? (a ?? '') : (b ?? '');

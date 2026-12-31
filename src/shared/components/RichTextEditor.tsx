@@ -191,7 +191,8 @@ function RichTextEditorInner({
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!readOnly);
+    // No update event: nobody has changed the text, so the field must not report a change.
+    editor.setEditable(!readOnly, false);
   }, [readOnly, editor]);
 
   const { hover: linkHover, cancelPendingHide, scheduleHide, dismiss: dismissLinkHover } =

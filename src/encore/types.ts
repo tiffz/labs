@@ -414,6 +414,8 @@ export type EncoreRepertoireSavedSearch = {
 export interface RepertoireWirePayload {
   version: 1;
   exportedAt: string;
+  /** Which saves of which devices this version of the file holds. */
+  saves?: import('./db/encoreDb').Saves;
   songs: EncoreSong[];
   performances: EncorePerformance[];
   /** Saved venue names for autocomplete and bulk import matching (performance locations). */
@@ -458,4 +460,6 @@ export interface RepertoireWirePayload {
    * simply has not been pushed yet.
    */
   deletedOriginalIds?: Record<string, string>;
+  /** Fields of the file that only a later release knows. This one keeps them, and writes them back. */
+  laterFields?: Record<string, unknown>;
 }
