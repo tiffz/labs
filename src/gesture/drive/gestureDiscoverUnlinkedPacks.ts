@@ -8,7 +8,7 @@ import {
 import {
   indexGesturePackFromDrive,
 } from './gesturePackIndex';
-import { clearGestureDriveFolderTombstone } from './gestureDriveTombstones';
+import { removedFolders } from './gestureDriveTombstones';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -148,7 +148,7 @@ async function prepareUnlinkedPackLinks(
 ): Promise<PreparedUnlinkedPackLink[]> {
   const prepared: PreparedUnlinkedPackLink[] = [];
   for (const folder of folders) {
-    clearGestureDriveFolderTombstone(folder.driveFolderId);
+    removedFolders.restore([folder.driveFolderId]);
     const existing = await gestureDb.packs.where('driveFolderId').equals(folder.driveFolderId).first();
     const pack: GesturePack = existing
       ? { ...existing, name: folder.name, lastIndexedAt: now, source: existing.source ?? 'link' }
@@ -186,7 +186,7 @@ export async function linkUnlinkedReferencePackFolders(
 
   let photoCount = 0;
   for (const { pack } of prepared) {
-    photoCount += await indexGesturePackFromDrive(accessToken, pack);
+    photoCount += await indexGesturePackFromDrive(accessToken, pack, { linking: true });
   }
 
   return {

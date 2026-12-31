@@ -97,6 +97,8 @@ export const scalesPortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
   }),
   readSyncMeta: readScalesDriveSyncMeta,
   writeSyncMeta: writeScalesDriveSyncMeta,
+  // Every save restamps it, also one that changes nothing else.
+  selfMovingFields: ['progressUpdatedAt'],
   subscribeLocalChanges: (onChange) =>
     subscribeScalesProgressSave(() => {
       onChange({});

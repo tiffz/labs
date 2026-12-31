@@ -14,11 +14,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listLyreflyDirtyRows, lyreflyDb } from '../db/lyreflyDb';
 import {
   addPublishLogEntry,
+  deleteLyreflyProject,
   deletePressMemorabiliaEntry,
   ensureLyreflyArchive,
   updatePublishLogEntry,
 } from '../db/lyreflyProjectMutations';
-import { createBlankComicProject } from '../types';
+import { createBlankComicProject, projectToSummary } from '../types';
 import type { ComicArchiveBinder, ComicProject, PublishLogEntry } from '../types';
 
 vi.mock('../../shared/drive/driveFetch', () => ({
@@ -33,7 +34,9 @@ vi.mock('../../shared/drive/driveFetch', () => ({
 }));
 
 import { driveGetMedia, driveListFiles } from '../../shared/drive/driveFetch';
+import { buildLyreflyDriveEnvelope } from './lyreflyDriveEnvelope';
 import { mergeLyreflySyncPayload } from './lyreflyDriveMerge';
+import { lyreflyPortfolioDriveBackupConfig as backup } from './lyreflyPortfolioDriveBackupConfig';
 import { readLyreflyLocalPayload, writeLyreflyLocalPayload } from './lyreflyLocalData';
 import { applyLyreflyProjectPackageToDb, buildLyreflyProjectPackageFromDb } from './lyreflyProjectPackageDb';
 import { downloadMissingLyreflyProjectSidecars } from './lyreflyProjectPackageDriveSync';
@@ -147,6 +150,36 @@ describe('publish log across devices — full pull sequence', () => {
     // The remote clock is newer, so this device must at least look at the package.
     expect(driveListFilesMock).toHaveBeenCalled();
     expect(await localRows(project)).toEqual(['a', 'b']);
+  });
+});
+
+describe('deleted comics', () => {
+  it('a comic deleted here stays deleted while Drive still lists it', async () => {
+    const project = await seedHydratedProject([]);
+    await deleteLyreflyProject(project);
+    const env = buildLyreflyDriveEnvelope({ projects: [projectToSummary(project)] });
+    const { payload } = backup.mergePayload(await readLyreflyLocalPayload(), backup.envelopeToPayload(env), {
+      remoteEnvelope: env,
+    });
+    expect(payload.projects).toEqual([]);
+  });
+
+  it('a restored snapshot brings the comic back, and the delete on Drive does not take it again', async () => {
+    const project = await seedHydratedProject([]);
+    const snapshot = buildLyreflyDriveEnvelope({ projects: [projectToSummary(project)] });
+    await deleteLyreflyProject(project);
+    const onDrive = backup.buildEnvelope(await readLyreflyLocalPayload());
+    vi.useFakeTimers({ now: Date.now() + 1000, toFake: ['Date'] });
+
+    const restored = backup.mergePayload(await readLyreflyLocalPayload(), backup.envelopeToPayload(snapshot), {
+      remoteEnvelope: snapshot,
+      restoring: true,
+    }).payload;
+    const synced = backup.mergePayload(restored, backup.envelopeToPayload(onDrive), { remoteEnvelope: onDrive }).payload;
+    vi.useRealTimers();
+
+    expect(restored.projects.map((p) => p.id)).toEqual([project.id]);
+    expect(synced.projects.map((p) => p.id)).toEqual([project.id]);
   });
 });
 

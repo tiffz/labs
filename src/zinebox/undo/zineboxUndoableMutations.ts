@@ -8,12 +8,12 @@ import { notifyZineboxLocalChange } from '../db/zineboxChangeBus';
 import { zineboxDb } from '../db/zineboxDb';
 import { deleteZineboxComic } from '../drive/deleteZineboxComic';
 import {
-  clearZineboxStackDeletion,
-  clearZineboxStackMembershipRemoval,
-  recordZineboxStackDeletion,
-  recordZineboxStackMembershipRemoval,
-} from '../drive/zineboxDriveStackTombstones';
-import { removeZineboxComicTombstone } from '../drive/zineboxDriveTombstones';
+  removedComics,
+  removedStackMemberships,
+  removedStacks,
+  restoreZineboxStacks,
+  stackMembershipTombstoneId,
+} from '../drive/zineboxDriveTombstones';
 import type { ZineboxCollection, ZineboxComic } from '../types';
 
 /**
@@ -26,16 +26,13 @@ import type { ZineboxCollection, ZineboxComic } from '../types';
  */
 
 async function restoreCollection(collection: ZineboxCollection): Promise<void> {
-  clearZineboxStackDeletion(collection.id);
-  for (const comicId of collection.itemIds) {
-    clearZineboxStackMembershipRemoval(collection.id, comicId);
-  }
+  restoreZineboxStacks([collection]);
   await zineboxDb.collections.put(collection);
   notifyZineboxLocalChange({ immediate: true });
 }
 
 async function deleteCollectionWithTombstone(collectionId: string): Promise<void> {
-  recordZineboxStackDeletion(collectionId);
+  removedStacks.record([collectionId]);
   await zineboxDb.collections.delete(collectionId);
   notifyZineboxLocalChange({ immediate: true });
 }
@@ -55,7 +52,7 @@ export async function deleteZineboxComicUndoable(
 
   return {
     undo: async () => {
-      removeZineboxComicTombstone(comicId);
+      removedComics.restore([comicId]);
       await zineboxDb.transaction('rw', zineboxDb.comics, zineboxDb.comicFiles, async () => {
         await zineboxDb.comics.put(comic);
         if (file) await zineboxDb.comicFiles.put(file);
@@ -128,11 +125,10 @@ export async function appendComicToStackUndoable(
   return {
     undo: async () => {
       // Record a removal tombstone so a synced append does not resurrect on merge.
-      recordZineboxStackMembershipRemoval(collection.id, comicId);
+      removedStackMemberships.record([stackMembershipTombstoneId(collection.id, comicId)]);
       await restoreCollection(before);
     },
     redo: async () => {
-      clearZineboxStackMembershipRemoval(collection.id, comicId);
       await restoreCollection(after);
     },
   };

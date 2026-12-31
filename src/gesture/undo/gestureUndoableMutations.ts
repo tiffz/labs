@@ -2,10 +2,7 @@ import type { LabsUndoCommit } from '../../shared/undo/labsUndoStack';
 import { gestureDb } from '../db/gestureDb';
 import { notifyGestureLocalChange } from '../db/gestureChangeBus';
 import { deleteCollectionFromApp } from '../drive/gestureDeleteCollection';
-import {
-  clearGestureDriveFileTombstone,
-  clearGestureDriveFolderTombstone,
-} from '../drive/gestureDriveTombstones';
+import { restoreGesturePacks } from '../drive/gestureDriveTombstones';
 import { updatePackMetadata } from '../drive/updatePackMetadata';
 import type { GesturePack, GesturePackMetadataInput } from '../types';
 
@@ -34,12 +31,7 @@ export async function deleteCollectionFromAppUndoable(
 
   return {
     undo: async () => {
-      if (pack.driveFolderId?.trim()) {
-        clearGestureDriveFolderTombstone(pack.driveFolderId);
-      }
-      for (const row of packFiles) {
-        clearGestureDriveFileTombstone(row.driveFileId);
-      }
+      restoreGesturePacks([pack], packFiles);
       await gestureDb.transaction(
         'rw',
         [gestureDb.packs, gestureDb.packFiles, gestureDb.drawHistory],

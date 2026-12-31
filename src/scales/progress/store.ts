@@ -37,7 +37,7 @@ import {
 
 const STORAGE_KEY = 'scales-progress';
 const MAX_HISTORY_PER_EXERCISE = 20;
-const REVIEW_ACCURACY_THRESHOLD = 0.7;
+export const REVIEW_ACCURACY_THRESHOLD = 0.7;
 const STALE_DAYS = 5;
 
 /** Minimum consecutive perfect runs after first-perfect unlock. */
@@ -706,11 +706,16 @@ export function markGuidanceIntroduced(
   };
 }
 
+/**
+ * Store progress without reporting an edit: a pull that announced its own write would start a push.
+ * It keeps the merged clock too. A new one would pass for practice here, and raise a sync question.
+ */
+export function storeProgressFromDrive(data: ScalesProgressData): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
 export function saveProgress(data: ScalesProgressData): void {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({ ...data, progressUpdatedAt: new Date().toISOString() }),
-  );
+  storeProgressFromDrive({ ...data, progressUpdatedAt: new Date().toISOString() });
   for (const listener of progressSaveListeners) {
     listener();
   }

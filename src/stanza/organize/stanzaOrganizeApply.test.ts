@@ -13,15 +13,7 @@ import {
   serializeStanzaDriveEnvelope,
 } from '../drive/stanzaDriveEnvelope';
 import { mergeDriveRowsIntoLocalLibrary } from '../drive/stanzaDriveMerge';
-import {
-  clearAllStanzaDriveTombstonesForTesting,
-  getStanzaDriveTombstoneFileIds,
-} from '../drive/stanzaDriveTombstones';
-import {
-  clearAllStanzaLocalSongTombstonesForTesting,
-  getStanzaLocalSongTombstoneIds,
-} from '../drive/stanzaLocalSongTombstones';
-import { getStanzaYoutubeTombstoneVideoIds } from '../drive/stanzaYoutubeTombstones';
+import { removedDriveSongs, removedSongRows, removedYoutubeSongs } from '../drive/stanzaDriveTombstones';
 import { applyStanzaOrganizeMerge } from './stanzaOrganizeApply';
 
 function song(overrides: Partial<StanzaSong> & { id: string }): StanzaSong {
@@ -52,8 +44,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  clearAllStanzaDriveTombstonesForTesting();
-  clearAllStanzaLocalSongTombstonesForTesting();
+  localStorage.clear();
 });
 
 describe('applyStanzaOrganizeMerge — writes', () => {
@@ -97,7 +88,7 @@ describe('applyStanzaOrganizeMerge — writes', () => {
     expect(report.takesDropped).toBe(1);
     expect(await stanzaDb.takes.get('tb')).toBeUndefined();
     expect(await stanzaDb.takes.get('ta')).toBeTruthy();
-    expect(getStanzaYoutubeTombstoneVideoIds().has('vidB')).toBe(true);
+    expect(removedYoutubeSongs.goneIds().has('vidB')).toBe(true);
     expect(report.tombstonesPersisted).toBe(true);
   });
 
@@ -169,10 +160,10 @@ describe('applyStanzaOrganizeMerge — two-layer undo', () => {
     const { undo } = await applyStanzaOrganizeMerge([
       { memberIds: ['a', 'b'], canonicalId: 'a', playFromId: 'a' },
     ]);
-    expect(getStanzaYoutubeTombstoneVideoIds().has('vidB')).toBe(true);
+    expect(removedYoutubeSongs.goneIds().has('vidB')).toBe(true);
 
     await undo();
-    expect(getStanzaYoutubeTombstoneVideoIds().has('vidB')).toBe(false);
+    expect(removedYoutubeSongs.goneIds().has('vidB')).toBe(false);
   });
 });
 
@@ -201,7 +192,7 @@ describe('fitness: drop -> tombstone -> no resurrection (ADR 0027)', () => {
 
     await applyStanzaOrganizeMerge([{ memberIds: ['a', 'b'], canonicalId: 'a', playFromId: 'a' }]);
     expect(await stanzaDb.songs.get('b')).toBeUndefined();
-    expect(getStanzaLocalSongTombstoneIds().has('b')).toBe(true);
+    expect(removedSongRows.goneIds().has('b')).toBe(true);
 
     const localRows = await stanzaDb.songs.toArray();
 
@@ -211,7 +202,7 @@ describe('fitness: drop -> tombstone -> no resurrection (ADR 0027)', () => {
 
     // With the id-level tombstone, the merge filter keeps B dropped.
     const filtered = mergeDriveRowsIntoLocalLibrary(localRows, staleEnvelope.songs, {
-      localSongTombstoneIds: getStanzaLocalSongTombstoneIds(),
+      localSongTombstoneIds: removedSongRows.goneIds(),
     });
     expect(filtered.nextRows.some((r) => r.id === 'b')).toBe(false);
   });
@@ -239,6 +230,6 @@ describe('envelope carries the new tombstones', () => {
     );
     expect(parsed.deletedLocalSongIds?.some((t) => t.songId === 'b')).toBe(true);
     expect(parsed.deletedYoutubeVideoIds?.some((t) => t.videoId === 'vidC')).toBe(true);
-    expect(getStanzaDriveTombstoneFileIds().size).toBe(0);
+    expect(removedDriveSongs.goneIds().size).toBe(0);
   });
 });

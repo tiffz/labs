@@ -10,6 +10,11 @@ export function isCustomMarkerLabel(label: string): boolean {
   return !DEFAULT_SECTION_LABEL.test(t);
 }
 
+/** False for the default section every song starts with. */
+export function isCustomMarker(marker: StanzaMarker): boolean {
+  return marker.time > 0.02 || isCustomMarkerLabel(marker.label);
+}
+
 function markerCustomizationPoints(markers: StanzaMarker[]): number {
   if (markers.length === 0) return 0;
   let score = 0;

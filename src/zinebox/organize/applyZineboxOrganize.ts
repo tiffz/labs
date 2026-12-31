@@ -1,9 +1,10 @@
 import type { LabsUndoCommit } from '../../shared/undo/labsUndoStack';
-import { removeComicFromAllStacks } from '../collections/stackMutations';
 import { notifyZineboxLocalChange } from '../db/zineboxChangeBus';
+import { zineboxDb } from '../db/zineboxDb';
 import {
   createStackFromComicsUndoable,
   deleteZineboxComicUndoable,
+  removeComicFromStackUndoable,
 } from '../undo/zineboxUndoableMutations';
 import type { ZineboxDuplicateSuggestion, ZineboxStackSuggestion } from './zineboxOrganizeSuggestions';
 import type { ZineboxComic } from '../types';
@@ -33,7 +34,11 @@ export async function applyZineboxOrganizeSuggestions(
     if (!input.duplicateIdsToApply.has(duplicate.id)) continue;
     for (const comicId of duplicate.comicIds) {
       if (comicId === duplicate.keepComicId) continue;
-      await removeComicFromAllStacks(comicId);
+      for (const stack of await zineboxDb.collections.toArray()) {
+        if (!stack.itemIds.includes(comicId)) continue;
+        const taken = await removeComicFromStackUndoable(stack.id, comicId, input.comicsById);
+        if (taken) input.pushUndoCommit?.(taken);
+      }
       const commit = await deleteZineboxComicUndoable(comicId);
       if (commit) input.pushUndoCommit?.(commit);
       removedDuplicates += 1;

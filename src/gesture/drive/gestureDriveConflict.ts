@@ -82,12 +82,14 @@ export function analyzeGestureConflict(params: {
     localRows: params.local.packs.map((p) => ({
       id: p.id,
       updatedAt: localUpdatedAt,
+      decides: [p.name, p.sourceUrl, p.subject, p.notes],
       label: p.name,
       kind: 'pack',
     })),
     remoteRows: params.remoteEnvelope.packs.map((p) => ({
       id: p.id,
       updatedAt: remoteUpdatedAt,
+      decides: [p.name, p.sourceUrl, p.subject, p.notes],
       label: p.name,
       kind: 'pack',
     })),

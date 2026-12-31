@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Tests that hold every app to the same rules. They may read each app, and no app may read them. */
+const TESTS_OF_EVERY_APP = 'mergeLaws';
+
 function collectTsFiles(dir, out) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
@@ -34,6 +37,7 @@ function run() {
     const relFromSrc = path.relative(srcRoot, file).replaceAll(path.sep, '/');
     const sourceApp = relFromSrc.split('/')[0] ?? '';
     if (!APP_DIRS.has(sourceApp) && sourceApp !== 'shared') continue;
+    if (sourceApp === TESTS_OF_EVERY_APP) continue;
 
     const text = fs.readFileSync(file, 'utf8');
     const specs = extractImportSpecifiers(text);

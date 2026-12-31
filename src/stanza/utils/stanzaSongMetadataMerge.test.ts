@@ -8,7 +8,6 @@ import {
   mergePracticeSource,
   mergeStanzaRicherSongMetadata,
   mergeStanzaRicherSongMetadataWithReport,
-  mergeStanzaSongWithRemotePreference,
   resolveDriveSourceFileIdForMerge,
 } from './stanzaSongMetadataMerge';
 
@@ -261,8 +260,8 @@ describe('mergeStanzaRicherSongMetadata', () => {
       updatedAt: 100,
       drumsEnabled: false,
     };
-    const merged = mergeStanzaSongWithRemotePreference(local, remote, remote);
-    expect(merged.song.drumsEnabled).toBe(true);
+    const merged = mergeStanzaRicherSongMetadata(local, remote);
+    expect(merged.drumsEnabled).toBe(true);
   });
 
   it('merges per-section drum overrides from both sides', () => {

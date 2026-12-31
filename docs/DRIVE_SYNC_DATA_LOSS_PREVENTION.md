@@ -154,7 +154,7 @@ Encore's library those in [`src/encore/ARCHITECTURE.md`](../src/encore/ARCHITECT
 - [ ] Merge test: local edit + remote edit → both preserved or explicit user choice
 - [ ] Sidecar uploaded **before** envelope if bytes live outside JSON
 - [ ] Post-merge hydrate if sidecar referenced from merged rows
-- [ ] `notify*LocalChange({ immediate: true })` on bulk import (auto-sync priming skip)
+- [ ] `notify*LocalChange({ immediate: true })` on bulk import (sends at once, without the 3 s wait)
 
 ### Delete or “remove from collection” UX
 
@@ -171,6 +171,13 @@ Encore's library those in [`src/encore/ARCHITECTURE.md`](../src/encore/ARCHITECT
 - [ ] Never offer blind “Use Drive / Keep device” for rows with rich embedded content
 - [ ] The merge result goes through `keepEveryRow` before any write (`labsDriveKeepEveryRow.ts`)
 - [ ] An answer to a conflict counts only for the values that the dialog showed
+
+### A pick in the review dialog
+
+- [ ] The app's test file runs `describeConflictPicks` (`src/shared/drive/test/conflictPickSuite.tsx`): real dialog, real hook, two devices
+- [ ] Read a pick with `labsPortfolioConflictKey(kind, id)`, never a bare id
+- [ ] A pick decides only what the two copies dispute. Make the picked copy the newest (`stampPickedRows`), then run the normal merge, so everything else still unions
+- [ ] A pick counts only while the values it chose between are the same (`conflictPicksStillHold`). Give each analysis row those values in `decides`; clocks also move with other edits
 
 ### Push / auto-sync lifecycle
 

@@ -14,13 +14,17 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import type {
-  LabsPortfolioConflictAnalysis,
-  LabsPortfolioConflictRow,
-  LabsPortfolioClock,
+import {
+  labsPortfolioConflictKey,
+  type LabsPortfolioClock,
+  type LabsPortfolioConflictAnalysis,
+  type LabsPortfolioConflictChoice,
+  type LabsPortfolioConflictChoices,
+  type LabsPortfolioConflictKey,
+  type LabsPortfolioConflictRow,
 } from '../drive/labsPortfolioConflictAnalysis';
 
-export type LabsPortfolioConflictChoice = 'local' | 'remote';
+export type { LabsPortfolioConflictChoice };
 
 function formatClock(clock: LabsPortfolioClock | string | undefined | null): string {
   if (clock == null) return '–';
@@ -36,8 +40,8 @@ function formatClock(clock: LabsPortfolioClock | string | undefined | null): str
   return new Date(clock).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function rowKey(row: LabsPortfolioConflictRow): string {
-  return `${row.kind}:${row.id}`;
+function rowKey(row: LabsPortfolioConflictRow): LabsPortfolioConflictKey {
+  return labsPortfolioConflictKey(row.kind, row.id);
 }
 
 function ChoiceCard(props: {
@@ -120,7 +124,7 @@ export type LabsPortfolioConflictReviewDialogProps = {
   /** Optional footnote under the intro (app-specific merge guarantees). */
   mergeFootnote?: string;
   helpTooltip?: string;
-  onApply: (choices: Map<string, LabsPortfolioConflictChoice>) => void;
+  onApply: (choices: LabsPortfolioConflictChoices) => void;
   onDismiss: () => void;
 };
 
@@ -147,13 +151,13 @@ export default function LabsPortfolioConflictReviewDialog(
   const remoteOnlyCount = analysis?.remoteOnly.length ?? 0;
   const autoResolvedCount = analysis?.autoResolved.length ?? 0;
 
-  const [choices, setChoices] = useState<Map<string, LabsPortfolioConflictChoice>>(() => new Map());
+  const [choices, setChoices] = useState<LabsPortfolioConflictChoices>(() => new Map());
 
   useEffect(() => {
     if (open) setChoices(new Map());
   }, [open, analysis]);
 
-  const setRowChoice = (key: string, choice: LabsPortfolioConflictChoice) => {
+  const setRowChoice = (key: LabsPortfolioConflictKey, choice: LabsPortfolioConflictChoice) => {
     setChoices((prev) => {
       const next = new Map(prev);
       next.set(key, choice);
@@ -162,7 +166,7 @@ export default function LabsPortfolioConflictReviewDialog(
   };
 
   const applyToAll = (choice: LabsPortfolioConflictChoice) => {
-    const next = new Map<string, LabsPortfolioConflictChoice>();
+    const next = new Map<LabsPortfolioConflictKey, LabsPortfolioConflictChoice>();
     for (const row of needsReview) next.set(rowKey(row), choice);
     setChoices(next);
   };
@@ -209,7 +213,7 @@ export default function LabsPortfolioConflictReviewDialog(
           <strong>
             {needsReview.length === 1 ? '1 item' : `${needsReview.length} items`}
           </strong>{' '}
-          need a choice.
+          {needsReview.length === 1 ? 'needs' : 'need'} a choice.
           {(localOnlyCount > 0 || remoteOnlyCount > 0 || autoResolvedCount > 0) && (
             <>
               {' '}

@@ -581,7 +581,11 @@ export default function App() {
           currentBeatGrouping={beatGrouping}
           currentSubdivisionLevel={subdivisionLevel}
           profiles={profiles.profiles}
-          onSave={(...args) => { profiles.save(...args); analytics.trackEvent('profile_save'); }}
+          onSave={async (...args) => {
+            const saved = await profiles.save(...args);
+            if (saved) analytics.trackEvent('profile_save');
+            return saved;
+          }}
           onLoad={handleLoadProfile}
           onDelete={profiles.remove}
         />

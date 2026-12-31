@@ -36,7 +36,7 @@ vi.mock('../import/beatLibraryImport', () => ({
 }));
 
 vi.mock('../drive/stanzaDriveTombstones', () => ({
-  getStanzaDriveTombstoneFileIds: vi.fn(() => new Set()),
+  removedDriveSongs: { goneIds: vi.fn(() => new Set()) },
 }));
 
 vi.mock('../db/stanzaDb', () => ({

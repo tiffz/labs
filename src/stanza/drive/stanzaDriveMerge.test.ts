@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { StanzaSong } from '../db/stanzaDb';
+import { applyStanzaSongPatch } from '../db/stanzaPendingEdits';
 import type { StanzaSongDriveRow } from './stanzaDriveEnvelope';
 import {
   applyStanzaConflictChoices,
   mergeDriveRowsIntoLocalLibrary,
+  restoreStanzaSnapshotRows,
   stanzaSongFromDriveRow,
 } from './stanzaDriveMerge';
 
@@ -155,6 +157,7 @@ describe('mergeDriveRowsIntoLocalLibrary', () => {
   describe('section deletes made on another device (marker tombstones)', () => {
     const intro = { id: 'm-intro', time: 0, label: 'Intro' };
     const verse = { id: 'm-verse', time: 10, label: 'Verse' };
+    const chorus = { id: 'm-chorus', time: 20, label: 'Chorus' };
 
     // One per path through `mergeOneSong`: YouTube and Drive-linked rows go through
     // `stanzaSongFromDriveRow`; a keyless upload takes the fallback branch.
@@ -181,6 +184,20 @@ describe('mergeDriveRowsIntoLocalLibrary', () => {
       expect(nextRows[0].markers.map((m) => m.id)).toEqual(['m-intro']);
       // Without the tombstone this device would push a row that lets a third device undo the delete.
       expect(nextRows[0].deletedMarkerIds).toEqual({ 'm-verse': 2000 });
+    });
+
+    it.each([
+      { name: 'every section', left: [] },
+      { name: 'every section but the unnamed first', left: [{ id: 'm-start', time: 0, label: 'A' }] },
+    ])('deleting $name sticks, on this device and on the other', ({ left }) => {
+      const before = song({ id: 's', ytId: 'yt', title: 'Song', updatedAt: 1000, markers: [...left, verse, chorus] });
+      const after = applyStanzaSongPatch(before, { markers: left }, { now: 2000, touchUpdatedAt: true });
+
+      const here = mergeDriveRowsIntoLocalLibrary([after], [before as StanzaSongDriveRow]).nextRows[0];
+      const there = mergeDriveRowsIntoLocalLibrary([before], [after as StanzaSongDriveRow]).nextRows[0];
+
+      expect(here.markers).toEqual(left);
+      expect(there.markers).toEqual(left);
     });
 
     it('keeps the tombstone when the row first arrives from Drive', () => {
@@ -622,6 +639,41 @@ describe('mergeDriveRowsIntoLocalLibrary', () => {
   });
 });
 
+describe('restoreStanzaSnapshotRows', () => {
+  const start = { id: 'm0', time: 0, label: 'A' };
+  const later = ['Verse', 'Chorus', 'Outro'].map((label, i) => ({ id: `m${i + 1}`, time: 10 * (i + 1), label }));
+  const full = song({ id: 's', ytId: 'yt', title: 'Song', updatedAt: 1000, markers: [start, ...later] });
+  const deleted = applyStanzaSongPatch(full, { markers: [start] }, { now: 2000, touchUpdatedAt: true });
+
+  it('brings deleted sections back here, and on a device that already took the delete', () => {
+    const here = restoreStanzaSnapshotRows([deleted], [full as StanzaSongDriveRow], 3000).nextRows[0];
+    const there = mergeDriveRowsIntoLocalLibrary([deleted], [here as StanzaSongDriveRow]).nextRows[0];
+    const hereAgain = mergeDriveRowsIntoLocalLibrary([here], [deleted as StanzaSongDriveRow]).nextRows[0];
+    for (const row of [here, there, hereAgain]) expect(row.markers).toEqual(full.markers);
+  });
+
+  it('brings cleared section tempos and drum patterns back, here and on the other device', () => {
+    const tempo = (bpm: number) => ({ bpm, anchorMediaTime: 0, source: 'tap' as const });
+    const set = { metronomeBySegmentId: { m1: tempo(100), m2: tempo(90) }, drumPatternBySegmentId: { m1: 'D---', m2: 'K---' } };
+    const snapshot = { ...full, ...set };
+    const cleared = applyStanzaSongPatch(
+      snapshot,
+      { metronomeBySegmentId: { m2: tempo(90) }, drumPatternBySegmentId: undefined },
+      { now: 2000, touchUpdatedAt: true },
+    );
+    const here = restoreStanzaSnapshotRows([cleared], [snapshot as StanzaSongDriveRow], 3000).nextRows[0];
+    const there = mergeDriveRowsIntoLocalLibrary([cleared], [here as StanzaSongDriveRow]).nextRows[0];
+    const hereAgain = mergeDriveRowsIntoLocalLibrary([here], [there as StanzaSongDriveRow]).nextRows[0];
+    for (const row of [here, there, hereAgain]) expect(row).toMatchObject(set);
+  });
+
+  it('gives way to a delete made after the restore', () => {
+    const restored = restoreStanzaSnapshotRows([deleted], [full as StanzaSongDriveRow], 3000).nextRows[0];
+    const again = applyStanzaSongPatch(restored, { markers: [start] }, { now: 4000, touchUpdatedAt: true });
+    expect(mergeDriveRowsIntoLocalLibrary([restored], [again as StanzaSongDriveRow]).nextRows[0].markers).toEqual([start]);
+  });
+});
+
 describe('applyStanzaConflictChoices', () => {
   it('keeps local song when choice is local and remote when choice is remote', () => {
     const local = [
@@ -674,5 +726,18 @@ describe('applyStanzaConflictChoices', () => {
     expect(byId.get('a')?.markers).toHaveLength(1);
     expect(byId.get('b')?.title).toBe('Remote B');
     expect(byId.get('b')?.markers).toHaveLength(1);
+  });
+
+  it('takes Drive’s copy of an upload that has no video or Drive link', () => {
+    const upload = { id: 'u', ytId: null, title: 'U', markers: [], stats: {}, localMediaFingerprint: '1:1' };
+    const blob = new Blob(['x']);
+    const { nextRows } = applyStanzaConflictChoices({
+      localRows: [{ ...upload, localAudioBlob: blob, skippedBySegmentId: { a: true }, updatedAt: 9 }],
+      remoteSongs: [{ ...upload, skippedBySegmentId: { b: true, c: true }, updatedAt: 5 }],
+      choices: new Map([['u', 'remote']]),
+    });
+    expect(nextRows).toHaveLength(1);
+    expect(nextRows[0]).toMatchObject({ skippedBySegmentId: { b: true, c: true }, localMediaFingerprint: '1:1' });
+    expect(nextRows[0]!.localAudioBlob).toBe(blob);
   });
 });

@@ -17,7 +17,7 @@ export function zineboxGoogleClientConfigured(): boolean {
 export type { ZineboxDriveBackupConflictState };
 
 export type UseZineboxDriveBackupOptions = {
-  onMergePayload: (payload: ZineboxSyncPayload) => Promise<void>;
+  onMergePayload: (payload: ZineboxSyncPayload, basedOn: ZineboxSyncPayload) => Promise<void>;
 };
 
 const useZineboxPortfolioDriveBackup = createLabsPortfolioDriveBackup(zineboxPortfolioDriveBackupConfig);

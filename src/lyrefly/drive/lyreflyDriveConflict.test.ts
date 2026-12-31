@@ -3,6 +3,7 @@
  * both-edited projects where the dry run would drop a title/subtitle.
  */
 import { describe, expect, it } from 'vitest';
+import { labsPortfolioConflictKey } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import type { ComicProjectSummary } from '../types';
 import { analyzeLyreflyConflict } from './lyreflyDriveConflict';
 import {
@@ -88,14 +89,24 @@ describe('applyLyreflyConflictChoices', () => {
   const remote = { projects: [project({ id: 'p1', title: 'Drive Title', pageCount: 2 })] };
 
   it('keeps this device’s copy for choice=local', () => {
-    const { payload } = applyLyreflyConflictChoices(local, remote, new Map([['p1', 'local']]));
+    const { payload } = applyLyreflyConflictChoices(local, remote, new Map([[labsPortfolioConflictKey('project', 'p1'), 'local' as const]]));
     expect(payload.projects[0]?.title).toBe('Local Title');
     expect(payload.projects[0]?.pageCount).toBe(4);
   });
 
-  it('takes Drive’s copy for choice=remote', () => {
-    const { payload } = applyLyreflyConflictChoices(local, remote, new Map([['p1', 'remote']]));
+  it('takes Drive’s title for choice=remote and keeps the higher page count', () => {
+    const { payload } = applyLyreflyConflictChoices(local, remote, new Map([[labsPortfolioConflictKey('project', 'p1'), 'remote' as const]]));
     expect(payload.projects[0]?.title).toBe('Drive Title');
-    expect(payload.projects[0]?.pageCount).toBe(2);
+    expect(payload.projects[0]?.pageCount).toBe(4);
+  });
+
+  it('leaves a deleted project deleted, whichever copy is picked', () => {
+    const { payload } = applyLyreflyConflictChoices(
+      local,
+      remote,
+      new Map([[labsPortfolioConflictKey('project', 'p1'), 'remote' as const]]),
+      { tombstoneProjectIds: new Set(['p1']) },
+    );
+    expect(payload.projects).toEqual([]);
   });
 });

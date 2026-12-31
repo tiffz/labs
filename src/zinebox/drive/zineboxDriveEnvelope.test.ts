@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
   buildZineboxDriveEnvelope,
@@ -5,6 +6,7 @@ import {
   serializeZineboxDriveEnvelope,
   ZINEBOX_DRIVE_APP_ID,
 } from './zineboxDriveEnvelope';
+import { removedComics } from './zineboxDriveTombstones';
 
 describe('zineboxDriveEnvelope', () => {
   it('round-trips through serialize and parse', () => {
@@ -30,10 +32,8 @@ describe('zineboxDriveEnvelope', () => {
   });
 
   it('includes deletedComicIds when tombstones are present', () => {
-    const envelope = buildZineboxDriveEnvelope(
-      { comics: [], collections: [] },
-      [{ id: 'deleted-1', removedAt: '2026-01-01T00:00:00.000Z' }],
-    );
+    removedComics.record(['deleted-1'], '2026-01-01T00:00:00.000Z');
+    const envelope = buildZineboxDriveEnvelope({ comics: [], collections: [] });
     expect(envelope.deletedComicIds).toHaveLength(1);
     expect(envelope.deletedComicIds?.[0]?.id).toBe('deleted-1');
   });

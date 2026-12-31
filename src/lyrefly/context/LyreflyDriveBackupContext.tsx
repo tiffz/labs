@@ -1,7 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- hook + provider share one Drive backup module */
 import {
   createContext,
-  useCallback,
   useContext,
   useMemo,
   type ReactNode,
@@ -10,13 +9,11 @@ import LabsFeedbackToast from '../../shared/components/LabsFeedbackToast';
 import { LABS_ENCORE_GOOGLE_IDENTITY_CHANGED_EVENT } from '../../shared/google/encoreGoogleTokenStorage';
 import type { LabsAccountBackupSlotProps } from '../../shared/google/LabsAccountMenu';
 import type { LabsDriveBackupUiProps } from '../../shared/google/labsDriveBackupUiTypes';
-import type { LabsPortfolioConflictAnalysis } from '../../shared/drive/labsPortfolioConflictAnalysis';
-import type { LabsPortfolioConflictChoice } from '../../shared/google/LabsPortfolioConflictReviewDialog';
+import type { LabsPortfolioConflictAnalysis, LabsPortfolioConflictChoices } from '../../shared/drive/labsPortfolioConflictAnalysis';
 import { getLabsDriveBackupRestrictionHashesFromEnv } from '../../shared/google/labsDriveTesterGate';
 import { useLabsDriveSyncToastMessage } from '../../shared/google/useLabsDriveSyncToastMessage';
 import { useLabsGoogleSessionRefresh } from '../../shared/session/useLabsGoogleSessionRefresh';
 import { writeLyreflyLocalPayload } from '../drive/lyreflyLocalData';
-import type { LyreflySyncPayload } from '../drive/lyreflyDriveEnvelope';
 import { useLyreflyDriveBackup, lyreflyGoogleClientConfigured } from '../hooks/useLyreflyDriveBackup';
 
 export type LyreflyDriveBackupContextValue = {
@@ -24,7 +21,7 @@ export type LyreflyDriveBackupContextValue = {
   backupSlot: LabsAccountBackupSlotProps;
   driveUi: LabsDriveBackupUiProps;
   conflictReview: LabsPortfolioConflictAnalysis | null;
-  resolveConflictWithChoices: (choices: Map<string, LabsPortfolioConflictChoice>) => Promise<void>;
+  resolveConflictWithChoices: (choices: LabsPortfolioConflictChoices) => Promise<void>;
   cancelConflict: () => void;
   busy: boolean;
 };
@@ -40,11 +37,7 @@ export function useLyreflyDriveBackupContext(): LyreflyDriveBackupContextValue {
 }
 
 export function LyreflyDriveBackupProvider({ children }: { children: ReactNode }) {
-  const onMergePayload = useCallback(async (payload: LyreflySyncPayload) => {
-    await writeLyreflyLocalPayload(payload);
-  }, []);
-
-  const backup = useLyreflyDriveBackup({ onMergePayload });
+  const backup = useLyreflyDriveBackup({ onMergePayload: writeLyreflyLocalPayload });
 
   const { toastMessage, clearToast } = useLabsDriveSyncToastMessage(
     backup.message,

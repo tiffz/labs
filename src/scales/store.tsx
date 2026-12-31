@@ -6,6 +6,7 @@ import type { PianoScore } from '../shared/music/scoreTypes';
 import {
   loadProgress,
   saveProgress,
+  storeProgressFromDrive,
   normalizeScalesProgressPayload,
   recordPractice,
   getExerciseProgress,
@@ -970,7 +971,7 @@ function reducer(state: ScalesState, action: Action): ScalesState {
     }
     case 'REPLACE_PROGRESS_FROM_CLOUD': {
       const normalized = normalizeScalesProgressPayload(action.progress);
-      saveProgress(normalized);
+      storeProgressFromDrive(normalized);
       if (state.screen === 'session' && state.sessionPlan && state.activeExercise) {
         return {
           ...state,

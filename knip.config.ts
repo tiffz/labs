@@ -23,6 +23,7 @@ const config: KnipConfig = {
     // Test support: helpers and fixtures only tests may use.
     '!src/**/*.test.{ts,tsx}!',
     '!src/**/{test,__test__,e2e}/**!',
+    '!src/mergeLaws/**!',
     '!src/**/*{F,f}ixture{,s}.ts!',
   ],
   ignore: [

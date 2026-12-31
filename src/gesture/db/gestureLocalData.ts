@@ -1,6 +1,8 @@
-import { getTombstonedFileIds } from '../drive/gestureDriveTombstones';
+import { assertLabsDriveLocalUnchanged } from '../../shared/drive/labsDriveWriteBaseline';
+import { removedPhotos } from '../drive/gestureDriveTombstones';
 import type { GesturePackFile, GestureSyncPayload } from '../types';
 import { gestureDb } from './gestureDb';
+import { countDraw, startNewDrawTally } from './gestureDrawCounts';
 import { notifyGestureLocalChange } from './gestureChangeBus';
 
 export async function readGestureLocalPayload(): Promise<GestureSyncPayload> {
@@ -61,9 +63,13 @@ export function supplementPackFilesFromLocalIndex(params: {
   return packFiles;
 }
 
-export async function applyGestureMergedPayload(payload: GestureSyncPayload): Promise<void> {
+/** Reports no local change: these rows came from Drive, and a report would push them straight back. */
+export async function applyGestureMergedPayload(
+  payload: GestureSyncPayload,
+  basedOn?: GestureSyncPayload,
+): Promise<void> {
   const validPackIds = new Set(payload.packs.map((p) => p.id));
-  const tombstonedFileIds = getTombstonedFileIds();
+  const tombstonedFileIds = removedPhotos.goneIds();
   const existingPacks = await gestureDb.packs.toArray();
   const existingPackFiles = await gestureDb.packFiles.toArray();
   const existingFolderByPackId = new Map(existingPacks.map((pack) => [pack.id, pack.driveFolderId]));
@@ -103,6 +109,10 @@ export async function applyGestureMergedPayload(payload: GestureSyncPayload): Pr
     return photoIndexCount > (pack.photoIndexCount ?? 0) ? { ...pack, photoIndexCount } : pack;
   });
 
+  const keptDraws = new Set(payload.drawHistory.map((row) => row.driveFileId));
+  const drawnHere = (await gestureDb.drawHistory.toCollection().primaryKeys()) as string[];
+  if (drawnHere.some((id) => !keptDraws.has(id))) startNewDrawTally();
+
   await gestureDb.transaction(
     'rw',
     [
@@ -114,6 +124,7 @@ export async function applyGestureMergedPayload(payload: GestureSyncPayload): Pr
       gestureDb.uploadDirectoryHandles,
     ],
     async () => {
+      assertLabsDriveLocalUnchanged(await readGestureLocalPayload(), basedOn);
       const orphanManifest = await gestureDb.uploadManifestFiles
         .filter((row) => !validPackIds.has(row.packId))
         .toArray();
@@ -143,7 +154,6 @@ export async function applyGestureMergedPayload(payload: GestureSyncPayload): Pr
       if (payload.drawHistory.length > 0) await gestureDb.drawHistory.bulkPut(payload.drawHistory);
     },
   );
-  notifyGestureLocalChange();
 }
 
 export async function recordGestureDraw(params: {
@@ -153,23 +163,13 @@ export async function recordGestureDraw(params: {
 }): Promise<void> {
   const now = new Date().toISOString();
   const existing = await gestureDb.drawHistory.get(params.driveFileId);
-  if (existing) {
-    await gestureDb.drawHistory.put({
-      ...existing,
-      lastDrawnAt: now,
-      totalMs: existing.totalMs + params.durationMs,
-      sessionCount: existing.sessionCount + 1,
-    });
-  } else {
-    await gestureDb.drawHistory.put({
-      driveFileId: params.driveFileId,
-      packId: params.packId,
-      firstDrawnAt: now,
-      lastDrawnAt: now,
-      totalMs: params.durationMs,
-      sessionCount: 1,
-    });
-  }
+  await gestureDb.drawHistory.put({
+    driveFileId: params.driveFileId,
+    packId: existing?.packId ?? params.packId,
+    firstDrawnAt: existing?.firstDrawnAt ?? now,
+    lastDrawnAt: now,
+    ...countDraw(existing, params.durationMs),
+  });
   notifyGestureLocalChange();
 }
 

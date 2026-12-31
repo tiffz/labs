@@ -28,7 +28,8 @@ import {
   writeLabsDriveProgressJson,
 } from '../../shared/drive/labsDrivePortfolioLayout';
 import { LabsDriveProgressUnreadableError } from '../../shared/drive/createLabsPortfolioDriveBackup';
-import { withLabsDriveSyncLock } from '../../shared/drive/labsDriveSyncLock';
+import { createLabsDriveRowBase } from '../../shared/drive/labsDriveRowBase';
+import { labsDriveSyncRunsHere, withLabsDriveSyncLock } from '../../shared/drive/labsDriveSyncLock';
 import {
   ensureLabsGoogleAccessTokenForDrive,
 } from '../../shared/google/labsGoogleDriveAccess';
@@ -37,6 +38,7 @@ import {
 } from '../../shared/google/labsDriveTesterGate';
 import { useLabsEncoreGoogleIdentity } from '../../shared/google/useLabsEncoreGoogleSession';
 import type { StanzaSong } from '../db/stanzaDb';
+import { STANZA_SONG_MERGED_FIELDS } from '../utils/stanzaSongMergePolicy';
 import { stanzaDb } from '../db/stanzaDb';
 import { remapStanzaTakesForConsolidation } from '../db/stanzaConsolidateLocalLibrary';
 import {
@@ -48,6 +50,7 @@ import type { LabsPortfolioConflictAnalysis } from '../../shared/drive/labsPortf
 import type { LabsPortfolioConflictChoice } from '../../shared/google/LabsPortfolioConflictReviewDialog';
 import {
   buildStanzaDriveEnvelope,
+  stanzaSongsForDrive,
   parseStanzaDriveEnvelope,
   serializeStanzaDriveEnvelope,
   type StanzaDriveEnvelopeV1,
@@ -56,6 +59,7 @@ import {
   applyStanzaConflictChoices,
   formatStanzaDriveMergeReport,
   mergeDriveRowsIntoLocalLibrary,
+  restoreStanzaSnapshotRows,
   type StanzaDriveMergeReport,
 } from '../drive/stanzaDriveMerge';
 import {
@@ -79,19 +83,12 @@ import {
   stanzaDriveFolderUrl,
 } from '../drive/stanzaDriveSyncMeta';
 import {
-  clearStanzaDriveTombstone,
-  getStanzaDriveTombstoneFileIds,
-  unionStanzaDriveTombstones,
+  removedDriveSongs,
+  removedSongRows,
+  restoreStanzaSong,
+  stanzaGoneIds,
+  STANZA_TOMBSTONES,
 } from '../drive/stanzaDriveTombstones';
-import {
-  clearStanzaLocalSongTombstone,
-  getStanzaLocalSongTombstoneIds,
-  unionStanzaLocalSongTombstones,
-} from '../drive/stanzaLocalSongTombstones';
-import {
-  getStanzaYoutubeTombstoneVideoIds,
-  unionStanzaYoutubeTombstones,
-} from '../drive/stanzaYoutubeTombstones';
 import {
   findLatestPrePullSnapshot,
   listStanzaDriveUndoSnapshots,
@@ -107,6 +104,7 @@ import {
 } from '../../shared/drive/labsDriveSyncGuard';
 import {
   LabsDriveRemoteChangedError,
+  labsDriveAlreadyHolds,
   labsDriveBaselineAt,
   labsDriveRemoteMovedSinceBaseline,
   runLabsDriveWriteWithReconcile,
@@ -116,7 +114,7 @@ import {
   formatLabsDriveSyncError,
   LABS_DRIVE_SYNC_PAUSED_IDLE_MESSAGE,
 } from '../../shared/drive/labsDriveSyncMessages';
-import { useLabsDrivePortfolioAutoSync } from '../../shared/drive/useLabsDrivePortfolioAutoSync';
+import { readPersistedNeedsPush, useLabsDrivePortfolioAutoSync } from '../../shared/drive/useLabsDrivePortfolioAutoSync';
 import { useLabsPortfolioHistoryRecovery } from '../../shared/drive/useLabsPortfolioHistoryRecovery';
 import { labsBlockingJobsActive, useLabsBlockingJobs } from '../../shared/jobs/LabsBlockingJobContext';
 
@@ -135,18 +133,92 @@ export type StanzaDriveBackupConflictState = {
   reasons?: StanzaDriveConflictReason[];
 };
 
+/** A pulled `progress.json`, with what is needed to settle it against the library. */
+type PulledStanzaFile = { json: string; modifiedTime: string | undefined; envelope: StanzaDriveEnvelopeV1 };
+
+const stanzaRowBase = createLabsDriveRowBase({
+  appFolderName: LABS_DRIVE_APP_FOLDER_STANZA,
+  lists: ['songs'],
+  fieldCount: STANZA_SONG_MERGED_FIELDS.length,
+  newestWins: { metronomeSongCalibration: 'value', metronomeBySegmentId: 'map' },
+  lastSyncedAt: () => readStanzaDriveSyncMeta().lastCloudModifiedTime,
+  deviceFields: ['stems', 'driveSourceFileId', 'driveMainMediaBytesFingerprint', 'localMediaFingerprint'],
+});
+
+/** Leave a difference only where this device and Drive both changed a field since they last agreed. */
+function settleStanzaSongs(localRows: StanzaSong[], { json, modifiedTime, envelope }: PulledStanzaFile) {
+  const { local, remote } = stanzaRowBase.settle({
+    json,
+    modifiedTime,
+    local: { songs: localRows },
+    saved: { songs: stanzaSongsForDrive(localRows) },
+    remote: envelope,
+  });
+  return { localRows: local.songs, remoteSongs: remote.songs };
+}
+
+/** Set while a merge writes songs: those writes are no edits, so they start no push. */
+let stanzaDriveMergeWriting = false;
+
+/** Fields that a download, a thumbnail or an analysis writes on this device. None of it is an edit. */
+const DEVICE_ONLY_SONG_FIELDS = new Set([
+  'localAudioBlob',
+  'localVideoThumbnailBlob',
+  'localMediaFingerprint',
+  'driveMainMediaBytesFingerprint',
+  'analysisCache',
+]);
+
+/** Dexie names every list as changed on a `put`, so compare the values. */
+function isStanzaSongEdit(changes: Record<string, unknown>, before: StanzaSong): boolean {
+  return Object.entries(changes).some(
+    ([field, value]) =>
+      !DEVICE_ONLY_SONG_FIELDS.has(field) &&
+      JSON.stringify(value) !== JSON.stringify(before[field as keyof StanzaSong]),
+  );
+}
+
 /**
- * Module-level flag set while a Drive→local merge is rewriting the songs table. The auto-push
- * effect's Dexie hook listener checks this so its own merge writes don't immediately schedule a
- * push back to Drive (which would clobber the same data we just pulled).
+ * True when Drive has the same songs, none older than ours, and no edit waits.
+ *
+ * For the first pull, before this device knows what it last shared with Drive: the merge may then
+ * keep our copy of a field, and sending that would put an old value over another device's edit.
  */
-let stanzaDriveMergeInProgress = false;
+function stanzaHasNothingToSend(local: StanzaDriveEnvelopeV1, remote: StanzaDriveEnvelopeV1): boolean {
+  const remoteClock = new Map(remote.songs.map((song) => [song.id, song.updatedAt]));
+  return (
+    local.songs.length === remote.songs.length &&
+    // Removals and songs brought back.
+    labsDriveAlreadyHolds(JSON.stringify(remote), JSON.stringify({ ...local, songs: remote.songs })) &&
+    local.songs.every((song) => song.updatedAt <= (remoteClock.get(song.id) ?? -Infinity)) &&
+    !readPersistedNeedsPush(LABS_DRIVE_APP_FOLDER_STANZA)
+  );
+}
 
-/** True while a manual merge / backup / restore holds the library (blocks debounced auto-push). */
-const stanzaDriveBulkSyncInProgressRef = { current: false };
-
-function stanzaDriveSyncOperationInProgress(): boolean {
-  return stanzaDriveMergeInProgress || stanzaDriveBulkSyncInProgressRef.current || labsBlockingJobsActive();
+/**
+ * True when all this device has over Drive is songs that Drive lists as removed. It keeps them by
+ * design (ADR 0006) but must not send them: the device that removed them would answer, and so on.
+ */
+function stanzaOnlyHoldsRemovedSongs(local: StanzaDriveEnvelopeV1, remote: StanzaDriveEnvelopeV1): boolean {
+  const onDrive = new Set(remote.songs.map((song) => song.id));
+  const removedKeys = new Set([
+    ...(remote.deletedLocalSongIds ?? []).map((t) => t.songId),
+    ...(remote.deletedYoutubeVideoIds ?? []).map((t) => t.videoId),
+    ...(remote.deletedDriveSourceFileIds ?? []).map((t) => t.fileId),
+  ]);
+  const keysOf = (song: StanzaDriveEnvelopeV1['songs'][number]) => [song.id, song.ytId, song.driveSourceFileId];
+  const held = local.songs.filter((s) => !onDrive.has(s.id) && keysOf(s).some((key) => key && removedKeys.has(key)));
+  if (held.length === 0) return false;
+  const heldKeys = new Set(held.flatMap(keysOf));
+  // The merge forgets the removal of a song it keeps. Any other difference is news for Drive, such as
+  // an undo here that is newer than the removal.
+  const sameRemovals = STANZA_TOMBSTONES.every((store) => {
+    const here = new Set(store.readEnvelope(local).map((t) => JSON.stringify(t)));
+    const onlyOnDrive = store.readEnvelope(remote).filter((t) => !here.delete(JSON.stringify(t)));
+    return here.size === 0 && onlyOnDrive.every((t) => Object.values(t).some((value) => heldKeys.has(value)));
+  });
+  const rest = local.songs.filter((song) => !held.includes(song));
+  return sameRemovals && labsDriveAlreadyHolds(JSON.stringify(remote), JSON.stringify({ ...remote, songs: rest }));
 }
 
 /**
@@ -162,21 +234,22 @@ async function persistMergedSongs(
   nextRows: StanzaSong[],
   basedOn: readonly StanzaSong[],
 ): Promise<void> {
-  stanzaDriveMergeInProgress = true;
-  try {
-    await stanzaDb.transaction('rw', stanzaDb.songs, async () => {
-      const live = await stanzaDb.songs.toArray();
-      const plan = planStanzaMergePersist({ live, nextRows, basedOn });
+  await stanzaDb.transaction('rw', stanzaDb.songs, async () => {
+    const live = await stanzaDb.songs.toArray();
+    const plan = planStanzaMergePersist({ live, nextRows, basedOn });
+    // Only now: before the transaction starts, another edit may still write.
+    stanzaDriveMergeWriting = true;
+    try {
       for (const id of plan.deleteIds) {
         await stanzaDb.songs.delete(id);
       }
       for (const r of plan.puts) {
         await stanzaDb.songs.put(r);
       }
-    });
-  } finally {
-    stanzaDriveMergeInProgress = false;
-  }
+    } finally {
+      stanzaDriveMergeWriting = false;
+    }
+  });
 }
 
 /**
@@ -231,7 +304,7 @@ async function tryHydrateLibraryFromDrive(opts?: {
 }
 
 async function mergeRemoteEnvelopeIntoLocal(
-  remoteEnvelope: StanzaDriveEnvelopeV1,
+  pulled: PulledStanzaFile,
   opts?: { accessToken?: string; hydrateInteractive?: boolean; skipBulkHydrate?: boolean },
 ): Promise<{
   added: number;
@@ -242,33 +315,16 @@ async function mergeRemoteEnvelopeIntoLocal(
   markersRecoveredFromLocal: number;
   report: StanzaDriveMergeReport;
 }> {
-  if (remoteEnvelope.deletedDriveSourceFileIds?.length) {
-    unionStanzaDriveTombstones(remoteEnvelope.deletedDriveSourceFileIds);
-  }
-  if (remoteEnvelope.deletedYoutubeVideoIds?.length) {
-    unionStanzaYoutubeTombstones(remoteEnvelope.deletedYoutubeVideoIds);
-  }
-  if (remoteEnvelope.deletedLocalSongIds?.length) {
-    unionStanzaLocalSongTombstones(remoteEnvelope.deletedLocalSongIds);
-  }
-  const tombstoneFileIds = getStanzaDriveTombstoneFileIds();
-  const youtubeTombstoneVideoIds = getStanzaYoutubeTombstoneVideoIds();
-  const localSongTombstoneIds = getStanzaLocalSongTombstoneIds();
+  const remoteEnvelope = pulled.envelope;
   const localRows = await stanzaDb.songs.toArray();
+  const settled = settleStanzaSongs(localRows, pulled);
   const { nextRows, remappedIds, report, staleTombstoneFileIds, staleLocalSongTombstoneIds } =
-    mergeDriveRowsIntoLocalLibrary(localRows, remoteEnvelope.songs, {
-      tombstoneFileIds,
-      youtubeTombstoneVideoIds,
-      localSongTombstoneIds,
-    });
-  await persistMergedSongs(nextRows, localRows);
+    mergeDriveRowsIntoLocalLibrary(settled.localRows, settled.remoteSongs, stanzaGoneIds(remoteEnvelope));
+  await stanzaRowBase.whileMerging(() => persistMergedSongs(nextRows, localRows));
+  stanzaRowBase.pulled(pulled.json, pulled.modifiedTime, { songs: stanzaSongsForDrive(nextRows) });
   await remapStanzaTakesForConsolidation(remappedIds);
-  for (const fid of staleTombstoneFileIds) {
-    clearStanzaDriveTombstone(fid);
-  }
-  for (const id of staleLocalSongTombstoneIds) {
-    clearStanzaLocalSongTombstone(id);
-  }
+  removedDriveSongs.forget(staleTombstoneFileIds);
+  removedSongRows.forget(staleLocalSongTombstoneIds);
   await tryHydrateLibraryFromDrive({
     accessToken: opts?.accessToken,
     interactive: opts?.hydrateInteractive,
@@ -279,6 +335,12 @@ async function mergeRemoteEnvelopeIntoLocal(
     if (encoreRootId) {
       const overlay = await readStanzaPracticeOverlayFromDrive(opts.accessToken, encoreRootId);
       if (overlay) {
+        // Skip what `progress.json` just brought: merged again here, without the base, it would put the
+        // other device's old mix and tempo over an edit made on this one.
+        const brought = buildStanzaPracticeOverlayFromRows(remoteEnvelope.songs as StanzaSong[]).entries;
+        overlay.entries = Object.fromEntries(
+          Object.entries(overlay.entries).filter(([key, entry]) => entry.updatedAt > (brought[key]?.updatedAt ?? -1)),
+        );
         const overlayRows = await stanzaDb.songs.toArray();
         const mergedOverlay = mergeStanzaPracticeOverlayIntoRows(overlayRows, overlay);
         await persistMergedSongs(mergedOverlay, overlayRows);
@@ -340,7 +402,19 @@ export function useStanzaDriveBackup() {
   const lastMergeBasisRef = useRef<readonly StanzaSong[] | null>(null);
   /** The Drive version local state includes; a write over any other version pulls first. */
   const writeBaselineRef = useRef<LabsDriveWriteBaseline>(null);
+  /**
+   * What Drive holds as of `writeBaselineRef`, as this device would write it; null when unknown,
+   * and the next push then writes.
+   */
+  const baselineJsonRef = useRef<string | null>(null);
   const [syncPaused, setSyncPaused] = useState(false);
+  /**
+   * A pull found songs that need the person's choice, and no pull has merged since. Pushes wait,
+   * also after "Decide later": a push would only pull again and reopen the dialog.
+   */
+  const questionWaitsRef = useRef(false);
+  /** The file the open question is about. */
+  const questionPullRef = useRef<PulledStanzaFile | null>(null);
 
   const allowAutoPush = useCallback(
     () => labsDriveAutoPushAllowed(sessionPullSucceededRef.current, manualBackupSucceededRef.current),
@@ -349,6 +423,7 @@ export function useStanzaDriveBackup() {
 
   const markPullSucceeded = useCallback(() => {
     sessionPullSucceededRef.current = true;
+    questionWaitsRef.current = false;
     setSyncPaused(false);
   }, []);
 
@@ -397,34 +472,43 @@ export function useStanzaDriveBackup() {
     const token = await ensureLabsGoogleAccessTokenForDrive({ interactive: !opts?.silent });
     const refs = await ensureLabsDrivePortfolioProgressLayout(token, LABS_DRIVE_APP_FOLDER_STANZA);
     const writeOnce = async () => {
-      await syncStanzaLibraryMainMediaToDrive(token, refs.appFolderId);
-      await syncStanzaLibraryStemsToDrive(token, refs.appFolderId);
       const metaBefore = await getLabsDriveProgressFileMeta(token, refs.progressFileId);
       // Write only over the version local already includes (red-team #10).
       if (labsDriveRemoteMovedSinceBaseline(writeBaselineRef.current, metaBefore)) {
         throw new LabsDriveRemoteChangedError(LABS_DRIVE_APP_FOLDER_STANZA);
       }
+      await syncStanzaLibraryMainMediaToDrive(token, refs.appFolderId);
+      await syncStanzaLibraryStemsToDrive(token, refs.appFolderId);
       const envelope = await buildStanzaDriveEnvelope();
       const body = serializeStanzaDriveEnvelope(envelope);
+      if (opts?.silent && labsDriveAlreadyHolds(baselineJsonRef.current, body)) return;
       // If-Match pins the write to the version just checked.
-      const written = await writeLabsDriveProgressJson(token, refs.progressFileId, body, metaBefore.etag);
-      // The PATCH response names the version this device wrote; a later metadata read
-      // could already be another device's save.
+      const written = await writeLabsDriveProgressJson(
+        token,
+        refs.progressFileId,
+        stanzaRowBase.beforeWrite(body),
+        metaBefore.etag,
+      );
+      stanzaRowBase.written(written.modifiedTime);
+      // The PATCH response names the version this device wrote. Record it at once: a page that closes
+      // first would ask about its own save. A later metadata read could already be another device's.
       writeBaselineRef.current = labsDriveBaselineAt(written.modifiedTime);
+      baselineJsonRef.current = null;
+      patchStanzaDriveSyncMeta({
+        lastCloudModifiedTime: written.modifiedTime,
+        lastBackupExportedAt: envelope.exportedAt,
+        driveAppFolderId: refs.appFolderId,
+        driveProgressFileId: refs.progressFileId,
+        lastAutoPushAt: Date.now(),
+      });
       const encoreRootId = await resolveEncoreAppFolderId(token);
       if (encoreRootId) {
         const rows = await stanzaDb.songs.toArray();
         const overlay = buildStanzaPracticeOverlayFromRows(rows);
         await writeStanzaPracticeOverlayToDrive(token, encoreRootId, overlay);
       }
-      const metaAfter = await getLabsDriveProgressFileMeta(token, refs.progressFileId);
-      patchStanzaDriveSyncMeta({
-        lastCloudModifiedTime: metaAfter.modifiedTime,
-        lastBackupExportedAt: envelope.exportedAt,
-        driveAppFolderId: refs.appFolderId,
-        driveProgressFileId: refs.progressFileId,
-        lastAutoPushAt: Date.now(),
-      });
+      // Last, so a push that failed above runs again in full.
+      baselineJsonRef.current = body;
       setSyncMetaTick((n) => n + 1);
       setLatestRemoteEnvelope(envelope);
       if (!opts?.silent) {
@@ -471,13 +555,15 @@ export function useStanzaDriveBackup() {
       }
       const syncMetaBefore = readStanzaDriveSyncMeta();
       const localRows = await stanzaDb.songs.toArray();
-      if (remoteEnvelope) {
+      const pulled = remoteEnvelope && { json, modifiedTime: meta.modifiedTime, envelope: remoteEnvelope };
+      if (remoteEnvelope && pulled) {
         const analysis = analyzeStanzaConflict({
           syncMeta: syncMetaBefore,
-          localRows,
-          remoteSongs: remoteEnvelope.songs,
+          ...settleStanzaSongs(localRows, pulled),
         });
         if (shouldBlockSyncForConflict(analysis)) {
+          questionWaitsRef.current = true;
+          questionPullRef.current = pulled;
           setLatestRemoteEnvelope(remoteEnvelope);
           setConflict({
             driveModifiedTime: meta.modifiedTime ?? '',
@@ -495,32 +581,44 @@ export function useStanzaDriveBackup() {
           return { conflictPrompt: true as const };
         }
       }
-      patchStanzaDriveSyncMeta({
-        driveAppFolderId: refs.appFolderId,
-        driveProgressFileId: refs.progressFileId,
-        lastCloudModifiedTime: meta.modifiedTime,
-        // Mark the local "last seen export" so subsequent auto-pushes don't trigger the
-        // first-device conflict UI; we've now seen what's there.
-        lastBackupExportedAt: remoteEnvelope?.exportedAt,
-        lastAutoPullAt: Date.now(),
-      });
-      setSyncMetaTick((n) => n + 1);
+      const recordSeen = () => {
+        patchStanzaDriveSyncMeta({
+          driveAppFolderId: refs.appFolderId,
+          driveProgressFileId: refs.progressFileId,
+          lastCloudModifiedTime: meta.modifiedTime,
+          // Mark the local "last seen export" so subsequent auto-pushes don't trigger the
+          // first-device conflict UI; we've now seen what's there.
+          lastBackupExportedAt: remoteEnvelope?.exportedAt,
+          lastAutoPullAt: Date.now(),
+        });
+        setSyncMetaTick((n) => n + 1);
+      };
       // `meta` was read before the content, so if Drive moved in between, this baseline is
       // older than what merged and the next write pulls again. Never the reverse.
       const pulledBaseline: LabsDriveWriteBaseline = { modifiedTime: meta.modifiedTime };
-      if (!remoteEnvelope) {
+      if (!remoteEnvelope || !pulled) {
+        recordSeen();
         writeBaselineRef.current = pulledBaseline;
+        baselineJsonRef.current = null;
         markPullSucceeded();
         if (!opts?.silent) setMessage('No Stanza backup on Drive yet.');
         return { added: 0, updatedFromRemote: 0, keptLocal: 0, collapsedDupes: 0 };
       }
       setLatestRemoteEnvelope(remoteEnvelope);
       await snapshotLocalLibraryBeforeMerge('pre-pull');
-      const result = await mergeRemoteEnvelopeIntoLocal(remoteEnvelope, {
+      const agreedBefore = stanzaRowBase.knows(json, meta.modifiedTime);
+      const result = await mergeRemoteEnvelopeIntoLocal(pulled, {
         accessToken: token,
         hydrateInteractive: !opts?.silent,
       });
+      recordSeen();
       writeBaselineRef.current = pulledBaseline;
+      const localEnvelope = await buildStanzaDriveEnvelope();
+      baselineJsonRef.current =
+        stanzaOnlyHoldsRemovedSongs(localEnvelope, remoteEnvelope) ||
+        (!agreedBefore && result.collapsedDupes === 0 && stanzaHasNothingToSend(localEnvelope, remoteEnvelope))
+          ? serializeStanzaDriveEnvelope(localEnvelope)
+          : json;
       markPullSucceeded();
       setSyncMetaTick((n) => n + 1);
       if (!opts?.silent) {
@@ -544,12 +642,50 @@ export function useStanzaDriveBackup() {
   );
   pullFromDriveAndMergeRef.current = pullFromDriveAndMerge;
 
+  const handleAutoPullError = useCallback((msg: string) => {
+    setMessage(msg);
+    setSyncPaused(true);
+  }, []);
+
+  const handleAutoPushError = useCallback((msg: string) => {
+    setMessage(msg);
+  }, []);
+
+  const { scheduleAutoPush, resumeAutoPush } = useLabsDrivePortfolioAutoSync({
+    enabled: testerResolved && testerOk,
+    persistKey: LABS_DRIVE_APP_FOLDER_STANZA,
+    allowAutoPush: () => allowAutoPush() && !questionWaitsRef.current,
+    pullFromDriveAndMerge,
+    flushDriveWrite,
+    isMergeInProgress: () => labsDriveSyncRunsHere(LABS_DRIVE_APP_FOLDER_STANZA) || labsBlockingJobsActive(),
+    onAutoPullError: handleAutoPullError,
+    onAutoSyncRecovered: (error) => setMessage((shown) => (shown === error ? null : shown)),
+    onAutoPushError: handleAutoPushError,
+    subscribeLocalChanges: (onChange) => {
+      const dexieListener = () => {
+        if (!stanzaDriveMergeWriting) onChange();
+      };
+      const updateListener = (changes: object, _id: string, before: StanzaSong) => {
+        if (isStanzaSongEdit(changes as Record<string, unknown>, before)) dexieListener();
+      };
+      stanzaDb.songs.hook('creating', dexieListener);
+      stanzaDb.songs.hook('updating', updateListener);
+      stanzaDb.songs.hook('deleting', dexieListener);
+      return () => {
+        stanzaDb.songs.hook('creating').unsubscribe(dexieListener);
+        stanzaDb.songs.hook('updating').unsubscribe(updateListener);
+        stanzaDb.songs.hook('deleting').unsubscribe(dexieListener);
+      };
+    },
+  });
+
   const onSignIn = useCallback(async () => {
     setMessage(null);
     setBusy(true);
     try {
       await ensureLabsGoogleAccessTokenForDrive({ interactive: true });
       await pullFromDriveAndMerge({ silent: false });
+      resumeAutoPush();
     } catch (e) {
       const msg =
         e instanceof DriveHttpError
@@ -561,12 +697,11 @@ export function useStanzaDriveBackup() {
     } finally {
       setBusy(false);
     }
-  }, [pullFromDriveAndMerge]);
+  }, [pullFromDriveAndMerge, resumeAutoPush]);
 
   const onBackup = useCallback(async () => {
     setMessage(null);
     setBusy(true);
-    stanzaDriveBulkSyncInProgressRef.current = true;
     try {
       await withBlockingJob('Backing up to Google Drive…', async () => {
         await ensureLabsGoogleAccessTokenForDrive({ interactive: true });
@@ -589,7 +724,6 @@ export function useStanzaDriveBackup() {
             : 'Backup failed.';
       setMessage(msg);
     } finally {
-      stanzaDriveBulkSyncInProgressRef.current = false;
       setBusy(false);
     }
   }, [flushDriveWrite, markManualBackupSucceeded, pullFromDriveAndMerge, withBlockingJob]);
@@ -603,8 +737,7 @@ export function useStanzaDriveBackup() {
     async (choices: Map<string, LabsPortfolioConflictChoice>) => {
       if (!conflict) return;
       setBusy(true);
-      stanzaDriveBulkSyncInProgressRef.current = true;
-      try {
+    try {
         await withBlockingJob('Applying sync choices…', async () => {
           await snapshotLocalLibraryBeforeMerge('pre-merge');
           const localRows = await stanzaDb.songs.toArray();
@@ -613,15 +746,17 @@ export function useStanzaDriveBackup() {
             const id = key.includes(':') ? key.slice(key.indexOf(':') + 1) : key;
             bySongId.set(id, choice);
           }
+          const asked = questionPullRef.current?.envelope === conflict.remoteEnvelope ? questionPullRef.current : null;
           const { nextRows, remappedIds, report } = applyStanzaConflictChoices({
-            localRows,
-            remoteSongs: conflict.remoteEnvelope.songs,
+            ...(asked ? settleStanzaSongs(localRows, asked) : { localRows, remoteSongs: conflict.remoteEnvelope.songs }),
             choices: bySongId,
             // Same tombstones the auto-pull merge honours; omitting them resurrected deleted songs.
-            tombstoneFileIds: getStanzaDriveTombstoneFileIds(),
-            youtubeTombstoneVideoIds: getStanzaYoutubeTombstoneVideoIds(),
+            ...stanzaGoneIds(conflict.remoteEnvelope),
           });
-          await persistMergedSongs(nextRows, localRows);
+          await stanzaRowBase.whileMerging(() => persistMergedSongs(nextRows, localRows));
+          if (asked) {
+            stanzaRowBase.pulled(asked.json, asked.modifiedTime, { songs: stanzaSongsForDrive(nextRows) }, new Set(bySongId.keys()));
+          }
           await remapStanzaTakesForConsolidation(remappedIds);
           patchStanzaDriveSyncMeta({
             lastCloudModifiedTime: conflict.driveModifiedTime,
@@ -632,11 +767,14 @@ export function useStanzaDriveBackup() {
           // during the resolve may have found a newer conflict. If Drive moved since, the
           // flush below pulls first.
           writeBaselineRef.current = labsDriveBaselineAt(conflict.driveModifiedTime);
+          baselineJsonRef.current = null;
           markPullSucceeded();
           setLatestRemoteEnvelope(conflict.remoteEnvelope);
           setMessage(`${formatMergeUserMessage(report, 'Merged library (')}, then saved to Drive.`);
           setSyncMetaTick((n) => n + 1);
           setConflict(null);
+          // If the flush below fails, the merged library still has to reach Drive.
+          scheduleAutoPush();
           await flushDriveWrite();
           markManualBackupSucceeded();
         });
@@ -649,9 +787,9 @@ export function useStanzaDriveBackup() {
               : 'Merge or backup failed.';
         setMessage(msg);
       } finally {
-        stanzaDriveBulkSyncInProgressRef.current = false;
         setBusy(false);
       }
+      resumeAutoPush();
     },
     [
       conflict,
@@ -659,6 +797,8 @@ export function useStanzaDriveBackup() {
       formatMergeUserMessage,
       markManualBackupSucceeded,
       markPullSucceeded,
+      resumeAutoPush,
+      scheduleAutoPush,
       withBlockingJob,
     ],
   );
@@ -690,19 +830,12 @@ export function useStanzaDriveBackup() {
         await snapshotLocalLibraryBeforeMerge('pre-restore');
         // Snapshot restore is the user's explicit "go back to that state" intent — we do NOT
         // pass tombstones to the merge here, so previously-removed rows in the snapshot come
-        // back. Tombstones for any restored `driveSourceFileId` are then cleared so subsequent
-        // pushes don't immediately re-broadcast the deletion.
-        const { nextRows, remappedIds, report } = mergeDriveRowsIntoLocalLibrary(localRows, env.songs);
+        // back, and `restoreStanzaSong` keeps them back on the next sync.
+        const { nextRows, remappedIds, report } = restoreStanzaSnapshotRows(localRows, env.songs);
         await persistMergedSongs(nextRows, localRows);
+        scheduleAutoPush();
         await remapStanzaTakesForConsolidation(remappedIds);
-        const restoredDriveFileIds = new Set<string>();
-        for (const row of nextRows) {
-          const fid = row.driveSourceFileId?.trim();
-          if (fid) restoredDriveFileIds.add(fid);
-        }
-        for (const fid of restoredDriveFileIds) {
-          clearStanzaDriveTombstone(fid);
-        }
+        env.songs.forEach(restoreStanzaSong);
         const token = await ensureLabsGoogleAccessTokenForDrive({ interactive: true });
         await tryHydrateLibraryFromDrive({
           accessToken: token,
@@ -724,7 +857,7 @@ export function useStanzaDriveBackup() {
         setBusy(false);
       }
     },
-    [confirmRestoreSnapshot],
+    [confirmRestoreSnapshot, scheduleAutoPush],
   );
 
   const restoreLatestPrePullSnapshot = useCallback(async () => {
@@ -748,69 +881,28 @@ export function useStanzaDriveBackup() {
     setBusy(true);
     try {
       await pullFromDriveAndMerge({ silent: false });
+      resumeAutoPush();
       setRestoreOpen(false);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Restore from Drive failed.');
     } finally {
       setBusy(false);
     }
-  }, [pullFromDriveAndMerge]);
-
-  const handleAutoPullError = useCallback((msg: string) => {
-    setMessage(msg);
-    setSyncPaused(true);
-  }, []);
-
-  const handleAutoPushError = useCallback((msg: string) => {
-    setMessage(msg);
-  }, []);
-
-  const { notifyAutoPushCompleted } = useLabsDrivePortfolioAutoSync({
-    enabled: testerResolved && testerOk,
-    persistKey: LABS_DRIVE_APP_FOLDER_STANZA,
-    allowAutoPush,
-    pullFromDriveAndMerge,
-    flushDriveWrite,
-    isMergeInProgress: stanzaDriveSyncOperationInProgress,
-    onAutoPullError: handleAutoPullError,
-    onAutoPushError: handleAutoPushError,
-    afterSilentAutoPull: async (result) => {
-      const pullResult = result as { conflictPrompt?: boolean; collapsedDupes?: number } | undefined;
-      if (pullResult?.conflictPrompt) return;
-      if ((pullResult?.collapsedDupes ?? 0) > 0) {
-        try {
-          await flushDriveWrite({ silent: true });
-          notifyAutoPushCompleted();
-        } catch {
-          /* next user edit retries */
-        }
-      }
-    },
-    subscribeLocalChanges: (onChange) => {
-      const dexieListener = () => onChange();
-      stanzaDb.songs.hook('creating', dexieListener);
-      stanzaDb.songs.hook('updating', dexieListener);
-      stanzaDb.songs.hook('deleting', dexieListener);
-      return () => {
-        stanzaDb.songs.hook('creating').unsubscribe(dexieListener);
-        stanzaDb.songs.hook('updating').unsubscribe(dexieListener);
-        stanzaDb.songs.hook('deleting').unsubscribe(dexieListener);
-      };
-    },
-  });
+  }, [pullFromDriveAndMerge, resumeAutoPush]);
 
   const retryPullFromDrive = useCallback(async () => {
     setMessage(null);
     setBusy(true);
     try {
       await pullFromDriveAndMerge({ silent: false });
+      resumeAutoPush();
     } catch (e) {
       setMessage(formatLabsDriveSyncError(e, 'pull'));
       setSyncPaused(true);
     } finally {
       setBusy(false);
     }
-  }, [pullFromDriveAndMerge]);
+  }, [pullFromDriveAndMerge, resumeAutoPush]);
 
   // Re-read sync meta on every meaningful change so consumers see fresh `lastCloudModifiedTime`
   // / `lastAutoPullAt` without re-rendering for unrelated reasons.
@@ -837,22 +929,9 @@ export function useStanzaDriveBackup() {
       // pre-merge undo snapshot in between. `onMergePayload` needs the rows this merge was
       // computed from to know which rows it is entitled to delete, so hand them across.
       lastMergeBasisRef.current = local;
-      const tombstoneFileIds = getStanzaDriveTombstoneFileIds();
-      const youtubeTombstoneVideoIds = getStanzaYoutubeTombstoneVideoIds();
-      const localSongTombstoneIds = getStanzaLocalSongTombstoneIds();
-      const { nextRows, remappedIds, staleTombstoneFileIds, staleLocalSongTombstoneIds } =
-        mergeDriveRowsIntoLocalLibrary(local, remote, {
-          tombstoneFileIds,
-          youtubeTombstoneVideoIds,
-          localSongTombstoneIds,
-        });
+      const { nextRows, remappedIds } = restoreStanzaSnapshotRows(local, remote);
+      remote.forEach(restoreStanzaSong);
       await remapStanzaTakesForConsolidation(remappedIds);
-      for (const fid of staleTombstoneFileIds) {
-        clearStanzaDriveTombstone(fid);
-      }
-      for (const id of staleLocalSongTombstoneIds) {
-        clearStanzaLocalSongTombstone(id);
-      }
       return nextRows;
     },
     onMergePayload: async (songs) => {

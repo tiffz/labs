@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { labsPortfolioConflictKey } from '../../shared/drive/labsPortfolioConflictAnalysis';
+import type { GesturePack } from '../types';
 import {
+  applyGestureConflictChoices,
   formatGestureDriveMergeReport,
   gestureMergeReportHasUserVisibleRemoteChanges,
   mergeGestureSyncPayload,
@@ -18,6 +21,7 @@ describe('mergeGestureSyncPayload', () => {
           lastDrawnAt: '2026-01-02T00:00:00.000Z',
           totalMs: 60_000,
           sessionCount: 1,
+          byDevice: { laptop: { totalMs: 60_000, sessionCount: 1 } },
         },
       ],
     };
@@ -32,6 +36,7 @@ describe('mergeGestureSyncPayload', () => {
           lastDrawnAt: '2026-01-03T00:00:00.000Z',
           totalMs: 120_000,
           sessionCount: 2,
+          byDevice: { tablet: { totalMs: 120_000, sessionCount: 2 } },
         },
       ],
     };
@@ -41,6 +46,26 @@ describe('mergeGestureSyncPayload', () => {
     expect(payload.drawHistory[0]?.sessionCount).toBe(3);
     expect(payload.drawHistory[0]?.firstDrawnAt).toBe('2025-12-31T00:00:00.000Z');
     expect(payload.drawHistory[0]?.lastDrawnAt).toBe('2026-01-03T00:00:00.000Z');
+  });
+
+  it('keeps the larger count for records from before devices were told apart', () => {
+    // Shares unknown: 1 and 2 may be the same draws, so adding them could count one twice.
+    const row = (sessionCount: number) => ({
+      packs: [],
+      packFiles: [],
+      drawHistory: [
+        {
+          driveFileId: 'f1',
+          packId: 'p1',
+          firstDrawnAt: '2026-01-01T00:00:00.000Z',
+          lastDrawnAt: '2026-01-02T00:00:00.000Z',
+          totalMs: 60_000 * sessionCount,
+          sessionCount,
+        },
+      ],
+    });
+    const { payload } = mergeGestureSyncPayload(row(1), row(2));
+    expect(payload.drawHistory[0]).toMatchObject({ sessionCount: 2, totalMs: 120_000 });
   });
 
   it('unions packs by drive folder id', () => {
@@ -313,5 +338,43 @@ describe('mergeGestureSyncPayload', () => {
     expect(report.packsUpdatedFromRemote).toBe(1);
     expect(formatGestureDriveMergeReport(report)).toBe('updated 1 pack from Drive');
     expect(gestureMergeReportHasUserVisibleRemoteChanges(report)).toBe(true);
+  });
+});
+
+describe('applyGestureConflictChoices', () => {
+  const pack = (extra: Partial<GesturePack>): GesturePack => ({
+    id: 'p1',
+    driveFolderId: 'folder-1',
+    name: 'Pack',
+    linkedAt: '2026-01-01T00:00:00.000Z',
+    lastIndexedAt: '2026-01-01T00:00:00.000Z',
+    ...extra,
+  });
+  const photo = (id: string) => ({ driveFileId: id, packId: 'p1', name: `${id}.jpg`, mimeType: 'image/jpeg' });
+  const local = { packs: [pack({ name: 'Here', tags: ['here'] })], packFiles: [photo('a')], drawHistory: [] };
+  const remote = {
+    packs: [pack({ name: 'Drive', tags: ['drive'], notes: 'Only on Drive' })],
+    packFiles: [photo('b'), photo('deleted')],
+    drawHistory: [],
+  };
+  const apply = (choice: 'local' | 'remote', tombstonedFolderIds = new Set<string>()) =>
+    applyGestureConflictChoices(local, remote, new Map([[labsPortfolioConflictKey('pack', 'p1'), choice]]), {
+      tombstonedFolderIds,
+      tombstonedFileIds: new Set(['deleted']),
+    }).payload;
+
+  it.each([
+    ['local', 'Here'],
+    ['remote', 'Drive'],
+  ] as const)('keeps photos, tags and notes from both copies for choice=%s', (choice, name) => {
+    const payload = apply(choice);
+    expect(payload.packs).toHaveLength(1);
+    expect(payload.packs[0]).toMatchObject({ name, tags: ['here', 'drive'], notes: 'Only on Drive' });
+    expect(payload.packFiles.map((f) => f.driveFileId)).toEqual(['a', 'b']);
+  });
+
+  it('leaves a deleted collection deleted, whichever copy is picked', () => {
+    expect(apply('remote', new Set(['folder-1'])).packs).toEqual([]);
+    expect(apply('local', new Set(['folder-1'])).packs).toEqual([]);
   });
 });

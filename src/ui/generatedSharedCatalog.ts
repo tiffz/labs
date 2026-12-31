@@ -99,6 +99,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
   {"name":"useLabsEncoreGoogleIdentity","kind":"hook","path":"src/shared/google/useLabsEncoreGoogleSession.ts","summary":"Re-reads Encore-persisted Google identity from `localStorage` on sibling-tab `storage` events, window `focus`, and same-tab custom events."},
   {"name":"useLabsGoogleDriveNeedsSignIn","kind":"hook","path":"src/shared/google/useLabsGoogleDriveNeedsSignIn.ts","summary":"True when the user has a remembered Labs Google identity but no fresh access token (Drive sync paused until they sign in again from a button click)."},
   {"name":"useChartChordPlayback","kind":"hook","path":"src/shared/hooks/useChartChordPlayback.ts","summary":""},
+  {"name":"useDelayedSave","kind":"hook","path":"src/shared/hooks/useDelayedSave.ts","summary":"Saves that wait for a pause in typing, and are not dropped when the page changes."},
   {"name":"useDragDropHighlight","kind":"hook","path":"src/shared/hooks/useDragDropHighlight.ts","summary":"Depth-counter drag highlight — avoids flicker when crossing child elements."},
   {"name":"useHoldToRepeat","kind":"hook","path":"src/shared/hooks/useHoldToRepeat.ts","summary":"Repeat an action while a button is held."},
   {"name":"usePopoverScrollAnchorSync","kind":"hook","path":"src/shared/hooks/usePopoverScrollAnchorSync.ts","summary":"Keeps MUI `Popover` anchored while nested scroll containers move (e.g."},
