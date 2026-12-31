@@ -12,8 +12,8 @@ globs:
 
 Read [`DESIGN.md`](../../src/gesture/DESIGN.md).
 
-- Linen only: sage `#5f8566` on canvas `#e8e4dc`. No theme picker.
-- Flat: no drop shadows, offset borders or gradient headlines. Inter, sentence case, titles at weight 500. Main buttons are sage with a 0.5rem radius.
+- Linen only: sage on a warm canvas, with the values in `linenTheme.ts`. No theme picker.
+- Flat: no drop shadows, offset borders or gradient headlines. Sentence case. Titles use `--gesture-title-font`, buttons `--gesture-button-radius`, and the main button is sage.
 - Use `--gesture-*` from [`linenTheme.ts`](../../src/gesture/design/linenTheme.ts), and `getAppTheme('gesture')` for MUI. Style in `gesture.css` under `.gesture-app`, not hex in components.
 - Collection cards have no border; the preview strip carries the weight. Tabs are a segmented pill with a hover wash, no underline. Leave the account menu's look to `gesture.css`.
 

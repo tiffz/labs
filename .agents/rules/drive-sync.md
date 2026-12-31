@@ -30,6 +30,6 @@ Run the tests for what you touch: the app's `*DriveMerge.test.ts`; `useLabsDrive
 - Both need upload and download. A row with markers but no `localAudioBlob` and no `driveSourceFileId` is broken on every other device: never ship one.
 - `flushDriveWrite` uploads both before it writes `progress.json` (song rows only, `stanzaDriveEnvelope.ts`).
 - After every merge (auto-pull, conflict, undo restore), call `hydrateStanzaLibraryMainMediaFromDrive` and `hydrateStanzaLibraryStemsFromDrive`.
-- `confirmMergeThenUpload` calls `markPullSucceeded()` and patches the sync meta before it pushes.
+- A confirmed merge (`resolveConflictWithChoices`) marks the pull and patches the sync meta before it pushes.
 - A local row that cannot play takes the remote `driveSourceFileId` (`resolveDriveSourceFileIdForMerge`).
 - Run `stanzaDriveMainMediaSync`, `stanzaDriveStemSync` and `stanzaDriveMerge` tests.
