@@ -197,6 +197,16 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       expect(titles((await everywhere()).songs)).toEqual(['Added before signing in', 'From the phone']);
     });
 
+    it('leaves the name on Drive as it is when this device had one of its own, and adds its venues', async () => {
+      drive.writeLibrary([testSong('s1', 'From the phone')], [], { ownerDisplayName: 'Name on Drive', venueCatalog: ['The Cellar'] });
+      wait(MINUTE);
+      await laptop.saveRepertoireSettings({}, { ownerDisplayName: 'Name typed here', venueCatalog: ['Home'] });
+      await save(laptop);
+
+      expect(drive.readLibrary()).toMatchObject({ ownerDisplayName: 'Name on Drive', venueCatalog: ['Home', 'The Cellar'] });
+      expect(await laptop.settings()).toMatchObject({ ownerDisplayName: 'Name on Drive' });
+    });
+
     it('merges first when it is only a small save', async () => {
       drive.writeLibrary([testSong('s1', 'From the phone')]);
       await laptop.addSong(testSong('s2', 'From the laptop'));
@@ -512,6 +522,53 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       const { songs, performances } = await everywhere();
       expect(songs[0]).toMatchObject({ title: 'Start', journalMarkdown: 'An hour of notes', performanceKey: 'Eb' });
       expect(performances.map(({ notes }) => notes)).toEqual(['First show', 'Tonight']);
+    });
+
+    it('is named too when the phone has only logged a performance of it', async () => {
+      await phone.addPerformance(testPerformance('s1', 'Tonight', { id: 's1:tonight' }));
+      await laptop.deleteLibraryRows({ songIds: ['s1'] });
+      await save(laptop);
+      await save(phone);
+
+      expect(await sync(laptop)).toMatchObject({ ok: true, kept: ['Start'] });
+      expect(titles((await everywhere()).songs)).toEqual(['Other', 'Start']);
+    });
+
+    it('is named too when an old tab here has changed it', async () => {
+      await laptop.deleteLibraryRows({ songIds: ['s1'] });
+      await save(laptop);
+      await saveInOldTab(async (older) => {
+        await older.table('songs').put(testSong('s1', 'Start', { journalMarkdown: 'Old tab notes', updatedAt: new Date().toISOString() }));
+        await older.table('dirtySync').put(mark('song', 's1'));
+      });
+
+      expect(await sync(laptop)).toMatchObject({ ok: true, kept: ['Start'] });
+      expect(await laptop.song('s1')).toMatchObject({ journalMarkdown: 'Old tab notes' });
+    });
+
+    it('is named by the next sync when Drive refused the upload right after', async () => {
+      await deleteWhatThePhoneChanges();
+      await laptop.editSong('s2', { title: 'Other title' });
+      const { fetch: answer } = drive;
+      vi.stubGlobal('fetch', async (...request: Parameters<typeof fetch>) =>
+        request[1]?.method === 'PATCH' ? new Response('{}', { status: 400 }) : answer(...request),
+      );
+      expect(await sync(laptop)).toMatchObject({ ok: false });
+      vi.stubGlobal('fetch', answer);
+
+      expect(await sync(laptop)).toMatchObject({ ok: true, kept: ['Start'] });
+      expect((await sync(laptop)).kept).toBeUndefined();
+    });
+
+    it('is not named when the phone took its own delete back', async () => {
+      const { undo } = await phone.deleteLibraryRows({ songIds: ['s1'] });
+      await save(phone);
+      await sync(laptop);
+      await undo();
+      await save(phone);
+
+      expect((await sync(laptop)).kept).toBeUndefined();
+      expect(await titlesOn(laptop)).toEqual(['Other', 'Start']);
     });
 
     it('undo after the next sync loses nothing and asks nothing', async () => {
@@ -2028,6 +2085,21 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       const { songs } = await everywhere();
       expect(songs).toContainEqual(expect.objectContaining({ title: 'Start', performanceKey: 'Eb' }));
       expect(await asked(laptop)).toEqual([]);
+    });
+
+    it('does not put a name that older code had only read over a later one from the phone', async () => {
+      await sync(laptop);
+      await phone.saveRepertoireSettings({ ownerDisplayName: 'Old name' }, { ownerDisplayName: 'Typo' });
+      await save(phone);
+      await saveWithOlderCode(async (older) => {
+        const at = new Date().toISOString();
+        await older.table('repertoireExtras').update('default', { ownerDisplayName: 'Typo', updatedAt: at });
+        await older.table('syncMeta').update('default', { lastSyncedLocalMaxUpdatedAt: at, lastSuccessfulPullAt: at });
+      });
+      await phone.saveRepertoireSettings({ ownerDisplayName: 'Typo' }, { ownerDisplayName: 'New name' });
+      await save(phone);
+
+      expect(await everywhere()).toMatchObject({ settings: { ownerDisplayName: 'New name' } });
     });
 
     it('goes together with what this code had changed in the same performance before a rollback', async () => {

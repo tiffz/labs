@@ -23,6 +23,7 @@ import {
   songsOf,
   uniteWithFile,
   withEveryRow,
+  withNames,
   type Library,
   type Side,
 } from './repertoireLibraryMerge';
@@ -136,7 +137,8 @@ function lookAtOlderCode(isInStep: boolean): Promise<{ isChange: boolean; putBac
     if (olderTables === state.olderTables) return { isChange: false, putBack: 0 };
 
     const { library, settings, isUnsent } = await readOlderTables(tx);
-    const now = parseRepertoireWire(serializeRepertoireWire(library));
+    // Settings count by the clock that older code gave them, not by that of this look.
+    const now = { ...parseRepertoireWire(serializeRepertoireWire(library)), exportedAt: settings?.updatedAt ?? '' };
     const copies = await readCopies(state);
     const was = (await readCopy(OLDER_TABLES)) ?? NOTHING;
     const mine = await readLibrary();
@@ -186,6 +188,7 @@ function lookAtOlderCode(isInStep: boolean): Promise<{ isChange: boolean; putBac
       ...state,
       olderTables: isInStep ? olderTables : state.olderTables,
       questions: merge.questions,
+      kept: withNames(state.kept, sure.kept),
       edits: state.edits + (isChange ? 1 : 0),
     });
     return { isChange, putBack };

@@ -22,6 +22,7 @@ import {
   sameLibrary,
   uniteWithFile,
   withEveryRow,
+  withNames,
   type Library,
 } from './repertoireLibraryMerge';
 import { isShardedSyncEnabled, pullChangedShards } from './repertoireSharded';
@@ -211,11 +212,12 @@ async function mergeFile(state: LibraryStateRow, text: string, file: Library, mo
   if ((saves[state.device] ?? 0) > (state.saves[state.device] ?? 0)) state.device = crypto.randomUUID();
   state.saves = newestSaves(state.saves, saves);
   state.questions = merge.questions;
+  state.kept = withNames(state.kept, merge.kept);
   const hasUnsent = findUnsent(state, library, file) !== undefined;
   // A file that lacks nothing of this library holds every save that this device has merged, whatever it says.
   const has = olderCodeWrote(state, file) && !hasUnsent ? state.saves : saves;
   state.onDrive = { copyId: await keepCopy(state, text, saves, has), modifiedTime };
-  return { mine, library, kept: merge.kept, putBack: merge.putBack + putBack, hasUnsent };
+  return { mine, library, putBack: merge.putBack + putBack, hasUnsent };
 }
 
 /**
@@ -264,8 +266,14 @@ async function bringInStep(
   { isCurrent = () => true, account, answer }: RepertoireSyncOptions,
 ): Promise<RepertoireSyncResult> {
   let autoMerged: RepertoireSyncResult['autoMerged'];
-  let kept: string[] | undefined;
   const stopped = { ok: false };
+  // What is back waits for this moment, so that an upload that fails leaves no name out.
+  const inStep = () =>
+    inLibraryTransaction(async (): Promise<RepertoireSyncResult> => {
+      const { kept, ...state } = await getLibraryState();
+      if (kept) await encoreDb.libraryState.put(state);
+      return { ok: true, autoMerged, kept };
+    });
 
   for (let look = 1; look <= LOOKS; look += 1) {
     const { repertoireFileId: fileId } = await ensureEncoreDriveLayout(accessToken);
@@ -302,7 +310,6 @@ async function bringInStep(
       });
       if (!merge || !file.library) continue;
       reportRowsPutBack('encore', merge.putBack);
-      if (merge.kept.length > 0) kept = [...new Set([...(kept ?? []), ...merge.kept])];
       const remoteOnlyCount = countChangedRows(merge.mine, merge.library);
       if (remoteOnlyCount > 0) {
         await keepSafetyCopy(merge.mine);
@@ -312,7 +319,7 @@ async function bringInStep(
       if (isShardedSyncEnabled()) await pullChangedShards(accessToken);
       // The next look comes right before the upload, so that no other save slips in between.
       if (merge.hasUnsent || (await takeFromOlderCode(true))) continue;
-      return { ok: true, autoMerged, kept };
+      return inStep();
     }
 
     await takeFromOlderCode(true);
@@ -335,7 +342,7 @@ async function bringInStep(
     if (!next) continue;
     reportRowsPutBack('encore', next.putBack);
     const { upload } = next;
-    if (!upload) return { ok: true, autoMerged, kept };
+    if (!upload) return inStep();
     if (!isCurrent()) return stopped;
     try {
       const written = await withinTime(WRITE_MS, (signal) =>
@@ -347,7 +354,7 @@ async function bringInStep(
         Object.assign(state, { sentEdits: upload.edits, syncedAt: new Date().toISOString() });
         return true;
       });
-      if (isRecorded) return { ok: true, autoMerged, kept };
+      if (isRecorded) return inStep();
     } catch (e) {
       // Another device was faster, or somebody deleted the file. The next look tells.
       if (!(e instanceof DriveHttpError && (e.status === 412 || e.status === 404))) throw e;

@@ -222,6 +222,12 @@ function clockOf(row: Row, mine: Row | undefined, theirs: Row | undefined, delet
   return clockAfter(latest(mine?.updatedAt, theirs?.updatedAt, deletedAt));
 }
 
+/** `names` and `more`, each once. Undefined when there are none. */
+export function withNames(names: readonly string[] = [], more: readonly string[]): string[] | undefined {
+  const all = [...new Set([...names, ...more])];
+  return all.length > 0 ? all : undefined;
+}
+
 export interface LibraryMerge {
   /** What this device holds from now on. */
   library: Library;
@@ -384,7 +390,11 @@ export function mergeLibraries(input: {
   }
 
   const settings = mergeThreeWay(settingsOf(base), settingsOf(mine), settingsOf(theirs), { stands: 'mine' }).merged;
-  const kept = cameBack.map((row) => titleOf(row, songById.get('songId' in row ? row.songId : row.id)));
+  // A song is back too when another device has logged a performance of it.
+  const knownShows = new Set(copies.flatMap((copy) => copy.performances.map(({ id }) => id)));
+  const playedSince = new Set(performances.filter(({ id }) => !knownShows.has(id)).map(({ songId }) => songId));
+  const isBack = ({ id }: EncoreSong) => playedSince.has(id) && hereSongs.deleted[id] !== undefined && !hereSongs.rows.has(id);
+  const kept = [...cameBack, ...songs.filter(isBack)].map((row) => titleOf(row, songById.get('songId' in row ? row.songId : row.id)));
   return { library: putTogether(mine, theirs, settings, songs, performances), questions, kept: [...new Set(kept)], putBack };
 }
 

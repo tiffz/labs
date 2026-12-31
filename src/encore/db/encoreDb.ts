@@ -171,6 +171,8 @@ export interface LibraryStateRow {
   /** What {@link olderTablesNow} said at the last look into the tables of older code. */
   olderTables?: string;
   questions: OpenQuestion[];
+  /** Titles of what was deleted here and is back, until a sync that ends well has named them. */
+  kept?: string[];
   /** Goes up with every change here. Only for words like "Backed up": a sync compares contents. */
   edits: number;
   /** The last of these edits that Drive holds. */
