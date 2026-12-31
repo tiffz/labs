@@ -165,7 +165,15 @@ export default function WordsNotationPanel({
             ))}
           </div>
           <div className="word-rhythm-output">
-            <strong>Notation:</strong> <code>{notation || '(empty)'}</code>{' '}
+            <strong>Notation:</strong>{' '}
+            <code>
+              {/* Each bar is a box of its own, so a line ends after a bar line, never inside a bar. */}
+              {notation.match(/[^|]+\|?|\|/g)?.map((bar, index) => (
+                <span key={index} className="words-notation-bar">
+                  {bar}
+                </span>
+              )) ?? '(empty)'}
+            </code>{' '}
             <a
               className="words-edit-link"
               href={darbukaEditUrl}

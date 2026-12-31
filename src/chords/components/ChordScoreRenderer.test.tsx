@@ -37,6 +37,25 @@ describe('ChordScoreRenderer', () => {
     expect(flagLikeNodes.length).toBe(0);
   });
 
+  it('keeps the flag on a lone eighth, so that a bar adds up', async () => {
+    const { container } = render(
+      <ChordScoreRenderer
+        state={{
+          ...baseState,
+          timeSignature: { numerator: 4, denominator: 4 },
+          stylingStrategy: 'pop-rock-ballad',
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('svg')).toBeInTheDocument();
+    });
+
+    // The bass of each bar: dotted quarter, eighth, dotted quarter, eighth.
+    expect(container.querySelectorAll('.vf-flag').length).toBe(4 * 2);
+  });
+
   it('renders beam groups for 12/8 one-per-beat patterns', async () => {
     const { container } = render(<ChordScoreRenderer state={baseState} />);
 

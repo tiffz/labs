@@ -11,6 +11,7 @@ export function LoopTransport() {
     <Stack
       direction="row"
       spacing={2}
+      useFlexGap
       className="midi-loop-transport"
       sx={{
         alignItems: "center",

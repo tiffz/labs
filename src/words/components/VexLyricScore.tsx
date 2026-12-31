@@ -366,12 +366,11 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
               chordTrebleStave.addKeySignature(keySignature);
               chordBassStave.addKeySignature(keySignature);
             }
-            chordTrebleStave.addTimeSignature(
-              `${timeSignature.numerator}/${timeSignature.denominator}`
-            );
-            chordBassStave.addTimeSignature(
-              `${timeSignature.numerator}/${timeSignature.denominator}`
-            );
+            if (measureIndex === 0) {
+              const meter = `${timeSignature.numerator}/${timeSignature.denominator}`;
+              chordTrebleStave.addTimeSignature(meter);
+              chordBassStave.addTimeSignature(meter);
+            }
           }
           chordTrebleStave.setContext(context).draw();
           chordBassStave.setContext(context).draw();
@@ -578,7 +577,7 @@ const VexLyricScore: React.FC<VexLyricScoreProps> = ({
                 stemDirection: 1,
               });
               const bassNote = new StaveNote({
-                keys: isBassRest ? ['b/3'] : chordToneKeys.bass,
+                keys: isBassRest ? ['d/3'] : chordToneKeys.bass,
                 duration: `${vex.duration}${vex.isDotted ? 'd' : ''}${isBassRest ? 'r' : ''}`,
                 clef: 'bass',
                 autoStem: false,

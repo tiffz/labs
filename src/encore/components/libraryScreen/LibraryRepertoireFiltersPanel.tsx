@@ -269,7 +269,7 @@ export function LibraryRepertoireFiltersPanel(props: LibraryRepertoireFiltersPan
             placeholder="Search title, artist, venue, key…"
             value={searchDraft}
             onChange={(e) => setSearchDraft(e.target.value)}
-            sx={{ flex: '1 1 12rem', minWidth: 0, maxWidth: { md: 320 } }}
+            sx={{ flex: '1 1 12rem', minWidth: 0, maxWidth: { md: 320 }, '& input': { textOverflow: 'ellipsis' } }}
             slotProps={{
               input: {
                 startAdornment: (
@@ -354,7 +354,7 @@ export function LibraryRepertoireFiltersPanel(props: LibraryRepertoireFiltersPan
               placeholder="Search title, artist, venue, key…"
               value={searchDraft}
               onChange={(e) => setSearchDraft(e.target.value)}
-              sx={{ flex: 1, minWidth: 0 }}
+              sx={{ flex: 1, minWidth: 0, '& input': { textOverflow: 'ellipsis' } }}
               slotProps={{
                 input: {
                   startAdornment: (

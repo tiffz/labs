@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import { useCallback, useState } from 'react';
 
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import DriveFolderImportDialog from './DriveFolderImportDialog';
 import ZineboxLibraryAddPanel from './ZineboxLibraryAddPanel';
 
@@ -32,6 +33,7 @@ export default function ZineboxUploadMenu({
   onDriveImportComplete,
   onError,
 }: ZineboxUploadMenuProps): React.ReactElement {
+  const touch = useIsTouchPointer();
   const [open, setOpen] = useState(false);
   const [driveReview, setDriveReview] = useState<DriveReviewSession | null>(null);
 
@@ -101,8 +103,8 @@ export default function ZineboxUploadMenu({
               mb: 2,
               lineHeight: 1.45
             }}>
-            Add PDFs from your device or import a Google Drive folder. You can also drop PDFs anywhere on the
-            library page.
+            Add PDFs from your device or import a Google Drive folder.
+            {touch ? null : ' You can also drop PDFs anywhere on the library page.'}
           </Typography>
           <ZineboxLibraryAddPanel
             disabled={disabled}

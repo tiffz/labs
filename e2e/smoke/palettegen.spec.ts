@@ -52,6 +52,8 @@ test('palettegen loads shared palette from URL', async ({ page }) => {
   await page.goto('/palette/?colors=ff0000,00ff00,0000ff');
   const firstStripe = page.locator('.palettegen-bleed__stripe').first();
   await expect(firstStripe).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+  // The slider counts the colors on screen, not the number a fresh page starts with.
+  await expect(page.getByRole('slider', { name: 'Colors per palette' })).toHaveValue('3');
 });
 
 test('palettegen arrow keys navigate thumbnails', async ({ page }) => {

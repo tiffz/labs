@@ -2,6 +2,7 @@ import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import { useCallback, useEffect, useRef, type ChangeEvent, type ReactElement } from 'react';
 
 import { useDragDropHighlight } from '../../shared/hooks/useDragDropHighlight';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import { collectImageFilesFromDataTransfer } from '../utils/conceptShelfFileIntake';
 import { filterImageFilesForPageUpload } from '../utils/artPageUploadUtils';
 import { PAGE_IMAGE_ACCEPT } from './ArtPageGrid';
@@ -19,6 +20,7 @@ export function LyreflyArtEmptyUpload({
   onDropFiles,
 }: LyreflyArtEmptyUploadProps): ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
+  const touch = useIsTouchPointer();
 
   const deliverFiles = useCallback(
     (files: File[], deliver: (images: File[]) => void = onFiles) => {
@@ -91,8 +93,8 @@ export function LyreflyArtEmptyUpload({
           {dragActive ? 'Drop to upload' : 'Upload your page art'}
         </span>
         <span className="lyrefly-art-empty-upload__hint">
-          Drop a folder, paste from clipboard, or click to pick files. Mixam-style names like Cover.png, page1.png, or
-          Back.png sort automatically.
+          {touch ? 'Tap to pick files.' : 'Drop a folder, paste from clipboard, or click to pick files.'} Mixam-style names
+          like Cover.png, page1.png, or Back.png sort automatically.
         </span>
       </button>
       <input
