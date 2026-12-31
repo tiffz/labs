@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StanzaDB, type StanzaSong, type StanzaStemTrack } from './stanzaDb';
 import {
+  hasFailedStanzaEdit,
   notePendingStanzaEdit,
   takeDroppedStanzaEdits,
   type StanzaSongPatch,
@@ -281,6 +282,15 @@ describe('stanza pending edits', () => {
       title: 'Renamed',
       metronomeGain: 0.4,
     });
+  });
+
+  it('knows when a failed edit has been replaced by a saved one', async () => {
+    await store();
+    note({ id: 's', title: 'Refused' }).failed();
+    expect(hasFailedStanzaEdit()).toBe(true);
+    const next = note({ id: 's', title: 'Saved' });
+    next.clear();
+    expect(hasFailedStanzaEdit()).toBe(false);
   });
 
   it('opens the library when a note is unreadable', async () => {

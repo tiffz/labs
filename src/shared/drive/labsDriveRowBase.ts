@@ -15,6 +15,10 @@
  * No clock decides any of it. The base is used only when Drive's copy is known to descend from it: every
  * save lists the saves it was merged from (`syncMark`). An old build drops that list, and a device
  * that overwrote a save blind lacks it. In both cases the app's merge decides alone, as before.
+ *
+ * The base must also be about the library as it is. A tab that still runs an old build pulls into the
+ * same library and leaves the base behind, and so does a tab that dies halfway through a pull. What
+ * they brought would then pass for an edit made here, so the base steps aside once.
  */
 
 /** Names one save of `progress.json` and the saves merged into it, newest first. */
@@ -33,8 +37,15 @@ type SyncMark = {
 type Stamps = Record<string, string>;
 /** Every field by `list:rowId`, as in the save the mark names. */
 type Base = Omit<SyncMark, 'sure'> & { rows: Record<string, Stamps> };
-/** `sent` is a save that started. Drive may have it even when this device never heard back. */
-type Stored = { base?: Base; sent?: Base };
+type Stored = {
+  base?: Base;
+  /** A save that started. Drive may have it even when this device never heard back. */
+  sent?: Base;
+  /** What the app's own note of the last sync may say while no other build has synced since. */
+  syncedAt?: (string | undefined)[];
+  /** A merge is being written to the library, and the base does not know about it yet. */
+  merging?: true;
+};
 
 type Row = { id: string };
 type Envelope = Record<string, unknown>;
@@ -56,6 +67,8 @@ export type LabsDriveRowBaseConfig = {
   newestWins?: Readonly<Record<string, 'value' | 'map'>>;
   /** Fields tied to bytes on this device. When only Drive changed one, the app's merge takes it. */
   deviceFields?: readonly string[];
+  /** Drive's `modifiedTime` at the last sync, from the note every build of the app keeps. */
+  lastSyncedAt: () => string | undefined;
 };
 
 /** Clocks move without an edit, so they never count as one. */
@@ -201,6 +214,7 @@ function settleRow(opts: {
   let localEdits = 0;
   let remoteEdits = 0;
   let leftToMerge = false;
+  let clash = false;
   for (const field of new Set([...Object.keys(mine), ...Object.keys(theirs), ...Object.keys(base)])) {
     if (field === 'id' || CLOCK_FIELDS.has(field)) continue;
     const l = hashOf(mine[field]);
@@ -215,6 +229,7 @@ function settleRow(opts: {
     } else if (touched || !sure.has(field) || known?.startsWith(CONTESTED)) {
       // Both sides changed it, or nobody is known to have.
       leftToMerge = true;
+      if (touched && sure.has(field)) clash = true;
       const rule = touched && sure.has(field) ? newestWins[field] : undefined;
       if (rule) {
         const [older, newer] = isNewer(mine, theirs) ? [theirs, mine] : [mine, theirs];
@@ -237,17 +252,24 @@ function settleRow(opts: {
       local[field] = theirs[field] = later(mine[field], theirs[field]);
     }
   }
-  return { local: local as Row, remote: theirs as Row };
+  return { local: local as Row, remote: theirs as Row, clash };
 }
 
 export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
   const { appFolderName, lists, fieldCount = 0 } = config;
   const deviceFields = new Set(config.deviceFields);
 
-  /** The base, when the file `json` descends from it. */
+  const syncedAt = (modifiedTime: string | undefined) => [config.lastSyncedAt(), modifiedTime];
+  /** False when the library took in a file that the base does not know about. */
+  const isCurrent = (stored: Stored) =>
+    !stored.merging && (!stored.syncedAt || stored.syncedAt.includes(config.lastSyncedAt()));
+
+  /** The base, when the library still matches it and the file `json` descends from it. */
   function baseFor(json: string, modifiedTime: string | undefined): Base | null {
     const mark = markOf(json, modifiedTime);
-    const { base, sent } = load(appFolderName);
+    const stored = load(appFolderName);
+    if (!isCurrent(stored)) return null;
+    const { base, sent } = stored;
     if (sent && descends(sent, mark)) return sent;
     return base && descends(base, mark) ? base : null;
   }
@@ -268,9 +290,11 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
       local: L;
       saved: unknown;
       remote: R;
-    }): { local: L; remote: R } {
+    }): { local: L; remote: R; clashes: ReadonlySet<string> } {
+      /** Rows with a field that a person changed on both sides. */
+      const clashes = new Set<string>();
       const base = baseFor(opts.json, opts.modifiedTime);
-      if (!base) return { local: opts.local, remote: opts.remote };
+      if (!base) return { local: opts.local, remote: opts.remote, clashes };
       const mark = markOf(opts.json, opts.modifiedTime);
       const trustMissing = mark.fieldCount >= fieldCount;
       const local = { ...opts.local } as Envelope;
@@ -294,22 +318,24 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
             newestWins: config.newestWins ?? {},
           });
           localById.set(theirs.id, settled.local);
+          if (settled.clash) clashes.add(theirs.id);
           return settled.remote;
         });
         local[list] = rowsIn(local, list).map((row) => localById.get(row.id) ?? row);
       }
-      return { local: local as L, remote: remote as R };
+      return { local: local as L, remote: remote as R, clashes };
     },
 
     /**
-     * Local now includes the file `json`. `saved` is the library after that merge, as it would save.
+     * Local now includes the file `json`. Call it before the app notes the sync. `saved` is the library after that merge, as it would save.
      * The person chose between the two copies of each row in `picked`, so those rows are sure: the
      * next save carries the choice to every other device.
      */
     pulled(json: string, modifiedTime: string | undefined, saved: unknown, picked?: ReadonlySet<string>): void {
       const { sure, ...mark } = markOf(json, modifiedTime);
-      const { base, sent } = load(appFolderName);
-      const prior = (sent ?? base)?.rows ?? {};
+      const stored = load(appFolderName);
+      const { base, sent } = stored;
+      const prior = (isCurrent({ ...stored, merging: undefined }) && (sent ?? base)?.rows) || {};
       const mine = [base, sent].flatMap((b) => (b ? [b.id, ...b.after] : []));
       const after = [...new Set([...mark.after, ...mine])].filter((id) => id !== mark.id);
       const local = new Map<string, Row>(
@@ -320,6 +346,8 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
         if (picked?.has(theirs.id)) return toStamp(r, true);
         const l = hashOf(row?.[field]);
         const known = prior[key]?.[field];
+        // This device never held it: a build that does not know the field dropped it. Nobody cleared it.
+        if (row && l === undefined && known === undefined) return undefined;
         // Still different, and nobody is known to have set ours: it must not pass for an edit.
         if (row && l !== r) {
           if (!prior[key]) return l && (isNewer(row, theirs as Row & Record<string, unknown>) ? CONTESTED : '?') + l;
@@ -328,12 +356,16 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
         const ourSure = l === r && isSure(known) && l === valueOf(known);
         return toStamp(r, ourSure || (sure[key]?.includes(field) ?? false));
       });
-      store(appFolderName, { base: { ...mark, after: after.slice(0, MAX_ANCESTORS), rows } });
+      store(appFolderName, {
+        base: { ...mark, after: after.slice(0, MAX_ANCESTORS), rows },
+        syncedAt: syncedAt(modifiedTime),
+      });
     },
 
     /** Call before a save. Returns the body to send, which names this save and its ancestors. */
     beforeWrite(body: string): string {
-      const { base } = load(appFolderName);
+      const stored = load(appFolderName);
+      const { base } = stored;
       const envelope = JSON.parse(body) as Envelope;
       const sure: SyncMark['sure'] = {};
       const rows = stampRows(envelope, lists, base?.rows ?? {}, (key, field, l) => {
@@ -349,14 +381,26 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
         fieldCount,
         after: (base ? [base.id, ...base.after] : []).slice(0, MAX_ANCESTORS),
       };
-      store(appFolderName, { base, sent: { ...mark, rows } });
+      store(appFolderName, { ...stored, sent: { ...mark, rows } });
       return JSON.stringify({ ...envelope, syncMark: { ...mark, sure } satisfies SyncMark });
     },
 
     /** Drive accepted the save. */
-    written(): void {
+    written(modifiedTime: string | undefined): void {
       const { sent } = load(appFolderName);
-      if (sent) store(appFolderName, { base: sent });
+      if (sent) store(appFolderName, { base: sent, syncedAt: syncedAt(modifiedTime) });
+    },
+
+    /** Write a pull's merge to the library with this, then call `pulled`. */
+    async whileMerging(write: () => Promise<void>): Promise<void> {
+      const stored = load(appFolderName);
+      store(appFolderName, { ...stored, merging: true });
+      try {
+        await write();
+      } catch (e) {
+        store(appFolderName, stored); // Nothing was written.
+        throw e;
+      }
     },
   };
 }

@@ -263,6 +263,21 @@ export function notePendingStanzaEdit(
   };
 }
 
+/** True while an edit whose save failed is still waiting: no later save has replaced it. */
+export function hasFailedStanzaEdit(): boolean {
+  try {
+    return Object.keys(localStorage).some(
+      (key) =>
+        key.startsWith(KEY_PREFIX) &&
+        Object.values(readNote(key)?.owners ?? {}).some((owner) =>
+          failedTokens.has(owner)
+        )
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Apply edits whose save the last page never finished. Runs before any other query. */
 export async function replayPendingStanzaEdits(db: Dexie): Promise<void> {
   let keys: string[];

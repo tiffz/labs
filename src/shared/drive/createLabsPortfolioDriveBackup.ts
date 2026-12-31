@@ -34,6 +34,7 @@ import {
 import type {
   LabsPortfolioDriveBackupConfig,
   LabsPortfolioDriveBackupConflictBase,
+  LabsPortfolioDriveSyncMeta,
 } from './labsPortfolioDriveBackupTypes';
 import {
   conflictPicksStillHold,
@@ -97,6 +98,7 @@ export function createLabsPortfolioDriveBackup<
   const rowBase = createLabsDriveRowBase({
     appFolderName: config.appFolderName,
     lists: [],
+    lastSyncedAt: () => config.readSyncMeta().lastCloudModifiedTime,
     ...config.rowBase,
   });
   /** A pulled file, with what is needed to settle it against the library. */
@@ -216,8 +218,8 @@ export function createLabsPortfolioDriveBackup<
     );
 
     const mergeIntoLocal = useCallback(
-      <R extends { payload: TPayload } | null>(merge: (local: TPayload) => R) =>
-        mergeLabsDriveIntoLocal({ read: config.readLocalPayload, merge, write: onMergePayload }),
+      <R extends { payload: TPayload } | null>(merge: (local: TPayload) => R, write = onMergePayload) =>
+        mergeLabsDriveIntoLocal({ read: config.readLocalPayload, merge, write }),
       [onMergePayload],
     );
 
@@ -287,7 +289,7 @@ export function createLabsPortfolioDriveBackup<
             rowBase.beforeWrite(body),
             metaBefore.etag,
           );
-          rowBase.written();
+          rowBase.written(written.modifiedTime);
           answerRef.current = null;
           // The PATCH response names the version this device wrote. Record it at once: a page that
           // closes first would ask about its own save. A metadata read could already see another
@@ -363,12 +365,16 @@ export function createLabsPortfolioDriveBackup<
         const pulled: Pulled = { json, modifiedTime: meta.modifiedTime, envelope: remoteEnvelope };
         const compare = (local: TPayload) => {
           const settled = settle(local, pulled);
-          const analysis = config.analyzeConflict?.({
-            syncMeta: syncMetaBefore,
-            local: settled.local,
-            remoteEnvelope: settled.remote,
-          });
+          const analyze = (syncMeta: LabsPortfolioDriveSyncMeta) =>
+            config.analyzeConflict?.({ syncMeta, local: settled.local, remoteEnvelope: settled.remote });
+          const analysis = analyze(syncMetaBefore);
           const disputed = analysis?.needsReview ?? [];
+          if (settled.clashes.size > 0) {
+            // An edit that met an earlier pull and is not on Drive yet counts as old by the clocks.
+            const known = new Set(disputed.map((row) => row.id));
+            const all = analyze({})?.needsReview ?? [];
+            disputed.push(...all.filter((row) => settled.clashes.has(row.id) && !known.has(row.id)));
+          }
           const answer = answerRef.current;
           const picks: LabsPortfolioConflictChoices = new Map();
           if (answer && conflictPicksStillHold(answer.choices, answer.seen, disputed)) {
@@ -409,6 +415,8 @@ export function createLabsPortfolioDriveBackup<
         if (look.question) return ask(look);
         setLatestRemoteEnvelope(remoteEnvelope);
         await snapshotBeforeMerge(look.picks.size > 0 ? 'pre-merge' : 'pre-pull');
+        const write = (merged: TPayload, basedOn: TPayload) =>
+          rowBase.whileMerging(() => onMergePayload(merged, basedOn));
         const result = await mergeIntoLocal((current) => {
           // An edit may have landed since, and may need a question of its own.
           look = compare(current);
@@ -417,7 +425,7 @@ export function createLabsPortfolioDriveBackup<
           return look.picks.size > 0 && config.resolveConflictChoices
             ? config.resolveConflictChoices({ local, remoteEnvelope: remote, choices: look.picks })
             : config.mergePayload(local, config.envelopeToPayload(remote), { remoteEnvelope: remote });
-        });
+        }, write);
         if (!result) return ask(look);
         const { payload: merged, report } = result;
         const pickedIds = new Set(look.disputed.map((row) => row.id));
@@ -455,7 +463,7 @@ export function createLabsPortfolioDriveBackup<
         markPullSucceeded();
         return true;
         }),
-      [markPullSucceeded, mergeIntoLocal, snapshotBeforeMerge, startBlockingJob],
+      [markPullSucceeded, mergeIntoLocal, onMergePayload, snapshotBeforeMerge, startBlockingJob],
     );
     pullFromDriveAndMergeRef.current = pullFromDriveAndMerge;
 

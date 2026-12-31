@@ -87,6 +87,7 @@ import {
   removedSongRows,
   restoreStanzaSong,
   stanzaGoneIds,
+  STANZA_TOMBSTONES,
 } from '../drive/stanzaDriveTombstones';
 import {
   findLatestPrePullSnapshot,
@@ -140,6 +141,7 @@ const stanzaRowBase = createLabsDriveRowBase({
   lists: ['songs'],
   fieldCount: STANZA_SONG_MERGED_FIELDS.length,
   newestWins: { metronomeSongCalibration: 'value', metronomeBySegmentId: 'map' },
+  lastSyncedAt: () => readStanzaDriveSyncMeta().lastCloudModifiedTime,
   deviceFields: ['stems', 'driveSourceFileId', 'driveMainMediaBytesFingerprint', 'localMediaFingerprint'],
 });
 
@@ -191,6 +193,36 @@ function stanzaHasNothingToSend(local: StanzaDriveEnvelopeV1, remote: StanzaDriv
     local.songs.every((song) => song.updatedAt <= (remoteClock.get(song.id) ?? -Infinity)) &&
     !readPersistedNeedsPush(LABS_DRIVE_APP_FOLDER_STANZA)
   );
+}
+
+/**
+ * True when all this device has over Drive is songs that Drive lists as removed. It keeps them by
+ * design (ADR 0006) but must not send them: the device that removed them would answer, and so on.
+ */
+function stanzaOnlyHoldsRemovedSongs(local: StanzaDriveEnvelopeV1, remote: StanzaDriveEnvelopeV1): boolean {
+  const onDrive = new Set(remote.songs.map((song) => song.id));
+  const removedKeys = new Set([
+    ...(remote.deletedLocalSongIds ?? []).map((t) => t.songId),
+    ...(remote.deletedYoutubeVideoIds ?? []).map((t) => t.videoId),
+    ...(remote.deletedDriveSourceFileIds ?? []).map((t) => t.fileId),
+  ]);
+  const keysOf = (song: StanzaDriveEnvelopeV1['songs'][number]) => [song.id, song.ytId, song.driveSourceFileId];
+  const held = local.songs.filter((s) => !onDrive.has(s.id) && keysOf(s).some((key) => key && removedKeys.has(key)));
+  if (held.length === 0) return false;
+  const heldKeys = new Set(held.flatMap(keysOf));
+  // The merge forgets the removal of a song it keeps. Any other difference is news for Drive.
+  const sameRemovals = STANZA_TOMBSTONES.every((store) => {
+    const entries = (envelope: StanzaDriveEnvelopeV1) =>
+      store
+        .readEnvelope(envelope)
+        .filter((t) => !Object.values(t).some((value) => heldKeys.has(value)))
+        .map((t) => JSON.stringify(t))
+        .sort()
+        .join();
+    return entries(local) === entries(remote);
+  });
+  const rest = local.songs.filter((song) => !held.includes(song));
+  return sameRemovals && labsDriveAlreadyHolds(JSON.stringify(remote), JSON.stringify({ ...remote, songs: rest }));
 }
 
 /**
@@ -292,7 +324,7 @@ async function mergeRemoteEnvelopeIntoLocal(
   const settled = settleStanzaSongs(localRows, pulled);
   const { nextRows, remappedIds, report, staleTombstoneFileIds, staleLocalSongTombstoneIds } =
     mergeDriveRowsIntoLocalLibrary(settled.localRows, settled.remoteSongs, stanzaGoneIds(remoteEnvelope));
-  await persistMergedSongs(nextRows, localRows);
+  await stanzaRowBase.whileMerging(() => persistMergedSongs(nextRows, localRows));
   stanzaRowBase.pulled(pulled.json, pulled.modifiedTime, { songs: stanzaSongsForDrive(nextRows) });
   await remapStanzaTakesForConsolidation(remappedIds);
   removedDriveSongs.forget(staleTombstoneFileIds);
@@ -307,6 +339,12 @@ async function mergeRemoteEnvelopeIntoLocal(
     if (encoreRootId) {
       const overlay = await readStanzaPracticeOverlayFromDrive(opts.accessToken, encoreRootId);
       if (overlay) {
+        // Skip what `progress.json` just brought: merged again here, without the base, it would put the
+        // other device's old mix and tempo over an edit made on this one.
+        const brought = buildStanzaPracticeOverlayFromRows(remoteEnvelope.songs as StanzaSong[]).entries;
+        overlay.entries = Object.fromEntries(
+          Object.entries(overlay.entries).filter(([key, entry]) => entry.updatedAt > (brought[key]?.updatedAt ?? -1)),
+        );
         const overlayRows = await stanzaDb.songs.toArray();
         const mergedOverlay = mergeStanzaPracticeOverlayIntoRows(overlayRows, overlay);
         await persistMergedSongs(mergedOverlay, overlayRows);
@@ -455,7 +493,7 @@ export function useStanzaDriveBackup() {
         stanzaRowBase.beforeWrite(body),
         metaBefore.etag,
       );
-      stanzaRowBase.written();
+      stanzaRowBase.written(written.modifiedTime);
       // The PATCH response names the version this device wrote. Record it at once: a page that closes
       // first would ask about its own save. A later metadata read could already be another device's.
       writeBaselineRef.current = labsDriveBaselineAt(written.modifiedTime);
@@ -547,20 +585,23 @@ export function useStanzaDriveBackup() {
           return { conflictPrompt: true as const };
         }
       }
-      patchStanzaDriveSyncMeta({
-        driveAppFolderId: refs.appFolderId,
-        driveProgressFileId: refs.progressFileId,
-        lastCloudModifiedTime: meta.modifiedTime,
-        // Mark the local "last seen export" so subsequent auto-pushes don't trigger the
-        // first-device conflict UI; we've now seen what's there.
-        lastBackupExportedAt: remoteEnvelope?.exportedAt,
-        lastAutoPullAt: Date.now(),
-      });
-      setSyncMetaTick((n) => n + 1);
+      const recordSeen = () => {
+        patchStanzaDriveSyncMeta({
+          driveAppFolderId: refs.appFolderId,
+          driveProgressFileId: refs.progressFileId,
+          lastCloudModifiedTime: meta.modifiedTime,
+          // Mark the local "last seen export" so subsequent auto-pushes don't trigger the
+          // first-device conflict UI; we've now seen what's there.
+          lastBackupExportedAt: remoteEnvelope?.exportedAt,
+          lastAutoPullAt: Date.now(),
+        });
+        setSyncMetaTick((n) => n + 1);
+      };
       // `meta` was read before the content, so if Drive moved in between, this baseline is
       // older than what merged and the next write pulls again. Never the reverse.
       const pulledBaseline: LabsDriveWriteBaseline = { modifiedTime: meta.modifiedTime };
       if (!remoteEnvelope || !pulled) {
+        recordSeen();
         writeBaselineRef.current = pulledBaseline;
         baselineJsonRef.current = null;
         markPullSucceeded();
@@ -574,10 +615,12 @@ export function useStanzaDriveBackup() {
         accessToken: token,
         hydrateInteractive: !opts?.silent,
       });
+      recordSeen();
       writeBaselineRef.current = pulledBaseline;
       const localEnvelope = await buildStanzaDriveEnvelope();
       baselineJsonRef.current =
-        !agreedBefore && result.collapsedDupes === 0 && stanzaHasNothingToSend(localEnvelope, remoteEnvelope)
+        stanzaOnlyHoldsRemovedSongs(localEnvelope, remoteEnvelope) ||
+        (!agreedBefore && result.collapsedDupes === 0 && stanzaHasNothingToSend(localEnvelope, remoteEnvelope))
           ? serializeStanzaDriveEnvelope(localEnvelope)
           : json;
       markPullSucceeded();
@@ -714,7 +757,7 @@ export function useStanzaDriveBackup() {
             // Same tombstones the auto-pull merge honours; omitting them resurrected deleted songs.
             ...stanzaGoneIds(conflict.remoteEnvelope),
           });
-          await persistMergedSongs(nextRows, localRows);
+          await stanzaRowBase.whileMerging(() => persistMergedSongs(nextRows, localRows));
           if (asked) {
             stanzaRowBase.pulled(asked.json, asked.modifiedTime, { songs: stanzaSongsForDrive(nextRows) }, new Set(bySongId.keys()));
           }

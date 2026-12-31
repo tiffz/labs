@@ -198,6 +198,7 @@ import {
 } from '../db/updateStanzaSongRow';
 import {
   applyStanzaSongPatch,
+  hasFailedStanzaEdit,
   notePendingStanzaEdit,
   takeDroppedStanzaEdits,
   type StanzaSongPatch,
@@ -464,6 +465,8 @@ export default function StanzaWorkspace() {
   const [suggestSectionsOpen, setSuggestSectionsOpen] = useState(false);
   const oembedAttemptedRef = useRef(new Set<string>());
   const [localUploadError, setLocalUploadError] = useState<string | null>(null);
+  /** The message about a failed save, until every failed edit has been replaced by a saved one. */
+  const failedSaveMessageRef = useRef<string | null>(null);
   const [youtubePlayerErrorCode, setYoutubePlayerErrorCode] = useState<
     number | null
   >(null);
@@ -1457,15 +1460,20 @@ export default function StanzaWorkspace() {
       try {
         const result = await write();
         note.clear();
+        const shown = failedSaveMessageRef.current;
+        if (shown && !hasFailedStanzaEdit()) {
+          failedSaveMessageRef.current = null;
+          setLocalUploadError((current) => (current === shown ? null : current));
+        }
         return result;
       } catch (error) {
         note.failed();
-        setLocalUploadError(
-          describeStanzaSaveError(
-            error,
-            "Couldn't save your last change. Reload the page to try again."
-          )
+        const message = describeStanzaSaveError(
+          error,
+          "Couldn't save your last change. Reload the page to try again."
         );
+        failedSaveMessageRef.current = message;
+        setLocalUploadError(message);
         throw error;
       }
     },

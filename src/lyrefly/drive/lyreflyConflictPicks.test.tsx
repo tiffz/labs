@@ -152,6 +152,28 @@ describe('Lyrefly: a rename here meets an older title with a newer clock', () =>
     expect(app.value(b.data)).toBe('Comic late');
   });
 
+  it('asks when the other device renames too, after this one pulled another change and sent nothing', async () => {
+    const { a, b } = await renamedHere();
+    // A holds an unsent rename; B then sends another change, and later its own rename.
+    b.data = { ...app.edit(b.data, 'B', true), projects: [{ ...onlyProject(b.data), status: 'finished' }] };
+    b.data.projects = [{ ...onlyProject(b.data), updatedAt: new Date().toISOString() }];
+    const sync = async (s: Parameters<Parameters<typeof on>[1]>[0]) => {
+      await s.pull();
+      await s.push();
+    };
+    await on(b, sync);
+    advanceMinutes(5);
+    await on(a, (s) => s.pull());
+    advanceMinutes(5);
+    b.data = app.edit(b.data, 'A', true);
+    await on(b, sync);
+    advanceMinutes(5);
+    await on(a, async (s) => {
+      await s.pull();
+      expect(s.asks()).toBe(true);
+    });
+  });
+
   it('keeps a rename whose package landed but whose progress.json did not', async () => {
     const { a, b } = await renamedHere();
     await on(a, async (s) => {

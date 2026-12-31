@@ -88,7 +88,7 @@ export type LabsPortfolioDriveBackupConfig<
   readSyncMeta: () => LabsPortfolioDriveSyncMeta;
   writeSyncMeta: (meta: LabsPortfolioDriveSyncMeta) => void;
   /** Row lists that merge from what both devices last shared. See `labsDriveRowBase.ts`. */
-  rowBase?: Omit<LabsDriveRowBaseConfig, 'appFolderName'>;
+  rowBase?: Omit<LabsDriveRowBaseConfig, 'appFolderName' | 'lastSyncedAt'>;
   /** Backup fields that change without an edit. A push that would change only these is skipped. */
   selfMovingFields?: readonly string[];
   subscribeLocalChanges: (onChange: (event: LabsDrivePortfolioLocalChangeEvent) => void) => () => void;
