@@ -4,6 +4,7 @@ import { DEFAULT_PLACEMENT_CONFIG, DEFAULT_VIEW_SETTINGS } from './types';
 import { generateFormsWithIntersections } from './utils/randomPlacer';
 import ControlPanel from './components/ControlPanel';
 import ViewControls from './components/ViewControls';
+import { useIsTouchPointer } from '../shared/layout/useViewportMatch';
 import { createAppAnalytics } from '../shared/utils/analytics';
 import SkipToMain from '../shared/components/SkipToMain';
 
@@ -57,6 +58,7 @@ function App() {
 
   // Check if we're in mobile view
   const isMobileView = viewportWidth <= 768;
+  const touch = useIsTouchPointer();
 
   const handleRegenerate = useCallback(() => {
     setForms(generateFormsWithIntersections(placementConfig));
@@ -142,7 +144,11 @@ function App() {
 
         <ViewControls viewSettings={viewSettings} onViewChange={handleViewChange} />
 
-        <div className="help-text">Drag to rotate • Scroll to zoom • Right-drag to pan</div>
+        <div className="help-text">
+          {touch
+            ? 'Drag to rotate • Pinch to zoom • Two fingers to pan'
+            : 'Drag to rotate • Scroll to zoom • Right-drag to pan'}
+        </div>
       </main>
     </div>
   );
