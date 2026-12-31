@@ -16,4 +16,9 @@ describe('describeStanzaSaveError', () => {
     expect(describeStanzaSaveError(new Error('This Drive file was not found'))).toBe('This Drive file was not found');
     expect(describeStanzaSaveError('offline')).toBe('offline');
   });
+
+  it('uses plain words when an edit fails, but still names the private window', () => {
+    expect(describeStanzaSaveError(new Error('AbortError: disk'), 'Try again.')).toBe('Try again.');
+    expect(describeStanzaSaveError(new Error('Error preparing Blob/File data'), 'Try again.')).toContain('normal window');
+  });
 });
