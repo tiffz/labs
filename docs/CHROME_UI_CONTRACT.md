@@ -128,7 +128,7 @@ An app is **chrome-complete** when:
 ## Enforcement
 
 - `npm run check:chrome-ui` — contract files + reference app import (presubmit).
-- Agents: [`.agents/rules/shared-ui-first.md`](../.agents/rules/shared-ui-first.md) + “no new app-local shadow” policy.
+- Agents: [`.agents/rules/ui.md`](../.agents/rules/ui.md) + “no new app-local shadow” policy.
 
 ## Rollout order (suggested)
 

@@ -28,8 +28,8 @@ ratchet, the cycle allowlist, and the CSS-`!important` baseline all work this
 way.
 
 The keystone that closes both loops on every change: **presubmit + CI +
-self-verification** ([`major-change-review-gates.md`](../.agents/rules/major-change-review-gates.md)),
-backed by advisory fresh-context reviewers ([`labs-local-review`](../.agents/skills/labs-local-review/SKILL.md),
+self-verification** ([`shipping.md`](../.agents/rules/shipping.md)),
+backed by advisory fresh-context reviewers ([`labs-review`](../.agents/skills/labs-review/SKILL.md),
 [ADR 0023](adr/0023-local-review-merge-gate.md)) on large, unfamiliar, or
 multi-surface durability changes.
 
@@ -46,15 +46,15 @@ in this table are where quality can silently decay — fill them.
 | Attribute              | Measure                                                                                                                                           | Ratchet / gate                                                                                                                            | Guidance                                                                                                   | Codify on failure via                       |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | **Performance**        | Lighthouse per-app floors; bundle-size baseline; interaction-latency budgets; **page load** (total download, layout shift, icons that never draw) | `lighthouse-audit.mjs` (baseline − tol, ratchet-only); `bundle-size-report.mjs`; `page-load-report.mjs`; `icon-font-layout-shift.spec.ts` | [`PERFORMANCE.md`](PERFORMANCE.md), [`PERFORMANCE_BUDGETS.md`](PERFORMANCE_BUDGETS.md), `labs-performance` | budget test + root-cause class              |
-| **Reliability**        | Share of runs red for a reason other than the change (`npm run ci:causes`); cycle allowlist                                                       | Playwright `retries: 0`; quarantine convention; `sharedModuleCycles.test.ts` (allowlist tightens, never grows)                            | [`CI_RELIABILITY.md`](CI_RELIABILITY.md), `flaky-tests.md`                                                 | `docs/ci-failures/` record + root-cause fix |
+| **Reliability**        | Share of runs red for a reason other than the change (`npm run ci:causes`); cycle allowlist                                                       | Playwright `retries: 0`; quarantine convention; `sharedModuleCycles.test.ts` (allowlist tightens, never grows)                            | [`CI_RELIABILITY.md`](CI_RELIABILITY.md), `testing.md`                                                     | `docs/ci-failures/` record + root-cause fix |
 | **Maintainability**    | knip (dead code); import boundaries; module cycles; container LOC                                                                                 | `knip`; `check:import-boundaries`; cycle allowlist                                                                                        | [`COMPONENT_DECOMPOSITION_PATTERN.md`](COMPONENT_DECOMPOSITION_PATTERN.md), boundary rules                 | guardrail test                              |
-| **Writing quality**    | `check:ui-copy`; agent-authored prose                                                                                                             | `check-ui-copy.mjs` (AST-based)                                                                                                           | `writing-style.md`, [`USER_COPY_STYLE.md`](USER_COPY_STYLE.md)                                             | copy-check rule                             |
-| **Usability / UX**     | journey sketch; review-product lens                                                                                                               | `ux-journey-mandatory.md` (hard gate); merge-gate product reviewer                                                                        | [`UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md), `labs-ux-journey`                                                | UX root-cause class + doc                   |
+| **Writing quality**    | `check:ui-copy`; agent-authored prose                                                                                                             | `check-ui-copy.mjs` (AST-based)                                                                                                           | `AGENTS.md` § Always, [`USER_COPY_STYLE.md`](USER_COPY_STYLE.md)                                           | copy-check rule                             |
+| **Usability / UX**     | journey sketch; review-product lens                                                                                                               | skill `labs-ux-journey` (hard gate); merge-gate product reviewer                                                                          | [`UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md), `labs-ux-journey`                                                | UX root-cause class + doc                   |
 | **Accuracy (content)** | domain-expert review; **content-integrity tests**                                                                                                 | curriculum/generator validity tests (see below)                                                                                           | [`CONTENT_ACCURACY.md`](CONTENT_ACCURACY.md)                                                               | integrity test + expert-review row          |
-| **Accessibility**      | `eslint-plugin-jsx-a11y`; `check:menu-a11y`; `runA11yAudit`; axe on every app at 390px                                                            | lint gate; `spaGuardrails.test.ts`; `phoneFloorBaseline.json` (only falls)                                                                | `react-a11y.md`, [`A11Y_MENU_PATTERNS.md`](A11Y_MENU_PATTERNS.md)                                          | a11y guardrail                              |
+| **Accessibility**      | `eslint-plugin-jsx-a11y`; `check:menu-a11y`; `runA11yAudit`; axe on every app at 390px                                                            | lint gate; `spaGuardrails.test.ts`; `phoneFloorBaseline.json` (only falls)                                                                | `ui.md`, [`A11Y_MENU_PATTERNS.md`](A11Y_MENU_PATTERNS.md)                                                  | a11y guardrail                              |
 | **Responsive**         | 390px floor; layout heuristics                                                                                                                    | `responsive-all-apps.spec.ts`; per-app `layout-heuristics-*`                                                                              | [`RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md)                                                             | floor override + smoke                      |
 | **Security**           | secret hygiene; OAuth-scope discipline; debug-mode gating                                                                                         | no-token-log rules; boundary tests                                                                                                        | `AGENTS.md` § Security                                                                                     | ADR + guardrail                             |
-| **Visual correctness** | Linux CI screenshot baselines                                                                                                                     | `apps.visual.spec.ts` (blocking)                                                                                                          | `visual-regression-agent.md`, `labs-visual-judge`                                                          | baseline update with audit trail            |
+| **Visual correctness** | Linux CI screenshot baselines                                                                                                                     | `apps.visual.spec.ts` (blocking)                                                                                                          | `testing.md`, `labs-visual-regression`                                                                     | baseline update with audit trail            |
 
 The two weakest columns are the leverage points: **accuracy** (a content bug
 teaches a user something wrong and no code gate catches it — see below) and the
@@ -87,7 +87,7 @@ This is the reinforcing loop in practice. When a session hits a problem:
 
 1. **Name the root-cause class** (reuse a label from `CONTINUOUS_PROCESS_IMPROVEMENT.md` § Root cause classes, or add one).
 2. **On the second occurrence — or when the user asks — codify it, once
-   [its cause is shown](../.agents/rules/guardrails-must-be-falsifiable.md#is-the-cause-true)**
+   [its cause is shown](../.agents/rules/testing.md#is-the-cause-true)**
    at the cheapest durable layer that would have prevented it: a test > a
    ratchet > a lint rule > a scoped `.agents/rule` > a doc. Prefer the layer a
    future agent cannot skip.
@@ -103,7 +103,7 @@ gate defends every future cycle. That difference is the whole system.
   regression stops defending tomorrow's. Raise it only when the change genuinely
   improves the metric.
 - **Fixing a flake with a retry.** Retries hide the reinforcing loop's input —
-  the flake never gets root-caused, and CI trust decays (`flaky-tests.md`).
+  the flake never gets root-caused, and CI trust decays (`testing.md`).
 - **Codifying prematurely.** One occurrence is a fix; the _second_ may be a pattern, if both share a cause.
   Codifying every one-off grows guidance faster than anyone can read it, which
   is its own decay. Balance implementing over backlog growth.
@@ -116,5 +116,5 @@ gate defends every future cycle. That difference is the whole system.
 
 - [`CONTINUOUS_PROCESS_IMPROVEMENT.md`](CONTINUOUS_PROCESS_IMPROVEMENT.md) — root-cause classes, retrospective policy, codify-on-second-occurrence.
 - [`CONTENT_ACCURACY.md`](CONTENT_ACCURACY.md) — the accuracy attribute in detail.
-- [ADR 0023](adr/0023-local-review-merge-gate.md) — the merge gate.
+- [ADR 0023](adr/0023-local-review-merge-gate.md) — the second opinion before a merge.
 - [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) — deferred improvements (open only).

@@ -2,7 +2,7 @@
 
 Canonical responsive practices for Labs micro-apps. Agents and humans use this when adding or changing layout/CSS.
 
-**Enforcement:** the registry-driven floor `e2e/smoke/responsive-all-apps.spec.ts` (every app at 390px, on its first screen and on each sample-data screen in the route registry), layout smokes (`npm run verify:layout`), [`.agents/rules/layout-no-horizontal-scroll.md`](../.agents/rules/layout-no-horizontal-scroll.md), [`.agents/rules/responsive-design.md`](../.agents/rules/responsive-design.md).
+**Enforcement:** the registry-driven floor `e2e/smoke/responsive-all-apps.spec.ts` (every app at 390px, on its first screen and on each sample-data screen in the route registry), layout smokes (`npm run verify:layout`), [`.agents/rules/ui.md`](../.agents/rules/ui.md).
 
 ## Breakpoints (shared scale)
 
@@ -21,7 +21,7 @@ Prefer **mobile-first** `min-width` enhancement when starting a new surface. Exi
 
 ## Principles
 
-1. **No accidental horizontal page scroll** — see layout-no-horizontal-scroll rule. Wide tables/notation get an opt-in host.
+1. **No accidental horizontal page scroll** — see rule `ui.md` § Layout. Wide tables/notation get an opt-in host.
 2. **Fluid type and space** — prefer `clamp()` for titles; reduce shell padding on small viewports via tokens, not one-off magic numbers.
 3. **Stack before squash** — toolbars, header + account, and master–detail become columns under `--labs-bp-sm` / `--labs-bp-md`.
 4. **Grids that fit** — `auto-fill` + `minmax()` with a **smaller min** under 640px (or `1fr` under 480px when two columns would fight, as on Lyrefly shelf).

@@ -14,4 +14,4 @@
 | [`cat-clicker-items.md`](cat-clicker-items.md)                             | Shelved: boxes and bowls built, the rest not                               | Unique things that pile up, with moving, storing and rerolling |
 | [`cat-clicker-engine.md`](cat-clicker-engine.md)                           | Shelved: steps 1 and 2 built                                               | Toys, trees, beds, paintings and hats the cat really uses      |
 
-Closed no-go spikes (e.g. 3D mannequin) are deleted — use [`.agents/rules/feasibility-first.md`](../../.agents/rules/feasibility-first.md) and git history.
+Closed no-go spikes (e.g. 3D mannequin) are deleted — use [`AGENTS.md`](../../AGENTS.md) § Always and git history.

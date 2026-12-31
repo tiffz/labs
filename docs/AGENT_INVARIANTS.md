@@ -2,7 +2,7 @@
 
 Non-negotiable rules agents must not violate. **Enforcement** links are authoritative; this file is the index.
 
-Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas live in app `AGENTS.md` / `DESIGN.md`.
+Precedence: [`AGENTS.md`](../AGENTS.md) § Precedence. App-specific deltas live in app `AGENTS.md` / `DESIGN.md`.
 
 ## Architecture & boundaries
 
@@ -16,11 +16,11 @@ Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas
 
 | Invariant                                                                                | Enforcement                                                                                                                                                         |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dexie `undefined` = **loading**, not empty                                               | `resolveDexieLiveQuery`, `dexie-live-query-empty-states.md`                                                                                                         |
-| Preview media ≠ session media I/O tier                                                   | `gestureMediaPolicy.ts`, `gesture-media-tiers.md`                                                                                                                   |
-| Zine Studio grids/edit slots use thumbnails, not full-res data URLs                      | `bookletPreviewSrc` / `previewImages`, `.agents/rules/zines-image-display-tiers.md`, `src/zines/DEVELOPMENT.md`                                                     |
+| Dexie `undefined` = **loading**, not empty                                               | `resolveDexieLiveQuery`, `no-failure-as-valid-value.md`                                                                                                             |
+| Preview media ≠ session media I/O tier                                                   | `gestureMediaPolicy.ts`, `gesture.md`                                                                                                                               |
+| Zine Studio grids/edit slots use thumbnails, not full-res data URLs                      | `bookletPreviewSrc` / `previewImages`, `.agents/rules/zines.md`, `src/zines/DEVELOPMENT.md`                                                                         |
 | Preview grid `<img>` is https-only (no blob)                                             | `gesturePreviewDisplayInvariants.test.ts`, `gesture-preview-strip.spec.ts`, [`GESTURE_MEDIA_STABILITY.md`](GESTURE_MEDIA_STABILITY.md)                              |
-| Blob URL owner is the cache module only                                                  | `gesture-media-tiers.md`, preview display tests                                                                                                                     |
+| Blob URL owner is the cache module only                                                  | `gesture.md`, preview display tests                                                                                                                                 |
 | Never `fetch()` `drive.google.com/thumbnail` URLs (CORS)                                 | `gestureMediaPolicy.ts`; use `<img>` / `probeImageUrlLoads`                                                                                                         |
 | Guest/public Drive reads go straight to `googleapis.com`, never through a server of ours | `buildPublicDriveAltMediaUrl.ts`, `publicDriveFetchPolicy.test.ts`                                                                                                  |
 | Drive-synced delete must not resurrect after pull                                        | App `*DriveMerge.test.ts` tombstone cases; [`DRIVE_SYNC_DATA_LOSS_PREVENTION.md`](DRIVE_SYNC_DATA_LOSS_PREVENTION.md) § Deletion                                    |
@@ -31,47 +31,47 @@ Precedence: [`docs/SOURCE_OF_TRUTH.md`](SOURCE_OF_TRUTH.md). App-specific deltas
 
 ## UI & UX
 
-| Invariant                                                                     | Enforcement                                                                                            |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Shared UI before app-local copies                                             | `shared-ui-first.md`, `/ui/` catalog                                                                   |
-| Parallel concepts → parallel components                                       | [`STYLE_GUIDE.md`](../STYLE_GUIDE.md) § Parallel surfaces                                              |
-| One primary action per viewport; aggregate background status                  | [`docs/UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md), `ux-journey-mandatory.md`                               |
-| Popover/settings selection uses secondary tier (not solid primary fill)       | [`docs/SELECTION_VISUAL_HIERARCHY.md`](SELECTION_VISUAL_HIERARCHY.md), `selection-visual-hierarchy.md` |
-| Focus rings use theme tokens; sticky bars do not clip keyboard rings          | [`docs/FOCUS_THEMING.md`](FOCUS_THEMING.md), `focus-theming.md`, `check:menu-a11y`                     |
-| Journey sketch in chat before non-trivial UI code                             | `labs-ux-journey`, `ux-journey-mandatory.md`                                                           |
-| App theme via tokens (`--*-`, MUI theme), not ad-hoc hex                      | App `DESIGN.md`, `ux-agent-guide.md`                                                                   |
-| User copy voice                                                               | `docs/USER_COPY_STYLE.md`, `check:ui-copy`                                                             |
-| Product name for the timeline app is **Stanza** (never “Segno” in UI)         | `docs/USER_COPY_STYLE.md` § Cross-app product names; `EncoreMediaLinkRow` naming test                  |
-| Local media transport duration must not shrink below known horizon            | `resolveStickyTransportDurationSec`, [`STANZA_PLAYBACK.md`](STANZA_PLAYBACK.md) § Duration trust       |
-| Filtered grids must prune selection to visible/eligible ids                   | `gesturePracticeSelection.ts`, Gesture `AGENTS.md` § Practice tag filters                              |
-| No new `!important` in CSS                                                    | `check:css-important`                                                                                  |
-| CSS `@import` only at file top (before other rules)                           | `check:css-import-order`                                                                               |
-| Text does not move when a web font lands: every font stack names its stand-in | `fallbackFonts.test.ts`; CI `check:page-load`                                                          |
-| Every icon the code names is in the icon font                                 | `check:icon-font`; rebuild with `npm run generate:icon-font`                                           |
+| Invariant                                                                     | Enforcement                                                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Shared UI before app-local copies                                             | `ui.md`, `/ui/` catalog                                                                          |
+| Parallel concepts → parallel components                                       | [`STYLE_GUIDE.md`](../STYLE_GUIDE.md) § Parallel surfaces                                        |
+| One primary action per viewport; aggregate background status                  | [`docs/UX_AGENT_GUIDE.md`](UX_AGENT_GUIDE.md), skill `labs-ux-journey`                           |
+| Popover/settings selection uses secondary tier (not solid primary fill)       | [`docs/SELECTION_VISUAL_HIERARCHY.md`](SELECTION_VISUAL_HIERARCHY.md), `ui.md`                   |
+| Focus rings use theme tokens; sticky bars do not clip keyboard rings          | [`docs/FOCUS_THEMING.md`](FOCUS_THEMING.md), `ui.md`, `check:menu-a11y`                          |
+| Journey sketch in chat before non-trivial UI code                             | `AGENTS.md` § Always, skill `labs-ux-journey`                                                    |
+| App theme via tokens (`--*-`, MUI theme), not ad-hoc hex                      | App `DESIGN.md`, `ui.md`                                                                         |
+| User copy voice                                                               | `docs/USER_COPY_STYLE.md`, `check:ui-copy`                                                       |
+| Product name for the timeline app is **Stanza** (never “Segno” in UI)         | `docs/USER_COPY_STYLE.md` § Cross-app product names; `EncoreMediaLinkRow` naming test            |
+| Local media transport duration must not shrink below known horizon            | `resolveStickyTransportDurationSec`, [`STANZA_PLAYBACK.md`](STANZA_PLAYBACK.md) § Duration trust |
+| Filtered grids must prune selection to visible/eligible ids                   | `gesturePracticeSelection.ts`, Gesture `AGENTS.md` § Practice tag filters                        |
+| No new `!important` in CSS                                                    | `check:css-important`                                                                            |
+| CSS `@import` only at file top (before other rules)                           | `check:css-import-order`                                                                         |
+| Text does not move when a web font lands: every font stack names its stand-in | `fallbackFonts.test.ts`; CI `check:page-load`                                                    |
+| Every icon the code names is in the icon font                                 | `check:icon-font`; rebuild with `npm run generate:icon-font`                                     |
 
 ## Quality gates
 
 | Invariant                                                                                                  | Enforcement                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Zero ESLint **warnings** on touched files                                                                  | `pre-commit-checks.md`                                                                                                |
+| Zero ESLint **warnings** on touched files                                                                  | `shipping.md`                                                                                                         |
 | Presubmit before done (build + scoped e2e + scoped Vitest)                                                 | `npm run presubmit`, `scripts/presubmit.sh`                                                                           |
 | CI scoped e2e/Vitest use same merge base on push                                                           | `ciScopeGuardrails.test.ts`, `npm run check:workflows`                                                                |
 | Presubmit (scoped e2e) before **push**; full e2e in CI                                                     | `npm run presubmit`, `.husky/pre-push` (opt into full local e2e with `LABS_FULL_E2E_PUSH=1`; only the owner may skip) |
 | App render errors → recovery UI                                                                            | `LabsErrorBoundary` in every `main.tsx`, `spaGuardrails.test.ts`                                                      |
 | Local crash log on uncaught errors                                                                         | `labsCrashLog.ts`, ADR 0016                                                                                           |
 | Layout/CSS changes → `npm run verify:layout`                                                               | `labs-ux-journey` step 5, `scripts/run-scoped-layout-heuristics.mjs`                                                  |
-| Shared breakpoint scale (480 / 640 / 900) + mobile layout check                                            | [`docs/RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md), `.agents/rules/responsive-design.md`                             |
+| Shared breakpoint scale (480 / 640 / 900) + mobile layout check                                            | [`docs/RESPONSIVE_DESIGN.md`](RESPONSIVE_DESIGN.md), `.agents/rules/ui.md`                                            |
 | Muscle app registered → commit `public/muscle/` with source                                                | `musclePublicAssetsGuardrails.test.ts`, `muscle:validate-assets` in presubmit                                         |
 | Muscle full-body: no skin overlay; reference half = complete human (peel-independent), study half peelable | `FullBodyRegionModel.tsx`, `GlbAtlasMirrorMesh.tsx` (ignores `layerPeelDepth`), `src/muscle/AGENTS.md`, ADR `0018`    |
 | Full-body muscle/bone runtime inventory completeness                                                       | `npm run muscle:inventory`, `fullBodyRuntimeInventory.test.ts`, `anatomyCoverageLedger.test.ts`, debug panel          |
-| Flaky test encountered → fix root cause same session                                                       | `docs/FLAKY_TESTS.md`, `.agents/rules/flaky-tests.md` — no push retries without code fix                              |
+| Flaky test encountered → fix root cause same session                                                       | `docs/FLAKY_TESTS.md`, `.agents/rules/testing.md` — no push retries without code fix                                  |
 | New user-visible route → smoke spec                                                                        | [`docs/E2E_SMOKE_CONVENTIONS.md`](E2E_SMOKE_CONVENTIONS.md)                                                           |
 | Layout padding/contrast on Encore/Gesture home surfaces                                                    | `layout-heuristics-*.spec.ts`                                                                                         |
-| No unintended horizontal scroll on primary surfaces                                                        | `horizontalScrollHeuristicCore.ts`, `layout-heuristics-*.spec.ts`, `.agents/rules/layout-no-horizontal-scroll.md`     |
-| HMR is not proof — hard-refresh affected routes                                                            | `pre-commit-checks.md`                                                                                                |
+| No unintended horizontal scroll on primary surfaces                                                        | `horizontalScrollHeuristicCore.ts`, `layout-heuristics-*.spec.ts`, `.agents/rules/ui.md`                              |
+| HMR is not proof — hard-refresh affected routes                                                            | `shipping.md`                                                                                                         |
 | React context objects used across Provider + hook modules must stay HMR-stable (`globalThis` pin)          | `encoreSyncContextStore.ts` pattern; symptom: “outside Provider” while Provider is mounted after Fast Refresh         |
 | Drive resumable **chunk** PUTs use XHR, not `fetch` (browser `fetch` treats HTTP 308 as redirect)          | `driveResumableUpload.ts`, `driveResumableUpload.test.ts`                                                             |
-| Control + heavy grid → isolate interaction state                                                           | `react-interaction-perf.md`, `docs/PERFORMANCE.md`                                                                    |
+| Control + heavy grid → isolate interaction state                                                           | `react.md`, `docs/PERFORMANCE.md`                                                                                     |
 
 ## Process
 

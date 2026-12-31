@@ -36,7 +36,7 @@ Document in app `DESIGN.md` when:
 
 ## Enforcement
 
-- `shared-ui-first.md` — search catalog before new controls
+- `ui.md` — search catalog before new controls
 - `labsBlockingJobGuardrails.test.ts` — no duplicate progress UI with blocking jobs
 - `sharedUxPatternGuardrails.test.ts` — no app-local MUI `Slider` for volume/gain outside allowlist
 - `spaGuardrails.test.ts` — shell landmarks, error boundary, scroll lock

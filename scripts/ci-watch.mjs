@@ -26,7 +26,7 @@
  * Exit codes: 0 pass / no-checks, 1 fail, 2 timeout, 3 error.
  *
  * Process: see docs/PR_WORKFLOW.md § CI without blocking the session and
- * .agents/rules/ci-background-watch.md. On FAIL, classify with
+ * .agents/rules/shipping.md. On FAIL, classify with
  * `npm run report:ci-failure -- <run-id>`.
  */
 import { execFileSync } from 'node:child_process';

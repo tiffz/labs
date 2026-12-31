@@ -43,7 +43,7 @@ npm run new:app -- <app> "<Name>"
 1. **Undo.** `LabsUndoProvider`, and changes that can be undone ([how](../../../src/shared/undo/README.md)).
 2. **Long jobs.** [`LabsBlockingJobProvider`](../../../src/shared/jobs/LabsBlockingJobContext.tsx) around imports, uploads and backup.
 3. **Google Drive.** Skill [`labs-drive-backup`](../labs-drive-backup/SKILL.md), plus the app's rows in [`labsDrivePortfolioLayout.ts`](../../../src/shared/drive/labsDrivePortfolioLayout.ts) and [`labsGoogleSessionConsumers.ts`](../../../src/shared/google/labsGoogleSessionConsumers.ts).
-4. **Synced data.** Run [`labs-architecture-review`](../labs-architecture-review/SKILL.md) on the data model before you build it.
+4. **Synced data.** Send the data model to `labs-review-architecture` (skill [`labs-review`](../labs-review/SKILL.md)) before you build it.
 
 ## If it plays sound on a clock
 

@@ -24,12 +24,11 @@ minute. Every checker shared the same faults:
 | The panel jumped                               | Stills cannot show a jump                                               | Testers see strips of frames                     |
 | Reads like a novel, not a game                 | Nobody asked if it was fun                                              | Testers say if they would open it again          |
 
-## 1. Prove the testers can see
+## 1. Trust the testers only as far as they were tested
 
-Once per app, and again when this skill or the tool changes: plant 3 or 4 faults like the ones Tiff
-has caught before (`--plant`, see `scripts/fresh-player.mjs`) in **one** tester's copy. Give
-that tester the same brief as the others and do not mention it. If a planted fault goes unreported,
-make the brief better before you trust a quiet round.
+[`evals/find-a-fault`](../../../evals/README.md) plants faults and counts what testers report. On
+2026-12-30 they found 20 of 21 in 5-minute sessions and 17 of 18 in 15-minute ones, with no false
+claim found. So keep sessions short. Run it again when you change the brief or `scripts/fresh-player.mjs`.
 
 ## 2. Send in three testers
 
@@ -83,7 +82,7 @@ Use new testers every round: anyone who has seen the app is no longer fresh. Cha
 > note any gap between what you expected and what happened. Read each piece of text right after what
 > you just did, and ask whether it is true, whether it makes sense, and whether you would say it.
 >
-> Keep going for {15} minutes on the printed clock, or until you would honestly close it. If you
+> Keep going for {5} minutes on the printed clock, or until you would honestly close it. If you
 > would close it, say when and why, then carry on so we learn about the rest.
 >
 > Report. **First line:** name every note, file or memory about any project that you were given before

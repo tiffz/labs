@@ -66,7 +66,6 @@ What can lose data is in the list above.
 ## Checks and process
 
 - P2 `silent-wrong-answer`: `e2e-prod-build` closes its issue after one green run. Wait for two, like `liveSiteIssue.mjs`.
-- P2 `guidance-bloat`: run all 12 [guidance scenarios](GUIDANCE_EVALS.md) before and after a big guidance change; only 7 have run.
 - P3 `guardrail-coverage-gap`: `check:page-load` cannot see downloads from other sites.
 - P3 `heavy-page-ci-flake`: a Chords page hung for 25 s once (`chords-progression-playback.spec.ts`). If it returns, pause it and read the stack.
 - P3 `test gap`: no visual test for Muscle (`e2e/routeRegistry.ts`), and `App.test.tsx` in cats and drums is mostly mocks.
@@ -91,6 +90,5 @@ Dropped ideas go here, each with the trigger that would reopen it: `- Idea: trig
 - Commit lint: a need for automatic changelogs.
 - A blocking duplication gate: two bugs caused by duplicate code.
 - Shrinking the knip ignore list: it hides a real find.
-- Automated guidance evals: two skipped quarterly runs.
 - An operation-log sync engine: sync asks a person more than about once a month.
 - Lint for clipped Scrapboard emoji, cropped toolbar screenshots: the bug returns.

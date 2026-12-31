@@ -35,7 +35,7 @@ Indexed in [`docs/AGENT_INVARIANTS.md`](AGENT_INVARIANTS.md).
 | Fast Vitest      | `gestureMediaPolicy.test.ts`              | Thumbnail before alt=media                            |
 | Source audit     | `gesturePreviewDisplayAudit.test.ts`      | Forbidden imports/patterns in preview pipeline files  |
 | Playwright smoke | `e2e/smoke/gesture-preview-strip.spec.ts` | 4 visible thumbs, https `src`, no blob console errors |
-| Agent rule       | `.agents/rules/gesture-media-tiers.md`    | Agent editing guardrails                              |
+| Agent rule       | `.agents/rules/gesture.md`                | Agent editing guardrails                              |
 
 Run audits locally:
 
@@ -46,7 +46,7 @@ npm run test:e2e:smoke -- e2e/smoke/gesture-preview-strip.spec.ts
 
 ## When you change preview loading
 
-1. Read rule `gesture-media-tiers.md` and this doc.
+1. Read rule `gesture.md` and this doc.
 2. Keep **display** (what `<img src>` uses) separate from **cache** (IDB/memory blobs for session/offline).
 3. Add or extend **fast invariant tests** if you introduce a new code path that could return `blob:` to the grid.
 4. Extend **source audit** forbidden patterns if the fix is “do not wire X to Y”.

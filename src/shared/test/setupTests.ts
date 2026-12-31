@@ -17,7 +17,7 @@ import { afterEach } from 'vitest';
  * of CPU. The empty `drums-panel` div in the failure DOM is the `fallback={null}` still showing.
  *
  * Note what this is NOT: widening a timeout to hide a real async bug, which
- * `.agents/rules/flaky-tests.md` rightly forbids. The lazy boundary is correct and deliberate, the
+ * `.agents/rules/testing.md` rightly forbids. The lazy boundary is correct and deliberate, the
  * test awaits it correctly, and nothing is racing that should not be. The only broken thing was the
  * margin. Preloading the dynamic import — that rule's first suggested fix — was measured here and
  * moved resolution only 64ms → 56ms, because module loading was never the cost.

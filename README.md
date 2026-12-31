@@ -90,7 +90,7 @@ Notes:
 - Reuse `src/shared/**` before creating new app-local primitives.
 - Prefer Material/MUI interaction primitives for complex widgets.
 - Keep shared-layer boundaries clean (`src/shared/**` must not depend on app folders).
-- Follow docs precedence in `docs/SOURCE_OF_TRUTH.md` when guidance conflicts.
+- When guidance conflicts, follow `AGENTS.md` § Precedence.
 - When adding or reorganizing documentation, follow `docs/DOCUMENTATION_STRATEGY.md` (canonical homes, no duplication).
 - Material cross-cutting architecture decisions: see `docs/adr/README.md` (ADRs complement `DEVELOPMENT.md`).
 - AI coding assistants: see [`AGENTS.md`](AGENTS.md) (nested `src/<app>/AGENTS.md` for Encore, Stanza, shared, Words, Drums, Chords, Cats, Scales).
@@ -115,7 +115,7 @@ Workflows:
 - `.github/workflows/rollback.yml`: manual production rollback by known-good commit SHA.
 
 For ADR-level guidance and architecture rationale, see `DEVELOPMENT.md`.
-For documentation precedence and canonical sources, see `docs/SOURCE_OF_TRUTH.md`.
+For which document holds what, see `docs/SOURCE_OF_TRUTH.md`; for which one wins, `AGENTS.md` § Precedence.
 For rollback operations, see `docs/ROLLBACK.md`.
 For visual/audio baseline and review workflow, see `docs/REGRESSION_WORKFLOW.md`.
 

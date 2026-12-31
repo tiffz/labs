@@ -32,14 +32,14 @@ hidden, opposite tiers.
 Apps the owner relies on regularly (e.g. Darbuka/`drums`, `encore`, the metronome).
 A regression here breaks a real workflow.
 
-- Full rigor: run the `labs-qa-review` and `labs-ux-review` gates on major changes; visual and e2e coverage is expected and treated as blocking; guardrails are required, never weakened.
+- Full rigor: run `labs-review-qa` and `labs-review-ux-design` (skill `labs-review`) on major changes; visual and e2e coverage is expected and treated as blocking; guardrails are required, never weakened.
 - No sweeping rewrites without an architecture pass and a green review.
 - The mandatory feature-test matrix (`docs/TEST_STRATEGY.md`) is enforced strictly.
 
 ### `standard` — normal rigor
 
-Established apps in ordinary use. Default scoped tests, the standard `labs-local-review`
-trio at merge, review gates by the usual right-sizing.
+Established apps in ordinary use. Default scoped tests, and skill `labs-review` when a change
+is large, risky or unfamiliar.
 
 ### `experimental` — move fast
 
@@ -68,10 +68,10 @@ The seed tiers in the JSON come from the owner's stated usage; adjust
 hard CI switch — it tells an agent how much care to take, and it feeds the
 "right-size the review" step in every gate. Wiring tiers directly into which apps
 get blocking visual/e2e is a possible future step and would itself warrant an
-architecture review (`labs-architecture-review`).
+architecture review (`labs-review-architecture`).
 
 ## Who consults this
 
-- **Reviewer gates** (`labs-architecture-review`, `labs-ux-review`, `labs-qa-review`) right-size their depth by the touched app's tier.
+- **Skill `labs-review`** picks reviewers, and how deep they go, by the touched app's tier.
 - **Agents making changes** — read the tier before deciding how much to test. Protected apps get the full care; experimental apps get speed.
 - **The PM reviewer** treats usage as product signal, not just a test dial (a `protected` private app like Encore is a portfolio anchor; a long-idle `experimental` app is a sunset candidate).

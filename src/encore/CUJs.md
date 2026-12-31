@@ -104,7 +104,7 @@ Dev server, hard refresh.
 | Type | Artifact                                                                                                                                    |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | E2e  | `e2e/encore-originals-chord-paint.spec.ts`, `e2e/encore-originals-navigation.spec.ts`, `e2e/smoke/encore-originals-brainstorm-chip.spec.ts` |
-| Rule | `encore-originals-chord-paint.md`, `encore-list-tab-performance.md`                                                                         |
+| Rule | `encore.md`                                                                                                                                 |
 
 ---
 
@@ -241,4 +241,4 @@ Dev server, hard refresh.
 | ----- | ---------------------------------------------------------------------- |
 | Smoke | `e2e/smoke/encore-practice-resource-dnd.spec.ts`                       |
 | Unit  | `practiceResourceOrder.test.ts`, `practiceResourceDragContext.test.ts` |
-| Rule  | `.agents/rules/encore-practice-resource-dnd.md`                        |
+| Rule  | `.agents/rules/encore.md`                                              |

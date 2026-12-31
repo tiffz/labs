@@ -148,7 +148,7 @@ All music apps must ship mobile-first layouts and shared controls that remain us
 
 ### Pre-commit Checks
 
-Canonical agent/human gate: [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) (`npm run presubmit`). Husky runs the same steps on commit.
+Canonical agent/human gate: [`.agents/rules/shipping.md`](.agents/rules/shipping.md) (`npm run presubmit`). Husky runs the same steps on commit.
 
 Import boundaries are always validated via `npm run check:import-boundaries` so presubmit and CI enforce the same boundary guard.
 
@@ -157,7 +157,7 @@ Import boundaries are always validated via `npm run check:import-boundaries` so 
 GitHub Actions runs lint, app typechecks, tests, e2e smoke checks, and builds on code changes. Docs/assets deploys also run lint and fast tests before build.
 Production rollback is available through `.github/workflows/rollback.yml` (manual dispatch with a known-good commit SHA).
 
-**Pull requests (solo):** There is no human review. PRs exist so CI runs before merge and history stays searchable. Default: squash merge to `main`, delete branch. Full loop: [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md). Agent skills: `labs-babysit-pr`, `labs-split-to-prs`.
+**Pull requests (solo):** There is no human review. PRs exist so CI runs before merge and history stays searchable. Default: squash merge to `main`, delete branch. Full loop: [`docs/PR_WORKFLOW.md`](docs/PR_WORKFLOW.md). Agent skill: `labs-babysit-pr`.
 
 **GitHub Actions:** Single merge gate — `CI/CD` **`test`** job. Pages deploy runs only from `ci.yml` after tests pass on `main`. See [`docs/CI_RELIABILITY.md`](docs/CI_RELIABILITY.md). When editing `.github/workflows/`, run `npm run check:workflows`.
 
@@ -221,9 +221,9 @@ npm run test:story:audit     # story generation + placeholder leak audits
 
 ### Pre-commit Hook Behavior
 
-See [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) for the full presubmit sequence. The commit hook picks its tests from the staged paths (`scripts/run-staged-tests.mjs`).
+See [`.agents/rules/shipping.md`](.agents/rules/shipping.md) for the full presubmit sequence. The commit hook picks its tests from the staged paths (`scripts/run-staged-tests.mjs`).
 
-For canonical docs precedence when guidance conflicts, see `docs/SOURCE_OF_TRUTH.md`.
+When guidance conflicts, see [`AGENTS.md`](AGENTS.md) § Precedence.
 For rollback procedures, see `docs/ROLLBACK.md`.
 
 ### Pre-push Guardrail
@@ -384,8 +384,9 @@ When stopping **mid-refactor** or after a multi-attempt bugfix (hand off **state
 1. Update the relevant iteration doc (`src/<app>/LAYOUT.md`, `PRACTICE_RAIL.md`, `DEVELOPMENT.md`) with **current state**, **pitfalls**, and **next step** — not a play-by-play history.
 2. If layout was touched, note whether browser verification and layout e2e were run.
 3. Do not leave duplicate width constants in TS; point to CSS tokens.
+4. Tell the next person: the goal in one sentence, what landed (files, commits), the exact next file or step, what blocks it (failing tests, snapshots, open decisions), and the checks you ran.
 
-Related: **process retrospective** → skill `labs-session-retrospective`. **Bug-fix handoff** → PR template § Bug-fix handoff. **Iteration handoff** → skill `labs-iteration-handoff`.
+Related: **process retrospective** → skill `labs-session-retrospective`. **Bug-fix handoff** → PR template § Bug-fix handoff.
 
 ## Bundle Splitting
 
@@ -435,11 +436,11 @@ Cross-app playback hooks, notation render order, portaled picker skins, and load
 - [`src/shared/hooks/PLAYBACK_HOOK_PATTERN.md`](src/shared/hooks/PLAYBACK_HOOK_PATTERN.md) — generation token, synchronous derived display state, real `stopAll`, required tests.
 - [`src/shared/music/PLAYBACK_RENDERING_AUDIT.md`](src/shared/music/PLAYBACK_RENDERING_AUDIT.md) — VexFlow step order, highlight persistence, shared boundaries.
 - [`src/shared/SHARED_UI_CONVENTIONS.md`](src/shared/SHARED_UI_CONVENTIONS.md) § Playback field selects — portaled appearance checklist.
-- [`.agents/rules/playback-ui-regressions.md`](.agents/rules/playback-ui-regressions.md) — agent rule for hot-path files.
+- [`.agents/rules/playback.md`](.agents/rules/playback.md) — agent rule for hot-path files.
 - Playwright smokes: [`e2e/playback-ui-regressions.spec.ts`](e2e/playback-ui-regressions.spec.ts) (see [`docs/REGRESSION_WORKFLOW.md`](docs/REGRESSION_WORKFLOW.md)).
 
 ## Continuous process improvement
 
-After meaningful work, review the session for durable process fixes—not only product fixes. Agents must **deliver** the retrospective block for substantial sessions (rule `session-retrospective-mandatory.md`); humans should do the same when closing a branch or PR.
+After meaningful work, review the session for durable process fixes—not only product fixes. Agents must **deliver** the retrospective block for substantial sessions (rule `shipping.md`); humans should do the same when closing a branch or PR.
 
 Full workflow: [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](docs/CONTINUOUS_PROCESS_IMPROVEMENT.md). Agent skill: **`labs-session-retrospective`**. Index: [`docs/DEVELOPMENT_AGENT_INDEX.md`](docs/DEVELOPMENT_AGENT_INDEX.md).

@@ -15,7 +15,7 @@ geometry around the ears, and thin "slit" holes across the torso, arms, and back
 substantial effort (multiple weeks, many Blender re-export cycles) trying to make it
 presentation-quality, then trying to replace it wholesale. Neither path reached the bar without
 significant **manual** 3D work, which is explicitly outside the labor budget for this app (see
-[`.agents/rules/feasibility-first.md`](../../.agents/rules/feasibility-first.md)).
+[`AGENTS.md`](../../AGENTS.md) § Always).
 
 The core realization: the skin is the **only** layer that has to look like a finished organic
 surface. Bones and muscles read as study structures and tolerate atlas-grade geometry; skin does
@@ -84,6 +84,6 @@ building the swap pipeline.
 
 - [`src/muscle/AGENTS.md`](../../src/muscle/AGENTS.md) — "No skin overlay" pitfall
 - [`docs/AGENT_INVARIANTS.md`](../AGENT_INVARIANTS.md) — muscle-vs-skeleton invariant
-- [`.agents/rules/feasibility-first.md`](../../.agents/rules/feasibility-first.md) — manual-labor gate that this episode motivated
+- [`AGENTS.md`](../../AGENTS.md) § Always — manual-labor gate that this episode motivated
 - [`docs/CONTINUOUS_PROCESS_IMPROVEMENT.md`](../CONTINUOUS_PROCESS_IMPROVEMENT.md) — `feasibility-misjudged` root-cause class
 - ADR [0015](./0015-muscle-memory-local-first-anatomy.md) — original Muscle Memory architecture

@@ -54,7 +54,7 @@ Skip an ADR for routine features, one-off UI tweaks, or purely internal refactor
 | [0020](./0020-silent-union-sync-row-conflicts-only.md)                    | Silent union sync — prompt only for true row-level conflicts                           |
 | [0021](./0021-shared-audio-platform.md)                                   | Shared audio platform (look-ahead scheduler, measure transport)                        |
 | [0022](./0022-advanced-metronome-preferences.md)                          | Advanced metronome preferences surface                                                 |
-| [0023](./0023-local-review-merge-gate.md)                                 | Local-review merge gate for `main` (three reviewer subagents)                          |
+| [0023](./0023-local-review-merge-gate.md)                                 | Local-review merge gate for `main` (now one reviewer)                                  |
 | [0024](./0024-major-change-ux-qa-review-gates.md)                         | Senior-reviewer gates for major changes (PM, architecture, UX, QA) + app quality tiers |
 | [0025](./0025-chart-playback-single-transport.md)                         | One transport for chart playback (single AudioContext + position owner)                |
 | [0026](./0026-tiered-debug-access.md)                                     | Tiered debug access (read-only diagnostics in prod; full tier for localhost/owner)     |

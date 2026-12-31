@@ -1,6 +1,6 @@
 ---
 name: labs-url-state
-description: Implements or fixes Labs URL parameter sync for shareable app state using shared urlHistory utilities. Use when editing useUrlState hooks, URL sharing, query params, hash routing state, or throttled history.replaceState.
+description: Sync app state to URL parameters for shareable links. Use when editing useUrlState hooks, query params, hash routing state, URL sharing or throttled history.replaceState.
 ---
 
 # Labs URL state

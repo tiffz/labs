@@ -15,7 +15,7 @@ Nested **`AGENTS.md`** for Drums. Root policy: [`../../AGENTS.md`](../../AGENTS.
 
 - **Symbol drawing:** use `drawDrumSymbol` from `src/shared/notation/drumSymbols.ts` — not inline SVG paths in renderers.
 - **Duration helpers:** use `sixteenthTicksToVexFlowDuration` / `durationToVexFlow` from shared — not local copies.
-- **Playback / async stop:** `.agents/rules/playback-ui-regressions.md` + skill `labs-playback-bugfix` (stable props, generation token, real `stopAll()`).
+- **Playback / async stop:** `.agents/rules/playback.md` + skill `labs-playback-bugfix` (stable props, generation token, real `stopAll()`).
 
 ## Tests
 

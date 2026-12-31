@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted (July 2026); **amended December 2026** — under the ship-fast posture ([`AGENTS.md`](../../AGENTS.md) § Ship by default, [`major-change-review-gates.md`](../../.agents/rules/major-change-review-gates.md)), `npm run presubmit` + self-verification gate routine merges and this trio runs as an **advisory** second opinion on large, unfamiliar, or high-risk changes.
+Accepted (July 2026); **amended December 2026** — under the ship-fast posture ([`AGENTS.md`](../../AGENTS.md) § Ship by default, [`shipping.md`](../../.agents/rules/shipping.md)), `npm run presubmit` + self-verification gate routine merges and this trio runs as an **advisory** second opinion on large, unfamiliar, or high-risk changes. **Amended 30 December 2026** — one reviewer, [`labs-review`](../../.agents/agents/labs-review.md), replaces the three, and skill [`labs-review`](../../.agents/skills/labs-review/SKILL.md) replaces `labs-local-review`. The Decision below is the original one.
+
+Why: we hid one known past bug in each of 20 changes and gave each reviewer one try. A one-line request found 18, `labs-review-code` 19, `labs-review-product` 18 and `labs-review-guidance` 17. All missed the same one, and the three together found 19. So three reviewers for bugs buy nothing over one. The three skeptics for each blocker also go: one fresh agent tries to prove an unclear finding wrong. The exam ([`evals/`](../../evals/README.md)) does not measure product and copy judgment, repo conventions, testing the running app, or critique of an architecture or a design, so the one reviewer keeps those checks from the other two, and the specialists of [ADR 0024](./0024-major-change-ux-qa-review-gates.md) stay.
 
 ## Context
 
@@ -19,7 +21,7 @@ that applies them together with an independent perspective.
 
 ## Decision
 
-Merging a branch to `main` is allowed once the **[`labs-local-review`](../../.agents/skills/labs-local-review/SKILL.md)**
+Merging a branch to `main` is allowed once the **`labs-local-review`**
 gate is green. Without that gate, merge stays ask-first ([`AGENTS.md`](../../AGENTS.md)
 § Boundaries).
 
@@ -46,8 +48,8 @@ all three does each shallowly; three focused agents each go deep. Three is the
 ceiling before the lenses overlap.
 
 **Where it lives:** the process is a tool-agnostic skill so Cursor gets it too;
-the three reviewers are Claude-native subagents (`.claude/agents/*.md`), a Claude
-Code feature with no Cursor equivalent — like `.claude/settings.json`.
+the reviewers are subagents (`.agents/agents/*.md`, copied to `.claude/agents/` for
+Claude Code), a feature with no Cursor equivalent.
 
 ## Consequences
 
@@ -55,7 +57,7 @@ Code feature with no Cursor equivalent — like `.claude/settings.json`.
   approval; the human's judgment moved up-front into the review policy.
 - The gate sits **before** CI and `presubmit`, not instead of them. Branch
   protection still requires CI green; merge is armed as auto-merge-on-green.
-- New reviewer lenses are added as `.claude/agents/*.md` and referenced from the
+- New reviewer lenses are added as `.agents/agents/*.md` and referenced from the
   skill; the review criteria stay sourced from the existing rules and docs, not
   duplicated, to avoid `guidance-drift`.
 - The named subagent types register at session start, so a session that just
@@ -73,9 +75,7 @@ Code feature with no Cursor equivalent — like `.claude/settings.json`.
 
 ## References
 
-- Skill: [`.agents/skills/labs-local-review/SKILL.md`](../../.agents/skills/labs-local-review/SKILL.md)
-- Reviewers: [`.claude/agents/labs-review-code.md`](../../.claude/agents/labs-review-code.md),
-  [`labs-review-product.md`](../../.claude/agents/labs-review-product.md),
-  [`labs-review-guidance.md`](../../.claude/agents/labs-review-guidance.md)
+- Skill: [`.agents/skills/labs-review/SKILL.md`](../../.agents/skills/labs-review/SKILL.md)
+- Reviewer: [`.agents/agents/labs-review.md`](../../.agents/agents/labs-review.md)
 - [`AGENTS.md`](../../AGENTS.md) § Boundaries — merge-to-`main` policy
 - [`docs/PR_WORKFLOW.md`](../PR_WORKFLOW.md) — CI-without-blocking and auto-merge

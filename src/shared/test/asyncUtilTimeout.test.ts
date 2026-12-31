@@ -30,7 +30,7 @@ describe('Testing Library async budget', () => {
     expect(
       getConfig().asyncUtilTimeout * 2,
       `asyncUtilTimeout must stay under half of testTimeout (${VITEST_TEST_TIMEOUT_MS}ms). Raise ` +
-        'testTimeout first if you need a longer async budget — see .agents/rules/flaky-tests.md.',
+        'testTimeout first if you need a longer async budget — see .agents/rules/testing.md.',
     ).toBeLessThanOrEqual(VITEST_TEST_TIMEOUT_MS);
   });
 });

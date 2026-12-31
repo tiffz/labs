@@ -113,7 +113,8 @@ Why bundled: these packages have tight compatibility coupling.
 
 ### Execution Rules
 
-- Upgrade one phase per PR.
+- Upgrade one phase per PR, with no unrelated refactors.
+- Run full `npm test`, not only `test:fast`, when the upgrade touches the test runner or `src/shared/beat`.
 - Capture before/after test timing and failure deltas in the PR description.
 - Any breaking API change lands with a migration note in the touching app's README/ARCHITECTURE.md.
 
