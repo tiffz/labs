@@ -1084,6 +1084,18 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       expect(performances.map((row) => row.notes)).toContain('Tonight: went very well');
     });
 
+    it('of a deleted performance leaves it away when the phone has deleted its song since, and says so', async () => {
+      const { undo } = await laptop.deleteLibraryRows({ performanceIds: ['s1:show'] });
+      await save(laptop);
+      await sync(phone);
+      await phone.deleteLibraryRows({ songIds: ['s1'] });
+      await save(phone);
+      await sync(laptop);
+
+      expect(await undo()).toEqual(['a performance']);
+      expect(await everywhere()).toMatchObject({ songs: [], performances: [] });
+    });
+
     it('of a deleted song brings it back on the phone, which knew of the delete', async () => {
       const { undo } = await laptop.deleteLibraryRows({ songIds: ['s1'] });
       await save(laptop);
@@ -1092,6 +1104,37 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       await undo();
 
       expect(await everywhere()).toMatchObject({ songs: [{ title: 'Start' }], performances: [{ notes: 'First show' }] });
+    });
+
+    it.each<[string, () => Promise<{ undo: () => Promise<string[]> }>]>([
+      ['a deleted song', () => laptop.deleteLibraryRows({ songIds: ['s1'] })],
+      ['a removed video', () => laptop.editPerformance('s1:show', { videos: [] })],
+      ['a cleared exercise', () => laptop.editSong('s1', { practiceExerciseRuns: [] })],
+      ['emptied notes', () => laptop.editSong('s1', { journalMarkdown: '' })],
+    ])('of %s asks again what was still open, and the phone keeps its own words', async (_what, change) => {
+      await laptop.editSong('s1', { practiceExerciseRuns: [exercise('r1', 'Start')] });
+      await laptop.editPerformance('s1:show', { videos: [video('v1')] });
+      await save(laptop);
+      await sync(phone);
+      for (const [tab, words] of [[phone, 'From the phone'], [laptop, 'From the laptop']] as const) {
+        wait(MINUTE);
+        await tab.editSong('s1', { journalMarkdown: words, practiceExerciseRuns: [exercise('r1', words)] });
+        await tab.editPerformance('s1:show', { videos: [video('v1', `https://example.com/${words.slice(9)}`)] });
+      }
+      await save(phone);
+      await sync(laptop);
+      const open = await asked(laptop);
+      expect(open).toHaveLength(3);
+      const { undo } = await change();
+      await save(laptop);
+
+      expect(await undo()).toEqual([]);
+      const sorted = (questions: typeof open) => questions.map((question) => JSON.stringify(question)).sort();
+      expect(sorted(await asked(laptop))).toEqual(sorted(open));
+      await save(laptop);
+      await sync(phone);
+      expect(await phone.song('s1')).toMatchObject({ journalMarkdown: 'From the phone', practiceExerciseRuns: [{ answers: ['From the phone'] }] });
+      expect((await phone.encoreDb.performances.get('s1:show'))!.videos).toMatchObject([{ externalVideoUrl: 'https://example.com/phone' }]);
     });
   });
 

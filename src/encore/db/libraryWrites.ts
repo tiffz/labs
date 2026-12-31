@@ -36,6 +36,8 @@ import { clockAfter, latest } from './rowClock';
 export interface RowStep<T> {
   from: T | null;
   to: T | null;
+  /** On the way back: the questions about the row that the change had closed. They are open again. */
+  questions?: OpenQuestion[];
 }
 export interface LibrarySteps {
   songs?: RowStep<EncoreSong>[];
@@ -135,7 +137,7 @@ function takeSteps({ taken, ...steps }: LibrarySteps & { taken?: number }) {
       for (const row of await table.bulkGet(rowSteps.map(({ from, to }) => (to ?? from)!.id))) if (row) rows.set(row.id, row);
       const put = new Map<string, T>();
       const back: RowStep<T>[] = [];
-      for (const { from, to } of rowSteps) {
+      for (const { from, to, questions: closed = [] } of rowSteps) {
         const { id } = (to ?? from)!;
         const now = rows.get(id);
         const [open, elsewhere] = [true, false].map((ofRow) =>
@@ -150,7 +152,7 @@ function takeSteps({ taken, ...steps }: LibrarySteps & { taken?: number }) {
             records[kind][id] = deletedAt;
             state.questions = elsewhere;
             changes.push({ kind, rowId: id, op: 'delete' });
-            back.push({ from: null, to: now });
+            back.push({ from: null, to: now, questions: open });
           }
           continue;
         }
@@ -169,13 +171,15 @@ function takeSteps({ taken, ...steps }: LibrarySteps & { taken?: number }) {
           : { merged: to, clashes: [] };
         // A clash in a clock, or in an id that the app made, is nobody's change.
         if (isUndo && clashes.some(({ path }) => isByPerson(kind, path))) kept.push(merged);
-        const moved = open.flatMap((question) => {
-          const path = pathIn(now, merged, question.path);
+        const placeIn = (next: T, version: T | undefined) => (question: OpenQuestion) => {
+          const path = pathIn(version, next, question.path);
           return path ? { ...question, path } : [];
-        });
+        };
+        const moved = open.flatMap(placeIn(merged, now));
+        const again = closed.flatMap(placeIn(merged, to)).filter(({ path }) => !moved.some((other) => sameJson(other.path, path)));
         const { row, questions } = settle(
           merged,
-          isUndo ? moved : askAbout({ kind, rowId: id }, moved, clashes, (clash, others) => [...others, clash.theirs]),
+          isUndo ? [...moved, ...again] : askAbout({ kind, rowId: id }, moved, clashes, (clash, others) => [...others, clash.theirs]),
         );
         const isSame = now && sameJson({ ...row, updatedAt: '' }, { ...now, updatedAt: '' });
         if (isSame && sameJson(questions, open)) continue;
@@ -187,7 +191,8 @@ function takeSteps({ taken, ...steps }: LibrarySteps & { taken?: number }) {
         for (const run of runsIn(next)) clearedRuns.delete(run.id);
         state.questions = [...elsewhere, ...questions];
         changes.push({ kind, rowId: id, op: 'upsert' });
-        back.push({ from: next, to: now ?? null });
+        const isClosed = ({ path }: OpenQuestion) => !questions.some((other) => sameJson(other.path, pathIn(now, next, path)));
+        back.push({ from: next, to: now ?? null, questions: open.filter(isClosed) });
       }
       await table.bulkPut([...put.values()]);
       await table.bulkDelete(back.flatMap(({ from, to }) => (!from && to && !rows.has(to.id) ? to.id : [])));
