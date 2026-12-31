@@ -39,6 +39,17 @@ function spellScale(tonic: string, mode: Mode): string[] {
   });
 }
 
+const accidentals = (names: string[]) => names.join('').replace(/[A-G]/g, '').length;
+
+/** A key with more than six sharps or flats goes by its other name: nobody writes in D♭ minor. */
+function everydayTonic(tonic: string, mode: Mode): string {
+  if (accidentals(spellScale(tonic, mode)) <= 6) return tonic;
+  return [...LETTERS]
+    .flatMap((letter) => [letter, `${letter}#`, `${letter}b`])
+    .filter((name) => pitchClass(name) === pitchClass(tonic))
+    .sort((a, b) => accidentals(spellScale(a, mode)) - accidentals(spellScale(b, mode)))[0]!;
+}
+
 const DEGREES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
 const chordName = (root: string, quality: string) => `${root} ${quality}`;
@@ -52,7 +63,7 @@ describe('roman numerals name the right chord', () => {
           roman: roman as RomanNumeral,
           key,
           mode,
-          root: spellScale(key, mode)[i]!,
+          root: spellScale(everydayTonic(key, mode), mode)[i]!,
           quality: roman === degree ? 'major' : 'minor',
         })),
       ),
@@ -79,12 +90,20 @@ describe('roman numerals name the right chord', () => {
     ['Eb', 'minor', 'Eb F Gb Ab Bb Cb Db'],
     ['F#', 'major', 'F# G# A# B C# D# E#'],
     ['Gb', 'major', 'Gb Ab Bb Cb Db Eb F'],
-    ['Db', 'minor', 'Db Eb Fb Gb Ab Bbb Cb'],
-    ['D#', 'major', 'D# E# F## G# A# B# C##'],
+    ['Bb', 'minor', 'Bb C Db Eb F Gb Ab'],
+    ['Db', 'minor', 'C# D# E F# G# A B'],
+    ['Gb', 'minor', 'F# G# A B C# D E'],
+    ['Ab', 'minor', 'G# A# B C# D# E F#'],
+    ['D#', 'major', 'Eb F G Ab Bb C D'],
   ] as const)('spells %s %s as %s', (key, mode, scale) => {
     const got = DEGREES.map((degree) => romanNumeralToChord(degree as RomanNumeral, key, mode).root);
     expect(got.join(' ')).toBe(scale);
-    expect(spellScale(key, mode).join(' ')).toBe(scale);
+    expect(spellScale(everydayTonic(key, mode), mode).join(' ')).toBe(scale);
+  });
+
+  it('needs no double sharp or double flat in any key', () => {
+    const doubled = cases.filter(({ roman, key, mode }) => /##|bb/.test(romanNumeralToChord(roman, key, mode).root));
+    expect(doubled.map((c) => c.id)).toEqual([]);
   });
 });
 

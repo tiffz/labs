@@ -180,6 +180,12 @@ function chordFitsDiatonicMajor(token: ParsedChordToken, key: Key): boolean {
   );
 }
 
+/** The triad under a seventh chord: a numeral keeps only that. */
+function triadQuality(quality: ChordQuality): ChordQuality {
+  if (quality === 'dominant7' || quality === 'major7') return 'major';
+  return quality === 'minor7' ? 'minor' : quality;
+}
+
 function romanForDegree(degree: number, quality: ChordQuality): RomanNumeral | undefined {
   return degree === 7 && quality === 'diminished' ? 'vii°' : ROMAN_BY_DEGREE[degree];
 }
@@ -312,7 +318,7 @@ function findBestRootPatternFit(
     const qualityMatches = tokens.reduce((sum, token, index) => {
       const roman = romanNumerals[index];
       if (!roman) return sum;
-      return sum + (token.quality === romanNumeralToChord(roman, key).quality ? 1 : 0);
+      return sum + (triadQuality(token.quality) === romanNumeralToChord(roman, key).quality ? 1 : 0);
     }, 0);
     const selectedKeyBonus = key === selectedKey ? 0.2 : 0;
     const score = qualityMatches + selectedKeyBonus;

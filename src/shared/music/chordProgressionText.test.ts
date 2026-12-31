@@ -115,4 +115,10 @@ describe('chord progression text parsing', () => {
     expect(parseProgressionText('C-F-A-Bdim', 'C').romanNumerals).toEqual(['I', 'IV', 'vi', 'vii°']);
     expect(parseProgressionText('C-F-Dm-Bm', 'C').romanNumerals).toEqual(['I', 'IV', 'ii', 'vii']);
   });
+
+  it('does not leave the chosen key to gain a vii° when that costs another chord', () => {
+    const parsed = parseProgressionText('A#dim-Db7', 'C#');
+    expect(parsed.inferredKey).toBe('C#');
+    expect(parsed.romanNumerals).toEqual(['vi', 'I']);
+  });
 });

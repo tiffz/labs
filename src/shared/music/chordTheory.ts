@@ -57,6 +57,12 @@ function getChordQuality(roman: RomanNumeral): ChordQuality {
   return roman === roman.toUpperCase() ? 'major' : 'minor';
 }
 
+/** Keys with more than six sharps or flats, under the name people write them in. */
+const EVERYDAY_TONIC: Record<HarmonicMode, Partial<Record<Key, Key>>> = {
+  major: { 'C#': 'Db', 'D#': 'Eb', 'G#': 'Ab', 'A#': 'Bb' },
+  minor: { Db: 'C#', Gb: 'F#', Ab: 'G#', 'A#': 'Bb' },
+};
+
 function keyToChromaticIndex(key: Key): number {
   return pitchClassForNote(key) ?? 0;
 }
@@ -72,7 +78,7 @@ export function romanNumeralToChord(
   const scaleIntervals =
     mode === 'major' ? MAJOR_SCALE_INTERVALS : MINOR_SCALE_INTERVALS;
   const rootChromaticIndex = (keyIndex + scaleIntervals[degree]) % 12;
-  const rootNote = spellScaleDegree(key, degree, rootChromaticIndex);
+  const rootNote = spellScaleDegree(EVERYDAY_TONIC[mode][key] ?? key, degree, rootChromaticIndex);
 
   return {
     root: rootNote,
