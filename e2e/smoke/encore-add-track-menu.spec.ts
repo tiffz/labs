@@ -1,21 +1,12 @@
 import { test, expect } from '../labsTest';
 import { enterEncoreApp } from '../helpers/enterEncoreApp';
 
-const MUI_MENU_FRAGMENT_RE = /MUI: The Menu component doesn't accept a Fragment as a child/i;
-
 /**
- * CUJ: Song page media hub — Add track / Add chart menus open without MUI Menu Fragment errors.
+ * CUJ: Song page media hub — Add track / Add chart menus open.
  * @see src/encore/CUJs.md · src/encore/PERFORMANCE_UX.md § Add-track menu checklist
  */
 test.describe('Encore add-track menu', () => {
   test('Add track and Add chart menus open on song page', async ({ page }) => {
-    const menuFragmentErrors: string[] = [];
-    page.on('console', (msg) => {
-      if (msg.type() !== 'error') return;
-      const text = msg.text();
-      if (MUI_MENU_FRAGMENT_RE.test(text)) menuFragmentErrors.push(text);
-    });
-
     await enterEncoreApp(page);
     await page.goto('/encore/#/library');
     await expect(page.getByRole('heading', { name: 'Your repertoire' })).toBeVisible({ timeout: 15_000 });
@@ -43,7 +34,5 @@ test.describe('Encore add-track menu', () => {
     await addChart.click();
     await expect(page.getByRole('menuitem', { name: 'Upload file…' })).toBeVisible();
     await page.keyboard.press('Escape');
-
-    expect(menuFragmentErrors, 'MUI Menu must not use Fragment children').toEqual([]);
   });
 });

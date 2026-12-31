@@ -46,7 +46,8 @@ export type RomanNumeral =
   | 'iv'
   | 'v'
   | 'vi'
-  | 'vii';
+  | 'vii'
+  | 'vii°';
 
 export interface TimeSignature {
   numerator: number;

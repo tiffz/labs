@@ -4,7 +4,7 @@
 
 import type { Chord, ChordQuality, Key, RomanNumeral } from './chordTypes';
 import { parseSongKey } from './songKeyFormat';
-import { NOTE_TO_PITCH_CLASS, spellPitchClass } from './theory/pitchClass';
+import { pitchClassForNote, spellScaleDegree } from './theory/pitchClass';
 
 export type HarmonicMode = 'major' | 'minor';
 
@@ -23,6 +23,7 @@ const ROMAN_TO_DEGREE: Record<RomanNumeral, number> = {
   v: 4,
   vi: 5,
   vii: 6,
+  'vii°': 6,
 };
 
 const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11] as const;
@@ -52,15 +53,18 @@ export function getScalePitchClasses(key: Key, mode: HarmonicMode = 'major'): nu
 }
 
 function getChordQuality(roman: RomanNumeral): ChordQuality {
-  if (roman === roman.toUpperCase()) {
-    if (roman === 'VII') return 'diminished';
-    return 'major';
-  }
-  return 'minor';
+  if (roman === 'vii°') return 'diminished';
+  return roman === roman.toUpperCase() ? 'major' : 'minor';
 }
 
+/** Keys with more than six sharps or flats, under the name people write them in. */
+const EVERYDAY_TONIC: Record<HarmonicMode, Partial<Record<Key, Key>>> = {
+  major: { 'C#': 'Db', 'D#': 'Eb', 'G#': 'Ab', 'A#': 'Bb' },
+  minor: { Db: 'C#', Gb: 'F#', Ab: 'G#', 'A#': 'Bb' },
+};
+
 function keyToChromaticIndex(key: Key): number {
-  return NOTE_TO_PITCH_CLASS[key] ?? 0;
+  return pitchClassForNote(key) ?? 0;
 }
 
 export function romanNumeralToChord(
@@ -74,7 +78,7 @@ export function romanNumeralToChord(
   const scaleIntervals =
     mode === 'major' ? MAJOR_SCALE_INTERVALS : MINOR_SCALE_INTERVALS;
   const rootChromaticIndex = (keyIndex + scaleIntervals[degree]) % 12;
-  const rootNote = spellPitchClass(rootChromaticIndex, key);
+  const rootNote = spellScaleDegree(EVERYDAY_TONIC[mode][key] ?? key, degree, rootChromaticIndex);
 
   return {
     root: rootNote,

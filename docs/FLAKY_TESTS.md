@@ -174,6 +174,10 @@ page's clock. A test of the time between two actions, such as a double tap, cann
 
 ## New and changed browser tests run late, then up to 10 times
 
+`npm run presubmit` and `npm run test:e2e:scoped` run the browser specs you changed once late, in place of
+their normal run, so a race fails before the push. A spec keeps its normal run too when it has a `@soak`
+test, or it or a helper it imports reads `LATE_MS`, as the latency budgets do. Above 150 tests they all run as normal.
+
 The `e2e (repeat)` leg runs every browser spec a PR adds or changes once late (above), then up to 10
 times as normal, and the PR cannot merge until they all pass. A Stanza test passed all 3 CI runs on
 its own PR, merged, then failed 9 of the next 21. When this leg fails, find what varies between runs.

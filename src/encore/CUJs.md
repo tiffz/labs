@@ -208,7 +208,6 @@ Dev server, hard refresh.
 ### Success criteria
 
 - Menus open on first click (no silent failure waiting on Drive).
-- No MUI “Menu doesn't accept a Fragment as a child” console errors.
 
 ### Automation
 

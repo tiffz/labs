@@ -16,7 +16,7 @@ test.describe('Cats basic interactions', () => {
     await page.route('**/*fonts.gstatic.com/**', r => r.fulfill({ status: 204 }));
   });
 
-  test('click cat and toggle wand without errors', async ({ page }) => {
+  test('click cat and toggle wand without errors', { tag: '@dev-server' }, async ({ page }) => {
     const errors: string[] = [];
     page.on('console', m => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', e => errors.push(String(e)));

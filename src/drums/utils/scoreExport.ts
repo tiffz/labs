@@ -9,6 +9,7 @@ import {
   VEXFLOW_NOTATION_FONTS,
 } from '../../shared/vexflow/vexFlowFontExport';
 import { drawDrumsSymbolLegendOnCanvas } from '../../shared/notation/drumSymbols';
+import { afterPaint } from '../../shared/utils/afterPaint';
 import { createPdfBlobFromCanvas } from '../../shared/utils/labsPdfFromCanvas';
 import { svgElementToCanvas, svgElementToPngBlob } from '../../shared/utils/svgToCanvas';
 import { applyDrumsExportSvgInlinePresentation, injectDrumsScoreExportStyles } from './drumsScoreExportStyles';
@@ -84,9 +85,7 @@ async function waitForScoreSvg(container: HTMLElement, timeoutMs = 5000): Promis
     if (svg && svg.querySelector('g')) {
       return svg;
     }
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
+    await afterPaint();
   }
   throw new Error('Timed out waiting for score notation to render.');
 }

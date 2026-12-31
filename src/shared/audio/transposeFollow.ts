@@ -124,7 +124,7 @@ export class TransposeFollow {
       { mediaTime: elementTime, audioTime: ctxTime, rate: elementRate },
       {
         trustFrozen: hidden,
-        landed: !hidden && (!this.started || !!seeking || lost),
+        landed: !this.started || !!seeking || lost,
       }
     );
     this.started = true;

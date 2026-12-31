@@ -105,14 +105,13 @@ Before shipping performance UI changes:
 
 Regression guard for `EncoreMediaTrackAddMenu` and chart add menu on the song page. E2e: `e2e/smoke/encore-add-track-menu.spec.ts`.
 
-| Rule                                                                       | Why                                                              |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| **No `Fragment` as direct `Menu` child**                                   | MUI logs console errors; breaks Add chart and other menu actions |
-| **Spotify results in portaled Popper**                                     | Avoid fixed empty slot / layout shift in the dropdown            |
-| **Seed Spotify search on field focus**, not on menu open                   | Prevents surprise network calls when opening the menu            |
-| **Open chart menu immediately**; run Drive folder prep on menu action only | Awaiting Drive before open made Add chart feel broken            |
-| **Paste and Search are separate fields**                                   | One combined field confused Spotify vs link paste                |
-| **Import `ensureSpotifyAccessToken` from `spotify/pkce.ts`**               | Wrong import path crashes the app on menu mount                  |
+| Rule                                                                       | Why                                                   |
+| -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **Spotify results in portaled Popper**                                     | Avoid fixed empty slot / layout shift in the dropdown |
+| **Seed Spotify search on field focus**, not on menu open                   | Prevents surprise network calls when opening the menu |
+| **Open chart menu immediately**; run Drive folder prep on menu action only | Awaiting Drive before open made Add chart feel broken |
+| **Paste and Search are separate fields**                                   | One combined field confused Spotify vs link paste     |
+| **Import `ensureSpotifyAccessToken` from `spotify/pkce.ts`**               | Wrong import path crashes the app on menu mount       |
 
 ## Agent preflight (performance UI)
 

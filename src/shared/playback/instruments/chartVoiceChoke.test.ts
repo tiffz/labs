@@ -19,7 +19,7 @@ class ChokeTestInstrument extends BaseInstrument {
     let stoppedAt: number | undefined;
     const release = this.trackVoice((when) => {
       stoppedAt = when;
-    });
+    }, 0);
     return {
       fireEnded: () => release(),
       stoppedAt: () => stoppedAt,

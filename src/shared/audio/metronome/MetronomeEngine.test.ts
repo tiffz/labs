@@ -356,6 +356,22 @@ describe('MetronomeEngine', () => {
   // ---------------------------------------------------------------------------
   // Dispose lifecycle
   // ---------------------------------------------------------------------------
+  it('keeps scheduling in a hidden tab, where no frame fires', async () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    try {
+      await engine.start(defaultConfig());
+      const queued = mockCtx.createBufferSource.mock.calls.length;
+      for (let second = 1; second <= 5; second += 1) {
+        mockCtx._time = second;
+        vi.advanceTimersByTime(250);
+      }
+      // 120 BPM: ten more beats in five seconds, each at least one sound.
+      expect(mockCtx.createBufferSource.mock.calls.length - queued).toBeGreaterThanOrEqual(10);
+    } finally {
+      hidden.mockRestore();
+    }
+  });
+
   describe('dispose', () => {
     it('closes the owned AudioContext and stops scheduling', async () => {
       const startPromise = engine.start(defaultConfig());

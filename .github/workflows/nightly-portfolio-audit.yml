@@ -308,7 +308,8 @@ jobs:
         with:
           script: |
             const TITLE = 'Nightly Portfolio Audit is failing';
-            const failed = Object.values(${{ toJSON(needs) }}).some((j) => j.result === 'failure');
+            // A job that runs out of time ends `cancelled`, not `failure`.
+            const failed = Object.values(${{ toJSON(needs) }}).some((j) => ['failure', 'cancelled'].includes(j.result));
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
 
             const { data: open } = await github.rest.issues.listForRepo({

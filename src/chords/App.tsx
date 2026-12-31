@@ -22,7 +22,7 @@ import { useUrlState } from './hooks/useUrlState';
 import { CHORD_STYLING_STRATEGIES } from './data/chordStylingStrategies';
 import { MetronomeSplitControl, useMetronomePreferences } from '../shared/audio/platform/metronome';
 import { GridMetronomeScheduler } from '../shared/audio/metronome/gridMetronomePlayback';
-import { CHART_LOOK_AHEAD_SEC } from '../shared/audio/platform/scheduling';
+import { CHART_BACKGROUND_LOOK_AHEAD_SEC, CHART_LOOK_AHEAD_SEC } from '../shared/audio/platform/scheduling';
 import Stack from '@mui/material/Stack';
 import AppTooltip from '../shared/components/AppTooltip';
 import DiceIcon from '../shared/components/DiceIcon';
@@ -366,7 +366,7 @@ const App: React.FC = () => {
             metronomePrefsRef.current,
             Math.round(metronomeVolumeRef.current * masterVolumeRef.current * 100),
             0,
-            CHART_LOOK_AHEAD_SEC,
+            document.hidden ? CHART_BACKGROUND_LOOK_AHEAD_SEC : CHART_LOOK_AHEAD_SEC,
             { trustFrozen: true, audioTime: clock.audioTime },
           );
         }
