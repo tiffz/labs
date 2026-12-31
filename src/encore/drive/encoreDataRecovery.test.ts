@@ -115,8 +115,8 @@ describe('buildDataRecoveryPlan', () => {
     const plan = buildDataRecoveryPlan({ songs: [], performances: NO_PERF }, history);
     expect(plan).toHaveLength(1);
     expect(plan[0].songMissingLocally).toBe(true);
-    const categories = plan[0].deltas.map((d) => d.category).sort();
-    expect(categories).toEqual(['exerciseAnswers', 'lyrics', 'mediaRefs', 'song']);
+    expect(plan[0].deltas.map((d) => d.category)).toEqual(['song']);
+    expect(buildSongRestore(plan[0], undefined, ['song'])).toEqual(history[0].songs[0]);
     expect(plan[0].sourceModifiedTime).toBe('2026-03-01T00:00:00.000Z');
   });
 
@@ -125,7 +125,7 @@ describe('buildDataRecoveryPlan', () => {
     expect(entry).toMatchObject({ songMissingLocally: true, deltas: [{ category: 'song', count: 1, label: 'song' }] });
   });
 
-  it('brings back the last version of a deleted song and performance, and older ones fill only its gaps', () => {
+  it('brings a deleted song and performance back as they were last, and from older versions only what is ticked', () => {
     const at = (day: number) => `2026-06-0${day}T00:00:00.000Z`;
     const first = song('gone', {
       title: 'Valery',
@@ -144,12 +144,9 @@ describe('buildDataRecoveryPlan', () => {
       snap('local:1', [first], [show('Martunis', 1)], at(4)),
     ]);
 
-    expect(entry.recoveredSong).toMatchObject({
-      title: 'Valerie',
-      journalMarkdown: 'last words',
-      lyricsSourceGenius: 'verse',
-      referenceLinks: [mediaLink('m1'), mediaLink('m2')],
-    });
+    expect(entry.deltas.map((d) => d.label)).toEqual(['song', '2 media links', 'lyrics', '1 performance']);
+    expect(buildSongRestore(entry, undefined, ['song'])).toEqual(last);
+    expect(buildSongRestore(entry, undefined, ['song', 'lyrics'])).toEqual({ ...last, lyricsSourceGenius: 'verse' });
     expect(entry.recoveredPerformances.map((p) => p.venueTag)).toEqual(["Martuni's"]);
     expect(entry.sourceModifiedTime).toBe(at(3));
   });
@@ -229,6 +226,7 @@ describe('buildSongRestore', () => {
     title: 'Song s',
     songMissingLocally: false,
     deltas: [],
+    lastSong: song('s', { journalMarkdown: 'last words' }),
     recoveredSong: song('s', {
       referenceLinks: [mediaLink('keep'), mediaLink('lost')],
       lyricsSourceGenius: 'recovered lyrics',
@@ -253,15 +251,14 @@ describe('buildSongRestore', () => {
 
   it('brings a deleted song back with its performances, though only these are selected', () => {
     const missingEntry: SongRecoveryEntry = { ...entry, songMissingLocally: true };
-    expect(buildSongRestore(missingEntry, undefined, ['deletedPerformances'])).toEqual(entry.recoveredSong);
+    expect(buildSongRestore(missingEntry, undefined, ['deletedPerformances'])).toEqual(entry.lastSong);
     expect(buildSongRestore(missingEntry, undefined, [])).toBeUndefined();
   });
 
-  it('recreates a deleted song from the recovered superset', () => {
+  it('fills up a song that another device brought back since the scan, when the song is selected', () => {
     const missingEntry: SongRecoveryEntry = { ...entry, songMissingLocally: true };
-    const next = buildSongRestore(missingEntry, undefined, ['mediaRefs', 'lyrics']);
-    expect(next?.id).toBe('s');
-    expect(next?.lyricsSourceGenius).toBe('recovered lyrics');
+    const next = buildSongRestore(missingEntry, song('s', { title: 'New title' }), ['song']);
+    expect(next).toEqual(song('s', { title: 'New title', journalMarkdown: 'last words' }));
   });
 });
 

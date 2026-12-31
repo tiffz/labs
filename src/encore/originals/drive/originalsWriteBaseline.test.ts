@@ -67,6 +67,7 @@ const state = vi.hoisted(() => ({
   drive: null as any,
   /** Every file whose content was read, in order. */
   mediaReads: [] as string[],
+  onRead: undefined as ((id: string) => void) | undefined,
 }));
 
 const MANIFEST = 'manifest-file';
@@ -125,13 +126,23 @@ vi.mock('../../drive/driveFetch', () => ({
     const f = drive().addFile(name, 'subfolder', 'application/json', body);
     return { id: f.id, modifiedTime: f.modifiedTime, etag: drive().etagOf(f) };
   },
-  driveGetFileMetadata: async (_t: string, id: string) => drive().getMetadata(id),
-  driveGetMedia: async (_t: string, id: string) => {
+  driveGetFileMetadata: async (_t: string, id: string, _fields: string, signal?: AbortSignal) => {
+    signal?.throwIfAborted();
+    return drive().getMetadata(id);
+  },
+  driveGetMedia: async (_t: string, id: string, signal?: AbortSignal) => {
     state.mediaReads.push(id);
+    state.onRead?.(id);
+    signal?.throwIfAborted();
     return drive().getById(id).content;
   },
-  drivePatchJsonMedia: async (_t: string, id: string, body: string, ifMatch: string | undefined) =>
-    drive().patchContent(id, body, ifMatch),
+  drivePatchJsonMedia: async (_t: string, id: string, body: string, ifMatch: string | undefined, signal?: AbortSignal) => {
+    signal?.throwIfAborted();
+    const written = drive().patchContent(id, body, ifMatch);
+    // Drive got it all the same. The app does not hear of it.
+    signal?.throwIfAborted();
+    return written;
+  },
   driveTrashFile: async (_t: string, id: string) => {
     drive().trash(id);
   },
@@ -206,6 +217,7 @@ beforeEach(() => {
   } as SyncMetaRow;
   drive().reset();
   state.mediaReads = [];
+  state.onRead = undefined;
   putFile(MANIFEST, JSON.stringify({ version: 1, exportedAt: T0, originals: {} }));
 });
 
@@ -561,6 +573,25 @@ describe('Originals push: a shard write only over the shard version checked', ()
     expect(state.dirty.rows.map((r: DirtySyncRow) => r.id)).toEqual(['original:x']);
     await pushOriginalsDirtyShards('token');
     expect(shardOf('x')!.takes.map((t) => t.id).sort()).toEqual(['first', 'v1', 'v2']);
+    expect(state.dirty.rows).toEqual([]);
+  });
+
+  it('writes nothing more once the app has given up on it, so an old push does not land over a new one', async () => {
+    await syncedHere(song('x', T0, []));
+    await syncedHere(song('y', T0, []));
+    await editLocally(song('x', T1, [take('mine')]));
+    await editLocally(song('y', T1, [take('mine')]));
+    const giveUp = new AbortController();
+    drive().beforePatch = { fileId: manifest().originals.x!.fileId, run: () => giveUp.abort() };
+
+    await expect(pushOriginalsDirtyShards('token', giveUp.signal)).rejects.toThrow();
+
+    expect(shardOf('y')!.takes).toEqual([]);
+    expect(manifest().originals.y!.updatedAt).toBe(T0);
+    expect(state.dirty.rows.map((r: DirtySyncRow) => r.rowId)).toEqual(['x', 'y']);
+
+    await pushOriginalsDirtyShards('token');
+    expect([shardOf('x')!, shardOf('y')!].map((s) => s.takes.map((t) => t.id))).toEqual([['mine'], ['mine']]);
     expect(state.dirty.rows).toEqual([]);
   });
 

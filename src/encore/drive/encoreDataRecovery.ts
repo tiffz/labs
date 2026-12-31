@@ -55,7 +55,9 @@ export type SongRecoveryEntry = {
   sourceModifiedTime?: string;
   /** Recoverable categories for this song (only those where history adds content). */
   deltas: RecoveryDelta[];
-  /** Non-destructive superset of current + history — the source of truth a restore copies from. */
+  /** The song as it is here, or as it was last when it is gone. */
+  lastSong: EncoreSong;
+  /** All that this version and older ones hold together. A restore copies from it what somebody ticked. */
   recoveredSong: EncoreSong;
   /** Logged performances for this song that are missing locally and would be recreated. */
   recoveredPerformances: EncorePerformance[];
@@ -89,8 +91,8 @@ const withContentOf = (song: EncoreSong, older: EncoreSong): EncoreSong =>
 const laterFirst = (a: string | undefined, b: string | undefined) => (b ?? '').localeCompare(a ?? '');
 
 /** How many exercise fields hold somebody's words. */
-function answerCount(song: EncoreSong | undefined): number {
-  const texts = (song?.practiceExerciseRuns ?? []).flatMap((run): (string | undefined)[] => {
+function answerCount(song: EncoreSong): number {
+  const texts = (song.practiceExerciseRuns ?? []).flatMap((run): (string | undefined)[] => {
     if (run.kind === 'characterNineQuestions') return run.answers ?? [];
     if (run.kind === 'lyricsSectionNarrative') return (run.sections ?? []).map((section) => section.narrative);
     return [...(run.sections ?? []).flatMap((section) => section.lines ?? []), ...(run.lines ?? [])].map(
@@ -115,7 +117,7 @@ function pluralize(count: number, singular: string, plural = `${singular}s`): st
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function buildDeltas(current: EncoreSong | undefined, recovered: EncoreSong): RecoveryDelta[] {
+function buildDeltas(current: EncoreSong, recovered: EncoreSong): RecoveryDelta[] {
   const deltas: RecoveryDelta[] = [];
 
   const answerGain = answerCount(recovered) - answerCount(current);
@@ -123,20 +125,20 @@ function buildDeltas(current: EncoreSong | undefined, recovered: EncoreSong): Re
     deltas.push({ category: 'exerciseAnswers', count: answerGain, label: pluralize(answerGain, 'answer') });
   }
 
-  const mediaGain = mediaRefCount(recovered) - (current ? mediaRefCount(current) : 0);
+  const mediaGain = mediaRefCount(recovered) - mediaRefCount(current);
   if (mediaGain > 0) {
     deltas.push({ category: 'mediaRefs', count: mediaGain, label: pluralize(mediaGain, 'media link') });
   }
 
-  const miscGain = (recovered.miscResources?.length ?? 0) - (current?.miscResources?.length ?? 0);
+  const miscGain = (recovered.miscResources?.length ?? 0) - (current.miscResources?.length ?? 0);
   if (miscGain > 0) {
     deltas.push({ category: 'miscResources', count: miscGain, label: pluralize(miscGain, 'resource') });
   }
 
-  if (isEmpty(current?.lyricsSourceGenius) && !isEmpty(recovered.lyricsSourceGenius)) {
+  if (isEmpty(current.lyricsSourceGenius) && !isEmpty(recovered.lyricsSourceGenius)) {
     deltas.push({ category: 'lyrics', count: 1, label: 'lyrics' });
   }
-  if (isEmpty(current?.journalMarkdown) && !isEmpty(recovered.journalMarkdown)) {
+  if (isEmpty(current.journalMarkdown) && !isEmpty(recovered.journalMarkdown)) {
     deltas.push({ category: 'journal', count: 1, label: 'journal' });
   }
 
@@ -145,9 +147,9 @@ function buildDeltas(current: EncoreSong | undefined, recovered: EncoreSong): Re
 
 /**
  * Put together, per song, what is here now with all history, and report which categories have
- * recoverable content. The last version of a song or a performance counts, and older ones only fill a
- * song's gaps. A song is included when it is missing locally, has a recoverable field category, or has
- * logged performances missing locally. Sorted by most recoverable first.
+ * recoverable content. The last version of a song or a performance counts, and what only older ones have
+ * is a category of its own. A song is included when it is missing locally, has a recoverable field
+ * category, or has logged performances missing locally. Sorted by most recoverable first.
  */
 export function buildDataRecoveryPlan(
   current: { songs: EncoreSong[]; performances: EncorePerformance[] },
@@ -189,14 +191,15 @@ export function buildDataRecoveryPlan(
       .sort((a, b) => laterFirst(a.song.updatedAt, b.song.updatedAt));
 
     // A song id that only came from a deleted performance has no row to reconstruct.
-    let recoveredSong = currentSong ?? historical[0]?.song ?? minimalSongRow(songId);
+    const lastSong = currentSong ?? historical[0]?.song ?? minimalSongRow(songId);
+    let recoveredSong = lastSong;
     let sourceModifiedTime: string | undefined;
     for (const { snap, song } of historical) {
       recoveredSong = withContentOf(recoveredSong, song);
-      if (!currentSong || buildDeltas(currentSong, recoveredSong).length > 0) sourceModifiedTime ??= snap.modifiedTime;
+      if (!currentSong || buildDeltas(lastSong, recoveredSong).length > 0) sourceModifiedTime ??= snap.modifiedTime;
     }
 
-    const deltas = buildDeltas(currentSong, recoveredSong);
+    const deltas = buildDeltas(lastSong, recoveredSong);
     if (!currentSong && historical.length > 0) deltas.unshift({ category: 'song', count: 1, label: 'song' });
 
     const recoveredPerformances = [...lostPerformances.values()].filter((perf) => perf.songId === songId);
@@ -217,6 +220,7 @@ export function buildDataRecoveryPlan(
       songMissingLocally: !currentSong,
       sourceModifiedTime,
       deltas,
+      lastSong,
       recoveredSong,
       recoveredPerformances,
       totalRecoverable: deltas.reduce((acc, d) => acc + d.count, 0),
@@ -238,32 +242,34 @@ function minimalSongRow(songId: string): EncoreSong {
   } as EncoreSong;
 }
 
+/** `song` with the fields of these categories filled up from `other`. What `song` has stands. */
+function fillFields(song: EncoreSong, other: EncoreSong, categories: FieldCategory[]): EncoreSong {
+  const both = withContentOf(song, other);
+  const fields = categories.flatMap((category) => CATEGORY_SONG_FIELDS[category]).filter((field) => both[field] !== undefined);
+  return { ...song, ...Object.fromEntries(fields.map((field) => [field, both[field]])) };
+}
+
 /**
- * Build the song row to persist for a restore: starts from the live song (or the recovered superset
- * when the song is gone) and adds **only** the selected categories' fields from the recovered
- * superset. The live song may have changed since the scan, and what it holds now stays.
- * `deletedPerformances` is handled separately by the caller. Returns `undefined` when there is
- * nothing to do for the row (e.g. the user only ticked performances of a song that is still here).
+ * Build the song row to persist for a restore. A deleted song comes back as it was last, and gets from
+ * older versions **only** what is selected. The live song may have changed since the scan, and what it
+ * holds now stays. `deletedPerformances` is handled separately by the caller. Returns `undefined` when
+ * there is nothing to do for the row (e.g. the user only ticked performances of a song that is still here).
  */
 export function buildSongRestore(
   entry: SongRecoveryEntry,
   liveSong: EncoreSong | undefined,
   selectedCategories: RecoveryCategory[],
 ): EncoreSong | undefined {
-  // Whatever comes back of a deleted song needs the song, its performances too.
-  if (!liveSong) return selectedCategories.length > 0 ? { ...entry.recoveredSong } : undefined;
-
   const fieldCategories = selectedCategories.filter((c): c is FieldCategory => c in CATEGORY_SONG_FIELDS);
-  if (fieldCategories.length === 0) return undefined;
-  const richest = withContentOf(liveSong, entry.recoveredSong);
-  const next: EncoreSong = { ...liveSong };
-  for (const category of fieldCategories) {
-    for (const field of CATEGORY_SONG_FIELDS[category]) {
-      const value = richest[field];
-      if (value !== undefined) {
-        (next as Record<keyof EncoreSong, unknown>)[field] = value;
-      }
-    }
+  if (!liveSong) {
+    // Whatever comes back of a deleted song needs the song, its performances too.
+    return selectedCategories.length > 0 ? fillFields(entry.lastSong, entry.recoveredSong, fieldCategories) : undefined;
   }
-  return next;
+  // Another device can have brought the song back since the scan.
+  const isSongWanted = selectedCategories.includes('song');
+  if (!isSongWanted && fieldCategories.length === 0) return undefined;
+  const start = isSongWanted
+    ? fillFields(liveSong, entry.lastSong, Object.keys(CATEGORY_SONG_FIELDS) as FieldCategory[])
+    : liveSong;
+  return fillFields(start, entry.recoveredSong, fieldCategories);
 }

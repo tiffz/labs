@@ -67,7 +67,12 @@ function keptText([first, ...others]: string[]): string {
 /** What a browser or Drive says about a failure tells nobody what to do. */
 function plainWords(error: string): string {
   if (/failed to fetch|load failed|networkerror/i.test(error)) return 'No connection. Encore will sync when you are back online.';
-  return error.includes('(401)') ? 'Your Google session ended. Sign in again.' : error;
+  const status = /^Drive .*?\((\d{3})\)/.exec(error)?.[1];
+  if (!status) return error;
+  if (status === '401') return 'Your Google session ended. Sign in again.';
+  if (status === '403' && /quota/i.test(error)) return 'Your Google Drive is full. Free some space there, then retry.';
+  if (status === '403' && !/rate limit/i.test(error)) return 'Google does not let Encore use your Drive. Sign in again.';
+  return 'Google Drive has a problem right now. Retry in a moment.';
 }
 
 /** How the last sync went, and the token that it used. */
@@ -108,6 +113,10 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
       void encoreDb.open().then(() => showNotice(null));
     };
     encoreDb.on('blocked', onBlocked);
+    encoreDb.open().catch(() => {
+      const text = 'Encore cannot open your library. Free some space on this device, then reload.';
+      showNotice({ text, severity: 'warning', stays: true });
+    });
     return () => encoreDb.on('blocked').unsubscribe(onBlocked);
   }, []);
 
@@ -122,7 +131,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     const isCurrent = () => authRef.current.token === token;
     if (!isCurrent()) return;
     if (isFull) setOutcome((last) => ({ ...(last.token === token ? last : {}), token, isSyncing: true }));
-    let result: RepertoireSyncResult;
+    let result: RepertoireSyncResult = { ok: false };
     let open: OpenQuestion[] = [];
     try {
       if (isShardedSyncEnabled()) {
@@ -135,17 +144,18 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
       // Push before pull. A locally-created original must reach the manifest before the pull can judge it;
       // the reverse order was half of the P0 that deleted unpushed originals.
       if (result.ok && isCurrent()) {
-        await withinTime(ORIGINALS_TIME_LIMIT_MS, () => pushOriginalsDirtyShards(token));
+        await withinTime(ORIGINALS_TIME_LIMIT_MS, (signal) => pushOriginalsDirtyShards(token, signal));
       }
       if (result.ok && readsOriginals && isCurrent()) {
-        await withinTime(ORIGINALS_TIME_LIMIT_MS, () => pullChangedOriginalsShards(token));
+        await withinTime(ORIGINALS_TIME_LIMIT_MS, (signal) => pullChangedOriginalsShards(token, { signal }));
       }
     } catch (e) {
-      result = { ok: false, error: e instanceof Error ? e.message : String(e) };
+      result = { ...result, ok: false, error: e instanceof Error ? e.message : String(e) };
     }
     if (!isCurrent()) return;
     lastEndRef.current = Date.now();
-    setOutcome({ token, error: result.error, ask: result.ask });
+    // A sync that failed did not look, so what the one before asked still stands.
+    setOutcome((last) => ({ token, error: result.error, ask: result.error && last.token === token ? last.ask : result.ask }));
     if (result.kept) showNotice({ text: keptText(result.kept), severity: 'info' });
     // Nobody is asked in the middle of an edit. The menu says that something waits, and the next full sync asks.
     if (!isFull) return;

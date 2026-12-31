@@ -246,10 +246,11 @@ describe('the app syncs', () => {
     await waitFor(() => expect(mocks.pullOriginals).toHaveBeenCalledOnce());
   });
 
-  it('says why a song that was deleted here is back, also after a small save', async () => {
+  it('says why a song that was deleted here is back, also after a small save, and when the originals fail', async () => {
     await openApp();
     await editOnPhone('s1', 'From the phone');
     await tab.deleteLibraryRows({ songIds: ['s1'] });
+    mocks.pushOriginals.mockRejectedValueOnce(new Error('No answer'));
     act(() => {
       sync.scheduleBackgroundSync();
       window.dispatchEvent(new Event('pagehide'));
@@ -339,6 +340,7 @@ describe('the account menu', () => {
   });
 
   const NO_CONNECTION = 'No connection. Encore will sync when you are back online.';
+  const DRIVE_HAS_A_PROBLEM = 'Google Drive has a problem right now. Retry in a moment.';
   it.each([
     ['Chrome', 'Failed to fetch', NO_CONNECTION],
     ['Safari', 'Load failed', NO_CONNECTION],
@@ -348,6 +350,19 @@ describe('the account menu', () => {
       formatDriveRequestFailure('GET', '/files/file-1', 401, 'Invalid Credentials'),
       'Your Google session ended. Sign in again.',
     ],
+    [
+      'Drive',
+      formatDriveRequestFailure('PATCH', 'files/file-1/media', 403, "The user's Drive storage quota has been exceeded."),
+      'Your Google Drive is full. Free some space there, then retry.',
+    ],
+    [
+      'Drive',
+      formatDriveRequestFailure('GET', '/files/file-1', 403, 'The user does not have sufficient permissions.'),
+      'Google does not let Encore use your Drive. Sign in again.',
+    ],
+    ['Drive', formatDriveRequestFailure('GET', '/files/file-1', 403, 'User Rate Limit Exceeded'), DRIVE_HAS_A_PROBLEM],
+    ['Drive', formatDriveRequestFailure('GET', '/files/file-1', 429, ''), DRIVE_HAS_A_PROBLEM],
+    ['Drive', formatDriveRequestFailure('GET', '/files/file-1', 500, 'Backend Error'), DRIVE_HAS_A_PROBLEM],
   ])('says in plain words why a sync failed, when %s says "%s"', async (_who, error, words) => {
     await openApp();
     mocks.pushOriginals.mockRejectedValueOnce(new Error(error));
@@ -360,6 +375,13 @@ describe('the account menu', () => {
 });
 
 describe('a sync that does not end well', () => {
+  it('is not all that can fail: with no room for the library, the app says what to do', async () => {
+    vi.spyOn(tab.encoreDb, 'open').mockRejectedValueOnce(new Error('QuotaExceededError'));
+    await openApp();
+    await waitFor(() => expect(sync.notice?.text).toBe('Encore cannot open your library. Free some space on this device, then reload.'));
+    expect(sync.notice?.stays).toBe(true);
+  });
+
   it.each(['pushOriginals', 'pullOriginals'] as const)('holds no later save back: no answer to %s', async (call) => {
     await openApp();
     const endTime = holdTimeLimit(120_000);
@@ -576,6 +598,19 @@ describe('the app asks before', () => {
     await screen.findByRole('dialog', { name: 'Add songs to this account?' });
     press('Add songs');
     await waitFor(() => expect(titlesOnDrive()).toEqual(['From the laptop', 'Other']));
+  });
+
+  it('it goes on asking when the next small save fails', async () => {
+    await openApp();
+    drive.files.putFile(LIBRARY_FILE_ID, 'Not a library');
+    await isAtRest();
+    const dialog = await screen.findByRole('dialog', { name: 'Drive sync conflict' });
+    drive.cutConnection('now');
+    act(() => sync.scheduleBackgroundSync());
+
+    await waitFor(() => expect(sync.syncMessage).toBe('The test cut this connection.'));
+    expect(dialog.isConnected).toBe(true);
+    expect(sync.isAsking).toBe(true);
   });
 
   it('it replaces a library that it cannot read', async () => {
