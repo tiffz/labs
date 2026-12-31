@@ -1,6 +1,6 @@
 import type { ZineboxCollection, ZineboxComic } from '../types';
-import type { ZineboxComicTombstone } from './zineboxDriveTombstones';
-import type { ZineboxStackTombstone } from './zineboxDriveStackTombstones';
+import { labsTombstoneFields, type LabsBroughtBack, type LabsTombstone } from '../../shared/drive/labsPortfolioDriveTombstones';
+import { ZINEBOX_TOMBSTONES } from './zineboxDriveTombstones';
 
 export const ZINEBOX_DRIVE_APP_ID = 'zinebox' as const;
 export const ZINEBOX_DRIVE_COMICS_FOLDER = 'comics';
@@ -17,33 +17,22 @@ export interface ZineboxDriveEnvelopeV1 {
   comics: ZineboxComic[];
   collections: ZineboxCollection[];
   /** Comics removed on any device — prevents union merge from resurrecting deletes. */
-  deletedComicIds?: ZineboxComicTombstone[];
+  deletedComicIds?: LabsTombstone[];
   /** Stacks dissolved/deleted on any device — prevents union merge from resurrecting stacks. */
-  deletedStackIds?: ZineboxStackTombstone[];
+  deletedStackIds?: LabsTombstone[];
   /** Issues removed from a stack — prevents union merge from re-linking them. */
-  removedStackMemberships?: ZineboxStackTombstone[];
+  removedStackMemberships?: LabsTombstone[];
+  broughtBack?: LabsBroughtBack;
 }
 
-export function buildZineboxDriveEnvelope(
-  payload: ZineboxSyncPayload,
-  deletedComicIds: readonly ZineboxComicTombstone[] = [],
-  stackTombstones?: {
-    deletedStackIds?: readonly ZineboxStackTombstone[];
-    removedStackMemberships?: readonly ZineboxStackTombstone[];
-  },
-): ZineboxDriveEnvelopeV1 {
-  const deletedStackIds = stackTombstones?.deletedStackIds ?? [];
-  const removedStackMemberships = stackTombstones?.removedStackMemberships ?? [];
+export function buildZineboxDriveEnvelope(payload: ZineboxSyncPayload): ZineboxDriveEnvelopeV1 {
   return {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     app: ZINEBOX_DRIVE_APP_ID,
     comics: payload.comics,
     collections: payload.collections,
-    deletedComicIds: deletedComicIds.length > 0 ? [...deletedComicIds] : undefined,
-    deletedStackIds: deletedStackIds.length > 0 ? [...deletedStackIds] : undefined,
-    removedStackMemberships:
-      removedStackMemberships.length > 0 ? [...removedStackMemberships] : undefined,
+    ...labsTombstoneFields(ZINEBOX_TOMBSTONES),
   };
 }
 

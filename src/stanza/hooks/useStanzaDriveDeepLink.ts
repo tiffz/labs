@@ -7,7 +7,7 @@ import {
   hydrateStanzaDriveSongMedia,
   stanzaDriveSongNeedsMediaDownload,
 } from '../drive/stanzaDriveMediaHydration';
-import { clearStanzaDriveTombstone } from '../drive/stanzaDriveTombstones';
+import { restoreStanzaSong } from '../drive/stanzaDriveTombstones';
 import {
   readStanzaDriveBootstrapFromLocation,
   replaceStanzaPlaybackUrlSearchParams,
@@ -66,7 +66,7 @@ export function useStanzaDriveDeepLink({
     async (opts: { fileId: string; suggestedTitle: string | null; interactiveOAuth: boolean }) => {
       const existingByLink = await stanzaDb.songs.where('driveSourceFileId').equals(opts.fileId).first();
       if (existingByLink) {
-        clearStanzaDriveTombstone(opts.fileId);
+        restoreStanzaSong(existingByLink);
         const row = stanzaDriveSongNeedsMediaDownload(existingByLink)
           ? await hydrateStanzaDriveSongMedia({
               row: existingByLink,
@@ -83,7 +83,7 @@ export function useStanzaDriveDeepLink({
       const { blob, title, driveSourceFileId } = await loadDriveFileAsStanzaLocalBlob(opts);
       const existing = await stanzaDb.songs.where('driveSourceFileId').equals(driveSourceFileId).first();
       if (existing) {
-        clearStanzaDriveTombstone(driveSourceFileId);
+        restoreStanzaSong(existing);
         const row = stanzaDriveSongNeedsMediaDownload(existing)
           ? await hydrateStanzaDriveSongMedia({
               row: existing,
@@ -116,8 +116,7 @@ export function useStanzaDriveDeepLink({
       setSelectedId(rowId);
       setDriveDeepLinkError(null);
       setDriveDeepLinkNeedsGesture(null);
-      // Successful import overrides any prior tombstone for this Drive file id.
-      clearStanzaDriveTombstone(driveSourceFileId);
+      restoreStanzaSong(row);
       void backfillStanzaVideoThumbnailIfNeeded(rowId);
     },
     [setSelectedId],
@@ -173,7 +172,6 @@ export function useStanzaDriveDeepLink({
   const completeDriveDeepLinkReAdd = useCallback(async () => {
     const pending = driveDeepLinkRemovedPrompt;
     if (!pending) return;
-    clearStanzaDriveTombstone(pending.fileId);
     setDriveDeepLinkRemovedPrompt(null);
     setDriveDeepLinkBusy(true);
     try {

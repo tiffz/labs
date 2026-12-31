@@ -52,6 +52,8 @@ export type UseLabsDrivePortfolioAutoSyncOptions = {
   isMergeInProgress: () => boolean;
   onAutoPullError: (message: string) => void;
   onAutoPushError: (message: string) => void;
+  /** Sync works again. `message` is the last error reported; take it down if it still shows. */
+  onAutoSyncRecovered?: (message: string) => void;
   /** When true, skip silent auto-pull (e.g. active practice session). */
   shouldDeferAutoPull?: () => boolean;
   /**
@@ -87,6 +89,7 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
     isMergeInProgress,
     onAutoPullError,
     onAutoPushError,
+    onAutoSyncRecovered,
     shouldDeferAutoPull,
     subscribeLocalChanges,
     persistKey,
@@ -125,6 +128,11 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
   onAutoPullErrorRef.current = onAutoPullError;
   const onAutoPushErrorRef = useRef(onAutoPushError);
   onAutoPushErrorRef.current = onAutoPushError;
+  const onRecoveredRef = useRef(onAutoSyncRecovered);
+  useEffect(() => {
+    onRecoveredRef.current = onAutoSyncRecovered;
+  });
+  const lastErrorRef = useRef<string | null>(null);
   // Callers pass a new function on every render. Subscribing again each time would cancel the
   // waiting push, so subscribe once per enabled session.
   const subscribeRef = useRef(subscribeLocalChanges);
@@ -151,6 +159,8 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
         lastAutoPushAtRef.current = Date.now();
         pushFailureCountRef.current = 0;
         pushBackoffUntilRef.current = 0;
+        if (lastErrorRef.current) onRecoveredRef.current?.(lastErrorRef.current);
+        lastErrorRef.current = null;
         // An edit made during this push may not be in it.
         if (!pendingPushRef.current) writePersistedNeedsPush(persistKey, false);
       } catch (e) {
@@ -160,7 +170,8 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
         pushFailureCountRef.current += 1;
         pushBackoffUntilRef.current =
           Date.now() + labsDriveAutoSyncBackoffMs(pushFailureCountRef.current);
-        onAutoPushErrorRef.current(formatLabsDriveSyncError(e, 'auto-push'));
+        lastErrorRef.current = formatLabsDriveSyncError(e, 'auto-push');
+        onAutoPushErrorRef.current(lastErrorRef.current);
       } finally {
         autoPushInFlightRef.current = false;
       }
@@ -190,7 +201,8 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
   }, [startAutoPush]);
 
   const runSilentPull = useCallback(async () => {
-    if (deferPullRef.current?.()) return;
+    // The first pull never waits: nothing is saved to Drive before it.
+    if (lastAutoPullAtRef.current > 0 && deferPullRef.current?.()) return;
     if (pullInFlightRef.current || mergeBusyRef.current()) return;
     if (Date.now() < pullBackoffUntilRef.current) return;
     pullInFlightRef.current = true;
@@ -205,7 +217,8 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
     } catch (e) {
       pullFailureCountRef.current += 1;
       pullBackoffUntilRef.current = Date.now() + labsDriveAutoSyncBackoffMs(pullFailureCountRef.current);
-      onAutoPullErrorRef.current(formatLabsDriveSyncError(e, 'auto-pull'));
+      lastErrorRef.current = formatLabsDriveSyncError(e, 'auto-pull');
+      onAutoPullErrorRef.current(lastErrorRef.current);
     } finally {
       pullInFlightRef.current = false;
     }
@@ -248,12 +261,25 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
       void runSilentPull();
     }, LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
 
+    // Pushes have a timer of their own. A failed pull holds them all back, so it gets one too.
+    const retryTimer = window.setInterval(() => {
+      if (pullFailureCountRef.current > 0) void runSilentPull();
+    }, LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+    const onOnline = () => {
+      pullBackoffUntilRef.current = 0;
+      if (pullFailureCountRef.current > 0) void runSilentPull();
+      else if (pushFailureCountRef.current > 0) resumeAutoPush();
+    };
+
+    window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', scheduleVisibilityPull);
 
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', scheduleVisibilityPull);
+      window.removeEventListener('online', onOnline);
+      window.clearInterval(retryTimer);
       if (periodicPullTimerRef.current != null) {
         window.clearInterval(periodicPullTimerRef.current);
         periodicPullTimerRef.current = null;
@@ -263,7 +289,7 @@ export function useLabsDrivePortfolioAutoSync(options: UseLabsDrivePortfolioAuto
         visibilityPullTimerRef.current = null;
       }
     };
-  }, [enabled, runSilentPull]);
+  }, [enabled, resumeAutoPush, runSilentPull]);
 
   useEffect(() => {
     if (!enabled) return;

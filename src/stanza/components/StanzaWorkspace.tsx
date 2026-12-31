@@ -151,13 +151,9 @@ import {
 import { backfillStanzaVideoThumbnailIfNeeded } from '../utils/stanzaVideoThumbnail';
 import { fetchYoutubeOEmbedTitle } from '../utils/stanzaYoutubeMeta';
 import {
-  addStanzaDriveTombstone,
-  clearStanzaDriveTombstone,
+  recordStanzaSongRemoved,
+  restoreStanzaSong,
 } from '../drive/stanzaDriveTombstones';
-import {
-  addStanzaYoutubeTombstone,
-  clearStanzaYoutubeTombstone,
-} from '../drive/stanzaYoutubeTombstones';
 import {
   findStanzaSongByMediaFingerprint,
   resolveStanzaPlaybackUrlParamsForSong,
@@ -644,17 +640,20 @@ export default function StanzaWorkspace() {
         stats: {},
         updatedAt: Date.now(),
       };
+      const wasRemoved = restoreStanzaSong(row);
       await stanzaDb.songs.put(row);
       if (!isReplayingRef.current) {
         const id = rowId;
         const snap = structuredClone(row);
         pushUndo({
           undo: async () => {
+            recordStanzaSongRemoved(wasRemoved ? row : { id });
             await stanzaDb.takes.where('songId').equals(id).delete();
             await stanzaDb.songs.delete(id);
             setSelectedId((cur) => (cur === id ? null : cur));
           },
           redo: async () => {
+            restoreStanzaSong(row);
             await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
           },
         });
@@ -1872,6 +1871,7 @@ export default function StanzaWorkspace() {
       .equals(imp.videoId)
       .first();
     if (existing) {
+      restoreStanzaSong(existing);
       const boot: { songId: string; seekSec?: number; rate?: number } = {
         songId: existing.id,
       };
@@ -1918,6 +1918,7 @@ export default function StanzaWorkspace() {
       stats: {},
       updatedAt: Date.now(),
     };
+    const wasRemoved = restoreStanzaSong(row);
     await stanzaDb.songs.put(row);
     // Push a real history entry so a subsequent browser Back returns to the library hero
     // instead of leaving Stanza for whatever site preceded it.
@@ -1934,11 +1935,13 @@ export default function StanzaWorkspace() {
       const snap = structuredClone(row);
       pushUndo({
         undo: async () => {
+          recordStanzaSongRemoved(wasRemoved ? row : { id });
           await stanzaDb.takes.where('songId').equals(id).delete();
           await stanzaDb.songs.delete(id);
           setSelectedId((cur) => (cur === id ? null : cur));
         },
         redo: async () => {
+          restoreStanzaSong(row);
           await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
           setSelectedId(id);
         },
@@ -1979,11 +1982,13 @@ export default function StanzaWorkspace() {
           const snap = structuredClone(row);
           pushUndo({
             undo: async () => {
+              recordStanzaSongRemoved({ id });
               await stanzaDb.takes.where('songId').equals(id).delete();
               await stanzaDb.songs.delete(id);
               setSelectedId((cur) => (cur === id ? null : cur));
             },
             redo: async () => {
+              restoreStanzaSong(row);
               await stanzaDb.songs.put(stanzaSongRestoredByUndo(snap));
               setSelectedId(id);
             },
@@ -2085,10 +2090,9 @@ export default function StanzaWorkspace() {
       // `driveSourceFileId` tombstone so the auto-pull merge stops re-adding it from Drive's
       // `progress.json`, the URL bootstrap stops re-importing the same `?df=` link, and other
       // devices see the deletion via the next push of the envelope's `deletedDriveSourceFileIds`.
+      recordStanzaSongRemoved(prevSnap);
       const driveFileId = prevSnap.driveSourceFileId?.trim();
-      const youtubeVideoId = prevSnap.ytId?.trim();
       if (driveFileId) {
-        addStanzaDriveTombstone(driveFileId);
         // If the current URL still points at this Drive file, strip the deep-link params so a
         // refresh doesn't fall into the bootstrap path (and so the address bar reflects reality).
         if (typeof window !== 'undefined') {
@@ -2103,28 +2107,20 @@ export default function StanzaWorkspace() {
           }
         }
       }
-      if (youtubeVideoId) {
-        addStanzaYoutubeTombstone(youtubeVideoId);
-      }
-
       if (!isReplayingRef.current) {
         pushUndo({
           undo: async () => {
+            restoreStanzaSong(prevSnap);
             await stanzaDb.songs.put(stanzaSongRestoredByUndo(prevSnap));
             for (const t of prevTakes) {
               await stanzaDb.takes.put(t);
             }
-            // Undoing the delete = "I didn't mean to remove this" — drop the tombstone so the
-            // next sync doesn't immediately wipe the row again from another device.
-            if (driveFileId) clearStanzaDriveTombstone(driveFileId);
-            if (youtubeVideoId) clearStanzaYoutubeTombstone(youtubeVideoId);
             if (wasSelected) setSelectedId(prevSnap.id);
           },
           redo: async () => {
             await stanzaDb.takes.where('songId').equals(id).delete();
             await stanzaDb.songs.delete(id);
-            if (driveFileId) addStanzaDriveTombstone(driveFileId);
-            if (youtubeVideoId) addStanzaYoutubeTombstone(youtubeVideoId);
+            recordStanzaSongRemoved(prevSnap);
             if (wasSelected) setSelectedId(null);
           },
         });

@@ -2,7 +2,7 @@ import { richTextPlainText } from '../../shared/utils/richTextContent';
 import { loadSketchbookBlob } from '../db/sketchbookMutations';
 import { lyreflyDb, markLyreflyDirtyRow } from '../db/lyreflyDb';
 import { createVisualDevAsset, saveLyreflyProject } from '../db/lyreflyProjectMutations';
-import { restoreLyreflyProjects } from '../drive/lyreflyDriveTombstones';
+import { removedLyreflyProjects } from '../drive/lyreflyDriveTombstones';
 import { lyreflyStableId } from '../import/lyreflyStableId';
 import {
   createBlankComicProject,
@@ -127,7 +127,7 @@ export async function promoteSketchbookSeed(seed: SketchbookSeed): Promise<Comic
     project.brainstormHtml = seed.bodyHtml;
     project.developingAt = now;
 
-    restoreLyreflyProjects([project.id]);
+    removedLyreflyProjects.restore([project.id]);
     const script = { ...createBlankScriptDocument(project.id, now), id: project.scriptDocumentId };
     await lyreflyDb.scriptDocuments.put(script);
     await markLyreflyDirtyRow('script', script.id, 'upsert', project.id);

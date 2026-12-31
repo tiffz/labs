@@ -1,7 +1,8 @@
 import type { ComicProjectSummary, LyreflyIdentities, SketchbookSeed } from '../types';
 import type { LyreflyCollectionsPayload } from './lyreflyCollectionsSync';
 import { lyreflyIdentitiesAreEmpty } from './lyreflyIdentitiesMerge';
-import type { LyreflyProjectTombstone } from './lyreflyDriveTombstones';
+import { labsTombstoneFields, type LabsBroughtBack, type LabsTombstone } from '../../shared/drive/labsPortfolioDriveTombstones';
+import { removedLyreflyProjects } from './lyreflyDriveTombstones';
 import { LYREFLY_DRIVE_APP_ID } from './constants';
 
 export type LyreflySyncPayload = {
@@ -21,22 +22,20 @@ export interface LyreflyDriveEnvelopeV1 {
   /** Showcase gallery index — lightweight project summaries. */
   projects: ComicProjectSummary[];
   /** Projects removed on any device — prevents union merge from resurrecting deletes. */
-  deletedProjectIds?: LyreflyProjectTombstone[];
+  deletedProjectIds?: LabsTombstone[];
+  broughtBack?: LabsBroughtBack;
   identities?: LyreflyIdentities;
   sketchbook?: SketchbookSeed[];
   collections?: LyreflyCollectionsPayload;
 }
 
-export function buildLyreflyDriveEnvelope(
-  payload: LyreflySyncPayload,
-  deletedProjectIds: readonly LyreflyProjectTombstone[] = [],
-): LyreflyDriveEnvelopeV1 {
+export function buildLyreflyDriveEnvelope(payload: LyreflySyncPayload): LyreflyDriveEnvelopeV1 {
   return {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     app: LYREFLY_DRIVE_APP_ID,
     projects: payload.projects,
-    deletedProjectIds: deletedProjectIds.length > 0 ? [...deletedProjectIds] : undefined,
+    ...labsTombstoneFields([removedLyreflyProjects]),
     identities: lyreflyIdentitiesAreEmpty(payload.identities) ? undefined : payload.identities,
     sketchbook: payload.sketchbook?.length ? payload.sketchbook : undefined,
     collections:

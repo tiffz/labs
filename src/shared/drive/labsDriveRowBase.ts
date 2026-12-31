@@ -7,15 +7,32 @@
  * field Drive has not changed keeps this device's, and only a field both changed is left to the
  * app's merge and, when the values clash, to the person.
  *
- * No clock decides this. The base is used only when Drive's copy is known to descend from it: every
+ * Devices that disagreed before this existed still do, and nothing says which one is right. So a
+ * value is *sure* only once a person sets it on a build with this module. A sure value replaces an
+ * unsure one; two unsure ones are left to the app's merge, as before. Without this, the first push of
+ * a device with an old value would pass for an edit.
+ *
+ * No clock decides any of it. The base is used only when Drive's copy is known to descend from it: every
  * save lists the saves it was merged from (`syncMark`). An old build drops that list, and a device
  * that overwrote a save blind lacks it. In both cases the app's merge decides alone, as before.
  */
 
 /** Names one save of `progress.json` and the saves merged into it, newest first. */
-type SyncMark = { id: string; after: string[]; fieldCount: number };
-/** Short hash of every field, by `list:rowId`, as saved in {@link SyncMark}. */
-type Base = SyncMark & { rows: Record<string, Record<string, string>> };
+type SyncMark = {
+  id: string;
+  after: string[];
+  fieldCount: number;
+  /** Sure fields by `list:rowId`, cleared ones included. */
+  sure: Record<string, string[]>;
+};
+/**
+ * Hash of a field's value: `h` when sure, `?h` when not, `!` for one cleared for sure. `~h` is not
+ * sure either, but its row was newer than Drive's when this device first kept a base. It may be an
+ * edit from before that, so no sure value replaces it.
+ */
+type Stamps = Record<string, string>;
+/** Every field by `list:rowId`, as in the save the mark names. */
+type Base = Omit<SyncMark, 'sure'> & { rows: Record<string, Stamps> };
 /** `sent` is a save that started. Drive may have it even when this device never heard back. */
 type Stored = { base?: Base; sent?: Base };
 
@@ -32,6 +49,11 @@ export type LabsDriveRowBaseConfig = {
    * that knows fewer may lack a field that nobody cleared.
    */
   fieldCount?: number;
+  /**
+   * Fields whose clash the app neither asks about nor settles by clock. When both devices changed
+   * one, the row edited last wins; in a `map` it wins each key both hold.
+   */
+  newestWins?: Readonly<Record<string, 'value' | 'map'>>;
   /** Fields tied to bytes on this device. When only Drive changed one, the app's merge takes it. */
   deviceFields?: readonly string[];
 };
@@ -91,7 +113,7 @@ function hash(text: string): string {
 const PICTURE_LENGTH = 4000;
 
 /** `undefined`, `null` and a missing field mean the same in a backup file. */
-function stamp(value: unknown): string | undefined {
+function hashOf(value: unknown): string | undefined {
   if (value == null) return undefined;
   if (typeof value !== 'string' || value.length < PICTURE_LENGTH) return hash(canonical(value));
   const middle = Math.floor(value.length / 2);
@@ -103,16 +125,36 @@ function rowsIn(envelope: Envelope, list: string): Row[] {
   return Array.isArray(rows) ? (rows as Row[]) : [];
 }
 
-function stampRows(envelope: Envelope, lists: readonly string[]): Base['rows'] {
+const CLEARED = '!';
+const CONTESTED = '~';
+const isSure = (known: string | undefined) => known !== undefined && !/^[?~]/.test(known);
+/** The hash a stamp stands for; `undefined` for a field without a value. */
+const valueOf = (known: string | undefined) => (known === CLEARED ? undefined : known?.replace(/^[?~]/, ''));
+
+function toStamp(value: string | undefined, sure: boolean): string | undefined {
+  if (value === undefined) return sure ? CLEARED : undefined;
+  return sure ? value : `?${value}`;
+}
+
+/** Stamp each field of each row, and each field `known` lists for it, with what `stampOf` returns. */
+function stampRows(
+  envelope: Envelope,
+  lists: readonly string[],
+  known: Record<string, Stamps | string[]>,
+  stampOf: (key: string, field: string, value: string | undefined, row: Row) => string | undefined,
+): Base['rows'] {
   const rows: Base['rows'] = {};
   for (const list of lists) {
     for (const row of rowsIn(envelope, list)) {
-      const fields: Record<string, string> = {};
-      for (const [field, value] of Object.entries(row)) {
-        const s = CLOCK_FIELDS.has(field) ? undefined : stamp(value);
-        if (s) fields[field] = s;
+      const key = `${list}:${row.id}`;
+      const extra = known[key] ?? [];
+      const stamps: Stamps = {};
+      for (const field of new Set([...Object.keys(row), ...(Array.isArray(extra) ? extra : Object.keys(extra))])) {
+        if (field === 'id' || CLOCK_FIELDS.has(field)) continue;
+        const value = stampOf(key, field, hashOf((row as Record<string, unknown>)[field]), row);
+        if (value) stamps[field] = value;
       }
-      rows[`${list}:${row.id}`] = fields;
+      rows[key] = stamps;
     }
   }
   return rows;
@@ -124,26 +166,35 @@ function markOf(json: string, modifiedTime: string | undefined): SyncMark {
     id: mark?.id ?? `at:${Date.parse(modifiedTime ?? '')}`,
     after: Array.isArray(mark?.after) ? mark.after : [],
     fieldCount: mark?.fieldCount ?? 0,
+    sure: mark?.sure ?? {},
   };
 }
 
-const descends = (from: SyncMark, to: SyncMark) => to.id === from.id || to.after.includes(from.id);
+const descends = (from: Base, to: SyncMark) => to.id === from.id || to.after.includes(from.id);
 
 function later(a: unknown, b: unknown): unknown {
   if (a == null || b == null) return a ?? b;
   return (a as string | number) < (b as string | number) ? b : a;
 }
 
+/** Rows without `updatedAt` have no clock, so ours may always be the newer one. */
+function isNewer(ours: Record<string, unknown>, theirs: Record<string, unknown>): boolean {
+  return ours.updatedAt == null || later(theirs.updatedAt, ours.updatedAt) !== theirs.updatedAt;
+}
+
 function settleRow(opts: {
   localRow: Row;
   localSaved: Row;
   remote: Row;
-  base: Record<string, string>;
+  base: Stamps;
+  /** Fields of the file's row that are sure. */
+  sure: ReadonlySet<string>;
   /** False when the file may lack a field that nobody cleared. */
   trustMissing: boolean;
   deviceFields: ReadonlySet<string>;
+  newestWins: NonNullable<LabsDriveRowBaseConfig['newestWins']>;
 }) {
-  const { localRow, localSaved, remote, base, trustMissing, deviceFields } = opts;
+  const { localRow, localSaved, remote, base, sure, trustMissing, deviceFields, newestWins } = opts;
   const local = { ...localRow } as Record<string, unknown>;
   const mine = localSaved as Record<string, unknown>;
   const theirs = { ...remote } as Record<string, unknown>;
@@ -152,21 +203,31 @@ function settleRow(opts: {
   let leftToMerge = false;
   for (const field of new Set([...Object.keys(mine), ...Object.keys(theirs), ...Object.keys(base)])) {
     if (field === 'id' || CLOCK_FIELDS.has(field)) continue;
-    const l = stamp(mine[field]);
-    const r = stamp(theirs[field]);
+    const l = hashOf(mine[field]);
+    const r = hashOf(theirs[field]);
     if (l === r) continue;
-    if (l === base[field]) {
+    const known = base[field];
+    const touched = l !== valueOf(known);
+    if (touched && r === valueOf(known)) {
+      localEdits += 1;
+      if (l === undefined) delete theirs[field];
+      else theirs[field] = mine[field];
+    } else if (touched || !sure.has(field) || known?.startsWith(CONTESTED)) {
+      // Both sides changed it, or nobody is known to have.
+      leftToMerge = true;
+      const rule = touched && sure.has(field) ? newestWins[field] : undefined;
+      if (rule) {
+        const [older, newer] = isNewer(mine, theirs) ? [theirs, mine] : [mine, theirs];
+        local[field] = theirs[field] =
+          rule === 'map'
+            ? { ...(older[field] as object | undefined), ...(newer[field] as object | undefined) }
+            : newer[field];
+      }
+    } else {
       remoteEdits += 1;
       if (deviceFields.has(field) || (r === undefined && !trustMissing)) leftToMerge = true;
       else if (r === undefined) delete local[field];
       else local[field] = theirs[field];
-    } else if (r === base[field]) {
-      localEdits += 1;
-      if (l === undefined) delete theirs[field];
-      else theirs[field] = mine[field];
-    } else {
-      localEdits += 1;
-      remoteEdits += 1;
     }
   }
   if (!leftToMerge && (localEdits === 0 || remoteEdits === 0)) {
@@ -210,7 +271,8 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
     }): { local: L; remote: R } {
       const base = baseFor(opts.json, opts.modifiedTime);
       if (!base) return { local: opts.local, remote: opts.remote };
-      const trustMissing = markOf(opts.json, opts.modifiedTime).fieldCount >= fieldCount;
+      const mark = markOf(opts.json, opts.modifiedTime);
+      const trustMissing = mark.fieldCount >= fieldCount;
       const local = { ...opts.local } as Envelope;
       const remote = { ...opts.remote } as Envelope;
       for (const list of lists) {
@@ -226,8 +288,10 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
             localSaved: saved,
             remote: theirs,
             base: known,
+            sure: new Set(mark.sure[`${list}:${theirs.id}`]),
             trustMissing,
             deviceFields,
+            newestWins: config.newestWins ?? {},
           });
           localById.set(theirs.id, settled.local);
           return settled.remote;
@@ -237,32 +301,51 @@ export function createLabsDriveRowBase(config: LabsDriveRowBaseConfig) {
       return { local: local as L, remote: remote as R };
     },
 
-    /** Local now includes the file `json`. */
-    pulled(json: string, modifiedTime: string | undefined): void {
-      const mark = markOf(json, modifiedTime);
+    /** Local now includes the file `json`. `saved` is the library after that merge, as it would save. */
+    pulled(json: string, modifiedTime: string | undefined, saved: unknown): void {
+      const { sure, ...mark } = markOf(json, modifiedTime);
       const { base, sent } = load(appFolderName);
+      const prior = (sent ?? base)?.rows ?? {};
       const mine = [base, sent].flatMap((b) => (b ? [b.id, ...b.after] : []));
       const after = [...new Set([...mark.after, ...mine])].filter((id) => id !== mark.id);
-      store(appFolderName, {
-        base: {
-          ...mark,
-          after: after.slice(0, MAX_ANCESTORS),
-          rows: stampRows(JSON.parse(json) as Envelope, lists),
-        },
+      const local = new Map<string, Row>(
+        lists.flatMap((list) => rowsIn(saved as Envelope, list).map((row) => [`${list}:${row.id}`, row] as const)),
+      );
+      const rows = stampRows(JSON.parse(json) as Envelope, lists, sure, (key, field, r, theirs) => {
+        const row = local.get(key) as Record<string, unknown> | undefined;
+        const l = hashOf(row?.[field]);
+        const known = prior[key]?.[field];
+        // Still different, and nobody is known to have set ours: it must not pass for an edit.
+        if (row && l !== r) {
+          if (!prior[key]) return l && (isNewer(row, theirs as Row & Record<string, unknown>) ? CONTESTED : '?') + l;
+          if (!isSure(known) && l === valueOf(known)) return known;
+        }
+        const ourSure = l === r && isSure(known) && l === valueOf(known);
+        return toStamp(r, ourSure || (sure[key]?.includes(field) ?? false));
       });
+      store(appFolderName, { base: { ...mark, after: after.slice(0, MAX_ANCESTORS), rows } });
     },
 
     /** Call before a save. Returns the body to send, which names this save and its ancestors. */
     beforeWrite(body: string): string {
       const { base } = load(appFolderName);
-      const mark: SyncMark = {
+      const envelope = JSON.parse(body) as Envelope;
+      const sure: SyncMark['sure'] = {};
+      const rows = stampRows(envelope, lists, base?.rows ?? {}, (key, field, l) => {
+        const row = base?.rows[key];
+        const known = row?.[field];
+        const edited = base !== undefined && (!row || l !== valueOf(known));
+        if (!edited && !isSure(known)) return known ?? toStamp(l, false);
+        (sure[key] ??= []).push(field);
+        return toStamp(l, true);
+      });
+      const mark = {
         id: crypto.randomUUID().slice(0, 8),
         fieldCount,
         after: (base ? [base.id, ...base.after] : []).slice(0, MAX_ANCESTORS),
       };
-      const envelope = JSON.parse(body) as Envelope;
-      store(appFolderName, { base, sent: { ...mark, rows: stampRows(envelope, lists) } });
-      return JSON.stringify({ ...envelope, syncMark: mark });
+      store(appFolderName, { base, sent: { ...mark, rows } });
+      return JSON.stringify({ ...envelope, syncMark: { ...mark, sure } satisfies SyncMark });
     },
 
     /** Drive accepted the save. */

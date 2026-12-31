@@ -1,5 +1,5 @@
 import { assertLabsDriveLocalUnchanged } from '../../shared/drive/labsDriveWriteBaseline';
-import { getTombstonedFileIds } from '../drive/gestureDriveTombstones';
+import { removedPhotos } from '../drive/gestureDriveTombstones';
 import type { GesturePackFile, GestureSyncPayload } from '../types';
 import { gestureDb } from './gestureDb';
 import { countDraw, startNewDrawTally } from './gestureDrawCounts';
@@ -69,7 +69,7 @@ export async function applyGestureMergedPayload(
   basedOn?: GestureSyncPayload,
 ): Promise<void> {
   const validPackIds = new Set(payload.packs.map((p) => p.id));
-  const tombstonedFileIds = getTombstonedFileIds();
+  const tombstonedFileIds = removedPhotos.goneIds();
   const existingPacks = await gestureDb.packs.toArray();
   const existingPackFiles = await gestureDb.packFiles.toArray();
   const existingFolderByPackId = new Map(existingPacks.map((pack) => [pack.id, pack.driveFolderId]));

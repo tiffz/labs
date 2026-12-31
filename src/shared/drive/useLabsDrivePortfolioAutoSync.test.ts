@@ -648,5 +648,48 @@ describe('useLabsDrivePortfolioAutoSync', () => {
       await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
       expect(app.flush).toHaveBeenCalledTimes(2);
     });
+
+    it('pulls again on its own after a failed pull, then sends what waited', async () => {
+      const pull = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({});
+      let pulled = false;
+      const onAutoSyncRecovered = vi.fn();
+      const app = await mountApp({
+        pullFromDriveAndMerge: async () => {
+          await pull();
+          pulled = true;
+        },
+        allowAutoPush: () => pulled,
+        onAutoSyncRecovered,
+      });
+      app.edit();
+      await wait(LABS_DRIVE_AUTO_SYNC_BACKOFF_BASE_MS + LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(pull).toHaveBeenCalledTimes(2);
+      expect(app.flush).toHaveBeenCalledOnce();
+      expect(onAutoSyncRecovered).toHaveBeenCalledWith('offline');
+      expect(flag()).toBeNull();
+    });
+
+    it('sends a failed edit at once when the network comes back', async () => {
+      const app = await mountApp();
+      app.flush.mockRejectedValueOnce(new Error('offline'));
+      app.edit();
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      act(() => {
+        window.dispatchEvent(new Event('online'));
+      });
+      await flushPromises();
+      expect(app.flush).toHaveBeenCalledTimes(2);
+      expect(flag()).toBeNull();
+    });
+
+    it('makes the first pull even while a practice session defers pulls', async () => {
+      const app = await mountApp({ shouldDeferAutoPull: () => true });
+      expect(app.pull).toHaveBeenCalledOnce();
+      app.edit();
+      await wait(LABS_DRIVE_AUTO_PUSH_DEBOUNCE_MS);
+      expect(app.flush).toHaveBeenCalledOnce();
+      await wait(LABS_DRIVE_AUTO_PULL_INTERVAL_MS);
+      expect(app.pull).toHaveBeenCalledOnce();
+    });
   });
 });

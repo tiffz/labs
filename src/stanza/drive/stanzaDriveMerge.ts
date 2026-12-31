@@ -54,7 +54,7 @@ export interface StanzaDriveMergeOptions {
    * Skip remote-only rows whose row `id` was tombstoned — the id-level signal for **keyless
    * local** uploads (no `ytId` / `driveSourceFileId`) that Organize merged away. Without it a
    * dropped pure-local duplicate resurrects from its Drive metadata on the next pull. See
-   * [`stanzaLocalSongTombstones`](./stanzaLocalSongTombstones.ts) and
+   * [`removedSongRows`](./stanzaDriveTombstones.ts) and
    * [ADR 0028](../../../docs/adr/0028-stanza-organize-cross-source-merge-contract.md).
    */
   localSongTombstoneIds?: ReadonlySet<string>;

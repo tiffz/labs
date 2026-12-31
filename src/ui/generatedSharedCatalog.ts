@@ -19484,13 +19484,26 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-labsportfoliotombstone",
-    "name": "LabsPortfolioTombstone",
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-createlabstombstonestore",
+    "name": "createLabsTombstoneStore",
+    "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What someone removed from a portfolio app, so no sync brings it back, and when they last brought it back themselves, so no sync removes it again. A removal is never erased. Another device still holds its copy of the removal, and would only send it back. Bringing the item back sets `restoredAt` next to `removedAt`, a merge keeps the newest of each, and the item is gone only while `removedAt` is the later one. Builds from before `restoredAt` drop that field and read every entry as gone. So an entry that is not gone never sits in the list they read: on Drive it goes under `broughtBack`, on this device under a second storage key.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-labsbroughtback",
+    "name": "LabsBroughtBack",
     "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Generic tombstone list helpers for portfolio Drive apps (union by id, cap, newest wins).",
+    "description": "Envelope field for entries that are not gone, keyed by the name of the list they came from.",
     "tags": [
       "api"
     ],
@@ -19499,52 +19512,28 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-mergeportfoliotombstonelists",
-    "name": "mergePortfolioTombstoneLists",
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-labstombstone",
+    "name": "LabsTombstone",
     "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
-    "kind": "utility",
+    "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Generic tombstone list helpers for portfolio Drive apps (union by id, cap, newest wins).",
-    "tags": [],
+    "description": "What someone removed from a portfolio app, so no sync brings it back, and when they last brought it back themselves, so no sync removes it again. A removal is never erased. Another device still holds its copy of the removal, and would only send it back. Bringing the item back sets `restoredAt` next to `removedAt`, a merge keeps the newest of each, and the item is gone only while `removedAt` is the later one. Builds from before `restoredAt` drop that field and read every entry as gone. So an entry that is not gone never sits in the list they read: on Drive it goes under `broughtBack`, on this device under a second storage key.",
+    "tags": [
+      "api"
+    ],
     "appsUsing": [],
-    "exportType": "function",
+    "exportType": "type",
     "demoId": null
   },
   {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-normalizeportfoliotombstones",
-    "name": "normalizePortfolioTombstones",
+    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-labstombstonefields",
+    "name": "labsTombstoneFields",
     "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Generic tombstone list helpers for portfolio Drive apps (union by id, cap, newest wins).",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-portfoliotombstoneidset",
-    "name": "portfolioTombstoneIdSet",
-    "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "The ids that are gone now: removed, and not brought back since.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-labsportfoliodrivetombstones-ts-restoreportfoliotombstones",
-    "name": "restorePortfolioTombstones",
-    "path": "src/shared/drive/labsPortfolioDriveTombstones.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Mark `ids` as brought back, even when the device that removed them has a fast clock.",
+    "description": "The envelope fields for these stores: from this device, or cleaned up from `envelope`.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",

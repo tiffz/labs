@@ -399,7 +399,7 @@ export function createLabsPortfolioDriveBackup<
             remoteEnvelope: settled.remote,
           });
         });
-        rowBase.pulled(json, meta.modifiedTime);
+        rowBase.pulled(json, meta.modifiedTime, config.buildEnvelope(merged));
         const reportText = config.formatMergeReport(report);
         const userMessage = opts?.silent
           ? config.mergeReportHasRemoteChanges(report)
@@ -447,6 +447,7 @@ export function createLabsPortfolioDriveBackup<
       flushDriveWrite,
       isMergeInProgress: () => labsDriveSyncRunsHere(config.appFolderName) || labsBlockingJobsActive(),
       onAutoPullError: handleAutoPullError,
+      onAutoSyncRecovered: (error) => setMessage((shown) => (shown === error ? null : shown)),
       onAutoPushError: (msg) => setMessage(msg),
       shouldDeferAutoPull: () => deferPullRef.current?.() ?? false,
       subscribeLocalChanges: config.subscribeLocalChanges,
@@ -521,7 +522,9 @@ export function createLabsPortfolioDriveBackup<
               ? config.resolveConflictChoices({ local, remoteEnvelope: remote, choices })
               : config.mergePayload(local, config.envelopeToPayload(remote), { remoteEnvelope: remote });
           });
-          if (asked?.envelope === remoteEnvelope) rowBase.pulled(asked.json, asked.modifiedTime);
+          if (asked?.envelope === remoteEnvelope) {
+            rowBase.pulled(asked.json, asked.modifiedTime, config.buildEnvelope(merged));
+          }
           await config.downloadSidecars?.(token, merged, (label) => job.updateLabel(label));
           setMessage(`Merged library (${config.formatMergeReport(report)}), then saved to Drive.`);
           setConflict(null);
@@ -676,7 +679,7 @@ export function createLabsPortfolioDriveBackup<
               });
               if (!remoteSlice) continue;
               const had = historyRecovery.listEntityIds(payload).includes(id);
-              payload = config.mergePayload(payload, remoteSlice).payload;
+              payload = config.mergePayload(payload, remoteSlice, { restoring: true }).payload;
               if (!had && historyRecovery.listEntityIds(payload).includes(id)) restoredCount += 1;
             }
             return { payload };

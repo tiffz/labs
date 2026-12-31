@@ -41,7 +41,7 @@ function device(name: string, drive: FakeDrive, fieldCount = 0) {
         }
         return merged;
       });
-      base.pulled(drive.json, timeOf(drive));
+      base.pulled(drive.json, timeOf(drive), { songs });
     },
     push: (opts?: { answerLost?: boolean }) => {
       drive.json = base.beforeWrite(JSON.stringify({ songs }));

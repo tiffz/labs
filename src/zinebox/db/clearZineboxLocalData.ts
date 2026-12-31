@@ -1,5 +1,5 @@
 import { zineboxDb } from './zineboxDb';
-import { recordZineboxComicTombstones } from '../drive/zineboxDriveTombstones';
+import { removedComics } from '../drive/zineboxDriveTombstones';
 
 /**
  * Wipes Zine Box IndexedDB only (comics, stacks, local PDF blobs).
@@ -9,9 +9,7 @@ import { recordZineboxComicTombstones } from '../drive/zineboxDriveTombstones';
 export async function clearZineboxLocalData(): Promise<void> {
   const comics = await zineboxDb.comics.toArray();
   const backedUpIds = comics.filter((c) => c.driveBackupFileId).map((c) => c.id);
-  if (backedUpIds.length > 0) {
-    recordZineboxComicTombstones(backedUpIds);
-  }
+  removedComics.record(backedUpIds);
 
   await zineboxDb.transaction(
     'rw',

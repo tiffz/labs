@@ -1,6 +1,6 @@
 import type { ZineboxCollection, ZineboxComic, ZineboxReadStatus } from '../types';
 import type { ZineboxSyncPayload } from './zineboxDriveEnvelope';
-import { stackMembershipTombstoneId } from './zineboxDriveStackTombstones';
+import { stackMembershipTombstoneId } from './zineboxDriveTombstones';
 
 export type ZineboxDriveMergeReport = {
   /** Overlap count (diagnostics only — not user-facing). */

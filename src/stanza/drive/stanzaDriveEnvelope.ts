@@ -1,18 +1,8 @@
 import type { StanzaSong, StanzaStemTrack } from '../db/stanzaDb';
 import { stanzaDb } from '../db/stanzaDb';
 import { computeStanzaLocalMediaFingerprint } from '../utils/stanzaLocalMediaFingerprint';
-import {
-  readStanzaDriveTombstones,
-  type StanzaDriveTombstone,
-} from './stanzaDriveTombstones';
-import {
-  readStanzaLocalSongTombstones,
-  type StanzaLocalSongTombstone,
-} from './stanzaLocalSongTombstones';
-import {
-  readStanzaYoutubeTombstones,
-  type StanzaYoutubeTombstone,
-} from './stanzaYoutubeTombstones';
+import { labsTombstoneFields, type LabsBroughtBack, type LabsTombstone } from '../../shared/drive/labsPortfolioDriveTombstones';
+import { STANZA_TOMBSTONES } from './stanzaDriveTombstones';
 
 export const STANZA_DRIVE_APP_ID = 'stanza' as const;
 
@@ -69,16 +59,17 @@ export interface StanzaDriveEnvelopeV1 {
    * older Stanza builds that don't write this field still parse; an absent field is treated as
    * the empty set.
    */
-  deletedDriveSourceFileIds?: StanzaDriveTombstone[];
+  deletedDriveSourceFileIds?: LabsTombstone<'fileId'>[];
   /** YouTube video ids the user removed — optional for back-compat. */
-  deletedYoutubeVideoIds?: StanzaYoutubeTombstone[];
+  deletedYoutubeVideoIds?: LabsTombstone<'videoId'>[];
   /**
    * Row ids of **keyless local** uploads removed (no `ytId` / `driveSourceFileId`; see
    * [ADR 0028](../../../docs/adr/0028-stanza-organize-cross-source-merge-contract.md)). Other
    * devices union these and skip a remote-only row whose `id` appears here, so an Organize merge
    * that dropped a pure-local duplicate does not resurrect on the next pull. Optional for back-compat.
    */
-  deletedLocalSongIds?: StanzaLocalSongTombstone[];
+  deletedLocalSongIds?: LabsTombstone<'songId'>[];
+  broughtBack?: LabsBroughtBack;
 }
 
 /** Songs as the backup file holds them. */
@@ -88,68 +79,17 @@ export const stanzaSongsForDrive = (rows: readonly StanzaSong[]): StanzaSongDriv
 export async function buildStanzaDriveEnvelope(): Promise<StanzaDriveEnvelopeV1> {
   const rows = await stanzaDb.songs.toArray();
   const songs = stanzaSongsForDrive(rows);
-  const deletedDriveSourceFileIds = readStanzaDriveTombstones();
-  const deletedYoutubeVideoIds = readStanzaYoutubeTombstones();
-  const deletedLocalSongIds = readStanzaLocalSongTombstones();
-  const env: StanzaDriveEnvelopeV1 = {
+  return {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     app: STANZA_DRIVE_APP_ID,
     songs,
+    ...labsTombstoneFields(STANZA_TOMBSTONES),
   };
-  if (deletedDriveSourceFileIds.length > 0) {
-    env.deletedDriveSourceFileIds = deletedDriveSourceFileIds;
-  }
-  if (deletedYoutubeVideoIds.length > 0) {
-    env.deletedYoutubeVideoIds = deletedYoutubeVideoIds;
-  }
-  if (deletedLocalSongIds.length > 0) {
-    env.deletedLocalSongIds = deletedLocalSongIds;
-  }
-  return env;
 }
 
 export function serializeStanzaDriveEnvelope(envelope: StanzaDriveEnvelopeV1): string {
   return JSON.stringify(envelope);
-}
-
-function parseTombstones(raw: unknown): StanzaDriveTombstone[] {
-  if (!Array.isArray(raw)) return [];
-  const out: StanzaDriveTombstone[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const o = item as { fileId?: unknown; removedAt?: unknown };
-    if (typeof o.fileId !== 'string' || !o.fileId.trim()) continue;
-    if (typeof o.removedAt !== 'string') continue;
-    out.push({ fileId: o.fileId.trim(), removedAt: o.removedAt });
-  }
-  return out;
-}
-
-function parseYoutubeTombstones(raw: unknown): StanzaYoutubeTombstone[] {
-  if (!Array.isArray(raw)) return [];
-  const out: StanzaYoutubeTombstone[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const o = item as { videoId?: unknown; removedAt?: unknown };
-    if (typeof o.videoId !== 'string' || !o.videoId.trim()) continue;
-    if (typeof o.removedAt !== 'string') continue;
-    out.push({ videoId: o.videoId.trim(), removedAt: o.removedAt });
-  }
-  return out;
-}
-
-function parseLocalSongTombstones(raw: unknown): StanzaLocalSongTombstone[] {
-  if (!Array.isArray(raw)) return [];
-  const out: StanzaLocalSongTombstone[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const o = item as { songId?: unknown; removedAt?: unknown };
-    if (typeof o.songId !== 'string' || !o.songId.trim()) continue;
-    if (typeof o.removedAt !== 'string') continue;
-    out.push({ songId: o.songId.trim(), removedAt: o.removedAt });
-  }
-  return out;
 }
 
 export function parseStanzaDriveEnvelope(json: string): StanzaDriveEnvelopeV1 {
@@ -158,19 +98,11 @@ export function parseStanzaDriveEnvelope(json: string): StanzaDriveEnvelopeV1 {
   if (data.app !== STANZA_DRIVE_APP_ID) throw new Error('This backup is not from Stanza.');
   if (!Array.isArray(data.songs)) throw new Error('Backup has no songs array.');
   if (typeof data.exportedAt !== 'string') throw new Error('Backup is missing a timestamp.');
-  const env: StanzaDriveEnvelopeV1 = {
+  return {
     schemaVersion: 1,
     exportedAt: data.exportedAt,
     app: STANZA_DRIVE_APP_ID,
     songs: data.songs,
+    ...labsTombstoneFields(STANZA_TOMBSTONES, data),
   };
-  const tombstones = parseTombstones(data.deletedDriveSourceFileIds);
-  if (tombstones.length > 0) env.deletedDriveSourceFileIds = tombstones;
-  // Previously dropped on parse, so YouTube deletions never converged cross-device on pull; the
-  // pull path (`mergeRemoteEnvelopeIntoLocal`) unions this list, so it must survive parsing.
-  const youtubeTombstones = parseYoutubeTombstones(data.deletedYoutubeVideoIds);
-  if (youtubeTombstones.length > 0) env.deletedYoutubeVideoIds = youtubeTombstones;
-  const localSongTombstones = parseLocalSongTombstones(data.deletedLocalSongIds);
-  if (localSongTombstones.length > 0) env.deletedLocalSongIds = localSongTombstones;
-  return env;
 }

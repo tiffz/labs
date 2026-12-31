@@ -5,16 +5,8 @@ import {
   listImagesInGesturePackFolderRecursive,
   type GesturePackDriveImage,
 } from './gesturePackFolderListing';
-import { getTombstonedFileIds } from './gestureDriveTombstones';
+import { removedPhotos } from './gestureDriveTombstones';
 import { reconcileStaleGestureUploadPacks } from './reconcileStaleGestureUploadPacks';
-
-/** @deprecated Use listImagesInGesturePackFolderRecursive — kept for flat-only callers. */
-export async function listImagesInGesturePackFolder(
-  accessToken: string,
-  folderId: string,
-): Promise<GesturePackDriveImage[]> {
-  return listImagesInGesturePackFolderRecursive(accessToken, folderId);
-}
 
 export const GESTURE_PACK_COVER_COUNT = 4;
 
@@ -67,18 +59,22 @@ export function gestureDriveIndexListingProgress(
 export async function indexGesturePackFromDrive(
   accessToken: string,
   pack: GesturePack,
-  options?: { onProgress?: (fraction: number | null) => void },
+  options?: {
+    onProgress?: (fraction: number | null) => void;
+    /** Someone is linking this folder: photos that left with it before come back. */
+    linking?: boolean;
+  },
 ): Promise<number> {
-  const tombstonedFileIds = getTombstonedFileIds();
   const photoIndexHint = pack.photoIndexCount ?? 0;
   options?.onProgress?.(null);
-  const images = (
-    await listImagesInGesturePackFolderRecursive(accessToken, pack.driveFolderId, {
-      onListedCount: (count) => {
-        options?.onProgress?.(gestureDriveIndexListingProgress(count, photoIndexHint));
-      },
-    })
-  ).filter((image) => !image.id || !tombstonedFileIds.has(image.id));
+  const listed = await listImagesInGesturePackFolderRecursive(accessToken, pack.driveFolderId, {
+    onListedCount: (count) => {
+      options?.onProgress?.(gestureDriveIndexListingProgress(count, photoIndexHint));
+    },
+  });
+  if (options?.linking) removedPhotos.restore(listed.flatMap((image) => image.id ?? []));
+  const goneIds = removedPhotos.goneIds();
+  const images = listed.filter((image) => !image.id || !goneIds.has(image.id));
   options?.onProgress?.(0.96);
   const packFiles = driveRowsToPackFiles(pack, images);
   const coverFileIds = pickGesturePackCoverFileIds(packFiles);

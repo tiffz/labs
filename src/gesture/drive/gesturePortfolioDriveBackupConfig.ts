@@ -25,6 +25,7 @@ import {
   mergeGestureSyncPayload,
   type GestureDriveMergeReport,
 } from './gestureDriveMerge';
+import { restoreGesturePacks } from './gestureDriveTombstones';
 import { prepareGestureDriveMerge } from './prepareGestureDriveMerge';
 import { reindexGesturePacksMissingPhotos } from './gesturePackIndex';
 import { reconcileDriveFolderMerges } from './gestureReconcileDriveFolderMerges';
@@ -67,15 +68,11 @@ export const gesturePortfolioDriveBackupConfig: LabsPortfolioDriveBackupConfig<
   serializeEnvelope: serializeGestureDriveEnvelope,
   parseEnvelope: parseGestureDriveEnvelope,
   envelopeToPayload,
-  // prepareGestureDriveMerge unions the envelope's Drive-folder/file tombstones into
-  // local storage and returns them as merge options — skipped for history-recovery
-  // slices, which carry no envelope (matching the bespoke hook's behavior).
-  mergePayload: (local, remote, options) =>
-    mergeGestureSyncPayload(
-      local,
-      remote,
-      options?.remoteEnvelope ? prepareGestureDriveMerge(options.remoteEnvelope) : undefined,
-    ),
+  mergePayload: (local, remote, options) => {
+    if (options?.remoteEnvelope) prepareGestureDriveMerge(options.remoteEnvelope);
+    if (options?.restoring) restoreGesturePacks(remote.packs, remote.packFiles);
+    return mergeGestureSyncPayload(local, remote, prepareGestureDriveMerge(null));
+  },
   formatMergeReport: formatGestureDriveMergeReport,
   mergeReportHasRemoteChanges: gestureMergeReportHasUserVisibleRemoteChanges,
   resolveConflictChoices: ({ local, remoteEnvelope, choices }) =>

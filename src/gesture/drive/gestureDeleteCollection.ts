@@ -6,10 +6,7 @@ import { driveTrashFile } from '../../shared/drive/driveFetch';
 import { gestureDb } from '../db/gestureDb';
 import { startNewDrawTally } from '../db/gestureDrawCounts';
 import { notifyGestureLocalChange } from '../db/gestureChangeBus';
-import {
-  addGestureDriveFileTombstones,
-  addGestureDriveFolderTombstone,
-} from './gestureDriveTombstones';
+import { removedFolders, removedPhotos } from './gestureDriveTombstones';
 import { listGestureTrashableRootIds } from './gestureDriveLayout';
 import { listImageFileIdsInPackFolderRecursive } from './gesturePackFolderListing';
 
@@ -22,12 +19,8 @@ export class GestureDriveTrashStewardshipError extends Error {
 
 async function deletePackLocalRows(packId: string, driveFolderId?: string): Promise<void> {
   const packFiles = await gestureDb.packFiles.where('packId').equals(packId).toArray();
-  if (driveFolderId?.trim()) {
-    addGestureDriveFolderTombstone(driveFolderId);
-  }
-  if (packFiles.length > 0) {
-    addGestureDriveFileTombstones(packFiles.map((row) => row.driveFileId));
-  }
+  if (driveFolderId) removedFolders.record([driveFolderId]);
+  removedPhotos.record(packFiles.map((row) => row.driveFileId));
 
   await removePackLocalRowsOnly(packId);
 }

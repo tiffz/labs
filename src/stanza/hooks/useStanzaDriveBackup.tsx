@@ -83,19 +83,11 @@ import {
   stanzaDriveFolderUrl,
 } from '../drive/stanzaDriveSyncMeta';
 import {
-  clearStanzaDriveTombstone,
-  getStanzaDriveTombstoneFileIds,
-  unionStanzaDriveTombstones,
+  removedDriveSongs,
+  removedSongRows,
+  restoreStanzaSong,
+  stanzaGoneIds,
 } from '../drive/stanzaDriveTombstones';
-import {
-  clearStanzaLocalSongTombstone,
-  getStanzaLocalSongTombstoneIds,
-  unionStanzaLocalSongTombstones,
-} from '../drive/stanzaLocalSongTombstones';
-import {
-  getStanzaYoutubeTombstoneVideoIds,
-  unionStanzaYoutubeTombstones,
-} from '../drive/stanzaYoutubeTombstones';
 import {
   findLatestPrePullSnapshot,
   listStanzaDriveUndoSnapshots,
@@ -147,6 +139,7 @@ const stanzaRowBase = createLabsDriveRowBase({
   appFolderName: LABS_DRIVE_APP_FOLDER_STANZA,
   lists: ['songs'],
   fieldCount: STANZA_SONG_MERGED_FIELDS.length,
+  newestWins: { metronomeSongCalibration: 'value', metronomeBySegmentId: 'map' },
   deviceFields: ['stems', 'driveSourceFileId', 'driveMainMediaBytesFingerprint', 'localMediaFingerprint'],
 });
 
@@ -193,6 +186,8 @@ function stanzaHasNothingToSend(local: StanzaDriveEnvelopeV1, remote: StanzaDriv
   const remoteClock = new Map(remote.songs.map((song) => [song.id, song.updatedAt]));
   return (
     local.songs.length === remote.songs.length &&
+    // Removals and songs brought back.
+    labsDriveAlreadyHolds(JSON.stringify(remote), JSON.stringify({ ...local, songs: remote.songs })) &&
     local.songs.every((song) => song.updatedAt <= (remoteClock.get(song.id) ?? -Infinity)) &&
     !readPersistedNeedsPush(LABS_DRIVE_APP_FOLDER_STANZA)
   );
@@ -293,35 +288,15 @@ async function mergeRemoteEnvelopeIntoLocal(
   report: StanzaDriveMergeReport;
 }> {
   const remoteEnvelope = pulled.envelope;
-  if (remoteEnvelope.deletedDriveSourceFileIds?.length) {
-    unionStanzaDriveTombstones(remoteEnvelope.deletedDriveSourceFileIds);
-  }
-  if (remoteEnvelope.deletedYoutubeVideoIds?.length) {
-    unionStanzaYoutubeTombstones(remoteEnvelope.deletedYoutubeVideoIds);
-  }
-  if (remoteEnvelope.deletedLocalSongIds?.length) {
-    unionStanzaLocalSongTombstones(remoteEnvelope.deletedLocalSongIds);
-  }
-  const tombstoneFileIds = getStanzaDriveTombstoneFileIds();
-  const youtubeTombstoneVideoIds = getStanzaYoutubeTombstoneVideoIds();
-  const localSongTombstoneIds = getStanzaLocalSongTombstoneIds();
   const localRows = await stanzaDb.songs.toArray();
   const settled = settleStanzaSongs(localRows, pulled);
   const { nextRows, remappedIds, report, staleTombstoneFileIds, staleLocalSongTombstoneIds } =
-    mergeDriveRowsIntoLocalLibrary(settled.localRows, settled.remoteSongs, {
-      tombstoneFileIds,
-      youtubeTombstoneVideoIds,
-      localSongTombstoneIds,
-    });
+    mergeDriveRowsIntoLocalLibrary(settled.localRows, settled.remoteSongs, stanzaGoneIds(remoteEnvelope));
   await persistMergedSongs(nextRows, localRows);
-  stanzaRowBase.pulled(pulled.json, pulled.modifiedTime);
+  stanzaRowBase.pulled(pulled.json, pulled.modifiedTime, { songs: stanzaSongsForDrive(nextRows) });
   await remapStanzaTakesForConsolidation(remappedIds);
-  for (const fid of staleTombstoneFileIds) {
-    clearStanzaDriveTombstone(fid);
-  }
-  for (const id of staleLocalSongTombstoneIds) {
-    clearStanzaLocalSongTombstone(id);
-  }
+  removedDriveSongs.forget(staleTombstoneFileIds);
+  removedSongRows.forget(staleLocalSongTombstoneIds);
   await tryHydrateLibraryFromDrive({
     accessToken: opts?.accessToken,
     interactive: opts?.hydrateInteractive,
@@ -645,6 +620,7 @@ export function useStanzaDriveBackup() {
     flushDriveWrite,
     isMergeInProgress: () => labsDriveSyncRunsHere(LABS_DRIVE_APP_FOLDER_STANZA) || labsBlockingJobsActive(),
     onAutoPullError: handleAutoPullError,
+    onAutoSyncRecovered: (error) => setMessage((shown) => (shown === error ? null : shown)),
     onAutoPushError: handleAutoPushError,
     subscribeLocalChanges: (onChange) => {
       const dexieListener = () => {
@@ -736,12 +712,12 @@ export function useStanzaDriveBackup() {
             ...(asked ? settleStanzaSongs(localRows, asked) : { localRows, remoteSongs: conflict.remoteEnvelope.songs }),
             choices: bySongId,
             // Same tombstones the auto-pull merge honours; omitting them resurrected deleted songs.
-            tombstoneFileIds: getStanzaDriveTombstoneFileIds(),
-            youtubeTombstoneVideoIds: getStanzaYoutubeTombstoneVideoIds(),
-            localSongTombstoneIds: getStanzaLocalSongTombstoneIds(),
+            ...stanzaGoneIds(conflict.remoteEnvelope),
           });
           await persistMergedSongs(nextRows, localRows);
-          if (asked) stanzaRowBase.pulled(asked.json, asked.modifiedTime);
+          if (asked) {
+            stanzaRowBase.pulled(asked.json, asked.modifiedTime, { songs: stanzaSongsForDrive(nextRows) });
+          }
           await remapStanzaTakesForConsolidation(remappedIds);
           patchStanzaDriveSyncMeta({
             lastCloudModifiedTime: conflict.driveModifiedTime,
@@ -815,20 +791,12 @@ export function useStanzaDriveBackup() {
         await snapshotLocalLibraryBeforeMerge('pre-restore');
         // Snapshot restore is the user's explicit "go back to that state" intent — we do NOT
         // pass tombstones to the merge here, so previously-removed rows in the snapshot come
-        // back. Tombstones for any restored `driveSourceFileId` are then cleared so subsequent
-        // pushes don't immediately re-broadcast the deletion.
+        // back, and `restoreStanzaSong` keeps them back on the next sync.
         const { nextRows, remappedIds, report } = restoreStanzaSnapshotRows(localRows, env.songs);
         await persistMergedSongs(nextRows, localRows);
         scheduleAutoPush();
         await remapStanzaTakesForConsolidation(remappedIds);
-        const restoredDriveFileIds = new Set<string>();
-        for (const row of nextRows) {
-          const fid = row.driveSourceFileId?.trim();
-          if (fid) restoredDriveFileIds.add(fid);
-        }
-        for (const fid of restoredDriveFileIds) {
-          clearStanzaDriveTombstone(fid);
-        }
+        env.songs.forEach(restoreStanzaSong);
         const token = await ensureLabsGoogleAccessTokenForDrive({ interactive: true });
         await tryHydrateLibraryFromDrive({
           accessToken: token,
@@ -922,22 +890,9 @@ export function useStanzaDriveBackup() {
       // pre-merge undo snapshot in between. `onMergePayload` needs the rows this merge was
       // computed from to know which rows it is entitled to delete, so hand them across.
       lastMergeBasisRef.current = local;
-      const tombstoneFileIds = getStanzaDriveTombstoneFileIds();
-      const youtubeTombstoneVideoIds = getStanzaYoutubeTombstoneVideoIds();
-      const localSongTombstoneIds = getStanzaLocalSongTombstoneIds();
-      const { nextRows, remappedIds, staleTombstoneFileIds, staleLocalSongTombstoneIds } =
-        mergeDriveRowsIntoLocalLibrary(local, remote, {
-          tombstoneFileIds,
-          youtubeTombstoneVideoIds,
-          localSongTombstoneIds,
-        });
+      const { nextRows, remappedIds } = restoreStanzaSnapshotRows(local, remote);
+      remote.forEach(restoreStanzaSong);
       await remapStanzaTakesForConsolidation(remappedIds);
-      for (const fid of staleTombstoneFileIds) {
-        clearStanzaDriveTombstone(fid);
-      }
-      for (const id of staleLocalSongTombstoneIds) {
-        clearStanzaLocalSongTombstone(id);
-      }
       return nextRows;
     },
     onMergePayload: async (songs) => {
