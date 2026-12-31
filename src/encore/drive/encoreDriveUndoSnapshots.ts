@@ -10,12 +10,9 @@ const LEGACY_KEY = 'encore_drive_undo_snapshots_v1';
 const MAX = 10;
 const ONE_DAY_MS = 24 * 60 * 60_000;
 
-export type EncoreDriveUndoSnapshotTrigger = 'pre-pull' | 'pre-merge' | 'manual-backup';
-
 export type EncoreDriveUndoSnapshot = {
   createdAt: number;
   label: string;
-  trigger: EncoreDriveUndoSnapshotTrigger;
   wireJson: string;
 };
 
@@ -42,19 +39,19 @@ export async function readEncoreDriveUndoSnapshots(): Promise<EncoreDriveUndoSna
   return rows.map((r) => ({
     createdAt: r.createdAt,
     label: r.label,
-    trigger: r.trigger as EncoreDriveUndoSnapshotTrigger,
     wireJson: r.payloadJson,
   }));
 }
 
 /**
- * Keep this device's library as it was before a merge changed it. A small save merges too, many times in
- * an evening, so it only adds a copy when there is none from the last 24 hours.
+ * Keep this device's library as it was before a merge changed it. Merges run many times in an evening, so
+ * one only adds a copy when there is none from the last 24 hours. Small saves are no exception any more.
  */
-export async function keepSafetyCopy(library: RepertoireWirePayload, isSmallSave: boolean): Promise<void> {
+export async function keepSafetyCopy(library: RepertoireWirePayload, isSmallSave?: boolean): Promise<void>;
+export async function keepSafetyCopy(library: RepertoireWirePayload): Promise<void> {
   try {
     await ensureMigrated();
-    const [newest] = isSmallSave ? await listLabsDriveUndoRingSnapshots('encore', 1) : [];
+    const [newest] = await listLabsDriveUndoRingSnapshots('encore', 1);
     if (newest && Date.now() - newest.createdAt < ONE_DAY_MS) return;
     await pushLabsDriveUndoRingSnapshot(
       'encore',

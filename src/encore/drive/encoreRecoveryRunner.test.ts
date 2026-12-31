@@ -5,7 +5,8 @@
 import 'fake-indexeddb/auto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EncorePracticeExerciseRun, EncoreSong } from '../types';
-import { buildDataRecoveryPlan, type SongRecoveryEntry } from './encoreDataRecovery';
+import { buildDataRecoveryPlan, type RecoveryCategory, type SongRecoveryEntry } from './encoreDataRecovery';
+import type { RecoveryApplyResult } from './encoreRecoveryRunner';
 import {
   openEncoreTab,
   openTestDrive,
@@ -22,18 +23,18 @@ const linkIds = (song: EncoreSong | undefined) => song?.referenceLinks?.map((l) 
 
 let laptop: EncoreTab;
 let phone: EncoreTab;
-/** Restore, and then the save that follows in the app. */
-let recover: (found: SongRecoveryEntry[]) => Promise<void>;
+/** Restore what is ticked, or else all that was found. Then comes the save that follows in the app. */
+let recover: (found: SongRecoveryEntry[], ticked?: RecoveryCategory[]) => Promise<RecoveryApplyResult>;
 
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   laptop = await openEncoreTab();
   const { applyDataRecovery } = await import('./encoreRecoveryRunner');
-  recover = async (found) => {
-    // Everything that was found is ticked, as when the dialog opens.
-    const ticked = Object.fromEntries(found.map((e) => [e.songId, e.deltas.map((d) => d.category)]));
-    await applyDataRecovery(TOKEN, found, ticked);
+  recover = async (found, ticked) => {
+    const selection = Object.fromEntries(found.map((e) => [e.songId, ticked ?? e.deltas.map((d) => d.category)]));
+    const result = await applyDataRecovery(TOKEN, found, selection);
     await laptop.syncRepertoire(TOKEN, { isSmallSave: true });
+    return result;
   };
   phone = await openEncoreTab();
 });
@@ -167,5 +168,27 @@ describe.each([true, false])('Encore data recovery (Drive ETag readable: %s)', (
     expect(await titlesOn(phone)).toEqual(['Lost song', 'Start']);
     expect(await titlesOn(laptop)).toEqual(['Lost song', 'Start']);
     expect(await phone.encoreDb.performances.count()).toBe(1);
+  });
+
+  it('brings a deleted song that holds only performances back with them, on every device', async () => {
+    const bare = testSong('lost', 'Lost song');
+    drive.writeLibrary([testSong('s1', 'Start'), bare], [testPerformance('lost', 'Went well')]);
+    await laptop.syncRepertoire(TOKEN);
+    await phone.syncRepertoire(TOKEN);
+    wait(HOUR);
+    await laptop.deleteLibraryRows({ songIds: ['lost'] });
+    for (const tab of [laptop, phone]) await tab.syncRepertoire(TOKEN);
+    expect(titlesOnDrive()).toEqual(['Start']);
+
+    const found = await scan(laptop, [bare]);
+    expect(await recover(found, ['deletedPerformances'])).toEqual({ songsRestored: 1, performancesRestored: 1 });
+
+    for (const tab of [phone, laptop]) await tab.syncRepertoire(TOKEN);
+    expect(titlesOnDrive()).toEqual(['Lost song', 'Start']);
+    for (const tab of [phone, laptop]) {
+      expect(await titlesOn(tab)).toEqual(['Lost song', 'Start']);
+      expect(await tab.encoreDb.performances.toArray()).toMatchObject([{ songId: 'lost', notes: 'Went well' }]);
+    }
+    expect(await scan(laptop, [bare])).toEqual([]);
   });
 });

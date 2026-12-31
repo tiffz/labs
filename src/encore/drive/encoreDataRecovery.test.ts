@@ -116,8 +116,54 @@ describe('buildDataRecoveryPlan', () => {
     expect(plan).toHaveLength(1);
     expect(plan[0].songMissingLocally).toBe(true);
     const categories = plan[0].deltas.map((d) => d.category).sort();
-    expect(categories).toEqual(['exerciseAnswers', 'lyrics', 'mediaRefs']);
+    expect(categories).toEqual(['exerciseAnswers', 'lyrics', 'mediaRefs', 'song']);
     expect(plan[0].sourceModifiedTime).toBe('2026-03-01T00:00:00.000Z');
+  });
+
+  it('offers a deleted song that has only a title', () => {
+    const [entry] = buildDataRecoveryPlan({ songs: [], performances: NO_PERF }, [snap('rev', [song('gone')])]);
+    expect(entry).toMatchObject({ songMissingLocally: true, deltas: [{ category: 'song', count: 1, label: 'song' }] });
+  });
+
+  it('brings back the last version of a deleted song and performance, and older ones fill only its gaps', () => {
+    const at = (day: number) => `2026-06-0${day}T00:00:00.000Z`;
+    const first = song('gone', {
+      title: 'Valery',
+      journalMarkdown: 'first words',
+      lyricsSourceGenius: 'verse',
+      referenceLinks: [mediaLink('m1'), mediaLink('m2')],
+      updatedAt: at(1),
+    });
+    const last = song('gone', { title: 'Valerie', journalMarkdown: 'last words', updatedAt: at(3) });
+    const show = (venueTag: string, day: number) => ({ ...perf('p1', 'gone'), venueTag, updatedAt: at(day) });
+    // Drive lists its versions oldest first. What this device kept later can still hold an older row.
+    const [entry] = buildDataRecoveryPlan({ songs: [], performances: NO_PERF }, [
+      snap('rev:1', [first], [show('Martunis', 1)], at(1)),
+      snap('rev:2', [song('gone', { title: 'Valeri', updatedAt: at(2) })], [show('Martuni', 2)], at(2)),
+      snap('rev:3', [last], [show("Martuni's", 3)], at(3)),
+      snap('local:1', [first], [show('Martunis', 1)], at(4)),
+    ]);
+
+    expect(entry.recoveredSong).toMatchObject({
+      title: 'Valerie',
+      journalMarkdown: 'last words',
+      lyricsSourceGenius: 'verse',
+      referenceLinks: [mediaLink('m1'), mediaLink('m2')],
+    });
+    expect(entry.recoveredPerformances.map((p) => p.venueTag)).toEqual(["Martuni's"]);
+    expect(entry.sourceModifiedTime).toBe(at(3));
+  });
+
+  it('names the last version that holds what a surviving song lacks', () => {
+    const at = (day: number) => `2026-06-0${day}T00:00:00.000Z`;
+    const now = song('s', { updatedAt: at(4) });
+    const [entry] = buildDataRecoveryPlan({ songs: [now], performances: NO_PERF }, [
+      snap('rev:1', [song('s', { journalMarkdown: 'first words', updatedAt: at(1) })], [], at(1)),
+      snap('rev:2', [song('s', { journalMarkdown: 'last words', updatedAt: at(2) })], [], at(2)),
+      snap('rev:4', [now], [], at(4)),
+    ]);
+    expect(entry.recoveredSong.journalMarkdown).toBe('last words');
+    expect(entry.sourceModifiedTime).toBe(at(2));
   });
 
   it('recovers lost media links on a surviving song without downgrading current', () => {
@@ -203,6 +249,12 @@ describe('buildSongRestore', () => {
   it('returns undefined when only performances are selected', () => {
     const live = song('s');
     expect(buildSongRestore(entry, live, ['deletedPerformances'])).toBeUndefined();
+  });
+
+  it('brings a deleted song back with its performances, though only these are selected', () => {
+    const missingEntry: SongRecoveryEntry = { ...entry, songMissingLocally: true };
+    expect(buildSongRestore(missingEntry, undefined, ['deletedPerformances'])).toEqual(entry.recoveredSong);
+    expect(buildSongRestore(missingEntry, undefined, [])).toBeUndefined();
   });
 
   it('recreates a deleted song from the recovered superset', () => {

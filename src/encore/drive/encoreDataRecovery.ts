@@ -10,8 +10,8 @@ import { isEmpty, mergeThreeWay } from './mergeThreeWay';
  * The "Because of You" incident (ADR 0019) was an exercise-answer loss, but the same root cause —
  * a sparser copy overwriting a richer one during sync — can wipe *any* repertoire content: whole
  * songs, media/file references, misc resources, lyrics, journals, and logged performances. Every
- * historical snapshot deserializes the full repertoire, so one generic scan can reconstruct the
- * richest copy of each entity and offer back exactly what is missing now.
+ * historical snapshot deserializes the full repertoire, so one generic scan can take the last copy
+ * of each entity, fill its gaps from older ones, and offer back exactly what is missing now.
  *
  * Guiding invariant (identical to the answer-recovery engine): **restore can only ever ADD content
  * the user no longer has; it never downgrades or overwrites something present locally.** Selection
@@ -29,6 +29,7 @@ export type RepertoireHistorySnapshot = {
 
 /** Per-song recoverable content categories, each a single per-(song,category) toggle in the UI. */
 export type RecoveryCategory =
+  | 'song'
   | 'exerciseAnswers'
   | 'mediaRefs'
   | 'miscResources'
@@ -50,7 +51,7 @@ export type SongRecoveryEntry = {
   artist?: string;
   /** The whole song row is gone locally and would be recreated from history. */
   songMissingLocally: boolean;
-  /** modifiedTime of the richest historical copy (for "found a copy from …" provenance). */
+  /** modifiedTime of the last version that holds what is missing here (for "found a copy from …" provenance). */
   sourceModifiedTime?: string;
   /** Recoverable categories for this song (only those where history adds content). */
   deltas: RecoveryDelta[];
@@ -62,11 +63,10 @@ export type SongRecoveryEntry = {
   totalRecoverable: number;
 };
 
+type FieldCategory = Exclude<RecoveryCategory, 'song' | 'deletedPerformances'>;
+
 /** Song fields each category owns — used by {@link buildSongRestore} to apply only chosen categories. */
-const CATEGORY_SONG_FIELDS: Record<
-  Exclude<RecoveryCategory, 'deletedPerformances'>,
-  (keyof EncoreSong)[]
-> = {
+const CATEGORY_SONG_FIELDS: Record<FieldCategory, (keyof EncoreSong)[]> = {
   exerciseAnswers: ['practiceExerciseRuns'],
   mediaRefs: [
     'referenceLinks',
@@ -84,6 +84,9 @@ const CATEGORY_SONG_FIELDS: Record<
 /** Add to `song` what only `older` has. What `song` has stands. */
 const withContentOf = (song: EncoreSong, older: EncoreSong): EncoreSong =>
   mergeThreeWay(undefined, song, older, { stands: 'mine' }).merged;
+
+/** For a sort: the later clock first. What has none comes last. */
+const laterFirst = (a: string | undefined, b: string | undefined) => (b ?? '').localeCompare(a ?? '');
 
 /** How many exercise fields hold somebody's words. */
 function answerCount(song: EncoreSong | undefined): number {
@@ -141,9 +144,10 @@ function buildDeltas(current: EncoreSong | undefined, recovered: EncoreSong): Re
 }
 
 /**
- * Reconstruct, per song, the richest copy across current + all history, and report which categories
- * have recoverable content. A song is included when it is missing locally, has a recoverable field
- * category, or has logged performances missing locally. Sorted by most recoverable first.
+ * Put together, per song, what is here now with all history, and report which categories have
+ * recoverable content. The last version of a song or a performance counts, and older ones only fill a
+ * song's gaps. A song is included when it is missing locally, has a recoverable field category, or has
+ * logged performances missing locally. Sorted by most recoverable first.
  */
 export function buildDataRecoveryPlan(
   current: { songs: EncoreSong[]; performances: EncorePerformance[] },
@@ -152,12 +156,14 @@ export function buildDataRecoveryPlan(
   const currentSongById = new Map(current.songs.map((s) => [s.id, s] as const));
   const currentPerfIds = new Set(current.performances.map((p) => p.id));
 
-  const songIds = new Set<string>(currentSongById.keys());
-  for (const snap of snapshots) for (const s of snap.songs) songIds.add(s.id);
+  // The clock of a row says how new it is. Of two that are the same age, the one from the later file counts.
+  const versions = [...snapshots].sort((a, b) => laterFirst(a.modifiedTime, b.modifiedTime));
 
-  // Deleted performances grouped by their songId (union by performance id across snapshots).
-  const recoveredPerfBySong = new Map<string, Map<string, EncorePerformance>>();
-  for (const snap of snapshots) {
+  const songIds = new Set<string>(currentSongById.keys());
+  for (const snap of versions) for (const s of snap.songs) songIds.add(s.id);
+
+  const lostPerformances = new Map<string, EncorePerformance>();
+  for (const snap of versions) {
     for (const perf of snap.performances) {
       if (currentPerfIds.has(perf.id)) continue;
       // Skip performances logged against an original. Their `songId` is an ORIGINALS id, so
@@ -165,47 +171,35 @@ export function buildDataRecoveryPlan(
       // same id in both tables and breaking the disjoint-id-space invariant `subjectKind` relies
       // on. Worse, deleting that phantom song would cascade-delete the original's performances.
       if (perf.subjectKind === 'original') continue;
-      let bucket = recoveredPerfBySong.get(perf.songId);
-      if (!bucket) {
-        bucket = new Map();
-        recoveredPerfBySong.set(perf.songId, bucket);
-      }
-      if (!bucket.has(perf.id)) bucket.set(perf.id, perf);
-      songIds.add(perf.songId);
+      const known = lostPerformances.get(perf.id);
+      if (!known || laterFirst(known.updatedAt, perf.updatedAt) > 0) lostPerformances.set(perf.id, perf);
     }
   }
+  for (const perf of lostPerformances.values()) songIds.add(perf.songId);
 
   const entries: SongRecoveryEntry[] = [];
 
   for (const songId of songIds) {
     const currentSong = currentSongById.get(songId);
 
-    // Collect historical copies with provenance, richest first so the base carries the most content.
-    const historical = snapshots
+    // Collect historical copies with provenance, the last one first.
+    const historical = versions
       .map((snap) => ({ snap, song: snap.songs.find((s) => s.id === songId) }))
       .filter((h): h is { snap: RepertoireHistorySnapshot; song: EncoreSong } => Boolean(h.song))
-      .sort((a, b) => contentScore(b.song) - contentScore(a.song));
+      .sort((a, b) => laterFirst(a.song.updatedAt, b.song.updatedAt));
 
-    let recoveredSong: EncoreSong;
+    // A song id that only came from a deleted performance has no row to reconstruct.
+    let recoveredSong = currentSong ?? historical[0]?.song ?? minimalSongRow(songId);
     let sourceModifiedTime: string | undefined;
-    if (currentSong) {
-      recoveredSong = { ...currentSong };
-      for (const h of historical) recoveredSong = withContentOf(recoveredSong, h.song);
-    } else if (historical.length > 0) {
-      recoveredSong = { ...historical[0].song };
-      sourceModifiedTime = historical[0].snap.modifiedTime;
-      for (const h of historical.slice(1)) recoveredSong = withContentOf(recoveredSong, h.song);
-    } else {
-      // Song id only came from a deleted performance; nothing to reconstruct for the row itself.
-      recoveredSong = minimalSongRow(songId);
+    for (const { snap, song } of historical) {
+      recoveredSong = withContentOf(recoveredSong, song);
+      if (!currentSong || buildDeltas(currentSong, recoveredSong).length > 0) sourceModifiedTime ??= snap.modifiedTime;
     }
 
     const deltas = buildDeltas(currentSong, recoveredSong);
-    if (currentSong && deltas.length > 0 && !sourceModifiedTime) {
-      sourceModifiedTime = historical[0]?.snap.modifiedTime;
-    }
+    if (!currentSong && historical.length > 0) deltas.unshift({ category: 'song', count: 1, label: 'song' });
 
-    const recoveredPerformances = [...(recoveredPerfBySong.get(songId)?.values() ?? [])];
+    const recoveredPerformances = [...lostPerformances.values()].filter((perf) => perf.songId === songId);
     if (recoveredPerformances.length > 0) {
       deltas.push({
         category: 'deletedPerformances',
@@ -214,16 +208,13 @@ export function buildDataRecoveryPlan(
       });
     }
 
-    const songMissingLocally = !currentSong;
-    if (deltas.length === 0 && !songMissingLocally) continue;
-    // A song that is missing locally but had no real content and no performances is not worth offering.
-    if (songMissingLocally && deltas.length === 0) continue;
+    if (deltas.length === 0) continue;
 
     entries.push({
       songId,
       title: recoveredSong.title?.trim() || 'Untitled song',
       artist: recoveredSong.artist?.trim() || undefined,
-      songMissingLocally,
+      songMissingLocally: !currentSong,
       sourceModifiedTime,
       deltas,
       recoveredSong,
@@ -233,17 +224,6 @@ export function buildDataRecoveryPlan(
   }
 
   return entries.sort((a, b) => b.totalRecoverable - a.totalRecoverable);
-}
-
-/** A rough "how much content" score used to pick the richest historical base for a deleted song. */
-function contentScore(song: EncoreSong): number {
-  return (
-    answerCount(song) +
-    mediaRefCount(song) +
-    (song.miscResources?.length ?? 0) +
-    (isEmpty(song.lyricsSourceGenius) ? 0 : 1) +
-    (isEmpty(song.journalMarkdown) ? 0 : 1)
-  );
 }
 
 function minimalSongRow(songId: string): EncoreSong {
@@ -262,24 +242,18 @@ function minimalSongRow(songId: string): EncoreSong {
  * Build the song row to persist for a restore: starts from the live song (or the recovered superset
  * when the song is gone) and adds **only** the selected categories' fields from the recovered
  * superset. The live song may have changed since the scan, and what it holds now stays.
- * `deletedPerformances` is handled separately by the caller. Returns `undefined` when no
- * field-bearing category is selected (e.g. the user only ticked performances).
+ * `deletedPerformances` is handled separately by the caller. Returns `undefined` when there is
+ * nothing to do for the row (e.g. the user only ticked performances of a song that is still here).
  */
 export function buildSongRestore(
   entry: SongRecoveryEntry,
   liveSong: EncoreSong | undefined,
   selectedCategories: RecoveryCategory[],
 ): EncoreSong | undefined {
-  const fieldCategories = selectedCategories.filter(
-    (c): c is Exclude<RecoveryCategory, 'deletedPerformances'> => c !== 'deletedPerformances',
-  );
+  // Whatever comes back of a deleted song needs the song, its performances too.
+  if (!liveSong) return selectedCategories.length > 0 ? { ...entry.recoveredSong } : undefined;
 
-  if (!liveSong) {
-    // Song is gone locally — recreate it. If only performances were selected there is no row to add.
-    if (fieldCategories.length === 0) return undefined;
-    return { ...entry.recoveredSong };
-  }
-
+  const fieldCategories = selectedCategories.filter((c): c is FieldCategory => c in CATEGORY_SONG_FIELDS);
   if (fieldCategories.length === 0) return undefined;
   const richest = withContentOf(liveSong, entry.recoveredSong);
   const next: EncoreSong = { ...liveSong };

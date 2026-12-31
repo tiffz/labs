@@ -61,7 +61,7 @@ async function readLocalSnapshots(): Promise<RepertoireHistorySnapshot[]> {
 
 /**
  * Scan the revision history of `repertoire_data.json` (plus local pre-sync snapshots) and
- * reconstruct, per song, the richest copy of every entity. Returns only content the current library
+ * reconstruct, per song, the last copy of every entity. Returns only content the current library
  * is missing (deleted songs, lost media/resources/lyrics/journal, deleted performances), so the user
  * is never offered a no-op or a downgrade.
  */
