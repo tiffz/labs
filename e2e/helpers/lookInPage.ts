@@ -28,7 +28,7 @@ export function installLook() {
   const rect = (left: number, top: number, right: number, bottom: number) => new DOMRect(left, top, right - left, bottom - top);
   const around = (a: DOMRect, b: DOMRect) => rect(Math.min(a.left, b.left), Math.min(a.top, b.top), Math.max(a.right, b.right), Math.max(a.bottom, b.bottom));
   const both = (a: DOMRect, b: DOMRect) => rect(Math.max(a.left, b.left), Math.max(a.top, b.top), Math.min(a.right, b.right), Math.min(a.bottom, b.bottom));
-  const size = (b: DOMRect) => b.width * b.height;
+  const size = (b: DOMRect) => Math.max(0, b.width) * Math.max(0, b.height);
   const midX = (b: DOMRect) => b.left + b.width / 2;
   const midY = (b: DOMRect) => b.top + b.height / 2;
   /** On a phone `innerWidth` grows when something sticks out, so it cannot tell. */
@@ -92,18 +92,21 @@ export function installLook() {
     const solids = new Set(all.filter(solid));
     const fontSize = (el: Element) => px(css(el).fontSize);
 
+    /** Where the words of `el` are. Letters do not fill the height of their line. */
+    const letters = (el: Element) => {
+      const range = document.createRange();
+      const box = texts(el).map((node) => (range.selectNodeContents(node), range.getBoundingClientRect())).reduce(around);
+      const slack = Math.min(fontSize(el) * 0.2, box.height / 4);
+      return rect(box.left, box.top + slack, box.right, box.bottom - slack);
+    };
+
     /** All that has ink: words, pictures, and boxes with an edge or a fill. */
     const marks = () =>
       andRoot.flatMap((el): Mark[] => {
         const control = el.closest(CONTROL);
         const made: Mark[] = solids.has(el) ? [{ el, box: boxOf(el), text: '', control }] : [];
         const lines = el.closest(`${PICTURE}, option`) ? [] : texts(el);
-        if (!lines.length) return made;
-        const range = document.createRange();
-        const box = lines.map((node) => (range.selectNodeContents(node), range.getBoundingClientRect())).reduce(around);
-        // Letters do not fill the height of their line.
-        const slack = Math.min(fontSize(el) * 0.2, box.height / 4);
-        return [...made, { el, box: rect(box.left, box.top + slack, box.right, box.bottom - slack), text: join(lines), control }];
+        return lines.length ? [...made, { el, box: letters(el), text: join(lines), control }] : made;
       });
 
     /** What shows of a thing to press or read. Says so when a box that does not scroll hides the rest, or when it runs out of its card. */
@@ -144,19 +147,20 @@ export function installLook() {
       for (const { el, box, text, control } of seen()) {
         const label = el.closest('label');
         for (const [u, v] of [[0.5, 0.5], [0, 0.5], [1, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]]) {
-          const y = box.top + 3 + v * (box.height - 6);
-          const stack = above(el, box.left + 3 + u * (box.width - 6), y);
+          const [x, y] = [box.left + 3 + u * (box.width - 6), box.top + 3 + v * (box.height - 6)];
+          const stack = above(el, x, y);
           const lid = stack.at(-1);
-          if (!lid || control?.contains(lid) || !stack.some((e) => solid(e) || texts(e).length)) continue;
+          const ink = stack.find((e) => solid(e) || (texts(e).length && size(both(letters(e), rect(x, y, x + 1, y + 1))) > 0));
+          if (!lid || control?.contains(lid) || !ink) continue;
           // A name lies on its own field, and a dialog on the page.
           if (label?.contains(lid) || (label?.control && lid.contains(label.control)) || lid.closest(DIALOG) || lid.querySelector(DIALOG)) continue;
           // What lies under a bar that stays put may still scroll clear of it.
           const [bar, own] = [layer(stack[0], /fixed|sticky/), layer(el, /fixed/)];
           if (bar && bar !== own && (!own || own.contains(bar)) && !stuck(y)) continue;
           // A small thing that sits whole inside a bigger one belongs there: a clear button in a field.
-          const part = both(box, boxOf(lid));
-          if (size(boxOf(lid)) < size(box) && size(boxOf(lid)) < size(part) * 1.05) continue;
-          lies.push({ el, lid, part, text, pair: kind(el, 1) + kind(lid, 1) });
+          const all = size(boxOf(lid));
+          if (all < size(box) && all < size(both(box, boxOf(lid))) * 1.05) continue;
+          lies.push({ el, lid, part: both(box, solid(ink) ? boxOf(ink) : letters(ink)), text, pair: kind(el, 1) + kind(lid, 1) });
           break;
         }
       }
