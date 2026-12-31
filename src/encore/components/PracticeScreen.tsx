@@ -17,6 +17,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useCallback, useEffect, useMemo, useRef, useState, memo, type DragEvent as ReactDragEvent } from 'react';
+import { useDelayedSave } from '../../shared/hooks/useDelayedSave';
 import { useEncoreBlockingJobs } from '../context/EncoreBlockingJobContext';
 import { useEncoreAuth } from '../context/EncoreAuthContext';
 import { useEncoreActions } from '../context/useEncoreActions';
@@ -43,6 +44,7 @@ import { parseSpotifyPlaylistId } from '../spotify/parseSpotifyPlaylistUrl';
 import { spotifyGrantedScopesSufficientForPlaylistModify } from '../spotify/spotifyScopes';
 import type { SpotifyPlaylistTrackRow } from '../spotify/spotifyApi';
 import type { EncorePerformance, EncoreSong } from '../types';
+import { EncoreSaveFailedNotice } from './EncoreSaveFailedNotice';
 import { PerformanceEditorDialog } from './PerformanceEditorDialog';
 import { SongPerformancesCompactPanel } from './song/SongPerformancesCompactPanel';
 import { getEncoreDropSurface, shouldEncoreMediaHubHighlightDrag } from './song/encoreDropSurface';
@@ -290,31 +292,38 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
   const resolvedPlaylistId =
     savedPlaylistId || parseSpotifyPlaylistId(playlistField.trim()) || playlistField.trim();
 
+  const { saves, failed: saveFailed } = useDelayedSave(550);
+  // Another song, or another tab over this one, is about to show: save the last edit first.
+  useEffect(() => saves.flush, [effectiveFocusId, practiceHashActive, saves]);
+
+  /** Journals as last stored. A box that still matches has no typing in it, so it follows the song. */
+  const storedJournalsRef = useRef<Record<string, string>>({});
   useEffect(() => {
+    const before = storedJournalsRef.current;
+    const stored = Object.fromEntries(practicingSongs.map((s) => [s.id, s.journalMarkdown ?? '']));
+    storedJournalsRef.current = { ...before, ...stored };
     setJournalLocalBySongId((prev) => {
       const next = { ...prev };
-      for (const s of practicingSongs) {
-        if (next[s.id] === undefined) {
-          next[s.id] = s.journalMarkdown ?? '';
-        }
+      for (const [id, journal] of Object.entries(stored)) {
+        if (next[id] === undefined || next[id] === before[id]) next[id] = journal;
       }
       return next;
     });
   }, [practicingSongs]);
 
   useEffect(() => {
-    const id = effectiveFocusId;
-    if (id === lastPracticeFocusIdRef.current) return;
-    lastPracticeFocusIdRef.current = id;
-    if (!id) {
-      setPracticeMediaDraft(null);
-      lastPracticeMediaSavedRef.current = null;
-      return;
-    }
-    const s = practicingSongs.find((x) => x.id === id) ?? null;
-    setPracticeMediaDraft(s);
-    lastPracticeMediaSavedRef.current = s;
-  }, [effectiveFocusId, practicingSongs]);
+    // This screen stays mounted while the song page edits the same song. A draft with no edits of its
+    // own takes the newer row, or its next save would write the old one back.
+    const changedElsewhere =
+      panelSong != null &&
+      practiceMediaDraft?.id === panelSong.id &&
+      panelSong.updatedAt > practiceMediaDraft.updatedAt &&
+      !songAutosaveDirty(lastPracticeMediaSavedRef.current, practiceMediaDraft);
+    if (effectiveFocusId === lastPracticeFocusIdRef.current && !changedElsewhere) return;
+    lastPracticeFocusIdRef.current = effectiveFocusId;
+    setPracticeMediaDraft(panelSong);
+    lastPracticeMediaSavedRef.current = panelSong;
+  }, [effectiveFocusId, panelSong, practiceMediaDraft]);
 
   const persistPlaylistId = useCallback(async () => {
     const raw = playlistField.trim();
@@ -373,9 +382,12 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
       // `withPracticingToggle(_, false)` is the only path that sets `practiceRemovedAt` — and
       // therefore the only path that prevents the Spotify Learning Playlist sync from quietly
       // re-adding this song on the next round-trip.
-      await saveSong(withPracticingToggle(song, false));
+      //
+      // This save carries any edit still waiting, whose own save would turn practicing back on.
+      saves.cancel(song.id);
+      await saveSong(withPracticingToggle(practiceMediaDraft?.id === song.id ? practiceMediaDraft : song, false));
     },
-    [effectiveFocusId, practiceHashActive, practicingSongs, saveSong],
+    [effectiveFocusId, practiceHashActive, practiceMediaDraft, practicingSongs, saveSong, saves],
   );
 
   const persistPracticeSongBundle = useCallback(
@@ -415,19 +427,17 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
     const mergedPrev = lastPracticeMediaSavedRef.current
       ? mergeJournalForPracticeSave(lastPracticeMediaSavedRef.current)
       : null;
-    if (!songAutosaveDirty(mergedPrev, mergedNext)) return;
-    const t = setTimeout(() => {
-      void (async () => {
-        try {
-          await persistPracticeMediaNow(practiceMediaDraft);
-          lastPracticeMediaSavedRef.current = practiceMediaDraft;
-        } catch {
-          /* ignore */
-        }
-      })();
-    }, 550);
-    return () => clearTimeout(t);
-  }, [practiceTabActive, practiceMediaDraft, persistPracticeMediaNow, mergeJournalForPracticeSave]);
+    if (!songAutosaveDirty(mergedPrev, mergedNext)) {
+      saves.cancel(practiceMediaDraft.id);
+      return;
+    }
+    saves.schedule(practiceMediaDraft.id, async () => {
+      await persistPracticeMediaNow(practiceMediaDraft);
+      if (lastPracticeMediaSavedRef.current?.id === practiceMediaDraft.id) {
+        lastPracticeMediaSavedRef.current = practiceMediaDraft;
+      }
+    });
+  }, [practiceTabActive, practiceMediaDraft, persistPracticeMediaNow, mergeJournalForPracticeSave, saves]);
 
   useEffect(() => {
     if (!practiceTabActive || !practiceMediaDraft) {
@@ -1208,6 +1218,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
         onConfirmImportNew={() => void confirmImport()}
         pullBusy={pullBusy}
       />
+      <EncoreSaveFailedNotice open={saveFailed} />
       <AddToPracticeDialog
         open={addToPracticeOpen}
         onClose={() => setAddToPracticeOpen(false)}
