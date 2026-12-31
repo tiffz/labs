@@ -39,14 +39,10 @@ const FRESH_MS = 60_000;
 const ORIGINALS_TIME_LIMIT_MS = 120_000;
 
 /** `isFull` is the sync that a person can see: it shows "Syncing…", and it asks what is open. */
-type Run = {
-  isFull: boolean;
-  sendsOriginals?: boolean;
-  readsOriginals?: boolean;
-} & Pick<RepertoireSyncOptions, 'answer'>;
-const FULL: Run = { isFull: true, sendsOriginals: true, readsOriginals: true };
-const SMALL_SAVE: Run = { isFull: false, sendsOriginals: true };
-/** Without originals: an open page of an original does not follow what a sync brings in. */
+type Run = { isFull: boolean; readsOriginals?: boolean } & Pick<RepertoireSyncOptions, 'answer'>;
+const FULL: Run = { isFull: true, readsOriginals: true };
+const SMALL_SAVE: Run = { isFull: false };
+/** It reads no originals: an open page of an original does not follow what a sync brings in. */
 const LOOK_AGAIN: Run = { isFull: true };
 
 function waitForIdle(timeoutMs = 1200): Promise<void> {
@@ -117,7 +113,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
   const queueRef = useRef<{ token: string; last: Promise<void>; waiting?: Run }>({ token: '', last: Promise.resolve() });
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const run = useCallback(async (token: string, { isFull, sendsOriginals, readsOriginals, answer }: Run): Promise<void> => {
+  const run = useCallback(async (token: string, { isFull, readsOriginals, answer }: Run): Promise<void> => {
     const isCurrent = () => authRef.current.token === token;
     if (!isCurrent()) return;
     if (isFull) setOutcome((last) => ({ ...(last.token === token ? last : {}), token, isSyncing: true }));
@@ -133,7 +129,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
       if (isFull) open = (await getLibraryState()).questions;
       // Push before pull. A locally-created original must reach the manifest before the pull can judge it;
       // the reverse order was half of the P0 that deleted unpushed originals.
-      if (result.ok && sendsOriginals && isCurrent()) {
+      if (result.ok && isCurrent()) {
         await withinTime(ORIGINALS_TIME_LIMIT_MS, () => pushOriginalsDirtyShards(token));
       }
       if (result.ok && readsOriginals && isCurrent()) {
@@ -164,7 +160,6 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
       const queue = queueRef.current;
       if (queue.waiting) {
         queue.waiting.isFull ||= wanted.isFull;
-        queue.waiting.sendsOriginals ||= wanted.sendsOriginals;
         queue.waiting.readsOriginals ||= wanted.readsOriginals;
         queue.waiting.answer ??= wanted.answer;
         return queue.last;

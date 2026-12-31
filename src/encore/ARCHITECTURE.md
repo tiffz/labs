@@ -100,10 +100,13 @@ An item of a list goes by its id: a video, a link, an exercise. A lyric line has
 
 ### When it syncs
 
-| Call                       | When                                                                                                                                        | What                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `retryDriveSync()`         | "Retry sync" in the menu. The same sync runs after sign-in, when the app is shown again after a minute, and when the browser is back online | Library, then send and read originals; may ask |
-| `scheduleBackgroundSync()` | 500 ms after a save; at once when the tab hides                                                                                             | Library, then send originals; never asks       |
+| Call                       | When                                                                 | What                                           |
+| -------------------------- | -------------------------------------------------------------------- | ---------------------------------------------- |
+| `retryDriveSync()`         | "Retry sync" in the menu. The same sync runs after sign-in           | Library, then send and read originals; may ask |
+| (by itself)                | The app is shown again after a minute, or the browser is back online | Library, then send originals; may ask          |
+| `scheduleBackgroundSync()` | 500 ms after a save; at once when the tab hides                      | Library, then send originals; never asks       |
+
+A question opens only while nobody types in a field and no other dialog is open. Until then the account menu says that something waits.
 
 The first sync waits for **`libraryReady`**, and then until the page has painted (`afterPaint`). Syncs of one sign-in run one after the other. A sync stops before it writes when its token is no longer the current one.
 

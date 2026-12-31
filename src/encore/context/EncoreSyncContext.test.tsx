@@ -224,29 +224,26 @@ describe('the app syncs', () => {
     await waitFor(() => expect(titlesOnDrive()).toEqual(['From the phone', 'Written offline']));
     expect(await titlesHere()).toEqual(['From the phone', 'Written offline']);
     await waitFor(() => expect(sync.syncState).toBe('idle'));
-    // An open page of an original does not follow what another device saves.
-    expect(mocks.pushOriginals).not.toHaveBeenCalled();
+    // An original written offline goes too. But an open page of one does not follow what another device saves.
+    expect(mocks.pushOriginals).toHaveBeenCalled();
     expect(mocks.pullOriginals).not.toHaveBeenCalled();
   });
 
-  it('originals after a small save, also when the app is online again at that moment', async () => {
+  it('originals too when asked to, though a small save waits already', async () => {
     await openApp();
     let goOn: (() => void) | undefined;
     drive.interruptAt(0, () => new Promise((resolve) => (goOn = resolve)));
     act(() => void window.dispatchEvent(new Event('online')));
     await waitFor(() => expect(goOn).toBeDefined());
-    mocks.pushOriginals.mockClear();
     mocks.pullOriginals.mockClear();
     act(() => {
-      window.dispatchEvent(new Event('online'));
       sync.scheduleBackgroundSync();
       window.dispatchEvent(new Event('pagehide'));
+      void sync.retryDriveSync();
     });
     act(() => goOn!());
 
-    await waitFor(() => expect(mocks.pushOriginals).toHaveBeenCalledOnce());
-    await waitFor(() => expect(sync.syncState).toBe('idle'));
-    expect(mocks.pullOriginals).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.pullOriginals).toHaveBeenCalledOnce());
   });
 
   it('originals after a merge too', async () => {

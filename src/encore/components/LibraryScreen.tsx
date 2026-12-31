@@ -2346,7 +2346,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
             setMenuAnchor(null);
             if (!song) return;
             void (async () => {
-              if (!(await confirmDeleteSong({ title: `Delete “${song.title}” from your library?`, message: 'Its performances go too. You can undo this.' }))) return;
+              if (!(await confirmDeleteSong({ title: `Delete “${song.title}” from your library?`, message: 'Its performances go too.' }))) return;
               void deleteSong(song.id);
             })();
           }}
@@ -2556,7 +2556,7 @@ const LibraryScreenBody = memo(function LibraryScreenBody({
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            Their performances go too. You can undo this.
+            Their performances go too.
           </Typography>
         </DialogContent>
         <DialogActions sx={encoreDialogActionsSx}>
