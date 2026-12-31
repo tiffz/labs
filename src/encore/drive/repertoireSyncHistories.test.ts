@@ -128,6 +128,12 @@ async function openOlderDevice(browser: IDBFactory, drive: ReturnType<typeof ope
     await meanwhile();
     await noteSync('lastSuccessfulPullAt');
   }
+  /** A small save: it sends all that it has, without a look at the file. */
+  async function send() {
+    drive.writeLibrary(await songs.toArray(), [], { deletedSongIds: (await settingsNow()).deletedSongIds });
+    await marks.clear();
+    await noteSync('lastSuccessfulPushAt');
+  }
   return {
     close: () => db.close(),
     song: (id: string) => songs.get(id),
@@ -143,12 +149,11 @@ async function openOlderDevice(browser: IDBFactory, drive: ReturnType<typeof ope
       await noteChange(id, 'delete');
     },
     pull,
+    send,
     async sync() {
       const hasUnsent = (await marks.count()) > 0;
       await pull();
-      if (!hasUnsent) return;
-      drive.writeLibrary(await songs.toArray(), [], { deletedSongIds: (await settingsNow()).deletedSongIds });
-      await noteSync('lastSuccessfulPushAt');
+      if (hasUnsent) await send();
     },
   };
 }
@@ -329,9 +334,89 @@ describe('devices that get this code one after the other', () => {
     return lines;
   }
 
-  it.each([true, false])('each song ends up as it was left (version tag readable: %s)', async (etagReadable) => {
+  /**
+   * All work on one song, each in a field of its own. The title belongs to the one place that still runs older
+   * code: a phone, or an old tab beside the new one. It sends the whole song as it last read it. So Encore may
+   * have to ask. The last words can be on their way still, and then neither answer is right yet.
+   */
+  async function playOneSong(seed: number, etagReadable: boolean): Promise<string[]> {
+    const random = createSeededRandom(seed);
+    const lines: string[] = [];
+    let now = Date.parse('2026-01-01T00:00:00.000Z');
+    vi.setSystemTime(now);
+    const drive = openTestDrive(etagReadable, () => now);
+    const left: Record<string, string> = { title: 'first title', journalMarkdown: 'first notes', performanceKey: 'C' };
+    drive.writeLibrary([testSong('s1', left.title!, { ...left, updatedAt: '2025-12-01T00:00:00.000Z' })]);
+
+    for (const { tab } of installed) await tab.encoreDb.delete();
+    const older = await openOlderDevice(installed[random() < 0.5 ? 0 : 2]!.browser, drive);
+    const clocks = installed.map(() => Math.round((random() * 2 - 1) * 26 * HOUR));
+    async function on(device: number, what: string, run: () => Promise<unknown>) {
+      now += 1 + Math.floor(random() * 60_000);
+      vi.setSystemTime(now + clocks[device]!);
+      lines.push(what);
+      await run();
+    }
+    const newer = [['laptop', 'journalMarkdown'], ['tablet', 'performanceKey']] as const;
+    async function sync(device: 0 | 1) {
+      const { tab } = installed[device]!;
+      const [name] = newer[device];
+      await on(device, `${name} syncs`, () => tab.syncRepertoire(TOKEN));
+      const asked = await tab.questions();
+      for (const { question, here } of asked) {
+        const keep = here === left[question.path[0]!] ? 'here' : 'drive';
+        await on(device, `${name} picks "${keep}" of ${here} or ${question.others.join(' or ')}`, () =>
+          tab.answerQuestions([{ question, here, keep }]),
+        );
+      }
+      if (asked.length > 0) await on(device, `${name} syncs`, () => tab.syncRepertoire(TOKEN));
+    }
+
+    await on(2, 'older code syncs', () => older.sync());
+    for (const device of [0, 1] as const) {
+      await installed[device]!.tab.encoreDb.open();
+      await sync(device);
+    }
+    for (let i = 0; i < 30; i++) {
+      const device = random() < 0.5 ? 0 : 1;
+      const [name, field] = newer[device];
+      const what = random();
+      if (what < 0.35) {
+        left[field] = `${field} ${i}`;
+        await on(device, `${name} writes ${left[field]}`, () => installed[device]!.tab.editSong('s1', { [field]: left[field] }));
+      } else if (what < 0.7) await sync(device);
+      else if (what < 0.8) await on(2, 'older code reads', () => older.pull());
+      else {
+        left.title = `title ${i}`;
+        await on(2, `older code writes ${left.title} and sends`, async () => {
+          await older.save({ ...(await older.song('s1'))!, title: left.title! });
+          await older.send();
+        });
+      }
+    }
+    for (let round = 0; round < 3; round++) for (const device of [0, 1] as const) await sync(device);
+    older.close();
+    for (const [where, song] of [
+      ['Drive', drive.readLibrary().songs[0]],
+      ['the laptop', await installed[0]!.tab.song('s1')],
+      ['the tablet', await installed[1]!.tab.song('s1')],
+    ] as const) {
+      for (const [field, value] of Object.entries(left)) {
+        const has = (song as Record<string, unknown> | undefined)?.[field];
+        if (has !== value) lines.push(`BROKEN: ${field} should be ${value}, and ${where} has ${has}`);
+      }
+    }
+    return lines;
+  }
+
+  it.each(
+    [true, false].flatMap((etagReadable) => [
+      { name: 'each song ends up as it was left', run: play, etagReadable },
+      { name: 'each field of one song ends up as it was left', run: playOneSong, etagReadable },
+    ]),
+  )('$name (version tag readable: $etagReadable)', async ({ run, etagReadable }) => {
     for (let seed = 1; seed <= (SOAK ? 1000 : 15); seed++) {
-      const lines = await play(seed, etagReadable);
+      const lines = await run(seed, etagReadable);
       if (lines.some((line) => line.startsWith('BROKEN'))) expect.fail([`seed ${seed}`, ...lines].join('\n'));
     }
   }, TIMEOUT);

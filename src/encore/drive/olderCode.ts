@@ -151,9 +151,7 @@ function lookAtOlderCode(isInStep: boolean): Promise<{ isChange: boolean; putBac
     const onDrive = { song: songsOf(known), performance: performancesOf(known) };
     const isLaterThanDrive = (kind: Kind, id: string, clock: string) =>
       clock > (kind === 'song' ? clockIn(onDrive.song, id) : clockIn(onDrive.performance, id));
-    const areSettingsNews =
-      isUnsent('extras', 'default', settings?.updatedAt) ||
-      (isInStep && !copies.some((copy) => sameJson(settingsOf(copy), settingsOf(now))));
+    const areSettingsNews = isInStep || isUnsent('extras', 'default', settings?.updatedAt);
     const news = {
       ...(areSettingsNews ? now : was),
       ...sinceLastLook(was, now, (kind, id, clock) => isUnsent(kind, id, clock) || (isInStep && isLaterThanDrive(kind, id, clock))),
