@@ -3,6 +3,8 @@ import BottomControlSvgIcon from '../../icons/BottomControlSvgIcon';
 import { cameraRange, catCoordinateSystem, initialSidePanelHeight } from '../../services/CatCoordinateSystem';
 import { ViewportProvider } from '../../context/ViewportContext';
 import { useWorld } from '../../context/useWorld';
+import type { World } from '../../engine';
+import { lookOf } from '../../furniture/look';
 
 // Viewport width calculation (for centering UI elements, not limiting camera)
 const getSidePanelWidth = () => {
@@ -31,6 +33,22 @@ interface World2DProps {
   /** You are reading: the view stays where it is. */
   isStill?: boolean;
   onViewportChange?: (floorRatio: number, isResizing: boolean) => void;
+}
+
+/** Long enough to see what you bought. */
+const SHOW_MS = 2200;
+/** The width of a round button and its gap. */
+const CLEAR_PX = 56;
+
+/** Where a thing in the room begins and ends, in the picture. */
+function sidesOf(world: World, id: string): { left: number; right: number } | null {
+  const at = world.transforms.get(id);
+  const renderable = world.renderables.get(id);
+  const look = renderable && lookOf(renderable);
+  if (!at || !look) return null;
+  const { x, scale } = catCoordinateSystem.catToScreen({ x: at.x, y: 0, z: at.z });
+  const half = ((look.bounds.right - look.bounds.left) * look.scale * scale) / 2;
+  return { left: x - half, right: x + half };
 }
 
 const World2D: React.FC<World2DProps> = ({ 
@@ -71,6 +89,7 @@ const World2D: React.FC<World2DProps> = ({
   /** After keyboard/button pan, skip smooth follow until idle so follow does not erase pan next tick. */
   const suppressCameraFollowUntilRef = useRef(0);
   const MANUAL_PAN_SUPPRESS_MS = 1200;
+  const shownRef = useRef({ id: '', until: 0 });
   /** Long enough to look round the room. The middle button, or a pet, goes back to the cat. */
   const LOOK_ROUND_MS = 20_000;
 
@@ -192,7 +211,13 @@ const World2D: React.FC<World2DProps> = ({
     let cachedCatId: string | null = null;
     const onTick = () => {
       if (isStill || isManualCenteringRef.current) return;
-      if (!isSitting && performance.now() < suppressCameraFollowUntilRef.current) return;
+      const now = performance.now();
+      if (world.arrival) {
+        shownRef.current = { id: world.arrival, until: now + SHOW_MS };
+        world.arrival = undefined;
+      }
+      const sides = !isSitting && now < shownRef.current.until ? sidesOf(world, shownRef.current.id) : null;
+      if (!isSitting && !sides && now < suppressCameraFollowUntilRef.current) return;
 
       // Cache the cat entity ID to avoid Map scan every frame
       if (!cachedCatId || !world.transforms.get(cachedCatId)) {
@@ -205,7 +230,11 @@ const World2D: React.FC<World2DProps> = ({
 
       const catScreenPos = catCoordinateSystem.catToScreen({ x: t.x, y: t.y, z: t.z });
       const vpWidth = viewportWidth;
-      cameraTargetRef.current = clampCameraX(catScreenPos.x - vpWidth / 2);
+      const atCat = catScreenPos.x - vpWidth / 2;
+      // No further from the cat than it takes to see the whole of the new thing, clear of the buttons.
+      cameraTargetRef.current = clampCameraX(
+        sides ? Math.min(sides.left - CLEAR_PX, Math.max(sides.right + CLEAR_PX - vpWidth, atCat)) : atCat
+      );
 
       const LERP = 0.15;
       const diff = cameraTargetRef.current - cameraXRef.current;

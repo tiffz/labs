@@ -175,7 +175,7 @@ export function isInTheWay(thing: KitThing, traits: Traits, at: Place): boolean 
   return !isOnTheFloor(mine) || RESERVED.some((other) => overlap(mine, other).covered > 0);
 }
 
-/** Half hidden, because something came to stand there while the proposal was switched off. */
+/** Half hidden. Today's rooms are more crowded than this one allows, and a copy of today's game starts there. */
 export function isBuried({ thing, traits, at }: Placed, others: readonly Placed[]): boolean {
   if (!SHOWS_ALL || !at || ALL_KITS[thing].hangs || thing === 'cat_tree') return false;
   const mine = standAt(sizeOf(thing, traits), at);
@@ -209,6 +209,27 @@ const catFits = (thing: KitThing, traits: Traits, { x, z }: Place, standing: rea
   });
 };
 
+/** All that takes up floor, with how much of each is hidden already. */
+function standingIn(others: readonly Placed[]): Footprint[] {
+  const standing = [
+    ...RESERVED,
+    ...others.flatMap((other) => (other.at && !ALL_KITS[other.thing].hangs && other.thing !== 'cat_tree' ? [standAt(sizeOf(other.thing, other.traits), other.at)] : [])),
+  ];
+  if (SHOWS_ALL)
+    for (const one of standing)
+      one.hidden = standing.reduce((sum, other) => sum + (other.z > one.z ? overlap(one, other).covered : 0), 0);
+  return standing;
+}
+
+/** In a full room: tells which looks could take this one's place, and hide no more than it does. */
+export function standIns({ thing, traits, at }: Placed, others: readonly Placed[]): (next: Traits) => boolean {
+  if (!at || ALL_KITS[thing].hangs) return () => false;
+  const standing = standingIn(others);
+  const crowdingOf = (look: Traits) => crowding(standAt(sizeOf(thing, look), at), standing) ?? Infinity;
+  const most = Math.min(1, Math.max(MOST_CROWDED, crowdingOf(traits)));
+  return (next) => isOnTheFloor(standAt(sizeOf(thing, next), at)) && crowdingOf(next) <= most;
+}
+
 /**
  * Somewhere for a thing to stand: clear of the resting cat, the rug and everything else you own, and
  * near the cat, so that you see it arrive. With `first`, there or as close as it fits. In a full room
@@ -225,13 +246,7 @@ export function findPlace(
   if (ALL_KITS[thing].hangs) return findHook(traits, others);
   if (thing === 'cat_tree') return others.some((other) => other.thing === thing && other.at) ? null : TREE_PLACE;
   const size = sizeOf(thing, traits);
-  const standing = [
-    ...RESERVED,
-    ...others.flatMap((other) => (other.at && !ALL_KITS[other.thing].hangs && other.thing !== 'cat_tree' ? [standAt(sizeOf(other.thing, other.traits), other.at)] : [])),
-  ];
-  if (SHOWS_ALL)
-    for (const one of standing)
-      one.hidden = standing.reduce((sum, other) => sum + (other.z > one.z ? overlap(one, other).covered : 0), 0);
+  const standing = standingIn(others);
   if (first && isClear(standAt(size, first), standing)) return first;
   // The first thing must arrive where you are looking. Later ones may spread out.
   const isFirstThing = others.every(({ thing: other }) => ALL_KITS[other].hangs);

@@ -365,10 +365,13 @@ function App() {
 
   useInitialSpawn(world, catPosition);
 
+  const isRoomReady = useRef(false);
   useEffect(() => {
     for (const [id, item] of Object.entries(BOUGHT_FURNITURE)) {
-      if ((thingQuantities[id] ?? 0) > 0) spawnFurniture(world, item);
+      const came = (thingQuantities[id] ?? 0) > 0 ? spawnFurniture(world, item) : undefined;
+      if (came && isRoomReady.current && isTrying('things')) world.arrival = came;
     }
+    isRoomReady.current = true;
   }, [world, thingQuantities]);
 
   useCatLife({

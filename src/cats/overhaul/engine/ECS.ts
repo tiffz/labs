@@ -176,6 +176,8 @@ export class World {
   lastUse?: string;
   /** The current room's seed; its furniture lives in entities. */
   room?: { seed: number };
+  /** Something you just bought. The camera shows it to you, once. */
+  arrival?: EntityId;
   debug: WorldDebug = {};
 }
 

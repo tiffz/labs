@@ -1,7 +1,7 @@
 import { getThingPrice, thingsData, type ThingData } from '../data/thingsData';
 import { roll, type Kit, type Traits } from '../furniture/kit/kit';
 import { ALL_KITS, KITS, isKitThing, type KitThing } from '../furniture/kit/kits';
-import { findPlace, isBuried, isInTheWay, type Place, sizeOf } from '../furniture/placing';
+import { findPlace, isBuried, isInTheWay, type Place, sizeOf, standIns } from '../furniture/placing';
 import { TREE } from '../furniture/room';
 import { isTrying } from './tries';
 import type { GameState } from './types';
@@ -150,6 +150,13 @@ export function reroll(game: GameState, id: string, seed: number): GameState {
     // A swap never takes a thing out of sight.
     if (!isTrying('things') || !item.at || next.items.find((other) => other.id === id)?.at) return next;
   }
+  // The room is full. Look harder, for one that can stand where this one does.
+  const canStandIn = standIns(item, game.items.filter((other) => other !== item));
+  const isGood = (next: Traits) => !samePicks(next, item.traits) && canStandIn(next);
+  let traits = item.traits;
+  for (let i = 0; i < LOOKS && !isGood(traits); i++) traits = rollUntil(ALL_KITS[item.thing], seed + i * 1009, isGood);
+  if (isGood(traits))
+    return { ...game, treats: game.treats - price, items: game.items.map((other) => (other === item ? { ...item, traits } : other)) };
   return game;
 }
 

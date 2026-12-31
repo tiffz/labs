@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { jobData, type JobData } from '../../data/jobData';
 import { getPromotionCost } from '../../systems/jobTrainingSystem';
 import { calculateInterviewCost } from '../../systems/interviewSystem';
 import { isTrying } from '../../game/tries';
 import type { GameState } from '../../game/types';
-import { useSettled } from '../../hooks/useSettled';
 import MaterialIcon from '../../icons/MaterialIcon';
 import HeartIcon from '../../icons/HeartIcon';
 import FishIcon from '../../icons/FishIcon';
@@ -29,6 +28,9 @@ const isStepReady = ({ jobLevels, love }: GameState, id: string) => {
   return cost !== null && love >= cost;
 };
 
+/** Long enough for a run of quick clicks to stop. */
+const SETTLE_MS = 700;
+
 /** The next step in a job. Love fills it up, and then you press it. */
 function StepButton({
   label,
@@ -47,10 +49,14 @@ function StepButton({
   const isReady = love >= cost;
   // The interview becomes the promotion under your finger, so the next click may not mean it.
   const kind = `${label.split(' ')[0]} ${rejections}`;
+  const [settled, setSettled] = useState(kind);
   /** Taps left over from the run that got you hired. Each starts the wait again. */
   const [strays, setStrays] = useState(0);
-  const isSettled = useSettled(kind, strays);
-  const canPress = isReady && isSettled;
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(kind), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [kind, strays]);
+  const canPress = isReady && settled === kind;
   return (
     <button
       type="button"
@@ -58,7 +64,7 @@ function StepButton({
       // Not `disabled`: that would drop keyboard focus each time love runs out.
       onClick={() => {
         if (canPress) onClick();
-        else if (!isSettled && rejections === 0) setStrays((count) => count + 1);
+        else if (settled !== kind && rejections === 0) setStrays((count) => count + 1);
       }}
       aria-disabled={!canPress}
     >

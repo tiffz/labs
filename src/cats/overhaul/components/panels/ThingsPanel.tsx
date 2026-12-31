@@ -26,6 +26,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
   const hasBowl = (thingQuantities.ceramic_bowl ?? 0) > 0;
   const card = (thing: ThingData) => {
     const isBowl = thing.effectType === 'treat_consumption_rate';
+    const noRoom = isRoomFull(thing.id);
     return (
       <ThingCard
         key={thing.id}
@@ -37,17 +38,15 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
           isBowl ? 1 : thing.category === 'feeding' ? boosts.food : boosts.room
         }
         useless={
-          isBowl
-            ? isCatFull
-              ? 'Enough bowls for now'
-              : undefined
-            : thing.category === 'feeding' && !hasBowl
+          isBowl && isCatFull
+            ? 'Enough bowls for now'
+            : !isBowl && thing.category === 'feeding' && !hasBowl
               ? 'Needs a bowl'
-              : isRoomFull(thing.id)
+              : noRoom
                 ? 'No room for another'
                 : undefined
         }
-        hidePrice={isBowl && isCatFull && isTrying('rules')}
+        hidePrice={noRoom || (isBowl && isCatFull && isTrying('rules'))}
         onPurchase={onPurchaseThing}
       />
     );

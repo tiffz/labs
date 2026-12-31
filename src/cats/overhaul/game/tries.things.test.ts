@@ -82,6 +82,70 @@ describe('what you buy shows up in the room (?try=things)', () => {
     }
   });
 
+  it('always finds something to swap for in a full room, and keeps it in sight', async () => {
+    const game = await open(PROPOSAL);
+    const full = buyAll({ ...game }, 14, 1);
+    for (const { id, thing, traits } of full.items) {
+      const swapped = game.reroll(full, id, 77).items.find((other) => other.id === id)!;
+      expect(swapped.traits.picks, thing).not.toEqual(traits.picks);
+      expect(swapped.at, thing).not.toBeNull();
+    }
+  });
+
+  it('finishes a goal that a full room cannot, though bowls still fit', async () => {
+    const game = await open(PROPOSAL);
+    let state: GameState = { ...game.newGame(), treats: 1e90 };
+    const others = THINGS.filter((thing) => thing !== 'ceramic_bowl');
+    for (let seed = 0; seed < 300; seed++) state = { ...game.buy(state, others[seed % others.length], seed), treats: 1e90 };
+    expect(others.filter((thing) => !game.isRoomFull(state, thing))).toEqual([]);
+    // Bowls do not count: a full cat cannot use another, so the shop sells none.
+    expect(game.isRoomFull(state, 'ceramic_bowl')).toBe(false);
+    const goal = (kind: 'things' | 'boxes') => ({ kind, from: kind === 'things' ? 99 : 0, count: 90, reward: 1, done: false });
+    expect(game.goalProgress(state, goal('things'))).toBe(90);
+    expect(game.goalProgress(state, goal('boxes'))).toBe(90);
+    // With space left, neither is done.
+    const roomy = buyAll(game, 1, 1);
+    expect(game.goalProgress(roomy, goal('things'))).toBe(0);
+    expect(game.goalProgress(roomy, goal('boxes'))).toBe(1);
+  });
+
+  it.each(['cat_tree', 'ceramic_bowl'])('says "No room for another" on a %s it will not sell, with no price', async (thing) => {
+    await open(PROPOSAL);
+    const [{ createElement }, { render, screen, cleanup }, { default: ThingsPanel }] = await Promise.all([
+      import('react'),
+      import('@testing-library/react'),
+      import('../components/panels/ThingsPanel'),
+    ]);
+    const onPurchaseThing = vi.fn();
+    render(
+      createElement(ThingsPanel, {
+        thingQuantities: { ceramic_bowl: 1, cat_tree: 1 },
+        onPurchaseThing,
+        currentTreats: 1e9,
+        economy: { boosts: { pay: 1, food: 1, room: 1 }, isCatFull: false } as never,
+        loveFrom: () => undefined,
+        isRoomFull: (id) => id === thing,
+      })
+    );
+    const card = screen.getByText('No room for another').closest('button')!;
+    expect(card.querySelector<HTMLElement>('.thing-card-cost')!.style.visibility).toBe('hidden');
+    card.click();
+    expect(onPurchaseThing).not.toHaveBeenCalled();
+    cleanup();
+  });
+
+  it('moves a thing that a copy of your game would leave half hidden', async () => {
+    const game = await open(PROPOSAL);
+    const { items } = buyAll(game, 1, 1);
+    const [box, bowl] = ['cardboard_box', 'ceramic_bowl'].map((kind) => items.find(({ thing }) => thing === kind)!);
+    // The bowl stands right behind the box.
+    const buried = { ...bowl, at: { x: box.at!.x, z: box.at!.z - 1 } };
+    expect(game.isBuried(buried, [box])).toBe(true);
+    expect(game.isBuried(bowl, [box])).toBe(false);
+    const settled = game.settleItems([buried, box], { cardboard_box: 1, ceramic_bowl: 1 });
+    expect(settled.filter((item) => game.isBuried(item, settled.filter((other) => other !== item)))).toEqual([]);
+  });
+
   it('keeps things of one colour apart, from each other and from the furniture', async () => {
     const game = await open(PROPOSAL);
     for (let seed = 0; seed < 10; seed++) {

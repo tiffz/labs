@@ -15,16 +15,17 @@ export function spawnCat(
   return id;
 }
 
-/** Adds one piece to the room, unless the room already has it. */
-export function spawnFurniture(world: World, item: PlacedFurniture): void {
+/** Adds one piece to the room, unless the room already has it. Says which entity it became. */
+export function spawnFurniture(world: World, item: PlacedFurniture): EntityId | undefined {
   const isHere = [...world.renderables.entries()].some(
     ([, { furniture }]) => furniture?.kind === item.kind
   );
-  if (isHere) return;
+  if (isHere) return undefined;
   const id = world.entities.create();
   world.renderables.set(id, { kind: item.kind, furniture: item });
   // Last, because setting a furniture transform is what tells React to redraw.
   world.transforms.set(id, { x: item.x, y: item.y, z: item.z });
+  return id;
 }
 
 /** Furnishes the world from a seed, replacing any furniture already there. */
