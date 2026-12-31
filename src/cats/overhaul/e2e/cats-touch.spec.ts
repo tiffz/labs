@@ -69,8 +69,12 @@ test('one quick tap of an arrow key takes a step you can see', async ({ page }) 
   expect((await place()) - before).toBeGreaterThan(15);
 });
 
-test('a phone never hears about arrow keys', async ({ page }) => {
-  await open(page, 390, 844);
-  await expect(page.locator('.wand-button')).toBeVisible();
-  await expect(page.locator('.run-button')).toBeHidden();
-});
+for (const isPhone of [true, false])
+  test(isPhone ? 'a phone never hears about arrow keys' : 'a narrow window with a mouse still can', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: isPhone, hasTouch: isPhone });
+    const page = await context.newPage();
+    await page.goto('/cats/overhaul/?overlay=0');
+    await expect(page.locator('.wand-button')).toBeVisible();
+    await expect(page.locator('.run-button')).toBeVisible({ visible: !isPhone });
+    await context.close();
+  });

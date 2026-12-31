@@ -1014,8 +1014,8 @@
   }
 }
 
-/* A phone, either way up. */
-@media (max-width: 768px), (max-height: 560px) {
+/* A phone, either way up, or an upright tablet, where the shop leaves the room no wider than a phone. */
+@media (max-width: 880px), (max-height: 560px) {
   /* Up to the edge of the screen. The word goes under the star. */
   .merits-button {
     left: calc(100% + 6px);
@@ -1070,8 +1070,8 @@
   }
 }
 
-/* Walking needs arrow keys, so a phone has no use for the button. Some phones say they can hover. */
-@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+/* Walking needs arrow keys, so a finger has no use for the button. Some phones say they can hover. */
+@media (pointer: coarse) {
   .bottom-controls .run-button {
     display: none;
   }

@@ -65,16 +65,22 @@ function StepButton({
   };
   useEffect(() => {
     changedAt.current = performance.now();
-    timer.current = window.setTimeout(() => setSettled(stage), isHired ? HIRED_MS : REJECTED_MS);
+    timer.current = window.setTimeout(
+      () => setSettled(stage),
+      isHired ? HIRED_MS : REJECTED_MS
+    );
     return () => window.clearTimeout(timer.current);
   }, [stage, isHired]);
 
+  const forgetPress = () => {
+    wasPaleAtPress.current = false;
+  };
   const press = () => {
     const now = performance.now();
     const isRun = now - lastTap.current < RUN_MS;
     lastTap.current = now;
     const wasPale = wasPaleAtPress.current;
-    wasPaleAtPress.current = false;
+    forgetPress();
     if (!isPale && !wasPale && love >= cost) onClick();
     else if (isPale && isHired && isRun) {
       const age = now - changedAt.current;
@@ -89,6 +95,14 @@ function StepButton({
       // Not `disabled`: that would drop keyboard focus each time love runs out.
       onPointerDown={() => {
         wasPaleAtPress.current = isPale;
+      }}
+      onPointerCancel={forgetPress}
+      // A finger leaves before its click.
+      onPointerLeave={(event) => event.pointerType === 'mouse' && forgetPress()}
+      onKeyDown={(event) => {
+        forgetPress();
+        // A held key is one press.
+        if (event.repeat) event.preventDefault();
       }}
       onClick={press}
       aria-disabled={!isReady}
@@ -135,27 +149,36 @@ const JobPanel: React.FC<JobPanelProps> = ({
   const level = game.jobLevels[current.id] ?? 0;
   const isTop = level >= current.levels.length;
   const title = level ? current.levels[level - 1].title : current.name;
-  const { lastRejectionReason: reason, rejections = 0 } = game.jobInterviews[current.id] ?? {};
+  const { lastRejectionReason: reason, rejections = 0 } =
+    game.jobInterviews[current.id] ?? {};
 
   return (
     <section className="job-section" aria-label="Job">
       <div className="job-icons">
-        {jobs.map((job) => (
-          <button
-            key={job.id}
-            type="button"
-            className="job-icon-button"
-            aria-label={job.name}
-            aria-pressed={job === current}
-            title={job.name}
-            onClick={() => setChosen(job.id)}
-          >
-            <MaterialIcon icon={job.icon} />
-            {job !== current && (!game.jobLevels[job.id] || isStepReady(game, job.id)) && (
-              <span className="news-dot" role="img" aria-label={game.jobLevels[job.id] ? 'Promotion ready' : 'New'} />
-            )}
-          </button>
-        ))}
+        {jobs.map((job) => {
+          const news =
+            job === current
+              ? ''
+              : !game.jobLevels[job.id]
+                ? 'new'
+                : isStepReady(game, job.id)
+                  ? 'promotion ready'
+                  : '';
+          return (
+            <button
+              key={job.id}
+              type="button"
+              className="job-icon-button"
+              aria-label={news ? `${job.name}, ${news}` : job.name}
+              aria-pressed={job === current}
+              title={job.name}
+              onClick={() => setChosen(job.id)}
+            >
+              <MaterialIcon icon={job.icon} />
+              {news && <span className="news-dot" />}
+            </button>
+          );
+        })}
         {jobData.slice(jobs.length).map(({ id }) => (
           <span key={id} className="job-place" />
         ))}
@@ -167,7 +190,9 @@ const JobPanel: React.FC<JobPanelProps> = ({
           {level === 0 && reason ? (
             <p className="job-reason">&ldquo;{reason}&rdquo;</p>
           ) : (
-            title.length <= LONG_TITLE && <p>{level ? current.name : 'Now hiring'}</p>
+            title.length <= LONG_TITLE && (
+              <p>{level ? current.name : 'Now hiring'}</p>
+            )
           )}
         </div>
         <span className={`job-pay ${level ? '' : 'offered'}`}>

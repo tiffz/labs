@@ -303,6 +303,8 @@ export const useCatSystem = ({
     // Until then nobody knows where the feather is, and the cat would leap at the corner of the screen.
     let hasMoved = false;
     let lastUpdateTime = Date.now();
+    let lastDrawnAt = 0;
+    let wasLeaping = false;
     const velocityHistory: number[] = [];
 
     const handleMouseMove = (event: MouseEvent) => {
@@ -339,10 +341,15 @@ export const useCatSystem = ({
       const hasRecentMovement = (now - lastMoveTime) < 1000;
       const isStillWandMode = catGameStateRef.current?.getState().wandMode;
       const hasSignificantMovement = distance > 10; // Only update for significant mouse movement
+      // A leap that starts must be drawn, even if the feather has just stopped.
+      const isLeaping = animationControllerRef.current?.getReactState().isPouncing ?? false;
+      const isDue = now - lastDrawnAt >= 500;
       
-      if (process.env.NODE_ENV !== 'test' && isStillWandMode && hasRecentMovement && hasSignificantMovement) {
+      if (process.env.NODE_ENV !== 'test' && isStillWandMode && ((isLeaping && !wasLeaping) || (isDue && hasRecentMovement && hasSignificantMovement))) {
+        lastDrawnAt = now;
         forceUpdateRef.current?.();
       }
+      wasLeaping = isLeaping;
     };
 
     document.addEventListener('mousemove', handleMouseMove);
@@ -350,8 +357,8 @@ export const useCatSystem = ({
     // Smart interval that only runs when needed and less frequently
     let interval: NodeJS.Timeout | undefined;
     if (process.env.NODE_ENV !== 'test') {
-      // Reduce frequency to 500ms (2fps) and only update when there's significant change
-      interval = setInterval(updateWandStats, 500);
+      // Any slower, and a wave is back where it began by the next look, so the cat sees no feather move.
+      interval = setInterval(updateWandStats, 100);
     }
 
     return () => {

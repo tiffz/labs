@@ -123,7 +123,7 @@ describe('what you buy shows up in the room (?try=things)', () => {
     expect(game.goalProgress(roomy, goal('boxes'))).toBe(1);
   });
 
-  it.each(['cat_tree', 'ceramic_bowl'])('says "No room for another" on a %s it will not sell, with no price', async (thing) => {
+  it.each(['cat_tree', 'ceramic_bowl'])('says "Enough of these for now" on a %s it will not sell, with no price', async (thing) => {
     await open(PROPOSAL);
     const [{ createElement }, { render, screen, cleanup }, { default: ThingsPanel }] = await Promise.all([
       import('react'),
@@ -141,7 +141,7 @@ describe('what you buy shows up in the room (?try=things)', () => {
         isRoomFull: (id) => id === thing,
       })
     );
-    const card = screen.getByText('No room for another').closest('button')!;
+    const card = screen.getByText('Enough of these for now').closest('button')!;
     expect(card.querySelector<HTMLElement>('.thing-card-cost')!.style.visibility).toBe('hidden');
     card.click();
     expect(onPurchaseThing).not.toHaveBeenCalled();

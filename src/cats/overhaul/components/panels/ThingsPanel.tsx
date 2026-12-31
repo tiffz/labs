@@ -43,7 +43,7 @@ const ThingsPanel: React.FC<ThingsPanelProps> = ({
             : !isBowl && thing.category === 'feeding' && !hasBowl
               ? 'Needs a bowl'
               : noRoom
-                ? 'No room for another'
+                ? 'Enough of these for now'
                 : undefined
         }
         hidePrice={noRoom || (isBowl && isCatFull && isTrying('rules'))}

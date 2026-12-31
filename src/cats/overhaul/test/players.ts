@@ -401,6 +401,9 @@ export function play(player: Player, minutes: number): Report {
     document.dispatchEvent(new MouseEvent('mousedown'));
     if (cat.isWandMode !== (where === 'feather')) cat.actions.toggleWandMode();
     if (where === 'feather') {
+      // A leap counts only if it meets the feather. Nothing is drawn here, and these two are in one place.
+      if (!document.querySelector('.wand-toy'))
+        document.body.insertAdjacentHTML('beforeend', '<i class="wand-toy"></i><i data-testid="cat-body"></i>');
       for (let i = 0; i < 4; i++) {
         cat.actions.handleWandMovement({ x: 200 + 90 * (i % 2), y: 200 });
         cat.actions.handleWandClick();

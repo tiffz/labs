@@ -107,16 +107,18 @@ test.describe('Story and saving', () => {
   test('?try=ending: the counters fade, petting works, and only "Get up" ends it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/cats/overhaul/?try=ending&from=last-form&overlay=0');
-    for (const name of ['Fill in line 1', 'And', 'And', 'Sit down']) {
+    const press = async (name: string) => {
       await page.getByRole('button', { name, exact: true }).click();
       await page.waitForTimeout(300);
-    }
+    };
+    for (const name of ['Fill in line 1', 'And', 'And']) await press(name);
     const form = page.locator('.review-sheet');
     const { x, y } = (await form.boundingBox())!;
     const steady = page.locator('.currency-chip, .merits-button, .control-button:visible, .side-panel-fixed');
     const places = () => steady.evaluateAll((all) => all.map((el) => JSON.stringify(el.getBoundingClientRect())));
     const before = await places();
     const wand = (await page.locator('.wand-button').boundingBox())!;
+    await press('Sit down');
     const counters = page.locator('.currency-display');
     await expect(counters).toBeHidden({ timeout: 5000 });
     await expect(page.locator('.merits-button')).toBeHidden();

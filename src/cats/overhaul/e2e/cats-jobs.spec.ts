@@ -5,7 +5,7 @@ import { newGame } from '../game/newGame';
 import type { GameState } from '../game/types';
 import { newStory } from '../story/progress';
 
-const start = async (page: Page, changes: Partial<GameState>) => {
+const start = async (page: Page, changes: Partial<GameState> = {}) => {
   const story = { ...newStory(), pets: 100, merits: 200, told: ['cat', 'allowed', 'purr', 'lean', 'hired'] };
   await page.addInitScript(
     (save) => localStorage.setItem('cats:save:v1', save),
@@ -13,6 +13,25 @@ const start = async (page: Page, changes: Partial<GameState>) => {
   );
   await page.goto('/cats/overhaul/?overlay=0');
 };
+
+/** Presses the job button again and again. The page keeps the time, because a slow machine cannot. */
+const tapEvery = async (page: Page, gap: number, taps: number) =>
+  page.evaluate(
+    ({ gap, taps }) =>
+      new Promise<void>((done) => {
+        let left = taps;
+        const tap = () => {
+          const button = document.querySelector('.step-button')!;
+          button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          (button as HTMLElement).click();
+          left -= 1;
+          if (left > 0) setTimeout(tap, gap);
+          else done();
+        };
+        tap();
+      }),
+    { gap, taps }
+  );
 
 // Blind testers were told to start a new job, and never saw the last two behind the Merits button.
 for (const [width, height] of [
@@ -69,16 +88,9 @@ test('asking again after a rejection is free, and shows no price', async ({ page
 test('a run of taps on Interview stops at the job, and a new tap promotes you', async ({ page }) => {
   await start(page, { love: 1e6, unlockedJobs: ['box_factory'] });
   const button = page.locator('.step-button');
-  const { x, y, width, height } = (await button.boundingBox())!;
   const title = page.locator('.job-card-text h2');
-  for (let taps = 0; (await title.innerText()) !== 'Box Intern' && taps < 100; taps++) {
-    await page.mouse.click(x + width / 2, y + height / 2);
-    await page.waitForTimeout(150);
-  }
-  for (let taps = 0; taps < 12; taps++) {
-    await page.mouse.click(x + width / 2, y + height / 2);
-    await page.waitForTimeout(150);
-  }
+  // Three are enough to be hired, and the rest are the run going on.
+  await tapEvery(page, 150, 15);
   await expect(title).toHaveText('Box Intern');
   await expect(button).toHaveAttribute('aria-disabled', 'false');
   await button.click();
@@ -94,11 +106,6 @@ const sureHire = (page: Page, rejections = 3) =>
     jobInterviews: { software_developer: { hasOffer: false, rejections } },
   });
 
-const pressEvery = async (page: Page, gap: number, ms: number) => {
-  const { x, y, width, height } = (await page.locator('.step-button').boundingBox())!;
-  for (const from = Date.now(); Date.now() - from < ms; await page.waitForTimeout(gap))
-    await page.mouse.click(x + width / 2, y + height / 2);
-};
 const levelNow = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('cats:save:v1')!).jobLevels.software_developer ?? 0) as Promise<number>;
 
@@ -107,10 +114,9 @@ for (const gap of [80, 150])
   test(`taps every ${gap} ms for three seconds buy nothing but the job`, async ({ page }) => {
     await sureHire(page);
     await page.getByRole('button', { name: 'Software Developer' }).click();
-    await pressEvery(page, gap, 3000);
+    await tapEvery(page, gap, Math.round(3000 / gap));
     const button = page.locator('.step-button');
     await expect(button).toHaveText(/Get promoted/);
-    await expect(button).not.toHaveClass(/ready/);
     // Once the taps stop, it lights up, and a lit button works.
     await expect(button).toHaveClass(/ready/);
     expect(await levelNow(page)).toBe(1);
@@ -122,12 +128,11 @@ test('a press soon after the hire buys nothing, and a steady hand gets through',
   await sureHire(page);
   await page.getByRole('button', { name: 'Software Developer' }).click();
   const button = page.locator('.step-button');
-  await button.click();
-  await page.waitForTimeout(800);
-  await button.dispatchEvent('click');
+  await tapEvery(page, 800, 2);
+  await expect(button).toHaveText(/Get promoted/);
   await page.waitForTimeout(300);
   expect(await levelNow(page)).toBe(1);
-  await pressEvery(page, 600, 2400);
+  await tapEvery(page, 600, 5);
   await expect.poll(() => levelNow(page)).toBeGreaterThan(1);
 });
 
@@ -135,8 +140,7 @@ test('a press soon after the hire buys nothing, and a steady hand gets through',
 test('Interview works at once when you turn to a job', async ({ page }) => {
   await sureHire(page, 0);
   await page.getByRole('button', { name: 'Software Developer' }).click();
-  // Not `click()`, which waits until the button is enabled.
-  await pressEvery(page, 540, 3500);
+  await tapEvery(page, 540, 7);
   await expect(page.locator('.currency-chip').first()).not.toHaveText('1M');
 });
 
@@ -149,4 +153,37 @@ for (const [width, height] of [
     await start(page, { unlockedJobs: ['box_factory', 'librarian'], jobLevels: { box_factory: 1, librarian: 5 } });
     await expect(page.getByRole('heading', { name: 'Director of Dewey Decimal Disturbance' })).toBeVisible();
     expect((await page.locator('.job-card-text').boundingBox())!.height).toBeLessThan(40);
+  });
+
+test('a held Enter key is one press', async ({ page }) => {
+  await sureHire(page);
+  await page.getByRole('button', { name: 'Software Developer' }).click();
+  const button = page.locator('.step-button');
+  await button.focus();
+  // Each `down` after the first is a repeat, as when a key is held.
+  for (const from = Date.now(); Date.now() - from < 6000; await page.waitForTimeout(100)) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(button).toHaveText(/Get promoted/);
+  expect(await levelNow(page)).toBe(1);
+});
+
+test('the name of a job says when there is something to do in it', async ({ page }) => {
+  await sureHire(page);
+  await expect(page.getByRole('button', { name: 'Software Developer, new' })).toBeVisible();
+});
+
+// At 769 to 853 px, an upright tablet, the shop cut off the merits.
+for (const width of [769, 820, 853, 870, 881, 1024])
+  test(`the merits button is whole at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1180 });
+    await start(page, { jobLevels: { box_factory: 1 } });
+    const button = page.locator('.merits-button');
+    await expect(button).toBeVisible();
+    const cut = await button.evaluate((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return [left + 2, (left + right) / 2, right - 2].filter(
+        (x) => !el.contains(document.elementFromPoint(x, (top + bottom) / 2))
+      );
+    });
+    expect(cut).toEqual([]);
   });

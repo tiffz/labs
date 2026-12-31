@@ -12,17 +12,35 @@ function wish(world: World, changes: object): void {
 /** What to call when you pet the cat. */
 export const usePetCat = (world: World) => useCallback(() => wish(world, { petted: true }), [world]);
 
-/** Says the cat has the feather, once it is back on the floor. The leap lasts longer than its animation. */
+/** How near its paws count, in pixels. */
+const PAW_REACH = 30;
+
+/** Whether the cat's body meets the feather on the screen. */
+function hasFeather(): boolean {
+  const feather = document.querySelector('.wand-toy')?.getBoundingClientRect();
+  const body = document.querySelector('[data-testid="cat-body"]')?.getBoundingClientRect();
+  if (!feather || !body) return false;
+  return (
+    feather.right > body.left - PAW_REACH &&
+    feather.left < body.right + PAW_REACH &&
+    feather.bottom > body.top - PAW_REACH &&
+    feather.top < body.bottom + PAW_REACH
+  );
+}
+
+/** Says the cat has the feather, once it is back on the floor, if it reached it on the way. The leap lasts longer than its animation. */
 export function useCaughtFeather(world: World) {
   const stopWaiting = useRef(() => {});
   useEffect(() => () => stopWaiting.current(), [world]);
   return useCallback(() => {
     const [cat] = [...world.cats.entries()][0] ?? [];
     const stop = () => window.removeEventListener('world-tick', tell);
+    let isCaught = false;
     const tell = () => {
+      isCaught ||= hasFeather();
       if (cat && (world.transforms.get(cat)?.y ?? 0) > 0.5) return;
       stop();
-      document.dispatchEvent(new CustomEvent('cat-pounce-complete'));
+      if (isCaught) document.dispatchEvent(new CustomEvent('cat-pounce-complete'));
     };
     stopWaiting.current();
     stopWaiting.current = stop;

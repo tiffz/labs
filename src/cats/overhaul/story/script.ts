@@ -65,8 +65,13 @@ const EARLIER: Record<string, Record<number, number>> = isTrying('rules')
       scientist: { 4: 3 },
     }
   : {};
-const level = (job: string, at: number) => (game: GameState) =>
-  (game.jobLevels[job] ?? 0) >= (EARLIER[job]?.[at] ?? at);
+/** What a promotion sets off. */
+const STEPS = new Set<Beat['when']>();
+const level = (job: string, at: number): Beat['when'] => {
+  const isThere = (game: GameState) => (game.jobLevels[job] ?? 0) >= (EARLIER[job]?.[at] ?? at);
+  STEPS.add(isThere);
+  return isThere;
+};
 const owns =
   (thing: string, count = 1) =>
   (game: GameState) =>
@@ -265,6 +270,10 @@ export const BEATS: Beat[] = [
   { id: 'mogul', when: level('entrepreneur', 1), say: ['a treat factory is for sale.'] },
   { id: 'price', when: level('entrepreneur', 3), say: ['treats are up nine percent.'] },
 ];
+
+const PROMOTION_LINES = new Set([...PROMOTIONS, ...BEATS.filter(({ when }) => STEPS.has(when))].flatMap(({ say = [] }) => say));
+/** You just pressed the button for this line, so it shows at once. */
+export const isPromotionLine = (line: string) => PROMOTION_LINES.has(line);
 
 /** One for each review, so the form never looks worn out. The last goes back to the first. */
 const COMMENTS = [

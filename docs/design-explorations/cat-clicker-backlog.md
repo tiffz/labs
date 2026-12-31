@@ -141,6 +141,16 @@ The kinds `upgrades` and `save` are gone. With no promotion left, the form offer
 - **Test:** Move the mouse over a sleeping cat and it stays asleep. Touch it and it wakes.
 - **Tiff sees first:** a short recording.
 
+## Seen in blind testing of `?try=all`, not yet done
+
+Three testers (AI agents), 2026-12-31.
+
+- **The middle:** one would stop at 5:45 and one at 10:26, both because every job is the same loop. One went on to the end. Items 13 and 15 are aimed at this.
+- **Pay:** one tap pays far more than any furniture until late.
+- **The heap:** the right side of the room fills up into one pile (three of three).
+- **The empty floor:** a tap where the cat was a moment ago does nothing (two of three).
+- **The first screen:** nothing on it hints that the story leads somewhere.
+
 ## Ideas to keep
 
 ### 15. One toy, then pairs (L)
