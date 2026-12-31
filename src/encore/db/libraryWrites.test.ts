@@ -1,99 +1,219 @@
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { testPerformance, testSong } from '../drive/test/encoreSyncTab';
-import { encoreDb } from './encoreDb';
-import { deleteLibraryRows, saveLibraryRows, saveRepertoireSettings, updatePerformance } from './libraryWrites';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openEncoreTab, testPerformance, testSong, type EncoreTab } from '../drive/test/encoreSyncTab';
+import type { EncorePracticeExerciseRun } from '../types';
 
-const { songs, performances, repertoireExtras, dirtySync } = encoreDb;
-const everything = async () => ({
-  songs: await songs.toArray(),
-  performances: await performances.toArray(),
-  settings: await repertoireExtras.toArray(),
-  marks: await dirtySync.toArray(),
+let tab: EncoreTab;
+
+const deletedSongs = async () => Object.keys((await tab.settings()).deletedSongIds ?? {});
+const deletedPerformances = async () => Object.keys((await tab.settings()).deletedPerformanceIds ?? {});
+const everything = async () => {
+  const { songs, performances, repertoireExtras, libraryState } = tab.encoreDb;
+  return Promise.all([songs, performances, repertoireExtras, libraryState].map((table) => table.toArray()));
+};
+const exercise = (id: string): EncorePracticeExerciseRun => {
+  const at = '2026-01-01T00:00:00.000Z';
+  return { id, kind: 'characterNineQuestions', status: 'draft', startedAt: at, updatedAt: at, answers: ['An answer'] };
+};
+
+beforeAll(async () => {
+  tab = await openEncoreTab();
 });
-const markIds = async () => (await dirtySync.toArray()).map((mark) => `${mark.op} ${mark.id}`).sort();
 
 beforeEach(async () => {
-  await Promise.all([songs, performances, repertoireExtras, dirtySync].map((table) => table.clear()));
-  await saveLibraryRows({ songs: [testSong('s1', 'Start')], performances: [testPerformance('s1', 'Notes')] });
-  await dirtySync.clear();
+  await tab.forgetEverything();
+  await tab.addSong(testSong('s1', 'Start'));
+  await tab.addPerformance(testPerformance('s1', 'Went well'));
 });
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('saving to the library', () => {
-  it('is newer than the copy it replaces, though that copy is from a clock that runs fast', async () => {
-    await songs.update('s1', { updatedAt: '2099-01-01T00:00:00.000Z' });
-    await repertoireExtras.put({ id: 'default', venueCatalog: [], milestoneTemplate: [], updatedAt: '2099-01-01T00:00:00.000Z' });
+describe('a save', () => {
+  it('from an editor that was open for long writes only what was typed in it', async () => {
+    const from = (await tab.song('s1'))!;
+    await tab.editSong('s1', { journalMarkdown: 'Notes from the phone', performanceKey: 'Eb' });
 
-    await saveLibraryRows({ songs: [testSong('s1', 'Edited')] });
-    await saveRepertoireSettings({ ownerDisplayName: 'New name' });
+    await tab.saveLibraryRows({ songs: [{ from, to: { ...from, title: 'Better title' } }] });
 
-    expect((await songs.get('s1'))?.updatedAt).toBe('2099-01-01T00:00:00.001Z');
-    expect((await repertoireExtras.get('default'))?.updatedAt).toBe('2099-01-01T00:00:00.001Z');
+    const now = await tab.song('s1');
+    expect(now).toMatchObject({ title: 'Better title', journalMarkdown: 'Notes from the phone', performanceKey: 'Eb' });
+    expect(await tab.questions()).toEqual([]);
   });
 
-  it('leaves everything as it is when nothing changed', async () => {
-    await saveRepertoireSettings({ ownerDisplayName: 'Name' });
+  it('keeps the words typed here when somebody else has changed the same field, and asks', async () => {
+    const from = (await tab.performance('s1:show'))!;
+    await tab.editPerformance('s1:show', { notes: 'From the phone' });
+
+    await tab.saveLibraryRows({ performances: [{ from, to: { ...from, notes: 'Typed here' } }] });
+
+    expect(await tab.performance('s1:show')).toMatchObject({ notes: 'Typed here' });
+    expect(await tab.questions()).toMatchObject([{ here: 'Typed here', question: { path: ['notes'], others: ['From the phone'] } }]);
+  });
+
+  it('writes a performance again that somebody has deleted meanwhile, and its delete record goes', async () => {
+    const from = (await tab.performance('s1:show'))!;
+    await tab.deleteLibraryRows({ performanceIds: ['s1:show'] });
+
+    await tab.saveLibraryRows({ performances: [{ from, to: { ...from, notes: 'More words' } }] });
+
+    expect(await tab.performance('s1:show')).toMatchObject({ notes: 'More words' });
+    expect(await deletedPerformances()).toEqual([]);
+  });
+
+  it('is newer than the copy it replaces, though that copy is from a clock that runs fast', async () => {
+    const { songs, repertoireExtras } = tab.encoreDb;
+    await songs.update('s1', { updatedAt: '2099-01-01T00:00:00.000Z' });
+    await repertoireExtras.put({ ...(await tab.settings()), updatedAt: '2099-01-01T00:00:00.000Z' });
+
+    await tab.editSong('s1', { title: 'Edited' });
+    await tab.saveRepertoireSettings({}, { ownerDisplayName: 'New name' });
+
+    expect((await tab.song('s1'))?.updatedAt).toBe('2099-01-01T00:00:00.001Z');
+    expect((await tab.settings()).updatedAt).toBe('2099-01-01T00:00:00.001Z');
+  });
+
+  it('that changes nothing writes nothing', async () => {
+    await tab.saveRepertoireSettings({}, { ownerDisplayName: 'Name' });
     const before = await everything();
 
-    await saveLibraryRows({ songs: before.songs, performances: before.performances });
-    await saveRepertoireSettings({ ownerDisplayName: 'Name', venueCatalog: [] });
-    await deleteLibraryRows({ songIds: ['gone'], performanceIds: ['gone'] });
+    const writes = [
+      await tab.editSong('s1', { title: 'Start' }),
+      await tab.saveRepertoireSettings({}, { ownerDisplayName: 'Name', venueCatalog: [] }),
+      await tab.deleteLibraryRows({ songIds: ['gone'], performanceIds: ['gone'] }),
+    ];
 
+    expect(writes.map(({ isChange }) => isChange)).toEqual([false, false, false]);
     expect(await everything()).toEqual(before);
   });
 
-  it('saves a change, its push mark and its delete record together or not at all', async () => {
+  it('writes a change and its delete record together or not at all', async () => {
     const before = await everything();
-    vi.spyOn(repertoireExtras, 'put').mockRejectedValue(new Error('The disk is full.'));
+    vi.spyOn(tab.encoreDb.repertoireExtras, 'put').mockRejectedValue(new Error('The disk is full.'));
 
-    await expect(deleteLibraryRows({ songIds: ['s1'] })).rejects.toThrow('The disk is full.');
+    await expect(tab.deleteLibraryRows({ songIds: ['s1'] })).rejects.toThrow('The disk is full.');
 
     expect(await everything()).toEqual(before);
   });
 });
 
 describe('undo', () => {
-  it('of a deleted song brings its performance back, and marks both to be sent', async () => {
-    const { undo, redo } = await deleteLibraryRows({ songIds: ['s1'] });
-    expect(await markIds()).toEqual(['delete performance:s1:show', 'delete song:s1']);
-    expect(Object.keys((await repertoireExtras.get('default'))?.deletedSongIds ?? {})).toEqual(['s1']);
+  it('of a deleted song brings its performance back; redo deletes both again', async () => {
+    const { undo, redo } = await tab.deleteLibraryRows({ songIds: ['s1'] });
+    expect(await tab.performance('s1:show')).toBeUndefined();
+    expect([await deletedSongs(), await deletedPerformances()]).toEqual([['s1'], ['s1:show']]);
 
-    await undo();
-    expect(await markIds()).toEqual(['upsert performance:s1:show', 'upsert song:s1']);
-    expect((await repertoireExtras.get('default'))?.deletedSongIds).toBeUndefined();
-    expect(await songs.count()).toBe(1);
+    expect(await undo()).toEqual([]);
+    expect([await tab.song('s1'), await tab.performance('s1:show')]).toMatchObject([{ title: 'Start' }, { notes: 'Went well' }]);
+    expect([await deletedSongs(), await deletedPerformances()]).toEqual([[], []]);
 
-    await redo();
-    expect(await markIds()).toEqual(['delete performance:s1:show', 'delete song:s1']);
-    expect(await performances.count()).toBe(0);
+    expect(await redo()).toEqual([]);
+    expect([await tab.song('s1'), await tab.performance('s1:show')]).toEqual([undefined, undefined]);
+    expect([await deletedSongs(), await deletedPerformances()]).toEqual([['s1'], ['s1:show']]);
   });
 
-  it('of an added song leaves a delete record, or another device would bring the song back', async () => {
-    const { undo } = await saveLibraryRows({ songs: [testSong('s2', 'Added')] });
-    await undo();
+  it('of an import takes back all of its 1,200 songs, and another device hears of each', async () => {
+    const songs = Array.from({ length: 1_200 }, (_, i) => ({ from: null, to: testSong(`import-${i}`, `Song ${i}`) }));
+    const { undo } = await tab.saveLibraryRows({ songs });
 
-    expect(await songs.get('s2')).toBeUndefined();
-    expect(Object.keys((await repertoireExtras.get('default'))?.deletedSongIds ?? {})).toEqual(['s2']);
+    expect(await undo()).toEqual([]);
+
+    expect(await tab.encoreDb.songs.count()).toBe(1);
+    expect(await deletedSongs()).toHaveLength(1_200);
   });
 
-  it('of a setting keeps the other settings that were changed since', async () => {
-    const { undo } = await saveRepertoireSettings({ ownerDisplayName: 'New name' });
-    await saveRepertoireSettings({ venueCatalog: ['The Cellar'] });
+  it('of an added performance works though the app has put its video in a folder since', async () => {
+    const { undo } = await tab.addPerformance(testPerformance('s1', 'New', { id: 'new' }));
+    const added = (await tab.performance('new'))!;
+    await tab.updateLibraryRows({ performances: [{ from: added, to: { ...added, videoShortcutDriveFileId: 'shortcut' } }] });
+
+    expect(await undo()).toEqual([]);
+
+    expect(await tab.performance('new')).toBeUndefined();
+  });
+
+  it('of an added song leaves it when somebody has written about it since, and says which', async () => {
+    const { undo } = await tab.addSong(testSong('s2', 'Added'));
+    await tab.editSong('s2', { journalMarkdown: 'First practice' });
+
+    expect(await undo()).toEqual(['Added']);
+
+    expect(await tab.song('s2')).toMatchObject({ journalMarkdown: 'First practice' });
+  });
+
+  it('of an added song leaves it when somebody has logged a performance of it since', async () => {
+    const { undo } = await tab.addSong(testSong('s2', 'Added'));
+    await tab.addPerformance(testPerformance('s2', 'Tonight'));
+
+    expect(await undo()).toEqual(['Added']);
+
+    expect(await tab.song('s2')).toBeDefined();
+    expect(await tab.performance('s2:show')).toMatchObject({ notes: 'Tonight' });
+  });
+
+  it('of one change to many songs takes back all but what somebody has changed since', async () => {
+    await tab.addSong(testSong('s2', 'Other'));
+    const rows = await tab.encoreDb.songs.toArray();
+    const { undo, redo } = await tab.saveLibraryRows({
+      songs: rows.map((from) => ({ from, to: { ...from, performanceKey: 'Eb' } })),
+    });
+    await tab.editSong('s1', { performanceKey: 'F', journalMarkdown: 'Better in F' });
+
+    expect(await undo()).toEqual(['Start']);
+    expect(await tab.song('s1')).toMatchObject({ performanceKey: 'F', journalMarkdown: 'Better in F' });
+    expect((await tab.song('s2'))?.performanceKey).toBeUndefined();
+
+    expect(await redo()).toEqual([]);
+    expect(await tab.song('s1')).toMatchObject({ performanceKey: 'F', journalMarkdown: 'Better in F' });
+    expect(await tab.song('s2')).toMatchObject({ performanceKey: 'Eb' });
+  });
+
+  it('of a cleared exercise brings it back for good: no other device takes it for cleared', async () => {
+    await tab.editSong('s1', { practiceExerciseRuns: [exercise('r1')] });
+    const { undo } = await tab.editSong('s1', { practiceExerciseRuns: [] });
+    expect((await tab.settings()).deletedExerciseRunIds).toEqual(['r1']);
+
     await undo();
 
-    expect(await repertoireExtras.get('default')).toMatchObject({ venueCatalog: ['The Cellar'] });
-    expect((await repertoireExtras.get('default'))?.ownerDisplayName).toBeUndefined();
+    expect((await tab.song('s1'))?.practiceExerciseRuns).toMatchObject([{ answers: ['An answer'] }]);
+    expect((await tab.settings()).deletedExerciseRunIds).toEqual([]);
+  });
+
+  it('of a setting keeps the settings that were changed since', async () => {
+    const { undo } = await tab.saveRepertoireSettings({}, { ownerDisplayName: 'New name' });
+    await tab.saveRepertoireSettings({}, { venueCatalog: ['The Cellar'] });
+
+    expect(await undo()).toEqual([]);
+
+    const { ownerDisplayName, venueCatalog } = await tab.settings();
+    expect([ownerDisplayName, venueCatalog]).toEqual([undefined, ['The Cellar']]);
+  });
+
+  it('of a setting leaves it when somebody has changed the same one since, and says so', async () => {
+    const { undo } = await tab.saveRepertoireSettings({}, { ownerDisplayName: 'New name' });
+    await tab.saveRepertoireSettings({ ownerDisplayName: 'New name' }, { ownerDisplayName: 'Newer name' });
+
+    expect(await undo()).toEqual(['your settings']);
+
+    expect((await tab.settings()).ownerDisplayName).toBe('Newer name');
   });
 });
 
-it('does not bring back a performance that was deleted before a late change to it', async () => {
-  await deleteLibraryRows({ performanceIds: ['s1:show'] });
-  await updatePerformance('s1:show', (now) => ({ ...now, notes: 'Late' }));
-  expect(await performances.count()).toBe(0);
+describe('a job in the background', () => {
+  it('keeps the note that somebody saves while it works', async () => {
+    const from = (await tab.performance('s1:show'))!;
+    await tab.editPerformance('s1:show', { notes: 'Saved meanwhile' });
 
-  await saveLibraryRows({ performances: [testPerformance('s1', 'New')] });
-  await updatePerformance('s1:show', (now) => ({ ...now, venueTag: 'The Cellar' }));
-  expect(await performances.get('s1:show')).toMatchObject({ notes: 'New', venueTag: 'The Cellar' });
+    await tab.updateLibraryRows({ performances: [{ from, to: { ...from, videoShortcutDriveFileId: 'shortcut' } }] });
+
+    expect(await tab.performance('s1:show')).toMatchObject({ notes: 'Saved meanwhile', videoShortcutDriveFileId: 'shortcut' });
+  });
+
+  it('does not bring back a performance that somebody deletes while it works', async () => {
+    const from = (await tab.performance('s1:show'))!;
+    await tab.deleteLibraryRows({ performanceIds: ['s1:show'] });
+
+    await tab.updateLibraryRows({ performances: [{ from, to: { ...from, videoShortcutDriveFileId: 'shortcut' } }] });
+
+    expect(await tab.performance('s1:show')).toBeUndefined();
+  });
 });

@@ -1,457 +1,335 @@
+import type { Table } from 'dexie';
 import { maybePinDailyDriveFileRevision } from '../../shared/drive/driveRevisionPinning';
 import { reportRowsPutBack } from '../../shared/drive/labsDriveKeepEveryRow';
-import { assertLabsDriveWriteAllowed } from '../../shared/drive/labsDriveSyncGuard';
 import {
   LabsDriveRemoteChangedError,
-  LabsDriveRemoteNeedsReviewError,
   labsDriveBaselineAt,
   labsDriveRemoteMovedSinceBaseline,
-  runLabsDriveWriteWithReconcile,
 } from '../../shared/drive/labsDriveWriteBaseline';
-import {
-  clearDirtyRows,
-  clearRepertoireDirtyRows,
-  encoreDb,
-  getSyncMeta,
-  markDirtyRows,
-  patchSyncMeta,
-} from '../db/encoreDb';
+import { encoreDb, getLibraryState, type LibraryStateRow, type Saves } from '../db/encoreDb';
 import { inLibraryTransaction } from '../db/libraryWrites';
-import { ensureEncoreDriveLayout } from './bootstrapFolders';
-import { driveGetFileMetadata, driveGetMedia, drivePatchJsonMedia } from './driveFetch';
-import { snapshotEncoreRepertoireBeforeSync } from './encoreDriveUndoSnapshots';
-import type { RowChoices } from './encoreRepertoireMerge';
-import { rowsNotYetAsked, type ConflictAnalysis, type SyncCheckResult } from './repertoireConflictAnalysis';
+import { clockAfter } from '../db/rowClock';
+import { sameJson } from '../utils/sameJson';
+import { ensureEncoreDriveLayout, forgetLibraryFile } from './bootstrapFolders';
+import { DriveHttpError, driveGetFileMetadata, driveGetMedia, drivePatchJsonMedia } from './driveFetch';
+import { keepSafetyCopy } from './encoreDriveUndoSnapshots';
 import {
-  compareWithDrive,
-  hasUnsentChanges,
-  mergeLibraryWithDrive,
-  type LocalLibrary,
+  countChangedRows,
+  libraryForDrive,
+  mergeLibraries,
+  sameLibrary,
+  uniteWithFile,
+  withEveryRow,
+  type Library,
 } from './repertoireLibraryMerge';
 import { isShardedSyncEnabled, pullChangedShards } from './repertoireSharded';
 import {
   buildWireFromTables,
   defaultRepertoireExtrasRow,
-  maxRepertoireClock,
   parseRepertoireWire,
+  repertoireExtrasFromWire,
   serializeRepertoireWire,
 } from './repertoireWire';
+import { withinTime } from './withinTime';
 
 /*
- * The library is one file on Drive that every device reads and writes whole. Three rules keep a change
- * from staying behind on the device that made it:
+ * The library is one file on Drive that every device reads and writes whole.
  *
- * 1. A device writes only over the version of the file that it has merged (`lastRemoteModified`). When
- *    Drive has moved on, it pulls, merges and writes once more.
- * 2. A change keeps its push mark until this device has seen it on Drive.
- * 3. A merge compares contents with Drive's copy, so whatever Drive lacks is sent again, marked or not.
+ * Each version of the file says which saves of which devices it holds (`saves`), and a device keeps the
+ * last versions that it sent or read. So it can tell which of them the file on Drive has grown from. What
+ * differs from that version here is what this device changed. What differs from it on Drive is what the
+ * others changed. No clock and no list of changes has to be right.
  *
- * Two devices can still write in the same moment, and then the later write replaces the earlier one.
- * Rules 2 and 3 bring the earlier one back at that device's next sync.
+ * Two devices can write in the same moment, and an answer from Drive can get lost or come late. Nobody
+ * has to notice: the next version of the file does not hold the save that went missing, so to the device
+ * that made it, its change is still a change.
  */
 
-export type RepertoireSyncProgress = (p: number | null) => void;
+const LOOK_OR_READ_MS = 30_000;
+const WRITE_MS = 120_000;
+/** How often one sync looks at Drive before it leaves the rest to the next one. */
+const LOOKS = 12;
+const COPIES = 10;
 
-/** A version of the library file, as Drive describes it. */
-type DriveFileVersion = { modifiedTime?: string; etag?: string };
+const NOTHING: Library = {
+  version: 1, exportedAt: '', songs: [], performances: [], deletedSongIds: undefined, deletedPerformanceIds: undefined,
+};
+
+export interface RepertoireSyncOptions {
+  /** False once the token is no longer the one in use. The sync then stops before it writes anything. */
+  isCurrent?: () => boolean;
+  /** The address of the signed-in Google account. */
+  account?: string | null;
+  /** The small save after an edit. */
+  isSmallSave?: boolean;
+  /** What the person said to {@link RepertoireSyncResult.ask}. */
+  answer?: 'replace the file' | 'add to this account';
+}
 
 export interface RepertoireSyncResult {
+  /** True when this device and Drive are in step, but for the open questions. */
   ok: boolean;
-  /** Both sides changed. Nothing was written, here or on Drive. */
-  conflict?: SyncCheckResult;
-  /** Which rows changed where. Missing when Drive's copy could not be read. */
-  analysis?: ConflictAnalysis;
   error?: string;
-  /** Set when both sides had changed, but never the same row, so that the app merged without asking. */
+  /** Only a person can say how to go on. Nothing was written, here or on Drive. */
+  ask?: 'file cannot be read' | 'another account';
+  /** Set when both this device and Drive had changes: how many rows each brought. */
   autoMerged?: { localOnlyCount: number; remoteOnlyCount: number };
-  /** With an `error`: this device already holds what was on Drive, and only sending its own changes failed. */
-  reconciled?: boolean;
 }
 
-/** Human-readable app-folder name used in the error copy of the shared write guards. */
-const ENCORE_DRIVE_FOLDER_NAME = 'Encore';
-
-const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-/** Report one step's own progress as a stretch of the whole. */
-function stretch(
-  onProgress: RepertoireSyncProgress | undefined,
-  from: number,
-  length: number,
-): RepertoireSyncProgress {
-  return (p) => onProgress?.(p == null ? null : from + p * length);
+/** This device's library as it would read back from the file, so that only real changes look like one. */
+async function readLibrary(): Promise<Library> {
+  const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow('');
+  const rows = [await encoreDb.songs.toArray(), await encoreDb.performances.toArray()] as const;
+  return parseRepertoireWire(serializeRepertoireWire(buildWireFromTables(...rows, extras)));
 }
 
-function readLibrary(): Promise<LocalLibrary> {
-  return inLibraryTransaction(async () => ({
-    songs: await encoreDb.songs.toArray(),
-    performances: await encoreDb.performances.toArray(),
-    extras: (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow(''),
-    // Originals have a push of their own, which keeps their marks.
-    marks: (await encoreDb.dirtySync.toArray()).filter((mark) => mark.kind !== 'original'),
-    meta: await getSyncMeta(),
-  }));
-}
-
-function describeConflict(library: LocalLibrary, version: DriveFileVersion): SyncCheckResult {
-  const { songs, performances, extras, meta } = library;
-  return {
-    conflict: true,
-    reason: 'local_and_remote_changed',
-    remoteModified: version.modifiedTime,
-    remoteEtag: version.etag,
-    localMaxUpdatedAt: maxRepertoireClock(songs, performances, extras.updatedAt),
-    lastSyncedLocalMaxUpdatedAt: meta.lastSyncedLocalMaxUpdatedAt,
-    lastKnownRemoteModified: meta.lastRemoteModified,
+/** Write what differs between two versions of this device's library. */
+async function writeLibrary(before: Library, after: Library): Promise<void> {
+  const write = async <T extends { id: string }>(table: Table<T, string>, old: T[], now: T[]) => {
+    const was = new Map(old.map((row) => [row.id, row]));
+    await table.bulkPut(now.filter((row) => !sameJson(was.get(row.id), row)));
+    for (const { id } of now) was.delete(id);
+    await table.bulkDelete([...was.keys()]);
   };
+  await write(encoreDb.songs, before.songs, after.songs);
+  await write(encoreDb.performances, before.performances, after.performances);
+
+  const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow('');
+  const next = { ...repertoireExtrasFromWire(after), updatedAt: extras.updatedAt };
+  if (!sameJson(next, extras)) await encoreDb.repertoireExtras.put({ ...next, updatedAt: clockAfter(extras.updatedAt) });
 }
 
-export type PullRepertoireOptions = {
-  /** Optional 0–1 progress within the pull operation (for determinate UI). */
-  onProgress?: RepertoireSyncProgress;
-  /** The version now on Drive, when the caller has just looked. */
-  version?: DriveFileVersion;
-  /**
-   * The person's answers, by row id. With them the pull no longer stops for a row that both sides
-   * changed: a row without an answer goes to the newer copy.
-   */
-  choices?: RowChoices;
-  /** The question behind `choices`. The pull does stop for a row that has changed since it was asked. */
-  question?: ConflictAnalysis;
-};
-
-export interface PullRepertoireResult {
-  /** Both sides changed the same row, so somebody has to choose. This device is as it was. */
-  conflict?: SyncCheckResult;
-  analysis?: ConflictAnalysis;
-  /** True when this device now holds something that Drive lacks. */
-  driveIsBehind: boolean;
-  /** The version of the file that this pull read. */
-  version: DriveFileVersion;
+async function readCopy(id: string | undefined): Promise<Library | undefined> {
+  const copy = id === undefined ? undefined : await encoreDb.driveCopies.get(id);
+  return copy && parseRepertoireWire(copy.text);
 }
 
-/** Merge Drive's copy into this device, and mark what Drive still lacks. */
-export async function pullRepertoireFromDrive(
-  accessToken: string,
-  repertoireFileId: string,
-  opts: PullRepertoireOptions = {},
-): Promise<PullRepertoireResult> {
-  const { onProgress, choices, question } = opts;
-  onProgress?.(0.05);
-  // The version first, then the content. A save that lands in between is then newer than the version on
-  // record, so the next write looks again. The other way round it would count as merged.
-  const version = opts.version ?? (await driveGetFileMetadata(accessToken, repertoireFileId));
-  const onDrive = parseRepertoireWire(await driveGetMedia(accessToken, repertoireFileId));
-  onProgress?.(0.32);
-
-  const findConflict = (library: LocalLibrary): PullRepertoireResult | undefined => {
-    if (!library.meta.lastRemoteModified || (choices && !question)) return undefined;
-    const analysis = compareWithDrive(library, onDrive);
-    const toAsk = question ? rowsNotYetAsked(analysis, question) : analysis.bothEdited;
-    if (toAsk.length === 0) return undefined;
-    return { conflict: describeConflict(library, version), analysis, driveIsBehind: false, version };
-  };
-  // Asked before the snapshot too: a save that has to stop must not push an old snapshot out.
-  const conflict = findConflict(await readLibrary());
-  if (conflict) return conflict;
-  await snapshotEncoreRepertoireBeforeSync(choices ? 'pre-merge' : 'pre-pull');
-  onProgress?.(0.48);
-
-  let putBack = 0;
-  const result = await inLibraryTransaction(async (): Promise<PullRepertoireResult> => {
-    // Read again, in the transaction that writes: a change made meanwhile must be in the merge.
-    const library = await readLibrary();
-    const newConflict = findConflict(library);
-    if (newConflict) return newConflict;
-    const merge = mergeLibraryWithDrive(library, onDrive, choices);
-    putBack = merge.putBack;
-    await encoreDb.songs.clear();
-    await encoreDb.performances.clear();
-    await encoreDb.songs.bulkPut(merge.songs);
-    await encoreDb.performances.bulkPut(merge.performances);
-    await encoreDb.repertoireExtras.put(merge.extras);
-    // Scoped: `kind: 'original'` dirty rows belong to the originals pusher, not this merge.
-    // Clearing them here used to strand an unpushed original for the originals pull to delete.
-    await clearRepertoireDirtyRows();
-    await markDirtyRows(merge.unsent);
-    await patchSyncMeta({
-      lastRemoteModified: version.modifiedTime,
-      lastSyncedLocalMaxUpdatedAt: merge.driveClock,
-      lastSuccessfulPullAt: new Date().toISOString(),
-    });
-    return { driveIsBehind: merge.driveIsBehind, version };
-  });
-  reportRowsPutBack('encore', putBack);
-  onProgress?.(1);
-  return result;
+/** Keep a version of the file. The oldest makes room, but never the one that Drive holds. */
+async function keepCopy(state: LibraryStateRow, text: string, saves: Saves): Promise<string> {
+  const copy = { id: crypto.randomUUID(), saves };
+  await encoreDb.driveCopies.put({ id: copy.id, text });
+  const oldest = state.copies.find(({ id }) => id !== state.onDrive?.copyId);
+  const others = state.copies.length < COPIES ? state.copies : state.copies.filter((old) => old !== oldest);
+  state.copies = [...others, copy];
+  return copy.id;
 }
 
-export type PushRepertoireOptions = {
-  onProgress?: RepertoireSyncProgress;
-  /** The version now on Drive, when the caller has just looked. */
-  version?: DriveFileVersion;
-  /**
-   * Auto-push data-loss gate (P0). The push refuses to run unless a reconciling pull has succeeded
-   * this session (`autoPushAllowed`) or the caller is an explicit user-confirmed replace
-   * (`intentionalReplace`). The gate is **fail-closed**: a caller that omits `writeGuard` is treated
-   * as `{autoPushAllowed:false, intentionalReplace:false}` and blocked, so "no sparse push before a
-   * reconciling pull" is structural — a forgotten guard cannot silently bypass Layer 2
-   * (DRIVE_SYNC_DATA_LOSS_PREVENTION Layer 2; labsDriveSyncGuard).
-   */
-  writeGuard?: { autoPushAllowed: boolean; intentionalReplace?: boolean };
-};
+const holds = (file: Saves, copy: Saves) => Object.entries(copy).every(([device, n]) => (file[device] ?? 0) >= n);
+
+const newestSaves = (a: Saves, b: Saves): Saves =>
+  Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((key) => [key, Math.max(a[key] ?? 0, b[key] ?? 0)]));
 
 /**
- * Write this device's library over the version of the file that it has merged.
- *
- * Throws `LabsDriveRemoteChangedError` when Drive holds another version, before or just after the
- * write. The push marks then stay, and {@link sendLibrary} merges and tries once more. An intentional
- * replace writes over any version.
+ * The newest version that a version with these `saves` has grown from. Two versions can cross, each without
+ * the news of the other. What has grown from both has what the two say together.
  */
-export async function pushRepertoireToDrive(
-  accessToken: string,
-  repertoireFileId: string,
-  opts: PushRepertoireOptions = {},
-): Promise<void> {
-  // Fail-closed: omitting writeGuard means neither condition holds, so the write is blocked. Every
-  // caller must consciously declare autoPushAllowed (post-pull) or intentionalReplace (user action).
-  const intentionalReplace = opts.writeGuard?.intentionalReplace ?? false;
-  assertLabsDriveWriteAllowed({
-    appFolderName: ENCORE_DRIVE_FOLDER_NAME,
-    autoPushAllowed: opts.writeGuard?.autoPushAllowed ?? false,
-    intentionalReplace,
-  });
-  const { onProgress } = opts;
-  onProgress?.(0.12);
-  const readAt = new Date().toISOString();
-  const { songs, performances, extras, marks, meta } = await readLibrary();
-  onProgress?.(0.28);
+async function sharedLibrary(copies: LibraryStateRow['copies'], saves: Saves): Promise<Library | undefined> {
+  const shared = copies.filter((copy) => holds(saves, copy.saves));
+  const isOldNews = (copy: (typeof shared)[number]) =>
+    shared.some((other) => holds(other.saves, copy.saves) && !holds(copy.saves, other.saves));
+  const newest = shared.filter((copy) => !isOldNews(copy)).at(-1);
+  const library = await readCopy(newest?.id);
+  if (!newest || !library) return undefined;
+  const crossing = shared.filter((copy) => !holds(newest.saves, copy.saves));
+  if (crossing.length === 0) return library;
+  const theirs = (await sharedLibrary(crossing, saves))!;
+  const inBoth = shared.filter((copy) => holds(newest.saves, copy.saves) && crossing.some((other) => holds(other.saves, copy.saves)));
+  const base = (await sharedLibrary(inBoth, saves)) ?? NOTHING;
+  const both = mergeLibraries({ base, mine: library, theirs, questions: [] });
+  // Where the two clash, neither value is what both sides started from. So the merge has to ask.
+  return libraryForDrive(both.library, both.questions.map((question) => ({ ...question, others: [undefined] })), undefined);
+}
 
-  let ifMatch: string | undefined;
-  if (!intentionalReplace) {
-    const onDrive = opts.version ?? (await driveGetFileMetadata(accessToken, repertoireFileId));
-    if (labsDriveRemoteMovedSinceBaseline(labsDriveBaselineAt(meta.lastRemoteModified), onDrive)) {
-      throw new LabsDriveRemoteChangedError(ENCORE_DRIVE_FOLDER_NAME);
-    }
-    // An extra: with it, Drive itself refuses a write over another version. The sync works with or
-    // without the ETag; it is not known whether Drive sends one to a page.
-    ifMatch = onDrive.etag;
+/**
+ * What Drive lacks of this device's library. Undefined when it lacks nothing. `held` is what Drive holds.
+ * It also counts the edits in `state`, which say whether everything here is backed up.
+ */
+function findUnsent(state: LibraryStateRow, mine: Library, held: Library | undefined): Library | undefined {
+  const library = libraryForDrive(mine, state.questions, held);
+  if (held && sameLibrary(library, held)) {
+    Object.assign(state, { sentEdits: state.edits, syncedAt: new Date().toISOString() });
+    return undefined;
   }
-  const body = serializeRepertoireWire(buildWireFromTables(songs, performances, extras));
-  onProgress?.(0.52);
-  const written = await drivePatchJsonMedia(accessToken, repertoireFileId, body, ifMatch);
-  onProgress?.(0.78);
-
-  // Look again before calling anything sent: another device may have written over it already.
-  const nowOnDrive = await driveGetFileMetadata(accessToken, repertoireFileId);
-  const isOnDrive =
-    !labsDriveRemoteMovedSinceBaseline(labsDriveBaselineAt(written.modifiedTime), nowOnDrive) &&
-    (await inLibraryTransaction(async () => {
-      // Another tab may have merged a newer version meanwhile, and this write does not hold that.
-      if ((await getSyncMeta()).lastRemoteModified !== meta.lastRemoteModified) return false;
-      await patchSyncMeta({
-        lastRemoteModified: written.modifiedTime,
-        lastSuccessfulPushAt: readAt,
-        lastSyncedLocalMaxUpdatedAt: maxRepertoireClock(songs, performances, extras.updatedAt),
-      });
-      // Only the marks read above. A row changed since then has a newer mark, which stays.
-      // The sharded push clears its own marks.
-      if (!isShardedSyncEnabled()) await clearDirtyRows(marks);
-      return true;
-    }));
-  void maybePinDailyDriveFileRevision(accessToken, repertoireFileId);
-  if (!isOnDrive && !intentionalReplace) throw new LabsDriveRemoteChangedError(ENCORE_DRIVE_FOLDER_NAME);
-  onProgress?.(1);
+  // A merge can leave something to send though nobody edited anything here.
+  if (state.sentEdits === state.edits) state.edits += 1;
+  return library;
 }
 
-/**
- * Push, and when Drive has moved on, pull, merge and push once more. When that pull finds a row that
- * both sides changed, nothing is written and the result carries the question.
- */
-async function sendLibrary(
-  accessToken: string,
-  repertoireFileId: string,
-  opts: PushRepertoireOptions,
-): Promise<RepertoireSyncResult> {
-  const reconcile: { pull?: PullRepertoireResult } = {};
-  try {
-    await runLabsDriveWriteWithReconcile({
-      appFolderName: ENCORE_DRIVE_FOLDER_NAME,
-      writeOnce: async () => {
-        const { pull } = reconcile;
-        if (pull && !pull.driveIsBehind) return;
-        await pushRepertoireToDrive(accessToken, repertoireFileId, {
-          ...opts,
-          version: pull ? pull.version : opts.version,
-        });
-      },
-      reconcile: async () => {
-        reconcile.pull = await pullRepertoireFromDrive(accessToken, repertoireFileId);
-        return !reconcile.pull.conflict;
-      },
-    });
-    return { ok: true };
-  } catch (e) {
-    if (e instanceof LabsDriveRemoteNeedsReviewError && reconcile.pull) {
-      return { ok: false, conflict: reconcile.pull.conflict, analysis: reconcile.pull.analysis };
-    }
-    return { ok: false, error: messageOf(e), reconciled: true };
-  }
-}
+type SeenOnDrive = Pick<LibraryStateRow, 'fileId' | 'onDrive'>;
 
-/** Pull, then send what Drive lacks. */
-async function pullThenSend(
-  accessToken: string,
-  repertoireFileId: string,
-  { onProgress, version }: Pick<PullRepertoireOptions, 'onProgress' | 'version'> = {},
-): Promise<RepertoireSyncResult> {
-  const pull = await pullRepertoireFromDrive(accessToken, repertoireFileId, {
-    version,
-    onProgress: stretch(onProgress, 0, 0.6),
-  });
-  if (pull.conflict) return { ok: false, conflict: pull.conflict, analysis: pull.analysis };
-  if (!pull.driveIsBehind) return { ok: true };
-  return sendLibrary(accessToken, repertoireFileId, {
-    version: pull.version,
-    writeGuard: { autoPushAllowed: true },
-    onProgress: stretch(onProgress, 0.6, 0.4),
-  });
-}
-
-export type RunInitialSyncOptions = {
-  onProgress?: RepertoireSyncProgress;
-};
-
-/**
- * Bring this device and Drive in step. When both changed, it writes nothing and returns which rows
- * changed where; {@link syncRepertoire} then merges, or the app asks.
- */
-export async function runInitialSyncIfPossible(
-  accessToken: string,
-  options?: RunInitialSyncOptions,
-): Promise<RepertoireSyncResult> {
-  const onProgress = options?.onProgress;
-  try {
-    onProgress?.(0.06);
-    const { repertoireFileId } = await ensureEncoreDriveLayout(accessToken);
-    onProgress?.(0.24);
-    const version = await driveGetFileMetadata(accessToken, repertoireFileId);
-    const library = await readLibrary();
-    const { lastRemoteModified } = library.meta;
-    const driveMoved = labsDriveRemoteMovedSinceBaseline(labsDriveBaselineAt(lastRemoteModified), version);
-    const unsent = hasUnsentChanges(library);
-
-    if (driveMoved && unsent && lastRemoteModified) {
-      let analysis: ConflictAnalysis | undefined;
-      try {
-        const onDrive = parseRepertoireWire(await driveGetMedia(accessToken, repertoireFileId));
-        analysis = compareWithDrive(library, onDrive);
-      } catch {
-        // If we cannot read remote, fall back to coarse conflict.
-      }
-      return { ok: false, conflict: describeConflict(library, version), analysis };
-    }
-
-    let result: RepertoireSyncResult = { ok: true };
-    if (driveMoved) {
-      result = await pullThenSend(accessToken, repertoireFileId, {
-        version,
-        onProgress: stretch(onProgress, 0.32, 0.62),
-      });
-      if (result.ok && isShardedSyncEnabled()) await pullChangedShards(accessToken);
-    } else if (unsent) {
-      result = await sendLibrary(accessToken, repertoireFileId, {
-        version,
-        // Drive still holds the version this device merged last, so the reconciling read has happened.
-        writeGuard: { autoPushAllowed: true },
-        onProgress: stretch(onProgress, 0.35, 0.62),
-      });
-    }
-    onProgress?.(1);
+/** Change what this device knows of the file. False when another tab has done so since `seen`: look again. */
+function changeState<T>(seen: SeenOnDrive, change: (state: LibraryStateRow) => Promise<T>): Promise<T | false> {
+  const copyIds = ({ copies, onDrive }: LibraryStateRow) => [...copies.map(({ id }) => id), onDrive?.copyId ?? ''];
+  return inLibraryTransaction(async () => {
+    const state = await getLibraryState();
+    if (state.fileId !== seen.fileId || !sameJson(state.onDrive, seen.onDrive)) return false;
+    const before = copyIds(state);
+    const result = await change(state);
+    await encoreDb.libraryState.put(state);
+    await encoreDb.driveCopies.bulkDelete(before.filter((id) => !copyIds(state).includes(id)));
     return result;
+  });
+}
+
+/** Merge a version of the file into this device. */
+async function mergeFile(state: LibraryStateRow, text: string, file: Library, modifiedTime: string | undefined) {
+  const mine = await readLibrary();
+  // This device has merged all that the file holds: an older upload landed over a newer one, or nobody has
+  // written since the older code last saw it.
+  const isKnown = file.saves ? holds(state.saves, file.saves) : modifiedTime && modifiedTime === state.onDrive?.olderCodeSaw;
+  const shared = isKnown ? file : file.saves && (await sharedLibrary(state.copies, file.saves));
+  // Settings from before the first sync give way to those on Drive.
+  const held = (await readCopy(state.onDrive?.copyId)) ?? { ...mine, ...NOTHING };
+  // Three devices can cross in such a way that this one never saw what the others started from. Then it
+  // cannot tell an old value from a changed one: it asks about what differs, and lets nothing go.
+  const isCrossing = file.saves !== undefined && state.copies.length > 0;
+  const { deletedSongIds, deletedPerformanceIds } = mine;
+  const known = isCrossing ? { ...held, ...NOTHING } : { ...held, deletedSongIds, deletedPerformanceIds };
+  const merge = mergeLibraries({
+    base: shared ?? known,
+    mine,
+    theirs: shared ? file : uniteWithFile(known, file),
+    questions: state.questions,
+  });
+  const { library, putBack } = withEveryRow(merge.library, [mine, file]);
+  await writeLibrary(mine, library);
+
+  // Older code writes no `saves`. Its versions count by Drive's clock, like the saves of one more device.
+  const saves = file.saves ?? { 'older code': Date.parse(modifiedTime ?? '') || 0 };
+  // Somebody else saves under this device's name: its data was copied to a new computer, or is a backup.
+  if ((saves[state.device] ?? 0) > (state.saves[state.device] ?? 0)) state.device = crypto.randomUUID();
+  state.onDrive = { copyId: await keepCopy(state, text, saves), modifiedTime };
+  state.saves = newestSaves(state.saves, saves);
+  state.questions = merge.questions;
+  const hasUnsent = findUnsent(state, library, file) !== undefined;
+  return { mine, library, putBack: merge.putBack + putBack, hasUnsent };
+}
+
+/** Look at the file. Undefined when this account cannot see it. */
+async function lookAtFile(accessToken: string, fileId: string) {
+  try {
+    return await withinTime(LOOK_OR_READ_MS, (signal) =>
+      driveGetFileMetadata(accessToken, fileId, 'id,modifiedTime,size,trashed', signal),
+    );
   } catch (e) {
-    return { ok: false, error: messageOf(e) };
+    if (e instanceof DriveHttpError && e.status === 404) return undefined;
+    throw e;
   }
 }
 
-async function requireLibraryFileId(): Promise<string> {
-  const { repertoireFileId } = await getSyncMeta();
-  if (!repertoireFileId) throw new Error('Not bootstrapped');
-  return repertoireFileId;
+/** Read the file. `library` is undefined when it arrived whole and still makes no sense. */
+async function readFile(accessToken: string, fileId: string, size: string | undefined) {
+  const text = await withinTime(LOOK_OR_READ_MS, (signal) => driveGetMedia(accessToken, fileId, signal));
+  try {
+    return { text, library: parseRepertoireWire(text) };
+  } catch {
+    if (size && new TextEncoder().encode(text).length !== Number(size)) {
+      throw new Error('The library on Drive did not arrive whole.');
+    }
+    return { text, library: undefined };
+  }
 }
 
-/**
- * The full sync. When both sides changed, but never the same row, it merges without asking. It returns
- * a `conflict` only when somebody has to choose.
- */
+async function bringInStep(
+  accessToken: string,
+  { isCurrent = () => true, account, isSmallSave = false, answer }: RepertoireSyncOptions,
+): Promise<RepertoireSyncResult> {
+  let autoMerged: RepertoireSyncResult['autoMerged'];
+  const stopped = { ok: false };
+  const mayAdd = answer === 'add to this account';
+
+  for (let look = 1; look <= LOOKS; look += 1) {
+    const { repertoireFileId: fileId } = await ensureEncoreDriveLayout(accessToken);
+    const seen = await getLibraryState();
+    const isAnother = seen.account && account && seen.account !== account;
+    if (isAnother && !mayAdd) return { ok: false, ask: 'another account' };
+    const onDrive = await lookAtFile(accessToken, fileId);
+    if (!isCurrent()) return stopped;
+
+    if (!onDrive || onDrive.trashed) {
+      // Another account cannot see the file, and that looks the same as a file that is gone for good.
+      const mayBeAnothers = !onDrive && (seen.account ?? '') !== (account ?? '');
+      if (mayBeAnothers && !mayAdd && (await encoreDb.songs.count()) > 0) return { ok: false, ask: 'another account' };
+      await forgetLibraryFile(fileId);
+      continue;
+    }
+
+    const { modifiedTime, size, etag } = onDrive;
+    const hasMoved = labsDriveRemoteMovedSinceBaseline(labsDriveBaselineAt(seen.onDrive?.modifiedTime), onDrive);
+    if (hasMoved || seen.fileId !== fileId) {
+      const file = await readFile(accessToken, fileId, size);
+      if (!isCurrent()) return stopped;
+      if (!file.library && answer !== 'replace the file') return { ok: false, ask: 'file cannot be read' };
+      const merge = await changeState(seen, async (state) => {
+        if (state.fileId !== fileId) state.copies = [];
+        state.fileId = fileId;
+        state.account = account ?? state.account;
+        if (file.library) return mergeFile(state, file.text, file.library, modifiedTime);
+        state.onDrive = { modifiedTime };
+        return undefined;
+      });
+      if (!merge || !file.library) continue;
+      reportRowsPutBack('encore', merge.putBack);
+      const remoteOnlyCount = countChangedRows(merge.mine, merge.library);
+      if (remoteOnlyCount > 0) {
+        await keepSafetyCopy(merge.mine, isSmallSave);
+        const localOnlyCount = countChangedRows(file.library, merge.library);
+        if (localOnlyCount > 0) autoMerged = { localOnlyCount, remoteOnlyCount };
+      }
+      if (isShardedSyncEnabled()) await pullChangedShards(accessToken);
+      // The next look comes right before the upload, so that no other save slips in between.
+      if (merge.hasUnsent) continue;
+      return { ok: true, autoMerged };
+    }
+
+    const next = await changeState(seen, async (state) => {
+      const held = await readCopy(state.onDrive?.copyId);
+      const mine = await readLibrary();
+      // No merge ran, so nothing else would notice a row that a fault has dropped here.
+      const { library: whole, putBack } = withEveryRow(mine, held ? [mine, held] : [mine]);
+      if (putBack > 0) await writeLibrary(mine, whole);
+      const library = findUnsent(state, whole, held);
+      if (!library) return { putBack };
+      state.saves = { ...state.saves, [state.device]: (state.saves[state.device] ?? 0) + 1 };
+      const text = serializeRepertoireWire({
+        ...library,
+        exportedAt: clockAfter(held?.exportedAt ?? ''),
+        saves: state.saves,
+      });
+      return { putBack, upload: { text, copyId: await keepCopy(state, text, state.saves), edits: state.edits } };
+    });
+    if (!next) continue;
+    reportRowsPutBack('encore', next.putBack);
+    const { upload } = next;
+    if (!upload) return { ok: true, autoMerged };
+    if (!isCurrent()) return stopped;
+    try {
+      const written = await withinTime(WRITE_MS, (signal) =>
+        drivePatchJsonMedia(accessToken, fileId, upload.text, etag, signal),
+      );
+      void maybePinDailyDriveFileRevision(accessToken, fileId);
+      const isRecorded = await changeState(seen, async (state) => {
+        state.onDrive = { copyId: upload.copyId, modifiedTime: written.modifiedTime };
+        Object.assign(state, { sentEdits: upload.edits, syncedAt: new Date().toISOString() });
+        return true;
+      });
+      if (isRecorded) return { ok: true, autoMerged };
+    } catch (e) {
+      // Another device was faster, or somebody deleted the file. The next look tells.
+      if (!(e instanceof DriveHttpError && (e.status === 412 || e.status === 404))) throw e;
+    }
+  }
+  throw new LabsDriveRemoteChangedError('Encore');
+}
+
+/** Bring this device and Drive in step: merge what others saved, then send what Drive lacks. */
 export async function syncRepertoire(
   accessToken: string,
-  options?: RunInitialSyncOptions,
+  options: RepertoireSyncOptions = {},
 ): Promise<RepertoireSyncResult> {
-  const result = await runInitialSyncIfPossible(accessToken, options);
-  if (!result.analysis || result.analysis.bothEdited.length > 0) return result;
-  const { localOnly, remoteOnly } = result.analysis;
   try {
-    const merged = await pullThenSend(accessToken, await requireLibraryFileId());
-    if (!merged.ok) return merged;
-    return { ok: true, autoMerged: { localOnlyCount: localOnly.length, remoteOnlyCount: remoteOnly.length } };
+    return await bringInStep(accessToken, options);
   } catch (e) {
-    return { ok: false, error: messageOf(e) };
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
-}
-
-/** The small save after an edit. A row that both sides changed waits for the next full sync to ask. */
-export async function saveRepertoire(
-  accessToken: string,
-  writeGuard: PushRepertoireOptions['writeGuard'],
-): Promise<RepertoireSyncResult> {
-  const { repertoireFileId, lastRemoteModified } = await getSyncMeta();
-  if (!repertoireFileId) return { ok: true };
-  try {
-    const version = await driveGetFileMetadata(accessToken, repertoireFileId);
-    // Merge first when another device has saved since. The one retry is then left for a save that lands
-    // in the middle of this one.
-    return labsDriveRemoteMovedSinceBaseline(labsDriveBaselineAt(lastRemoteModified), version)
-      ? await pullThenSend(accessToken, repertoireFileId, { version })
-      : await sendLibrary(accessToken, repertoireFileId, { version, writeGuard });
-  } catch (e) {
-    return { ok: false, error: messageOf(e) };
-  }
-}
-
-/**
- * Resolve a conflict using per-row choices for the "both edited" rows. Non-conflicting rows are
- * always merged by `updatedAt` (newer wins).
- *
- * - choices entry `'local'`: keep this device's row, stamped now, so that it wins everywhere.
- * - choices entry `'remote'`: take the remote row. Exercise answers that only this device has stay.
- * - rows missing from `choices` default to whichever side is newer (auto-merge).
- *
- * The merge is saved here, then written over the version of the file that it was made from. When a row
- * has changed since `question` showed it, nothing is written and the result asks again.
- */
-export async function resolveConflictWithChoices(
-  accessToken: string,
-  choices: RowChoices,
-  question?: ConflictAnalysis,
-): Promise<RepertoireSyncResult> {
-  const repertoireFileId = await requireLibraryFileId();
-  const pull = await pullRepertoireFromDrive(accessToken, repertoireFileId, { choices, question });
-  if (pull.conflict) return { ok: false, conflict: pull.conflict, analysis: pull.analysis };
-  return sendLibrary(accessToken, repertoireFileId, {
-    version: pull.version,
-    writeGuard: { autoPushAllowed: true },
-  });
-}
-
-/** Merge Drive's copy without asking, the newer copy of each row winning, and write the result. */
-export async function resolveConflictUseRemoteThenPush(accessToken: string): Promise<RepertoireSyncResult> {
-  return resolveConflictWithChoices(accessToken, new Map());
-}
-
-export async function resolveConflictKeepLocal(accessToken: string): Promise<void> {
-  // User explicitly chose "keep this device" — an intentional replace of the cloud copy.
-  await pushRepertoireToDrive(accessToken, await requireLibraryFileId(), {
-    writeGuard: { autoPushAllowed: false, intentionalReplace: true },
-  });
 }

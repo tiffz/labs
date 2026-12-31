@@ -73,7 +73,7 @@ function makeRun(opts: {
       clientId: 'cid',
       playlistId: 'pl',
       songs: opts.songs,
-      saveSong: async (s) => {
+      saveSong: async (_from, s) => {
         captured.saved.push(s);
       },
       setProgress: () => {},
@@ -255,7 +255,7 @@ describe('runEncoreSpotifyPlaylistSync — deletion-aware sync', () => {
       clientId: 'cid',
       playlistId: 'pl',
       songs: [],
-      saveSong: async (s) => {
+      saveSong: async (_from, s) => {
         saved.push(s);
       },
       setProgress: () => {},

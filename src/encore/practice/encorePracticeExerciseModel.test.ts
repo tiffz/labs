@@ -14,14 +14,15 @@ import {
   applyPositionalLyricsFallback,
   mergeParsedNarrativeSectionsWithExisting,
   mergeParsedSectionsWithExisting,
+  newCharacterNineQuestionsRun,
   newLyricsInOwnWordsRun,
   newLyricsSectionNarrativeRun,
   nineQuestionsProgress,
   parseGeniusLyricsIntoSections,
   patchLyricsSectionLine,
-  removeRunForKind,
   serializeLyricsSectionsToRaw,
-  setSingleRunForKind,
+  songWithExerciseRun,
+  songWithoutExerciseRun,
   unmarkExerciseRunCompleted,
   touchExerciseRun,
 } from './encorePracticeExerciseModel';
@@ -503,27 +504,25 @@ describe('unmarkExerciseRunCompleted', () => {
   });
 });
 
-describe('single-run-per-kind helpers', () => {
+describe('the exercise runs of a song', () => {
   it('getSingleRunForKind prefers a draft over a completed run', () => {
     const r1 = newLyricsInOwnWordsRun();
     const r2 = markExerciseRunCompleted({ ...newLyricsInOwnWordsRun(), updatedAt: '2999-01-01T00:00:00Z' });
-    const song = setSingleRunForKind(blankSong(), r1);
+    const song = songWithExerciseRun(blankSong(), r1);
     const songWithBoth = { ...song, practiceExerciseRuns: [...(song.practiceExerciseRuns ?? []), r2] };
     const picked = getSingleRunForKind(songWithBoth, 'lyricsInOwnWords');
     expect(picked?.id).toBe(r1.id);
   });
 
-  it('setSingleRunForKind replaces all existing runs of that kind', () => {
-    const r1 = newLyricsInOwnWordsRun();
-    const r2 = newLyricsInOwnWordsRun();
-    const song = blankSong();
-    const after1 = setSingleRunForKind(song, r1);
-    const after2 = setSingleRunForKind(after1, r2);
-    expect(after2.practiceExerciseRuns?.filter((r) => r.kind === 'lyricsInOwnWords')).toHaveLength(1);
-    expect(after2.practiceExerciseRuns?.[0]?.id).toBe(r2.id);
+  it('typing in one run leaves another run of the same kind alone, since a second device may have started it', () => {
+    const here = newCharacterNineQuestionsRun();
+    const onThePhone = newCharacterNineQuestionsRun();
+    const song = { ...blankSong(), practiceExerciseRuns: [here, onThePhone] };
+    const typed = { ...here, answers: ['A sailor', ...here.answers.slice(1)] };
+    expect(songWithExerciseRun(song, typed).practiceExerciseRuns).toEqual([typed, onThePhone]);
   });
 
-  it('setSingleRunForKind does not touch runs of other kinds', () => {
+  it('adds a run beside the runs of other kinds', () => {
     const lyrics = newLyricsInOwnWordsRun();
     const seed: EncoreSong = {
       ...blankSong(),
@@ -536,16 +535,16 @@ describe('single-run-per-kind helpers', () => {
         answers: [],
       }],
     };
-    const after = setSingleRunForKind(seed, lyrics);
+    const after = songWithExerciseRun(seed, lyrics);
     const kinds = (after.practiceExerciseRuns ?? []).map((r) => r.kind).sort();
     expect(kinds).toEqual(['characterNineQuestions', 'lyricsInOwnWords']);
   });
 
-  it('removeRunForKind clears all runs of that kind', () => {
-    const r = newLyricsInOwnWordsRun();
-    const song = setSingleRunForKind(blankSong(), r);
-    const cleared = removeRunForKind(song, 'lyricsInOwnWords');
-    expect(getSingleRunForKind(cleared, 'lyricsInOwnWords')).toBeUndefined();
+  it('clearing an exercise removes the run that was shown, and no other', () => {
+    const shown = newLyricsInOwnWordsRun();
+    const older = markExerciseRunCompleted(newLyricsInOwnWordsRun());
+    const song = { ...blankSong(), practiceExerciseRuns: [older, shown] };
+    expect(songWithoutExerciseRun(song, shown.id).practiceExerciseRuns).toEqual([older]);
   });
 });
 

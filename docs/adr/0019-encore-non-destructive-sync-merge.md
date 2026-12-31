@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted (June 2026)
+Accepted (June 2026). The rule stands: filled content never loses to empty. Since December 2026 a
+three-way merge carries it out ([ADR 0020](0020-silent-union-sync-row-conflicts-only.md), amendment): the
+answers of an exercise merge one by one, and "richer copy wins" is gone. Without a common version, Encore
+still unites the exercises of both copies as described here. The functions named below no longer exist.
 
 ## Context
 
@@ -30,7 +33,9 @@ like "edited the title."** An empty/sparser copy with a newer clock silently des
 **Merge repertoire content non-destructively. Filled user content must never be lost to an
 empty or sparser copy — regardless of timestamps or coarse conflict choices.**
 
-Implemented in [`encoreRepertoireMerge.ts`](../../src/encore/drive/encoreRepertoireMerge.ts):
+Implemented at the time in `encoreRepertoireMerge.ts`, today in
+[`mergeThreeWay.ts`](../../src/encore/drive/mergeThreeWay.ts) and
+[`repertoireLibraryMerge.ts`](../../src/encore/drive/repertoireLibraryMerge.ts):
 
 1. **Sub-entity merge.** Exercise runs merge by stable run `id` (union — a run on only one side is
    kept). For the same id, a copy **with content always beats a copy with no content**, regardless

@@ -1,5 +1,5 @@
-import { encoreDb, markDirtyRow } from '../db/encoreDb';
-import { defaultRepertoireExtrasRow } from './repertoireWire';
+import { encoreDb } from '../db/encoreDb';
+import { saveRepertoireSettings } from '../db/libraryWrites';
 import { ensureEncoreDriveLayout } from './bootstrapFolders';
 import { applyEncoreDriveDuplicateDedup, type ApplyDriveDuplicateDedupResult } from './driveDuplicateDedup';
 import { scanEncoreDriveDuplicateUploads, type DriveDuplicateGroup } from './driveDuplicateDetection';
@@ -43,18 +43,14 @@ export async function reorganizeAllDriveUploads(accessToken: string): Promise<Re
     dedup = { ...applied, duplicateGroups: scan.groups.length };
   }
 
-  const now = new Date().toISOString();
-  const extrasRow = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow(now);
-  await encoreDb.repertoireExtras.put({
-    ...extrasRow,
-    driveContentIndex: mergeEncoreDriveContentIndex(extrasRow.driveContentIndex, scan.contentIndex),
-    updatedAt: now,
-  });
-  await markDirtyRow('extras', 'default', 'upsert');
+  const driveContentIndex = (await encoreDb.repertoireExtras.get('default'))?.driveContentIndex;
+  await saveRepertoireSettings(
+    { driveContentIndex },
+    { driveContentIndex: mergeEncoreDriveContentIndex(driveContentIndex, scan.contentIndex) },
+  );
 
   await ensureEncoreDriveLayout(accessToken);
-  const extras = (await encoreDb.repertoireExtras.get('default')) ?? defaultRepertoireExtrasRow(now);
-  const overrides = extras.driveUploadFolderOverrides;
+  const overrides = (await encoreDb.repertoireExtras.get('default'))?.driveUploadFolderOverrides;
   const [performanceVideos, attachments] = await Promise.all([
     reorganizeAllPerformanceVideos(accessToken, overrides),
     reorganizeAllSongAttachments(accessToken, overrides),

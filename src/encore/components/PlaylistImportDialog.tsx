@@ -71,6 +71,7 @@ import {
   crossSectionMovesForPlaylistRow,
 } from '../import/findExistingSongForImport';
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
+import type { EncoreActionsContextValue } from '../context/EncoreActionsContext';
 import { useEncoreBlockingJobs } from '../context/EncoreBlockingJobContext';
 import { useEncore } from '../context/EncoreContext';
 import { encoreDialogActionsSx, encoreDialogContentSx, encoreDialogTitleSx } from '../theme/encoreUiTokens';
@@ -348,7 +349,7 @@ export function PlaylistImportDialog(props: {
   spotifyLinked: boolean;
   /** Current library for merge/dedupe on import. */
   existingSongs: EncoreSong[];
-  onSaveSong: (song: EncoreSong) => Promise<void>;
+  onSaveSong: EncoreActionsContextValue['saveSong'];
   /** Reference imports add to reference recordings; backing imports add to backing tracks. */
   importPlacement?: 'reference' | 'backing';
 }): ReactElement {
@@ -727,11 +728,11 @@ export function PlaylistImportDialog(props: {
             const toSave = match
               ? mergeSongWithImport(match, song, { placement: importPlacement })
               : song;
-            await onSaveSong(toSave);
-            if (!match) librarySnapshot.push(toSave);
+            const stored = await onSaveSong(match, toSave);
+            if (!match) librarySnapshot.push(stored);
             else {
               const i = librarySnapshot.findIndex((s) => s.id === match.id);
-              if (i >= 0) librarySnapshot[i] = toSave;
+              if (i >= 0) librarySnapshot[i] = stored;
             }
             importDone += 1;
             setProgress(importTotal ? importDone / importTotal : null);

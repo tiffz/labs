@@ -13,22 +13,26 @@ import { alpha } from '@mui/material/styles';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
   ENCORE_PRACTICE_EXERCISE_CATALOG,
+  exerciseRunById,
   formatExerciseRunSummary,
   getSingleRunForKind,
   newCharacterNineQuestionsRun,
   newLyricsInOwnWordsRun,
   newLyricsSectionNarrativeRun,
-  removeRunForKind,
-  setSingleRunForKind,
+  songWithExerciseRun,
+  songWithoutExerciseRun,
 } from '../../practice/encorePracticeExerciseModel';
-import { recordDeletedExerciseRunIds } from '../../drive/encoreExerciseRunTombstones';
+import type { EncoreActionsContextValue } from '../../context/EncoreActionsContext';
 import type { EncoreBlockingJobsApi } from '../../context/EncoreBlockingJobContext';
 import type { EncorePracticeExerciseKind, EncorePracticeExerciseRun, EncoreSong } from '../../types';
 import { PracticeExerciseFocusDialog } from './PracticeExerciseFocusDialog';
 
 export type PracticeExercisesSectionProps = {
   song: EncoreSong;
-  onPersistSong: (next: EncoreSong) => void | Promise<void>;
+  /** Makes one change to the song: an exercise starts, or goes. */
+  onChangeSong: (mutate: (now: EncoreSong) => EncoreSong) => void;
+  /** An open exercise saves what is typed in it by itself. */
+  saveSong: EncoreActionsContextValue['saveSong'];
   googleAccessToken: string | null;
   /** Interactive Google sign-in, forwarded to the focus dialog so "Save to Google Docs"
    * can sign the user in inline instead of being disabled. */
@@ -58,25 +62,23 @@ function formatTimestamp(iso: string | undefined): string {
 
 export function PracticeExercisesSection({
   song,
-  onPersistSong,
+  onChangeSong,
+  saveSong,
   googleAccessToken,
   signInWithGoogle,
   withBlockingJob,
 }: PracticeExercisesSectionProps): ReactElement | null {
-  const [focusKind, setFocusKind] = useState<EncorePracticeExerciseKind | null>(null);
+  // The run itself, not its kind: another device may start the same exercise while this one is open.
+  const [openRun, setOpenRun] = useState<EncorePracticeExerciseRun | null>(null);
 
-  const closeDialog = useCallback(() => setFocusKind(null), []);
+  const closeDialog = useCallback(() => setOpenRun(null), []);
 
-  /**
-   * "Start" / "Continue" — same primary action, different label depending on whether a run
-   * already exists. We only ever keep one run per kind (see `setSingleRunForKind`), so starting
-   * fresh requires Clear first.
-   */
+  /** "Start" / "Continue" — same primary action, different label depending on whether a run already exists. */
   const onPrimaryActionForKind = useCallback(
     (kind: EncorePracticeExerciseKind) => {
       const existing = getSingleRunForKind(song, kind);
       if (existing) {
-        setFocusKind(kind);
+        setOpenRun(existing);
         return;
       }
       const run =
@@ -85,27 +87,22 @@ export function PracticeExercisesSection({
           : kind === 'lyricsSectionNarrative'
             ? newLyricsSectionNarrativeRun(song)
             : newCharacterNineQuestionsRun();
-      const nextSong = setSingleRunForKind(song, run);
-      onPersistSong({ ...nextSong, updatedAt: new Date().toISOString() });
-      setFocusKind(kind);
+      onChangeSong((now) => songWithExerciseRun(now, run));
+      setOpenRun(run);
     },
-    [song, onPersistSong],
+    [song, onChangeSong],
   );
 
   const onClearKind = useCallback(
     (kind: EncorePracticeExerciseKind) => {
-      const removedIds = (song.practiceExerciseRuns ?? [])
-        .filter((run) => run.kind === kind)
-        .map((run) => run.id);
-      void recordDeletedExerciseRunIds(removedIds);
-      const nextSong = removeRunForKind(song, kind);
-      onPersistSong({ ...nextSong, updatedAt: new Date().toISOString() });
+      const shown = getSingleRunForKind(song, kind);
+      if (shown) onChangeSong((now) => songWithoutExerciseRun(now, shown.id));
     },
-    [song, onPersistSong],
+    [song, onChangeSong],
   );
 
   const kinds = useMemo(() => Object.keys(ENCORE_PRACTICE_EXERCISE_CATALOG) as EncorePracticeExerciseKind[], []);
-  const focusedRun = focusKind ? getSingleRunForKind(song, focusKind) : null;
+  const focusedRun = openRun && (exerciseRunById(song, openRun.id) ?? openRun);
 
   // Every exercise is about lyrics, so an instrumental has none to do. Runs already started stay
   // visible: hiding them would look like lost work.
@@ -150,7 +147,7 @@ export function PracticeExercisesSection({
           );
         })}
       </Box>
-      {focusKind && focusedRun ? (
+      {focusedRun ? (
         <PracticeExerciseFocusDialog
           key={focusedRun.id}
           open
@@ -162,12 +159,8 @@ export function PracticeExercisesSection({
           googleAccessToken={googleAccessToken}
           signInWithGoogle={signInWithGoogle}
           withBlockingJob={withBlockingJob}
+          saveSong={saveSong}
           onClose={closeDialog}
-          onPersistSong={onPersistSong}
-          onClearDraft={() => {
-            onClearKind(focusKind);
-            closeDialog();
-          }}
         />
       ) : null}
     </Stack>

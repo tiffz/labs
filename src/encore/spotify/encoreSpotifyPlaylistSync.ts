@@ -81,7 +81,7 @@ export type RunEncoreSpotifyPlaylistSyncOptions = {
   clientId: string;
   playlistId: string;
   songs: EncoreSong[];
-  saveSong: (s: EncoreSong) => Promise<void>;
+  saveSong: (from: EncoreSong, to: EncoreSong) => Promise<unknown>;
   setProgress: (fraction: number) => void;
   /** Built for scoring / merge; typically matches playlist import semantics (`practicing` flag only). */
   stubPracticing: boolean;
@@ -169,7 +169,7 @@ export async function runEncoreSpotifyPlaylistSync(
       // nothing to do (and we'd be bumping `updatedAt` for no reason, which would muddy sync
       // ordering on other devices).
       if (localSong?.practicing) {
-        await saveSong(withPracticingToggle(localSong, false, now));
+        await saveSong(localSong, withPracticingToggle(localSong, false, now));
       }
     }
   }
@@ -186,11 +186,7 @@ export async function runEncoreSpotifyPlaylistSync(
       // would force `practicing: true` back on via `onMergedSong` (which the Practice caller
       // uses to flip the flag), undoing the user's deliberate removal. We still want the
       // merge so corrected metadata (album art, title) flows in — just not the practicing flip.
-      if (match.practiceRemovedAt) {
-        await saveSong({ ...merged, updatedAt: now });
-      } else {
-        await saveSong(onMergedSong(merged, now));
-      }
+      await saveSong(match, match.practiceRemovedAt ? merged : onMergedSong(merged, now));
     } else if (score >= IMPORT_MATCH_SUGGEST_MIN && score < autoMergeMin && match) {
       suggestions.push({ row, match, score });
     } else {

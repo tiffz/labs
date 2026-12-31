@@ -1,5 +1,5 @@
 import { encoreDb } from '../db/encoreDb';
-import { updatePerformance } from '../db/libraryWrites';
+import { updateLibraryRows } from '../db/libraryWrites';
 import type { EncoreDriveUploadFolderOverrides, EncorePerformance, EncoreSong } from '../types';
 import { syncPerformanceLegacyVideoFields } from '../utils/performanceVideoModel';
 import { syncPerformanceVideo, syncPerformanceVideoFileName } from './performanceShortcut';
@@ -90,16 +90,12 @@ export function syncSavedPerformanceVideoShortcuts(params: {
         }
       }
       if (newShortcutIds.size > 0) {
-        // Drive took a while. The performance may have been edited, synced or deleted since `toSave`.
-        await updatePerformance(toSave.id, (now) =>
-          syncPerformanceLegacyVideoFields({
-            ...now,
-            videos: now.videos?.map((v) => ({
-              ...v,
-              videoShortcutDriveFileId: newShortcutIds.get(v.id) ?? v.videoShortcutDriveFileId,
-            })),
-          }),
-        );
+        const videos = toSave.videos?.map((v) => ({
+          ...v,
+          videoShortcutDriveFileId: newShortcutIds.get(v.id) ?? v.videoShortcutDriveFileId,
+        }));
+        const to = syncPerformanceLegacyVideoFields({ ...toSave, videos });
+        await updateLibraryRows({ performances: [{ from: toSave, to }] });
         onUpdated();
       }
     } catch (err) {

@@ -7,7 +7,6 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { encoreDb } from '../db/encoreDb';
 import {
   deleteLibraryRows,
   saveLibraryRows,
@@ -31,38 +30,39 @@ import { useEncoreAuth } from './EncoreAuthContext';
 import { useEncoreLibraryExtras } from './EncoreLibraryContext';
 import { useEncoreSync } from './useEncoreSync';
 import { useEncoreBlockingJobs } from './EncoreBlockingJobContext';
-import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
+import { useLabsUndo, type LabsUndoCommit } from '../../shared/undo/LabsUndoContext';
+
+/** What a screen made of a row. `from` is the row that the screen started with, or null for a new one. */
+export interface RowChange<T> {
+  from: T | null;
+  to: T;
+}
+
+export interface SaveOptions {
+  /** Takes the undo step, to make one out of many. Without it, each save is an undo step of its own. */
+  takeUndo?: (step: LabsUndoCommit) => void;
+}
 
 /**
- * Mutation surface: every Encore-data write goes through here. Writes touch only the affected
- * Dexie row; the live query in {@link EncoreLibraryContext} re-emits the change. We no longer
- * `refreshLibrary()` the entire library after each save.
+ * Mutation surface: every Encore-data write goes through here. Only the difference between `from` and
+ * `to` is written, over the row as it is now: somebody may have changed it since the screen read it.
+ * The live query in {@link EncoreLibraryContext} re-emits the change.
  */
 export interface EncoreActionsContextValue {
-  /**
-   * Persist a song.
-   *
-   * Pass `silentUndo: true` for autosave-driven writes that should not push a per-tick undo entry
-   * (e.g. SongPage debounced autosave). When silent, the caller is responsible for pushing a
-   * single combined undo at the explicit commit boundary (e.g. on navigate-away).
-   */
-  saveSong: (song: EncoreSong, options?: { silentUndo?: boolean }) => Promise<void>;
+  /** Returns the song as it is stored now, with what others have changed meanwhile. */
+  saveSong: (from: EncoreSong | null, to: EncoreSong, options?: SaveOptions) => Promise<EncoreSong>;
   deleteSong: (id: string) => Promise<void>;
-  savePerformance: (p: EncorePerformance, options?: { silentUndo?: boolean }) => Promise<void>;
+  savePerformance: (from: EncorePerformance | null, to: EncorePerformance) => Promise<EncorePerformance>;
   deletePerformance: (id: string) => Promise<void>;
-  /**
-   * Atomic bulk write for songs. All rows are persisted in one Dexie transaction, one undo entry
-   * is pushed, and the debounced Drive push is triggered once. Use this for "set practicing on N",
-   * "add tag to N", row import flows.
-   */
-  bulkSaveSongs: (songs: EncoreSong[]) => Promise<void>;
+  /** Many songs in one transaction, as one undo step: "set practicing on N", "add tag to N", imports. */
+  bulkSaveSongs: (changes: RowChange<EncoreSong>[]) => Promise<void>;
   /** Atomic bulk delete for songs (also removes their performances). */
   bulkDeleteSongs: (ids: string[]) => Promise<void>;
-  /** Atomic bulk write for performances. */
-  bulkSavePerformances: (performances: EncorePerformance[]) => Promise<void>;
+  bulkSavePerformances: (changes: RowChange<EncorePerformance>[]) => Promise<void>;
   /** Atomic bulk delete for performances. */
   bulkDeletePerformances: (ids: string[]) => Promise<void>;
-  saveRepertoireExtras: (patch: RepertoireSettings) => Promise<void>;
+  /** Change the settings named in `to`. `from` holds them as the screen showed them. */
+  saveRepertoireExtras: (from: RepertoireSettings, to: RepertoireSettings) => Promise<void>;
   setOwnerDisplayName: (name: string) => Promise<void>;
   publishPublicSnapshot: (options?: BuildPublicSnapshotOptions) => Promise<{
     fileId: string;
@@ -78,119 +78,115 @@ export interface EncoreActionsContextValue {
 
 export const EncoreActionsContext = createContext<EncoreActionsContextValue | null>(null);
 
+function keptText([first, ...others]: string[]): string {
+  return others.length > 0
+    ? `Kept newer changes to ${first} and ${others.length} more.`
+    : `Kept a newer change to ${first}.`;
+}
+
 export function EncoreActionsProvider({ children }: { children: ReactNode }): ReactElement {
   const { googleAccessToken } = useEncoreAuth();
   const { effectiveDisplayName, repertoireExtras } = useEncoreLibraryExtras();
   const driveUploadFolderOverridesRef = useRef(repertoireExtras.driveUploadFolderOverrides);
   driveUploadFolderOverridesRef.current = repertoireExtras.driveUploadFolderOverrides;
-  const { scheduleBackgroundSync } = useEncoreSync();
+  const { scheduleBackgroundSync, showNotice } = useEncoreSync();
   const { withBlockingJob } = useEncoreBlockingJobs();
   const { push: pushUndo, isReplayingRef } = useLabsUndo();
 
   /** Finish a change to the library: send it to Drive soon, and make it one undo step. */
   const commit = useCallback(
-    async (write: Promise<LibraryWrite>, options?: { silentUndo?: boolean }) => {
+    async <Write extends LibraryWrite>(write: Promise<Write>, { takeUndo }: SaveOptions = {}): Promise<Write> => {
       // Read before the wait: what a running undo saves must not become an undo step of its own.
-      const canUndo = !isReplayingRef.current && !options?.silentUndo;
-      const { undo, redo } = await write;
+      const isReplaying = isReplayingRef.current;
+      const done = await write;
+      if (!done.isChange) return done;
       scheduleBackgroundSync();
-      if (!canUndo) return;
-      const thenSync = (step: () => Promise<void>) => async () => {
-        await step();
+      const thenSync = (step: () => Promise<string[]>) => async () => {
+        const kept = await step();
+        if (kept.length > 0) showNotice({ text: keptText(kept), severity: 'info' });
         scheduleBackgroundSync();
       };
-      pushUndo({ undo: thenSync(undo), redo: thenSync(redo) });
+      const step = { undo: thenSync(done.undo), redo: thenSync(done.redo) };
+      if (takeUndo) takeUndo(step);
+      else if (!isReplaying) pushUndo(step);
+      return done;
     },
-    [isReplayingRef, pushUndo, scheduleBackgroundSync],
+    [isReplayingRef, pushUndo, scheduleBackgroundSync, showNotice],
   );
 
   const saveSong = useCallback(
-    async (song: EncoreSong, options?: { silentUndo?: boolean }) => {
-      const previous = await encoreDb.songs.get(song.id);
-      const synced = syncSongLegacyMediaIds(song);
-      await commit(saveLibraryRows({ songs: [synced] }), options);
-      if (googleAccessToken && previous && previous.title !== synced.title) {
-        renameSongPerformanceVideoShortcuts(googleAccessToken, synced, driveUploadFolderOverridesRef.current);
+    async (from: EncoreSong | null, to: EncoreSong, options?: SaveOptions) => {
+      const { songs } = await commit(saveLibraryRows({ songs: [{ from, to: syncSongLegacyMediaIds(to) }] }), options);
+      const stored = songs[0]!;
+      if (googleAccessToken && from && from.title !== stored.title) {
+        renameSongPerformanceVideoShortcuts(googleAccessToken, stored, driveUploadFolderOverridesRef.current);
       }
+      return stored;
     },
     [commit, googleAccessToken],
   );
 
-  const deleteSong = useCallback(
-    async (id: string) => {
-      if (!(await encoreDb.songs.get(id))) return;
-      await commit(deleteLibraryRows({ songIds: [id] }));
-    },
-    [commit],
-  );
-
   const savePerformance = useCallback(
-    async (p: EncorePerformance, options?: { silentUndo?: boolean }) => {
-      const toSave = syncPerformanceLegacyVideoFields(normalizeEncorePerformance(p));
-      await commit(saveLibraryRows({ performances: [toSave] }), options);
+    async (from: EncorePerformance | null, to: EncorePerformance) => {
+      const tidied = syncPerformanceLegacyVideoFields(normalizeEncorePerformance(to));
+      const { performances } = await commit(saveLibraryRows({ performances: [{ from, to: tidied }] }));
+      const stored = performances[0]!;
       if (googleAccessToken) {
         syncSavedPerformanceVideoShortcuts({
           accessToken: googleAccessToken,
-          performance: toSave,
+          performance: stored,
           driveUploadFolderOverrides: driveUploadFolderOverridesRef.current,
           onUpdated: scheduleBackgroundSync,
         });
       }
+      return stored;
     },
     [commit, googleAccessToken, scheduleBackgroundSync],
   );
 
-  const deletePerformance = useCallback(
-    async (id: string) => {
-      if (!(await encoreDb.performances.get(id))) return;
-      await commit(deleteLibraryRows({ performanceIds: [id] }));
+  const bulkSaveSongs = useCallback(
+    async (changes: RowChange<EncoreSong>[]) => {
+      await commit(saveLibraryRows({ songs: changes.map(({ from, to }) => ({ from, to: syncSongLegacyMediaIds(to) })) }));
     },
     [commit],
   );
 
-  const bulkSaveSongs = useCallback(
-    async (songs: EncoreSong[]) => {
-      if (songs.length === 0) return;
-      await commit(saveLibraryRows({ songs: songs.map((s) => syncSongLegacyMediaIds(s)) }));
+  const bulkSavePerformances = useCallback(
+    async (changes: RowChange<EncorePerformance>[]) => {
+      await commit(saveLibraryRows({ performances: changes }));
     },
     [commit],
   );
 
   const bulkDeleteSongs = useCallback(
     async (ids: string[]) => {
-      if (ids.length === 0) return;
       await commit(deleteLibraryRows({ songIds: ids }));
-    },
-    [commit],
-  );
-
-  const bulkSavePerformances = useCallback(
-    async (performances: EncorePerformance[]) => {
-      if (performances.length === 0) return;
-      await commit(saveLibraryRows({ performances }));
     },
     [commit],
   );
 
   const bulkDeletePerformances = useCallback(
     async (ids: string[]) => {
-      if (ids.length === 0) return;
       await commit(deleteLibraryRows({ performanceIds: ids }));
     },
     [commit],
   );
 
+  const deleteSong = useCallback((id: string) => bulkDeleteSongs([id]), [bulkDeleteSongs]);
+  const deletePerformance = useCallback((id: string) => bulkDeletePerformances([id]), [bulkDeletePerformances]);
+
   const saveRepertoireExtras = useCallback(
-    (patch: RepertoireSettings) => commit(saveRepertoireSettings(patch)),
+    async (from: RepertoireSettings, to: RepertoireSettings) => {
+      await commit(saveRepertoireSettings(from, to));
+    },
     [commit],
   );
 
   const setOwnerDisplayName = useCallback(
     async (name: string) => {
-      const trimmed = name.trim();
-      await saveRepertoireExtras({ ownerDisplayName: trimmed || undefined });
+      await saveRepertoireExtras(repertoireExtras, { ownerDisplayName: name.trim() || undefined });
     },
-    [saveRepertoireExtras],
+    [repertoireExtras, saveRepertoireExtras],
   );
 
   const publishPublicSnapshot = useCallback(
@@ -207,8 +203,8 @@ export function EncoreActionsProvider({ children }: { children: ReactNode }): Re
     if (!googleAccessToken) throw new Error('Not signed in');
     return withBlockingJob('Organizing files in Google Drive…', () =>
       reorganizeAllDriveUploads(googleAccessToken),
-    );
-  }, [googleAccessToken, withBlockingJob]);
+    ).finally(scheduleBackgroundSync);
+  }, [googleAccessToken, scheduleBackgroundSync, withBlockingJob]);
 
   const value = useMemo<EncoreActionsContextValue>(
     () => ({

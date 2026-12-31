@@ -12,7 +12,6 @@ import {
   encoreDialogTitleSx,
 } from '../theme/encoreUiTokens';
 import { navigateEncore } from '../routes/encoreAppHash';
-import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
 import { NewSongDraftForm } from './song/NewSongDraftForm';
 import {
   draftToEncoreSong,
@@ -36,7 +35,7 @@ import {
  */
 export function AddSongDialog(props: { open: boolean; onClose: () => void }): React.ReactElement {
   const { open, onClose } = props;
-  const { saveSong, repertoireExtras } = useEncore();
+  const { saveSong } = useEncore();
 
   const [draft, setDraft] = useState<NewSongDraft>(EMPTY_NEW_SONG_DRAFT);
   const [saving, setSaving] = useState(false);
@@ -55,20 +54,17 @@ export function AddSongDialog(props: { open: boolean; onClose: () => void }): Re
     setSaving(true);
     setError(null);
     try {
-      const synced = applyTemplateProgressToSong(
-        draftToEncoreSong(draft),
-        repertoireExtras.milestoneTemplate,
-      );
-      await saveSong(synced);
+      const song = draftToEncoreSong(draft);
+      await saveSong(null, song);
       onClose();
       // Open the song page so the user can fill in the rest at their leisure.
-      navigateEncore({ kind: 'song', id: synced.id });
+      navigateEncore({ kind: 'song', id: song.id });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
-  }, [canSubmit, draft, onClose, repertoireExtras.milestoneTemplate, saveSong]);
+  }, [canSubmit, draft, onClose, saveSong]);
 
   return (
     <Dialog

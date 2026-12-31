@@ -1,6 +1,7 @@
 import type { EncoreDriveUploadFolderOverrides, EncorePerformance, EncoreSong } from '../types';
 import { driveCreateShortcut, driveGetFileMetadata, driveMoveFile, driveRenameFile } from './driveFetch';
 import { encoreDb, getSyncMeta } from '../db/encoreDb';
+import { updateLibraryRows } from '../db/libraryWrites';
 import { buildPerformanceVideoName, splitFileNameExtension } from './performanceVideoNaming';
 import { resolveDriveUploadFolderId } from './resolveDriveUploadFolder';
 
@@ -194,11 +195,9 @@ export async function reorganizeAllPerformanceVideos(
       );
       if (result.shortcutCreatedId) {
         shortcutsCreated += 1;
-        await encoreDb.performances.put({
-          ...p,
-          videoShortcutDriveFileId: result.shortcutCreatedId,
-          updatedAt: new Date().toISOString(),
-        });
+        const shortcut = { videoShortcutDriveFileId: result.shortcutCreatedId };
+        const videos = p.videos?.map((v) => (v.videoTargetDriveFileId === p.videoTargetDriveFileId ? { ...v, ...shortcut } : v));
+        await updateLibraryRows({ performances: [{ from: p, to: { ...p, ...shortcut, videos } }] });
       }
       if (result.renamed) renamed += 1;
       else if (!result.shortcutCreatedId) skipped += 1;

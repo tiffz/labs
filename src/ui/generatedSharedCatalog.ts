@@ -19765,6 +19765,193 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-test-devicehistories-ts-change",
+    "name": "Change",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-devicetab",
+    "name": "DeviceTab",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-history",
+    "name": "History",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-kinds",
+    "name": "Kinds",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person can do with each kind of thing: type texts in it, and put other things in it. `''` is the library.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-libraryapp",
+    "name": "LibraryApp",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-playhistory",
+    "name": "playHistory",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-question",
+    "name": "Question",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What the app asks: one side or the other. Usually that is one text each.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-randomhistory",
+    "name": "randomHistory",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-shrinkhistory",
+    "name": "shrinkHistory",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Drop what happens, piece by piece, for as long as the history still fails.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-token",
+    "name": "token",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-undostep",
+    "name": "UndoStep",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-view",
+    "name": "View",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-devicehistories-ts-world",
+    "name": "World",
+    "path": "src/shared/drive/test/deviceHistories.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What a person sees, by place. `song:1/title` holds a text. `song:1/tag:4` is a thing, and holds its own name.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "interface",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-test-inmemorydrivefake-ts-createinmemorydrivefake",
     "name": "createInMemoryDriveFake",
     "path": "src/shared/drive/test/inMemoryDriveFake.ts",
@@ -19868,6 +20055,36 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-interruptiontime",
+    "name": "InterruptionTime",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "When an interruption runs: before Drive gets the request, or between its answer and the app.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-drive-test-inmemorydrivefake-ts-requestfate",
+    "name": "RequestFate",
+    "path": "src/shared/drive/test/inMemoryDriveFake.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "What becomes of one request. A tab that has closed waits for no answer.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
     "id": "src-shared-drive-test-inmemorydrivefake-ts-servedinmemorydrive",
     "name": "ServedInMemoryDrive",
     "path": "src/shared/drive/test/inMemoryDriveFake.ts",
@@ -19889,195 +20106,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Answers `fetch` from an in-memory Drive, so a test can run an app's whole sync, `driveFetch.ts` included: `vi.stubGlobal('fetch', served.fetch)`. It knows files by id: metadata, content and content writes. Nobody has seen yet whether Drive lets a page read its ETag, so a sync has to be right both ways. Run its tests with `etagReadable` true and false.",
+    "description": "Answers `fetch` from an in-memory Drive, so a test can run an app's whole sync, `driveFetch.ts` included: `vi.stubGlobal('fetch', served.fetch)`. It knows files by id (metadata, content and content writes), lists of files, and new folders and JSON files. Nobody has seen yet whether Drive lets a page read its ETag, so a sync has to be right both ways. Run its tests with `etagReadable` true and false.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-describehistory",
-    "name": "describeHistory",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Short histories of two devices that share one library on Drive, played through an app's real sync. A history is a few steps: a person adds, edits, deletes or undoes on one device; a device saves or syncs. While it does, just before one of its Drive requests, someone may change a row, the other device may save, or the connection may drop. Then both devices sync until they should be done, and `playHistory` returns every rule that did not hold: - a row someone added is on both devices and on Drive; - the shared row holds the newest change to it, or the answer given when the app asked; - the app asks only about a row that both devices changed; - no save or sync ends in an error while the connection holds; - once everything agrees, more syncs write nothing.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-devicehistory",
-    "name": "DeviceHistory",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Short histories of two devices that share one library on Drive, played through an app's real sync. A history is a few steps: a person adds, edits, deletes or undoes on one device; a device saves or syncs. While it does, just before one of its Drive requests, someone may change a row, the other device may save, or the connection may drop. Then both devices sync until they should be done, and `playHistory` returns every rule that did not hold: - a row someone added is on both devices and on Drive; - the shared row holds the newest change to it, or the answer given when the app asked; - the app asks only about a row that both devices changed; - no save or sync ends in an error while the connection holds; - once everything agrees, more syncs write nothing.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-devicename",
-    "name": "DeviceName",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Short histories of two devices that share one library on Drive, played through an app's real sync. A history is a few steps: a person adds, edits, deletes or undoes on one device; a device saves or syncs. While it does, just before one of its Drive requests, someone may change a row, the other device may save, or the connection may drop. Then both devices sync until they should be done, and `playHistory` returns every rule that did not hold: - a row someone added is on both devices and on Drive; - the shared row holds the newest change to it, or the answer given when the app asked; - the app asks only about a row that both devices changed; - no save or sync ends in an error while the connection holds; - once everything agrees, more syncs write nothing.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-historystep",
-    "name": "HistoryStep",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Short histories of two devices that share one library on Drive, played through an app's real sync. A history is a few steps: a person adds, edits, deletes or undoes on one device; a device saves or syncs. While it does, just before one of its Drive requests, someone may change a row, the other device may save, or the connection may drop. Then both devices sync until they should be done, and `playHistory` returns every rule that did not hold: - a row someone added is on both devices and on Drive; - the shared row holds the newest change to it, or the answer given when the app asked; - the app asks only about a row that both devices changed; - no save or sync ends in an error while the connection holds; - once everything agrees, more syncs write nothing.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-interruption",
-    "name": "Interruption",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "What can happen just before one Drive request of a save or sync.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-playhistory",
-    "name": "playHistory",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Short histories of two devices that share one library on Drive, played through an app's real sync. A history is a few steps: a person adds, edits, deletes or undoes on one device; a device saves or syncs. While it does, just before one of its Drive requests, someone may change a row, the other device may save, or the connection may drop. Then both devices sync until they should be done, and `playHistory` returns every rule that did not hold: - a row someone added is on both devices and on Drive; - the shared row holds the newest change to it, or the answer given when the app asked; - the app asks only about a row that both devices changed; - no save or sync ends in an error while the connection holds; - once everything agrees, more syncs write nothing.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-randomhistory",
-    "name": "randomHistory",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Short histories of two devices that share one library on Drive, played through an app's real sync. A history is a few steps: a person adds, edits, deletes or undoes on one device; a device saves or syncs. While it does, just before one of its Drive requests, someone may change a row, the other device may save, or the connection may drop. Then both devices sync until they should be done, and `playHistory` returns every rule that did not hold: - a row someone added is on both devices and on Drive; - the shared row holds the newest change to it, or the answer given when the app asked; - the app asks only about a row that both devices changed; - no save or sync ends in an error while the connection holds; - once everything agrees, more syncs write nothing.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-shared-row",
-    "name": "SHARED_ROW",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Short histories of two devices that share one library on Drive, played through an app's real sync. A history is a few steps: a person adds, edits, deletes or undoes on one device; a device saves or syncs. While it does, just before one of its Drive requests, someone may change a row, the other device may save, or the connection may drop. Then both devices sync until they should be done, and `playHistory` returns every rule that did not hold: - a row someone added is on both devices and on Drive; - the shared row holds the newest change to it, or the answer given when the app asked; - the app asks only about a row that both devices changed; - no save or sync ends in an error while the connection holds; - once everything agrees, more syncs write nothing.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "const",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-shorthistories",
-    "name": "shortHistories",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Every history of two steps and then a save or sync that something lands in the middle of.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-shrinkhistory",
-    "name": "shrinkHistory",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Drop steps and interruptions for as long as the history still fails.",
-    "tags": [],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-syncreport",
-    "name": "SyncReport",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Short histories of two devices that share one library on Drive, played through an app's real sync. A history is a few steps: a person adds, edits, deletes or undoes on one device; a device saves or syncs. While it does, just before one of its Drive requests, someone may change a row, the other device may save, or the connection may drop. Then both devices sync until they should be done, and `playHistory` returns every rule that did not hold: - a row someone added is on both devices and on Drive; - the shared row holds the newest change to it, or the answer given when the app asked; - the app asks only about a row that both devices changed; - no save or sync ends in an error while the connection holds; - once everything agrees, more syncs write nothing.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "type",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-synctestdevice",
-    "name": "SyncTestDevice",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "One device with the app's real code behind it. A row is an id and the text a person would see.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-drive-test-twodevicehistories-ts-twodeviceworld",
-    "name": "TwoDeviceWorld",
-    "path": "src/shared/drive/test/twoDeviceHistories.ts",
-    "kind": "model",
-    "stability": "stable",
-    "owner": "shared-core",
-    "description": "Two devices that have both synced once, so each holds `SHARED_ROW` as it is on Drive.",
-    "tags": [
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "interface",
     "demoId": null
   },
   {

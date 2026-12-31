@@ -13,8 +13,12 @@ import {
   REPERTOIRE_FILE_NAME,
   PUBLIC_SNAPSHOT_FILE_NAME,
 } from './constants';
-import { getSyncMeta, patchSyncMeta } from '../db/encoreDb';
+import { encoreDb, getSyncMeta, markDirtyRows, patchSyncMeta } from '../db/encoreDb';
 import { escapeDriveQueryLiteral } from '../../shared/drive/escapeDriveQueryLiteral';
+import { withinTime } from './withinTime';
+
+/** The first lookup makes the folders that are missing, so it may take as long as an upload. */
+const LOOKUP_MS = 120_000;
 
 function qFolderInParent(name: string, parentId: string): string {
   return `name='${escapeDriveQueryLiteral(name)}' and mimeType='application/vnd.google-apps.folder' and '${parentId}' in parents and trashed=false`;
@@ -105,25 +109,38 @@ async function createEncoreDriveLayout(accessToken: string): Promise<EncoreDrive
     repertoireFileId = created.id;
   }
 
-  const snapshotFileId = pickPreferredDriveListFileId(snapList.files, priorMeta.snapshotFileId);
-
-  await patchSyncMeta({
+  const layout: EncoreDriveBootstrap = {
     rootFolderId,
     performancesFolderId,
     sheetMusicFolderId,
     recordingsFolderId,
     repertoireFileId,
-    snapshotFileId,
-  });
-
-  return {
-    rootFolderId,
-    performancesFolderId,
-    sheetMusicFolderId,
-    recordingsFolderId,
-    repertoireFileId,
-    snapshotFileId,
+    snapshotFileId: pickPreferredDriveListFileId(snapList.files, priorMeta.snapshotFileId),
   };
+  await encoreDb.transaction('rw', encoreDb.syncMeta, encoreDb.originals, encoreDb.dirtySync, async () => {
+    const meta = await getSyncMeta();
+    // Somebody may have signed in with another account while this lookup ran. Its folders stand.
+    if (layoutFromMeta(meta)) return;
+    await patchSyncMeta(layout);
+    if (!meta.rootFolderId || meta.rootFolderId === rootFolderId) return;
+    // The originals were in the folder before, so this one lacks them all.
+    await encoreDb.syncMeta.update('default', {
+      originalsFolderId: undefined,
+      originalsManifestFileId: undefined,
+      originalsSyncedClocks: undefined,
+    });
+    const originals = await encoreDb.originals.toCollection().primaryKeys();
+    await markDirtyRows(originals.map((rowId) => ({ kind: 'original', rowId })));
+  });
+  return layout;
+}
+
+/** The library file is gone or in the trash. Forget it, so that the next lookup finds another or makes one. */
+export async function forgetLibraryFile(repertoireFileId: string): Promise<void> {
+  await encoreDb.transaction('rw', encoreDb.syncMeta, async () => {
+    const { repertoireFileId: onRecord, ...meta } = await getSyncMeta();
+    if (onRecord === repertoireFileId) await encoreDb.syncMeta.put(meta);
+  });
 }
 
 export async function ensureEncoreDriveLayout(accessToken: string): Promise<EncoreDriveBootstrap> {
@@ -134,12 +151,12 @@ export async function ensureEncoreDriveLayout(accessToken: string): Promise<Enco
   const existing = encoreDriveLayoutInflight.get(accessToken);
   if (existing) return existing;
 
-  const started = (async (): Promise<EncoreDriveBootstrap> => {
+  const started = withinTime(LOOKUP_MS, async (): Promise<EncoreDriveBootstrap> => {
     const metaAgain = await getSyncMeta();
     const again = layoutFromMeta(metaAgain);
     if (again) return again;
     return createEncoreDriveLayout(accessToken);
-  })();
+  });
 
   const tracked = started.finally(() => {
     encoreDriveLayoutInflight.delete(accessToken);

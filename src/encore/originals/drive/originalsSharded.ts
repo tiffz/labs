@@ -391,7 +391,7 @@ async function pushOriginalsShardsOnce(accessToken: string, layout: OriginalsDri
     originalsManifestRevision: written.modifiedTime,
     originalsSyncedClocks: syncedClocks,
     lastSyncedOriginalsMaxUpdatedAt: localMax,
-    lastSuccessfulPushAt: new Date().toISOString(),
+    lastOriginalsPushAt: new Date().toISOString(),
   });
 
   return drainedEntries.length;

@@ -1,14 +1,8 @@
 import type {
   EncorePerformance,
   EncoreSong,
-  EncoreSongAttachment,
 } from '../types';
-import {
-  SONG_MERGE_POLICY,
-  mergeExerciseRunLists,
-  songExerciseAnswerCount,
-  songMergePolicyKeys,
-} from './encoreRepertoireMerge';
+import { isEmpty, mergeThreeWay } from './mergeThreeWay';
 
 /**
  * Generalized data-loss recovery from history (Drive revisions + local pre-sync snapshots).
@@ -87,105 +81,20 @@ const CATEGORY_SONG_FIELDS: Record<
   journal: ['journalMarkdown'],
 };
 
-function isBlankText(value: string | undefined | null): boolean {
-  return !value || value.trim().length === 0;
-}
+/** Add to `song` what only `older` has. What `song` has stands. */
+const withContentOf = (song: EncoreSong, older: EncoreSong): EncoreSong =>
+  mergeThreeWay(undefined, song, older, { stands: 'mine' }).merged;
 
-function unionById<T extends { id: string }>(
-  current: T[] | undefined,
-  history: T[] | undefined,
-): T[] | undefined {
-  if (!current?.length && !history?.length) return undefined;
-  const byId = new Map<string, T>();
-  for (const item of current ?? []) byId.set(item.id, item);
-  for (const item of history ?? []) if (!byId.has(item.id)) byId.set(item.id, item);
-  return [...byId.values()];
-}
-
-function unionAttachments(
-  current: EncoreSongAttachment[] | undefined,
-  history: EncoreSongAttachment[] | undefined,
-): EncoreSongAttachment[] | undefined {
-  if (!current?.length && !history?.length) return undefined;
-  const byKey = new Map<string, EncoreSongAttachment>();
-  for (const att of current ?? []) byKey.set(att.driveFileId, att);
-  for (const att of history ?? []) if (!byKey.has(att.driveFileId)) byKey.set(att.driveFileId, att);
-  return [...byKey.values()];
-}
-
-function unionStrings(
-  current: string[] | undefined,
-  history: string[] | undefined,
-): string[] | undefined {
-  if (!current?.length && !history?.length) return undefined;
-  const set = new Set<string>([...(current ?? []), ...(history ?? [])]);
-  return [...set];
-}
-
-/**
- * Union one historical copy into the accumulator. Accumulator content always wins for scalars.
- *
- * Driven field-by-field from {@link SONG_MERGE_POLICY} (see `encoreRepertoireMerge.ts`): every
- * `EncoreSong` key is routed by its disposition, so a newly added synced field cannot be silently
- * dropped from the richest-copy reconstruction — it must be classified in the policy (compile-
- * enforced) and is processed here at runtime. `acc` (the richer/current copy) wins scalars; `hist`
- * only contributes content `acc` is missing.
- */
-function unionSongPair(acc: EncoreSong, hist: EncoreSong): EncoreSong {
-  const next: EncoreSong = { ...acc };
-  const write = (key: keyof EncoreSong, value: unknown) => {
-    (next as unknown as Record<string, unknown>)[key] = value;
-  };
-
-  for (const key of songMergePolicyKeys()) {
-    const policy = SONG_MERGE_POLICY[key];
-    switch (policy) {
-      case 'lww':
-        // `acc` wins: next[key] already carries the accumulator's value.
-        break;
-      case 'exercise-runs': {
-        const runs = mergeExerciseRunLists(acc.practiceExerciseRuns, hist.practiceExerciseRuns);
-        if (runs) next.practiceExerciseRuns = runs;
-        break;
-      }
-      case 'union-by-id': {
-        const merged = unionById<{ id: string }>(
-          acc[key] as { id: string }[] | undefined,
-          hist[key] as { id: string }[] | undefined,
-        );
-        if (merged) write(key, merged);
-        break;
-      }
-      case 'union-by-drive-file-id': {
-        const merged = unionAttachments(acc.attachments, hist.attachments);
-        if (merged) next.attachments = merged;
-        break;
-      }
-      case 'union-scalar-set': {
-        const merged = unionStrings(acc.recordingDriveFileIds, hist.recordingDriveFileIds);
-        if (merged) next.recordingDriveFileIds = merged;
-        break;
-      }
-      case 'preserve-filled-text': {
-        const accText = acc[key] as string | undefined;
-        const histText = hist[key] as string | undefined;
-        if (isBlankText(accText) && !isBlankText(histText)) write(key, histText);
-        break;
-      }
-      case 'preserve-filled-scalar': {
-        const accVal = acc[key] as string | undefined;
-        const histVal = hist[key] as string | undefined;
-        write(key, accVal ?? histVal);
-        break;
-      }
-      default: {
-        const exhaustive: never = policy;
-        throw new Error(`Unhandled song merge policy: ${String(exhaustive)}`);
-      }
-    }
-  }
-
-  return next;
+/** How many exercise fields hold somebody's words. */
+function answerCount(song: EncoreSong | undefined): number {
+  const texts = (song?.practiceExerciseRuns ?? []).flatMap((run): (string | undefined)[] => {
+    if (run.kind === 'characterNineQuestions') return run.answers ?? [];
+    if (run.kind === 'lyricsSectionNarrative') return (run.sections ?? []).map((section) => section.narrative);
+    return [...(run.sections ?? []).flatMap((section) => section.lines ?? []), ...(run.lines ?? [])].map(
+      (line) => line.rewrite,
+    );
+  });
+  return texts.filter((text) => !isEmpty(text)).length;
 }
 
 function mediaRefCount(song: EncoreSong): number {
@@ -206,7 +115,7 @@ function pluralize(count: number, singular: string, plural = `${singular}s`): st
 function buildDeltas(current: EncoreSong | undefined, recovered: EncoreSong): RecoveryDelta[] {
   const deltas: RecoveryDelta[] = [];
 
-  const answerGain = songExerciseAnswerCount(recovered) - (current ? songExerciseAnswerCount(current) : 0);
+  const answerGain = answerCount(recovered) - answerCount(current);
   if (answerGain > 0) {
     deltas.push({ category: 'exerciseAnswers', count: answerGain, label: pluralize(answerGain, 'answer') });
   }
@@ -221,10 +130,10 @@ function buildDeltas(current: EncoreSong | undefined, recovered: EncoreSong): Re
     deltas.push({ category: 'miscResources', count: miscGain, label: pluralize(miscGain, 'resource') });
   }
 
-  if (isBlankText(current?.lyricsSourceGenius) && !isBlankText(recovered.lyricsSourceGenius)) {
+  if (isEmpty(current?.lyricsSourceGenius) && !isEmpty(recovered.lyricsSourceGenius)) {
     deltas.push({ category: 'lyrics', count: 1, label: 'lyrics' });
   }
-  if (isBlankText(current?.journalMarkdown) && !isBlankText(recovered.journalMarkdown)) {
+  if (isEmpty(current?.journalMarkdown) && !isEmpty(recovered.journalMarkdown)) {
     deltas.push({ category: 'journal', count: 1, label: 'journal' });
   }
 
@@ -281,11 +190,11 @@ export function buildDataRecoveryPlan(
     let sourceModifiedTime: string | undefined;
     if (currentSong) {
       recoveredSong = { ...currentSong };
-      for (const h of historical) recoveredSong = unionSongPair(recoveredSong, h.song);
+      for (const h of historical) recoveredSong = withContentOf(recoveredSong, h.song);
     } else if (historical.length > 0) {
       recoveredSong = { ...historical[0].song };
       sourceModifiedTime = historical[0].snap.modifiedTime;
-      for (const h of historical.slice(1)) recoveredSong = unionSongPair(recoveredSong, h.song);
+      for (const h of historical.slice(1)) recoveredSong = withContentOf(recoveredSong, h.song);
     } else {
       // Song id only came from a deleted performance; nothing to reconstruct for the row itself.
       recoveredSong = minimalSongRow(songId);
@@ -329,11 +238,11 @@ export function buildDataRecoveryPlan(
 /** A rough "how much content" score used to pick the richest historical base for a deleted song. */
 function contentScore(song: EncoreSong): number {
   return (
-    songExerciseAnswerCount(song) +
+    answerCount(song) +
     mediaRefCount(song) +
     (song.miscResources?.length ?? 0) +
-    (isBlankText(song.lyricsSourceGenius) ? 0 : 1) +
-    (isBlankText(song.journalMarkdown) ? 0 : 1)
+    (isEmpty(song.lyricsSourceGenius) ? 0 : 1) +
+    (isEmpty(song.journalMarkdown) ? 0 : 1)
   );
 }
 
@@ -372,7 +281,7 @@ export function buildSongRestore(
   }
 
   if (fieldCategories.length === 0) return undefined;
-  const richest = unionSongPair(liveSong, entry.recoveredSong);
+  const richest = withContentOf(liveSong, entry.recoveredSong);
   const next: EncoreSong = { ...liveSong };
   for (const category of fieldCategories) {
     for (const field of CATEGORY_SONG_FIELDS[category]) {

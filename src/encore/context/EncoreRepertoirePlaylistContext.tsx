@@ -110,7 +110,7 @@ export function EncoreRepertoirePlaylistProvider(props: { children: ReactNode })
             encoreSongStubFromSpotifyPlaylistRow(row, { practicing: false }),
             pendingPlaylistImportTags,
           );
-          await saveSong(stub);
+          await saveSong(null, stub);
           i += 1;
           setProgress(list.length ? i / list.length : null);
         }
@@ -125,13 +125,11 @@ export function EncoreRepertoirePlaylistProvider(props: { children: ReactNode })
 
   const mergeSuggestion = useCallback(
     async (item: EncorePlaylistImportSuggestRow) => {
-      const now = new Date().toISOString();
       const incoming = encoreStubWithPlaylistImportTags(
         encoreSongStubFromSpotifyPlaylistRow(item.row, { practicing: false }),
         pendingPlaylistImportTags,
       );
-      const merged = mergeSongWithImport(item.match, incoming);
-      await saveSong({ ...merged, updatedAt: now });
+      await saveSong(item.match, mergeSongWithImport(item.match, incoming));
       setImportSuggestions((cur) => {
         if (!cur) return null;
         const next = cur.filter((x) => x.row.trackId !== item.row.trackId);
@@ -147,7 +145,7 @@ export function EncoreRepertoirePlaylistProvider(props: { children: ReactNode })
         encoreSongStubFromSpotifyPlaylistRow(item.row, { practicing: false }),
         pendingPlaylistImportTags,
       );
-      await saveSong(stub);
+      await saveSong(null, stub);
       setImportSuggestions((cur) => {
         if (!cur) return null;
         const next = cur.filter((x) => x.row.trackId !== item.row.trackId);

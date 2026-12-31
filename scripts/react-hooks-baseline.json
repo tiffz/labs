@@ -235,9 +235,6 @@
     "src/encore/hooks/useEncoreOriginalDraftUndo.ts": {
       "react-hooks/refs": 1
     },
-    "src/encore/hooks/useEncoreSongDraftUndo.ts": {
-      "react-hooks/refs": 1
-    },
     "src/encore/originals/components/chart/OriginalsPaintSectionHeading.tsx": {
       "react-hooks/refs": 4
     },

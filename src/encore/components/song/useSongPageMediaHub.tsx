@@ -200,11 +200,10 @@ export type UseSongPageMediaHubArgs = {
   spotifyLinked: boolean;
   /** Optional Drive folder ids for new uploads (Repertoire settings). */
   driveUploadFolderOverrides?: EncoreDriveUploadFolderOverrides | null;
-  persistAfterMetadataRefresh?: (song: EncoreSong) => Promise<void>;
   /** When false, skip building heavy resource group JSX (keep-alive hidden Practice tab). */
   hubActive?: boolean;
-  /** When set, structural edits (remove, reorder) push discrete undo steps. */
-  applySongDraftChange?: (mutator: (before: EncoreSong) => EncoreSong) => void;
+  /** Structural edits (remove, reorder): each is one undo step. */
+  applySongDraftChange: (mutator: (before: EncoreSong) => EncoreSong) => void;
 };
 
 export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMediaHubBundle {
@@ -219,9 +218,8 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
     signInWithGoogle,
     spotifyLinked,
     driveUploadFolderOverrides = null,
-    persistAfterMetadataRefresh,
     hubActive = true,
-    applySongDraftChange,
+    applySongDraftChange: updateDraft,
   } = props;
   const { withBlockingJob } = useEncoreBlockingJobs();
   const { uploadWithDuplicateCheck, registerUploadedDriveFile } = useEncoreDriveUploadDedup();
@@ -263,17 +261,6 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
   const [backingAddMenuAnchor, setBackingAddMenuAnchor] = useState<HTMLElement | null>(null);
   const [refMediaPasteError, setRefMediaPasteError] = useState<string | null>(null);
   const [backingMediaPasteError, setBackingMediaPasteError] = useState<string | null>(null);
-
-  const updateDraft = useCallback(
-    (mutator: (before: EncoreSong) => EncoreSong) => {
-      if (applySongDraftChange) {
-        applySongDraftChange(mutator);
-        return;
-      }
-      setDraft((d) => (d ? mutator(d) : d));
-    },
-    [applySongDraftChange, setDraft],
-  );
 
   const onPracticeResourceChange = useCallback<PracticeResourceSongChange>(
     (updater) => {
@@ -672,9 +659,8 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
       setSpotifyMetaMessage('Spotify client id is not configured.');
       return;
     }
-    const d = draft;
-    if (!d) return;
-    const pid = spotifyDataSourceTrackId(d);
+    if (!draft) return;
+    const pid = spotifyDataSourceTrackId(draft);
     if (!pid) {
       setSpotifyMetaMessage('No song info source (Spotify) is set for this song.');
       return;
@@ -687,9 +673,7 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
         return;
       }
       const track = await fetchSpotifyTrack(token, pid);
-      const merged = mergeSpotifyTrackWebMetadata(d, track);
-      setDraft(merged);
-      await persistAfterMetadataRefresh?.(merged);
+      setDraft((d) => d && mergeSpotifyTrackWebMetadata(d, track));
       setSpotifyMetaMessage(
         'Updated from Spotify: title, artist, artwork, and Spotify link labels.'
       );
@@ -698,7 +682,7 @@ export function useSongPageMediaHub(props: UseSongPageMediaHubArgs): SongPageMed
     } finally {
       setSpotifyMetaLoading(false);
     }
-  }, [clientId, draft, spotifyLinked, persistAfterMetadataRefresh, setDraft]);
+  }, [clientId, draft, spotifyLinked, setDraft]);
   const encoreDriveUploadLabel = useCallback(
     (suffix: string) => `${draft?.title?.trim() || 'Untitled song'} · ${suffix}`,
     [draft?.title],

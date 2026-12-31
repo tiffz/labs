@@ -10,19 +10,19 @@
 
 ## Defense in depth (layers)
 
-| Layer                         | What it protects                              | Where                                                                                                                                                        |
-| ----------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **1. Local working copy**     | Offline edits survive refresh                 | Dexie / reducer — always write locally first                                                                                                                 |
-| **2. Auto-push gate**         | Empty/sparse device cannot clobber rich cloud | `labsDriveSyncGuard.ts` — no push until pull or manual backup                                                                                                |
-| **3. Merge safety**           | Filled beats empty; union by stable id        | `encoreRepertoireMerge.ts` (ADR 0019); portfolio `*DriveMerge.ts`                                                                                            |
-| **4. Tombstones**             | Deletes/removals do not resurrect on pull     | Envelope + merge filter — see § Deletion                                                                                                                     |
-| **5. Pre-merge undo**         | Roll back a bad pull/merge on this device     | `*UndoSnapshots.ts` + Restore dialog                                                                                                                         |
-| **6. Drive revision history** | Recover after cloud overwrite                 | Encore: `encoreRecoveryRunner.ts`; portfolio: `labsPortfolioDriveHistoryRecovery` MVP + Drive versions                                                       |
-| **7. Tab-close flush**        | Local-only window before push                 | Encore + portfolio `useLabsDrivePortfolioAutoSync` (`visibilitychange→hidden`, `pagehide`) + persisted needs-push flag (localStorage, survives tab kill)     |
-| **8. Forgiving UX**           | User cannot pick blindly                      | Content-aware conflict copy; Undo last sync; blocking jobs during bulk work                                                                                  |
-| **9. Parse-fail loud**        | Corrupt cloud file cannot look like "empty"   | `LabsDriveProgressUnreadableError` — pull throws, auto-push stays gated (factory + Stanza)                                                                   |
-| **10. Multi-tab Web Lock**    | Two tabs cannot interleave pull/merge/push    | `withLabsDriveSyncLock` (`labsDriveSyncLock.ts`) around every pull + flush critical section — portfolio apps + Stanza. **Encore does without one** (‖ below) |
-| **11. Last check on a merge** | A fault in a merge cannot drop a row unseen   | `labsDriveKeepEveryRow.ts`: a row that vanished with no delete record goes back in, and the crash alarm gets the count. Encore only, so far                  |
+| Layer                         | What it protects                              | Where                                                                                                                                                                                      |
+| ----------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1. Local working copy**     | Offline edits survive refresh                 | Dexie / reducer — always write locally first                                                                                                                                               |
+| **2. Auto-push gate**         | Empty/sparse device cannot clobber rich cloud | `labsDriveSyncGuard.ts` — no push until pull or manual backup. Encore merges before every send                                                                                             |
+| **3. Merge safety**           | Filled beats empty; union by stable id        | Encore: `mergeThreeWay.ts` + `repertoireLibraryMerge.ts` (ADR 0019, 0020); portfolio `*DriveMerge.ts`                                                                                      |
+| **4. Tombstones**             | Deletes/removals do not resurrect on pull     | Envelope + merge filter — see § Deletion                                                                                                                                                   |
+| **5. Pre-merge undo**         | Roll back a bad pull/merge on this device     | `*UndoSnapshots.ts` + Restore dialog                                                                                                                                                       |
+| **6. Drive revision history** | Recover after cloud overwrite                 | Encore: `encoreRecoveryRunner.ts`; portfolio: `labsPortfolioDriveHistoryRecovery` MVP + Drive versions                                                                                     |
+| **7. Tab-close flush**        | Local-only window before push                 | Encore + portfolio `useLabsDrivePortfolioAutoSync` (`visibilitychange→hidden`, `pagehide`) + persisted needs-push flag (localStorage, survives tab kill)                                   |
+| **8. Forgiving UX**           | User cannot pick blindly                      | Content-aware conflict copy; Undo last sync; blocking jobs during bulk work                                                                                                                |
+| **9. Parse-fail loud**        | Corrupt cloud file cannot look like "empty"   | `LabsDriveProgressUnreadableError` — pull throws, auto-push stays gated (factory + Stanza)                                                                                                 |
+| **10. Multi-tab Web Lock**    | Two tabs cannot interleave pull/merge/push    | `withLabsDriveSyncLock` (`labsDriveSyncLock.ts`) around every pull + flush critical section — portfolio apps + Stanza. **Encore does without one** (‖ below)                               |
+| **11. Last check on a merge** | A fault cannot drop a row unseen              | `labsDriveKeepEveryRow.ts`: a row that vanished with no delete record goes back in, and the crash alarm gets the count. Encore only, so far: on every merge, and on every send without one |
 
 No single layer is sufficient. **Agents must not remove or bypass a layer** without an ADR and replacement.
 
@@ -30,14 +30,14 @@ No single layer is sufficient. **Agents must not remove or bypass a layer** with
 
 ## Synced vs local-only (by app)
 
-| App          | Synced to Drive                                                                                                                                                                          | Local-only (not in backup)                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **Encore**   | Repertoire JSON (songs, performances, extras, exercise runs, media **refs**); Originals shards; upload bytes in `Encore_App/`                                                            | Dirty-sync queue; upload caches                                               |
-| **Stanza**   | `progress.json`; `main_audio/`, `stem_audio/` blobs; tombstones                                                                                                                          | `localAudioBlob`, thumbnails, analysis cache                                  |
-| **Scales**   | Full progress envelope (exercises, tiers, history)                                                                                                                                       | Session snapshot, audio prefs                                                 |
-| **Gesture**  | `progress.json`; pack metadata + `packFiles` index; draw history; tombstones; photo bytes in Drive folders                                                                               | Preview/session media cache; upload staging                                   |
-| **Zine Box** | `progress.json`; comic PDFs in `comics/`; tombstones + stack membership removals                                                                                                         | Sample fixtures; blobs until uploaded                                         |
-| **Lyrefly**  | `progress.json` (gallery summaries + project tombstones); full project package (`project.json`, layout, script, page/visual-dev JSON + blobs, archive, snapshots) under `projects/{id}/` | `dirtySync` ledger; page reference/mockup/character rows (not in package yet) |
+| App          | Synced to Drive                                                                                                                                                                          | Local-only (not in backup)                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **Encore**   | Repertoire JSON (songs, performances, settings, exercise runs, media **refs**); Originals shards; upload bytes in `Encore_App/`                                                          | Last versions of the file, open questions, push marks of originals; upload caches |
+| **Stanza**   | `progress.json`; `main_audio/`, `stem_audio/` blobs; tombstones                                                                                                                          | `localAudioBlob`, thumbnails, analysis cache                                      |
+| **Scales**   | Full progress envelope (exercises, tiers, history)                                                                                                                                       | Session snapshot, audio prefs                                                     |
+| **Gesture**  | `progress.json`; pack metadata + `packFiles` index; draw history; tombstones; photo bytes in Drive folders                                                                               | Preview/session media cache; upload staging                                       |
+| **Zine Box** | `progress.json`; comic PDFs in `comics/`; tombstones + stack membership removals                                                                                                         | Sample fixtures; blobs until uploaded                                             |
+| **Lyrefly**  | `progress.json` (gallery summaries + project tombstones); full project package (`project.json`, layout, script, page/visual-dev JSON + blobs, archive, snapshots) under `projects/{id}/` | `dirtySync` ledger; page reference/mockup/character rows (not in package yet)     |
 
 **Rule:** If the UI shows it as “saved” or “backed up,” it must appear in the envelope **or** a documented sidecar path with upload **before** envelope write. See Stanza `main_audio/` parity in `stanza-drive-sync.mdc`.
 
@@ -47,53 +47,49 @@ No single layer is sufficient. **Agents must not remove or bypass a layer** with
 
 New sync work must use `createLabsPortfolioDriveBackup`; custom hooks require an allowlist entry with rationale in [`labsPortfolioDriveHookGuardrails.test.ts`](../src/shared/drive/labsPortfolioDriveHookGuardrails.test.ts). Byte uploads are uniform: every app goes through the shared `driveFetch` upload path, which delegates to chunked resumable upload with 308-range recovery (`driveResumableUpload.ts`).
 
-| App          | Stack                                                          | Conflict policy                                      | Tombstones                                                                | Sidecar bytes                                |
-| ------------ | -------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
-| **Encore**   | Bespoke (`EncoreSyncContext` + `repertoireSync`)               | Silent auto-merge; row review dialog (ADR 0019/0020) | Exercise-run + song/performance tombstones (`encoreRepertoireTombstones`) | Upload bytes in `Encore_App/`                |
-| **Stanza**   | Custom hook (allowlisted) — media hydrate + overlay dual-write | Row review (ADR 0020)                                | `stanzaDriveTombstones` + YouTube tombstones                              | `main_audio/`, `stem_audio/` before envelope |
-| **Scales**   | Factory                                                        | Silent union (ADR 0020)                              | n/a — no delete UX yet (add before shipping deletes)                      | None (JSON only)                             |
-| **Gesture**  | Factory (folder reconcile + photo reindex via sidecar hooks)   | Silent union + row review (ADR 0020)                 | `gestureDriveTombstones`                                                  | Photo bytes in Drive pack folders            |
-| **Zine Box** | Factory                                                        | Silent union (ADR 0020)                              | Zine tombstones + stack membership removals                               | Comic PDFs in `comics/`                      |
-| **Lyrefly**  | Factory                                                        | Silent union (ADR 0020)                              | `lyreflyDriveTombstones` (projects)                                       | Project packages under `projects/{id}/`      |
+| App          | Stack                                                          | Conflict policy                                                 | Tombstones                                                                           | Sidecar bytes                                |
+| ------------ | -------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------- |
+| **Encore**   | Bespoke (`EncoreSyncContext` + `repertoireSync`)               | Three-way merge; asks about single fields (ADR 0020, amendment) | Songs, performances, exercise runs, originals: `id -> deletedAt` in the library file | Upload bytes in `Encore_App/`                |
+| **Stanza**   | Custom hook (allowlisted) — media hydrate + overlay dual-write | Row review (ADR 0020)                                           | `stanzaDriveTombstones` + YouTube tombstones                                         | `main_audio/`, `stem_audio/` before envelope |
+| **Scales**   | Factory                                                        | Silent union (ADR 0020)                                         | n/a — no delete UX yet (add before shipping deletes)                                 | None (JSON only)                             |
+| **Gesture**  | Factory (folder reconcile + photo reindex via sidecar hooks)   | Silent union + row review (ADR 0020)                            | `gestureDriveTombstones`                                                             | Photo bytes in Drive pack folders            |
+| **Zine Box** | Factory                                                        | Silent union (ADR 0020)                                         | Zine tombstones + stack membership removals                                          | Comic PDFs in `comics/`                      |
+| **Lyrefly**  | Factory                                                        | Silent union (ADR 0020)                                         | `lyreflyDriveTombstones` (projects)                                                  | Project packages under `projects/{id}/`      |
 
 ---
 
 ## Guard parity matrix
 
-| Guard                                | Encore      | Stanza                 | Scales             | Gesture          | Zine Box       | Lyrefly    |
-| ------------------------------------ | ----------- | ---------------------- | ------------------ | ---------------- | -------------- | ---------- |
-| Auto-push gated until pull           | ✅          | ✅                     | ✅                 | ✅               | ✅             | ✅         |
-| Pre-merge undo snapshot              | ✅          | ✅ (Dexie)             | ✅                 | ✅               | ✅             | ✅         |
-| Delete tombstones + merge filter     | ✅†         | ✅                     | n/a‡               | ✅               | ✅             | ✅         |
-| Multi-tab Web Lock                   | ❌‖         | ✅                     | ✅                 | ✅               | ✅             | ✅         |
-| Content-aware merge (filled > empty) | ✅ ADR 0019 | markers/mix heuristics | sparse-remote test | union + tags     | union + stacks | union      |
-| Conflict UI when stakes are high     | row review  | row review (ADR 0020)  | row review         | row review       | row review     | row review |
-| 412 etag retry on push               | ✅          | ✅                     | ✅                 | ✅               | ✅             | ✅         |
-| Writes only over the version merged  | ✅††        | ✅                     | ✅                 | ✅               | ✅             | ✅††       |
-| Visibility/tab-close push flush      | ✅¶         | ✅¶                    | ✅¶                | ✅¶              | ✅¶            | ✅¶        |
-| In-app Drive revision recovery       | ✅          | ✅ portfolio MVP       | ✅ portfolio MVP   | ✅ portfolio MVP | ✅             | ✅         |
-| Core CRUD without Google             | ✅          | ✅                     | ✅                 | ❌ (packs)§      | ✅             | ✅         |
-| Merge/delete regression tests        | ✅ unit     | ✅ unit                | ✅ unit            | ✅ unit          | ✅ unit        | ✅ unit    |
-| E2e merge/tombstone smoke            | ✅ shared   | ✅ shared              | ✅ shared          | ✅ shared        | ✅ shared      | ✅ shared  |
+| Guard                                | Encore       | Stanza                 | Scales             | Gesture          | Zine Box       | Lyrefly    |
+| ------------------------------------ | ------------ | ---------------------- | ------------------ | ---------------- | -------------- | ---------- |
+| Auto-push gated until pull           | ✅           | ✅                     | ✅                 | ✅               | ✅             | ✅         |
+| Pre-merge undo snapshot              | ✅           | ✅ (Dexie)             | ✅                 | ✅               | ✅             | ✅         |
+| Delete tombstones + merge filter     | ✅†          | ✅                     | n/a‡               | ✅               | ✅             | ✅         |
+| Multi-tab Web Lock                   | ❌‖          | ✅                     | ✅                 | ✅               | ✅             | ✅         |
+| Content-aware merge (filled > empty) | ✅ ADR 0019  | markers/mix heuristics | sparse-remote test | union + tags     | union + stacks | union      |
+| Conflict UI when stakes are high     | field review | row review (ADR 0020)  | row review         | row review       | row review     | row review |
+| 412 etag retry on push               | ✅           | ✅                     | ✅                 | ✅               | ✅             | ✅         |
+| Writes only over the version merged  | ✅††         | ✅                     | ✅                 | ✅               | ✅             | ✅††       |
+| Visibility/tab-close push flush      | ✅¶          | ✅¶                    | ✅¶                | ✅¶              | ✅¶            | ✅¶        |
+| In-app Drive revision recovery       | ✅           | ✅ portfolio MVP       | ✅ portfolio MVP   | ✅ portfolio MVP | ✅             | ✅         |
+| Core CRUD without Google             | ✅           | ✅                     | ✅                 | ❌ (packs)§      | ✅             | ✅         |
+| Merge/delete regression tests        | ✅ unit      | ✅ unit                | ✅ unit            | ✅ unit          | ✅ unit        | ✅ unit    |
+| E2e merge/tombstone smoke            | ✅ shared    | ✅ shared              | ✅ shared          | ✅ shared        | ✅ shared      | ✅ shared  |
 
-† Encore: exercise-run deletes use `encoreExerciseRunTombstones`; song/performance deletes use
-`encoreRepertoireTombstones` — clocked tombstones (`id -> deletedAt`) honored by the pull,
-conflict-**analysis**, and conflict-resolve merge filters, so a delete does not resurrect, a settled
-delete is never surfaced as a conflict choice the merge would then discard, **and** a restored/re-edited
-row with a newer clock supersedes its tombstone (no cross-device undo loss). Every change a person makes
-to a song, a performance or the settings goes through `src/encore/db/libraryWrites.ts`, which saves the
-row, its push mark and its delete record in one transaction and gives undo a new clock. Each ✅ for songs
-and performances has a behavior test (listed under ††), so a layer cannot go missing while the doc still
-claims it.
-`driveSyncLayerPresence.test.ts` keeps the few rows that have none: Originals tombstones, the merge
-policies, the "Not backed up" text.
+† Encore: every change to a song, a performance or the settings goes through
+`src/encore/db/libraryWrites.ts`, which saves the row and its delete record in one transaction. A record
+counts against a row that nobody has changed since the version that both devices know. If somebody has, the
+row stays and the record goes, whatever the clocks say. Undo of a delete takes the record away, and other
+devices bring the row back. Each ✅ for songs and performances has a behavior test (listed under ††).
+`driveSyncLayerPresence.test.ts` keeps the few rows that have none: Originals tombstones, and that
+`askable.ts` names every field.
 
 ‡ Scales has no delete-progress UX yet; add tombstones before shipping reset/delete.
 
 ‖ Encore's sync does not take the shared `withLabsDriveSyncLock`, so two Encore tabs can interleave.
-They do double work but lose nothing: a merge reads this device's rows inside the transaction that writes
-them, and a push mark goes only when its own row has been seen on Drive (`repertoireSyncCases.test.ts`,
-"two tabs on one database").
+They do double work but lose nothing. What this device knows of the file changes only in the transaction of
+the rows that it describes, and a tab that finds that another one has moved on starts again
+(`repertoireSyncCases.test.ts`, "two tabs on one database").
 
 †† A device overwrites a Drive file only while Drive still holds the version it last merged or
 wrote; otherwise it pulls and merges first (`labsDriveWriteBaseline.ts`, red-team #10). The envelope
@@ -103,30 +99,34 @@ is adopted only for a comic this device holds with no pending pull, after progre
 forcing a merge there would union Drive back in and restore deleted pages. So the factory checks
 progress.json **before** uploading sidecars. Encore Originals records, per song, the manifest
 `updatedAt` it last merged (`originalsSyncedClocks`) and pins the manifest and each shard write with
-If-Match. Encore's library file keeps its version in Dexie (`syncMeta.lastRemoteModified`), next to the
-rows and push marks it belongs to, so it holds after a reload. A push looks at the file's version first,
-and pulls and merges when it has moved.
+If-Match.
 
-`If-Match` is an extra for Encore's library. It works with or without the ETag, and it is not known
-whether Drive sends one to a web page. Without it, two devices can write in the same moment, and the
-later write replaces the earlier one. What protects the data then:
+**Encore's library** does not rely on a version check. `If-Match` is an extra: it is not known whether Drive
+sends an ETag to a web page, and an answer can get lost anyway. Instead the file says what it contains:
 
-- A push mark is cleared only after this device has looked again and seen its own write on Drive.
-- A merge compares contents, not marks. A row that Drive lacks, or holds an older copy of, and that nobody
-  deleted is sent again. So the earlier write is back after that device's next sync.
-- An everyday save that finds a newer version pulls, merges and writes once more.
+- `saves` in the file holds, for each device, the number of the last save in it. A device keeps the last 10
+  versions that it sent or read, in Dexie. The newest one that the file contains is the base of the merge.
+- So a lost answer, a late upload, or two uploads in the same moment need no special care. The next file does
+  not contain the save that went missing, and to its device the change is still a change.
+- A field that two devices changed is asked about. Until somebody answers, this device keeps its value and
+  Drive keeps its own. Everything else goes on syncing.
+- A file without `saves` comes from older code. Then Encore unites both libraries with care: the newer row
+  stands, and exercises, answers and videos of both stay.
+- No clock decides who changed what. Clocks only order what nobody is asked about, and what older code reads.
 
-`repertoireSyncHistories.test.ts` plays random histories of two devices through the real sync and
-database, `repertoireSyncCases.test.ts` the known ones by name. Both run every one twice, with the ETag
-readable and hidden, and end with nothing lost.
-Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBaseline.test.ts`,
-`repertoireSync.test.ts`, `repertoireSyncCases.test.ts`, `repertoireSyncHistories.test.ts`,
-`repertoireSyncLastCheck.test.ts`, `encoreRecoveryRunner.test.ts`, `libraryWrites.test.ts`,
-`EncoreActionsContext.test.tsx`, `EncoreSyncContext.test.tsx`.
+`repertoireSyncHistories.test.ts` plays random histories of several devices and tabs through the real sync
+and database, with wrong clocks, lost and late uploads, and a device on older code.
+`repertoireSyncCases.test.ts` plays the known losses by name. Both run with the ETag readable and hidden.
+
+Known limit: when three devices write in the same moment and Drive hides the ETag, something undone, cleared
+or removed can come back (in up to 5 of 1,000 random histories).
+
+Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBaseline.test.ts`, and for
+Encore's library those in [`src/encore/ARCHITECTURE.md`](../src/encore/ARCHITECTURE.md) § Tests.
 
 § Gesture pack upload/link is Drive-first; tags/source edit Dexie-first. Empty states say Google is required for new collections.
 
-¶ Portfolio apps: shared flush in `useLabsDrivePortfolioAutoSync.ts` (same pattern as Encore). Hiding the tab sends the save (`EncoreSyncContext.test.tsx`). Closing it can cut the save short; the push marks stay, and the next visit sends it. Shared e2e: `e2e/smoke/drive-sync-merge-guards.spec.ts`.
+¶ Portfolio apps: shared flush in `useLabsDrivePortfolioAutoSync.ts` (same pattern as Encore). Hiding the tab sends the save (`EncoreSyncContext.test.tsx`). Closing it can cut the save short; the next visit finds what Drive lacks and sends it. Shared e2e: `e2e/smoke/drive-sync-merge-guards.spec.ts`.
 
 ---
 
@@ -154,7 +154,7 @@ Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBa
 - [ ] Undo snapshot before destructive merge (`snapshotBeforeMerge` / factory)
 - [ ] Never offer blind “Use Drive / Keep device” for rows with rich embedded content
 - [ ] The merge result goes through `keepEveryRow` before any write (`labsDriveKeepEveryRow.ts`)
-- [ ] An answer to a conflict stamps the kept row with a new clock, and counts only for the copies it showed
+- [ ] An answer to a conflict counts only for the values that the dialog showed
 
 ### Push / auto-sync lifecycle
 
@@ -162,23 +162,23 @@ Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBa
 - [ ] Debounced push flushed on tab hide (`visibilitychange→hidden`, `pagehide`)
 - [ ] 412 → pull → rewrite envelope (factory pattern)
 - [ ] Every file the push **overwrites** (not just the envelope) is written only over the Drive version this device merged — record the version on pull and on write, refuse and pull when it moved (`labsDriveWriteBaseline.ts`)
-- [ ] A push mark is cleared only after this device has seen the row on Drive
-- [ ] Two devices, played at random: `src/shared/drive/test/twoDeviceHistories.ts` drives an app's real sync through histories and prints the shortest one that loses something
+- [ ] A push mark is cleared only after this device has seen the row on Drive (Encore's library needs no marks: it compares with the version that Drive holds)
+- [ ] Two devices, played at random: `src/shared/drive/test/deviceHistories.ts` drives an app's real sync through histories and prints the shortest one that loses something
 - [ ] Long jobs use `withBlockingJob` + `beforeunload` while active
 
 ---
 
 ## UX forgiveness (human error)
 
-| Pattern                          | Intent                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------- |
-| **Undo last sync**               | Revert pre-pull snapshot without Drive archaeology                        |
-| **Restore from Drive**           | Pull latest cloud envelope when local is corrupt                          |
-| **Encore Recover lost data**     | Scan Drive revisions + local snapshots for richer copies                  |
-| **Row-level conflict review**    | Prompt only when `needsReview` rows exist (ADR 0020); show stakes per row |
-| **Encore content-aware merge**   | Filled answers never lost to empty (ADR 0019)                             |
-| **Blocking job + keep tab open** | Prevent navigating away mid-upload/merge                                  |
-| **Clear site data warning**      | Restore dialog copy — undo rings lost; Drive remains fallback             |
+| Pattern                                | Intent                                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Undo last sync**                     | Revert pre-pull snapshot without Drive archaeology                                               |
+| **Restore from Drive**                 | Pull latest cloud envelope when local is corrupt                                                 |
+| **Encore Recover lost data**           | Scan Drive revisions + local snapshots for richer copies                                         |
+| **Row-level conflict review**          | Prompt only when `needsReview` rows exist (ADR 0020); show stakes per row. Encore asks per field |
+| **Encore: merge from a known version** | Both devices' changes stay; filled answers never lost to empty (ADR 0019)                        |
+| **Blocking job + keep tab open**       | Prevent navigating away mid-upload/merge                                                         |
+| **Clear site data warning**            | Restore dialog copy — undo rings lost; Drive remains fallback                                    |
 
 Avoid: destructive actions without confirm; coarse LWW on compound rows; silent overwrite toasts that look like success.
 
@@ -239,17 +239,16 @@ do not reintroduce fixed-delay retry loops at call sites. The auto-pull floor
 
 ## Known gaps (tracked)
 
-| Priority | Gap                                                | Mitigation today                                                                                                                                                         |
-| -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P1       | Stanza ↔ Encore dual stores                        | Federated overlay ADR accepted; not wired ([`design-explorations/stanza-encore-overlay-migration.md`](design-explorations/stanza-encore-overlay-migration.md))           |
-| P1       | Gesture local-blob packs                           | Drive-first empty copy + Dexie-first tags/source                                                                                                                         |
-| P2       | Scales delete UX                                   | No delete shipped                                                                                                                                                        |
-| P2       | Multi-tab same app (portfolio apps + Stanza)       | Closed — `withLabsDriveSyncLock` Web Lock serializes pull/merge/push across tabs                                                                                         |
-| P2       | Encore: an edit can lose with no question          | An edit that reaches Drive late has a clock older than this device's last sync, so a newer edit here replaces it. Drive's history keeps it. Needs a clock per synced row |
-| P2       | Encore: some removals come back                    | A merge joins lists and prefers filled settings, so a removed video, venue or saved search, or an emptied setting, returns. Needs delete records of their own            |
-| P2       | Clear site data wipes undo rings                   | Expected — rings are IndexedDB; recovery = Drive revisions / pins / Recover UI                                                                                           |
-| P2       | Lyrefly project delete has no UI yet               | `deleteLyreflyProject()` exists; no gallery delete action yet                                                                                                            |
-| P2       | Lyrefly package bytes outside envelope revision UI | Drive file versions on `projects/{id}/`; envelope recovery covers gallery only                                                                                           |
+| Priority | Gap                                                     | Mitigation today                                                                                                                                               |
+| -------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1       | Stanza ↔ Encore dual stores                             | Federated overlay ADR accepted; not wired ([`design-explorations/stanza-encore-overlay-migration.md`](design-explorations/stanza-encore-overlay-migration.md)) |
+| P1       | Gesture local-blob packs                                | Drive-first empty copy + Dexie-first tags/source                                                                                                               |
+| P2       | Scales delete UX                                        | No delete shipped                                                                                                                                              |
+| P2       | Multi-tab same app (portfolio apps + Stanza)            | Closed — `withLabsDriveSyncLock` Web Lock serializes pull/merge/push across tabs                                                                               |
+| P2       | Encore: after the update, a cleared field can come back | Only a field that older code cleared and had not sent. Its library has no version to compare with, so filled beats empty once                                  |
+| P2       | Clear site data wipes undo rings                        | Expected — rings are IndexedDB; recovery = Drive revisions / pins / Recover UI                                                                                 |
+| P2       | Lyrefly project delete has no UI yet                    | `deleteLyreflyProject()` exists; no gallery delete action yet                                                                                                  |
+| P2       | Lyrefly package bytes outside envelope revision UI      | Drive file versions on `projects/{id}/`; envelope recovery covers gallery only                                                                                 |
 
 Add rows to [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) when discovered; remove when fixed.
 
@@ -262,7 +261,7 @@ Add rows to [`PROCESS_BACKLOG.md`](PROCESS_BACKLOG.md) when discovered; remove w
 **Unit (required on touch):**
 
 - `*DriveMerge.test.ts` — tombstone, union, sparse-remote, marker/mix heuristics
-- Encore: `encoreRepertoireMerge.test.ts`, `encoreDataRecovery.test.ts` (Because of You regression), and for the sync `repertoireSyncCases.test.ts` + `repertoireSyncHistories.test.ts` (`ENCORE_SYNC_SOAK=1` plays 15,200 histories per ETag mode)
+- Encore: `mergeThreeWay.test.ts`, `encoreDataRecovery.test.ts` (Because of You regression), and for the sync `repertoireSyncCases.test.ts` + `repertoireSyncHistories.test.ts` (`ENCORE_SYNC_SOAK=1` plays 1,000 histories of each kind)
 - Shared: `labsDriveSyncGuard.test.ts`, `useLabsDrivePortfolioAutoSync.test.ts`
 
 **E2e (Node merge guards — no OAuth):** [`e2e/smoke/drive-sync-merge-guards.spec.ts`](../e2e/smoke/drive-sync-merge-guards.spec.ts)

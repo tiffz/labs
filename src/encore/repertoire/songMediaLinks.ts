@@ -73,6 +73,12 @@ export function collectYoutubeVideoIdsFromSong(s: EncoreSong): string[] {
 }
 
 /**
+ * The id of a link that the app makes by itself. Two devices that make the same link must agree on its id,
+ * or the song gets it twice.
+ */
+const derivedLinkId = (source: EncoreMediaLink['source'], target: string) => `${source}-${target}`;
+
+/**
  * If the song only has legacy `spotifyTrackId` / `youtubeVideoId` and no `referenceLinks` yet,
  * materialize reference rows.
  */
@@ -85,7 +91,7 @@ export function ensureSongHasDerivedMediaLinks(s: EncoreSong): EncoreSong {
   const sp = normSpotify(s.spotifyTrackId);
   if (sp && !backing.some((b) => b.source === 'spotify' && normSpotify(b.spotifyTrackId) === sp)) {
     refs.push({
-      id: crypto.randomUUID(),
+      id: derivedLinkId('spotify', sp),
       source: 'spotify',
       spotifyTrackId: sp,
       isPrimaryReference: !normYoutube(s.youtubeVideoId),
@@ -94,7 +100,7 @@ export function ensureSongHasDerivedMediaLinks(s: EncoreSong): EncoreSong {
   const yt = normYoutube(s.youtubeVideoId);
   if (yt && !backing.some((b) => b.source === 'youtube' && normYoutube(b.youtubeVideoId) === yt)) {
     refs.push({
-      id: crypto.randomUUID(),
+      id: derivedLinkId('youtube', yt),
       source: 'youtube',
       youtubeVideoId: s.youtubeVideoId?.trim(),
       youtubeKind: 'reference',
@@ -121,7 +127,7 @@ export function ensureSpotifyDataSourceMirroredInReferences(s: EncoreSong): Enco
     return s;
   }
   refs.push({
-    id: crypto.randomUUID(),
+    id: derivedLinkId('spotify', sid),
     source: 'spotify',
     spotifyTrackId: sid,
     isPrimaryReference: false,

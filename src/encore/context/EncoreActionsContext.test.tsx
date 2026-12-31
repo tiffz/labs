@@ -7,18 +7,12 @@ import 'fake-indexeddb/auto';
 import { act, render } from '@testing-library/react';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { LabsUndoContextValue } from '../../shared/undo/LabsUndoContext';
-import {
-  openEncoreTab,
-  openTestDrive,
-  saveNow,
-  syncKeepingThisDevice,
-  testPerformance,
-  testSong,
-  type EncoreTab,
-} from '../drive/test/encoreSyncTab';
+import type { LabsUndoCommit } from '../../shared/undo/labsUndoStack';
+import { openEncoreTab, openTestDrive, testPerformance, testSong, TOKEN, type EncoreTab } from '../drive/test/encoreSyncTab';
+import type { EncorePerformance, EncoreSong } from '../types';
 import type { EncoreActionsContextValue } from './EncoreActionsContext';
 
-const mocks = vi.hoisted(() => ({ scheduleBackgroundSync: vi.fn() }));
+const mocks = vi.hoisted(() => ({ scheduleBackgroundSync: vi.fn(), showNotice: vi.fn() }));
 
 vi.mock('./EncoreAuthContext', () => ({ useEncoreAuth: () => ({ googleAccessToken: null }) }));
 vi.mock('./EncoreLibraryContext', () => ({
@@ -34,6 +28,26 @@ let phone: EncoreTab;
 let actions: EncoreActionsContextValue;
 let undoStack: LabsUndoContextValue;
 let openApp: () => void;
+
+/** A song or a performance as a screen shows it, and what somebody makes of it there. */
+async function edited(id: string, change: Partial<EncoreSong>) {
+  const from = (await laptop.song(id))!;
+  return { from, to: { ...from, ...change } };
+}
+async function editedShow(id: string, change: Partial<EncorePerformance>) {
+  const from = (await laptop.performance(id))!;
+  return { from, to: { ...from, ...change } };
+}
+async function saveSong(id: string, change: Partial<EncoreSong>): Promise<void> {
+  const { from, to } = await edited(id, change);
+  await actions.saveSong(from, to);
+}
+async function savePerformance(id: string, change: Partial<EncorePerformance>): Promise<void> {
+  const { from, to } = await editedShow(id, change);
+  await actions.savePerformance(from, to);
+}
+
+const addedShow = testPerformance('s1', 'Added', { id: 'new' });
 
 async function contentOf(tab: EncoreTab) {
   const { songs, performances, repertoireExtras } = tab.encoreDb;
@@ -81,24 +95,32 @@ beforeEach(async () => {
   );
   for (const tab of [laptop, phone]) {
     await tab.forgetEverything();
-    await syncKeepingThisDevice(tab);
+    await tab.syncRepertoire(TOKEN);
   }
+  mocks.scheduleBackgroundSync.mockClear();
+  mocks.showNotice.mockClear();
   aSecondPasses();
   openApp();
 });
 
 it.each<[string, () => Promise<void>]>([
-  ['editing a song', () => actions.saveSong(testSong('s1', 'Edited'))],
-  ['adding a song', () => actions.saveSong(testSong('s3', 'Added'))],
+  ['editing a song', () => saveSong('s1', { title: 'Edited' })],
+  ['adding a song', async () => void (await actions.saveSong(null, testSong('s3', 'Added')))],
   ['deleting a song and its performance', () => actions.deleteSong('s1')],
-  ['editing a performance', () => actions.savePerformance(testPerformance('s1', 'Edited'))],
-  ['adding a performance', () => actions.savePerformance(testPerformance('s3', 'Added'))],
+  ['editing a performance', () => savePerformance('s1:show', { notes: 'Edited' })],
+  ['adding a performance', async () => void (await actions.savePerformance(null, addedShow))],
   ['deleting a performance', () => actions.deletePerformance('s1:show')],
-  ['saving many songs', () => actions.bulkSaveSongs([testSong('s1', 'Edited'), testSong('s3', 'Added')])],
+  [
+    'saving many songs',
+    async () => actions.bulkSaveSongs([await edited('s1', { title: 'Edited' }), { from: null, to: testSong('s3', 'Added') }]),
+  ],
   ['deleting many songs', () => actions.bulkDeleteSongs(['s1', 's2'])],
-  ['saving many performances', () => actions.bulkSavePerformances([testPerformance('s1', 'Edited'), testPerformance('s3', 'Added')])],
+  [
+    'saving many performances',
+    async () => actions.bulkSavePerformances([await editedShow('s1:show', { notes: 'Edited' }), { from: null, to: addedShow }]),
+  ],
   ['deleting many performances', () => actions.bulkDeletePerformances(['s1:show', 's2:show'])],
-  ['changing a setting', () => actions.saveRepertoireExtras({ ownerDisplayName: 'New name' })],
+  ['changing a setting', () => actions.saveRepertoireExtras({ ownerDisplayName: 'Old name' }, { ownerDisplayName: 'New name' })],
 ])('%s reaches the other device, and so do its undo and redo', async (_change, change) => {
   const before = await contentOf(laptop);
   await act(change);
@@ -116,16 +138,39 @@ it.each<[string, () => Promise<void>]>([
     expect({ step, ...(await contentOf(laptop)) }).toEqual({ step, ...expected });
     expect(mocks.scheduleBackgroundSync, step).toHaveBeenCalledOnce();
     mocks.scheduleBackgroundSync.mockClear();
-    expect(await saveNow(laptop)).toMatchObject({ ok: true });
-    expect((await syncKeepingThisDevice(phone)).asked).toEqual([]);
+    expect(await laptop.syncRepertoire(TOKEN, { isSmallSave: true })).toMatchObject({ ok: true });
+    expect(await phone.syncRepertoire(TOKEN)).toMatchObject({ ok: true });
+    expect(await phone.questions()).toEqual([]);
     expect({ step, ...(await contentOf(phone)) }).toEqual({ step, ...expected });
   }
+  expect(mocks.showNotice).not.toHaveBeenCalled();
 });
 
-it('makes no undo step for a silent save, and does nothing for a row that is gone', async () => {
-  await act(() => actions.saveSong(testSong('s1', 'Autosaved'), { silentUndo: true }));
+it('undo leaves what somebody has changed since, and says which', async () => {
+  await act(() => saveSong('s1', { performanceKey: 'Eb' }));
+  await laptop.editSong('s1', { performanceKey: 'F' });
+  await act(() => undoStack.undo());
+
+  expect((await laptop.song('s1'))?.performanceKey).toBe('F');
+  expect(mocks.showNotice).toHaveBeenCalledExactlyOnceWith({ text: 'Kept a newer change to One.', severity: 'info' });
+});
+
+it('sends nothing and makes no undo step when nothing changed', async () => {
+  await act(() => saveSong('s1', { title: 'One' }));
+  await act(async () => actions.saveRepertoireExtras(await laptop.settings(), { ownerDisplayName: 'Old name' }));
   await act(() => actions.deleteSong('gone'));
   await act(() => actions.deletePerformance('gone'));
+
   expect(undoStack.canUndo).toBe(false);
-  expect(mocks.scheduleBackgroundSync).toHaveBeenCalledOnce();
+  expect(mocks.scheduleBackgroundSync).not.toHaveBeenCalled();
+});
+
+it('hands the undo step over to a caller that makes one step out of many saves', async () => {
+  const steps: LabsUndoCommit[] = [];
+  const { from, to } = await edited('s1', { title: 'Autosaved' });
+  await act(async () => void (await actions.saveSong(from, to, { takeUndo: (step) => steps.push(step) })));
+
+  expect(undoStack.canUndo).toBe(false);
+  await act(async () => steps[0]!.undo());
+  expect((await laptop.song('s1'))?.title).toBe('One');
 });

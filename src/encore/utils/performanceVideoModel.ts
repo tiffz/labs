@@ -1,5 +1,13 @@
 import type { EncorePerformance, EncorePerformanceVideo } from '../types';
 
+/** The fields that repeat the main video, for a performance without one. */
+export const NO_VIDEO = {
+  videoTargetDriveFileId: undefined,
+  videoShortcutDriveFileId: undefined,
+  externalVideoUrl: undefined,
+  primaryVideoId: undefined,
+};
+
 /** Ensures `videos` + `primaryVideoId` reflect legacy single-video fields. */
 export function normalizeEncorePerformance(performance: EncorePerformance): EncorePerformance {
   const existing = performance.videos?.filter(Boolean) ?? [];
@@ -24,7 +32,9 @@ export function normalizeEncorePerformance(performance: EncorePerformance): Enco
     return { ...performance, videos: undefined, primaryVideoId: undefined };
   }
 
-  const videoId = performance.primaryVideoId?.trim() || crypto.randomUUID();
+  // Made from what it points to: two devices that open the same old performance make the same video.
+  const videoId =
+    performance.primaryVideoId?.trim() || `video-of-${legacyTarget || legacyExternal || legacyShortcut}`;
   const synthesized: EncorePerformanceVideo = {
     id: videoId,
     videoTargetDriveFileId: legacyTarget || undefined,
@@ -73,14 +83,7 @@ export function syncPerformanceLegacyVideoFields(performance: EncorePerformance)
   const normalized = normalizeEncorePerformance(performance);
   const primary = getPrimaryPerformanceVideo(normalized);
   if (!primary) {
-    return {
-      ...normalized,
-      videoTargetDriveFileId: undefined,
-      videoShortcutDriveFileId: undefined,
-      externalVideoUrl: undefined,
-      primaryVideoId: undefined,
-      videos: normalized.videos?.length ? normalized.videos : undefined,
-    };
+    return { ...normalized, ...NO_VIDEO, videos: normalized.videos?.length ? normalized.videos : undefined };
   }
   return {
     ...normalized,

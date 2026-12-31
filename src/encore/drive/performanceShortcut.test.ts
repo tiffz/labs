@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EncorePerformance, EncoreSong } from '../types';
 
@@ -9,21 +10,15 @@ vi.mock('./driveFetch', () => ({
   driveRenameFile: vi.fn(),
 }));
 
-vi.mock('../db/encoreDb', () => ({
-  encoreDb: {
-    performances: { toArray: vi.fn(), put: vi.fn() },
-    songs: { toArray: vi.fn() },
-  },
-  getSyncMeta: vi.fn(),
-}));
-
 import {
   driveCreateShortcut,
   driveGetFileMetadata,
   driveMoveFile,
   driveRenameFile,
 } from './driveFetch';
-import { encoreDb, getSyncMeta } from '../db/encoreDb';
+import { encoreDb, patchSyncMeta } from '../db/encoreDb';
+import { saveLibraryRows } from '../db/libraryWrites';
+import { normalizeEncorePerformance, syncPerformanceLegacyVideoFields } from '../utils/performanceVideoModel';
 import {
   reorganizeAllPerformanceVideos,
   syncPerformanceVideo,
@@ -58,9 +53,10 @@ function song(over: Partial<EncoreSong> = {}): EncoreSong {
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
-  (getSyncMeta as any).mockResolvedValue({ id: 'default', performancesFolderId: PERF_FOLDER });
+  await Promise.all([encoreDb.songs, encoreDb.performances].map((table) => table.clear()));
+  await patchSyncMeta({ performancesFolderId: PERF_FOLDER });
 });
 
 describe('syncPerformanceVideo', () => {
@@ -105,7 +101,7 @@ describe('syncPerformanceVideo', () => {
   });
 
   it('returns no-op when Drive folder is missing', async () => {
-    (getSyncMeta as any).mockResolvedValueOnce({ id: 'default' });
+    await encoreDb.syncMeta.clear();
     const result = await syncPerformanceVideo('tok', perf(), song());
     expect(result).toEqual({ renamed: false });
     expect(driveGetFileMetadata).not.toHaveBeenCalled();
@@ -245,8 +241,8 @@ describe('syncPerformanceVideo', () => {
 
 describe('reorganizeAllPerformanceVideos', () => {
   it('skips performances with no Drive video data', async () => {
-    (encoreDb.performances.toArray as any).mockResolvedValueOnce([perf({ id: 'pX' })]);
-    (encoreDb.songs.toArray as any).mockResolvedValueOnce([song()]);
+    await encoreDb.performances.put(perf({ id: 'pX' }));
+    await encoreDb.songs.put(song());
     const r = await reorganizeAllPerformanceVideos('tok');
     expect(r).toEqual({ renamed: 0, skipped: 1, errors: 0, shortcutsCreated: 0 });
     expect(driveGetFileMetadata).not.toHaveBeenCalled();
@@ -255,8 +251,8 @@ describe('reorganizeAllPerformanceVideos', () => {
   it('counts renames and persists newly created shortcut ids back to the DB', async () => {
     const p1 = perf({ id: 'p1', videoTargetDriveFileId: 'targetX' });
     const p2 = perf({ id: 'p2', videoShortcutDriveFileId: 'sc-existing' });
-    (encoreDb.performances.toArray as any).mockResolvedValueOnce([p1, p2]);
-    (encoreDb.songs.toArray as any).mockResolvedValueOnce([song()]);
+    await encoreDb.performances.bulkPut([p1, p2]);
+    await encoreDb.songs.put(song());
 
     // p1: target lives outside, shortcut creation succeeds, then shortcut rename matches
     (driveGetFileMetadata as any)
@@ -275,8 +271,40 @@ describe('reorganizeAllPerformanceVideos', () => {
     expect(r.shortcutsCreated).toBe(1);
     expect(r.renamed).toBe(1);
     expect(r.errors).toBe(0);
-    expect(encoreDb.performances.put).toHaveBeenCalledTimes(1);
-    const [putArg] = (encoreDb.performances.put as any).mock.calls[0];
-    expect(putArg.videoShortcutDriveFileId).toBe('newShortcut');
+    const saved = await encoreDb.performances.bulkGet(['p1', 'p2']);
+    expect(saved.map((p) => p?.videoShortcutDriveFileId)).toEqual(['newShortcut', 'sc-existing']);
+  });
+
+  /** Two videos outside Encore's folder. Each gets a shortcut there. */
+  function outsideVideos() {
+    (driveGetFileMetadata as any).mockImplementation(async (_token: string, id: string) => ({ id, name: 'orig.mp4', parents: ['outside'] }));
+    (driveCreateShortcut as any).mockImplementation(async () => ({ id: 'newShortcut' }));
+  }
+
+  it('keeps the notes that somebody saves on one performance while it works on another', async () => {
+    outsideVideos();
+    const [first, second] = ['p1', 'p2'].map((id) => perf({ id, videoTargetDriveFileId: `target-${id}` }));
+    await encoreDb.performances.bulkPut([first!, second!]);
+    (driveCreateShortcut as any).mockImplementationOnce(async () => {
+      await saveLibraryRows({ performances: [{ from: second!, to: { ...second!, notes: 'Saved meanwhile' } }] });
+      return { id: 'newShortcut' };
+    });
+
+    await reorganizeAllPerformanceVideos('tok');
+
+    expect(await encoreDb.performances.get('p2')).toMatchObject({ notes: 'Saved meanwhile', videoShortcutDriveFileId: 'newShortcut' });
+  });
+
+  it('puts a new shortcut in the list of videos too, so that a save does not drop it and no second one is made', async () => {
+    outsideVideos();
+    const video = { id: 'v1', videoTargetDriveFileId: 'target', createdAt: '' };
+    await encoreDb.performances.put(perf({ videos: [video], primaryVideoId: 'v1', videoTargetDriveFileId: 'target' }));
+
+    await reorganizeAllPerformanceVideos('tok');
+    const saved = (await encoreDb.performances.get('p1'))!;
+    await encoreDb.performances.put(syncPerformanceLegacyVideoFields(normalizeEncorePerformance(saved)));
+    await reorganizeAllPerformanceVideos('tok');
+
+    expect(driveCreateShortcut).toHaveBeenCalledOnce();
   });
 });

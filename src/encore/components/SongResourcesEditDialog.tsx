@@ -5,20 +5,16 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useEncore } from '../context/EncoreContext';
-import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
-import { normalizeSongTags } from '../repertoire/songTags';
+import { useSongDraft } from '../hooks/useSongDraft';
 import { ensureSongHasDerivedMediaLinks } from '../repertoire/songMediaLinks';
 import {
   encoreDialogActionsSx,
   encoreDialogContentSx,
   encoreDialogTitleSx,
 } from '../theme/encoreUiTokens';
-import { songWithSyncedLegacyDriveIds } from '../utils/songAttachments';
-import type { EncoreMilestoneDefinition, EncoreSong } from '../types';
-import { useEncoreSongDraftUndo } from '../hooks/useEncoreSongDraftUndo';
+import type { EncoreSong } from '../types';
 import { PracticeResourcesPanel } from './song/PracticeResourcesPanel';
 import { PracticeResourcesPanelWithDnD } from './song/PracticeResourcesPanelWithDnD';
 import { useSongPageMediaHub } from './song/useSongPageMediaHub';
@@ -42,23 +38,6 @@ const SECTION_SCROLL: Record<SongResourcesEditSection, string | null> = {
   misc: 'encore-media-hub-misc',
 };
 
-function toPersistedSong(
-  raw: EncoreSong,
-  milestoneTemplate: EncoreMilestoneDefinition[],
-): EncoreSong {
-  const now = new Date().toISOString();
-  const withMilestones = applyTemplateProgressToSong(raw, milestoneTemplate);
-  const cleanedTags = normalizeSongTags(withMilestones.tags);
-  return songWithSyncedLegacyDriveIds({
-    ...withMilestones,
-    title: withMilestones.title.trim() || 'Untitled',
-    artist: withMilestones.artist.trim() || 'Unknown artist',
-    tags: cleanedTags.length > 0 ? cleanedTags : undefined,
-    updatedAt: now,
-    createdAt: withMilestones.createdAt || now,
-  });
-}
-
 export function SongResourcesEditDialog(props: {
   open: boolean;
   song: EncoreSong | null;
@@ -69,27 +48,11 @@ export function SongResourcesEditDialog(props: {
   const { songs, repertoireExtras, googleAccessToken, signInWithGoogle, spotifyLinked, saveSong } = useEncore();
   const [saving, setSaving] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const milestoneTemplate = repertoireExtras.milestoneTemplate;
 
-  const savedSong = useMemo(() => {
-    if (!open || !song) return null;
-    const latest = songs.find((s) => s.id === song.id) ?? song;
-    return ensureSongHasDerivedMediaLinks({ ...latest });
-  }, [open, song, songs]);
-  // `songs` is a new array after every save or sync of any song, so unsaved edits must survive it.
-  const [draft, setDraft] = useSyncedDraft<EncoreSong | null>(savedSong, savedSong?.id ?? null);
-
-  const persistAfterMetadataRefresh = useCallback(
-    async (raw: EncoreSong) => {
-      await saveSong(toPersistedSong(raw, milestoneTemplate), { silentUndo: true });
-    },
-    [milestoneTemplate, saveSong],
-  );
-
-  const { applySongDraftChange } = useEncoreSongDraftUndo({
-    draft,
-    setDraft,
-    persist: persistAfterMetadataRefresh,
+  const latest = song && (songs.find((s) => s.id === song.id) ?? song);
+  const { draft, setDraft, change, save } = useSongDraft(open ? latest : null, {
+    saveSong,
+    prepare: ensureSongHasDerivedMediaLinks,
   });
 
   const mediaHub = useSongPageMediaHub({
@@ -103,8 +66,7 @@ export function SongResourcesEditDialog(props: {
     signInWithGoogle,
     spotifyLinked,
     driveUploadFolderOverrides: repertoireExtras.driveUploadFolderOverrides,
-    persistAfterMetadataRefresh,
-    applySongDraftChange,
+    applySongDraftChange: change,
   });
 
   useEffect(() => {
@@ -118,10 +80,9 @@ export function SongResourcesEditDialog(props: {
   }, [open, initialSection, draft?.id]);
 
   const handleSave = async () => {
-    if (!draft) return;
     setSaving(true);
     try {
-      await saveSong(toPersistedSong(draft, milestoneTemplate));
+      await save();
       onClose();
     } finally {
       setSaving(false);

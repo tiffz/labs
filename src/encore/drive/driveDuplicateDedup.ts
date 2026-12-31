@@ -1,7 +1,16 @@
 import { filterDriveFileIdsUnderAncestors } from '../../shared/drive/driveAncestry';
 import { driveTrashFile } from '../../shared/drive/driveFetch';
-import { encoreDb, markDirtyRow } from '../db/encoreDb';
-import type { EncoreMediaLink, EncoreMiscResource, EncorePerformance, EncoreSong, EncoreSongAttachment } from '../types';
+import { encoreDb } from '../db/encoreDb';
+import { updateLibraryRows } from '../db/libraryWrites';
+import type {
+  EncoreMediaLink,
+  EncoreMiscResource,
+  EncorePerformance,
+  EncorePerformanceVideo,
+  EncoreSong,
+  EncoreSongAttachment,
+} from '../types';
+import { sameJson } from '../utils/sameJson';
 import { songWithSyncedLegacyDriveIds } from '../utils/songAttachments';
 import { ensureEncoreDriveLayout } from './bootstrapFolders';
 import {
@@ -73,17 +82,16 @@ function applyReplacementsToSong(song: EncoreSong, replacements: Map<string, str
     referenceLinks: song.referenceLinks?.map((l) => remapMediaLink(l, replacements)),
     backingLinks: song.backingLinks?.map((l) => remapMediaLink(l, replacements)),
     miscResources: song.miscResources?.map((r) => remapMiscResource(r, replacements)),
-    updatedAt: new Date().toISOString(),
   };
   return songWithSyncedLegacyDriveIds(next);
 }
 
-function applyReplacementsToPerformance(
-  performance: EncorePerformance,
+function remapVideo<T extends Pick<EncorePerformanceVideo, 'videoTargetDriveFileId' | 'videoShortcutDriveFileId'>>(
+  video: T,
   replacements: Map<string, string>,
-): EncorePerformance {
-  const prevTarget = performance.videoTargetDriveFileId?.trim();
-  const prevShortcut = performance.videoShortcutDriveFileId?.trim();
+): T {
+  const prevTarget = video.videoTargetDriveFileId?.trim();
+  const prevShortcut = video.videoShortcutDriveFileId?.trim();
   const nextTarget = prevTarget ? (replacements.get(prevTarget) ?? prevTarget) : undefined;
   const nextShortcut = prevShortcut ? (replacements.get(prevShortcut) ?? prevShortcut) : undefined;
   const shortcutRemapped =
@@ -91,10 +99,20 @@ function applyReplacementsToPerformance(
     (prevTarget !== undefined && replacements.has(prevTarget));
 
   return {
-    ...performance,
+    ...video,
     videoTargetDriveFileId: nextTarget ?? nextShortcut,
     videoShortcutDriveFileId: shortcutRemapped ? undefined : nextShortcut,
-    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** The performance repeats its main video in fields of its own. Both must point to the file that stays. */
+function applyReplacementsToPerformance(
+  performance: EncorePerformance,
+  replacements: Map<string, string>,
+): EncorePerformance {
+  return {
+    ...remapVideo(performance, replacements),
+    videos: performance.videos?.map((video) => remapVideo(video, replacements)),
   };
 }
 
@@ -114,28 +132,11 @@ export async function applyEncoreDriveDuplicateDedup(
     return { songsUpdated: 0, performancesUpdated: 0, trashed: 0, trashErrors: 0 };
   }
 
-  const songs = await encoreDb.songs.toArray();
-  const performances = await encoreDb.performances.toArray();
-  let songsUpdated = 0;
-  let performancesUpdated = 0;
-
-  for (const song of songs) {
-    const next = applyReplacementsToSong(song, replacements);
-    if (JSON.stringify(next) !== JSON.stringify(song)) {
-      await encoreDb.songs.put(next);
-      await markDirtyRow('song', next.id, 'upsert');
-      songsUpdated += 1;
-    }
-  }
-
-  for (const perf of performances) {
-    const next = applyReplacementsToPerformance(perf, replacements);
-    if (JSON.stringify(next) !== JSON.stringify(perf)) {
-      await encoreDb.performances.put(next);
-      await markDirtyRow('performance', next.id, 'upsert');
-      performancesUpdated += 1;
-    }
-  }
+  const changed = <T,>(rows: T[], replace: (row: T, replacements: Map<string, string>) => T) =>
+    rows.map((from) => ({ from, to: replace(from, replacements) })).filter(({ from, to }) => !sameJson(from, to));
+  const songs = changed(await encoreDb.songs.toArray(), applyReplacementsToSong);
+  const performances = changed(await encoreDb.performances.toArray(), applyReplacementsToPerformance);
+  await updateLibraryRows({ songs, performances });
 
   const canonical = new Set(groups.map((g) => g.canonicalMediaFileId));
   const toTrash = new Set<string>();
@@ -164,5 +165,5 @@ export async function applyEncoreDriveDuplicateDedup(
     }
   }
 
-  return { songsUpdated, performancesUpdated, trashed, trashErrors };
+  return { songsUpdated: songs.length, performancesUpdated: performances.length, trashed, trashErrors };
 }

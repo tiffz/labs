@@ -34,8 +34,7 @@ import {
   encoreNoAlbumArtIconSx,
   encoreNoAlbumArtSurfaceSx,
 } from '../utils/encoreNoAlbumArtSurface';
-import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
-import { useEncoreSongDraftUndo } from '../hooks/useEncoreSongDraftUndo';
+import { useSongDraft } from '../hooks/useSongDraft';
 import { useEncoreBlockingJobs } from '../context/EncoreBlockingJobContext';
 import { useEncore, useEncoreSong } from '../context/EncoreContext';
 import { encoreMaxWidthPage, encorePerformanceDropHintSx, encorePerformanceSectionDropSx } from '../theme/encoreUiTokens';
@@ -54,9 +53,7 @@ import { PerformanceEditorDialog } from './PerformanceEditorDialog';
 import { PracticeExercisesSection } from './practice/PracticeExercisesSection';
 import { SongMilestoneChecklist } from './SongMilestoneChecklist';
 import { SpotifyBrandIcon } from './EncoreBrandIcon';
-import { songWithSyncedLegacyDriveIds } from '../utils/songAttachments';
-import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
-import { collectAllSongTags, normalizeSongTags } from '../repertoire/songTags';
+import { collectAllSongTags } from '../repertoire/songTags';
 import { EncoreKeyChip } from '../ui/EncoreKeyChip';
 import { ensureSongHasDerivedMediaLinks } from '../repertoire/songMediaLinks';
 import { withPracticingToggle } from '../repertoire/practicingToggle';
@@ -69,7 +66,6 @@ import {
   encoreSongPageCardPaddingSx,
   encoreSongPageCardPaperSx,
   newSong,
-  songAutosaveDirty,
   trackLabel,
 } from './song/songPageHelpers';
 import { useSongPageMediaHub } from './song/useSongPageMediaHub';
@@ -102,19 +98,29 @@ export function SongPage(props: {
     spotifyLinked,
   } = useEncore();
   const { withBlockingJob } = useEncoreBlockingJobs();
-  const { push: pushUndo, clear: clearUndoStack } = useLabsUndo();
   const clientId =
     (import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined)?.trim() ??
     '';
 
-  const [loadState, setLoadState] = useState<'pending' | 'ok' | 'missing'>(
-    () => (route.kind === 'songNew' ? 'ok' : 'pending')
-  );
-  const [draft, setDraft] = useState<EncoreSong | null>(() =>
-    route.kind === 'songNew' ? newSong() : null
-  );
-  const [committedJournal, setCommittedJournal] = useState('');
-  const [journalLocal, setJournalLocal] = useState('');
+  const isNew = route.kind === 'songNew';
+  const [blankSong] = useState(newSong);
+  const liveSong = useEncoreSong(route.kind === 'song' ? route.id : null);
+  const storedSong = liveSong.status === 'ok' ? liveSong.song : null;
+  const {
+    draft,
+    from: savedSong,
+    setDraft,
+    change: changeSong,
+    save: saveDraft,
+    discard: discardDraft,
+  } = useSongDraft(isNew ? blankSong : storedSong, {
+    saveSong,
+    isNew,
+    autosaveMs: 550,
+    notesWait: true,
+    prepare: ensureSongHasDerivedMediaLinks,
+    onAdded: ({ id }) => navigateEncore({ kind: 'song', id }),
+  });
   const [journalSaving, setJournalSaving] = useState(false);
   const [songMenuAnchor, setSongMenuAnchor] = useState<null | HTMLElement>(
     null
@@ -137,17 +143,6 @@ export function SongPage(props: {
   const [intentUploadFiles, setIntentUploadFiles] = useState<File[] | null>(null);
   const songFileDragDepthRef = useRef(0);
 
-  /** Most-recently autosaved song, used by `songAutosaveDirty` to decide whether to schedule a write. */
-  const lastAutosavedSongRef = useRef<EncoreSong | null>(null);
-  /**
-   * Snapshot of the song *as it was when SongPage first opened it* (or null for new songs).
-   * Used to push a single combined undo entry on navigate-away rather than one per
-   * autosave debounce tick.
-   */
-  const originalSongRef = useRef<EncoreSong | null>(null);
-  /** Latest version successfully autosaved (silentUndo: true). Used as the redo target on commit. */
-  const latestSavedRef = useRef<EncoreSong | null>(null);
-
   const venueOptions = useMemo(() => {
     const s = new Set<string>();
     for (const v of repertoireExtras.venueCatalog) {
@@ -160,8 +155,6 @@ export function SongPage(props: {
     }
     return [...s];
   }, [repertoireExtras.venueCatalog, performances]);
-
-  const isNew = route.kind === 'songNew';
 
   const songPerformances = useMemo(() => {
     if (!draft || isNew) return [];
@@ -184,99 +177,6 @@ export function SongPage(props: {
     return songPerformances.filter((p) => (p.venueTag.trim() || 'Venue') === perfVenueFilter);
   }, [songPerformances, perfVenueFilter]);
 
-  const milestoneSong = useMemo(
-    () => (draft ? { ...draft, journalMarkdown: committedJournal } : null),
-    [draft, committedJournal]
-  );
-
-  /**
-   * Per-song selector via Dexie live query: SongPage rehydrates only when the *current* song
-   * changes upstream — unrelated saves elsewhere (other songs, performances, extras) no longer
-   * trigger SongPage's hydration effect, which used to throw away `draft`/`journalLocal` and
-   * reset the editor focus.
-   */
-  const routeSongId = route.kind === 'song' ? route.id : null;
-  const liveSongState = useEncoreSong(routeSongId);
-  const hydratedSongIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (route.kind === 'songNew') {
-      if (hydratedSongIdRef.current === '__new__') return;
-      hydratedSongIdRef.current = '__new__';
-      const s = newSong();
-      setDraft(s);
-      setCommittedJournal('');
-      setJournalLocal('');
-      setPerfVenueFilter(null);
-      lastAutosavedSongRef.current = s;
-      // New song: no "before" state; commit-time undo will simply delete the song.
-      originalSongRef.current = null;
-      latestSavedRef.current = null;
-      setLoadState('ok');
-      return;
-    }
-    if (liveSongState.status === 'loading') {
-      setLoadState('pending');
-      return;
-    }
-    if (liveSongState.status === 'missing') {
-      hydratedSongIdRef.current = null;
-      setDraft(null);
-      setLoadState('missing');
-      return;
-    }
-    const liveSong = liveSongState.song;
-    // Re-bind editor state when the route id changes; subsequent live updates to the same row
-    // do not reset draft/journal (autosave is already keeping local state in sync).
-    if (hydratedSongIdRef.current === liveSong.id) return;
-    hydratedSongIdRef.current = liveSong.id;
-    const hydrated = ensureSongHasDerivedMediaLinks({ ...liveSong });
-    setDraft(hydrated);
-    setCommittedJournal(liveSong.journalMarkdown);
-    setJournalLocal(liveSong.journalMarkdown);
-    setPerfVenueFilter(null);
-    lastAutosavedSongRef.current = liveSong;
-    originalSongRef.current = { ...liveSong };
-    latestSavedRef.current = { ...liveSong };
-    setLoadState('ok');
-  }, [route.kind, liveSongState]);
-
-  const persistSongNow = useCallback(
-    async (raw: EncoreSong) => {
-      const now = new Date().toISOString();
-      const withMilestones = applyTemplateProgressToSong(
-        raw,
-        repertoireExtras.milestoneTemplate
-      );
-      const cleanedTags = normalizeSongTags(withMilestones.tags);
-      const normalized = songWithSyncedLegacyDriveIds({
-        ...withMilestones,
-        title: withMilestones.title.trim() || 'Untitled',
-        artist: withMilestones.artist.trim() || 'Unknown artist',
-        tags: cleanedTags.length > 0 ? cleanedTags : undefined,
-        updatedAt: now,
-        createdAt: withMilestones.createdAt || now,
-      });
-      // Autosave path: skip per-tick undo entries; the page commits one combined
-      // entry on navigate-away (see commit-time effect below).
-      await saveSong(normalized, { silentUndo: true });
-      latestSavedRef.current = { ...normalized };
-      if (isNew) {
-        navigateEncore({ kind: 'song', id: normalized.id });
-      }
-      lastAutosavedSongRef.current = normalized;
-    },
-    [isNew, repertoireExtras.milestoneTemplate, saveSong]
-  );
-
-  const persistPracticeExerciseSong = useCallback(
-    (next: EncoreSong) => {
-      setDraft(next);
-      void persistSongNow(next);
-    },
-    [persistSongNow],
-  );
-
   const encoreScrollRouteKey = route.kind === 'song' ? route.id : null;
   const encoreScrollConsumedHashRef = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -284,7 +184,7 @@ export function SongPage(props: {
   }, [encoreScrollRouteKey]);
 
   useLayoutEffect(() => {
-    if (route.kind !== 'song' || loadState !== 'ok' || !draft) return;
+    if (route.kind !== 'song' || !draft) return;
     const scrollId = getEncoreHashScrollTargetId(window.location.hash);
     if (!scrollId) return;
     const fullHash = window.location.hash;
@@ -309,70 +209,7 @@ export function SongPage(props: {
         `${window.location.pathname}${window.location.search}${canon}`,
       );
     }
-  }, [route.kind, loadState, draft, encoreScrollRouteKey]);
-
-  useEffect(() => {
-    if (!draft || loadState !== 'ok') return;
-    if (isNew && !draft.title.trim()) return;
-    const payload = { ...draft, journalMarkdown: committedJournal };
-    if (!songAutosaveDirty(lastAutosavedSongRef.current, payload)) return;
-    const t = setTimeout(() => {
-      void (async () => {
-        try {
-          await persistSongNow(payload);
-        } catch {
-          /* ignore */
-        }
-      })();
-    }, 550);
-    return () => clearTimeout(t);
-  }, [draft, committedJournal, loadState, isNew, persistSongNow]);
-
-  /**
-   * Commit-time undo: when the user navigates away (route change or unmount),
-   * push *one* combined undo entry covering the entire editing session so the
-   * autosave debounce stream collapses to a single ⌘Z step. See PR 4 of the
-   * Encore quality sweep.
-   */
-  const songRouteKey = route.kind === 'song' ? route.id : 'new';
-  useEffect(() => {
-    void songRouteKey;
-    return () => {
-      const original = originalSongRef.current;
-      const latest = latestSavedRef.current;
-      if (!latest) return;
-      if (!songAutosaveDirty(original, latest)) return;
-      const id = latest.id;
-      pushUndo({
-        undo: async () => {
-          if (original) {
-            await saveSong({ ...original }, { silentUndo: true });
-          } else {
-            await deleteSong(id);
-          }
-        },
-        redo: async () => {
-          await saveSong({ ...latest }, { silentUndo: true });
-        },
-      });
-    };
-  }, [songRouteKey, pushUndo, saveSong, deleteSong]);
-
-  const { applySongDraftChange } = useEncoreSongDraftUndo({
-    draft,
-    setDraft,
-    persist: persistSongNow,
-  });
-
-  const prevRouteSongIdRef = useRef<string | null>(null);
-  const activeRouteSongId = route.kind === 'song' ? route.id : null;
-  useEffect(() => {
-    const prev = prevRouteSongIdRef.current;
-    prevRouteSongIdRef.current = activeRouteSongId;
-    if (prev && activeRouteSongId && prev !== activeRouteSongId) {
-      clearUndoStack();
-    }
-  }, [activeRouteSongId, clearUndoStack]);
+  }, [route.kind, draft, encoreScrollRouteKey]);
 
   const mediaHub = useSongPageMediaHub({
     draft,
@@ -385,13 +222,12 @@ export function SongPage(props: {
     signInWithGoogle,
     spotifyLinked,
     driveUploadFolderOverrides: repertoireExtras.driveUploadFolderOverrides,
-    persistAfterMetadataRefresh: persistSongNow,
-    applySongDraftChange,
+    applySongDraftChange: changeSong,
   });
   const { saveFilesToMediaSlot } = mediaHub;
 
   useEffect(() => {
-    if (!draft || loadState !== 'ok') {
+    if (!draft) {
       songFileDragDepthRef.current = 0;
       setSongPageFileDragActive(false);
       setHoveredMediaSlot(null);
@@ -452,7 +288,7 @@ export function SongPage(props: {
       document.removeEventListener('drop', onDrop, true);
       document.removeEventListener('dragover', onDragOver);
     };
-  }, [draft, loadState, perfOpen]);
+  }, [draft, perfOpen]);
 
   const onMediaSlotDragOver = useCallback(
     (slot: SongMediaUploadSlot, e: ReactDragEvent<HTMLElement>) => {
@@ -498,16 +334,10 @@ export function SongPage(props: {
         if (!url) return;
         e.preventDefault();
         e.stopPropagation();
-        setDraft((d) => {
-          if (!d) return d;
-          const next = applyMediaUrlToSongSlot(d, slot, url);
-          if (!next) return d;
-          void persistSongNow(next);
-          return next;
-        });
+        setDraft((d) => d && (applyMediaUrlToSongSlot(d, slot, url) ?? d));
       }
     },
-    [mediaDragEligibleSlots, saveFilesToMediaSlot, persistSongNow],
+    [mediaDragEligibleSlots, saveFilesToMediaSlot, setDraft],
   );
 
   const mediaHubFileDrop = useMemo(
@@ -564,7 +394,7 @@ export function SongPage(props: {
 
   const setPerformancePrimaryVideo = useCallback(
     (performance: EncorePerformance, videoId: string) => {
-      void savePerformance(setPrimaryPerformanceVideo(performance, videoId));
+      void savePerformance(performance, setPrimaryPerformanceVideo(performance, videoId));
     },
     [savePerformance],
   );
@@ -581,47 +411,36 @@ export function SongPage(props: {
   });
 
   const handleSaveJournal = async () => {
-    if (!draft) return;
     setJournalSaving(true);
     try {
-      const next = {
-        ...draft,
-        journalMarkdown: journalLocal,
-        updatedAt: new Date().toISOString(),
-      };
-      setCommittedJournal(journalLocal);
-      await persistSongNow(next);
-      setDraft(next);
+      await saveDraft();
     } finally {
       setJournalSaving(false);
     }
   };
 
-  const onMilestoneSongChange = useCallback(
-    (next: EncoreSong) => {
-      setDraft(next);
-      void (async () => {
-        try {
-          await persistSongNow(next);
-        } catch {
-          /* ignore */
-        }
-      })();
+  /** An exercise saves itself, so its song must be in the library first. */
+  const changeExercises = useCallback(
+    (mutate: (now: EncoreSong) => EncoreSong) => {
+      if (!isNew) return changeSong(mutate);
+      setDraft((d) => d && mutate(d));
+      void saveDraft();
     },
-    [persistSongNow]
+    [isNew, changeSong, setDraft, saveDraft],
   );
 
   const { confirm: confirmDeleteSong, dialog: confirmDeleteSongDialog } = useLabsConfirm();
   const handleDelete = async () => {
     if (!draft || isNew) return;
     if (!(await confirmDeleteSong({ title: `Delete “${draft.title}” from your library?`, message: 'This cannot be undone.' }))) return;
+    await discardDraft();
     await deleteSong(draft.id);
     navigateEncore({ kind: 'library' });
   };
 
   const tagSuggestions = collectAllSongTags(songs);
 
-  if (loadState === 'pending') {
+  if (!isNew && liveSong.status === 'loading') {
     return (
       <Box
         sx={{ display: 'flex', justifyContent: 'center', py: 8 }}
@@ -633,7 +452,7 @@ export function SongPage(props: {
     );
   }
 
-  if (route.kind === 'song' && loadState === 'missing') {
+  if (!isNew && liveSong.status === 'missing') {
     return (
       <Container maxWidth="sm" sx={{ py: 6 }}>
         <Button
@@ -657,7 +476,7 @@ export function SongPage(props: {
     );
   }
 
-  if (!draft || !milestoneSong) {
+  if (!draft) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
         <CircularProgress />
@@ -886,7 +705,7 @@ export function SongPage(props: {
           songMenuAnchor={songMenuAnchor}
           onSongMenuAnchorChange={setSongMenuAnchor}
           onRequestDelete={() => void handleDelete()}
-          instrumental={Boolean(draft?.instrumental)}
+          instrumental={Boolean(draft.instrumental)}
           onToggleInstrumental={() => setDraft((d) => (d ? { ...d, instrumental: !d.instrumental } : d))}
         />
 
@@ -992,22 +811,23 @@ export function SongPage(props: {
               ) : null}
               <PracticeExercisesSection
                 song={draft}
-                onPersistSong={persistPracticeExerciseSong}
+                onChangeSong={changeExercises}
+                saveSong={saveSong}
                 googleAccessToken={googleAccessToken}
                 signInWithGoogle={signInWithGoogle}
                 withBlockingJob={withBlockingJob}
               />
               <SongMilestoneChecklist
-                song={milestoneSong}
+                song={draft}
                 milestoneTemplate={repertoireExtras.milestoneTemplate}
-                onChange={onMilestoneSongChange}
+                onChange={changeSong}
               />
 
               <SongJournalEditor
-                journalLocal={journalLocal}
-                committedJournal={committedJournal}
+                journalLocal={draft.journalMarkdown}
+                committedJournal={savedSong?.journalMarkdown ?? ''}
                 saving={journalSaving}
-                onChangeLocal={setJournalLocal}
+                onChangeLocal={(journalMarkdown) => setDraft((d) => d && { ...d, journalMarkdown })}
                 onSave={() => void handleSaveJournal()}
               />
 
@@ -1034,7 +854,7 @@ export function SongPage(props: {
           addVideoMode={perfAddVideoMode}
           onClose={closePerformanceEditor}
           onSave={async (p: EncorePerformance) => {
-            await savePerformance(p);
+            await savePerformance(perfEditing, p);
           }}
           onDelete={
             perfEditing

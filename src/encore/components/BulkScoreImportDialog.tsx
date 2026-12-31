@@ -31,6 +31,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
 import { readyStagedUploads, stagedSourceName, type LabsStagedUploadSource } from '../../shared/upload/stagedUploads';
 import { useLabsStagedUploads } from '../../shared/upload/useLabsStagedUploads';
+import type { EncoreActionsContextValue } from '../context/EncoreActionsContext';
 import { useEncoreBlockingJobs } from '../context/EncoreBlockingJobContext';
 import { useEncore } from '../context/EncoreContext';
 import { ensureEncoreDriveLayout } from '../drive/bootstrapFolders';
@@ -100,7 +101,7 @@ export interface BulkScoreImportDialogProps {
   open: boolean;
   onClose: () => void;
   songs: EncoreSong[];
-  onSaveSong: (s: EncoreSong) => Promise<void>;
+  onSaveSong: EncoreActionsContextValue['saveSong'];
 }
 
 /** Plain words for a row that failed to import. Never raw HTTP text. */
@@ -900,7 +901,6 @@ export function BulkScoreImportDialog(props: BulkScoreImportDialogProps): ReactE
       await withBlockingJob('Importing scores…', async (setBlockingProgress) => {
         await withBatch(async () => {
           await staged.confirm(async (ready) => {
-            const now = new Date().toISOString();
             const total = ready.length;
             let done = 0;
             const step = () => {
@@ -947,21 +947,16 @@ export function BulkScoreImportDialog(props: BulkScoreImportDialogProps): ReactE
                   driveFileId,
                   label: r.name,
                 });
-                if (r.applyKey && r.parsed.key) {
-                  updated = { ...updated, performanceKey: r.parsed.key, updatedAt: now };
-                } else {
-                  updated = { ...updated, updatedAt: now };
-                }
+                if (r.applyKey && r.parsed.key) updated = { ...updated, performanceKey: r.parsed.key };
                 const folderMeta = parseEncoreFolderMetadata(r.parentPathHint ?? '');
                 if (folderMeta.tags?.length) {
                   const merged = [...(updated.tags ?? [])];
                   for (const t of folderMeta.tags) {
                     if (!merged.some((x) => x.toLowerCase() === t.toLowerCase())) merged.push(t);
                   }
-                  updated = { ...updated, tags: merged, updatedAt: now };
+                  updated = { ...updated, tags: merged };
                 }
-                await onSaveSong(updated);
-                latestSong.set(updated.id, updated);
+                latestSong.set(targetSong.id, await onSaveSong(targetSong, updated));
               } catch (e) {
                 failed.push({ id: item.id, message: describeScoreImportError(e) });
               }

@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { openEncoreTab, openOlderDatabase, testPerformance, testSong } from '../drive/test/encoreSyncTab';
 import {
   clearDirtyRows,
-  clearRepertoireDirtyRows,
   dirtySyncRowKey,
   encoreDb,
   getSyncMeta,
@@ -15,31 +16,16 @@ import type { EncorePerformance, EncoreSong } from '../types';
 import type { EncoreOriginalSong } from '../originals/types';
 
 beforeEach(async () => {
-  await encoreDb.songs.clear();
-  await encoreDb.performances.clear();
-  await encoreDb.syncMeta.clear();
-  await encoreDb.repertoireExtras.clear();
-  await encoreDb.dirtySync.clear();
-  await encoreDb.originals.clear();
-  await encoreDb.originalTakeBlobs.clear();
-});
-
-afterEach(async () => {
-  await encoreDb.songs.clear();
-  await encoreDb.performances.clear();
-  await encoreDb.syncMeta.clear();
-  await encoreDb.repertoireExtras.clear();
-  await encoreDb.dirtySync.clear();
-  await encoreDb.originals.clear();
-  await encoreDb.originalTakeBlobs.clear();
+  await Promise.all(encoreDb.tables.map((table) => table.clear()));
 });
 
 describe('encoreDb schema', () => {
-  it('opens at version 7 with repertoire + originals tables', async () => {
-    expect(encoreDb.verno).toBe(7);
-    expect(encoreDb.tables.map((t) => t.name).sort()).toEqual(
-      ['dirtySync', 'originalTakeBlobs', 'originals', 'performances', 'repertoireExtras', 'songs', 'syncMeta'].sort(),
-    );
+  it('opens at version 8, with the library in tables that older code does not know', () => {
+    expect(encoreDb.verno).toBe(8);
+    const { songs, performances, repertoireExtras, libraryState, driveCopies } = encoreDb;
+    const older = ['songs', 'performances', 'repertoireExtras', 'syncMeta', 'dirtySync', 'originals', 'originalTakeBlobs'];
+    const library = [songs, performances, repertoireExtras, libraryState, driveCopies].map((table) => table.name);
+    expect(encoreDb.tables.map((table) => table.name).sort()).toEqual([...older, ...library].sort());
   });
 
   it('round-trips an EncoreSong with primary key + secondary indexes', async () => {
@@ -82,6 +68,79 @@ describe('encoreDb schema', () => {
   });
 });
 
+describe('the update to version 8', () => {
+  /** A browser with a library that the code before version 8 has saved. */
+  async function browserWithOlderLibrary() {
+    const browser = new IDBFactory();
+    const older = await openOlderDatabase(browser);
+    await older.table('songs').put(testSong('s1', 'Start'));
+    await older.table('performances').put(testPerformance('s1', 'Went well'));
+    await older.table('repertoireExtras').put({ id: 'default', venueCatalog: ['The Cellar'], milestoneTemplate: [], updatedAt: '' });
+    await older.table('syncMeta').put({ id: 'default', repertoireFileId: 'file', lastRemoteEtag: '"7"' });
+    return { browser, older };
+  }
+
+  it('brings the library along', async () => {
+    const { browser } = await browserWithOlderLibrary();
+    const tab = await openEncoreTab(browser);
+
+    expect(await tab.song('s1')).toMatchObject({ title: 'Start' });
+    expect(await tab.performance('s1:show')).toMatchObject({ notes: 'Went well' });
+    expect(await tab.settings()).toMatchObject({ venueCatalog: ['The Cellar'] });
+  });
+
+  it('leaves nothing for a tab that still runs older code to write over', async () => {
+    const { browser, older } = await browserWithOlderLibrary();
+    const tab = await openEncoreTab(browser);
+    await tab.editSong('s1', { title: 'Saved in the new tab' });
+    await tab.addSong(testSong('s2', 'Added in the new tab'));
+
+    // Its sync clears the tables, then writes its own copy back.
+    const olderSongs = older.table('songs');
+    await older.transaction('rw', olderSongs, async () => {
+      await olderSongs.clear();
+      await olderSongs.put(testSong('s1', 'Start'));
+    });
+
+    expect((await tab.encoreDb.songs.toArray()).map((song) => song.title)).toEqual(['Saved in the new tab', 'Added in the new tab']);
+  });
+
+  it('can be rolled back: the app of before opens the database and finds its library as it left it', async () => {
+    const { browser, older } = await browserWithOlderLibrary();
+    older.close();
+    const tab = await openEncoreTab(browser);
+    await tab.deleteLibraryRows({ songIds: ['s1'] });
+    tab.encoreDb.close();
+
+    const rolledBack = await openOlderDatabase(browser);
+    expect(await rolledBack.table('songs').toArray()).toMatchObject([{ title: 'Start' }]);
+    expect(await rolledBack.table('performances').toArray()).toMatchObject([{ notes: 'Went well' }]);
+    // With this old version tag, Drive would refuse its saves.
+    expect(await rolledBack.table('syncMeta').get('default')).toEqual({ id: 'default', repertoireFileId: 'file' });
+    await rolledBack.table('songs').put(testSong('s2', 'Added after the rollback'));
+    rolledBack.close();
+
+    const again = await openEncoreTab(browser);
+    expect(await again.encoreDb.songs.toArray()).toEqual([]);
+  });
+
+  it.each([
+    ['has sent everything', '2026-01-02T00:00:00.000Z', false],
+    ['had a song left to send', '2026-01-04T00:00:00.000Z', true],
+  ])('knows whether the older code %s', async (_name, markedAt, hasUnsent) => {
+    const { browser, older } = await browserWithOlderLibrary();
+    await older.table('songs').update('s1', { updatedAt: markedAt });
+    await older.table('performances').update('s1:show', { updatedAt: '2026-01-01T00:00:00.000Z' });
+    await older.table('dirtySync').put({ id: 'song:s1', kind: 'song', rowId: 's1', op: 'upsert', markedAt });
+    const sentAt = '2026-01-03T00:00:00.000Z';
+    await older.table('syncMeta').update('default', { lastSuccessfulPushAt: sentAt, lastSyncedLocalMaxUpdatedAt: sentAt });
+
+    const { edits, sentEdits } = await (await openEncoreTab(browser)).getLibraryState();
+
+    expect(edits > sentEdits).toBe(hasUnsent);
+  });
+});
+
 describe('getSyncMeta / patchSyncMeta', () => {
   it('getSyncMeta lazily creates a default row when none exists', async () => {
     expect(await encoreDb.syncMeta.count()).toBe(0);
@@ -102,10 +161,10 @@ describe('getSyncMeta / patchSyncMeta', () => {
   });
 
   it('patchSyncMeta overwrites the same field on subsequent patches', async () => {
-    await patchSyncMeta({ lastRemoteModified: 'version-A' });
-    await patchSyncMeta({ lastRemoteModified: 'version-B' });
+    await patchSyncMeta({ originalsManifestRevision: 'version-A' });
+    await patchSyncMeta({ originalsManifestRevision: 'version-B' });
     const meta = await getSyncMeta();
-    expect(meta.lastRemoteModified).toBe('version-B');
+    expect(meta.originalsManifestRevision).toBe('version-B');
   });
 
   it('patchSyncMeta does not clear optional fields when patch omits them via undefined', async () => {
@@ -190,33 +249,6 @@ describe('dirtySync helpers', () => {
 
     const remaining = await takeDirtyRows();
     expect(remaining.map((r) => r.id)).toEqual([dirtySyncRowKey('song', 's1')]);
-  });
-
-  it('clearRepertoireDirtyRows keeps `original` intent and drops the kinds that pull owns', async () => {
-    // P0 regression: the repertoire pull used to `dirtySync.clear()` everything, stranding an
-    // unpushed original for the originals pull to delete. Exercised against real Dexie because the
-    // sync-layer tests mock this helper out.
-    await markDirtyRows([
-      { kind: 'song', rowId: 's1' },
-      { kind: 'performance', rowId: 'p1' },
-      { kind: 'extras', rowId: 'default' },
-      { kind: 'original', rowId: 'o1' },
-      { kind: 'original', rowId: 'o2', op: 'delete' },
-    ]);
-
-    await clearRepertoireDirtyRows();
-
-    const rows = await takeDirtyRows();
-    expect(rows.map((r) => r.id).sort()).toEqual(
-      [dirtySyncRowKey('original', 'o1'), dirtySyncRowKey('original', 'o2')].sort(),
-    );
-    expect(rows.every((r) => r.kind === 'original')).toBe(true);
-  });
-
-  it('clearRepertoireDirtyRows is safe when only originals are dirty', async () => {
-    await markDirtyRow('original', 'o1', 'upsert');
-    await clearRepertoireDirtyRows();
-    expect((await takeDirtyRows()).map((r) => r.id)).toEqual([dirtySyncRowKey('original', 'o1')]);
   });
 
   it('stores originals and marks dirty kind original', async () => {

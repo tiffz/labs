@@ -4,12 +4,11 @@
  */
 import 'fake-indexeddb/auto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EncoreSong } from '../types';
+import type { EncorePracticeExerciseRun, EncoreSong } from '../types';
 import { buildDataRecoveryPlan, type SongRecoveryEntry } from './encoreDataRecovery';
 import {
   openEncoreTab,
   openTestDrive,
-  syncKeepingThisDevice,
   testPerformance,
   testSong,
   TOKEN,
@@ -23,15 +22,19 @@ const linkIds = (song: EncoreSong | undefined) => song?.referenceLinks?.map((l) 
 
 let laptop: EncoreTab;
 let phone: EncoreTab;
-let recover: (found: SongRecoveryEntry[]) => Promise<unknown>;
+/** Restore, and then the save that follows in the app. */
+let recover: (found: SongRecoveryEntry[]) => Promise<void>;
 
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   laptop = await openEncoreTab();
   const { applyDataRecovery } = await import('./encoreRecoveryRunner');
-  // Everything that was found is ticked, as when the dialog opens.
-  recover = (found) =>
-    applyDataRecovery(TOKEN, found, Object.fromEntries(found.map((e) => [e.songId, e.deltas.map((d) => d.category)])));
+  recover = async (found) => {
+    // Everything that was found is ticked, as when the dialog opens.
+    const ticked = Object.fromEntries(found.map((e) => [e.songId, e.deltas.map((d) => d.category)]));
+    await applyDataRecovery(TOKEN, found, ticked);
+    await laptop.syncRepertoire(TOKEN, { isSmallSave: true });
+  };
   phone = await openEncoreTab();
 });
 
@@ -54,7 +57,7 @@ describe.each([true, false])('Encore data recovery (Drive ETag readable: %s)', (
 
   beforeEach(async () => {
     vi.setSystemTime(Date.parse('2026-01-01T10:00:00.000Z'));
-    drive = openTestDrive(etagReadable);
+    drive = openTestDrive(etagReadable, () => Date.now());
     await laptop.forgetEverything();
     await phone.forgetEverything();
   });
@@ -64,7 +67,7 @@ describe.each([true, false])('Encore data recovery (Drive ETag readable: %s)', (
     await laptop.syncRepertoire(TOKEN);
     const found = await scan(laptop, [lost()]);
     await phone.syncRepertoire(TOKEN);
-    await phone.saveLibraryRows({ songs: [testSong('s2', 'From the phone')] });
+    await phone.addSong(testSong('s2', 'From the phone'));
     await phone.syncRepertoire(TOKEN);
 
     await recover(found);
@@ -105,20 +108,45 @@ describe.each([true, false])('Encore data recovery (Drive ETag readable: %s)', (
     expect(linkIds(await laptop.encoreDb.songs.get('s1'))).toEqual(['found', 'from-the-phone']);
   });
 
-  it('writes over no song that both devices changed, and is sent once somebody has chosen', async () => {
+  it('reaches Drive though another song waits for an answer', async () => {
     drive.writeLibrary([testSong('s1', 'Start')]);
     await laptop.syncRepertoire(TOKEN);
     wait(HOUR);
-    await laptop.saveLibraryRows({ songs: [testSong('s1', 'Laptop title')] });
+    await laptop.editSong('s1', { title: 'Laptop title' });
     wait(HOUR);
     drive.writeLibrary([testSong('s1', 'Phone title')]);
 
     await recover(await scan(laptop, [lost()]));
-    expect(titlesOnDrive()).toEqual(['Phone title']);
-    expect(await titlesOn(laptop)).toEqual(['Laptop title', 'Lost song']);
 
-    expect((await syncKeepingThisDevice(laptop)).asked).toEqual(['s1']);
-    expect(titlesOnDrive()).toEqual(['Laptop title', 'Lost song']);
+    expect(await laptop.questions()).toMatchObject([{ here: 'Laptop title', question: { others: ['Phone title'] } }]);
+    expect(await titlesOn(laptop)).toEqual(['Laptop title', 'Lost song']);
+    expect(titlesOnDrive()).toEqual(['Lost song', 'Phone title']);
+  });
+
+  it('brings cleared exercise answers back for good, on every device', async () => {
+    const at = '2026-01-01T00:00:00.000Z';
+    const run: EncorePracticeExerciseRun = {
+      id: 'r1',
+      kind: 'characterNineQuestions',
+      status: 'draft',
+      startedAt: at,
+      updatedAt: at,
+      answers: ['An answer'],
+    };
+    const before = testSong('s1', 'Start', { practiceExerciseRuns: [run] });
+    drive.writeLibrary([before]);
+    await laptop.syncRepertoire(TOKEN);
+    await phone.syncRepertoire(TOKEN);
+    wait(HOUR);
+    await laptop.editSong('s1', { practiceExerciseRuns: [] });
+    for (const tab of [laptop, phone]) await tab.syncRepertoire(TOKEN);
+    expect((await phone.song('s1'))?.practiceExerciseRuns ?? []).toEqual([]);
+
+    await recover(await scan(laptop, [before], []));
+
+    for (const tab of [phone, laptop]) await tab.syncRepertoire(TOKEN);
+    expect((await phone.song('s1'))?.practiceExerciseRuns).toMatchObject([{ answers: ['An answer'] }]);
+    expect((await laptop.song('s1'))?.practiceExerciseRuns).toMatchObject([{ answers: ['An answer'] }]);
   });
 
   it('brings a deleted song back for good, though the clock of the device that deleted it runs fast', async () => {
@@ -134,7 +162,7 @@ describe.each([true, false])('Encore data recovery (Drive ETag readable: %s)', (
 
     await recover(await scan(laptop, [lost()]));
 
-    for (const tab of [laptop, phone, laptop]) await syncKeepingThisDevice(tab);
+    for (const tab of [laptop, phone, laptop]) await tab.syncRepertoire(TOKEN);
     expect(titlesOnDrive()).toEqual(['Lost song', 'Start']);
     expect(await titlesOn(phone)).toEqual(['Lost song', 'Start']);
     expect(await titlesOn(laptop)).toEqual(['Lost song', 'Start']);

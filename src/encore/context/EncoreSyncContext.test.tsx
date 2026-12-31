@@ -1,178 +1,417 @@
 // @vitest-environment jsdom
 /**
- * When the app saves by itself, and what it does with an answer. The provider, the dialog, the sync and
- * the database are real, Drive is in memory.
+ * When the app syncs by itself, what it asks, and what the account menu says about the backup. The
+ * provider, the menu, both dialogs, the sync and the database are real, Drive is in memory.
  */
 import 'fake-indexeddb/auto';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openEncoreTab, openTestDrive, testSong, TOKEN, type EncoreTab } from '../drive/test/encoreSyncTab';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  LIBRARY_FILE_ID,
+  openEncoreTab,
+  openTestDrive,
+  testPerformance,
+  testSong,
+  TOKEN,
+  type EncoreTab,
+} from '../drive/test/encoreSyncTab';
 import type { EncoreSyncContextValue } from './encoreSyncContextStore';
 
-const mocks = vi.hoisted(() => ({ pushOriginals: vi.fn(async () => undefined) }));
+interface SignIn {
+  googleAccessToken: string | null;
+  googleEmail: string;
+}
+const SIGNED_IN: SignIn = { googleAccessToken: TOKEN, googleEmail: 'one@example.com' };
 
-vi.mock('./EncoreAuthContext', () => ({ useEncoreAuth: () => ({ googleAccessToken: TOKEN }) }));
-vi.mock('./EncoreLibraryContext', () => ({ useEncoreLibraryReady: () => true }));
+const mocks = vi.hoisted(() => ({ pushOriginals: vi.fn(async () => undefined), auth: {} }));
+
+vi.mock('./EncoreAuthContext', () => ({ useEncoreAuth: () => mocks.auth }));
+vi.mock('./EncoreLibraryContext', () => ({
+  useEncoreLibraryReady: () => true,
+  useEncoreLibraryExtras: () => ({ effectiveDisplayName: null }),
+}));
+vi.mock('./useEncoreActions', () => ({ useEncoreActions: () => ({}) }));
 vi.mock('../originals/drive/originalsSharded', () => ({
   pushOriginalsDirtyShards: mocks.pushOriginals,
   pullChangedOriginalsShards: async () => undefined,
 }));
 
+const MINUTE = 60_000;
 let tab: EncoreTab;
+let phone: EncoreTab;
 let drive: ReturnType<typeof openTestDrive>;
 let sync: EncoreSyncContextValue;
-let openApp: () => void;
+/** Open the app, or show it again after `mocks.auth` has changed. */
+let showApp: () => void;
 
 const titlesOnDrive = () => drive.readLibrary().songs.map((s) => s.title).sort();
-const reads = () => drive.requests.filter((r) => r.method === 'GET' && r.content).length;
+const titlesHere = async () => (await tab.encoreDb.songs.toArray()).map((s) => s.title).sort();
+const aSecondPasses = () => vi.setSystemTime(Date.now() + 1_000);
+async function editOnPhone(id: string, title: string): Promise<void> {
+  await phone.syncRepertoire(TOKEN);
+  aSecondPasses();
+  await phone.editSong(id, { title });
+  await phone.syncRepertoire(TOKEN);
+  aSecondPasses();
+}
+const signIn = (as: SignIn) => {
+  mocks.auth = as;
+  showApp();
+};
+/** Wait until the app has nothing more to do. */
+const isAtRest = () => act(() => sync.retryDriveSync());
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  phone = await openEncoreTab();
   tab = await openEncoreTab();
   const { EncoreBlockingJobProvider } = await import('./EncoreBlockingJobContext');
   const { EncoreSyncProvider } = await import('./EncoreSyncContext');
   const { useEncoreSync } = await import('./useEncoreSync');
+  const { EncoreAccountMenu } = await import('../components/EncoreAccountMenu');
+  const { SyncAskDialog } = await import('../components/SyncAskDialog');
   const { SyncConflictReviewDialog } = await import('../components/SyncConflictReviewDialog');
   function Shell() {
     sync = useEncoreSync();
+    const { syncState, syncMessage, questions, ask, isAsking, decideLater } = sync;
     return (
-      <SyncConflictReviewDialog
-        open={Boolean(sync.conflict)}
-        analysis={sync.conflictAnalysis}
-        onApply={(choices) => void sync.resolveConflictWithChoices(choices)}
-        onDismiss={sync.dismissConflict}
-      />
+      <>
+        <EncoreAccountMenu syncState={syncState} syncMessage={syncMessage} />
+        <SyncConflictReviewDialog
+          open={isAsking && !ask}
+          questions={questions}
+          onApply={(answers) => void sync.answerQuestions(answers)}
+          onDismiss={decideLater}
+        />
+        <SyncAskDialog
+          open={isAsking && Boolean(ask)}
+          ask={ask}
+          account={(mocks.auth as SignIn).googleEmail}
+          onAgree={sync.agree}
+          onDismiss={decideLater}
+        />
+      </>
     );
   }
-  openApp = () =>
-    void render(
+  let shown: ReturnType<typeof render> | undefined;
+  showApp = () => {
+    const app = (
       <EncoreBlockingJobProvider>
         <EncoreSyncProvider>
           <Shell />
         </EncoreSyncProvider>
-      </EncoreBlockingJobProvider>,
+      </EncoreBlockingJobProvider>
     );
+    if (shown?.container.isConnected) shown.rerender(app);
+    else shown = render(app);
+  };
 });
+
+afterAll(() => vi.useRealTimers());
 
 beforeEach(async () => {
   // jsdom has none, and without it the app waits a while before its first sync.
   vi.stubGlobal('requestIdleCallback', (run: () => void) => void setTimeout(run, 0));
   drive = openTestDrive(false);
   await tab.forgetEverything();
-  drive.writeLibrary([testSong('s1', 'Start')]);
-  mocks.pushOriginals.mockClear();
+  await phone.forgetEverything();
+  drive.writeLibrary([testSong('s1', 'Start'), testSong('s2', 'Other')], [testPerformance('s1', 'First show')]);
+  mocks.pushOriginals.mockReset();
+  mocks.auth = SIGNED_IN;
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A sync that is still under way would go on in the next story.
+  await isAtRest();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-/** As a browser does: once a tab is hidden, it gets no more animation frames. */
-function hideTab(): void {
-  vi.stubGlobal('requestAnimationFrame', () => 0);
-  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+/** Open the app and let its first sync end. */
+async function openApp(): Promise<void> {
+  showApp();
+  await waitFor(() => expect(mocks.pushOriginals).toHaveBeenCalled());
+  await isAtRest();
+}
+
+/** What the menu says about Google, as one text. */
+async function backupWords(): Promise<string> {
+  if (!screen.queryByRole('menu')) fireEvent.click(document.getElementById('encore-account-menu-button')!);
+  const menu = await screen.findByRole('menu');
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  return menu.textContent ?? '';
+}
+
+function showTab(visibilityState: DocumentVisibilityState): void {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibilityState);
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
 /** The short wait before a save never ends here, because a tab that closes runs no more timers. */
 async function editAndHideTab(title: string): Promise<void> {
-  const song = await tab.encoreDb.songs.get('s1');
-  await tab.saveLibraryRows({ songs: [{ ...song!, title, updatedAt: new Date().toISOString() }] });
+  await tab.editSong('s1', { title });
   await act(async () => {
     const timers = vi.spyOn(globalThis, 'setTimeout').mockReturnValueOnce(-1 as never);
     sync.scheduleBackgroundSync();
     expect(timers).toHaveBeenCalledTimes(1);
     timers.mockRestore();
-    hideTab();
+    // As a browser does: once a tab is hidden, it gets no more animation frames.
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    showTab('hidden');
   });
 }
 
-describe('EncoreSyncProvider', () => {
-  it('sends an edit when the tab is hidden right after it', async () => {
-    openApp();
-    await waitFor(() => expect(mocks.pushOriginals).toHaveBeenCalled());
-
+describe('the app syncs', () => {
+  it('when the tab is hidden right after an edit', async () => {
+    await openApp();
     await editAndHideTab('Edited');
 
-    await waitFor(() => expect(titlesOnDrive()).toEqual(['Edited']));
+    await waitFor(() => expect(titlesOnDrive()).toEqual(['Edited', 'Other']));
   });
 
-  it('holds an edit back until the first pull is done, then sends it', async () => {
+  it('after the first pull, and holds an edit back until then', async () => {
     let writesBeforePull = -1;
     drive.interruptAt(1, async () => {
-      await tab.saveLibraryRows({ songs: [testSong('s2', 'Added while opening')] });
+      await tab.addSong(testSong('s3', 'Added while opening'));
       sync.scheduleBackgroundSync();
       window.dispatchEvent(new Event('pagehide'));
       await new Promise((resolve) => setTimeout(resolve, 50));
       writesBeforePull = drive.libraryVersion() - 1;
     });
-    openApp();
+    showApp();
 
-    await waitFor(() => expect(titlesOnDrive()).toEqual(['Added while opening', 'Start']));
+    await waitFor(() => expect(titlesOnDrive()).toEqual(['Added while opening', 'Other', 'Start']));
     expect(writesBeforePull).toBe(0);
   });
 
-  it('says "not backed up" and writes nothing when a save finds a song that both devices changed', async () => {
-    openApp();
-    await waitFor(() => expect(mocks.pushOriginals).toHaveBeenCalled());
+  it.each([
+    ['the connection is back', () => window.dispatchEvent(new Event('online'))],
+    ['somebody looks at the app again after a minute', () => showTab('visible')],
+  ])('when %s: what could not be sent goes, and news comes in', async (_when, happens) => {
+    await openApp();
+    await editOnPhone('s2', 'From the phone');
+    drive.cutConnection('now');
+    await editAndHideTab('Written offline');
+    await waitFor(() => expect(sync.syncState).toBe('error'));
+
+    drive.reconnect();
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
+    vi.setSystemTime(Date.now() + 2 * MINUTE);
+    act(happens);
+
+    await waitFor(() => expect(titlesOnDrive()).toEqual(['From the phone', 'Written offline']));
+    expect(await titlesHere()).toEqual(['From the phone', 'Written offline']);
+  });
+
+  it('originals after a merge too', async () => {
+    await openApp();
+    await editOnPhone('s2', 'From the phone');
+    await tab.editSong('s1', { title: 'From the laptop' });
     mocks.pushOriginals.mockClear();
-    const later = new Date(Date.now() + 1000).toISOString();
-    drive.writeLibrary([testSong('s1', 'From the phone', { updatedAt: later })]);
-    const before = drive.libraryVersion();
-
-    await editAndHideTab('From the laptop');
-
-    await waitFor(() => expect(sync.syncState).toBe('deferred'));
-    expect(sync.conflict).toBeNull();
-    expect(drive.libraryVersion()).toBe(before);
-    expect(mocks.pushOriginals).toHaveBeenCalled();
-
-    // The full sync asks, and "Decide later" leaves it at "not backed up".
     await act(() => sync.retryDriveSync());
-    expect(sync.syncState).toBe('conflict');
-    expect(sync.conflictAnalysis?.bothEdited.map((row) => row.id)).toEqual(['s1']);
-    act(() => sync.dismissConflict());
-    expect(sync.syncState).toBe('deferred');
-    expect(reads()).toBeGreaterThan(1);
+
+    expect(await titlesHere()).toEqual(['From the laptop', 'From the phone']);
+    expect(mocks.pushOriginals).toHaveBeenCalledOnce();
+  });
+
+  it('for one account only: what another sign-in left under way writes nothing more', async () => {
+    let answer: (() => void) | undefined;
+    drive.interruptAt(0, () => new Promise((resolve) => (answer = resolve)));
+    signIn({ googleAccessToken: 'token of A', googleEmail: 'a@example.com' });
+    await waitFor(() => expect(answer).toBeDefined());
+
+    const senders = vi.spyOn(globalThis, 'fetch');
+    signIn({ googleAccessToken: 'token of B', googleEmail: 'b@example.com' });
+    await tab.addSong(testSong('b1', 'Song of B'));
+    await isAtRest();
+    act(() => answer!());
+    await isAtRest();
+
+    const tokens = senders.mock.calls.map(([, init]) => (init?.headers as Record<string, string>).Authorization);
+    expect(new Set(tokens)).toEqual(new Set(['Bearer token of B']));
+    expect(titlesOnDrive()).toContain('Song of B');
+  });
+});
+
+describe('the account menu', () => {
+  it('says "Backed up" on a device that has only read so far', async () => {
+    await openApp();
+
+    expect(await backupWords()).toMatch(/Backed up.*Backed up to Encore_App in your Drive\..*Last sync today/);
+  });
+
+  it('gives the reason of an error, and does not say "Backed up" next to it', async () => {
+    await openApp();
+    drive.cutConnection('now');
+    await isAtRest();
+
+    const words = await backupWords();
+    expect(words).toMatch(/Sync error.*The test cut this connection\./);
+    expect(words).not.toContain('Backed up');
+    expect(screen.getByRole('button', { name: 'Retry sync' })).toBeTruthy();
+  });
+
+  it('says so when an original could not be sent', async () => {
+    await openApp();
+    await tab.markDirtyRow('original', 'o1');
+    expect(await backupWords()).toContain('Not backed up');
+
+    mocks.pushOriginals.mockRejectedValue(new Error('Google refused the original.'));
+    await isAtRest();
+
+    const words = await backupWords();
+    expect(words).toMatch(/Sync error.*Google refused the original\./);
+    expect(words).not.toContain('Backed up');
+  });
+
+  it('says "Not backed up" while Drive gives no answer, then why, and later saves go through', async () => {
+    await openApp();
+    let timeIsUp: (() => void) | undefined;
+    const { setTimeout: later } = globalThis;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => {
+      if (ms !== 30_000) return later(run, ms);
+      timeIsUp = run;
+      return -1;
+    }) as typeof setTimeout);
+    drive.interruptAt(0, () => new Promise(() => {}));
+    await tab.editSong('s1', { title: 'Edited' });
+    act(() => sync.scheduleBackgroundSync());
+    await waitFor(() => expect(timeIsUp).toBeDefined());
+    expect(await backupWords()).toContain('Not backed up');
+
+    await act(async () => timeIsUp!());
+    await waitFor(() => expect(sync.syncState).toBe('error'));
+    expect(await backupWords()).toContain('Google Drive did not answer in time.');
+
+    press('Retry sync');
+    await waitFor(() => expect(titlesOnDrive()).toEqual(['Edited', 'Other']));
+    await waitFor(() => expect(sync.syncState).toBe('idle'));
+    expect(await backupWords()).toContain('Backed up to');
+  });
+});
+
+describe('a title that two devices changed', () => {
+  const dialog = () => screen.findByRole('dialog', { name: 'Review sync changes' });
+  const cards = async (name: RegExp) => within(await dialog()).getAllByRole('button', { name });
+  const isPicked = (card: HTMLElement | undefined) => card?.getAttribute('aria-pressed') === 'true';
+
+  beforeEach(async () => {
+    await openApp();
+    await editOnPhone('s1', 'From the phone');
+  });
+
+  it('holds nothing else back, and the menu leads to the question', async () => {
+    await tab.editSong('s2', { title: 'Another change' });
+    await editAndHideTab('From the laptop');
+    await waitFor(() => expect(titlesOnDrive()).toEqual(['Another change', 'From the phone']));
+
+    // A small save does not ask in the middle of an edit.
+    expect(sync.isAsking).toBe(false);
+    expect(await backupWords()).toMatch(/Not backed up.*Review the changes on this device to back them up\./);
+    press('Review changes');
+    expect((await cards(/^Keep this device/))[0]?.textContent).toContain('From the laptop');
+    expect((await cards(/^Use Drive/))[0]?.textContent).toContain('From the phone');
+
+    press('Decide later');
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(sync.syncState).toBe('syncing'));
+    await waitFor(() => expect(sync.syncState).toBe('deferred'));
+    expect(await titlesHere()).toEqual(['Another change', 'From the laptop']);
   });
 
   it.each([
     ['Keep this device', 'From the laptop'],
     ['Use Drive', 'From the phone'],
-  ])('keeps the copy that the person picked: %s', async (pick, kept) => {
-    openApp();
-    await waitFor(() => expect(mocks.pushOriginals).toHaveBeenCalled());
-    // The copy that was not picked is always the newer one.
-    const [laptopAt, phoneAt] = pick === 'Use Drive' ? [2000, 1000] : [1000, 2000];
-    const at = (ms: number) => ({ updatedAt: new Date(Date.now() + ms).toISOString() });
-    drive.writeLibrary([testSong('s1', 'From the phone', at(phoneAt))]);
-    await tab.encoreDb.songs.put(testSong('s1', 'From the laptop', at(laptopAt)));
-    await act(() => sync.retryDriveSync());
+  ])('ends as the person picked: %s', async (pick, kept) => {
+    await tab.editSong('s1', { title: 'From the laptop' });
+    await isAtRest();
 
-    fireEvent.click(await screen.findByRole('button', { name: new RegExp(pick) }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    fireEvent.click((await cards(new RegExp(pick)))[0]!);
+    press('Apply');
 
     await waitFor(() => expect(sync.syncState).toBe('idle'));
-    expect(titlesOnDrive()).toEqual([kept]);
-    expect((await tab.encoreDb.songs.toArray()).map((s) => s.title)).toEqual([kept]);
+    await isAtRest();
+    expect(titlesOnDrive()).toEqual([kept, 'Other']);
+    expect(await titlesHere()).toEqual([kept, 'Other']);
   });
 
-  it('asks again when the other device saves the song while the question is open', async () => {
-    openApp();
-    await waitFor(() => expect(mocks.pushOriginals).toHaveBeenCalled());
-    const at = (ms: number) => ({ updatedAt: new Date(Date.now() + ms).toISOString() });
-    drive.writeLibrary([testSong('s1', 'From the phone', at(1000))]);
-    await tab.encoreDb.songs.put(testSong('s1', 'From the laptop', at(2000)));
-    await act(() => sync.retryDriveSync());
-    const newer = at(3000);
-    drive.writeLibrary([testSong('s1', 'From the phone, newer', newer)]);
+  it('is asked again when the phone saves it once more, with a word why, and the other picks stay', async () => {
+    await editOnPhone('s2', 'Other, from the phone');
+    await tab.editSong('s1', { title: 'From the laptop' });
+    await tab.editSong('s2', { title: 'Other, from the laptop' });
+    await isAtRest();
+    press('All this device');
+    await editOnPhone('s1', 'From the phone, newer');
 
-    fireEvent.click(await screen.findByRole('button', { name: /Keep this device/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await isAtRest();
 
-    await waitFor(() => expect(sync.conflictAnalysis?.bothEdited[0]?.remoteUpdatedAt).toBe(newer.updatedAt));
-    expect(titlesOnDrive()).toEqual(['From the phone, newer']);
-    expect(screen.getByRole('button', { name: /Keep this device/ }).getAttribute('aria-pressed')).toBe('false');
+    expect((await cards(/^Keep this device/)).map(isPicked)).toEqual([false, true]);
+    expect(screen.getByRole('status').textContent).toBe('This changed again. Look once more.');
+    expect(screen.getByRole('button', { name: 'Apply' })).toHaveProperty('disabled', true);
+  });
+
+  it('is answered at once, though the upload after it fails, and the menu says why', async () => {
+    await tab.editSong('s1', { title: 'From the laptop' });
+    await isAtRest();
+    fireEvent.click((await cards(/^Keep this device/))[0]!);
+    drive.cutConnection('before a write');
+    press('Apply');
+    await waitFor(() => expect(sync.syncState).toBe('error'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await backupWords()).toMatch(/Sync error.*The test cut this connection\./);
+
+    drive.reconnect();
+    press('Retry sync');
+    await waitFor(() => expect(titlesOnDrive()).toEqual(['From the laptop', 'Other']));
+    expect(sync.isAsking).toBe(false);
+  });
+
+  it('can be answered when the sign-in has run out, and the answer is not asked for again', async () => {
+    await tab.editSong('s1', { title: 'From the laptop' });
+    await isAtRest();
+    fireEvent.click((await cards(/^Keep this device/))[0]!);
+    signIn({ ...SIGNED_IN, googleAccessToken: null });
+    expect((await cards(/^Keep this device/)).map(isPicked)).toEqual([true]);
+    press('Apply');
+    await waitFor(async () => expect(await tab.questions()).toEqual([]));
+
+    signIn({ ...SIGNED_IN, googleAccessToken: 'a new token' });
+
+    await waitFor(() => expect(titlesOnDrive()).toEqual(['From the laptop', 'Other']));
+    expect(sync.isAsking).toBe(false);
+  });
+});
+
+describe('the app asks before', () => {
+  it('it adds the songs to another account', async () => {
+    await openApp();
+    await tab.editSong('s1', { title: 'From the laptop' });
+    const before = drive.libraryVersion();
+    signIn({ googleAccessToken: 'another token', googleEmail: 'two@example.com' });
+
+    const dialog = await screen.findByRole('dialog', { name: 'Add songs to this account?' });
+    expect(dialog.textContent).toContain('two@example.com');
+    press('Not now');
+    expect(drive.libraryVersion()).toBe(before);
+    expect(await backupWords()).toContain('Not backed up');
+
+    press('Review changes');
+    await screen.findByRole('dialog', { name: 'Add songs to this account?' });
+    press('Add songs');
+    await waitFor(() => expect(titlesOnDrive()).toEqual(['From the laptop', 'Other']));
+  });
+
+  it('it replaces a library that it cannot read', async () => {
+    await openApp();
+    drive.files.putFile(LIBRARY_FILE_ID, 'Not a library');
+    await isAtRest();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Drive sync conflict' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep this device' }));
+
+    await waitFor(() => expect(sync.syncState).toBe('idle'));
+    expect(titlesOnDrive()).toEqual(['Other', 'Start']);
   });
 });

@@ -1,21 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EncorePerformance, EncoreSong } from '../types';
+import { normalizeEncorePerformance, syncPerformanceLegacyVideoFields } from '../utils/performanceVideoModel';
 import type { DriveDuplicateGroup } from './driveDuplicateDetection';
-
-vi.mock('../db/encoreDb', () => ({
-  encoreDb: {
-    songs: {
-      toArray: vi.fn(),
-      put: vi.fn(),
-    },
-    performances: {
-      toArray: vi.fn(),
-      put: vi.fn(),
-    },
-  },
-  markDirtyRow: vi.fn(),
-}));
 
 vi.mock('../../shared/drive/driveFetch', () => ({
   driveTrashFile: vi.fn(),
@@ -34,7 +21,7 @@ vi.mock('../../shared/drive/driveAncestry', () => ({
 
 import { filterDriveFileIdsUnderAncestors } from '../../shared/drive/driveAncestry';
 import { driveTrashFile } from '../../shared/drive/driveFetch';
-import { encoreDb, markDirtyRow } from '../db/encoreDb';
+import { encoreDb } from '../db/encoreDb';
 import { applyEncoreDriveDuplicateDedup } from './driveDuplicateDedup';
 
 const ISO = '2026-01-01T00:00:00.000Z';
@@ -78,9 +65,9 @@ function duplicateGroup(): DriveDuplicateGroup {
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
-  (driveTrashFile as any).mockResolvedValue(undefined);
+  await Promise.all([encoreDb.songs, encoreDb.performances].map((table) => table.clear()));
 });
 
 describe('applyEncoreDriveDuplicateDedup', () => {
@@ -107,8 +94,8 @@ describe('applyEncoreDriveDuplicateDedup', () => {
       videoShortcutDriveFileId: 'shortcut-dup',
     };
 
-    (encoreDb.songs.toArray as any).mockResolvedValue([song]);
-    (encoreDb.performances.toArray as any).mockResolvedValue([performance]);
+    await encoreDb.songs.put(song);
+    await encoreDb.performances.put(performance);
 
     const result = await applyEncoreDriveDuplicateDedup('tok', [duplicateGroup()]);
 
@@ -117,18 +104,16 @@ describe('applyEncoreDriveDuplicateDedup', () => {
     expect(result.trashed).toBe(2);
     expect(result.trashErrors).toBe(0);
 
-    const savedSong = (encoreDb.songs.put as any).mock.calls[0][0] as EncoreSong;
-    expect(savedSong.sheetMusicDriveFileId).toBe('canonical');
-    expect(savedSong.recordingDriveFileIds).toEqual(['canonical']);
-    expect(savedSong.attachments?.[0]?.driveFileId).toBe('canonical');
-    expect(savedSong.attachments?.[0]?.encoreShortcutDriveFileId).toBeUndefined();
+    const savedSong = await encoreDb.songs.get('s1');
+    expect(savedSong?.sheetMusicDriveFileId).toBe('canonical');
+    expect(savedSong?.recordingDriveFileIds).toEqual(['canonical']);
+    expect(savedSong?.attachments?.[0]?.driveFileId).toBe('canonical');
+    expect(savedSong?.attachments?.[0]?.encoreShortcutDriveFileId).toBeUndefined();
 
-    const savedPerf = (encoreDb.performances.put as any).mock.calls[0][0] as EncorePerformance;
-    expect(savedPerf.videoTargetDriveFileId).toBe('canonical');
-    expect(savedPerf.videoShortcutDriveFileId).toBeUndefined();
+    const savedPerf = await encoreDb.performances.get('p1');
+    expect(savedPerf?.videoTargetDriveFileId).toBe('canonical');
+    expect(savedPerf?.videoShortcutDriveFileId).toBeUndefined();
 
-    expect(markDirtyRow).toHaveBeenCalledWith('song', 's1', 'upsert');
-    expect(markDirtyRow).toHaveBeenCalledWith('performance', 'p1', 'upsert');
     expect(filterDriveFileIdsUnderAncestors).toHaveBeenCalledWith(
       'tok',
       expect.arrayContaining(['dup-media', 'raw-dup']),
@@ -138,10 +123,30 @@ describe('applyEncoreDriveDuplicateDedup', () => {
     expect(driveTrashFile).toHaveBeenCalledWith('tok', 'raw-dup');
   });
 
+  it('also changes the list of videos, or the next save would point to the file in the trash again', async () => {
+    const video = { id: 'v1', videoTargetDriveFileId: 'dup-media', createdAt: ISO };
+    await encoreDb.performances.put({
+      id: 'p1',
+      songId: 's1',
+      date: '2026-01-15',
+      venueTag: 'Club',
+      createdAt: ISO,
+      updatedAt: ISO,
+      videos: [video, { ...video, id: 'v2', videoTargetDriveFileId: 'another-video' }],
+      primaryVideoId: 'v1',
+      videoTargetDriveFileId: 'dup-media',
+    });
+
+    await applyEncoreDriveDuplicateDedup('tok', [duplicateGroup()]);
+
+    const saved = (await encoreDb.performances.get('p1'))!;
+    const savedAgain = syncPerformanceLegacyVideoFields(normalizeEncorePerformance(saved));
+    expect(savedAgain.videos?.map((v) => v.videoTargetDriveFileId)).toEqual(['canonical', 'another-video']);
+    expect(savedAgain.videoTargetDriveFileId).toBe('canonical');
+  });
+
   it('does not trash duplicates outside the Encore_App tree', async () => {
-    (encoreDb.songs.toArray as any).mockResolvedValue([]);
-    (encoreDb.performances.toArray as any).mockResolvedValue([]);
-    (filterDriveFileIdsUnderAncestors as any).mockResolvedValueOnce({
+    vi.mocked(filterDriveFileIdsUnderAncestors).mockResolvedValueOnce({
       allowed: [],
       blocked: ['dup-media', 'raw-dup'],
     });
@@ -153,9 +158,6 @@ describe('applyEncoreDriveDuplicateDedup', () => {
   });
 
   it('returns zeros when there is nothing to replace', async () => {
-    (encoreDb.songs.toArray as any).mockResolvedValue([]);
-    (encoreDb.performances.toArray as any).mockResolvedValue([]);
-
     const result = await applyEncoreDriveDuplicateDedup('tok', []);
 
     expect(result).toEqual({
@@ -164,7 +166,6 @@ describe('applyEncoreDriveDuplicateDedup', () => {
       trashed: 0,
       trashErrors: 0,
     });
-    expect(encoreDb.songs.put).not.toHaveBeenCalled();
     expect(driveTrashFile).not.toHaveBeenCalled();
   });
 });

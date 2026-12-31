@@ -1,17 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./bootstrapFolders', () => ({
   ensureEncoreDriveLayout: vi.fn(),
-}));
-vi.mock('../db/encoreDb', () => ({
-  encoreDb: {
-    repertoireExtras: {
-      get: vi.fn(),
-      put: vi.fn(),
-    },
-  },
-  markDirtyRow: vi.fn(),
 }));
 vi.mock('./performanceShortcut', () => ({
   reorganizeAllPerformanceVideos: vi.fn(),
@@ -31,13 +23,13 @@ import { ensureEncoreDriveLayout } from './bootstrapFolders';
 import { reorganizeAllPerformanceVideos } from './performanceShortcut';
 import { reorganizeAllSongAttachments } from './songAttachmentOrganize';
 import { reorganizeAllDriveUploads } from './driveReorganize';
+import { defaultRepertoireExtrasRow } from './repertoireWire';
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
-  (encoreDb.repertoireExtras.get as any).mockResolvedValue({
-    id: 'default',
+  await encoreDb.repertoireExtras.put({
+    ...defaultRepertoireExtrasRow(new Date().toISOString()),
     driveUploadFolderOverrides: { takes: 'custom-takes' },
-    updatedAt: new Date().toISOString(),
   });
 });
 

@@ -64,7 +64,7 @@ videos". What it was missing is a **subject**.
   the first time the song is renamed in Originals. A broken single source of truth regardless of who
   created the row.
 - **Widening `EncoreSong` with the songwriting fields.** Merges two sync grains ADR 0012
-  deliberately split, and every new field would need a disposition in `SONG_MERGE_POLICY`.
+  deliberately split, and every new field would need an entry in `askable.ts`.
 
 ## Consequences
 
@@ -80,11 +80,10 @@ videos". What it was missing is a **subject**.
 
 ## Fitness functions
 
-- `PERFORMANCE_MERGE_POLICY` is `satisfies Record<keyof EncorePerformance, MergePolicy>`, so
-  `subjectKind` could not be added without a conscious disposition (`'lww'` — the subject pointer
-  moves as a unit and must never be `preserve-filled-*`).
+- The table of performance fields in `askable.ts` is `satisfies EveryField<EncorePerformance>`, so
+  `subjectKind` does not compile without an entry. It is `null`: the app never asks about it.
 - `driveSyncLayerPresence.test.ts` asserts the originals tombstone layer is recorded on delete,
-  cleared on undo, and consulted on pull. `repertoireSync.test.ts` (P0-4) asserts that the repertoire
-  pull keeps originals push intent.
+  cleared on undo, and consulted on pull. `repertoireSyncCases.test.ts` asserts that a merge of the
+  library keeps originals push intent.
 - `performanceSubject.test.ts`, `performancesStatsModel.test.ts`, `publicSnapshot.test.ts`,
   `originalsSharded.test.ts`, `repertoireWire.test.ts`.

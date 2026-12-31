@@ -2,7 +2,48 @@
 
 ## Status
 
-Accepted (July 2026)
+Accepted (July 2026). Amended for Encore in December 2026, see below.
+
+## Amendment for Encore (December 2026): merge from a version that both sides know
+
+The policy stays: merge in silence, and ask only about what two devices changed. What is new is how Encore
+knows that, and that it asks about one field, not about a whole row.
+
+**What was wrong.** Encore compared clocks. The newer row won whole, and "changed since the last sync" was a
+time. But clocks are wrong, answers from Drive get lost, and two uploads cross. An open editor wrote its old
+copy of a song over a newer one, and so did undo. A checker played 1,500 random histories of two devices
+with clocks up to 26 hours apart: the code of that time lost or changed something in 333, and in 151 with
+equal clocks.
+
+**Decision.**
+
+1. **The file says what it contains.** Its new field `saves` holds, for each device, the number of the last
+   save in it. A device keeps the last 10 versions that it sent or read. The newest one that the file
+   contains is the base of the merge.
+2. **One three-way merge** (`mergeThreeWay`) for the sync, for every save from a screen, and for undo.
+   What differs from the base is a change; what does not, is not. No clock decides who changed what.
+3. **A question is about one field, and it blocks nothing.** This device keeps its value, Drive keeps its
+   own, and everything else goes on syncing until somebody answers. An answer counts only for the value that
+   the dialog showed. The app asks only about what a person types or picks (`askable.ts`). Settings never ask.
+4. **Without a base, a careful union.** That is so at the first sync, for a new file, and after a device with
+   older code has written, because older code drops `saves`. The newer row stands, and the exercises, answers
+   and videos of both stay (ADR 0019).
+5. **Older code is one more device.** Since version 8 of the database the library has tables of its own, so a
+   tab that still runs older code cannot write over it. Such a tab, or the app after a rollback, keeps the old
+   tables and syncs through Drive.
+
+**What else we looked at.** A higher database version alone does not shut out an old tab: Dexie closes the
+database under it and opens it again at the version that it finds. Correcting clocks helps against wrong
+clocks only, not against lost answers and crossing uploads. The first draft of this design lost an edit in
+488 of 500 histories of a small model: its base mixed parts of several versions, it did not store its
+questions, and its saves had no numbers. So the base is always a version that existed, or the merge of two.
+
+**What it costs.** About 10 copies of the library on the device. A device that still runs older code goes on
+merging by clocks, so until it loads the new code it can still lose a change, as before.
+
+How it works in detail: [`src/encore/ARCHITECTURE.md`](../../src/encore/ARCHITECTURE.md) § Sync. What proves
+it: `repertoireSyncCases.test.ts` and `repertoireSyncHistories.test.ts`. The other apps still work as
+described from here on.
 
 ## Context
 
@@ -18,8 +59,8 @@ diff. That is:
 1. **Obtrusive** — minor updates on another device trigger a blocking modal.
 2. **Scary** — "Use this device only" can overwrite Drive; users lack enough information to choose.
 3. **Inconsistent** — Gesture, Scales, and Zine Box already use `silent_union`; Encore already
-   auto-merges when no row is `bothEdited` and shows [`SyncConflictReviewDialog`](../../src/encore/components/SyncConflictReviewDialog.tsx)
-   only for overlapping rows.
+   merged by itself and showed [`SyncConflictReviewDialog`](../../src/encore/components/SyncConflictReviewDialog.tsx)
+   only for rows that both sides had changed.
 
 ADR [0006](0006-stanza-drive-backup-merge-and-restore.md) documented Stanza's coarse conflict prompt.
 ADR [0019](0019-encore-non-destructive-sync-merge.md) established non-destructive, content-aware merge

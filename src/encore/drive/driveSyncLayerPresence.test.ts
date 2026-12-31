@@ -9,21 +9,21 @@ import { describe, expect, it } from 'vitest';
  * the prose out-ran reality with zero signal. A layer that has a behavior test needs no row here: that
  * test goes red when the layer goes. This file holds the rest, by symbol presence.
  *
- * Behavior tests for the song and performance layers: `repertoireSyncCases.test.ts`,
- * `repertoireSyncHistories.test.ts`, `repertoireSync.test.ts`, `../db/libraryWrites.test.ts`,
- * `../context/EncoreActionsContext.test.tsx` and `../context/EncoreSyncContext.test.tsx`.
+ * Behavior tests for the song and performance layers: `mergeThreeWay.test.ts`,
+ * `repertoireSyncCases.test.ts`, `repertoireSyncHistories.test.ts`, `repertoireSyncLastCheck.test.ts`,
+ * `../db/libraryWrites.test.ts`, `../db/encoreDb.test.ts`, `../context/EncoreActionsContext.test.tsx`,
+ * `../context/EncoreSyncContext.test.tsx` and `../components/EncoreMainShell.test.tsx`.
  */
 
 function read(relative: string): string {
   return readFileSync(new URL(relative, import.meta.url), 'utf8');
 }
 
-const repertoireMerge = read('./encoreRepertoireMerge.ts');
+const askable = read('./askable.ts');
 const encoreDbTypes = read('../db/encoreDb.ts');
 const wireTypes = read('../types.ts');
 const originalsActionsContext = read('../context/EncoreOriginalsActionsContext.tsx');
 const originalsSharded = read('../originals/drive/originalsSharded.ts');
-const accountMenu = read('../components/EncoreAccountMenu.tsx');
 
 describe('Drive sync data-loss layer presence (Encore)', () => {
   it('Layer: originals delete tombstones — recorded on delete, cleared on undo, consulted on pull', () => {
@@ -42,18 +42,10 @@ describe('Drive sync data-loss layer presence (Encore)', () => {
     expect(originalsSharded).toMatch(/markDirtyRow\('original', row\.id, 'delete'\)/);
   });
 
-  it('Layer: content-aware merge — SONG + PERFORMANCE merge policies are compile-enforced', () => {
-    expect(repertoireMerge).toMatch(/SONG_MERGE_POLICY[\s\S]*satisfies Record<keyof EncoreSong, MergePolicy>/);
-    expect(repertoireMerge).toMatch(
-      /PERFORMANCE_MERGE_POLICY[\s\S]*satisfies Record<keyof EncorePerformance, MergePolicy>/,
-    );
-    // The performance policy must union videos (the P0-3 fix), not drop them via whole-row LWW.
-    expect(repertoireMerge).toMatch(/videos:\s*'union-by-id'/);
-  });
-
-  it('Layer: a dismissed conflict reads "Not backed up" in the account menu (S4)', () => {
-    // `EncoreSyncContext.test.tsx` checks that dismissing sets the `deferred` state.
-    expect(accountMenu).toContain("syncState === 'deferred'");
-    expect(accountMenu).toContain('Not backed up');
+  it('Layer: a new field of a song or a performance does not compile until somebody says whether to ask about it', () => {
+    // The merge goes through every field that it finds, so it drops none. What it cannot know is whether a
+    // person fills the field. Without that, two devices that both changed it would lose one of the values.
+    expect(askable).toMatch(/const SONG = \{[\s\S]*?\n\} satisfies EveryField<EncoreSong>/);
+    expect(askable).toMatch(/const PERFORMANCE = \{[\s\S]*?\n\} satisfies EveryField<EncorePerformance>/);
   });
 });

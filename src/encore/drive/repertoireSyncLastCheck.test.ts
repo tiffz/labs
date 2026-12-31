@@ -6,11 +6,14 @@ import { openEncoreTab, openTestDrive, testPerformance, testSong, TOKEN, type En
  * The last check before a merge is saved, here or on Drive (`labsDriveKeepEveryRow.ts`). To see it work,
  * this merge is broken: it forgets every song and performance.
  */
-vi.mock('./encoreRepertoireMerge', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./encoreRepertoireMerge')>()),
-  mergeSongRecords: () => [],
-  mergePerformanceRecords: () => [],
-}));
+vi.mock('./repertoireLibraryMerge', async (importOriginal) => {
+  const merge = await importOriginal<typeof import('./repertoireLibraryMerge')>();
+  const mergeLibraries: typeof merge.mergeLibraries = (input) => {
+    const result = merge.mergeLibraries(input);
+    return { ...result, library: { ...result.library, songs: [], performances: [] } };
+  };
+  return { ...merge, mergeLibraries };
+});
 
 let tab: EncoreTab;
 
@@ -23,7 +26,8 @@ afterAll(() => vi.unstubAllGlobals());
 it('a merge that forgets rows loses none, brings no deleted one back, and tells the crash alarm how many', async () => {
   const drive = openTestDrive(false);
   await tab.forgetEverything();
-  await tab.saveLibraryRows({ songs: [testSong('s1', 'Only here'), testSong('s2', 'Deleted here')] });
+  await tab.addSong(testSong('s1', 'Only here'));
+  await tab.addSong(testSong('s2', 'Deleted here'));
   await tab.deleteLibraryRows({ songIds: ['s2'] });
   drive.writeLibrary(
     [testSong('s2', 'Deleted here', { updatedAt: '2020-01-01T00:00:00.000Z' }), testSong('s3', 'Only on Drive')],

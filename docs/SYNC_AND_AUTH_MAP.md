@@ -34,7 +34,7 @@ Encore also uses Drive for uploads, picker, public snapshots, and guest reads â€
 
 | App      | Hook / context                       | Primary modules                                                                |
 | -------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| Encore   | `EncoreSyncContext`, `useEncoreAuth` | `repertoireSync.ts`, `encoreRepertoireMerge.ts`                                |
+| Encore   | `EncoreSyncContext`, `useEncoreAuth` | `repertoireSync.ts`, `repertoireLibraryMerge.ts`, `mergeThreeWay.ts`           |
 | Stanza   | `useStanzaDriveBackup`               | `stanzaDriveMerge.ts`, `stanzaDriveMainMediaSync.ts`, `stanzaDriveStemSync.ts` |
 | Scales   | `useScalesDriveBackup`               | Scales merge + progress reducer                                                |
 | Gesture  | `useGestureDriveBackup`              | `gestureDriveMerge.ts` (Drive-first packs)                                     |

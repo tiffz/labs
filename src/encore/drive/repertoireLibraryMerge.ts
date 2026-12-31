@@ -1,139 +1,286 @@
 import { keepEveryRow } from '../../shared/drive/labsDriveKeepEveryRow';
-import type { DirtySyncRow, RepertoireExtrasRow, SyncMetaRow } from '../db/encoreDb';
+import type { OpenQuestion } from '../db/encoreDb';
 import { clockAfter } from '../db/rowClock';
 import type { EncorePerformance, EncoreSong, RepertoireWirePayload } from '../types';
 import { sameJson } from '../utils/sameJson';
-import { mergePerformanceRecords, mergeSongRecords, type RowChoices } from './encoreRepertoireMerge';
-import { filterTombstonedRows, isTombstoned } from './encoreRepertoireTombstones';
-import { analyzeRepertoireConflict, type ConflictAnalysis } from './repertoireConflictAnalysis';
-import { maxRepertoireClock, mergeRepertoireExtras, repertoireExtrasFromWire } from './repertoireWire';
+import { askableName, changedByPerson, mergeRow } from './askable';
+import { mergeThreeWay, pathIn, replaceAt, valueAt } from './mergeThreeWay';
+import { askAbout, askWithoutDrive, settle, withDriveValues } from './openQuestions';
 
-/** Everything one device holds, read at one moment. */
-export interface LocalLibrary {
-  songs: EncoreSong[];
-  performances: EncorePerformance[];
-  extras: RepertoireExtrasRow;
-  /** What this device changed and has not yet seen on Drive. */
-  marks: DirtySyncRow[];
-  /** Where this device last was in step with Drive. */
-  meta: SyncMetaRow;
+/** A version of the whole library: a file from Drive, or what this device holds, in the file's shape. */
+export type Library = RepertoireWirePayload;
+
+type Kind = OpenQuestion['kind'];
+type Row = EncoreSong | EncorePerformance;
+type DeleteRecords = Record<string, string>;
+
+/** The rows of one kind in one version of the library, and when it says that others were deleted. */
+interface Side<T extends Row> {
+  rows: Map<string, T>;
+  deleted: DeleteRecords;
 }
 
-type UnsentRow = Pick<DirtySyncRow, 'kind' | 'rowId' | 'op'>;
+const byId = <T extends Row>(rows: readonly T[]) => new Map(rows.map((row) => [row.id, row]));
+const songsOf = (library: Library): Side<EncoreSong> => ({
+  rows: byId(library.songs),
+  deleted: library.deletedSongIds ?? {},
+});
+const performancesOf = (library: Library): Side<EncorePerformance> => ({
+  rows: byId(library.performances),
+  deleted: library.deletedPerformanceIds ?? {},
+});
 
-export interface LibraryMerge {
-  songs: EncoreSong[];
-  performances: EncorePerformance[];
-  extras: RepertoireExtrasRow;
-  /** The marks to keep: what Drive lacks, holds an older copy of, or holds though it was deleted here. */
-  unsent: UnsentRow[];
-  /** True when Drive lacks anything, a delete record included. */
-  driveIsBehind: boolean;
-  /** The newest clock in Drive's copy. */
-  driveClock: string;
-  /** Rows that this merge lost and the last check put back. */
-  putBack: number;
+const latest = (...clocks: (string | undefined)[]) => clocks.map((clock) => clock ?? '').sort().at(-1)!;
+const sameContent = (a: Row, b: Row) => sameJson({ ...a, updatedAt: '' }, { ...b, updatedAt: '' });
+
+const NOT_SETTINGS = new Set<string>([
+  'version', 'exportedAt', 'saves', 'songs', 'performances',
+  'deletedSongIds', 'deletedPerformanceIds', 'deletedOriginalIds', 'deletedExerciseRunIds',
+] satisfies (keyof Library)[]);
+
+/** Everything that is not a row, a delete record, or about the file itself. */
+const settingsOf = (library: Library): Partial<Library> =>
+  Object.fromEntries(Object.entries(library).filter(([key]) => !NOT_SETTINGS.has(key)));
+
+/** Both sides' records, less those of rows that are here. */
+function mergeRecords(a: DeleteRecords = {}, b: DeleteRecords = {}, rows: readonly Row[] = []): DeleteRecords | undefined {
+  const isHere = new Set(rows.map((row) => row.id));
+  const ids = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((id) => !isHere.has(id)).sort();
+  return ids.length > 0 ? Object.fromEntries(ids.map((id) => [id, latest(a[id], b[id])])) : undefined;
 }
 
-/** The marks that still say something. Encore used to keep a mark after it had sent the row. */
-function marksSinceLastPush({ marks, meta }: LocalLibrary): DirtySyncRow[] {
-  return marks.filter((mark) => mark.markedAt >= (meta.lastSuccessfulPushAt ?? ''));
-}
-
-/** True when this device holds something that Drive has not seen. */
-export function hasUnsentChanges({ songs, performances, extras, marks, meta }: LocalLibrary): boolean {
-  const newest = maxRepertoireClock(songs, performances, extras.updatedAt);
-  return marks.length > 0 || newest > (meta.lastSyncedLocalMaxUpdatedAt ?? '');
-}
-
-/** Which rows changed here, on Drive, or on both sides since this device was last in step with Drive. */
-export function compareWithDrive(local: LocalLibrary, onDrive: RepertoireWirePayload): ConflictAnalysis {
-  // Both sides' delete records count, or the app would ask about a row that the merge then drops.
-  const deleted = mergeRepertoireExtras(local.extras, repertoireExtrasFromWire(onDrive));
-  const changedHere = new Set(marksSinceLastPush(local).map((mark) => mark.id));
-  return analyzeRepertoireConflict(local, onDrive, local.meta, deleted, changedHere);
-}
-
-/** Compares contents, not marks: another device can write over a row that this one has already sent. */
-function rowsDriveLacks(
-  kind: 'song' | 'performance',
-  merged: { id: string }[],
-  onDrive: { id: string }[],
-): UnsentRow[] {
-  const theirs = new Map(onDrive.map((row) => [row.id, row]));
-  const mine = new Set(merged.map((row) => row.id));
-  return [
-    ...merged
-      .filter((row) => !sameJson(row, theirs.get(row.id)))
-      .map((row): UnsentRow => ({ kind, rowId: row.id, op: 'upsert' })),
-    ...onDrive.filter((row) => !mine.has(row.id)).map((row): UnsentRow => ({ kind, rowId: row.id, op: 'delete' })),
-  ];
+function putTogether(
+  mine: Library,
+  theirs: Library,
+  settings: Partial<Library>,
+  songs: EncoreSong[],
+  performances: EncorePerformance[],
+): Library {
+  const runs = new Set(songs.flatMap((song) => song.practiceExerciseRuns ?? []).map((run) => run.id));
+  const cleared = [...new Set([...(mine.deletedExerciseRunIds ?? []), ...(theirs.deletedExerciseRunIds ?? [])])];
+  return {
+    ...settings,
+    version: 1,
+    exportedAt: theirs.exportedAt,
+    songs,
+    performances,
+    deletedSongIds: mergeRecords(mine.deletedSongIds, theirs.deletedSongIds, songs),
+    deletedPerformanceIds: mergeRecords(mine.deletedPerformanceIds, theirs.deletedPerformanceIds, performances),
+    deletedOriginalIds: mergeRecords(mine.deletedOriginalIds, theirs.deletedOriginalIds),
+    deletedExerciseRunIds: cleared.filter((id) => !runs.has(id)).sort(),
+  };
 }
 
 /**
- * Bring this device and Drive's copy together, and say what Drive still lacks. Without an entry in
- * `choices`, the newer copy of a row wins; {@link compareWithDrive} finds the rows to ask about first.
+ * What the file on Drive should hold, when it does not say which version of the library it started from:
+ * at the first sync, or after older code has written it. `known` is what this device last knew of it.
  *
- * The result is what the device saves, and what a push then sends.
+ * The newer copy of a row stands whole, and gets the exercises, answers and videos that only the older
+ * one has. A delete record counts for a row that its own side lacks, unless the row is newer.
  */
-export function mergeLibraryWithDrive(
-  local: LocalLibrary,
-  onDrive: RepertoireWirePayload,
-  choices?: RowChoices,
-): LibraryMerge {
-  const { meta } = local;
-  const firstSync = !meta.lastRemoteModified;
-  const lastSynced = meta.lastSyncedLocalMaxUpdatedAt ?? '';
-  const driveExtras = repertoireExtrasFromWire(onDrive);
-  const driveClock = maxRepertoireClock(onDrive.songs, onDrive.performances, driveExtras.updatedAt);
+export function uniteWithFile(known: Library, file: Library): Library {
+  const unite = <T extends Row>(mine: Side<T>, theirs: Side<T>, both: (newer: T, older: T) => T): T[] =>
+    [...new Set([...mine.rows.keys(), ...theirs.rows.keys()])].flatMap((id): T | [] => {
+      const [m, t] = [mine.rows.get(id), theirs.rows.get(id)];
+      if (m && t) return latest(m.updatedAt) > latest(t.updatedAt) ? both(m, t) : both(t, m);
+      const [row, here, there]: [T, Side<T>, Side<T>] = m ? [m, mine, theirs] : [t!, theirs, mine];
+      // Older code kept its own record of a row that it had put back.
+      const deletedAt = here.deleted[id] === undefined ? there.deleted[id] : undefined;
+      return deletedAt !== undefined && deletedAt >= latest(row.updatedAt) ? [] : row;
+    });
+  const cleared = new Set([...(known.deletedExerciseRunIds ?? []), ...(file.deletedExerciseRunIds ?? [])]);
+  const all = <T>(first: T[] | undefined, second: T[] | undefined) =>
+    mergeThreeWay(undefined, first, second, { stands: 'mine' }).merged;
 
-  // On a first sync Drive's settings win: this device may hold nothing but the empty ones it started with.
-  const settingsMark = local.marks.find((mark) => mark.kind === 'extras');
-  const settingsChangedHere =
-    !firstSync &&
-    settingsMark !== undefined &&
-    (marksSinceLastPush(local).includes(settingsMark) || local.extras.updatedAt > lastSynced);
-  const extras = mergeRepertoireExtras(local.extras, driveExtras, settingsChangedHere);
-  if (firstSync && extras.milestoneTemplate.length === 0) extras.milestoneTemplate = local.extras.milestoneTemplate;
-
-  const deletedRunIds = new Set(extras.deletedExerciseRunIds ?? []);
-  // Content-aware: never let a newer-but-empty song row wipe filled exercise answers (ADR 0019), nor a
-  // newer-but-sparser performance drop a video. A row deleted on either device stays deleted unless its
-  // clock says that it was restored or edited since.
-  const songs = keepEveryRow(
-    filterTombstonedRows(mergeSongRecords(local.songs, onDrive.songs, { deletedRunIds, choices }), extras.deletedSongIds),
-    [...local.songs, ...onDrive.songs],
-    (song) => isTombstoned(song, extras.deletedSongIds),
+  return putTogether(
+    known,
+    file,
+    mergeThreeWay(undefined, settingsOf(known), settingsOf(file), {
+      stands: latest(known.exportedAt) > latest(file.exportedAt) ? 'mine' : 'theirs',
+    }).merged,
+    unite(songsOf(known), songsOf(file), (newer, older) => ({
+      ...newer,
+      practiceExerciseRuns: all(
+        newer.practiceExerciseRuns,
+        older.practiceExerciseRuns?.filter((run) => !cleared.has(run.id)),
+      ),
+    })),
+    unite(performancesOf(known), performancesOf(file), (newer, older) => ({ ...newer, videos: all(newer.videos, older.videos) })),
   );
-  const performances = keepEveryRow(
-    filterTombstonedRows(
-      mergePerformanceRecords(local.performances, onDrive.performances, { choices }),
-      extras.deletedPerformanceIds,
-    ),
-    [...local.performances, ...onDrive.performances],
-    (performance) => isTombstoned(performance, extras.deletedPerformanceIds),
-  );
+}
 
-  const unsentRows = [
-    ...rowsDriveLacks('song', songs.rows, onDrive.songs),
-    ...rowsDriveLacks('performance', performances.rows, onDrive.performances),
-  ];
-  // Settings carry no clock of their own. A difference is this device's to send only if it changed
-  // them; otherwise two devices could each keep putting back what the other took away.
-  const extrasUnsent =
-    (settingsChangedHere || local.extras.updatedAt > lastSynced) &&
-    !sameJson({ ...extras, updatedAt: '' }, { ...driveExtras, updatedAt: '' });
+/** A clock for a merged row. Older code keeps the copy with the newest one, so a new mix needs a later one. */
+function clockOf(row: Row, mine: Row | undefined, theirs: Row | undefined, deletedAt: string): string {
+  if (theirs && sameContent(row, theirs) && latest(theirs.updatedAt) > deletedAt) return theirs.updatedAt;
+  if (mine && sameContent(row, mine) && latest(mine.updatedAt) > latest(theirs?.updatedAt, deletedAt)) return mine.updatedAt;
+  return clockAfter(latest(mine?.updatedAt, theirs?.updatedAt, deletedAt));
+}
 
+export interface LibraryMerge {
+  /** What this device holds from now on. */
+  library: Library;
+  questions: OpenQuestion[];
+  /** Rows and exercises that were gone on one side though nobody had deleted them. */
+  putBack: number;
+}
+
+/**
+ * Merge the file on Drive into this device's library. `base` is a version that both hold, so whatever
+ * differs from it is a change. A field that both changed keeps this device's value here, and becomes a
+ * question: until somebody answers it, Drive keeps its own.
+ */
+export function mergeLibraries(input: {
+  base: Library;
+  mine: Library;
+  theirs: Library;
+  questions: readonly OpenQuestion[];
+}): LibraryMerge {
+  const { base, mine, theirs } = input;
+  const questions: OpenQuestion[] = [];
+  let putBack = 0;
+
+  function mergeBoth<T extends Row>(kind: Kind, was: T | undefined, here: T, there: T, onRow: OpenQuestion[], deletedAt: string): T {
+    // The video or link that a question is about may be gone on Drive. This device changed it, so it stays.
+    const open = onRow.flatMap((question) =>
+      pathIn(here, there, question.path) ? question : askWithoutDrive(question, valueAt(was, question.path)),
+    );
+    const sent = withDriveValues(here, open);
+    // On a tie, this device's: older code sometimes changed a row without a new clock.
+    const laterSide = latest(here.updatedAt) >= latest(there.updatedAt) ? 'mine' : 'theirs';
+    const { merged, clashes } = mergeRow(kind, was, sent, there, {
+      stands: (path) => (askableName(kind, path) ? 'theirs' : laterSide),
+    });
+    const asked = askAbout(
+      { kind, rowId: here.id },
+      open.map((question) => {
+        const path = pathIn(here, merged, question.path) ?? question.path;
+        return { ...question, path, others: [valueAt(merged, path), ...question.others.slice(1)] };
+      }),
+      clashes,
+      (clash, [, ...waiting]) => [clash.theirs, clash.mine, ...waiting],
+    );
+    const withOwnValues = asked.reduce((row, { path }, i) => {
+      const own = open[i] ? valueAt(here, open[i].path) : clashes.find((clash) => sameJson(clash.path, path))?.mine;
+      return replaceAt(row, path, own);
+    }, merged);
+    const settled = settle(withOwnValues, asked);
+    questions.push(...settled.questions);
+    const updatedAt = clockOf(withDriveValues(settled.row, settled.questions), sent, there, deletedAt);
+    return { ...settled.row, updatedAt };
+  }
+
+  function mergeRows<T extends Row>(kind: Kind, was: Side<T>, here: Side<T>, there: Side<T>, isNeeded: (id: string) => boolean): T[] {
+    const ids = new Set([...here.rows.keys(), ...there.rows.keys(), ...was.rows.keys()]);
+    return [...ids].flatMap((id): T[] => {
+      const before = was.rows.get(id);
+      // Gone without a delete record: a fault lost the row, nobody deleted it.
+      const rowIn = (side: Side<T>) => {
+        const row = side.rows.get(id);
+        if (row || !before || side.deleted[id] !== undefined) return row;
+        putBack += 1;
+        return before;
+      };
+      const [m, t] = [rowIn(here), rowIn(there)];
+      const onRow = input.questions.filter((question) => question.kind === kind && question.rowId === id);
+      const deletedAt = latest(here.deleted[id], there.deleted[id]);
+      if (m && t) return [mergeBoth(kind, before, m, t, onRow, deletedAt)];
+      const row = m ?? t;
+      if (!row) return [];
+      const wasDeleted = (m ? there : here).deleted[id] !== undefined;
+      if (wasDeleted && before && !isNeeded(id) && !changedByPerson(kind, before, row)) return [];
+      const settled = settle(row, onRow.flatMap((question) => askWithoutDrive(question, valueAt(before, question.path))));
+      questions.push(...settled.questions);
+      return [{ ...settled.row, updatedAt: clockOf(settled.row, m, t, deletedAt) }];
+    });
+  }
+
+  /** The same for an exercise: without a record that somebody cleared it, it was lost. */
+  function songsWithLostRuns(library: Library): Side<EncoreSong> {
+    const cleared = new Set(library.deletedExerciseRunIds);
+    const before = songsOf(base).rows;
+    const songs = library.songs.map((song) => {
+      const runs = song.practiceExerciseRuns ?? [];
+      const lost = (before.get(song.id)?.practiceExerciseRuns ?? []).filter(
+        ({ id }) => !cleared.has(id) && !runs.some((run) => run.id === id),
+      );
+      putBack += lost.length;
+      return lost.length > 0 ? { ...song, practiceExerciseRuns: [...runs, ...lost] } : song;
+    });
+    return songsOf({ ...library, songs });
+  }
+
+  const [hereShows, thereShows] = [performancesOf(mine), performancesOf(theirs)];
+  const [hereSongs, thereSongs] = [songsWithLostRuns(mine), songsWithLostRuns(theirs)];
+  const performances = mergeRows('performance', performancesOf(base), hereShows, thereShows, () => false);
+  // A performance that stays keeps its song.
+  const played = new Set(performances.filter((row) => row.subjectKind !== 'original').map((row) => row.songId));
+  const songs = mergeRows('song', songsOf(base), hereSongs, thereSongs, (id) => played.has(id));
+
+  // A song that stays although one side deleted it gets back the performances that went with it.
+  const songIds = new Set(songs.map((song) => song.id));
+  const showIds = new Set(performances.map((row) => row.id));
+  for (const [goneSongs, goneShows, kept] of [
+    [thereSongs, thereShows, hereShows],
+    [hereSongs, hereShows, thereShows],
+  ] as const) {
+    for (const row of kept.rows.values()) {
+      const songDeletedAt = goneSongs.rows.has(row.songId) ? undefined : goneSongs.deleted[row.songId];
+      if (!songIds.has(row.songId) || showIds.has(row.id) || songDeletedAt === undefined) continue;
+      const deletedAt = goneShows.deleted[row.id] ?? '';
+      if (deletedAt >= songDeletedAt) performances.push({ ...row, updatedAt: clockAfter(latest(row.updatedAt, deletedAt)) });
+    }
+  }
+
+  const settings = mergeThreeWay(settingsOf(base), settingsOf(mine), settingsOf(theirs), { stands: 'mine' }).merged;
+  return { library: putTogether(mine, theirs, settings, songs, performances), questions, putBack };
+}
+
+/** The last check on a merge. `sides` are what it was made from. */
+export function withEveryRow(merged: Library, sides: readonly Library[]): { library: Library; putBack: number } {
+  const wasDeleted = (key: 'deletedSongIds' | 'deletedPerformanceIds') => (row: Row) =>
+    sides.some((side) => side[key]?.[row.id] !== undefined);
+  const songs = keepEveryRow(merged.songs, sides.flatMap((side) => side.songs), wasDeleted('deletedSongIds'));
+  const performances = keepEveryRow(merged.performances, sides.flatMap((side) => side.performances), wasDeleted('deletedPerformanceIds'));
   return {
-    songs: songs.rows,
-    performances: performances.rows,
-    extras: { ...extras, updatedAt: extrasUnsent ? clockAfter(driveClock) : driveExtras.updatedAt },
-    unsent:
-      extrasUnsent && settingsChangedHere
-        ? [...unsentRows, { kind: 'extras', rowId: 'default', op: 'upsert' }]
-        : unsentRows,
-    driveIsBehind: unsentRows.length > 0 || extrasUnsent,
-    driveClock,
+    library: { ...merged, songs: songs.rows, performances: performances.rows },
     putBack: songs.putBack + performances.putBack,
   };
+}
+
+/**
+ * What Drive should hold now: this device's library, with Drive's value for each open question. A row
+ * that says the same as in `held`, what Drive holds, keeps Drive's clock. Then a new clock alone is no change.
+ */
+export function libraryForDrive(library: Library, questions: readonly OpenQuestion[], held: Library | undefined): Library {
+  const forDrive = <T extends Row>(kind: Kind, rows: T[], onDrive: T[] = []): T[] => {
+    const before = byId(onDrive);
+    return rows.map((row) => {
+      const next = withDriveValues(row, questions.filter((question) => question.kind === kind && question.rowId === row.id));
+      const old = before.get(row.id);
+      return old && sameContent(next, old) ? old : next;
+    });
+  };
+  return {
+    ...library,
+    songs: forDrive('song', library.songs, held?.songs),
+    performances: forDrive('performance', library.performances, held?.performances),
+  };
+}
+
+/** The rows that one version has and the other lacks or holds differently, and those that it lacks. */
+export function countChangedRows(before: Library, after: Library): number {
+  const changed = <T extends Row>(old: Map<string, T>, now: Map<string, T>) =>
+    [...now].filter(([id, row]) => old.get(id) !== row && !sameJson(old.get(id), row)).length +
+    [...old.keys()].filter((id) => !now.has(id)).length;
+  return changed(byId(before.songs), byId(after.songs)) + changed(byId(before.performances), byId(after.performances));
+}
+
+/** True when two versions say the same, whatever the order of their rows. */
+export function sameLibrary(a: Library, b: Library): boolean {
+  const about = (library: Library) => ({
+    ...settingsOf(library),
+    records: [library.deletedSongIds, library.deletedPerformanceIds, library.deletedOriginalIds],
+    cleared: [...(library.deletedExerciseRunIds ?? [])].sort(),
+  });
+  return countChangedRows(a, b) === 0 && sameJson(about(a), about(b));
 }

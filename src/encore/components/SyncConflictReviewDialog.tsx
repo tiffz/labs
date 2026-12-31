@@ -13,8 +13,10 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import type { ConflictAnalysis, ConflictRowSummary } from '../drive/repertoireConflictAnalysis';
+import { useState, type ReactElement } from 'react';
+import { richTextPlainText } from '../../shared/utils/richTextContent';
+import { placeOf, type ShownQuestion } from '../context/useOpenQuestions';
+import type { QuestionAnswer } from '../db/libraryWrites';
 import {
   encoreDialogActionsSx,
   encoreDialogContentSx,
@@ -22,31 +24,41 @@ import {
   encoreHairline,
   encoreShadowLift,
 } from '../theme/encoreUiTokens';
+import type { EncoreMilestoneState } from '../types';
+import { sameJson } from '../utils/sameJson';
+import { formatShortDate } from './libraryScreenHelpers';
 
-type Choice = 'local' | 'remote';
+type Choice = QuestionAnswer['keep'];
 
-function formatTs(iso: string | undefined | null): string {
-  const t = iso?.trim();
-  if (!t) return '–';
-  const d = new Date(t);
-  return Number.isNaN(d.getTime()) ? t : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+/** What the person picked, and between which two values. */
+interface Pick {
+  keep: Choice;
+  between: [here: unknown, onDrive: unknown];
 }
 
-const ROW_KIND_LABEL: Record<ConflictRowSummary['kind'], string> = {
-  song: 'Song',
-  performance: 'Performance',
-};
+const KIND_LABEL = { song: 'Song', performance: 'Performance' };
+
+const MILESTONE_LABEL: Record<EncoreMilestoneState, string> = { todo: 'To do', done: 'Done', na: 'N/A' };
+
+/** A stored value as a person would write it. */
+function valueText(value: unknown, field: string | undefined): string {
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (field === 'state') return MILESTONE_LABEL[value as EncoreMilestoneState];
+  if (field === 'date') return formatShortDate(String(value));
+  // Without its tags, two paragraphs would run into each other.
+  return richTextPlainText(String(value ?? '').replace(/<\/(?:p|li)>|<br\s*\/?>/gi, ' $&')) || 'Empty';
+}
 
 function ChoiceCard(props: {
   selected: boolean;
   onClick: () => void;
-  side: 'local' | 'remote';
-  timestamp: string | undefined;
+  side: Choice;
+  value: string;
 }): ReactElement {
   const theme = useTheme();
-  const { selected, onClick, side, timestamp } = props;
-  const Icon = side === 'local' ? LaptopMacIcon : CloudIcon;
-  const heading = side === 'local' ? 'Keep this device' : 'Use Drive';
+  const { selected, onClick, side, value } = props;
+  const Icon = side === 'here' ? LaptopMacIcon : CloudIcon;
+  const heading = side === 'here' ? 'Keep this device' : 'Use Drive';
   const accent = selected ? theme.palette.primary.main : theme.palette.divider;
   return (
     <ButtonBase
@@ -71,7 +83,7 @@ function ChoiceCard(props: {
         direction="row"
         spacing={1}
         sx={{
-          alignItems: "center",
+          alignItems: "flex-start",
           minWidth: 0,
           width: '100%'
         }}>
@@ -96,10 +108,13 @@ function ChoiceCard(props: {
             variant="caption"
             sx={{
               color: "text.secondary",
-              lineHeight: 1.3,
-              fontVariantNumeric: 'tabular-nums'
+              lineHeight: 1.4,
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+              maxHeight: 160,
+              overflowY: 'auto'
             }}>
-            {formatTs(timestamp)}
+            {value}
           </Typography>
         </Stack>
       </Stack>
@@ -109,48 +124,33 @@ function ChoiceCard(props: {
 
 export type SyncConflictReviewDialogProps = {
   open: boolean;
-  analysis: ConflictAnalysis | null;
-  /** The picks, by row id: the merge looks them up by that id alone. */
-  onApply: (choices: Map<string, Choice>) => void;
+  questions: readonly ShownQuestion[];
+  onApply: (answers: QuestionAnswer[]) => void;
   onDismiss: () => void;
 };
 
 /**
- * Compact, modern sync-conflict review.
+ * Asks which value to keep of each field that two devices changed. All other changes merge by themselves.
  *
- * Encore now silently auto-merges any non-overlapping local + remote edits, so this dialog only
- * appears when both sides edited the same row. The list shows just those rows; the user picks per
- * row, with shortcuts to "apply to all → device" / "apply to all → Drive". The verbose long-form
- * explanation is hidden behind a "?" tooltip for the curious.
+ * A pick holds for the two values that it was made between. When one of them changes while the dialog is
+ * open, that card asks again and the other picks stay.
  */
 export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): ReactElement {
-  const { open, analysis, onApply, onDismiss } = props;
-  const bothEdited = useMemo(() => analysis?.bothEdited ?? [], [analysis]);
-  const localOnlyCount = analysis?.localOnly.length ?? 0;
-  const remoteOnlyCount = analysis?.remoteOnly.length ?? 0;
+  const { open, questions, onApply, onDismiss } = props;
+  const [picks, setPicks] = useState<Record<string, Pick>>({});
 
-  const [choices, setChoices] = useState<Map<string, Choice>>(() => new Map());
+  const rows = questions.map((shown) => {
+    const between: Pick['between'] = [shown.here, shown.question.others[0]];
+    const key = placeOf(shown.question);
+    const pick = picks[key];
+    const isMoved = pick !== undefined && !sameJson(pick.between, between);
+    return { ...shown, key, between, isMoved, choice: isMoved ? undefined : pick?.keep };
+  });
 
-  useEffect(() => {
-    // Reset selections every time the dialog re-opens with a fresh analysis.
-    if (open) setChoices(new Map());
-  }, [open, analysis]);
+  const pickFor = (picked: typeof rows, keep: Choice) =>
+    setPicks((prev) => ({ ...prev, ...Object.fromEntries(picked.map(({ key, between }) => [key, { keep, between }])) }));
 
-  const setRowChoice = (rowId: string, choice: Choice) => {
-    setChoices((prev) => {
-      const next = new Map(prev);
-      next.set(rowId, choice);
-      return next;
-    });
-  };
-
-  const applyToAll = (choice: Choice) => {
-    const next = new Map<string, Choice>();
-    for (const row of bothEdited) next.set(row.id, choice);
-    setChoices(next);
-  };
-
-  const allDecided = bothEdited.every((row) => choices.has(row.id));
+  const answers = rows.flatMap(({ question, here, choice }) => (choice ? { question, here, keep: choice } : []));
 
   return (
     <Dialog
@@ -180,10 +180,9 @@ export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): 
             placement="bottom-start"
             title={
               <Typography variant="caption" component="div" sx={{ lineHeight: 1.55, maxWidth: 320 }}>
-                Encore stores your library in this browser and backs it up to Google Drive (
-                <code>repertoire_data.json</code>). When both sides edit the same row Encore cannot
-                merge automatically, so you pick which version to keep. Edits on different rows are
-                merged silently; the newer version wins.
+                Encore keeps your library in this browser and backs it up to Google Drive (
+                <code>repertoire_data.json</code>). It merges what you change on different devices. It
+                asks only when 2 devices changed the same field.
               </Typography>
             }
           >
@@ -201,29 +200,17 @@ export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): 
             lineHeight: 1.55,
             mb: 2
           }}>
-          Both this device and Drive changed since your last sync. Encore can merge most edits
-          automatically, but{' '}
-          <strong>{bothEdited.length === 1 ? '1 row' : `${bothEdited.length} rows`}</strong> changed
-          on both sides. Pick which version to keep for each.
-          {(localOnlyCount > 0 || remoteOnlyCount > 0) && (
-            <>
-              {' '}
-              Other edits are merged automatically (
-              {localOnlyCount > 0 && <span>{localOnlyCount} from this device</span>}
-              {localOnlyCount > 0 && remoteOnlyCount > 0 && <span>, </span>}
-              {remoteOnlyCount > 0 && <span>{remoteOnlyCount} from Drive</span>}
-              ).
-            </>
-          )}
+          <strong>{rows.length === 1 ? '1 field' : `${rows.length} fields`}</strong> changed on this device and
+          on another one. Pick which version to keep. Everything else syncs as usual.
         </Typography>
 
-        {bothEdited.length > 1 && (
+        {rows.length > 1 && (
           <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap' }} useFlexGap>
             <Button
               size="small"
               variant="outlined"
               startIcon={<LaptopMacIcon fontSize="small" />}
-              onClick={() => applyToAll('local')}
+              onClick={() => pickFor(rows, 'here')}
               sx={{ textTransform: 'none', fontWeight: 600 }}
             >
               All this device
@@ -232,7 +219,7 @@ export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): 
               size="small"
               variant="outlined"
               startIcon={<CloudIcon fontSize="small" />}
-              onClick={() => applyToAll('remote')}
+              onClick={() => pickFor(rows, 'drive')}
               sx={{ textTransform: 'none', fontWeight: 600 }}
             >
               All Drive
@@ -248,90 +235,76 @@ export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): 
             pr: 0.5,
           }}
         >
-          {bothEdited.map((row) => {
-            const choice = choices.get(row.id);
-            return (
-              <Box
-                key={row.id}
+          {rows.map((row) => (
+            <Box
+              key={row.key}
+              sx={{
+                borderRadius: 2,
+                border: `1px solid ${encoreHairline}`,
+                p: 1.25,
+                bgcolor: 'background.paper',
+              }}
+            >
+              <Stack
+                direction="row"
+                spacing={1}
                 sx={{
-                  borderRadius: 2,
-                  border: `1px solid ${encoreHairline}`,
-                  p: 1.25,
-                  bgcolor: 'background.paper',
-                }}
-              >
-                <Stack
-                  direction="row"
-                  spacing={1}
+                  alignItems: "center",
+                  mb: 1,
+                  minWidth: 0
+                }}>
+                <Typography
+                  variant="caption"
                   sx={{
-                    alignItems: "center",
-                    mb: 1,
-                    minWidth: 0
-                  }}>
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    color: 'text.secondary',
+                    flexShrink: 0,
+                  }}
+                >
+                  {KIND_LABEL[row.question.kind]}
+                </Typography>
+                <Stack sx={{ minWidth: 0 }}>
                   <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: 700,
-                      letterSpacing: '0.06em',
-                      textTransform: 'uppercase',
-                      color: 'text.secondary',
-                      flexShrink: 0,
-                    }}
+                    variant="body2"
+                    sx={{ fontWeight: 700, lineHeight: 1.25 }}
+                    noWrap
                   >
-                    {ROW_KIND_LABEL[row.kind]}
+                    {row.title}
                   </Typography>
-                  <Stack sx={{ minWidth: 0 }}>
-                    <Typography
-                      variant="body2"
-                      sx={{ fontWeight: 700, lineHeight: 1.25 }}
-                      noWrap
-                    >
-                      {row.label}
-                    </Typography>
-                    {row.sublabel && (
-                      <Typography
-                        variant="caption"
-                        noWrap
-                        sx={{
-                          color: "text.secondary",
-                          lineHeight: 1.3
-                        }}>
-                        {row.sublabel}
-                      </Typography>
-                    )}
-                  </Stack>
-                </Stack>
-                {row.kind === 'song' &&
-                ((row.localAnswerCount ?? 0) > 0 || (row.remoteAnswerCount ?? 0) > 0) ? (
                   <Typography
                     variant="caption"
+                    noWrap
                     sx={{
                       color: "text.secondary",
-                      display: 'block',
-                      mb: 1,
-                      lineHeight: 1.4
+                      lineHeight: 1.3
                     }}>
-                    Exercise answers · device: {row.localAnswerCount ?? 0} · Drive: {row.remoteAnswerCount ?? 0}.
-                    Answers from both copies are kept.
+                    {row.date ? `${formatShortDate(row.date)} · ${row.field}` : row.field}
                   </Typography>
-                ) : null}
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                  <ChoiceCard
-                    selected={choice === 'local'}
-                    onClick={() => setRowChoice(row.id, 'local')}
-                    side="local"
-                    timestamp={row.localUpdatedAt}
-                  />
-                  <ChoiceCard
-                    selected={choice === 'remote'}
-                    onClick={() => setRowChoice(row.id, 'remote')}
-                    side="remote"
-                    timestamp={row.remoteUpdatedAt}
-                  />
                 </Stack>
-              </Box>
-            );
-          })}
+              </Stack>
+              {row.isMoved && (
+                <Typography variant="caption" role="status" sx={{ display: 'block', mb: 1, lineHeight: 1.4 }}>
+                  This changed again. Look once more.
+                </Typography>
+              )}
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <ChoiceCard
+                  selected={row.choice === 'here'}
+                  onClick={() => pickFor([row], 'here')}
+                  side="here"
+                  value={valueText(row.between[0], row.question.path.at(-1))}
+                />
+                <ChoiceCard
+                  selected={row.choice === 'drive'}
+                  onClick={() => pickFor([row], 'drive')}
+                  side="drive"
+                  value={valueText(row.between[1], row.question.path.at(-1))}
+                />
+              </Stack>
+            </Box>
+          ))}
         </Stack>
       </DialogContent>
       <DialogActions
@@ -357,11 +330,11 @@ export function SyncConflictReviewDialog(props: SyncConflictReviewDialogProps): 
             Decide later
           </Button>
           <Button
-            onClick={() => onApply(choices)}
+            onClick={() => onApply(answers)}
             variant="contained"
             color="primary"
             size="medium"
-            disabled={!allDecided}
+            disabled={answers.length < rows.length}
             sx={{ textTransform: 'none', fontWeight: 700 }}
           >
             Apply

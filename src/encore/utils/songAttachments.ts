@@ -62,7 +62,7 @@ export function removeSongAttachment(
   driveFileId: string,
 ): EncoreSong {
   const fid = driveFileId.trim();
-  const attachments = [...(s.attachments ?? [])];
+  const attachments = effectiveSongAttachments(s);
   const index = attachments.findIndex((a) => a.kind === kind && a.driveFileId === fid);
   if (index < 0) return s;
   const [removed] = attachments.splice(index, 1);
@@ -81,6 +81,10 @@ export function removeSongAttachment(
   return songWithSyncedLegacyDriveIds({
     ...s,
     attachments: next,
+    // The list has all that these older fields name. An id left in one would bring the file back.
+    sheetMusicDriveFileId: undefined,
+    backingTrackDriveFileId: undefined,
+    recordingDriveFileIds: undefined,
     updatedAt: new Date().toISOString(),
   });
 }

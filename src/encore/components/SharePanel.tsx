@@ -58,11 +58,11 @@ export function SharePanel(): ReactElement {
       legacyOnlyPerformedMigrated.current = true;
       localStorage.removeItem(SHARE_ONLY_PERFORMED_LS);
       if (repertoireExtras.repertoireSpotifySyncPerformedOnly === true) return;
-      void saveRepertoireExtras({ repertoireSpotifySyncPerformedOnly: true });
+      void saveRepertoireExtras(repertoireExtras, { repertoireSpotifySyncPerformedOnly: true });
     } catch {
       legacyOnlyPerformedMigrated.current = true;
     }
-  }, [repertoireExtras.repertoireSpotifySyncPerformedOnly, saveRepertoireExtras]);
+  }, [repertoireExtras, saveRepertoireExtras]);
 
   const refreshDriveModifiedTime = useCallback(async (fileId: string, token: string | null) => {
     if (!token || !fileId) {
@@ -260,7 +260,9 @@ export function SharePanel(): ReactElement {
           control={
             <Checkbox
               checked={repertoireExtras.repertoireSpotifySyncPerformedOnly === true}
-              onChange={(_, checked) => void saveRepertoireExtras({ repertoireSpotifySyncPerformedOnly: checked })}
+              onChange={(_, checked) =>
+                void saveRepertoireExtras(repertoireExtras, { repertoireSpotifySyncPerformedOnly: checked })
+              }
               size="small"
             />
           }

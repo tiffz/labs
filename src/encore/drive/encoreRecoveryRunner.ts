@@ -1,5 +1,5 @@
 import { encoreDb, getSyncMeta } from '../db/encoreDb';
-import { inLibraryTransaction, saveLibraryRows } from '../db/libraryWrites';
+import { inLibraryTransaction, saveLibraryRows, type RowStep } from '../db/libraryWrites';
 import type { EncorePerformance, EncoreSong } from '../types';
 import { sameJson } from '../utils/sameJson';
 import {
@@ -8,10 +8,7 @@ import {
   type DriveRevisionRow,
 } from './driveFetch';
 import { ensureEncoreDriveLayout } from './bootstrapFolders';
-import {
-  readEncoreDriveUndoSnapshots,
-  snapshotEncoreRepertoireBeforeSync,
-} from './encoreDriveUndoSnapshots';
+import { readEncoreDriveUndoSnapshots } from './encoreDriveUndoSnapshots';
 import {
   buildDataRecoveryPlan,
   buildSongRestore,
@@ -20,7 +17,7 @@ import {
   type SongRecoveryEntry,
 } from './encoreDataRecovery';
 import { parseRepertoireWire } from './repertoireWire';
-import { pullRepertoireFromDrive, saveRepertoire } from './repertoireSync';
+import { syncRepertoire } from './repertoireSync';
 
 export type RecoveryScanResult = {
   /** Songs with recoverable lost content (richest/most-recoverable first). */
@@ -115,8 +112,8 @@ export type RecoveryApplyResult = {
 
 /**
  * Apply the selected recovery categories per song: add only the chosen categories' fields from the
- * recovered superset to the live row (or recreate a deleted song), recreate any selected deleted
- * performances, and send the result like any other change.
+ * recovered superset to the live row (or recreate a deleted song), and recreate any selected deleted
+ * performances. The next sync sends the result like any other change.
  */
 export async function applyDataRecovery(
   accessToken: string,
@@ -126,33 +123,26 @@ export async function applyDataRecovery(
   const hasWork = Object.values(selection).some((cats) => cats.length > 0);
   if (!hasWork) return { songsRestored: 0, performancesRestored: 0 };
 
-  // Drive's copy first. Then what comes back is added to what other devices saved since the scan, and
-  // is newer than any delete record of it.
-  await pullRepertoireFromDrive(accessToken, await resolveRepertoireFileId(accessToken));
-  await snapshotEncoreRepertoireBeforeSync('pre-merge');
+  // Drive's copy first. Then what comes back is added to what other devices saved since the scan.
+  const { ok, error } = await syncRepertoire(accessToken);
+  if (!ok) throw new Error(error ?? 'Sync with Google Drive first, then try again.');
 
-  const restored = await inLibraryTransaction(async () => {
-    const updatedAt = new Date().toISOString();
-    const songs: EncoreSong[] = [];
-    const performances: EncorePerformance[] = [];
+  return inLibraryTransaction(async () => {
+    const songs: RowStep<EncoreSong>[] = [];
+    const performances: RowStep<EncorePerformance>[] = [];
     for (const entry of entries) {
       const categories = selection[entry.songId] ?? [];
-      const liveSong = await encoreDb.songs.get(entry.songId);
-      const song = buildSongRestore(entry, liveSong, categories);
-      if (song && !sameJson(song, liveSong)) songs.push({ ...song, updatedAt });
+      const live = await encoreDb.songs.get(entry.songId);
+      const song = buildSongRestore(entry, live, categories);
+      if (song && !sameJson(song, live)) songs.push({ from: live ?? null, to: song });
 
       if (!categories.includes('deletedPerformances')) continue;
       for (const performance of entry.recoveredPerformances) {
         const isBack = await encoreDb.performances.get(performance.id);
-        if (!isBack) performances.push({ ...performance, updatedAt });
+        if (!isBack) performances.push({ from: null, to: performance });
       }
     }
     await saveLibraryRows({ songs, performances });
     return { songsRestored: songs.length, performancesRestored: performances.length };
   });
-
-  // A song that both sides changed still has to be asked about. Then the next full sync sends this.
-  const { error } = await saveRepertoire(accessToken, { autoPushAllowed: true });
-  if (error) throw new Error(error);
-  return restored;
 }

@@ -7,15 +7,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import type { ConflictAnalysis, SyncCheckResult } from '../drive/repertoireConflictAnalysis';
-import {
-  resolveConflictKeepLocal,
-  resolveConflictUseRemoteThenPush,
-  resolveConflictWithChoices as resolveConflictWithChoicesDrive,
-  saveRepertoire,
-  syncRepertoire,
-  type RepertoireSyncResult,
-} from '../drive/repertoireSync';
+import { getLibraryState, type OpenQuestion } from '../db/encoreDb';
+import { answerQuestions as answerInLibrary, type QuestionAnswer } from '../db/libraryWrites';
+import { syncRepertoire, type RepertoireSyncOptions, type RepertoireSyncResult } from '../drive/repertoireSync';
 import {
   isShardedSyncEnabled,
   migrateMonolithicToShardedIfNeeded,
@@ -31,13 +25,17 @@ import { useEncoreBlockingJobs } from './EncoreBlockingJobContext';
 import { useEncoreLibraryReady } from './EncoreLibraryContext';
 import {
   EncoreSyncContext,
+  type EncoreNotice,
   type EncoreSyncContextValue,
-  type SilentAutoMergeSummary,
   type SyncUiState,
 } from './encoreSyncContextStore';
+import { placeOf, useOpenQuestions } from './useOpenQuestions';
 
-export type { SyncUiState, SilentAutoMergeSummary, EncoreSyncContextValue };
-export { EncoreSyncContext };
+/** Coming back to the app syncs again, unless the last sync ended just now. */
+const FRESH_MS = 60_000;
+
+/** `isFull` is the sync that a person can see: it shows "Syncing…", and it asks what is open. */
+type Run = { isFull: boolean } & Pick<RepertoireSyncOptions, 'answer'>;
 
 function waitForIdle(timeoutMs = 1200): Promise<void> {
   return new Promise((resolve) => {
@@ -49,301 +47,207 @@ function waitForIdle(timeoutMs = 1200): Promise<void> {
   });
 }
 
+function mergeText({ localOnlyCount, remoteOnlyCount }: NonNullable<RepertoireSyncResult['autoMerged']>): string {
+  return `Merged ${localOnlyCount} from this device + ${remoteOnlyCount} from Drive.`;
+}
+
+/** How the last sync went, and the token that it used. */
+type Outcome = { token: string | null; isSyncing?: boolean } & Pick<RepertoireSyncResult, 'error' | 'ask'>;
+const NO_OUTCOME: Outcome = { token: null };
+
+/** Drive's value belongs to what somebody put off: when that changes, it is a new question. */
+const keyOf = (question: OpenQuestion) => placeOf(question) + JSON.stringify(question.others[0]);
+
 export function EncoreSyncProvider({ children }: { children: ReactNode }): ReactElement {
-  const { googleAccessToken } = useEncoreAuth();
+  const { googleAccessToken, googleEmail } = useEncoreAuth();
   const libraryReady = useEncoreLibraryReady();
   const { withBlockingJob } = useEncoreBlockingJobs();
+  const questions = useOpenQuestions();
 
-  const [syncState, setSyncState] = useState<SyncUiState>('idle');
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<SyncCheckResult | null>(null);
-  const [conflictAnalysis, setConflictAnalysis] = useState<ConflictAnalysis | null>(null);
-  const [lastSilentMerge, setLastSilentMerge] = useState<SilentAutoMergeSummary | null>(null);
+  const [outcome, setOutcome] = useState(NO_OUTCOME);
+  // What the last sign-in left behind is not about this one.
+  const { isSyncing, error, ask } = outcome.token === googleAccessToken ? outcome : NO_OUTCOME;
+  /** What the dialog was opened for: the places of questions, or the `ask`. */
+  const [asking, setAsking] = useState<readonly string[]>([]);
+  const [notice, showNotice] = useState<EncoreNotice | null>(null);
 
-  const googleAccessTokenRef = useRef<string | null>(null);
-  googleAccessTokenRef.current = googleAccessToken;
+  const authRef = useRef({ token: googleAccessToken, email: googleEmail });
+  authRef.current = { token: googleAccessToken, email: googleEmail };
+  const putOffRef = useRef(new Set<string>());
+  const lastEndRef = useRef(0);
+  const queueRef = useRef<{ token: string; last: Promise<void>; waiting?: Run }>({ token: '', last: Promise.resolve() });
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const drivePushDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const drivePushChainRef = useRef<Promise<void>>(Promise.resolve());
-
-  /**
-   * Auto-push data-loss gate (P0): the background push must not run until a reconciling pull has
-   * succeeded this session. Otherwise a fresh/empty device that edits within the ~1200ms initial
-   * pull window writes over richer cloud data (DRIVE_SYNC_DATA_LOSS_PREVENTION Layer 2; equivalent
-   * to `labsDriveAutoPushAllowed`). Edits made before the first pull stay in Dexie (the pull unions
-   * them in) and flush once the pull completes.
-   */
-  const sessionPullSucceededRef = useRef(false);
-  const pendingBackgroundPushRef = useRef(false);
-  // Populated by an effect (never mutated during render) so the earlier-defined runSync can flush a
-  // deferred push once the reconciling pull opens the gate, without a forward reference.
-  const markSessionReconciledRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    if (!googleAccessToken) {
-      drivePushChainRef.current = Promise.resolve();
-      if (drivePushDebounceTimerRef.current) {
-        clearTimeout(drivePushDebounceTimerRef.current);
-        drivePushDebounceTimerRef.current = null;
+  const run = useCallback(async (token: string, { isFull, answer }: Run): Promise<void> => {
+    const isCurrent = () => authRef.current.token === token;
+    if (!isCurrent()) return;
+    if (isFull) setOutcome((last) => ({ ...(last.token === token ? last : {}), token, isSyncing: true }));
+    let result: RepertoireSyncResult;
+    try {
+      if (isShardedSyncEnabled()) {
+        // A safety net beside the one file: a bad shard write does not strand an edit here.
+        await migrateMonolithicToShardedIfNeeded(token);
+        await pushDirtyShards(token);
       }
+      result = await syncRepertoire(token, { isCurrent, account: authRef.current.email, isSmallSave: !isFull, answer });
+      if (result.ok && isCurrent()) {
+        // Push before pull. A locally-created original must reach the manifest before the pull can judge
+        // it; the reverse order was half of the P0 that deleted unpushed originals.
+        await pushOriginalsDirtyShards(token);
+        if (isFull && isCurrent()) await pullChangedOriginalsShards(token);
+      }
+    } catch (e) {
+      result = { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
-  }, [googleAccessToken]);
-
-  useEffect(() => {
-    return () => {
-      if (drivePushDebounceTimerRef.current) {
-        clearTimeout(drivePushDebounceTimerRef.current);
-      }
-    };
+    const open = isFull ? (await getLibraryState()).questions : [];
+    if (!isCurrent()) return;
+    lastEndRef.current = Date.now();
+    setOutcome({ token, error: result.error, ask: result.ask });
+    // A small save does not ask in the middle of an edit. The next full sync does.
+    if (!isFull) return;
+    const putOff = putOffRef.current;
+    const toAsk = open.filter((question) => !putOff.has(keyOf(question))).map(placeOf);
+    setAsking(result.ask && !putOff.has(result.ask) ? [result.ask, ...toAsk] : toAsk);
+    if (result.autoMerged) showNotice({ text: mergeText(result.autoMerged), severity: 'success' });
   }, []);
 
-  /** Show how a full sync or a conflict choice ended. An error leaves an open question open. */
-  const showResult = useCallback((result: RepertoireSyncResult) => {
-    setSyncMessage(result.error ?? null);
-    if (result.error) {
-      setSyncState('error');
-      return;
-    }
-    setSyncState(result.conflict ? 'conflict' : 'idle');
-    setConflict(result.conflict ?? null);
-    setConflictAnalysis(result.analysis ?? null);
-  }, []);
+  /** Sync after whatever is under way. Requests that wait for the same moment share one sync. */
+  const requestSync = useCallback(
+    (wanted: Run): Promise<void> => {
+      const { token } = authRef.current;
+      if (!token) return Promise.resolve();
+      // A new sign-in does not wait for what the one before left under way. That stops by itself.
+      if (queueRef.current.token !== token) queueRef.current = { token, last: Promise.resolve() };
+      const queue = queueRef.current;
+      if (queue.waiting) {
+        queue.waiting.isFull ||= wanted.isFull;
+        queue.waiting.answer ??= wanted.answer;
+        return queue.last;
+      }
+      const next = { ...wanted };
+      queue.waiting = next;
+      queue.last = queue.last.then(() => {
+        queue.waiting = undefined;
+        return withBlockingJob('Syncing with Google Drive…', () => run(token, next), { silent: true });
+      });
+      return queue.last;
+    },
+    [run, withBlockingJob],
+  );
 
-  const runSync = useCallback(async () => {
-    const token = googleAccessTokenRef.current;
-    if (!token) return;
-    await withBlockingJob(
-      'Syncing with Google Drive…',
-      async (setProgress) => {
-        setSyncState('syncing');
-        setSyncMessage(null);
-        setProgress(0.02);
-        const result = await syncRepertoire(token, {
-          onProgress: (p) => setProgress(p == null ? null : 0.02 + p * 0.96),
-        });
-        // This device now holds what was on Drive (even when sending its own changes failed), so open
-        // the auto-push gate and flush any edits deferred during the initial-pull window.
-        if (result.ok || result.reconciled) markSessionReconciledRef.current?.();
-        if (result.autoMerged) {
-          setLastSilentMerge(result.autoMerged);
-        } else if (result.ok) {
-          try {
-            // Push BEFORE pull. A locally-created original must reach the manifest before the pull
-            // can judge it; the reverse order was half of the P0 that deleted unpushed originals.
-            await pushOriginalsDirtyShards(token);
-            await pullChangedOriginalsShards(token);
-          } catch {
-            /* originals sync is best-effort on full sync */
-          }
-        }
-        showResult(result);
-        setProgress(1);
-      },
-      { silent: true },
-    );
-  }, [showResult, withBlockingJob]);
+  const retryDriveSync = useCallback(() => {
+    putOffRef.current.clear();
+    return requestSync({ isFull: true });
+  }, [requestSync]);
 
-  const retryDriveSync = useCallback(async () => {
-    await runSync();
-  }, [runSync]);
+  const scheduleBackgroundSync = useCallback(() => {
+    if (!authRef.current.token) return;
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = undefined;
+      void requestSync({ isFull: false });
+    }, 500);
+  }, [requestSync]);
 
-  const lastAutoSyncTokenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!googleAccessToken) {
-      lastAutoSyncTokenRef.current = null;
-      return;
-    }
-    if (!libraryReady) return;
-    if (lastAutoSyncTokenRef.current === googleAccessToken) return;
-    lastAutoSyncTokenRef.current = googleAccessToken;
-    const tokenAtSchedule = googleAccessToken;
+    if (!googleAccessToken || !libraryReady) return;
+    let isLeft = false;
     void (async () => {
       await afterPaint();
       await waitForIdle();
-      if (googleAccessTokenRef.current !== tokenAtSchedule) return;
-      await runSync();
+      if (!isLeft) await requestSync({ isFull: true });
     })();
-  }, [googleAccessToken, libraryReady, runSync]);
-
-  /**
-   * Run the background push now (coalesced through `drivePushChainRef`). Extracted so both the
-   * debounced timer and the flush-on-hide handler share one push path — the latter shortens the
-   * "local-only" window so high-value edits (e.g. exercise answers) reach Drive + revision history
-   * before the tab is backgrounded/closed, which is what makes them recoverable later (ADR 0019).
-   */
-  const runBackgroundPushNow = useCallback(() => {
-    // Gate: defer every auto-push until a reconciling pull has succeeded this session. The pending
-    // flag lets the post-pull success path flush the edits that accrued during the pull window.
-    if (!sessionPullSucceededRef.current) {
-      pendingBackgroundPushRef.current = true;
-      return;
-    }
-    drivePushChainRef.current = drivePushChainRef.current
-      .catch(() => undefined)
-      .then(async () => {
-        const token = googleAccessTokenRef.current;
-        if (!token) return;
-        await withBlockingJob(
-          'Saving to Drive…',
-          async () => {
-            try {
-              if (isShardedSyncEnabled()) {
-                // Phase 5: drain only the rows the user actually touched. The legacy monolithic
-                // push still runs in the same callback as a safety net so a bad shard write
-                // does not strand the user's edits in IndexedDB.
-                await migrateMonolithicToShardedIfNeeded(token);
-                await pushDirtyShards(token);
-              }
-              // Guaranteed allowed: runBackgroundPushNow returns early until the session pull succeeds.
-              const result = await saveRepertoire(token, { autoPushAllowed: true });
-              if (result.error) throw new Error(result.error);
-              await pushOriginalsDirtyShards(token);
-              // Somebody has to choose, but not in the middle of an edit: the next full sync asks.
-              setSyncState(result.conflict ? 'deferred' : 'idle');
-              setSyncMessage(null);
-            } catch (e) {
-              setSyncState('error');
-              setSyncMessage(e instanceof Error ? e.message : String(e));
-            }
-          },
-          { silent: true },
-        );
-      });
-    void drivePushChainRef.current;
-  }, [withBlockingJob]);
-
-  const scheduleBackgroundSync = useCallback(() => {
-    if (!googleAccessTokenRef.current) return;
-    if (drivePushDebounceTimerRef.current) clearTimeout(drivePushDebounceTimerRef.current);
-    drivePushDebounceTimerRef.current = setTimeout(() => {
-      drivePushDebounceTimerRef.current = null;
-      runBackgroundPushNow();
-    }, 500);
-  }, [runBackgroundPushNow]);
-
-  /**
-   * Open the auto-push gate after a reconciling pull/merge and flush any push that was deferred while
-   * the gate was closed (fresh-device initial-pull window). Exposed via a ref so the earlier-defined
-   * sync flows can call it without a forward reference.
-   */
-  const markSessionReconciled = useCallback(() => {
-    sessionPullSucceededRef.current = true;
-    if (pendingBackgroundPushRef.current) {
-      pendingBackgroundPushRef.current = false;
-      runBackgroundPushNow();
-    }
-  }, [runBackgroundPushNow]);
-
-  useEffect(() => {
-    markSessionReconciledRef.current = markSessionReconciled;
-  }, [markSessionReconciled]);
-
-  /**
-   * Flush a pending debounced push the moment the tab is hidden or unloaded. Without this a user who
-   * fills answers and immediately closes the tab can leave that content local-only until their next
-   * session — exactly the window where a later destructive sync can lose data that never reached
-   * Drive. Fires on `visibilitychange→hidden` (still alive enough to start the fetch) and `pagehide`.
-   */
-  useEffect(() => {
-    const flushIfPending = () => {
-      if (!googleAccessTokenRef.current) return;
-      if (!drivePushDebounceTimerRef.current) return;
-      clearTimeout(drivePushDebounceTimerRef.current);
-      drivePushDebounceTimerRef.current = null;
-      runBackgroundPushNow();
+    return () => {
+      isLeft = true;
+      clearTimeout(debounceRef.current);
+      debounceRef.current = undefined;
     };
+  }, [googleAccessToken, libraryReady, requestSync]);
+
+  /**
+   * A tab that is hidden may never run again, so what waits for the debounce goes at once. A tab that is
+   * shown or online again looks at what the other devices did, and sends what it could not send.
+   */
+  useEffect(() => {
+    const flush = () => {
+      if (debounceRef.current === undefined) return;
+      clearTimeout(debounceRef.current);
+      debounceRef.current = undefined;
+      void requestSync({ isFull: false });
+    };
+    const syncAgain = () => void requestSync({ isFull: true });
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flushIfPending();
+      if (document.visibilityState === 'hidden') flush();
+      else if (Date.now() - lastEndRef.current > FRESH_MS) syncAgain();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', flushIfPending);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('online', syncAgain);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', flushIfPending);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('online', syncAgain);
     };
-  }, [runBackgroundPushNow]);
+  }, [requestSync]);
 
-  const resolveWith = useCallback(
-    async (label: string, resolve: (token: string) => Promise<RepertoireSyncResult>) => {
-      const token = googleAccessTokenRef.current;
-      if (!token) return;
-      await withBlockingJob(label, async () => {
-        setSyncState('syncing');
-        try {
-          const result = await resolve(token);
-          if (result.ok || result.reconciled) markSessionReconciledRef.current?.();
-          showResult(result);
-        } catch (e) {
-          showResult({ ok: false, error: e instanceof Error ? e.message : String(e) });
-        }
-      });
+  const answerQuestions = useCallback(
+    async (answers: QuestionAnswer[]) => {
+      await answerInLibrary(answers);
+      await requestSync({ isFull: false });
     },
-    [showResult, withBlockingJob],
+    [requestSync],
   );
 
-  const resolveConflictRemote = useCallback(
-    () => resolveWith('Resolving conflict (using Google Drive)…', resolveConflictUseRemoteThenPush),
-    [resolveWith],
-  );
+  const agree = useCallback(() => {
+    setAsking([]);
+    void requestSync({ isFull: true, answer: ask === 'another account' ? 'add to this account' : 'replace the file' });
+  }, [ask, requestSync]);
 
-  const resolveConflictLocal = useCallback(
-    () =>
-      resolveWith('Resolving conflict (keeping this device)…', async (token) => {
-        await resolveConflictKeepLocal(token);
-        return { ok: true };
-      }),
-    [resolveWith],
-  );
+  const decideLater = useCallback(() => {
+    for (const { question } of questions) putOffRef.current.add(keyOf(question));
+    if (ask) putOffRef.current.add(ask);
+    setAsking([]);
+  }, [ask, questions]);
 
-  const resolveConflictWithChoices = useCallback(
-    (choices: Map<string, 'local' | 'remote'>) =>
-      resolveWith('Merging changes with Google Drive…', (token) =>
-        resolveConflictWithChoicesDrive(token, choices, conflictAnalysis ?? undefined),
-      ),
-    [conflictAnalysis, resolveWith],
-  );
-
-  const dismissConflict = useCallback(() => {
-    setConflict(null);
-    setConflictAnalysis(null);
-    // "Decide later" leaves local edits diverged from Drive, so surface "not backed up" instead of a
-    // false "Backed up" (S4). A later edit's save finds the same question, writes nothing, and leaves
-    // this state as it is.
-    setSyncState('deferred');
-  }, []);
-
-  const acknowledgeSilentMerge = useCallback(() => {
-    setLastSilentMerge(null);
-  }, []);
+  const isAsking =
+    (ask !== undefined && asking.includes(ask)) || questions.some(({ question }) => asking.includes(placeOf(question)));
+  const syncState: SyncUiState = isSyncing
+    ? 'syncing'
+    : error
+      ? 'error'
+      : isAsking
+        ? 'conflict'
+        : ask || questions.length > 0
+          ? 'deferred'
+          : 'idle';
 
   const value = useMemo<EncoreSyncContextValue>(
     () => ({
       syncState,
-      syncMessage,
+      syncMessage: error ?? null,
       retryDriveSync,
       scheduleBackgroundSync,
-      conflict,
-      conflictAnalysis,
-      resolveConflictWithChoices,
-      resolveConflictRemote,
-      resolveConflictLocal,
-      dismissConflict,
-      lastSilentMerge,
-      acknowledgeSilentMerge,
+      questions,
+      answerQuestions,
+      ask: ask ?? null,
+      agree,
+      isAsking,
+      decideLater,
+      notice,
+      showNotice,
     }),
     [
       syncState,
-      syncMessage,
+      error,
       retryDriveSync,
       scheduleBackgroundSync,
-      conflict,
-      conflictAnalysis,
-      resolveConflictWithChoices,
-      resolveConflictRemote,
-      resolveConflictLocal,
-      dismissConflict,
-      lastSilentMerge,
-      acknowledgeSilentMerge,
+      questions,
+      answerQuestions,
+      ask,
+      agree,
+      isAsking,
+      decideLater,
+      notice,
     ],
   );
 

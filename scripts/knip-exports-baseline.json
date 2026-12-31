@@ -14,7 +14,6 @@
     "src/drums/utils/scoreExport.ts": 4,
     "src/drums/utils/tabDetector.ts": 2,
     "src/encore/context/EncoreContext.tsx": 6,
-    "src/encore/context/EncoreSyncContext.tsx": 1,
     "src/encore/drive/publicSnapshot.ts": 1,
     "src/encore/import/bulkPerformanceImportGuesses.ts": 1,
     "src/encore/import/matchPlaylists.ts": 1,

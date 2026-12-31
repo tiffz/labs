@@ -74,12 +74,11 @@ export function EncoreDriveUploadDedupProvider({ children }: { children: ReactNo
       if (!googleAccessToken) return;
       try {
         const fp = await driveGetFileContentFingerprint(googleAccessToken, driveFileId);
-        const next = registerFingerprintInEncoreDriveContentIndex(
-          contentIndexRef.current ?? {},
-          fp,
-          label,
+        const known = contentIndexRef.current;
+        await saveRepertoireExtras(
+          { driveContentIndex: known },
+          { driveContentIndex: registerFingerprintInEncoreDriveContentIndex(known ?? {}, fp, label) },
         );
-        await saveRepertoireExtras({ driveContentIndex: next });
       } catch {
         /* index enrichment is best-effort */
       }

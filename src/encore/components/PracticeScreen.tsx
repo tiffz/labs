@@ -23,6 +23,7 @@ import { useEncoreActions } from '../context/useEncoreActions';
 import type { EncoreActionsContextValue } from '../context/EncoreActionsContext';
 import type { RepertoireExtrasRow } from '../db/encoreDb';
 import { useEncoreLibraryExtras, useEncoreLibraryTables } from '../context/EncoreContext';
+import { useSongDraft } from '../hooks/useSongDraft';
 import {
   encoreTabBodyPropsAreEqual,
   useEncoreTabFrozenSnapshot,
@@ -30,7 +31,6 @@ import {
 import { mergeSongWithImport } from '../import/findExistingSongForImport';
 import { readSpotifyToken } from '../spotify/pkce';
 import { encoreAppHref, handleSpaLinkClick, navigateEncore } from '../routes/encoreAppHash';
-import { applyTemplateProgressToSong } from '../repertoire/repertoireMilestones';
 import { milestoneProgressSummary } from '../repertoire/repertoireMilestoneSummary';
 import { withPracticingToggle } from '../repertoire/practicingToggle';
 import {
@@ -66,7 +66,6 @@ import { encoreNoAlbumArtIconSx, encoreNoAlbumArtSurfaceSx } from '../utils/enco
 import { SongMilestoneChecklist } from './SongMilestoneChecklist';
 import { EncoreSpotifyPlaylistImportReviewDialog } from './EncoreSpotifyPlaylistImportReviewDialog';
 import { encorePossessivePageTitle } from '../utils/encorePossessivePageTitle';
-import { songAutosaveDirty } from './song/songPageHelpers';
 import { PracticeSongMediaResources } from './practiceScreen/PracticeSongMediaResources';
 import { PracticeResourcesPanel } from './song/PracticeResourcesPanel';
 import type { SongMediaUploadSlot } from './song/songMediaUploadSlot';
@@ -259,7 +258,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
 
   const setPerformancePrimaryVideo = useCallback(
     (performance: EncorePerformance, videoId: string) => {
-      void savePerformance(setPrimaryPerformanceVideo(performance, videoId));
+      void savePerformance(performance, setPrimaryPerformanceVideo(performance, videoId));
     },
     [savePerformance],
   );
@@ -275,10 +274,15 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
     },
   });
 
-  const [journalLocalBySongId, setJournalLocalBySongId] = useState<Record<string, string>>({});
-  const [practiceMediaDraft, setPracticeMediaDraft] = useState<EncoreSong | null>(null);
-  const lastPracticeFocusIdRef = useRef<string | null | undefined>(undefined);
-  const lastPracticeMediaSavedRef = useRef<EncoreSong | null>(null);
+  const { draft, setDraft, change: changeSong, save: saveDraft, saveRest } = useSongDraft(panelSong, {
+    saveSong,
+    autosaveMs: 550,
+  });
+  // This screen stays when another one shows, and notes wait for "Save". The song page must have them.
+  useEffect(() => {
+    if (!practiceHashActive) void saveRest();
+  }, [practiceHashActive, saveRest]);
+
   const [practiceFileDragActive, setPracticeFileDragActive] = useState(false);
   const [practiceHoveredMediaSlot, setPracticeHoveredMediaSlot] = useState<SongMediaUploadSlot | null>(null);
   const [practiceMediaDragEligibleSlots, setPracticeMediaDragEligibleSlots] = useState<Set<SongMediaUploadSlot> | null>(
@@ -290,48 +294,13 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
   const resolvedPlaylistId =
     savedPlaylistId || parseSpotifyPlaylistId(playlistField.trim()) || playlistField.trim();
 
-  useEffect(() => {
-    setJournalLocalBySongId((prev) => {
-      const next = { ...prev };
-      for (const s of practicingSongs) {
-        if (next[s.id] === undefined) {
-          next[s.id] = s.journalMarkdown ?? '';
-        }
-      }
-      return next;
-    });
-  }, [practicingSongs]);
-
-  useEffect(() => {
-    const id = effectiveFocusId;
-    if (id === lastPracticeFocusIdRef.current) return;
-    lastPracticeFocusIdRef.current = id;
-    if (!id) {
-      setPracticeMediaDraft(null);
-      lastPracticeMediaSavedRef.current = null;
-      return;
-    }
-    const s = practicingSongs.find((x) => x.id === id) ?? null;
-    setPracticeMediaDraft(s);
-    lastPracticeMediaSavedRef.current = s;
-  }, [effectiveFocusId, practicingSongs]);
-
   const persistPlaylistId = useCallback(async () => {
     const raw = playlistField.trim();
     const id = raw ? parseSpotifyPlaylistId(raw) ?? raw.replace(/^\/+|\/+$/g, '') : '';
-    await saveRepertoireExtras({
+    await saveRepertoireExtras(repertoireExtras, {
       currentlyLearningSpotifyPlaylistId: id || undefined,
     });
-  }, [playlistField, saveRepertoireExtras]);
-
-  const mergeJournalForPracticeSave = useCallback(
-    (song: EncoreSong): EncoreSong => {
-      const local = journalLocalBySongId[song.id];
-      if (local === undefined) return song;
-      return { ...song, journalMarkdown: local };
-    },
-    [journalLocalBySongId],
-  );
+  }, [playlistField, repertoireExtras, saveRepertoireExtras]);
 
   /**
    * Common handler for both the "pick existing library song" and "create new song" arms of the
@@ -373,31 +342,9 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
       // `withPracticingToggle(_, false)` is the only path that sets `practiceRemovedAt` — and
       // therefore the only path that prevents the Spotify Learning Playlist sync from quietly
       // re-adding this song on the next round-trip.
-      await saveSong(withPracticingToggle(song, false));
+      await saveSong(song, withPracticingToggle(song, false));
     },
     [effectiveFocusId, practiceHashActive, practicingSongs, saveSong],
-  );
-
-  const persistPracticeSongBundle = useCallback(
-    (next: EncoreSong): Promise<void> => {
-      const merged = { ...mergeJournalForPracticeSave(next), updatedAt: new Date().toISOString() };
-      setPracticeMediaDraft((d) => (d?.id === next.id ? merged : d));
-      return saveSong(merged);
-    },
-    [saveSong, mergeJournalForPracticeSave],
-  );
-
-  const persistPracticeMediaNow = useCallback(
-    async (song: EncoreSong) => {
-      await saveSong(
-        {
-          ...mergeJournalForPracticeSave(song),
-          updatedAt: new Date().toISOString(),
-        },
-        { silentUndo: true },
-      );
-    },
-    [saveSong, mergeJournalForPracticeSave],
   );
 
   // Drops upload at once through the media hub (ADR 0030).
@@ -410,27 +357,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
   );
 
   useEffect(() => {
-    if (!practiceTabActive || !practiceMediaDraft) return;
-    const mergedNext = mergeJournalForPracticeSave(practiceMediaDraft);
-    const mergedPrev = lastPracticeMediaSavedRef.current
-      ? mergeJournalForPracticeSave(lastPracticeMediaSavedRef.current)
-      : null;
-    if (!songAutosaveDirty(mergedPrev, mergedNext)) return;
-    const t = setTimeout(() => {
-      void (async () => {
-        try {
-          await persistPracticeMediaNow(practiceMediaDraft);
-          lastPracticeMediaSavedRef.current = practiceMediaDraft;
-        } catch {
-          /* ignore */
-        }
-      })();
-    }, 550);
-    return () => clearTimeout(t);
-  }, [practiceTabActive, practiceMediaDraft, persistPracticeMediaNow, mergeJournalForPracticeSave]);
-
-  useEffect(() => {
-    if (!practiceTabActive || !practiceMediaDraft) {
+    if (!practiceTabActive || !draft) {
       practiceFileDragDepthRef.current = 0;
       setPracticeFileDragActive(false);
       setPracticeHoveredMediaSlot(null);
@@ -490,7 +417,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
       document.removeEventListener('drop', onDrop, true);
       document.removeEventListener('dragover', onDragOver);
     };
-  }, [practiceTabActive, practiceMediaDraft, perfOpen]);
+  }, [practiceTabActive, draft, perfOpen]);
 
   const onPracticeMediaSlotDragOver = useCallback(
     (slot: SongMediaUploadSlot, e: ReactDragEvent<HTMLElement>) => {
@@ -536,16 +463,10 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
         if (!url) return;
         e.preventDefault();
         e.stopPropagation();
-        setPracticeMediaDraft((d) => {
-          if (!d) return d;
-          const next = applyMediaUrlToSongSlot(d, slot, url);
-          if (!next) return d;
-          void persistPracticeMediaNow(next);
-          return next;
-        });
+        setDraft((d) => d && (applyMediaUrlToSongSlot(d, slot, url) ?? d));
       }
     },
-    [practiceMediaDragEligibleSlots, persistPracticeMediaNow],
+    [practiceMediaDragEligibleSlots, setDraft],
   );
 
   const practiceMediaHubFileDrop = useMemo(
@@ -609,7 +530,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
             // Always persist a fresh copy: the snapshot anchors the next removal diff, so we
             // need it even when this sync ends in a review dialog. Using `[...]` so Dexie /
             // wire serialization never holds a reference to the engine's internal array.
-            await saveRepertoireExtras({ lastSyncedLearningPlaylistTrackIds: [...ids] });
+            await saveRepertoireExtras(repertoireExtras, { lastSyncedLearningPlaylistTrackIds: [...ids] });
           },
         });
         if (result.outcome === 'error') {
@@ -637,7 +558,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
     songs,
     saveSong,
     saveRepertoireExtras,
-    repertoireExtras.lastSyncedLearningPlaylistTrackIds,
+    repertoireExtras,
     withBlockingJob,
   ]);
 
@@ -661,7 +582,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
         let i = 0;
         for (const row of list) {
           const stub = encoreSongStubFromSpotifyPlaylistRow(row, { practicing: true });
-          await saveSong(stub);
+          await saveSong(null, stub);
           i += 1;
           setProgress(list.length ? i / list.length : null);
         }
@@ -681,7 +602,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
       const merged = mergeSongWithImport(item.match, incoming);
       // Affirmative re-add: clearing any tombstone via `withPracticingToggle` is what keeps the
       // song from being silently dropped again by the next sync's removal diff.
-      await saveSong(withPracticingToggle(merged, true, now));
+      await saveSong(item.match, withPracticingToggle(merged, true, now));
       setImportSuggestions((cur) => {
         if (!cur) return null;
         const next = cur.filter((x) => x.row.trackId !== item.row.trackId);
@@ -694,7 +615,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
   const importSuggestionAsNew = useCallback(
     async (item: EncorePlaylistImportSuggestRow) => {
       const stub = encoreSongStubFromSpotifyPlaylistRow(item.row, { practicing: true });
-      await saveSong(stub);
+      await saveSong(null, stub);
       setImportSuggestions((cur) => {
         if (!cur) return null;
         const next = cur.filter((x) => x.row.trackId !== item.row.trackId);
@@ -773,7 +694,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
             Add to practice
           </Button>
         </Stack>
-      ) : panelSong ? (
+      ) : draft ? (
         <Box
           sx={{
             display: 'grid',
@@ -967,14 +888,8 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
             }}
           >
             {(() => {
-              const s = panelSong;
-              const exerciseBase =
-                practiceMediaDraft?.id === s.id && practiceMediaDraft ? practiceMediaDraft : s;
-              const milestoneSource = practiceMediaDraft?.id === s.id ? practiceMediaDraft : s;
-              const milestoneSong = applyTemplateProgressToSong(milestoneSource, repertoireExtras.milestoneTemplate);
-              const ms = milestoneProgressSummary(milestoneSource, repertoireExtras.milestoneTemplate);
-              const journalKey = s.id;
-              const journalVal = journalLocalBySongId[journalKey] ?? s.journalMarkdown ?? '';
+              const s = draft;
+              const ms = milestoneProgressSummary(s, repertoireExtras.milestoneTemplate);
 
               return (
                 <Stack spacing={2.25}>
@@ -1056,16 +971,16 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
                     >
                       Practice resources
                     </Typography>
-                    {practiceTabActive && practiceMediaDraft ? (
+                    {practiceTabActive ? (
                       <PracticeSongMediaResources
-                        draft={practiceMediaDraft}
-                        setDraft={setPracticeMediaDraft}
+                        draft={s}
+                        setDraft={setDraft}
+                        applySongDraftChange={changeSong}
                         songs={songs}
                         googleAccessToken={googleAccessToken}
                         signInWithGoogle={signInWithGoogle}
                         spotifyLinked={spotifyLinked}
                         driveUploadFolderOverrides={repertoireExtras.driveUploadFolderOverrides}
-                        persistAfterMetadataRefresh={persistPracticeMediaNow}
                         fileDrop={practiceMediaHubFileDrop}
                         onUploadReady={handlePracticeUploadReady}
                       />
@@ -1135,8 +1050,9 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
                     ) : null}
                   </Box>
                   <PracticeExercisesSection
-                    song={exerciseBase}
-                    onPersistSong={persistPracticeSongBundle}
+                    song={s}
+                    onChangeSong={changeSong}
+                    saveSong={saveSong}
                     googleAccessToken={googleAccessToken}
                     signInWithGoogle={signInWithGoogle}
                     withBlockingJob={withBlockingJob}
@@ -1150,9 +1066,9 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
                       Milestones
                     </Typography>
                     <SongMilestoneChecklist
-                      song={milestoneSong}
+                      song={s}
                       milestoneTemplate={repertoireExtras.milestoneTemplate}
-                      onChange={(next) => void persistPracticeSongBundle(next)}
+                      onChange={changeSong}
                     />
                   </Box>
                   <Box>
@@ -1160,10 +1076,8 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
                       Journal
                     </Typography>
                     <TextField
-                      value={journalVal}
-                      onChange={(e) =>
-                        setJournalLocalBySongId((m) => ({ ...m, [journalKey]: e.target.value }))
-                      }
+                      value={s.journalMarkdown ?? ''}
+                      onChange={(e) => setDraft((d) => d && { ...d, journalMarkdown: e.target.value })}
                       fullWidth
                       multiline
                       minRows={4}
@@ -1177,16 +1091,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
                       size="small"
                       variant="contained"
                       sx={{ mt: 1, textTransform: 'none' }}
-                      onClick={() => {
-                        const md = journalVal;
-                        const base =
-                          practiceMediaDraft?.id === s.id && practiceMediaDraft ? practiceMediaDraft : s;
-                        void saveSong({
-                          ...mergeJournalForPracticeSave(base),
-                          journalMarkdown: md,
-                          updatedAt: new Date().toISOString(),
-                        });
-                      }}
+                      onClick={() => void saveDraft()}
                     >
                       Save
                     </Button>
@@ -1224,7 +1129,7 @@ const PracticeScreenBody = memo(function PracticeScreenBody({
           addVideoMode={perfAddVideoMode}
           onClose={closePerformanceEditor}
           onSave={async (p) => {
-            await savePerformance(p);
+            await savePerformance(perfEditing, p);
           }}
           onDelete={
             perfEditing

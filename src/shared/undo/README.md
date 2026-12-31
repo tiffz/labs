@@ -29,12 +29,12 @@ Tier A is the shared contract. Tier B may keep inline undo/redo buttons when the
 
 Push undo entries at **explicit commit points**, not on every keystroke:
 
-| Edit type       | Push when                          | Skip while                                    |
-| --------------- | ---------------------------------- | --------------------------------------------- |
-| Text fields     | blur / Enter                       | typing (`input` events)                       |
-| Autosave drafts | navigate-away or explicit Save     | debounced autosave ticks (`silentUndo: true`) |
-| Structural ops  | immediately (delete, reorder, DnD) | `isReplayingRef.current`                      |
-| Bulk import     | once per user action (`withBatch`) | per-row writes inside the batch               |
+| Edit type       | Push when                          | Skip while                      |
+| --------------- | ---------------------------------- | ------------------------------- |
+| Text fields     | blur / Enter                       | typing (`input` events)         |
+| Autosave drafts | navigate-away or explicit Save     | debounced autosave ticks        |
+| Structural ops  | immediately (delete, reorder, DnD) | `isReplayingRef.current`        |
+| Bulk import     | once per user action (`withBatch`) | per-row writes inside the batch |
 
 ### Stack hygiene
 
@@ -65,7 +65,7 @@ Any micro-app where users **author or rearrange durable local state** should shi
 
 Reference implementations:
 
-- **Encore** — `EncoreContext` + `EncoreActionsContext` (`pushUndo` on save/delete/bulk); draft editors via `useEncoreSongDraftUndo` / `useEncoreOriginalDraftUndo`; commit-time undo on SongPage / OriginalSongPage navigate-away.
+- **Encore** — `EncoreContext` + `EncoreActionsContext` (`pushUndo` on save/delete/bulk); draft editors via `useSongDraft` / `useEncoreOriginalDraftUndo`, one step per visit. Undo of a song, a performance or a setting takes back only that change: what somebody has changed since stays, and a line says so.
 - **Stanza** — `LabsUndoProvider` in `App.tsx`; `persistSong` pushes boundary/mix/marker edits; stack clears on song switch.
 - **Words** — `useWordsSectionsState` snapshots sections + song key; chord progression commits on blur; randomize-everything batches via `withBatch`.
 - **Zinebox** — `undo/zineboxUndoableMutations.ts` wraps library CRUD (comic delete, stack create/append/remove); undo also reverses the Drive tombstones so sync does not re-delete restored rows; organize apply batches via `withBatch`.
@@ -111,7 +111,7 @@ await withBatch(async (queue) => {
 // One stack entry that undoes every row.
 ```
 
-Same shape applies to autosave-driven flows — call `push` only at the explicit save boundary, and pass `silentUndo: true` on per-tick saves when applicable.
+Same shape applies to autosave-driven flows: collect the undo step of each tick, and `push` one step at the end (Encore's `songDraft.ts`).
 
 ## Optional UI control (Tier B only)
 

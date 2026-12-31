@@ -364,10 +364,7 @@ export async function pushDirtyShards(
   await clearDirtyRows(drainedEntries);
 
   const meta = await driveGetFileMetadata(accessToken, layout.manifestFileId);
-  await patchSyncMeta({
-    shardedManifestRevision: meta.modifiedTime,
-    lastSuccessfulPushAt: new Date().toISOString(),
-  });
+  await patchSyncMeta({ shardedManifestRevision: meta.modifiedTime });
   onProgress?.(1);
   return drainedEntries.length;
 }
@@ -483,10 +480,7 @@ export async function pullChangedShards(
   }
 
   const meta = await driveGetFileMetadata(accessToken, layout.manifestFileId);
-  await patchSyncMeta({
-    shardedManifestRevision: meta.modifiedTime,
-    lastSuccessfulPullAt: new Date().toISOString(),
-  });
+  await patchSyncMeta({ shardedManifestRevision: meta.modifiedTime });
   onProgress?.(1);
   return { songs: songCount, performances: perfCount, extras: extrasCount, deleted };
 }

@@ -13,7 +13,7 @@ Cross-app Drive v3 plumbing. App-agnostic: apps supply config, this layer owns t
 | History / recovery                         | `labsPortfolioDriveHistoryRecovery.ts`, `labsDriveUndoRingDb.ts`, `useLabsPortfolioHistoryRecovery.ts`                                                               |
 | Folder import helpers                      | `resolveDriveFolderFromUserInput.ts`, `driveAncestry.ts`, `driveCollectPdfFilesRecursive.ts`                                                                         |
 | Public (keyless) reads                     | `buildPublicDriveAltMediaUrl.ts`, `fetchPublicDriveMediaBytes.ts`, `publicDriveFetchPolicy.test.ts`                                                                  |
-| Tests                                      | `test/inMemoryDriveFake.ts` (one fake Drive), `test/twoDeviceHistories.ts` (random histories of two devices, played through an app's real sync)                      |
+| Tests                                      | `test/inMemoryDriveFake.ts` (one fake Drive), `test/deviceHistories.ts` (random histories of several devices and tabs, played through an app's real sync)            |
 
 ## Contracts
 
