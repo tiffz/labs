@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sameJson } from '../utils/sameJson';
-import { mergeThreeWay, replaceAt, valueAt } from './mergeThreeWay';
+import { mergeThreeWay, pathIn, replaceAt, valueAt } from './mergeThreeWay';
 
 /** The merge as the sync uses it. Drive's side stands unless a test says otherwise. */
 const merge = (base: unknown, mine: unknown, theirs: unknown, stands: 'mine' | 'theirs' = 'theirs') =>
@@ -203,6 +203,25 @@ describe('answers and lyrics, which have no ids', () => {
     const expected = { lines: [line('one'), line('new'), line('two', 'my words for two'), line('three')] };
     expect(merge(base, onePasted, answered).merged).toEqual(expected);
     expect(merge(base, answered, onePasted).merged).toEqual(expected);
+  });
+
+  it.each([
+    ['swaps two lines', ['one', 'two', 'three'], ['two', 'one', 'three'], ['two', 'one: mine', 'three']],
+    ['takes it out and puts another line in', ['one', 'two', 'three'], ['two', 'three', 'four'], ['one: mine', 'two', 'three', 'four']],
+    ['corrects the first of two lines that say the same', ['one', 'one', 'three'], ['won', 'one', 'three'], ['won: mine', 'one', 'three']],
+  ])('keeps an answer with its line when the other side %s', (_name, before, pasted, expected) => {
+    const lines = (texts: string[]) => ({ lines: texts.map((text) => line(...(text.split(': ') as [string, string?]))) });
+    const answered = lines(['one: mine', ...before.slice(1)]);
+    expect(merge(lines(before), lines(pasted), answered).merged).toEqual(lines(expected));
+    expect(merge(lines(before), answered, lines(pasted)).merged).toEqual(lines(expected));
+  });
+
+  it('keeps a question with its line when another line goes and a new one comes', () => {
+    const [before, after] = [['one', 'two', 'three'], ['two', 'three', 'four']].map((texts) => ({
+      lines: texts.map((text) => line(text)),
+    }));
+    expect(pathIn(before, after, ['lines', 'three', 'rewrite'])).toEqual(['lines', 'three', 'rewrite']);
+    expect(pathIn(before, after, ['lines', 'one', 'rewrite'])).toBeUndefined();
   });
 
   it('tells two choruses with the same title and words apart', () => {

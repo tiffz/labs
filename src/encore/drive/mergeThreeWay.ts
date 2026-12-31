@@ -52,12 +52,15 @@ function idOf(item: unknown, listKey: string): string | undefined {
   return listKey === TEXTS_WITH_A_PLACE ? undefined : firstText(item);
 }
 
+/** A part of the lyrics has no id. The app knows it by its title, and a line by its words. */
+const idOrWords = (item: unknown, listKey: string) =>
+  idOf(item, listKey) ?? (isObject(item) ? firstText(item.title, item.original) : undefined) ?? '';
+
 /** What to call each item of a list. The second of two items with the same name is `name#2`. */
 function namesIn(list: unknown[], listKey: string): string[] {
   const count = new Map<string, number>();
   return list.map((item) => {
-    // A part of the lyrics has no id. The app knows it by its title, and a line by its words.
-    const name = idOf(item, listKey) ?? (isObject(item) ? firstText(item.title, item.original) : undefined) ?? '';
+    const name = idOrWords(item, listKey);
     const n = (count.get(name) ?? 0) + 1;
     count.set(name, n);
     return name !== '' && n === 1 ? name : `${name}#${n}`;
@@ -71,15 +74,20 @@ export function itemsByName(items: unknown, listKey: string): Map<string, unknow
   return new Map(items.map((item, i) => [names[i]!, item]));
 }
 
-/** The same three lists, with one name for each item that they share. */
+/** True when every line kept its place: where the two differ, somebody corrected words, and moved nothing. */
+function samePlaces(before: string[], after: string[]): boolean {
+  const old = before.filter((words, at) => words !== after[at]);
+  const corrected = after.filter((words, at) => words !== before[at]);
+  return before.length === after.length && !old.some((words) => corrected.includes(words));
+}
+
+/** The same lists, with one name for each item that they share. */
 function byName(lists: unknown[][], listKey: string): Map<string, unknown>[] {
   const names = lists.map((list) => namesIn(list, listKey));
-  const filled = lists.filter((list) => list.length > 0);
-  // Without ids, and with nothing put in or taken out, each item still has its place. Going by the place
-  // keeps an answer with its line when the other side corrected a word of that line.
+  const [first, ...others] = lists.filter((list) => list.length > 0).map((list) => list.map((item) => idOrWords(item, listKey)));
+  // Going by the place keeps an answer with its line when the other side corrected a word of that line.
   const placesHold =
-    filled.every((list) => list.length === filled[0]?.length) &&
-    filled.flat().every((item) => idOf(item, listKey) === undefined);
+    lists.flat().every((item) => idOf(item, listKey) === undefined) && others.every((words) => samePlaces(first!, words));
   const shared = names.filter((of) => of.length > 0).at(-1);
   return lists.map((list, i) => new Map(list.map((item, at) => [(placesHold ? shared : names[i])![at]!, item])));
 }

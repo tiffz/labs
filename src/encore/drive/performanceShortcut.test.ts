@@ -277,15 +277,15 @@ describe('reorganizeAllPerformanceVideos', () => {
 
   /** Two videos outside Encore's folder. Each gets a shortcut there. */
   function outsideVideos() {
-    (driveGetFileMetadata as any).mockImplementation(async (_token: string, id: string) => ({ id, name: 'orig.mp4', parents: ['outside'] }));
-    (driveCreateShortcut as any).mockImplementation(async () => ({ id: 'newShortcut' }));
+    vi.mocked(driveGetFileMetadata).mockImplementation(async (_token, id) => ({ id, name: 'orig.mp4', parents: ['outside'] }));
+    vi.mocked(driveCreateShortcut).mockImplementation(async () => ({ id: 'newShortcut' }));
   }
 
   it('keeps the notes that somebody saves on one performance while it works on another', async () => {
     outsideVideos();
     const [first, second] = ['p1', 'p2'].map((id) => perf({ id, videoTargetDriveFileId: `target-${id}` }));
     await encoreDb.performances.bulkPut([first!, second!]);
-    (driveCreateShortcut as any).mockImplementationOnce(async () => {
+    vi.mocked(driveCreateShortcut).mockImplementationOnce(async () => {
       await saveLibraryRows({ performances: [{ from: second!, to: { ...second!, notes: 'Saved meanwhile' } }] });
       return { id: 'newShortcut' };
     });

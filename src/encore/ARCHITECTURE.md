@@ -84,6 +84,8 @@ If the file contains none of the copies, there is no base. That is so at the fir
 
 Settings never ask. If two devices change the same setting, the one that syncs last wins that setting only.
 
+An item of a list goes by its id: a video, a link, an exercise. A lyric line has none. It goes by its words, or by its place when somebody corrected words and moved no line.
+
 **A question blocks nothing.** The row here keeps this device's value, and the file keeps Drive's. "Decide later" is what happens anyway. An answer counts only for the value that the dialog showed: if Drive's value has changed since, the app asks again.
 
 ### States
@@ -103,7 +105,7 @@ Settings never ask. If two devices change the same setting, the one that syncs l
 | `retryDriveSync()`         | "Retry sync" in the menu. The same sync runs after sign-in, when the app is shown again after a minute, and when the browser is back online | Library, then send and read originals; may ask |
 | `scheduleBackgroundSync()` | 500 ms after a save; at once when the tab hides                                                                                             | Library, then send originals; never asks       |
 
-The first sync waits for **`libraryReady`**, then two rAF ticks. Syncs of one sign-in run one after the other. A sync stops before it writes when its token is no longer the current one.
+The first sync waits for **`libraryReady`**, and then until the page has painted (`afterPaint`). Syncs of one sign-in run one after the other. A sync stops before it writes when its token is no longer the current one.
 
 ## Dexie (`db/encoreDb.ts`)
 
