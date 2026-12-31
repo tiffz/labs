@@ -1,0 +1,5 @@
+{
+  "title": "A new browser test was not named for the app it opens, so no scoped run would have found it",
+  "kind": "caught",
+  "runs": [52915366510]
+}
