@@ -7390,6 +7390,90 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-boot-firstpaint-ts-addfirstpaintscripts",
+    "name": "addFirstPaintScripts",
+    "path": "src/shared/boot/firstPaint.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Adds both to an app's page. The home page is plain HTML with nothing to wait for.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-boot-firstpaint-ts-coveruntilsettled",
+    "name": "coverUntilSettled",
+    "path": "src/shared/boot/firstPaint.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Covers the app until its first screen has its fonts and icons. It only hides: focus and taps work.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-boot-firstpaint-ts-max-cover-ms",
+    "name": "MAX_COVER_MS",
+    "path": "src/shared/boot/firstPaint.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "How long after its first words an app may stay covered. Fonts take about 250 ms on home wifi.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-boot-firstpaint-ts-reloadwhenstale",
+    "name": "reloadWhenStale",
+    "path": "src/shared/boot/firstPaint.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Reloads a page that is older than the site, once per page for each new version. A cache can go on serving the old page for minutes, and a reload each time would never end.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-boot-firstpaint-ts-settling-class",
+    "name": "SETTLING_CLASS",
+    "path": "src/shared/boot/firstPaint.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Set on `<html>` while the page's own background covers the app.",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-boot-firstpaint-ts-slow-start-ms",
+    "name": "SLOW_START_MS",
+    "path": "src/shared/boot/firstPaint.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "An app whose first words come later than this is on a slow connection, and is shown at once. There the fonts take a second or more, so a cover would cost 600 ms and people would still see the swap (23 apps, 2026-12-30: first words before 1.3 s on wifi, and after it on a slow phone).",
+    "tags": [
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
     "id": "src-shared-color-contrast-ts-contrastratio",
     "name": "contrastRatio",
     "path": "src/shared/color/contrast.ts",
