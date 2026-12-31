@@ -23,6 +23,7 @@ const ROMAN_TO_DEGREE: Record<RomanNumeral, number> = {
   v: 4,
   vi: 5,
   vii: 6,
+  'vii°': 6,
 };
 
 const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11] as const;
@@ -52,6 +53,7 @@ export function getScalePitchClasses(key: Key, mode: HarmonicMode = 'major'): nu
 }
 
 function getChordQuality(roman: RomanNumeral): ChordQuality {
+  if (roman === 'vii°') return 'diminished';
   return roman === roman.toUpperCase() ? 'major' : 'minor';
 }
 

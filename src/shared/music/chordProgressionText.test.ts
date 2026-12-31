@@ -103,4 +103,16 @@ describe('chord progression text parsing', () => {
     expect(parsed.chordSymbols).toEqual(['Gb', 'Cb', 'Db']);
     expect(parsed.romanNumerals).toEqual(['I', 'IV', 'V']);
   });
+
+  it.each(['vii°', 'viio'])('reads %s as a diminished chord', (numeral) => {
+    const parsed = parseProgressionText(`I–${numeral}–IV`, 'C');
+    expect(parsed.chordSymbols).toEqual(['C', 'Bdim', 'F']);
+    expect(parsed.romanNumerals).toEqual(['I', 'vii°', 'IV']);
+  });
+
+  it('maps a typed Bdim to the diminished seventh degree, and Bm to vii', () => {
+    expect(parseProgressionText('C-F-Bdim', 'C').romanNumerals).toEqual(['I', 'IV', 'vii°']);
+    expect(parseProgressionText('C-F-A-Bdim', 'C').romanNumerals).toEqual(['I', 'IV', 'vi', 'vii°']);
+    expect(parseProgressionText('C-F-Dm-Bm', 'C').romanNumerals).toEqual(['I', 'IV', 'ii', 'vii']);
+  });
 });

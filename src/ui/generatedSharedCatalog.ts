@@ -24919,6 +24919,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-music-chordprogressiontext-ts-needsnumeralsmark",
+    "name": "needsNumeralsMark",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-music-chordprogressiontext-ts-normalizeprogressionseparators",
     "name": "normalizeProgressionSeparators",
     "path": "src/shared/music/chordProgressionText.ts",
@@ -24934,6 +24952,44 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "named",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-numerals-mark",
+    "name": "NUMERALS_MARK",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-numerals-param",
+    "name": "NUMERALS_PARAM",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "`VII` was diminished until 2026-12-30 and is major since. A link that holds one says `numerals=2` when it means major; without that mark it keeps the chord it was saved with.",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "const",
     "demoId": null
   },
   {
@@ -25027,6 +25083,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-readunmarkednumerals",
+    "name": "readUnmarkedNumerals",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Progression text from a link without the mark: `VII` becomes the `vii°` it was heard as.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "function",
     "demoId": null
   },
   {

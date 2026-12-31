@@ -7,7 +7,24 @@ import { splitProgressionInput } from './chordProgressionSeparators';
 
 export { splitProgressionInput, normalizeProgressionSeparators, joinProgressionTokens, CHORD_PROGRESSION_SEPARATOR_EXAMPLES } from './chordProgressionSeparators';
 
-const ROMAN_TOKEN_REGEX = /^(?:I|II|III|IV|V|VI|VII|i|ii|iii|iv|v|vi|vii)$/;
+const ROMAN_TOKEN_REGEX = /^(?:I|II|III|IV|V|VI|VII|i|ii|iii|iv|v|vi|vii[°o]?)$/;
+
+/**
+ * `VII` was diminished until 2026-12-30 and is major since. A link that holds one says `numerals=2`
+ * when it means major; without that mark it keeps the chord it was saved with.
+ */
+export const NUMERALS_PARAM = 'numerals';
+export const NUMERALS_MARK = '2';
+
+/** Progression text from a link without the mark: `VII` becomes the `vii°` it was heard as. */
+export function readUnmarkedNumerals(text: string): string {
+  return text.replace(/\bVII\b(?!°)/g, 'vii°');
+}
+
+export function needsNumeralsMark(text: string): boolean {
+  return readUnmarkedNumerals(text) !== text;
+}
+
 const CHORD_SYMBOL_SUFFIX =
   '(maj7|m7|min7|min|maj|m|M|7|sus|sus2|sus4|dim|dim7|aug|6|m6|9|m9|add9)?';
 const CHORD_SYMBOL_PARSE_RE = new RegExp(
@@ -163,6 +180,10 @@ function chordFitsDiatonicMajor(token: ParsedChordToken, key: Key): boolean {
   );
 }
 
+function romanForDegree(degree: number, quality: ChordQuality): RomanNumeral | undefined {
+  return degree === 7 && quality === 'diminished' ? 'vii°' : ROMAN_BY_DEGREE[degree];
+}
+
 function chordTokensToRoman(
   tokens: ParsedChordToken[],
   key: Key
@@ -180,7 +201,7 @@ function chordTokensToRoman(
       )
     )
       return null;
-    const roman = ROMAN_BY_DEGREE[degree];
+    const roman = romanForDegree(degree, token.quality);
     if (!roman) return null;
     converted.push(roman);
   }
@@ -265,7 +286,7 @@ function rootPatternToRoman(tokens: ParsedChordToken[], key: Key): RomanNumeral[
     if (rootPc === null) return null;
     const degree = findDegreeInKey(rootPc, key);
     if (!degree) return null;
-    const roman = ROMAN_BY_DEGREE[degree];
+    const roman = romanForDegree(degree, token.quality);
     if (!roman) return null;
     converted.push(roman);
   }
@@ -371,7 +392,7 @@ export function parseProgressionText(
   }
 
   if (tokens.every((token) => ROMAN_TOKEN_REGEX.test(token))) {
-    const romanTokens = tokens as RomanNumeral[];
+    const romanTokens = tokens.map((token) => token.replace('o', '°') as RomanNumeral);
     return {
       isValid: true,
       format: 'roman',

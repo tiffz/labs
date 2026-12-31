@@ -168,7 +168,7 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
     }
     
     const currentStateKey = JSON.stringify({
-      progression: state.progression.name,
+      progression: state.progression.progression,
       key: state.key,
       tempo: state.tempo,
       timeSignature: state.timeSignature,
@@ -472,7 +472,7 @@ const ChordScoreRenderer: React.FC<ChordScoreRendererProps> = ({
         message: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined,
         state: {
-          progression: state.progression.name,
+          progression: state.progression.progression,
           key: state.key,
           timeSignature: state.timeSignature,
           stylingStrategy: state.stylingStrategy,

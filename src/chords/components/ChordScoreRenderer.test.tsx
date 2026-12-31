@@ -79,5 +79,17 @@ describe('ChordScoreRenderer', () => {
       expect(flags.length).toBe(0);
     });
   });
-});
 
+  it('redraws when one custom progression replaces another', async () => {
+    const custom = (progression: ChordProgressionState['progression']['progression']) => ({
+      ...baseState,
+      key: 'C' as const,
+      progression: { name: 'Custom progression', progression },
+    });
+    const { container, rerender } = render(<ChordScoreRenderer state={custom(['I', 'VII'])} />);
+    await waitFor(() => expect(container.querySelector('svg')).toBeInTheDocument());
+    rerender(<ChordScoreRenderer state={custom(['I', 'vii°'])} />);
+    const names = [...container.querySelectorAll('svg text')].map((text) => text.textContent);
+    expect(names).toContain('B°');
+  });
+});
