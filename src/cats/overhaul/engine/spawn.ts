@@ -1,5 +1,6 @@
 import { createRoom, type PlacedFurniture } from '../furniture/room';
 import type { OwnedItem } from '../game/items';
+import { isTrying } from '../game/tries';
 import type { EntityId, World } from './ECS';
 
 export function spawnCat(
@@ -26,6 +27,11 @@ export function spawnFurniture(world: World, item: PlacedFurniture): EntityId | 
   // Last, because setting a furniture transform is what tells React to redraw.
   world.transforms.set(id, { x: item.x, y: item.y, z: item.z });
   return id;
+}
+
+/** Has the camera show you something you just bought. A proposal, see `TRY.md`. */
+export function showArrival(world: World, id: EntityId): void {
+  if (isTrying('things')) world.arrival = id;
 }
 
 /** Furnishes the world from a seed, replacing any furniture already there. */

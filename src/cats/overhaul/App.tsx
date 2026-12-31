@@ -53,7 +53,7 @@ import { ViewportProvider } from './context/ViewportContext';
 import { readLabsDebugFromLocation } from '../../shared/debug/readLabsDebugParams';
 import { isLabsDebugFull } from '../../shared/debug/labsDebugAccess';
 
-import { spawnFurniture } from './engine/spawn';
+import { showArrival, spawnFurniture } from './engine/spawn';
 import { BOUGHT_FURNITURE } from './furniture/room';
 import { countPet } from './story/progress';
 import { AFTER_ENDING } from './story/script';
@@ -136,6 +136,7 @@ function App() {
   // full tier (localhost or signed-in owner). The read-only overlay stays visible. ADR 0026.
   const [isDevMode] = useState(() => isLabsDebugFull());
   const [playerControlMode, setPlayerControlMode] = useState(false);
+  if (isSitting && playerControlMode) setPlayerControlMode(false);
   const [showMerits, setShowMerits] = useState(false);
   // Removed: wandInitialPosition was unused
   
@@ -369,7 +370,7 @@ function App() {
   useEffect(() => {
     for (const [id, item] of Object.entries(BOUGHT_FURNITURE)) {
       const came = (thingQuantities[id] ?? 0) > 0 ? spawnFurniture(world, item) : undefined;
-      if (came && isRoomReady.current && isTrying('things')) world.arrival = came;
+      if (came && isRoomReady.current) showArrival(world, came);
     }
     isRoomReady.current = true;
   }, [world, thingQuantities]);
@@ -398,7 +399,6 @@ function App() {
   useEffect(() => {
     if (!isSitting) return;
     if (wandMode) catActionsRef.current.toggleWandMode();
-    setPlayerControlMode(false);
     putDown();
   }, [isSitting, wandMode, putDown]);
 

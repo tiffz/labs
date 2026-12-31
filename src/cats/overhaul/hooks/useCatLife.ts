@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { World } from '../engine';
-import { syncItems } from '../engine/spawn';
+import { showArrival, syncItems } from '../engine/spawn';
 import type { OwnedItem } from '../game/items';
-import { isTrying } from '../game/tries';
 
 function wish(world: World, changes: object): void {
   const cat = [...world.cats.entries()][0]?.[0];
@@ -70,7 +69,7 @@ export function useCatLife({ world, items, free, isDrowsy, isSleeping, isCalled 
     // What a save brings back is not new.
     if (!isFirst.current && changed.length > 0) {
       wish(world, { curious: changed[changed.length - 1], noticed: false });
-      if (isTrying('things')) world.arrival = changed[changed.length - 1];
+      showArrival(world, changed[changed.length - 1]);
     }
     isFirst.current = false;
   }, [world, items]);

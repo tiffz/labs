@@ -35,7 +35,7 @@ export default function StoryCaption({
   useEffect(() => {
     if (isPaused || shown >= said) return;
     /** The newest promotion goes before every other line, or a quick run of them would hide most. */
-    const at = lines.findLastIndex((line, i) => said - (lines.length - 1 - i) > shown && isPromotionLine(line));
+    const at = lines.map((line, i) => said - (lines.length - 1 - i) > shown && isPromotionLine(line)).lastIndexOf(true);
     const promotion = at < 0 ? 0 : said - (lines.length - 1 - at);
     const wait = promotion ? 0 : Math.max(0, lastAt.current + READ_MS - performance.now());
     const timer = setTimeout(() => {

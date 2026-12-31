@@ -57,6 +57,17 @@ export function useSleep(
     startInactivityTimers();
   });
 
+  // The story holds the cat awake
+  const [wasHeld, setWasHeld] = useState(isHeld);
+  if (isHeld !== wasHeld) {
+    setWasHeld(isHeld);
+    if (isHeld) {
+      setIsDrowsy(false);
+      setIsSleeping(false);
+      setZzzs([]);
+    }
+  }
+
   // Start the timers on mount
   useEffect(() => {
     startInactivityTimers();
@@ -74,9 +85,6 @@ export function useSleep(
     const timers = timersRef.current;
     clearTimeout(timers.drowsinessTimer);
     clearTimeout(timers.sleepTimer);
-    setIsDrowsy(false);
-    setIsSleeping(false);
-    setZzzs([]);
     timers.lastResetTime = 0;
     return () => resetInactivityTimer();
   }, [isHeld, resetInactivityTimer]);
