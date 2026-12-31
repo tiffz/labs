@@ -15,7 +15,8 @@ export function stripSectionHeaderAnnotation(line: string): string {
   return line.trim().replace(SECTION_HEADER_STARTS_ON_ANNOTATION_RE, '').trim();
 }
 
-import { CHORD_SYMBOL_TOKEN_RE } from '../chordSymbolTokenPattern';
+import { CHORD_ROOT, CHORD_SYMBOL_TOKEN_RE } from '../chordSymbolTokenPattern';
+import { normalizePitchClass, pitchClassForNote, SHARP_CHROMATIC } from '../theory/pitchClass';
 
 /** Inline chord symbol when the whole line is a single bracket token, e.g. `[Dm]`. */
 const CHORD_SYMBOL_ONLY_RE = CHORD_SYMBOL_TOKEN_RE;
@@ -115,41 +116,16 @@ export function extractChordSymbolsFromText(text: string): string[] {
   return out;
 }
 
-const SEMITONE_BY_NOTE: Record<string, number> = {
-  C: 0,
-  'C#': 1,
-  Db: 1,
-  D: 2,
-  'D#': 3,
-  Eb: 3,
-  E: 4,
-  F: 5,
-  'F#': 6,
-  Gb: 6,
-  G: 7,
-  'G#': 8,
-  Ab: 8,
-  A: 9,
-  'A#': 10,
-  Bb: 10,
-  B: 11,
-};
+const CHORD_ROOT_RE = new RegExp(`^${CHORD_ROOT}`);
 
 function parseRootSemitone(chord: string): number | null {
-  const m = /^([A-G](?:#|b)?)/.exec(chord.trim());
-  if (!m) return null;
-  const root = m[1];
-  return root ? (SEMITONE_BY_NOTE[root] ?? null) : null;
+  return pitchClassForNote(CHORD_ROOT_RE.exec(chord.trim())?.[0] ?? '');
 }
 
 function transposeChordSymbol(chord: string, semitones: number): string {
-  const rootMatch = /^([A-G](?:#|b)?)/.exec(chord);
-  if (!rootMatch) return chord;
-  const root = rootMatch[1];
-  const base = root ? (SEMITONE_BY_NOTE[root] ?? 0) : 0;
-  const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  const next = names[((base + semitones) % 12 + 12) % 12] ?? 'C';
-  return chord.replace(/^[A-G](?:#|b)?/, next);
+  const base = pitchClassForNote(CHORD_ROOT_RE.exec(chord)?.[0] ?? '');
+  if (base === null) return chord;
+  return chord.replace(CHORD_ROOT_RE, SHARP_CHROMATIC[normalizePitchClass(base + semitones)]!);
 }
 
 /** Transpose all inline chords by semitones (key change). */

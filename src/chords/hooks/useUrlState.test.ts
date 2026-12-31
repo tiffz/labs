@@ -242,4 +242,38 @@ describe('useUrlState (chords)', () => {
       expect(callback).toHaveBeenCalledWith(null);
     });
   });
+
+  describe('VII in links from before a capital meant major', () => {
+    /** What a link opens as, and the address after the app re-shares that song. */
+    const open = (search: string) => {
+      window.history.replaceState({}, '', `/chords/${search}`);
+      const { result } = renderHook(() => useUrlState());
+      const { progression, key } = result.current.getInitialState()!;
+      act(() => result.current.recordOpenedState(makeState({ progression, key })));
+      return { numerals: progression!.progression, address: window.location.search };
+    };
+    const text = (numerals: string) => `?progressionText=${encodeURIComponent(numerals)}&key=C`;
+
+    it('opens an unmarked link, typed by hand or saved, as vii°, and still does once re-shared', () => {
+      const first = open(text('I–VII–IV'));
+      expect(first.numerals).toEqual(['I', 'vii°', 'IV']);
+      const again = open(first.address);
+      expect(again.numerals).toEqual(first.numerals);
+      expect(again.address).toBe(first.address);
+    });
+
+    it('opens its own link with VII as major', () => {
+      const { result } = renderHook(() => useUrlState());
+      const progression = { name: 'Custom progression', progression: ['I', 'VII', 'IV'] as const };
+      act(() => result.current.recordOpenedState(
+        makeState({ progression: { ...progression, progression: [...progression.progression] } }),
+      ));
+      expect(open(window.location.search).numerals).toEqual(['I', 'VII', 'IV']);
+    });
+
+    it('marks no link without VII, and drops a mark the song no longer needs', () => {
+      expect(open(text('I–vii–IV')).address).not.toContain('numerals');
+      expect(open(`${text('I–vii–IV')}&numerals=2`).address).not.toContain('numerals');
+    });
+  });
 });

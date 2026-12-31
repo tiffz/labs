@@ -25034,6 +25034,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-music-chordprogressiontext-ts-needsnumeralsmark",
+    "name": "needsNumeralsMark",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-music-chordprogressiontext-ts-normalizeprogressionseparators",
     "name": "normalizeProgressionSeparators",
     "path": "src/shared/music/chordProgressionText.ts",
@@ -25049,6 +25067,44 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "named",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-numerals-mark",
+    "name": "NUMERALS_MARK",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-numerals-param",
+    "name": "NUMERALS_PARAM",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "`VII` was diminished until 2026-12-30 and is major since. A link that holds one says `numerals=2` when it means major; without that mark it keeps the chord it was saved with.",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "const",
     "demoId": null
   },
   {
@@ -25142,6 +25198,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-readunmarkednumerals",
+    "name": "readUnmarkedNumerals",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Progression text from a link without the mark: `VII` becomes the `vii°` it was heard as.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -25470,6 +25544,42 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-music-chordsymboltokenpattern-ts-chord-accidental",
+    "name": "CHORD_ACCIDENTAL",
+    "path": "src/shared/music/chordSymbolTokenPattern.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Up to two accidentals after a root letter. `Bbb5` stays B♭ with a flat fifth, as charts write it; `Bbb` is B double flat, the sixth of D♭ minor.",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordsymboltokenpattern-ts-chord-root",
+    "name": "CHORD_ROOT",
+    "path": "src/shared/music/chordSymbolTokenPattern.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Shared chord-symbol token pattern for pasted charts, ChordPro inline tokens, and export. Built from parts (triad, extension, suspension, alterations) rather than a list of whole suffixes. A list always misses one: without `m9`, `Dm9` read as `Dm` plus a stray `9`, so the whole chord line was imported as lyrics. Longest alternatives first (maj before m, 69 before 6).",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
     "id": "src-shared-music-chordsymboltokenpattern-ts-chord-symbol-token-global-re",
     "name": "CHORD_SYMBOL_TOKEN_GLOBAL_RE",
     "path": "src/shared/music/chordSymbolTokenPattern.ts",
@@ -25481,7 +25591,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -25497,7 +25609,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -25513,7 +25627,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -28845,7 +28961,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -28861,7 +28979,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -28877,7 +28997,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -28892,24 +29014,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "music"
     ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-theory-pitchclass-ts-note-to-pitch-class",
-    "name": "NOTE_TO_PITCH_CLASS",
-    "path": "src/shared/music/theory/pitchClass.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music",
-      "api"
+    "appsUsing": [
+      "words"
     ],
-    "appsUsing": [],
-    "exportType": "const",
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -28919,11 +29027,13 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "Pitch class of any note name, double accidentals included (`Cb` is 11), or null for a bad name.",
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -28939,7 +29049,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -28954,7 +29066,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -28965,11 +29079,30 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "Respell a common root for the key. Rarer names (`Cb`, `E#`) are a choice, so they stay.",
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-theory-pitchclass-ts-spellscaledegree",
+    "name": "spellScaleDegree",
+    "path": "src/shared/music/theory/pitchClass.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Name a scale degree (0 is the tonic). A scale uses each letter once, so the degree fixes the letter and the pitch fixes its sharps or flats: the sixth of D minor is Bb, never A#.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -28984,7 +29117,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },

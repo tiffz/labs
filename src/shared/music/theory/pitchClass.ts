@@ -32,25 +32,8 @@ export const SHARP_CHROMATIC = [
   'B',
 ] as const;
 
-export const NOTE_TO_PITCH_CLASS: Record<string, number> = {
-  C: 0,
-  'C#': 1,
-  Db: 1,
-  D: 2,
-  'D#': 3,
-  Eb: 3,
-  E: 4,
-  F: 5,
-  'F#': 6,
-  Gb: 6,
-  G: 7,
-  'G#': 8,
-  Ab: 8,
-  A: 9,
-  'A#': 10,
-  Bb: 10,
-  B: 11,
-};
+const LETTERS = 'CDEFGAB';
+const NATURAL_PITCH_CLASSES = [0, 2, 4, 5, 7, 9, 11] as const;
 
 export function usesFlatSpelling(key: Key): boolean {
   return FLAT_KEYS.has(key);
@@ -69,13 +52,28 @@ export function spellPitchClass(pitchClass: number, key: Key): string {
   return chromatic[normalizePitchClass(pitchClass)] ?? 'C';
 }
 
+/** Pitch class of any note name, double accidentals included (`Cb` is 11), or null for a bad name. */
 export function pitchClassForNote(note: string): number | null {
-  const value = NOTE_TO_PITCH_CLASS[note];
-  return value === undefined ? null : value;
+  const natural = NATURAL_PITCH_CLASSES[/^[A-G](?:#*|b*)$/.test(note) ? LETTERS.indexOf(note[0]!) : -1];
+  if (natural === undefined) return null;
+  const accidentals = note.length - 1;
+  return normalizePitchClass(natural + (note.endsWith('b') ? -accidentals : accidentals));
 }
 
+/**
+ * Name a scale degree (0 is the tonic). A scale uses each letter once, so the degree fixes the
+ * letter and the pitch fixes its sharps or flats: the sixth of D minor is Bb, never A#.
+ */
+export function spellScaleDegree(tonic: Key, degree: number, pitchClass: number): string {
+  const letter = (LETTERS.indexOf(tonic[0]!) + degree) % 7;
+  const shift = normalizePitchClass(pitchClass - NATURAL_PITCH_CLASSES[letter]! + 6) - 6;
+  return LETTERS[letter]! + (shift < 0 ? 'b' : '#').repeat(Math.abs(shift));
+}
+
+/** Respell a common root for the key. Rarer names (`Cb`, `E#`) are a choice, so they stay. */
 export function spellRootForKey(root: string, key: Key): string {
   const pc = pitchClassForNote(root);
-  if (pc === null) return root;
+  const isCommon = [...FLAT_CHROMATIC, ...SHARP_CHROMATIC].some((name) => name === root);
+  if (pc === null || !isCommon) return root;
   return spellPitchClass(pc, key);
 }

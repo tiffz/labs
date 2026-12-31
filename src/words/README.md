@@ -41,17 +41,18 @@ If the dictionary or VexFlow fails, its import resolves to a message in place. A
 
 A song lives in its link, so a link that opens as another song is lost work. [`wordsLink.ts`](utils/wordsLink.ts) reads one, in every format Words has written; [`useWordsUrlState`](hooks/useWordsUrlState.ts) writes one.
 
-| Param                  | Holds                                                         | Left out when                                                       |
-| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `song`                 | sections and key, as base64url JSON                           | it is the default song                                              |
-| `pat64`                | a copy of the rhythm. Only a link with no song plays it       | it is the default song's own rhythm, or the dictionary has not come |
-| `gs`                   | generation settings, as base64url JSON (three versions)       | default                                                             |
-| `style`                | `natural` or `groove`                                         | see below                                                           |
-| `time`, `bpm`          | meter, tempo                                                  | 4/4, 100                                                            |
-| `met`, `af`            | metronome and auto-follow, `0` or `1`                         | on                                                                  |
-| `dvol`, `csnd`, `cvol` | drum volume, chord sound, chord volume                        | 100, `piano`, 58                                                    |
-| `ckey`                 | the key again                                                 | C                                                                   |
-| `l`, `pat`             | the first section's lyrics, a plain rhythm. Read, not written | always                                                              |
+| Param                  | Holds                                                              | Left out when                                                       |
+| ---------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `song`                 | sections and key, as base64url JSON                                | it is the default song                                              |
+| `numerals`             | `2`: a `VII` in `song` is major. Without it, `VII` opens as `vii°` | no section has a `VII`                                              |
+| `pat64`                | a copy of the rhythm. Only a link with no song plays it            | it is the default song's own rhythm, or the dictionary has not come |
+| `gs`                   | generation settings, as base64url JSON (three versions)            | default                                                             |
+| `style`                | `natural` or `groove`                                              | see below                                                           |
+| `time`, `bpm`          | meter, tempo                                                       | 4/4, 100                                                            |
+| `met`, `af`            | metronome and auto-follow, `0` or `1`                              | on                                                                  |
+| `dvol`, `csnd`, `cvol` | drum volume, chord sound, chord volume                             | 100, `piano`, 58                                                    |
+| `ckey`                 | the key again                                                      | C                                                                   |
+| `l`, `pat`             | the first section's lyrics, a plain rhythm. Read, not written      | always                                                              |
 
 - **A link that holds anything but names no `style` is Groove.** It is from before styles existed, and Natural would rewrite its song. Only an empty address is Natural. So a Natural song always writes `style`, and a Groove one writes it only when the link would otherwise be empty.
 - Any other param that is missing means the default, on Back as on a fresh load. Never "whatever is on screen".
