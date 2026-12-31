@@ -55,6 +55,7 @@ export function songAutosaveDirty(prev: EncoreSong | null, next: EncoreSong): bo
   if (prev.youtubeVideoId !== next.youtubeVideoId) return true;
   if (prev.performanceKey !== next.performanceKey) return true;
   if (prev.practicing !== next.practicing) return true;
+  if (Boolean(prev.instrumental) !== Boolean(next.instrumental)) return true;
   if (prev.albumArtUrl !== next.albumArtUrl) return true;
   if (!shallowItemsEqual(prev.tags, next.tags)) return true;
   if (

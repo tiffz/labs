@@ -54,7 +54,7 @@ describe('useSongProfiles', () => {
       expect(result.current.profiles).toEqual([]);
 
       await act(async () => {
-        result.current.save('Broken storage test', SAMPLE_PROFILE_DATA);
+        expect(await result.current.save('Broken storage test', SAMPLE_PROFILE_DATA)).toBe(false);
         result.current.remove(1);
         await new Promise((r) => setTimeout(r, 20));
       });

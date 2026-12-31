@@ -34,6 +34,7 @@ import {
   encoreNoAlbumArtIconSx,
   encoreNoAlbumArtSurfaceSx,
 } from '../utils/encoreNoAlbumArtSurface';
+import { useDelayedSave } from '../../shared/hooks/useDelayedSave';
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
 import { useEncoreSongDraftUndo } from '../hooks/useEncoreSongDraftUndo';
 import { useEncoreBlockingJobs } from '../context/EncoreBlockingJobContext';
@@ -63,6 +64,7 @@ import { withPracticingToggle } from '../repertoire/practicingToggle';
 import { InlineSongTagsCell } from '../ui/InlineSongTagsCell';
 import { renderSpotifyTrackAutocompleteOption } from '../ui/renderSpotifyTrackAutocompleteOption';
 import { SongMediaUploadIntentDialog } from './song/SongMediaUploadIntentDialog';
+import { EncoreSaveFailedNotice } from './EncoreSaveFailedNotice';
 import { SongPageChrome } from './song/SongPageChrome';
 import type { SongMediaUploadSlot } from './song/songMediaUploadSlot';
 import {
@@ -83,6 +85,9 @@ import { usePerformanceSectionDrop } from './song/usePerformanceSectionDrop';
 import { applyMediaUrlToSongSlot, extractFirstUrlFromDataTransfer } from './song/songMediaUrlDrop';
 import { setPrimaryPerformanceVideo } from '../utils/performanceVideoModel';
 import { useLabsConfirm } from '../../shared/components/useLabsConfirm';
+
+/** One key: the page mounts afresh for each song. */
+const SAVE_KEY = 'song';
 
 export function SongPage(props: {
   route: Extract<EncoreAppRoute, { kind: 'song' } | { kind: 'songNew' }>;
@@ -241,6 +246,9 @@ export function SongPage(props: {
     setLoadState('ok');
   }, [route.kind, liveSongState]);
 
+  // Before the commit-time undo effect below: on leaving, the waiting save must run first.
+  const { saves, failed: saveFailed } = useDelayedSave(550);
+
   const persistSongNow = useCallback(
     async (raw: EncoreSong) => {
       const now = new Date().toISOString();
@@ -259,14 +267,15 @@ export function SongPage(props: {
       });
       // Autosave path: skip per-tick undo entries; the page commits one combined
       // entry on navigate-away (see commit-time effect below).
-      await saveSong(normalized, { silentUndo: true });
+      // Set before the write: on leaving, the undo entry is built before the write ends.
       latestSavedRef.current = { ...normalized };
-      if (isNew) {
+      await saveSong(normalized, { silentUndo: true });
+      if (isNew && saves.isMounted()) {
         navigateEncore({ kind: 'song', id: normalized.id });
       }
       lastAutosavedSongRef.current = normalized;
     },
-    [isNew, repertoireExtras.milestoneTemplate, saveSong]
+    [isNew, repertoireExtras.milestoneTemplate, saveSong, saves]
   );
 
   const persistPracticeExerciseSong = useCallback(
@@ -312,21 +321,17 @@ export function SongPage(props: {
   }, [route.kind, loadState, draft, encoreScrollRouteKey]);
 
   useEffect(() => {
-    if (!draft || loadState !== 'ok') return;
-    if (isNew && !draft.title.trim()) return;
-    const payload = { ...draft, journalMarkdown: committedJournal };
-    if (!songAutosaveDirty(lastAutosavedSongRef.current, payload)) return;
-    const t = setTimeout(() => {
-      void (async () => {
-        try {
-          await persistSongNow(payload);
-        } catch {
-          /* ignore */
-        }
-      })();
-    }, 550);
-    return () => clearTimeout(t);
-  }, [draft, committedJournal, loadState, isNew, persistSongNow]);
+    const payload = draft && loadState === 'ok' ? { ...draft, journalMarkdown: committedJournal } : null;
+    if (
+      payload &&
+      (!isNew || payload.title.trim()) &&
+      songAutosaveDirty(lastAutosavedSongRef.current, payload)
+    ) {
+      saves.schedule(SAVE_KEY, () => persistSongNow(payload));
+    } else {
+      saves.cancel(SAVE_KEY);
+    }
+  }, [draft, committedJournal, loadState, isNew, persistSongNow, saves]);
 
   /**
    * Commit-time undo: when the user navigates away (route change or unmount),
@@ -597,24 +602,11 @@ export function SongPage(props: {
     }
   };
 
-  const onMilestoneSongChange = useCallback(
-    (next: EncoreSong) => {
-      setDraft(next);
-      void (async () => {
-        try {
-          await persistSongNow(next);
-        } catch {
-          /* ignore */
-        }
-      })();
-    },
-    [persistSongNow]
-  );
-
   const { confirm: confirmDeleteSong, dialog: confirmDeleteSongDialog } = useLabsConfirm();
   const handleDelete = async () => {
     if (!draft || isNew) return;
     if (!(await confirmDeleteSong({ title: `Delete “${draft.title}” from your library?`, message: 'This cannot be undone.' }))) return;
+    saves.cancel(SAVE_KEY);
     await deleteSong(draft.id);
     navigateEncore({ kind: 'library' });
   };
@@ -1000,7 +992,7 @@ export function SongPage(props: {
               <SongMilestoneChecklist
                 song={milestoneSong}
                 milestoneTemplate={repertoireExtras.milestoneTemplate}
-                onChange={onMilestoneSongChange}
+                onChange={setDraft}
               />
 
               <SongJournalEditor
@@ -1056,6 +1048,7 @@ export function SongPage(props: {
         }}
       />
       {confirmDeleteSongDialog}
+      <EncoreSaveFailedNotice open={saveFailed} />
     </Box>
   );
 }

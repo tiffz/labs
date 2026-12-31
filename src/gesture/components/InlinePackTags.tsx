@@ -10,6 +10,8 @@ import {
   normalizeGestureTags,
 } from '../drive/gesturePackTags';
 import { registerGestureLocalTags } from '../drive/gestureTagRegistry';
+import { useDelayedSave } from '../../shared/hooks/useDelayedSave';
+import { useSyncedDraft } from '../../shared/hooks/useSyncedDraft';
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
 import { updatePackMetadataUndoable } from '../undo/gestureUndoableMutations';
 import type { GesturePack } from '../types';
@@ -41,12 +43,13 @@ export default function InlinePackTags({
 }: InlinePackTagsProps): React.ReactElement {
   const [adding, setAdding] = useState(false);
   const { push } = useLabsUndo();
-  const serverTags = useMemo(() => normalizeGestureTags(pack.tags ?? []), [pack.tags]);
-  const [localTags, setLocalTags] = useState(serverTags);
+  // Joined, so a saved change compares equal to the draft and the tags follow the pack again.
+  const savedTags = normalizeGestureTags(pack.tags ?? []).join('\0');
+  const [draftTags, setDraftTags] = useSyncedDraft(savedTags, pack.id);
+  const localTags = useMemo(() => (draftTags ? draftTags.split('\0') : []), [draftTags]);
   const [inputValue, setInputValue] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
-  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingPersistRef = useRef<string[] | null>(null);
+  const { saves } = useDelayedSave(PERSIST_DEBOUNCE_MS);
   const commitLockRef = useRef(false);
 
   const tagOptions = useMemo(
@@ -55,24 +58,12 @@ export default function InlinePackTags({
   );
 
   useEffect(() => {
-    if (pendingPersistRef.current !== null) return;
-    if (persistTimerRef.current !== null) return;
-    setLocalTags(serverTags);
-  }, [pack.id, serverTags]);
-
-  useEffect(() => {
     if (!adding) return;
     const input = rootRef.current?.querySelector<HTMLInputElement>(
       '.gesture-pack-tags-inline-field input',
     );
     input?.focus();
   }, [adding]);
-
-  useEffect(() => {
-    return () => {
-      if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
-    };
-  }, []);
 
   const persistTags = useCallback(
     async (nextTags: string[]) => {
@@ -83,48 +74,22 @@ export default function InlinePackTags({
         if (commit) push(commit);
         onUpdated?.(updated);
       } catch (e) {
-        setLocalTags(serverTags);
+        setDraftTags(savedTags);
         onError?.(e instanceof Error ? e.message : 'Could not update tags.');
       }
     },
-    [onError, onUpdated, pack.id, push, serverTags],
-  );
-
-  const flushPersist = useCallback(() => {
-    if (persistTimerRef.current) {
-      clearTimeout(persistTimerRef.current);
-      persistTimerRef.current = null;
-    }
-    const pending = pendingPersistRef.current;
-    if (!pending) return;
-    pendingPersistRef.current = null;
-    void persistTags(pending);
-  }, [persistTags]);
-
-  const schedulePersist = useCallback(
-    (nextTags: string[]) => {
-      pendingPersistRef.current = nextTags;
-      if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
-      persistTimerRef.current = setTimeout(() => {
-        persistTimerRef.current = null;
-        const snapshot = pendingPersistRef.current;
-        if (!snapshot) return;
-        pendingPersistRef.current = null;
-        void persistTags(snapshot);
-      }, PERSIST_DEBOUNCE_MS);
-    },
-    [persistTags],
+    [onError, onUpdated, pack.id, push, savedTags, setDraftTags],
   );
 
   const applyTags = useCallback(
     (nextTags: string[]) => {
       const normalized = normalizeGestureTags(nextTags);
-      if (normalized.join('\0') === localTags.join('\0')) return;
-      setLocalTags(normalized);
+      if (normalized.join('\0') === draftTags) return;
+      setDraftTags(normalized.join('\0'));
       registerGestureLocalTags(normalized);
-      schedulePersist(normalized);
+      saves.schedule(pack.id, () => persistTags(normalized));
     },
-    [localTags, schedulePersist],
+    [draftTags, pack.id, persistTags, saves, setDraftTags],
   );
 
   const removeTag = useCallback(
@@ -152,8 +117,8 @@ export default function InlinePackTags({
     commitLockRef.current = false;
     setAdding(false);
     setInputValue('');
-    flushPersist();
-  }, [flushPersist]);
+    saves.flush();
+  }, [saves]);
 
   const commitInput = useCallback(() => {
     if (commitLockRef.current) return;

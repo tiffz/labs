@@ -21469,6 +21469,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-hooks-usedelayedsave-ts-usedelayedsave",
+    "name": "useDelayedSave",
+    "path": "src/shared/hooks/useDelayedSave.ts",
+    "kind": "hook",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Saves that wait for a pause in typing, and are not dropped when the page changes. - Leaving the page or hiding the tab starts the waiting saves at once. So does closing or reloading it, but there Chromium often stops the write before it lands (measured). Stanza's `stanzaPendingEdits` shows how to survive that. - A save that rejects runs again until it works. `failed` is true meanwhile, so the page can say so. - `cancel` before you delete the row, or the waiting save brings it back. - A save may end after the page is gone. Check `isMounted()` before you navigate or add an undo step. `key` names the row, so a waiting save for one row survives an edit to another.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-hooks-usedragdrophighlight-ts-dragdrophighlighthandlers",
     "name": "DragDropHighlightHandlers",
     "path": "src/shared/hooks/useDragDropHighlight.ts",

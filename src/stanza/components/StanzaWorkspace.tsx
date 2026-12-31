@@ -1472,6 +1472,12 @@ export default function StanzaWorkspace() {
         return result;
       } catch (error) {
         note.failed();
+        setLocalUploadError(
+          describeStanzaSaveError(
+            error,
+            "Couldn't save your last change. Reload the page to try again."
+          )
+        );
         throw error;
       }
     },
@@ -2314,7 +2320,12 @@ export default function StanzaWorkspace() {
         row.localAudioBlob
           ? stanzaSongAfterRemovingUploadedPracticeAudio(row)
           : row
-    );
+    ).catch((e: unknown) => {
+      setLocalUploadError(
+        describeStanzaSaveError(e, "Couldn't remove the file. Try again.")
+      );
+      return null;
+    });
     if (!saved?.prev.localAudioBlob) return;
     const prevSnap = structuredClone(saved.prev);
     const { next } = saved;

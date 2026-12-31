@@ -39,7 +39,8 @@ export function saveLastSession(session: LastSession): void {
 
 interface SongProfilesHook {
   profiles: SongProfile[];
-  save: (name: string, data: Omit<SongProfile, 'id' | 'name' | 'createdAt' | 'updatedAt'>) => void;
+  /** False when the browser refused to store the profile. */
+  save: (name: string, data: Omit<SongProfile, 'id' | 'name' | 'createdAt' | 'updatedAt'>) => Promise<boolean>;
   remove: (id: number) => void;
 }
 
@@ -76,10 +77,12 @@ export function useSongProfiles(): SongProfilesHook {
     ) => {
       try {
         await saveProfile(name, data);
-        await refresh();
       } catch {
         // IndexedDB unavailable (private mode or broken backing store)
+        return false;
       }
+      await refresh();
+      return true;
     },
     [refresh],
   );
