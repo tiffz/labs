@@ -80,7 +80,7 @@ Card metadata edits should feel **light**, not form-heavy:
 
 ### Tabs
 
-- Segmented **pill** bar: frosted paper track, selected tab on `--gesture-card-bg`.
+- Segmented **pill** bar: frosted paper track (`--gesture-card-bg`), selected tab on `--gesture-accent-soft`.
 - Unselected tabs: subtle sage wash + ink tint on **hover**; focus-visible ring for keyboard.
 - No underline indicator (hidden).
 - Tab labels: weight 500, sentence case.

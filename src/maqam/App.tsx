@@ -3,6 +3,7 @@ import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 
 import SkipToMain from '../shared/components/SkipToMain';
+import { fadeScrollEdge } from '../shared/layout/fadeScrollEdge';
 import KeyTuningRail from './components/KeyTuningRail';
 import MaqamCard from './components/MaqamCard';
 import MaqamKeyboard from './components/MaqamKeyboard';
@@ -250,6 +251,7 @@ export default function App() {
           */}
           <div
             className="maqam-instrument"
+            ref={fadeScrollEdge}
             data-labs-allow-horizontal-scroll
           >
             <MaqamKeyboard

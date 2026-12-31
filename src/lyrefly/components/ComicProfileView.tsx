@@ -101,6 +101,7 @@ export function ComicProfileView({
                   pageNodes={orderedPageNodes}
                   revisions={revisions}
                   artVersions={artVersions}
+                  showBookPreview={false}
                 />
                 <LyreflyPublishLogGrid
                   project={project}

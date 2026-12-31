@@ -74,6 +74,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ThemeProvider theme={getAppTheme('stanza')}>
       <App />
     </ThemeProvider>
-  </StrictMode>,
+  </StrictMode>
   </LabsErrorBoundary>
 );
