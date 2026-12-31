@@ -2205,6 +2205,24 @@ describe.each([true, false])('Encore sync (version tag readable: %s)', (etagRead
       expect(titles((await everywhere()).songs)).toEqual(['From the phone', 'Start']);
     });
 
+    it('keeps the later songs and asks nothing when an old page had saved its earlier library over them', async () => {
+      const [first, second] = [testSong('s1', 'Start'), testSong('s2', 'Second')];
+      wait(HOUR);
+      const updatedAt = new Date().toISOString();
+      const sent = [{ ...first, title: 'New title', journalMarkdown: 'An hour of notes', updatedAt }, second];
+      wait(MINUTE);
+      const syncedAt = new Date().toISOString();
+      wait(HOUR);
+      drive.writeLibrary([first, { ...second, title: 'Typed on the old page', updatedAt: new Date().toISOString() }]);
+      await updateLaptop({ songs: sent, syncedAt });
+      await sync(laptop);
+      expect(await asked(laptop)).toEqual([]);
+
+      const { songs } = await everywhere();
+      expect(titles(songs)).toEqual(['New title', 'Typed on the old page']);
+      expect(songs.find(({ id }) => id === 's1')).toMatchObject({ journalMarkdown: 'An hour of notes' });
+    });
+
     it('sends a song that the older code had left behind', async () => {
       const songs = [testSong('s1', 'Start'), testSong('s2', 'Left behind')];
       wait(HOUR);

@@ -28,7 +28,8 @@ equal clocks.
 4. **Without a base, a careful union.** That is so at the first sync and for a new file. The newer row stands,
    and the exercises, answers and videos of both stay (ADR 0019). Older code drops `saves`. After it has
    written, the last version that older code wrote is the likely base of each row, and the app asks where
-   nobody can tell who changed what.
+   nobody can tell who changed what. It does not ask when an old page has put an earlier version of a row
+   back: the later one stands, as it does in older code.
 5. **Older code is one more device.** Since version 8 of the database the library has tables of its own, so a
    tab that still runs older code cannot write over it. Such a tab, or the app after a rollback, keeps the old
    tables and syncs through Drive. What it has changed comes over when the new code starts, and in every sync (`olderCode.ts`).

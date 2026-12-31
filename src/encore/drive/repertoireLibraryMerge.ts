@@ -147,6 +147,9 @@ export function uniteWithFile(
         // This device has read this very row before, so it is no news.
         if (!sure && guessedRows.some((rows) => sameJson(rows.get(id), t))) return m;
         const isLaterThere = latest(t.updatedAt) > latest(m.updatedAt);
+        // An old page has saved a row over a later one that this device knows from older code. The later one
+        // stands, as it does there: a question about every field would nearly always be about an old value.
+        if (!from && !isLaterThere && guessedRows.some((rows) => rows.has(id))) return withAll(m, t);
         // Later, and as it was at the start: somebody took a change back, or saved it again without one. Nobody
         // can tell, so every field counts as changed.
         const isAsAtStart = from !== undefined && !sure && isLaterThere && sameContent(t, from);

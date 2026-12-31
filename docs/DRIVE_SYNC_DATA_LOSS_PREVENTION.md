@@ -111,7 +111,8 @@ sends an ETag to a web page, and an answer can get lost anyway. Instead the file
 - A field that two devices changed is asked about. Until somebody answers, this device keeps its value and
   Drive keeps its own. Everything else goes on syncing.
 - A file without `saves` comes from older code. Then the last version that older code wrote is the likely base
-  of each row. Exercises, answers and videos of both stay, and Encore asks where nobody can tell.
+  of each row. Exercises, answers and videos of both stay, and Encore asks where nobody can tell. When an
+  old page has put an earlier version of a row back, the later one stands without a question.
 - No clock decides who changed what. Clocks only order what nobody is asked about, and what older code reads.
 
 `repertoireSyncHistories.test.ts` plays random histories of several devices and tabs through the real sync
