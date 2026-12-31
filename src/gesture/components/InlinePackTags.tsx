@@ -10,6 +10,7 @@ import {
   normalizeGestureTags,
 } from '../drive/gesturePackTags';
 import { registerGestureLocalTags } from '../drive/gestureTagRegistry';
+import { useDelayedSave } from '../../shared/hooks/useDelayedSave';
 import { useLabsUndo } from '../../shared/undo/LabsUndoContext';
 import { updatePackMetadataUndoable } from '../undo/gestureUndoableMutations';
 import type { GesturePack } from '../types';
@@ -45,8 +46,7 @@ export default function InlinePackTags({
   const [localTags, setLocalTags] = useState(serverTags);
   const [inputValue, setInputValue] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
-  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingPersistRef = useRef<string[] | null>(null);
+  const { saves } = useDelayedSave(PERSIST_DEBOUNCE_MS);
   const commitLockRef = useRef(false);
 
   const tagOptions = useMemo(
@@ -55,10 +55,8 @@ export default function InlinePackTags({
   );
 
   useEffect(() => {
-    if (pendingPersistRef.current !== null) return;
-    if (persistTimerRef.current !== null) return;
-    setLocalTags(serverTags);
-  }, [pack.id, serverTags]);
+    if (!saves.isWaiting(pack.id)) setLocalTags(serverTags);
+  }, [pack.id, saves, serverTags]);
 
   useEffect(() => {
     if (!adding) return;
@@ -67,12 +65,6 @@ export default function InlinePackTags({
     );
     input?.focus();
   }, [adding]);
-
-  useEffect(() => {
-    return () => {
-      if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
-    };
-  }, []);
 
   const persistTags = useCallback(
     async (nextTags: string[]) => {
@@ -90,41 +82,15 @@ export default function InlinePackTags({
     [onError, onUpdated, pack.id, push, serverTags],
   );
 
-  const flushPersist = useCallback(() => {
-    if (persistTimerRef.current) {
-      clearTimeout(persistTimerRef.current);
-      persistTimerRef.current = null;
-    }
-    const pending = pendingPersistRef.current;
-    if (!pending) return;
-    pendingPersistRef.current = null;
-    void persistTags(pending);
-  }, [persistTags]);
-
-  const schedulePersist = useCallback(
-    (nextTags: string[]) => {
-      pendingPersistRef.current = nextTags;
-      if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
-      persistTimerRef.current = setTimeout(() => {
-        persistTimerRef.current = null;
-        const snapshot = pendingPersistRef.current;
-        if (!snapshot) return;
-        pendingPersistRef.current = null;
-        void persistTags(snapshot);
-      }, PERSIST_DEBOUNCE_MS);
-    },
-    [persistTags],
-  );
-
   const applyTags = useCallback(
     (nextTags: string[]) => {
       const normalized = normalizeGestureTags(nextTags);
       if (normalized.join('\0') === localTags.join('\0')) return;
       setLocalTags(normalized);
       registerGestureLocalTags(normalized);
-      schedulePersist(normalized);
+      saves.schedule(pack.id, () => persistTags(normalized));
     },
-    [localTags, schedulePersist],
+    [localTags, pack.id, persistTags, saves],
   );
 
   const removeTag = useCallback(
@@ -152,8 +118,8 @@ export default function InlinePackTags({
     commitLockRef.current = false;
     setAdding(false);
     setInputValue('');
-    flushPersist();
-  }, [flushPersist]);
+    saves.flush();
+  }, [saves]);
 
   const commitInput = useCallback(() => {
     if (commitLockRef.current) return;
