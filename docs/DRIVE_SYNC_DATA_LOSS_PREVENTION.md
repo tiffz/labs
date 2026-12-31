@@ -118,8 +118,9 @@ sends an ETag to a web page, and an answer can get lost anyway. Instead the file
 and database, with wrong clocks, lost and late uploads, and a device on older code.
 `repertoireSyncCases.test.ts` plays the known losses by name. Both run with the ETag readable and hidden.
 
-Known limit: when three devices write in the same moment and Drive hides the ETag, something undone, cleared
-or removed can come back (in up to 5 of 1,000 random histories).
+Known limits: when three devices write in the same moment and Drive hides the ETag, something undone, cleared
+or removed can come back (in up to 5 of 1,000 random histories). And a performance that two devices deleted
+can come back with its song, when the clocks of both ran behind the one that wrote it (1 of 1,800).
 
 Characterization tests: `lyreflyPackageWriteBaseline.test.ts`, `originalsWriteBaseline.test.ts`, and for
 Encore's library those in [`src/encore/ARCHITECTURE.md`](../src/encore/ARCHITECTURE.md) § Tests.

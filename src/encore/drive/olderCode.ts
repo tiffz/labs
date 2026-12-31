@@ -9,6 +9,10 @@ import { parseRepertoireWire, serializeRepertoireWire } from './repertoireWire';
 /*
  * The code before version 8 of the database goes on with tables of its own, in a tab that was still open or
  * after a rollback. To this code it is one more device. Its files carry no `saves`.
+ *
+ * Once no device runs that code any more, this file can go, with `readOlderTables`, `olderTablesNow` and
+ * `OlderCodeSaw` in `encoreDb.ts`, and `OLDER_CODE`, `olderCodeWrote` and `has` in `repertoireSync.ts`. The
+ * move to version 8 stays for as long as some browser may still hold the old tables.
  */
 
 /**
