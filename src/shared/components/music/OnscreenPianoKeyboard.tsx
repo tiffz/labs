@@ -1,4 +1,5 @@
 import React from 'react';
+import { fadeScrollEdge } from '../../layout/fadeScrollEdge';
 
 const WHITE_KEYS = [
   { note: 'C', midi: 0 },
@@ -190,7 +191,7 @@ export default function OnscreenPianoKeyboard({
   });
 
   return (
-    <div className={classes.container}>
+    <div className={classes.container} ref={fadeScrollEdge}>
       {octaves.map((octave) => (
         <div key={octave} className={classes.octaveGroup}>
           {WHITE_KEYS.map((key) => {

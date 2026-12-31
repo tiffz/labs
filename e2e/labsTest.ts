@@ -54,7 +54,7 @@ function requestHost(url: string): string | null {
 }
 
 /** True when a request to `url` would leave this machine and is not allowlisted. */
-function isBlockedExternalUrl(url: string): boolean {
+export function isBlockedExternalUrl(url: string): boolean {
   const host = requestHost(url);
   if (host === null) return false;
   if (LOCAL_HOSTS.has(host) || host.endsWith('.localhost')) return false;

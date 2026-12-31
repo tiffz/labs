@@ -5,6 +5,7 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { useIsTouchPointer } from '../../../shared/layout/useViewportMatch';
 import type { StanzaSong } from '../../db/stanzaDb';
 import StanzaAccountMenu from '../StanzaAccountMenu';
 import StanzaRepeatMark from '../StanzaRepeatMark';
@@ -38,6 +39,7 @@ export default function StanzaLandingHero({
   onNavigateToSong,
   onOpenLibraryMenu,
 }: StanzaLandingHeroProps) {
+  const touch = useIsTouchPointer();
   return (
     <>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', px: { xs: 1.5, sm: 2 }, pt: { xs: 1, sm: 1.25 } }}>
@@ -119,19 +121,21 @@ export default function StanzaLandingHero({
           </Stack>
           {/* Discovery hint for the window-level drop zone. Kept understated. power users
               will notice once they try; it's not blocking the keyboard / button paths. */}
-          <Typography
-            variant="caption"
-            sx={{
-              display: 'block',
-              textAlign: 'center',
-              mt: 1.5,
-              color: 'rgba(76, 29, 149, 0.55)',
-              fontWeight: 500,
-              letterSpacing: '0.01em',
-            }}
-          >
-            or drop an audio or video file anywhere on the page
-          </Typography>
+          {!touch && (
+            <Typography
+              variant="caption"
+              sx={{
+                display: 'block',
+                textAlign: 'center',
+                mt: 1.5,
+                color: 'text.secondary',
+                fontWeight: 500,
+                letterSpacing: '0.01em',
+              }}
+            >
+              or drop an audio or video file anywhere on the page
+            </Typography>
+          )}
         </Box>
       </Box>
       {libraryCount > 0 && (

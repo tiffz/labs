@@ -380,6 +380,39 @@
   color: var(--lyrefly-muted);
 }
 
+/* On a phone the search takes the row, and the switches share the next one with the view buttons.
+   The 7px is the switch's own blank edge: without it the track sits right of the search. */
+@media (max-width: 599px) {
+  .lyrefly-shelf-toolbar {
+    column-gap: 0.25rem;
+  }
+
+  .lyrefly-shelf-toolbar__search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .lyrefly-shelf-toolbar .lyrefly-shelf-toolbar__archived {
+    margin-left: -7px;
+  }
+
+  /* MUI lays an invisible input one switch-width out to each side: here, past the screen's edge. */
+  .lyrefly-shelf-toolbar .lyrefly-shelf-toolbar__archived .MuiSwitch-input {
+    left: 0;
+    width: 200%;
+  }
+
+  .lyrefly-shelf-toolbar
+    .lyrefly-shelf-toolbar__archived
+    + .lyrefly-shelf-toolbar__archived {
+    margin-left: 0;
+  }
+
+  .lyrefly-shelf-toolbar__archived .MuiFormControlLabel-label {
+    font-size: 0.75rem;
+  }
+}
+
 .lyrefly-shelf-empty-filter {
   margin: 1.25rem 0;
   color: var(--lyrefly-muted);
@@ -2979,6 +3012,7 @@
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
   gap: 0.05rem;
   min-height: 2.35rem;
   padding: 0.35rem 0.65rem;
@@ -3013,17 +3047,15 @@
   line-height: 1.2;
 }
 
-.lyrefly-version-strip__chip-final {
-  font-size: 0.75rem;
+/* Two classes, so it outranks MUI's own 1.5rem icon size, which loads later. */
+.lyrefly-version-strip .lyrefly-version-strip__chip-final {
+  font-size: 0.8125rem;
   color: var(--lyrefly-accent);
 }
 
 .lyrefly-version-strip__chip-meta {
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  opacity: 0.85;
+  font-size: 0.6875rem;
+  font-weight: 500;
 }
 
 .lyrefly-version-strip__spacer {
@@ -3239,10 +3271,6 @@
 
 .lyrefly-project-mode-switch .MuiToggleButton-root {
   min-height: 1.5rem;
-}
-
-.lyrefly-workbench__nav-spacer {
-  display: none;
 }
 
 @media (min-width: 900px) {

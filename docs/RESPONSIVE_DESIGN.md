@@ -74,7 +74,7 @@ two or three people know, and put the rest behind ⋯ with their names (`LabsMor
 address bar on screen and can put the end of the page out of reach: Chords' last lines were. Fix the
 height on a desktop only, and make the bar sticky.
 
-`npm run mobile:ladder` prints the bar's height, targets and text sizes. In a smoke,
+`npm run look` names a bar that takes too much, by its height, controls or text sizes. In a smoke,
 `expectBarInBudget` (`e2e/helpers/phoneBar.ts`) holds the bar to them. The rest you check by eye.
 
 Worked example, Words at 390px (`src/words/README.md` § Phone layout): 16 targets in three rows of
@@ -143,7 +143,8 @@ something, list what it does and confirm each job still has a path at 390px. Two
 
 - **Hover-only and drag-only input.** HTML5 drag-and-drop does not fire on touch, and there is no
   hover. Every drag needs a tap path (Darbuka: tap a palette cell to insert) and every hover reveal
-  needs a tap or focus path.
+  needs a tap or focus path. The words follow: where `useIsTouchPointer()` is true, write "tap" and
+  leave out click, drop, hover, scroll and right-drag.
 - **Keyboard shortcuts.** Fine as accelerators; never the only way to an action.
 
 ### Tool palettes become bottom sheets under `md`
@@ -216,10 +217,10 @@ When you touch layout or CSS on a primary route:
 
 ```bash
 npm run verify:layout
-npm run mobile:ladder -- /<app>/   # screenshots at 360..1024 + measured smells
+npm run look -- /<app>/ --widths 360,700,1440   # pictures with the menus open + measured faults
 ```
 
-The floor test proves an app works on a phone; the ladder shows whether it looks right. Skill
+The floor test proves an app works on a phone; `npm run look` shows whether it looks right. Skill
 [`labs-mobile-ux`](../.agents/skills/labs-mobile-ux/SKILL.md) walks the contact sheets against a
 named smell list.
 
