@@ -8,7 +8,7 @@ globs: 'src/encore/components/EncoreMainShell.tsx, src/encore/components/Library
 
 ## Tabs stay mounted, so a hidden one does no work
 
-`EncoreMainShell` hides Library, Practice, Originals and Performances with `display: none`. See [`README.md`](../../src/encore/README.md) § List screen performance.
+`EncoreMainShell` hides Library, Practice, Originals and Performances with `display: none`. See [`ARCHITECTURE.md`](../../src/encore/ARCHITECTURE.md) § Client performance.
 
 - Pass the active flag (`heavyListTabActive`, `listActive`, `practiceTabActive`) into the screen. Gate rows, stats, table data **and `columns`**: `if (!tabActive) return cacheRef.current`. List the flag in the memo's deps.
 - Skip large subtrees when hidden (`hubActive` on `useSongPageMediaHub`). No live query or context per card. `document` and drag listeners do nothing in a hidden tab.

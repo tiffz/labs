@@ -14,7 +14,7 @@ Users should instantly see **three tiers** without reading labels:
 | **Secondary selection** | A chosen **option inside** a panel, popover, or chip row       | Metronome settings toggles, BPM/key/style preset chips, filter chips, MUI `ToggleButtonGroup` in settings | Tinted wash + brand text (no solid fill)    |
 | **Tertiary / idle**     | Available but not selected                                     | Unselected chips, ghost buttons, menu rows                                                                | Neutral border/surface; hover wash only     |
 
-**Rule:** Popovers and “advanced settings” panels almost always use **secondary selection** for toggles and chips. Reserve **primary selection** for the control that **summarizes** the panel (e.g. metronome split button when audio is on) or the **one** main action in that viewport.
+**Rule:** Popovers and “advanced settings” panels almost always use **secondary selection** for toggles and chips. Reserve **primary selection** for the control that **summarizes** the panel or the **one** main action in that viewport.
 
 ## Shared tokens
 
@@ -30,29 +30,29 @@ Apps remap **brand tint only** (same as `--theme-primary`). Do not add per-toggl
 
 **Bridge pattern** — component families alias the tier they need:
 
-| Component / family                              | Selected state token bridge                                                                                                                          |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Metronome settings toggles                      | `--metro-toggle-selected-*` derived from **`--metro-accent`** on appearance wrapper (portal-safe; do not use `:root` `--labs-selection-secondary-*`) |
-| BPM / key / style preset chips                  | `--bpm-chip-active-*`, `--key-chip-active-*`, `--cp-chip-active-*`, `--cs-chip-active-*` → secondary (already tinted)                                |
-| Metronome split **on**                          | `--metro-primary-active-bg` → a tint when it shares a bar with a filled Play: one fill per bar. The Piano, MIDI and default themes are still solid   |
-| MUI contained CTA                               | `variant="contained"` + `color="primary"`                                                                                                            |
-| Drums / Encore floating menu chips `.is-active` | secondary tint (match chip-active)                                                                                                                   |
-| Drum pattern edit menu `.preset-btn.active`     | `--labs-selection-secondary-*` on `.drum-pattern-edit-menu` (portaled; Stanza mirrors rose)                                                          |
+| Component / family                              | Selected state token bridge                                                                                                                                                                   |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Metronome settings toggles                      | `--metro-toggle-selected-*` derived from **`--metro-accent`** on appearance wrapper (portal-safe; do not use `:root` `--labs-selection-secondary-*`)                                          |
+| BPM / key / style preset chips                  | `--bpm-chip-active-*`, `--key-chip-active-*`, `--cp-chip-active-*`, `--cs-chip-active-*` → secondary (already tinted)                                                                         |
+| Metronome split **on**                          | `--metro-primary-active-bg` → a tint when it shares a bar with a filled Play: one fill per bar. **Today** the default, Piano and MIDI themes still fill it; changing them is the owner's call |
+| MUI contained CTA                               | `variant="contained"` + `color="primary"`                                                                                                                                                     |
+| Drums / Encore floating menu chips `.is-active` | secondary tint (match chip-active)                                                                                                                                                            |
+| Drum pattern edit menu `.preset-btn.active`     | `--labs-selection-secondary-*` on `.drum-pattern-edit-menu` (portaled; Stanza mirrors rose)                                                                                                   |
 
 ## Inventory (current patterns)
 
-| Pattern                                        | Location                                             | Tier                                      | Notes                          |
-| ---------------------------------------------- | ---------------------------------------------------- | ----------------------------------------- | ------------------------------ |
-| `.labs-btn--primary`                           | `labsChrome.css`                                     | Primary CTA                               | One loud commit per region     |
-| Metronome split primary segment `.active`      | `metronome-control.css`, `--metro-primary-active-*`  | Primary                                   | Transport on-state             |
-| Metronome settings `ToggleButtonGroup`         | `metronome-control.css`, `--metro-toggle-selected-*` | **Secondary**                             | Advanced settings popover      |
-| `--bpm-chip-active-*`                          | `bpmInput.css`, app themes                           | Secondary                                 | Preset / tempo chips           |
-| `--key-chip-active-*`                          | `keyInput.css`, app themes                           | Secondary                                 | Key grid selection             |
-| `--cp-chip-active-*` / `--cs-chip-active-*`    | chord inputs                                         | Secondary                                 | Progression / style presets    |
-| `drums-floating-menu__chip.is-active`          | `drums.css`                                          | Secondary                                 | Menus match BPM chips          |
-| `.drum-pattern-edit-menu … .preset-btn.active` | `drumAccompaniment.css` (+ Stanza portal mirror)     | Secondary                                 | Edit dropdown presets          |
-| Encore `--bpm-chip-active-*`                   | `encore.css`                                         | Secondary                                 | Repertoire pickers             |
-| Stanza playback chips / rose tint              | `stanza.css`                                         | Secondary                                 | Brand via tint, not solid fill |
+| Pattern                                        | Location                                             | Tier                                      | Notes                                             |
+| ---------------------------------------------- | ---------------------------------------------------- | ----------------------------------------- | ------------------------------------------------- |
+| `.labs-btn--primary`                           | `labsChrome.css`                                     | Primary CTA                               | One loud commit per region                        |
+| Metronome split primary segment `.active`      | `metronome-control.css`, `--metro-primary-active-*`  | Tint beside a filled Play                 | Solid in the default, Piano and MIDI themes today |
+| Metronome settings `ToggleButtonGroup`         | `metronome-control.css`, `--metro-toggle-selected-*` | **Secondary**                             | Advanced settings popover                         |
+| `--bpm-chip-active-*`                          | `bpmInput.css`, app themes                           | Secondary                                 | Preset / tempo chips                              |
+| `--key-chip-active-*`                          | `keyInput.css`, app themes                           | Secondary                                 | Key grid selection                                |
+| `--cp-chip-active-*` / `--cs-chip-active-*`    | chord inputs                                         | Secondary                                 | Progression / style presets                       |
+| `drums-floating-menu__chip.is-active`          | `drums.css`                                          | Secondary                                 | Menus match BPM chips                             |
+| `.drum-pattern-edit-menu … .preset-btn.active` | `drumAccompaniment.css` (+ Stanza portal mirror)     | Secondary                                 | Edit dropdown presets                             |
+| Encore `--bpm-chip-active-*`                   | `encore.css`                                         | Secondary                                 | Repertoire pickers                                |
+| Stanza playback chips / rose tint              | `stanza.css`                                         | Secondary                                 | Brand via tint, not solid fill                    |
 | MUI `ToggleButton` default (solid purple)      | **Avoid** in settings panels                         | Was primary — migrate to secondary tokens |
 
 When touching a row marked **Avoid** or **Exception**, prefer migrating to `--labs-selection-secondary-*` unless the control is truly a primary transport state.

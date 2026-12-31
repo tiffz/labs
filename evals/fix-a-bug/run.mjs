@@ -14,10 +14,12 @@ import {
   commitAll,
   extract,
   freshAgent,
+  habits,
   newDir,
   pool,
   readArgs,
   readJson,
+  readTranscript,
   results,
   swapGuidance,
   vitest,
@@ -100,6 +102,7 @@ async function attempt(id, arm, number) {
     broke: others.failed.filter(
       (name) => !known.includes(name) && !hidden.failed.includes(name)
     ),
+    ...agent.habit,
     ...agent.cost,
   };
   writeJson(path.join(dir, 'result.json'), result);
@@ -109,6 +112,10 @@ async function attempt(id, arm, number) {
 function report() {
   const arms = {};
   for (const result of results('fix-a-bug')) {
+    // Read again from the transcript, so that old runs get today's measurements.
+    const transcript = path.join(result.dir, 'agent.jsonl');
+    if (fs.existsSync(transcript))
+      Object.assign(result, habits(readTranscript(transcript)));
     const arm = (arms[result.arm] ??= {
       runs: 0,
       passed: 0,
@@ -117,6 +124,10 @@ function report() {
       outputTokens: 0,
       allTokens: 0,
       listPriceUsd: 0,
+      firstRequest: 0,
+      appGuide: [],
+      sharedGuide: [],
+      openedRule: [],
     });
     if (!result.finished || result.leaks.length > 0) {
       arm.void += 1;
@@ -127,12 +138,19 @@ function report() {
     if (result.broke.length > 0) arm.broke += 1;
     for (const key of ['outputTokens', 'allTokens', 'listPriceUsd'])
       arm[key] += result[key];
+    arm.firstRequest += result.firstRequestTokens;
+    for (const [app, read] of Object.entries(result.guidesRead))
+      arm[app === 'shared' ? 'sharedGuide' : 'appGuide'].push(read);
+    arm.openedRule.push(result.rulesRead.length > 0);
   }
   for (const arm of Object.values(arms)) {
     for (const key of ['outputTokens', 'allTokens', 'listPriceUsd']) {
       arm[`${key}PerPass`] = +(arm[key] / arm.passed).toFixed(2);
       delete arm[key];
     }
+    arm.firstRequest = Math.round(arm.firstRequest / arm.runs);
+    for (const key of ['appGuide', 'sharedGuide', 'openedRule'])
+      arm[key] = `${arm[key].filter(Boolean).length} of ${arm[key].length}`;
   }
   console.table(arms);
 }

@@ -85,6 +85,11 @@ for rule_file in .agents/rules/*.md; do
   fi
 done
 
+echo "== check:agent-docs: scenario names =="
+
+names=$(grep -ohE 'labs-[a-z-]+|`[a-z-]+\.md' evals/scenarios.md) || fail "evals/scenarios.md names no rule or skill"
+for name in $names; do name=${name#\`}; [ -e ".agents/rules/$name" ] || [ -d ".agents/skills/$name" ] || fail "evals/scenarios.md: no rule or skill ${name}"; done
+
 echo "== check:agent-docs: skill description length =="
 
 # Every session loads every skill description, so each one stays short: what it does, then when to use it.

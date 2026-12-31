@@ -39,7 +39,7 @@ the Labs house style. Cite the principle when you file a finding.
 8. **Right altitude** — enough to act, not an essay; not so thin it cannot be acted on.
 9. **Anti-fabrication + verification** — "do not invent findings," anchor claims, default skeptical.
 10. **Context discipline** — condensed ranked output; progressive disclosure, not inlined bulk.
-11. **Generated-file sync** — `.agents/` edits regenerated into `.cursor/`+`.claude/`; new skill in the README and referenced in `AGENTS.md`.
+11. **Generated-file sync** — `.agents/` edits regenerated into `.cursor/`+`.claude/`; new skill in the README.
 12. **Codification fit** — a check a machine runs beats a paragraph an agent must remember; prefer test/ratchet/rule over a new agent when either would do (`CONTINUOUS_PROCESS_IMPROVEMENT.md` ladder).
 
 ## Good vs bad reviewer prompt

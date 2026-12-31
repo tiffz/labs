@@ -46,7 +46,7 @@ maps onto:
 
 ```bash
 npm run generate:agent-guidance   # regenerate .cursor/ and .claude/ from .agents/
-npm run check:agent-docs          # skills frontmatter, README rows, AGENTS.md refs
+npm run check:agent-docs          # skills frontmatter, README rows
 npm run check:agent-guidance      # generated copies match source
 ```
 

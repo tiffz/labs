@@ -8,8 +8,12 @@ Instructions for every AI coding assistant. [`GEMINI.md`](GEMINI.md) points here
    (your tool may not load it for you). For shared code, read [`src/shared/AGENTS.md`](src/shared/AGENTS.md).
 2. If a skill's description matches the task, read that skill first and follow it. Prefer a repo
    `labs-*` skill to a general one for the same job.
-3. Rules in [`.agents/rules/`](.agents/rules/README.md) load by the files you touch. If your tool only
-   lists them, open each one whose description fits the task.
+3. **Before your first edit, open the rules in `.agents/rules/` that fit.** They do not load by themselves
+   when you work through a shell. Anything people see: `ui.md`. Effects, slow clicks: `react.md`. Sound,
+   notation, drums: `playback.md`. Saving, sync, deleting: `drive-sync.md`. Loading, empty and fallback
+   states: `no-failure-as-valid-value.md`. Tests and CI: `testing.md`. Lessons and quizzes:
+   `content-integrity.md`. ADRs, `index.html`, workers: `platform.md`. Guidance: `agent-guidance.md`. One
+   app: `cat-clicker.md`, `encore.md`, `gesture.md`, `lyrefly.md`, `muscle.md`, `stanza.md`, `zines.md`.
 4. For repo policy, open one section through [`docs/DEVELOPMENT_AGENT_INDEX.md`](docs/DEVELOPMENT_AGENT_INDEX.md),
    not all of `DEVELOPMENT.md`.
 
@@ -19,9 +23,9 @@ only once Tiff says keep going or asks for an empty app.
 
 ## Before you call it done
 
-- **After your last edit to a screen, look at it:** same page, same state, menus open. If Tiff sent a
-  picture, put yours next to it. Then write one line: is the reported fault gone, and what would they
-  point at next? Fix that first.
+- **Before you call a fix done, repeat the exact steps on the exact screen that was named, and look.** Look
+  at any screen after your last edit, menus open. If Tiff sent a picture, put yours next to it. Then write
+  one line: is the fault gone, and what would they point at next? Fix that first.
 - Follow [`shipping.md`](.agents/rules/shipping.md).
 
 ## Precedence
@@ -51,7 +55,8 @@ differs, trust the code, say so, and fix or delete the doc in the same change. T
   [`docs/TEST_STRATEGY.md`](docs/TEST_STRATEGY.md) § Mandatory feature-test matrix are required.
 - **Where a new doc goes:** [`docs/DOCUMENTATION_STRATEGY.md`](docs/DOCUMENTATION_STRATEGY.md).
 - **Page load audits:** [`docs/LIGHTHOUSE_AUDIT.md`](docs/LIGHTHOUSE_AUDIT.md).
-- **Changing the guidance or a reviewer:** measure it with [`evals/`](evals/README.md).
+- **Before a large cut or rewrite of the guidance or a reviewer:** run [`evals/`](evals/README.md) in a cloud
+  session.
 - **Agents that run unattended:** [`docs/AGENT_LOOPS.md`](docs/AGENT_LOOPS.md), `npm run loops`.
 
 ## Boundaries
