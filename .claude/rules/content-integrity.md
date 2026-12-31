@@ -7,7 +7,7 @@ paths:
   - 'src/sight/modules/**'
   - 'src/muscle/curriculum/**'
   - 'src/shared/music/scales.ts'
-  - 'src/shared/music/**rhythm**'
+  - 'src/shared/rhythm/**'
   - 'src/**/curriculum/**'
   - 'src/**/generators/**'
 ---

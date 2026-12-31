@@ -28,6 +28,6 @@ paths:
 
 ## Tempo, key and sections
 
-- Changing detection? Read [`eval/README.md`](../../src/shared/beat/eval/README.md) and run `__stanzaTempoEval()` on real audio, before and after. Synthetic drums get denser as they get faster, so they pass wrong logic. Changes that do nothing alone can work together.
+- Changing detection? Read [`eval/README.md`](../../src/shared/beat/eval/README.md) and run `__stanzaTempoEval()` on real audio, before and after. Synthetic drums get denser as they get faster, so they pass wrong logic. Also test together the changes that do nothing alone.
 - For octave or consensus logic, update [`TEST_MATRIX.md`](../../src/shared/beat/TEST_MATRIX.md) and run `ioiTempoHint.test.ts`. If you move tests out of `beat/regression/`, fix the CI and pre-commit paths.
 - Tempo, sections and key run on uploaded audio. YouTube songs get tempo only, by listening to the shared tab ([ADR 0005](../../docs/adr/0005-shared-find-the-beat-analyzer.md), [`ANALYZE.md`](../../src/stanza/ANALYZE.md)). Do not bring back a separate Find the Beat app.

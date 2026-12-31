@@ -28,7 +28,7 @@ An unattended loop keeps its own merge limits ([`AGENT_LOOPS.md`](../../docs/AGE
 
 - `npm run verify:quick` before you commit; `npm run presubmit` green before you call it done. Add
   `npm run verify:layout` for layout or CSS. For app shells, providers, routes or entry HTML, also hard
-  refresh each affected page: hot reload hides faults. CI runs the full browser suite.
+  refresh each affected page: hot reload hides faults. CI runs every browser test only for cross-app changes.
 - No ESLint warnings in files you touched.
 - Run one heavy gate at a time, in the background, and leave the checkout alone while a hook runs. Then
   check that `HEAD` or the remote sha moved: an exit code can lie.

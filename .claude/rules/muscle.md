@@ -16,8 +16,8 @@ Read [`CUJs.md`](../../src/muscle/CUJs.md) CUJ-001 before you change orbit, pick
 
 - `GlbRegionModel` never subscribes to Zustand. Each mesh uses `useAnatomyMeshFlags`.
 - Keep the BVH from `prepareAnatomyGeometry` (`extractGlbMeshes.ts`).
-- At most 25,000 triangles a mesh and 80,000 a region.
-- Take Lambert materials from the `acquireAnatomyMaterial` pool, not a `MeshStandardMaterial` per mesh.
+- At most 25,000 triangles a mesh and 80,000 a region; the atlas has its own limits in `muscleAssetPerfBudget.ts`.
+- Take materials from the `acquireAnatomyMaterial` pool. Never construct one per mesh.
 - Hover goes through the store once per animation frame. Never set `hoveredNodeId` on each pointer move.
 - `frameloop="demand"`: call `invalidate()` when the module or view changes, and from OrbitControls while they are on.
 

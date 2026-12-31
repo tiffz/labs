@@ -44,7 +44,7 @@ read removed elements 300 times in 300, and one `page.evaluate` never did. Examp
 1. **Fixture** — dev-only seed (`?e2eSeed=1` + `src/<app>/e2e/*Seed.ts`) or route stubs for external URLs.
 2. **Spec** — `e2e/smoke/<app>-<surface>.spec.ts`; assert user-visible invariants (not implementation).
 3. **Registry note** — comment in `routeRegistry.ts` or app `AGENTS.md` Tests section.
-4. **Presubmit** runs the browser tests your change can reach. CI runs all of them (see `shipping.md`).
+4. **Presubmit** runs the browser tests your change can reach. CI does the same, and runs them all for cross-app changes.
 
 ### Example: Gesture preview strip
 

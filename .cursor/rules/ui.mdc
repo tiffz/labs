@@ -67,7 +67,7 @@ MUI and Material Symbols load **unlayered**, so they beat anything in `@layer`, 
 
 - One `<main id="main">` after `<SkipToMain />`. Every icon button has an `aria-label`; the tooltip does not count. Muted text meets WCAG AA (not `#94a3b8`).
 - Menus: `useLabsDisclosureMenu`, focus the first item, arrows move, Esc closes and returns focus. Never set `disableEnforceFocus` or `disableRestoreFocus` unless [`A11Y_MENU_PATTERNS.md`](../../docs/A11Y_MENU_PATTERNS.md) says so.
-- Import MUI by path (`@mui/material/Button`). Lazy-load heavy dialogs.
+- Import MUI by path (`@mui/material/Button`).
 
 ## Words
 

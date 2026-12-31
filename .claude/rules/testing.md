@@ -62,7 +62,6 @@ Skills `labs-visual-judge` and `labs-visual-regression`. Look at actual, expecte
 
 - Never update a picture over a Tier 1 fault, or with a blind `--update-snapshots`. Escalate Tier 3, and any Tier 1 you cannot fix here, with the images.
 - Take new pictures from Linux CI (`npm run visual:review -- --import`, plus `--include-new` for first ones), never from macOS. List each PNG in the commit with its tier row and reason.
-- Judge the advisory warning on cross-app changes before you merge.
 
 ## Does the check earn its place?
 
