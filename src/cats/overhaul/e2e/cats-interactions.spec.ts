@@ -45,21 +45,23 @@ test.describe('Cats basic interactions', () => {
     await page.goto('/cats/overhaul/');
     const { x, y, width, height } = (await page.getByTestId('cat').boundingBox())!;
     await page.evaluate(() => {
-      const w = window as unknown as { hearts: { at: number; top: number }[] };
+      const w = window as unknown as { hearts: { at: number; place: string }[] };
       w.hearts = [];
       const look = () => {
         const heart = document.querySelector('.heart');
-        if (heart && getComputedStyle(heart).opacity === '1')
-          w.hearts.push({ at: performance.now(), top: heart.getBoundingClientRect().top });
+        if (heart && getComputedStyle(heart).opacity === '1') {
+          const { left, top } = heart.getBoundingClientRect();
+          w.hearts.push({ at: performance.now(), place: `${left},${top}` });
+        }
         requestAnimationFrame(look);
       };
       look();
     });
     await page.mouse.click(x + width / 2, y + height * 0.68);
     await page.waitForTimeout(1600);
-    const seen = await page.evaluate(() => (window as unknown as { hearts: { at: number; top: number }[] }).hearts);
+    const seen = await page.evaluate(() => (window as unknown as { hearts: { at: number; place: string }[] }).hearts);
     expect(seen.at(-1)!.at - seen[0].at).toBeGreaterThan(700);
-    expect(new Set(seen.map(({ top }) => top)).size).toBe(1);
+    expect(new Set(seen.map(({ place }) => place)).size).toBe(1);
     await expect(page.locator('.heart')).toHaveCount(0);
   });
 });
