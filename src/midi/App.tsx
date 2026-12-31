@@ -66,7 +66,7 @@ function MidiAppInner() {
             Play along, capture a loop, tweak how it looks.
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} className="midi-header-actions" sx={{
+        <Stack direction="row" className="midi-header-actions" sx={{
           alignItems: "center"
         }}>
           <MidiInputSources />

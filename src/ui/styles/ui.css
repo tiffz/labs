@@ -698,8 +698,10 @@ body {
      shell (which sets a 38px row height via --bpm-shell-height); standalone
      here it has no shell to stretch against and its arrows collapse to
      ~9px, well under the FOUC-clip guard's 1.5x-font-size floor
-     (e2e/visual/visualTestUtils.ts). Pin the shell's real-world height. */
+     (e2e/visual/visualTestUtils.ts). Pin the shell's real-world height, and
+     its width, or the arrows end up a whole page away from the number. */
   min-height: 38px;
+  max-width: 7rem;
 }
 
 .ui-variant-grid {
@@ -732,10 +734,21 @@ body {
 }
 
 .ui-preview-card .option-chip-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.ui-preview-card .option-chip-container {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+/* These two ask for 196px in the Chords app, more than a card has left beside the label. */
+.ui-preview-card .option-chip-container .chords-bpm-input,
+.ui-preview-card .option-chip-container .chords-key-input {
+  min-width: 0;
 }
 
 .ui-preview-card .option-chip-label {

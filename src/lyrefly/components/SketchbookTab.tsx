@@ -19,6 +19,7 @@ import {
 } from 'react';
 
 import { useDragDropHighlight } from '../../shared/hooks/useDragDropHighlight';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
 import { loadSketchbookBlob, putSketchbookSeed, putSketchbookSeeds } from '../db/sketchbookMutations';
 import { createLyreflyCollection } from '../db/lyreflyCollectionMutations';
 import { lyreflyDb } from '../db/lyreflyDb';
@@ -239,6 +240,7 @@ export function SketchbookTab({ onOpenProject }: SketchbookTabProps): ReactEleme
     () => lyreflyDb.sketchbookSeeds.where('status').equals('active').sortBy('sortOrder'),
     [],
   );
+  const touch = useIsTouchPointer();
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [importSummary, setImportSummary] = useState<string | null>(null);
@@ -562,7 +564,7 @@ export function SketchbookTab({ onOpenProject }: SketchbookTabProps): ReactEleme
         <div className="lyrefly-sketchbook__masthead-text">
           <h1 className="lyrefly-studio__title">Sketchbook</h1>
           <p className="lyrefly-studio__lede">
-            Catch scraps as they come. Click a card to expand it on the board and keep adding.
+            Catch scraps as they come. {touch ? 'Tap' : 'Click'} a card to expand it on the board and keep adding.
           </p>
         </div>
         <Button size="small" variant="text" onClick={() => void onNewCollection()} disabled={busy}>
@@ -622,7 +624,7 @@ export function SketchbookTab({ onOpenProject }: SketchbookTabProps): ReactEleme
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onComposerKeyDown}
           onPaste={onComposerPaste}
-          placeholder="Type a scrap, paste a link, or drop art… Enter adds it to the board."
+          placeholder={`Type a scrap${touch ? ' or paste a link' : ', paste a link, or drop art'}… Enter adds it to the board.`}
           rows={3}
           data-testid="lyrefly-sketchbook-input"
           disabled={busy}
@@ -637,7 +639,7 @@ export function SketchbookTab({ onOpenProject }: SketchbookTabProps): ReactEleme
             Attach file
           </button>
           <span className="lyrefly-sketchbook__composer-hint">
-            Drop files onto a note to keep them together · Shift+Enter for a new line
+            {touch ? null : 'Drop files onto a note to keep them together · Shift+Enter for a new line'}
           </span>
           <Button
             size="small"
@@ -660,7 +662,7 @@ export function SketchbookTab({ onOpenProject }: SketchbookTabProps): ReactEleme
 
       {activeSeeds.length === 0 && ideaWorks.length === 0 && ongoingCollections.length === 0 ? (
         <p className="lyrefly-sketchbook__empty">
-          Nothing here yet. Start typing, paste a link, or drop a reference image.
+          Nothing here yet. Start typing, paste a link, or {touch ? 'attach' : 'drop'} a reference image.
         </p>
       ) : (
         <ul className="lyrefly-sketchbook__grid">

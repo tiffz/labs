@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ScalesProvider, useScales, hasEnabledMidiDevice } from './store';
 import HomeScreen from './components/HomeScreen';
 import ProgressScreen from './components/ProgressScreen';
@@ -24,12 +24,12 @@ const SessionScreen = lazy(() => import('./components/SessionScreen'));
 const debugMode = isLabsDebugVisible();
 if (debugMode) enableDebug();
 
-function ScreenRouter() {
+function ScreenRouter({ onConnectInput }: { onConnectInput: () => void }) {
   const { state } = useScales();
 
   switch (state.screen) {
     case 'home':
-      return <HomeScreen />;
+      return <HomeScreen onConnectInput={onConnectInput} />;
     case 'session':
       return (
         <Suspense fallback={null}>
@@ -39,7 +39,7 @@ function ScreenRouter() {
     case 'progress':
       return <ProgressScreen />;
     default:
-      return <HomeScreen />;
+      return <HomeScreen onConnectInput={onConnectInput} />;
   }
 }
 
@@ -52,13 +52,20 @@ function AppContent() {
   // already plugged in (midiDevices is empty until requestMIDIAccess resolves).
   const suppressConnectModal = audioBootstrapping || !midiReady;
 
+  // "Not now" lets people look around without a piano. Starting a scale asks again, and so does
+  // losing an input that worked.
+  const [connectLater, setConnectLater] = useState(false);
+  if (hasInput && connectLater) setConnectLater(false);
+
   return (
     <div className="scales-app">
       <SkipToMain />
       <main id="main" className="scales-main">
-        <ScreenRouter />
+        <ScreenRouter onConnectInput={() => setConnectLater(false)} />
       </main>
-      {!hasInput && !suppressConnectModal && <InputGateway />}
+      {!hasInput && !suppressConnectModal && !connectLater && (
+        <InputGateway onClose={() => setConnectLater(true)} />
+      )}
       {debugMode && <DebugPanel />}
     </div>
   );
