@@ -1,5 +1,7 @@
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
 import Typography from '@mui/material/Typography';
+import { useIsTouchPointer } from '../../shared/layout/useViewportMatch';
+
 type CollectionDropZoneProps = {
   compact?: boolean;
   dragActive?: boolean;
@@ -11,7 +13,10 @@ export default function CollectionDropZone({
   compact = false,
   dragActive = false,
   uploadActive = false,
-}: CollectionDropZoneProps): React.ReactElement {
+}: CollectionDropZoneProps): React.ReactElement | null {
+  // A finger has nothing to drop, so on touch this shows only while an upload runs.
+  const touch = useIsTouchPointer();
+  if (touch && !uploadActive) return null;
   return (
     <div
       className={`gesture-drop-zone${compact ? ' gesture-drop-zone--compact' : ''}${dragActive ? ' is-drag-active' : ''}${uploadActive ? ' is-upload-active' : ''}`}

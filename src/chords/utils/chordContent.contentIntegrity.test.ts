@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DISPLAY_KEYS_12 } from '../../shared/music/musicInputConstants';
-import { progressionToChordsInSongKey } from '../../shared/music/chordTheory';
+import { ALL_KEYS } from '../../shared/music/musicInputConstants';
+import { romanNumeralToChord } from '../../shared/music/chordTheory';
 import { generateVoicing } from '../../shared/music/chordVoicing';
+import { chordSymbolToTheoryChord } from '../../shared/music/chordSymbolToTheoryChord';
+import { parseChordSymbol } from '../../shared/music/chordMatcher';
 import { COMMON_CHORD_PROGRESSIONS } from '../data/chordProgressions';
 import type { ChordQuality, RomanNumeral } from '../types';
 
@@ -37,75 +39,71 @@ function spellScale(tonic: string, mode: Mode): string[] {
   });
 }
 
-const DEGREES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+const accidentals = (names: string[]) => names.join('').replace(/[A-G]/g, '').length;
 
-/**
- * Chords the app gets wrong today, listed so a new mistake still fails and a fix has to delete its
- * line. The code is shared by several apps, so the fix is a decision for its owner.
- *
- * 1. "VII" gives a diminished triad in every key; the capital means major.
- * 2. Some roots take a sharp (or the wrong letter) where the key needs a flat. They sound right
- *    and read wrong.
- */
-const KNOWN_WRONG_SPELLING: Record<string, string> = {
-  'F# major VII': 'F', // E#
-  'F# major vii': 'F', // E#
-  'Db minor III': 'E', // Fb
-  'Db minor iii': 'E', // Fb
-  'Db minor VI': 'A', // Bbb
-  'Db minor vi': 'A', // Bbb
-  'Db minor VII': 'B', // Cb
-  'Db minor vii': 'B', // Cb
-  'D minor VI': 'A#', // Bb
-  'D minor vi': 'A#', // Bb
-  'Eb minor VI': 'B', // Cb
-  'Eb minor vi': 'B', // Cb
-  'G minor III': 'A#', // Bb
-  'G minor iii': 'A#', // Bb
-  'G minor VI': 'D#', // Eb
-  'G minor vi': 'D#', // Eb
-  'Ab minor III': 'B', // Cb
-  'Ab minor iii': 'B', // Cb
-  'Ab minor VI': 'E', // Fb
-  'Ab minor vi': 'E', // Fb
-};
+/** A key with more than six sharps or flats goes by its other name: nobody writes in D♭ minor. */
+function everydayTonic(tonic: string, mode: Mode): string {
+  if (accidentals(spellScale(tonic, mode)) <= 6) return tonic;
+  return [...LETTERS]
+    .flatMap((letter) => [letter, `${letter}#`, `${letter}b`])
+    .filter((name) => pitchClass(name) === pitchClass(tonic))
+    .sort((a, b) => accidentals(spellScale(a, mode)) - accidentals(spellScale(b, mode)))[0]!;
+}
+
+const DEGREES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
 const chordName = (root: string, quality: string) => `${root} ${quality}`;
 
 describe('roman numerals name the right chord', () => {
   const cases = MODES.flatMap((mode) =>
-    DISPLAY_KEYS_12.flatMap((key) =>
+    ALL_KEYS.flatMap((key) =>
       DEGREES.flatMap((degree, i) =>
         [degree, degree.toLowerCase()].map((roman) => ({
           id: `${key} ${mode} ${roman}`,
           roman: roman as RomanNumeral,
-          song: `${key} ${mode}`,
-          root: spellScale(key, mode)[i]!,
+          key,
+          mode,
+          root: spellScale(everydayTonic(key, mode), mode)[i]!,
           quality: roman === degree ? 'major' : 'minor',
         })),
       ),
     ),
   );
 
-  it('covers 14 numerals in 12 keys and 2 modes', () => {
-    expect(cases).toHaveLength(336);
+  it('covers 14 numerals in 17 keys and 2 modes', () => {
+    expect(cases).toHaveLength(476);
   });
 
   it('matches the scale spelling and the case of the numeral', () => {
-    const wrong = cases.flatMap(({ id, roman, song, root, quality }) => {
-      const [chord] = progressionToChordsInSongKey([roman], song);
-      const got = chordName(chord!.root, chord!.quality);
-      const knownRoot = KNOWN_WRONG_SPELLING[id] ?? root;
-      const knownQuality = roman === 'VII' ? 'diminished' : quality;
-      return got === chordName(knownRoot, knownQuality) ? [] : [`${id}: ${got}, want ${root} ${quality}`];
+    const wrong = cases.flatMap(({ id, roman, key, mode, root, quality }) => {
+      const chord = romanNumeralToChord(roman, key, mode);
+      const got = chordName(chord.root, chord.quality);
+      return got === chordName(root, quality) ? [] : [`${id}: ${got}, want ${root} ${quality}`];
     });
     expect(wrong).toEqual([]);
   });
 
-  it('lists only spellings that really are wrong', () => {
-    const right = cases.filter(({ id, root }) => KNOWN_WRONG_SPELLING[id] === root).map((c) => c.id);
-    expect(right).toEqual([]);
-    expect(Object.keys(KNOWN_WRONG_SPELLING).filter((id) => !cases.some((c) => c.id === id))).toEqual([]);
+  /** Read off printed key signatures, so the letter rule above is itself checked. */
+  it.each([
+    ['D', 'minor', 'D E F G A Bb C'],
+    ['G', 'minor', 'G A Bb C D Eb F'],
+    ['Eb', 'minor', 'Eb F Gb Ab Bb Cb Db'],
+    ['F#', 'major', 'F# G# A# B C# D# E#'],
+    ['Gb', 'major', 'Gb Ab Bb Cb Db Eb F'],
+    ['Bb', 'minor', 'Bb C Db Eb F Gb Ab'],
+    ['Db', 'minor', 'C# D# E F# G# A B'],
+    ['Gb', 'minor', 'F# G# A B C# D E'],
+    ['Ab', 'minor', 'G# A# B C# D# E F#'],
+    ['D#', 'major', 'Eb F G Ab Bb C D'],
+  ] as const)('spells %s %s as %s', (key, mode, scale) => {
+    const got = DEGREES.map((degree) => romanNumeralToChord(degree as RomanNumeral, key, mode).root);
+    expect(got.join(' ')).toBe(scale);
+    expect(spellScale(everydayTonic(key, mode), mode).join(' ')).toBe(scale);
+  });
+
+  it('needs no double sharp or double flat in any key', () => {
+    const doubled = cases.filter(({ roman, key, mode }) => /##|bb/.test(romanNumeralToChord(roman, key, mode).root));
+    expect(doubled.map((c) => c.id)).toEqual([]);
   });
 });
 
@@ -148,7 +146,8 @@ const CHORD_TONES: Record<ChordQuality, number[]> = {
   major7: [0, 4, 7, 11],
   minor7: [0, 3, 7, 10],
 };
-const ROOTS = 'C C# Db D D# Eb E F F# Gb G G# Ab A A# Bb B'.split(' ');
+/** Every letter, from double flat to double sharp. */
+const ROOTS = [...LETTERS].flatMap((letter) => ['bb', 'b', '', '#', '##'].map((mark) => letter + mark));
 
 describe('chords sound the right notes', () => {
   it.each(Object.entries(CHORD_TONES))('%s on every root', (quality, tones) => {
@@ -160,5 +159,31 @@ describe('chords sound the right notes', () => {
       return got.join() === want.join() ? [] : [`${root} ${quality}: ${got.join()} want ${want.join()}`];
     });
     expect(wrong).toEqual([]);
+  });
+
+  it('plays the slash bass it is given', () => {
+    const options = { useInversions: false, useOpenVoicings: false, randomizeOctaves: false };
+    const wrong = ROOTS.filter((bassRoot) => {
+      const chord = { root: 'C', quality: 'major' as const, bassRoot };
+      return mod12(generateVoicing(chord, options, 'bass')[0]!) !== pitchClass(bassRoot);
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it('reads a typed symbol on every root', () => {
+    const wrong = ROOTS.flatMap((root) =>
+      ['', 'm', '7', 'maj7', 'dim'].flatMap((suffix) => {
+        const symbol = root + suffix;
+        const played = chordSymbolToTheoryChord(symbol)?.root;
+        const matched = parseChordSymbol(symbol)?.rootPc;
+        return played === root && matched === pitchClass(root) ? [] : [`${symbol}: ${played}, ${matched}`];
+      }),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('keeps B♭ with a flat fifth apart from a chord on B double flat', () => {
+    expect(chordSymbolToTheoryChord('Bbb5')?.root).toBe('Bb');
+    expect(chordSymbolToTheoryChord('Bbb')?.root).toBe('Bbb');
   });
 });

@@ -25,6 +25,7 @@ import {
   pullChangedOriginalsShards,
   pushOriginalsDirtyShards,
 } from '../originals/drive/originalsSharded';
+import { afterPaint } from '../../shared/utils/afterPaint';
 import { useEncoreAuth } from './EncoreAuthContext';
 import { useEncoreBlockingJobs } from './EncoreBlockingJobContext';
 import { useEncoreLibraryReady } from './EncoreLibraryContext';
@@ -37,14 +38,6 @@ import {
 
 export type { SyncUiState, SilentAutoMergeSummary, EncoreSyncContextValue };
 export { EncoreSyncContext };
-
-function waitForNextPaint(): Promise<void> {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
-}
 
 function waitForIdle(timeoutMs = 1200): Promise<void> {
   return new Promise((resolve) => {
@@ -165,7 +158,7 @@ export function EncoreSyncProvider({ children }: { children: ReactNode }): React
     lastAutoSyncTokenRef.current = googleAccessToken;
     const tokenAtSchedule = googleAccessToken;
     void (async () => {
-      await waitForNextPaint();
+      await afterPaint();
       await waitForIdle();
       if (googleAccessTokenRef.current !== tokenAtSchedule) return;
       await runSync();

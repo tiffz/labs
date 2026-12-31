@@ -1,4 +1,5 @@
 import { startClick } from './clickService';
+import { QueuedSounds } from './queuedSounds';
 import { createReverb, updateReverbLevel, convertReverbStrengthToWetLevel, type ReverbNodes } from './reverb';
 
 /**
@@ -40,6 +41,7 @@ export class AudioPlayer {
   /** Every sound queued or playing; `startAt` tells the two apart. */
   private activeSources: Set<{ source: AudioBufferSourceNode; gain: GainNode; startAt: number }> =
     new Set();
+  private readonly queuedClicks = new QueuedSounds();
   private reverbNodes: ReverbNodes | null = null;
   private reverbStrength: number = 0;
   private visibilityChangeHandler: (() => void) | null = null;
@@ -246,7 +248,7 @@ export class AudioPlayer {
 
   /**
    * Shared buffer playback helper with optional absolute start time. Clicks are not tracked as
-   * active, so stopping the drums leaves them ringing.
+   * active, so stopping the drums leaves them ringing; `stopAll` calls off the ones still queued.
    */
   private playBuffer(
     buffer: AudioBuffer,
@@ -286,9 +288,8 @@ export class AudioPlayer {
       }
 
       const entry = { source, gain: gainNode, startAt };
-      if (!isClick) {
-        this.activeSources.add(entry);
-      }
+      if (isClick) this.queuedClicks.add(source, startAt);
+      else this.activeSources.add(entry);
 
       source.onended = () => {
         if (!isClick) {
@@ -433,11 +434,10 @@ export class AudioPlayer {
     return voice;
   }
 
-  /**
-   * Stop all currently playing sounds (including metronome)
-   */
+  /** Stop every sound, and call off the metronome clicks still queued; one already heard rings out. */
   stopAll(): void {
     this.stopAllSounds();
+    this.queuedClicks.cancel();
   }
 
   /**

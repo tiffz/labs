@@ -1,3 +1,4 @@
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { useId, useRef, useState, type ReactElement } from 'react';
 
 import LabsDisclosureChevron from '../components/LabsDisclosureChevron';
@@ -155,7 +156,7 @@ export function LabsWikimediaImageField({
                 data-testid="labs-wikimedia-field-thumb"
               />
             ) : (
-              <span className="labs-wikimedia-field__placeholder">Search photos</span>
+              <ImageOutlinedIcon className="labs-wikimedia-field__placeholder" fontSize="small" />
             )}
           </span>
           {' '}

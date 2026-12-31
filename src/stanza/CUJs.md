@@ -149,13 +149,14 @@ See [`docs/STANZA_PLAYBACK.md`](../../docs/STANZA_PLAYBACK.md) § Duration trust
 
 ### Automation
 
-| Type       | Artifact                                                                                                                                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Smoke      | `e2e/smoke/stanza-metronome-drums-grid.spec.ts` — every drum hit and click on the calibrated grid from beat 1; one downbeat per section or song wrap, for an uploaded file and for YouTube (stand-in player) |
-| Smoke      | `e2e/smoke/stanza-transpose-tempo.spec.ts` — the sound of a transposed song against its media element: slowed, with stems, and across loop wraps                                                             |
-| Unit       | `src/shared/audio/metronome/gridMetronomePlayback.test.ts` — a slow first poll cannot move clicks off the beat                                                                                               |
-| Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`                                                                                                                                              |
-| Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts`                                                                                                                                             |
+| Type       | Artifact                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Smoke      | `e2e/smoke/stanza-metronome-drums-grid.spec.ts` — beat 1 sounds with the music at a start, a loop wrap and a jump ahead, for an uploaded file and for YouTube (stand-in player) |
+| Smoke      | `e2e/smoke/stanza-transpose-tempo.spec.ts` — the sound of a transposed song against its media element: slowed, with stems, and across loop wraps                                |
+| Unit       | `src/shared/audio/platform/hooks/playbackTiming.fuzz.test.ts` — both layers in random songs, seeks, loops, stalls, speeds and hidden tabs                                       |
+| Unit       | `src/shared/audio/metronome/gridMetronomePlayback.test.ts` — a slow first poll cannot move clicks off the beat                                                                  |
+| Unit       | `src/shared/audio/platform/hooks/drumSchedulerLifetime.test.ts`                                                                                                                 |
+| Guardrails | `src/shared/audio/platform/backgroundPlaybackGuardrails.test.ts`                                                                                                                |
 
 ### Known traps
 

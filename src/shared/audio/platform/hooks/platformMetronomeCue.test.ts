@@ -97,14 +97,14 @@ describe('metronome cue', () => {
     const { result } = await cued();
     result.current.tickNow();
     expect(poll).toHaveBeenCalledTimes(2);
-    result.current.uncue();
+    result.current.halt();
     result.current.tickNow();
     expect(poll).toHaveBeenCalledTimes(2);
   });
 
   it('calls the clicks off when playback stops before the render', async () => {
     const { result } = await cued();
-    result.current.uncue();
+    result.current.halt();
     expect(reset).toHaveBeenCalled();
     expect(cancelFrame).toHaveBeenCalled();
   });
@@ -114,6 +114,30 @@ describe('metronome cue', () => {
     rerender({ ...base, isPlaying: true, muted: true });
     expect(reset).toHaveBeenCalled();
     expect(cancelFrame).toHaveBeenCalled();
+  });
+
+  it('keeps polling in a hidden tab, where no frame fires, far enough ahead for 1 Hz timers', async () => {
+    // Not requestAnimationFrame: faking it would bring the frames back.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    try {
+      const { unmount } = renderHook(() =>
+        usePlatformMediaMetronome({ ...base, isPlaying: true })
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      poll.mockClear();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(poll.mock.calls.length).toBeGreaterThanOrEqual(3);
+      // Twice the gap between two ticks, at least.
+      expect(poll.mock.calls[0][5]).toBeGreaterThanOrEqual(2);
+      unmount();
+      poll.mockClear();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(poll).not.toHaveBeenCalled();
+    } finally {
+      hidden.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('does nothing when the metronome is off', async () => {

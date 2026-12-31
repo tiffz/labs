@@ -23,6 +23,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <ThemeProvider theme={getAppTheme('sight')}>
       <App />
     </ThemeProvider>
-  </React.StrictMode>,
+  </React.StrictMode>
   </LabsErrorBoundary>
 );

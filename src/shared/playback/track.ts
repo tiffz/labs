@@ -12,14 +12,20 @@ import type { Instrument } from './instruments';
 import type { NoteEvent } from './types';
 import type { Transport } from './transport';
 
+/** A note this late still plays; an edit on the beat leaves its note a hair in the past. */
+export const LATE_NOTE_SEC = 0.01;
+
 export class Track {
   readonly id: string;
   private instrument: Instrument;
   private gainNode: GainNode;
   private events: NoteEvent[] = [];
-  private scheduledUpTo: number = -1;  // Beat position we've scheduled up to
+  /**
+   * Notes queued and still to come, after the last one due. Beats count from the start across every
+   * loop, so they hold through a change of tempo or length.
+   */
+  private queued: { beat: number; at: number }[] = [];
   private muted: boolean = false;
-  private lastLoopScheduled: number = -1;  // Track which loop we last scheduled for
   
   constructor(
     id: string,
@@ -45,8 +51,6 @@ export class Track {
    */
   setEvents(events: NoteEvent[]): void {
     this.events = events.slice().sort((a, b) => a.beatPosition - b.beatPosition);
-    this.scheduledUpTo = -1;
-    this.lastLoopScheduled = -1;
   }
   
   /**
@@ -73,19 +77,8 @@ export class Track {
     if (this.muted) return;
     
     const tempo = transport.tempo;
-    const currentTransportLoop = transport.getLoopCount();
-    
-    // Calculate loop offset relative to transport's current loop
-    const loopOffset = loopNumber - currentTransportLoop;
-    
-    // Handle new loop - reset scheduling when we enter a new loop
-    const isNewLoop = loopNumber > this.lastLoopScheduled;
-    
-    // If we're in a new loop, reset scheduledUpTo to allow scheduling all events again
-    if (isNewLoop) {
-      this.scheduledUpTo = -1;
-      this.lastLoopScheduled = loopNumber;
-    }
+    const now = transport.getCurrentTime();
+    while (this.queued.length > 1 && this.queued[1].at <= now) this.queued.shift();
     
     for (const event of this.events) {
       const beatPosition = event.beatPosition;
@@ -93,15 +86,13 @@ export class Track {
       // Skip if not in range
       if (beatPosition < fromBeat || beatPosition >= toBeat) continue;
       
-      // Skip if already scheduled for this loop
-      if (beatPosition <= this.scheduledUpTo && !isNewLoop) continue;
+      // Skip if already queued. The look-ahead can run passes past the one playing.
+      const beat = loopNumber * transport.loopDurationBeats + beatPosition;
+      const last = this.queued.at(-1);
+      if (last && beat <= last.beat + 1e-6) continue;
       
-      // Calculate absolute audio time for this beat with correct loop offset
-      const audioTime = transport.beatToAudioTime(beatPosition, loopOffset);
-      
-      // Only schedule if the audio time is in the future (or very near future)
-      const now = transport.getCurrentTime();
-      if (audioTime < now - 0.01) continue; // Skip notes that are too far in the past
+      const audioTime = transport.beatToAudioTime(beat);
+      if (audioTime < now - LATE_NOTE_SEC) continue; // Too late to play
       
       // Schedule each note in the event
       event.notes.forEach(note => {
@@ -116,19 +107,8 @@ export class Track {
         });
       });
       
-      // Update scheduled position
-      if (beatPosition > this.scheduledUpTo) {
-        this.scheduledUpTo = beatPosition;
-      }
+      this.queued.push({ beat, at: audioTime });
     }
-  }
-  
-  /**
-   * Reset scheduling state (call when tempo/content changes)
-   */
-  resetScheduling(): void {
-    this.scheduledUpTo = -1;
-    this.lastLoopScheduled = -1;
   }
   
   /**
@@ -162,10 +142,20 @@ export class Track {
   }
   
   /**
+   * Before an edit: call off the notes due after `now`, to be queued again as edited. The one clock
+   * reading decides both, so no beat is played twice or lost.
+   */
+  cancelPending(now: number): void {
+    this.instrument.cancelPending(now);
+    this.queued = this.queued.filter((note) => note.at <= now);
+  }
+  
+  /**
    * Stop all sounds on this track
    */
   stopAll(fadeTimeMs: number = 50): void {
     this.instrument.stopAll(fadeTimeMs);
+    this.queued = [];
   }
   
   /**
@@ -181,7 +171,7 @@ export class Track {
     newInstrument.connect(this.gainNode);
     
     // Reset scheduling to reschedule with new instrument
-    this.resetScheduling();
+    this.queued = [];
   }
   
   /**

@@ -11,7 +11,7 @@ function notesToStaveNote(
   key: string
 ): StaveNote {
   if (notes.length === 0) {
-    const restPitch = clef === 'bass' ? 'b/3' : 'b/4';
+    const restPitch = clef === 'bass' ? 'd/3' : 'b/4';
     const restDuration = duration.includes('r') ? duration : duration + 'r';
     const staveNote = new StaveNote({
       keys: [restPitch],
@@ -76,8 +76,11 @@ export function buildMeasure(
 }
 
 export function formatMeasure({ trebleVoice, bassVoice }: ReturnType<typeof buildMeasure>, width: number) {
+  // One joinVoices per staff. Joined together, VexFlow takes the two staves for one, sees the notes
+  // collide, and moves the bass note to the right of the chord it sounds with.
   new Formatter()
-    .joinVoices([trebleVoice, bassVoice])
+    .joinVoices([trebleVoice])
+    .joinVoices([bassVoice])
     .format([trebleVoice, bassVoice], width);
 }
 

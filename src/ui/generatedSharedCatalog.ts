@@ -793,7 +793,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
+    "description": "What the player says about its clock; see `MediaClockObserveOptions`.",
     "tags": [
       "audio",
       "api"
@@ -1991,22 +1991,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-index-ts-media-clock-landing-reach-sec",
-    "name": "MEDIA_CLOCK_LANDING_REACH_SEC",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-index-ts-media-slaved-look-ahead-sec",
     "name": "MEDIA_SLAVED_LOOK_AHEAD_SEC",
     "path": "src/shared/audio/platform/clocks/index.ts",
@@ -2017,21 +2001,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "audio",
       "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-audio-platform-clocks-index-ts-mediaclocklandinglatebudgetsec",
-    "name": "mediaClockLandingLateBudgetSec",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio"
     ],
     "appsUsing": [],
     "exportType": "named",
@@ -2054,22 +2023,6 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
-    "id": "src-shared-audio-platform-clocks-index-ts-mediaclocktiming",
-    "name": "MediaClockTiming",
-    "path": "src/shared/audio/platform/clocks/index.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "playback-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "audio",
-      "api"
-    ],
-    "appsUsing": [],
-    "exportType": "named",
-    "demoId": null
-  },
-  {
     "id": "src-shared-audio-platform-clocks-index-ts-mediaclockupdate",
     "name": "MediaClockUpdate",
     "path": "src/shared/audio/platform/clocks/index.ts",
@@ -2083,6 +2036,22 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     ],
     "appsUsing": [],
     "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-index-ts-mediahitqueue",
+    "name": "MediaHitQueue",
+    "path": "src/shared/audio/platform/clocks/index.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "named",
     "demoId": null
   },
   {
@@ -2379,6 +2348,86 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "stability": "stable",
     "owner": "playback-core",
     "description": "Where a loop wraps (`end`) and the media time it seeks to (`start`).",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-media-hit-late-sec",
+    "name": "MEDIA_HIT_LATE_SEC",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How far behind the playhead a hit may still be queued, in seconds of audio clock. Playback often starts on a beat, and the media clock is already past it by the first look: measured in Stanza, `currentTime` reads 23-31 ms one millisecond after the `playing` event. A window starting exactly at the playhead skipped beat 1 every time. At most one hit per sound plays late, so it cannot become the backlog burst `lateNoteGate.ts` exists to prevent.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-mediabeatgrid",
+    "name": "MediaBeatGrid",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Where the beats are, in seconds of song.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-mediahitqueue",
+    "name": "MediaHitQueue",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "What a layer that plays along with a media element queues next. The drums and the click each keep one, fed the same readings, so they sound the same beats at the same times. Hits are queued ahead and timed from one reference reading (`MediaClockTiming`). When the clock leaves it, or the grid moves, the queued hits are `stale` and the window starts again from what has already sounded, so no beat sounds twice and none is lost.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-mediahitqueuestep",
+    "name": "MediaHitQueueStep",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "How far behind the playhead a hit may still be queued, in seconds of audio clock. Playback often starts on a beat, and the media clock is already past it by the first look: measured in Stanza, `currentTime` reads 23-31 ms one millisecond after the `playing` event. A window starting exactly at the playhead skipped beat 1 every time. At most one hit per sound plays late, so it cannot become the backlog burst `lateNoteGate.ts` exists to prevent.",
+    "tags": [
+      "audio",
+      "api"
+    ],
+    "appsUsing": [],
+    "exportType": "type",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-platform-clocks-mediahitqueue-ts-mediahitwindow",
+    "name": "MediaHitWindow",
+    "path": "src/shared/audio/platform/clocks/mediaHitQueue.ts",
+    "kind": "model",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Song seconds, `to` not included.",
     "tags": [
       "audio",
       "api"
@@ -4841,6 +4890,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "audio",
       "api"
     ],
+    "appsUsing": [
+      "chords"
+    ],
+    "exportType": "class",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-audio-queuedsounds-ts-queuedsounds",
+    "name": "QueuedSounds",
+    "path": "src/shared/audio/queuedSounds.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "Sounds started ahead of time on an audio clock, so the ones still waiting can be called off. A source that nobody keeps hold of sounds however long ago playback stopped.",
+    "tags": [
+      "audio",
+      "api"
+    ],
     "appsUsing": [],
     "exportType": "class",
     "demoId": null
@@ -5734,7 +5801,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "model",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Single Essentia.js WASM instance for Find-the-Beat analysis, Stanza segment tempo, Piano chroma, and other shared audio ML entry points.",
+    "description": "Essentia.js (WASM) for Find-the-Beat analysis, Stanza segment tempo, key and section detection.",
     "tags": [
       "api"
     ],
@@ -5749,7 +5816,7 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "shared-core",
-    "description": "Initialize Essentia.js WASM module (cached singleton).",
+    "description": "A new Essentia with its own empty heap. Ask for one per analysis and do not keep it. Its answers depend on what earlier runs left in the heap (`percival` can double), and it seeds noise from the clock. A new heap and a stopped clock make the same audio read the same each time.",
     "tags": [],
     "appsUsing": [],
     "exportType": "function",
@@ -21375,6 +21442,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-hooks-useholdtorepeat-ts-useholdtorepeat",
+    "name": "useHoldToRepeat",
+    "path": "src/shared/hooks/useHoldToRepeat.ts",
+    "kind": "hook",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Repeat an action while a button is held. THE REPEAT MUST NOT OUTLIVE THE GESTURE THAT STARTED IT. The button alone cannot promise that: a browser that takes the gesture over sends `pointercancel`, not `pointerup`, and a page that loses focus may hear nothing at all. Count's tempo once climbed from 120 to 177 in eight seconds with nobody touching it. So while a repeat is live, a release or cancel anywhere, a blurred window, a tab switch or `disabled` ends it.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-hooks-usepopoverscrollanchorsync-ts-collectpopoverscrollparents",
     "name": "collectPopoverScrollParents",
     "path": "src/shared/hooks/usePopoverScrollAnchorSync.ts",
@@ -22441,6 +22521,19 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-layout-fadescrolledge-ts-fadescrolledge",
+    "name": "fadeScrollEdge",
+    "path": "src/shared/layout/fadeScrollEdge.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Ref for a row that scrolls sideways: fades its right edge while more of the row lies there. A phone shows no scroll bar, so a row cut flat at the edge looks broken, or complete. CSS cannot ask whether an element overflows, so this measures it. ```tsx <div className=\"filters\" ref={fadeScrollEdge}> ``` In a row of bare words the edge can fall between two of them, where a short fade has nothing to fade. Set `--fade-scroll-edge` on the row to a width that always reaches into a word.",
+    "tags": [],
+    "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-layout-useviewportmatch-ts-useisnarrowviewport",
     "name": "useIsNarrowViewport",
     "path": "src/shared/layout/useViewportMatch.ts",
@@ -22451,7 +22544,27 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [
       "drums",
-      "words"
+      "story",
+      "words",
+      "zines"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-layout-useviewportmatch-ts-useistouchpointer",
+    "name": "useIsTouchPointer",
+    "path": "src/shared/layout/useViewportMatch.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "True when the main pointer is a finger. For the words of a hint: \"tap\" and \"pinch\" in place of \"click\", \"scroll\" and \"drop\". Do not use the width for that. A narrow window on a laptop still has a mouse, and a tablet is wide.",
+    "tags": [],
+    "appsUsing": [
+      "drums",
+      "story",
+      "words",
+      "zines"
     ],
     "exportType": "function",
     "demoId": null
@@ -22467,7 +22580,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [],
     "appsUsing": [
       "drums",
-      "words"
+      "story",
+      "words",
+      "zines"
     ],
     "exportType": "function",
     "demoId": null
@@ -25203,6 +25318,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-music-chordprogressiontext-ts-needsnumeralsmark",
+    "name": "needsNumeralsMark",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
     "id": "src-shared-music-chordprogressiontext-ts-normalizeprogressionseparators",
     "name": "normalizeProgressionSeparators",
     "path": "src/shared/music/chordProgressionText.ts",
@@ -25218,6 +25351,44 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "named",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-numerals-mark",
+    "name": "NUMERALS_MARK",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "No JSDoc summary provided.",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-numerals-param",
+    "name": "NUMERALS_PARAM",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "`VII` was diminished until 2026-12-30 and is major since. A link that holds one says `numerals=2` when it means major; without that mark it keeps the chord it was saved with.",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "const",
     "demoId": null
   },
   {
@@ -25311,6 +25482,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "words"
     ],
     "exportType": "interface",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordprogressiontext-ts-readunmarkednumerals",
+    "name": "readUnmarkedNumerals",
+    "path": "src/shared/music/chordProgressionText.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Progression text from a link without the mark: `VII` becomes the `vii°` it was heard as.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [
+      "chords",
+      "words"
+    ],
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -25639,6 +25828,42 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-music-chordsymboltokenpattern-ts-chord-accidental",
+    "name": "CHORD_ACCIDENTAL",
+    "path": "src/shared/music/chordSymbolTokenPattern.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Up to two accidentals after a root letter. `Bbb5` stays B♭ with a flat fifth, as charts write it; `Bbb` is B double flat, the sixth of D♭ minor.",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-chordsymboltokenpattern-ts-chord-root",
+    "name": "CHORD_ROOT",
+    "path": "src/shared/music/chordSymbolTokenPattern.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Shared chord-symbol token pattern for pasted charts, ChordPro inline tokens, and export. Built from parts (triad, extension, suspension, alterations) rather than a list of whole suffixes. A list always misses one: without `m9`, `Dm9` read as `Dm` plus a stray `9`, so the whole chord line was imported as lyrics. Longest alternatives first (maj before m, 69 before 6).",
+    "tags": [
+      "music",
+      "api"
+    ],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
     "id": "src-shared-music-chordsymboltokenpattern-ts-chord-symbol-token-global-re",
     "name": "CHORD_SYMBOL_TOKEN_GLOBAL_RE",
     "path": "src/shared/music/chordSymbolTokenPattern.ts",
@@ -25650,7 +25875,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -25666,7 +25893,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -25682,7 +25911,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -29014,7 +29245,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -29030,7 +29263,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -29046,7 +29281,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -29061,24 +29298,10 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "music"
     ],
-    "appsUsing": [],
-    "exportType": "function",
-    "demoId": null
-  },
-  {
-    "id": "src-shared-music-theory-pitchclass-ts-note-to-pitch-class",
-    "name": "NOTE_TO_PITCH_CLASS",
-    "path": "src/shared/music/theory/pitchClass.ts",
-    "kind": "utility",
-    "stability": "stable",
-    "owner": "music-core",
-    "description": "No JSDoc summary provided.",
-    "tags": [
-      "music",
-      "api"
+    "appsUsing": [
+      "words"
     ],
-    "appsUsing": [],
-    "exportType": "const",
+    "exportType": "function",
     "demoId": null
   },
   {
@@ -29088,11 +29311,13 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "Pitch class of any note name, double accidentals included (`Cb` is 11), or null for a bad name.",
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -29108,7 +29333,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
       "music",
       "api"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "const",
     "demoId": null
   },
@@ -29123,7 +29350,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -29134,11 +29363,30 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "kind": "utility",
     "stability": "stable",
     "owner": "music-core",
-    "description": "No JSDoc summary provided.",
+    "description": "Respell a common root for the key. Rarer names (`Cb`, `E#`) are a choice, so they stay.",
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-music-theory-pitchclass-ts-spellscaledegree",
+    "name": "spellScaleDegree",
+    "path": "src/shared/music/theory/pitchClass.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "music-core",
+    "description": "Name a scale degree (0 is the tonic). A scale uses each letter once, so the degree fixes the letter and the pitch fixes its sharps or flats: the sixth of D minor is Bb, never A#.",
+    "tags": [
+      "music"
+    ],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -29153,7 +29401,9 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "tags": [
       "music"
     ],
-    "appsUsing": [],
+    "appsUsing": [
+      "words"
+    ],
     "exportType": "function",
     "demoId": null
   },
@@ -33023,6 +33273,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "demoId": null
   },
   {
+    "id": "src-shared-playback-track-ts-late-note-sec",
+    "name": "LATE_NOTE_SEC",
+    "path": "src/shared/playback/track.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "playback-core",
+    "description": "A note this late still plays; an edit on the beat leaves its note a hair in the past.",
+    "tags": [
+      "playback",
+      "api"
+    ],
+    "appsUsing": [
+      "chords"
+    ],
+    "exportType": "const",
+    "demoId": null
+  },
+  {
     "id": "src-shared-playback-track-ts-track",
     "name": "Track",
     "path": "src/shared/playback/track.ts",
@@ -36713,6 +36981,24 @@ export const SHARED_CATALOG: ReadonlyArray<SharedCatalogEntry> = [
     "description": "Hostname checks that avoid substring false-positives (`https://evil.com/?q=youtube.com`).",
     "tags": [],
     "appsUsing": [],
+    "exportType": "function",
+    "demoId": null
+  },
+  {
+    "id": "src-shared-utils-afterpaint-ts-afterpaint",
+    "name": "afterPaint",
+    "path": "src/shared/utils/afterPaint.ts",
+    "kind": "utility",
+    "stability": "stable",
+    "owner": "shared-core",
+    "description": "Wait until the browser has painted, so a progress bar shows before heavy work blocks the page. Use this, never `requestAnimationFrame` in a promise: a hidden tab fires no frames, so an export or a save that waits for one stops until someone comes back.",
+    "tags": [
+      "utils"
+    ],
+    "appsUsing": [
+      "drums",
+      "zines"
+    ],
     "exportType": "function",
     "demoId": null
   },

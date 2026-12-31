@@ -35,12 +35,12 @@
       }
     ]
   },
-  "siblings": "YouTube in StanzaWorkspace already called tickAccompaniment(). Local <audio> and <video> in StanzaLocalMainMedia both missed it and are both wired now. Encore and Chords chart click look-ahead are also covered by reactiveAudioContract.test.ts.",
+  "siblings": "YouTube in StanzaWorkspace already called tickAccompaniment(). Local <audio> and <video> in StanzaLocalMainMedia both missed it and are both wired now. Encore and Chords chart click look-ahead are covered by useChartChordPlayback.test.ts.",
   "wrongIf": "Local audio beat 1 still lands > 50 ms late after onPlaying fires immediately on start.",
   "fix": {
     "prs": ["this"],
     "scope": "class",
     "change": "Wired onMainPlaying -> tickAccompaniment on StanzaLocalMainMedia (<audio> and <video> onPlaying + active timeupdate) and added a class-level contract test covering all Stanza media hosts, sample preload, and chart/media look-ahead horizons.",
-    "guard": "src/shared/audio/platform/reactiveAudioContract.test.ts"
+    "guard": "e2e/smoke/stanza-metronome-drums-grid.spec.ts"
   }
 }

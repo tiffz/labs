@@ -85,6 +85,10 @@ export type UsePlatformMediaMetronomeOptions = {
   getPlaybackRate?: () => number;
   /** True while the player loads and holds its clock still. Omitted means never. */
   isMediaLoading?: () => boolean;
+  /** True while a media element seeks: its clock reads the target, and nothing plays yet. */
+  isMediaSeeking?: () => boolean;
+  /** Where the song stops, in media seconds; NaN or 0 while the player cannot say. */
+  getSongEnd?: () => number | undefined;
   /**
    * The loop playback is in, or null when it does not loop. A click at or past its end would sound beside the next pass's beat 1. Omitted means no loop.
    */
@@ -113,8 +117,11 @@ export type PlatformMediaMetronomeReadiness = {
    * render can outlast the start of beat 1. Call from the media `play` event.
    */
   cue: () => void;
-  /** Playback stopped before the host rendered `isPlaying`. */
-  uncue: () => void;
+  /**
+   * Playback stopped: call off what is queued, without waiting for the host to render it, which can
+   * take 470 ms. Silent until the next `cue`, or until the render.
+   */
+  halt: () => void;
   /** The player just reported a change: read its clock now, not on the next frame. */
   tickNow: () => void;
 };
@@ -133,6 +140,8 @@ export function usePlatformMediaMetronome(
     getMediaTime,
     getPlaybackRate,
     isMediaLoading,
+    isMediaSeeking,
+    getSongEnd,
     getLoopEnd,
     isPlaying,
     audioEnabled,
@@ -200,12 +209,19 @@ export function usePlatformMediaMetronome(
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
 
+  // Not the anchor itself: the scheduler moves its queue to a new grid, and a reset would forget
+  // which clicks have sounded, so dragging Beat 1 repeated them.
+  const hasGrid =
+    bpm !== undefined &&
+    bpm > 0 &&
+    anchorMediaTime !== undefined &&
+    Number.isFinite(anchorMediaTime);
   useEffect(() => {
     // The cue already queued this playback's first clicks: a reset would call them off.
     if (cuedRef.current) return;
     clockRef.current?.resyncBeatTracking();
     schedulerRef.current.reset();
-  }, [enabled, isPlaying, anchorMediaTime, muted]);
+  }, [enabled, isPlaying, hasGrid, muted]);
 
   /*
    * Load the click before playback starts, as the drum layer does. Loading it in the first poll
@@ -244,16 +260,19 @@ export function usePlatformMediaMetronome(
   }, [enabled, preload, audioEnabled, muted, loadSamples]);
 
   /** The running poll loop, or null when none runs. */
-  const pollingRef = useRef<{ stop: () => void; pollNow: () => void } | null>(
-    null
-  );
+  const pollingRef = useRef<{
+    stop: () => void;
+    pollNow: () => void;
+    pollIfHidden: () => void;
+  } | null>(null);
   const stopPolling = useCallback(() => {
     pollingRef.current?.stop();
     pollingRef.current = null;
   }, []);
 
   const startPolling = useCallback(() => {
-    if (pollingRef.current) return;
+    // A frame will come, but not in a hidden tab.
+    if (pollingRef.current) return pollingRef.current.pollIfHidden();
     let raf = 0;
     // `poll()` really awaits (context resume polls for up to 400ms; first-use sample fetches). If
     // cleanup runs while it is suspended, the `finally` below would schedule a frame into a dead
@@ -292,6 +311,8 @@ export function usePlatformMediaMetronome(
           trustFrozen: hidden,
           starting: cuedRef.current,
           loading: isMediaLoading?.(),
+          landed: isMediaSeeking?.(),
+          songEndSec: getSongEnd?.(),
         }
       );
     };
@@ -313,32 +334,53 @@ export function usePlatformMediaMetronome(
     // rAF pauses entirely in a hidden tab while the media element keeps playing, so without this
     // the click drops out the moment you switch tabs and the drum layer and metronome come back
     // out of step. Guarded to hidden so it never double-drives the foreground rAF loop.
-    const backgroundTimer = window.setInterval(() => {
+    // It runs as the tab hides too: the timer can be a second away, and only half a second is queued.
+    const pollIfHidden = () => {
       if (typeof document === 'undefined' || !document.hidden) return;
       void labsPlaybackSafeCallAsync('metronome background tick', poll);
-    }, 500);
+    };
+    const backgroundTimer = window.setInterval(pollIfHidden, 500);
+    document.addEventListener('visibilitychange', pollIfHidden);
 
     pollingRef.current = {
       stop: () => {
         disposed = true;
         window.cancelAnimationFrame(raf);
         window.clearInterval(backgroundTimer);
+        document.removeEventListener('visibilitychange', pollIfHidden);
       },
       pollNow: () =>
         void labsPlaybackSafeCallAsync('metronome player tick', poll),
+      pollIfHidden,
     };
-  }, [audioEnabled, isMediaLoading, getMediaTime, getPlaybackRate]);
+  }, [
+    audioEnabled,
+    isMediaLoading,
+    isMediaSeeking,
+    getSongEnd,
+    getMediaTime,
+    getPlaybackRate,
+  ]);
 
-  const uncue = useCallback(() => {
-    if (!cuedRef.current) return;
+  /** Stopped ahead of `isPlaying`; see `halt`. */
+  const haltedRef = useRef(false);
+  const stopQueue = useCallback(() => {
     cuedRef.current = false;
     stopPolling();
     schedulerRef.current.reset();
   }, [stopPolling]);
+  const halt = useCallback(() => {
+    haltedRef.current = isPlayingRef.current;
+    stopQueue();
+  }, [stopQueue]);
 
   useEffect(() => {
     // Not playing yet: leave a cue running.
-    if (!isPlaying) return;
+    if (!isPlaying) {
+      haltedRef.current = false;
+      return;
+    }
+    if (haltedRef.current) return;
     if (
       !enabled ||
       !bpm ||
@@ -347,7 +389,7 @@ export function usePlatformMediaMetronome(
       !Number.isFinite(anchorMediaTime) ||
       muted
     ) {
-      uncue();
+      if (cuedRef.current) stopQueue();
       return;
     }
     // Takes over the cued loop when there is one.
@@ -362,13 +404,14 @@ export function usePlatformMediaMetronome(
     muted,
     startPolling,
     stopPolling,
-    uncue,
+    stopQueue,
   ]);
 
   useEffect(() => stopPolling, [stopPolling]);
 
   const cue = useCallback(() => {
-    if (isPlayingRef.current || cuedRef.current) return;
+    if ((isPlayingRef.current && !haltedRef.current) || cuedRef.current) return;
+    haltedRef.current = false;
     // `clockRef` is null without a tempo and a Beat 1.
     if (!activeRef.current || !clockRef.current) return;
     cuedRef.current = true;
@@ -378,7 +421,7 @@ export function usePlatformMediaMetronome(
   const tickNow = useCallback(() => pollingRef.current?.pollNow(), []);
 
   return useMemo(
-    () => ({ ...samples, cue, uncue, tickNow }),
-    [samples, cue, uncue, tickNow]
+    () => ({ ...samples, cue, halt, tickNow }),
+    [samples, cue, halt, tickNow]
   );
 }

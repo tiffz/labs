@@ -49,7 +49,7 @@ Each line: what you are touching → what to read first (cost) · matching skill
 - **Any app feature** → `src/<app>/README.md` (+ app `AGENTS.md` if present) **(A)**
 - **An idea for a game or app, a pasted spec, or a new look** → [`docs/TASTE.md`](docs/TASTE.md) **(B)** · skill `labs-first-draft`
 - **New UI / layout / upload-sync UX** → [`docs/TASTE.md`](docs/TASTE.md), [`docs/UX_AGENT_GUIDE.md`](docs/UX_AGENT_GUIDE.md), [`docs/RESPONSIVE_DESIGN.md`](docs/RESPONSIVE_DESIGN.md), app `DESIGN.md`, `STYLE_GUIDE.md` **(B)**; `.agents/rules/ux-agent-guide.md`, `.agents/rules/responsive-design.md` · skill `labs-ux-journey`
-- **Looks wrong on mobile / tablet (margins, jumbled toolbars)** → [`docs/RESPONSIVE_DESIGN.md`](docs/RESPONSIVE_DESIGN.md) § Conventions for Labs apps **(B)**; `npm run mobile:ladder -- /<app>/` · skill `labs-mobile-ux`
+- **Looks wrong on mobile / tablet (margins, jumbled toolbars)** → [`docs/RESPONSIVE_DESIGN.md`](docs/RESPONSIVE_DESIGN.md) § Conventions for Labs apps **(B)**; `npm run look -- /<app>/ --widths 360,700,1440` · skill `labs-mobile-ux`
 - **Selection tiers (toggles, chips, popover interior)** → [`docs/SELECTION_VISUAL_HIERARCHY.md`](docs/SELECTION_VISUAL_HIERARCHY.md), `THEMING_DECISIONS.md` **(B)**; `.agents/rules/selection-visual-hierarchy.md`
 - **Focus ring theming (keyboard a11y + CSS tokens)** → [`docs/FOCUS_THEMING.md`](docs/FOCUS_THEMING.md), [`docs/A11Y_MENU_PATTERNS.md`](docs/A11Y_MENU_PATTERNS.md) **(B)**; `.agents/rules/focus-theming.md`
 - **New UI control / form field** → Search `/ui/` + `src/ui/generatedSharedCatalog.ts`; [`SHARED_UI_CONVENTIONS.md`](src/shared/SHARED_UI_CONVENTIONS.md) (§ First-class vs portable); `.agents/rules/shared-ui-first.md` **(B)** — check app README **Intentional diversions** before replacing app-local controls
@@ -199,7 +199,11 @@ When a task matches a skill, **read and follow it first** before improvising a w
 
 ### Before declaring a task done
 
-**After your last edit to a screen, look at it:** same page, same state, menus open. If Tiff sent a picture, put yours next to it. Then write one line: is the reported fault gone, and what would they point at next? Fix that before you say done.
+1. **Repeat the exact steps on the exact screen, link or file they named, and look** (`npm run look -- /<app>/`) after your last edit: same state, menus open. If Tiff sent a picture, put yours next to it. Then write one line: is the reported fault gone, and what would they point at next? Fix that first.
+2. **Fix it everywhere:** the same fault in its siblings, in every state, and in every app that uses the part. That is part of the request, not beyond it.
+3. **Lose nothing by accident.** If you replaced, restyled or shared a part, list what the old one did and showed (`git show origin/main:<file>`). Tick off each item, or say why it went.
+4. **Try real data at real size:** the largest file, hundreds of items, an empty start, a slow connection.
+5. **A bug that came back:** name the cause you proved and the test that fails without your fix.
 
 See [`.agents/rules/pre-commit-checks.md`](.agents/rules/pre-commit-checks.md) for the full gate (presubmit, eslint on touched files, `presubmit:push` when shells/e2e change). Also:
 

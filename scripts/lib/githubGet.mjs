@@ -25,14 +25,3 @@ export async function githubGet(path, { token, attempts = 4, backoffMs = 2000 } 
     await wait(backoffMs * 2 ** (attempt - 1));
   }
 }
-
-/** Every item of a paged list. `key` names the array in each page. */
-export async function githubGetAll(path, key, options) {
-  const items = [];
-  for (let page = 1; ; page += 1) {
-    const sep = path.includes('?') ? '&' : '?';
-    const body = await githubGet(`${path}${sep}per_page=100&page=${page}`, options);
-    items.push(...body[key]);
-    if (body[key].length < 100) return items;
-  }
-}

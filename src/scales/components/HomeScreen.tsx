@@ -200,7 +200,12 @@ function BigStat({
   );
 }
 
-export default function HomeScreen() {
+interface HomeScreenProps {
+  /** Starting a scale without a piano or microphone asks for one. */
+  onConnectInput: () => void;
+}
+
+export default function HomeScreen({ onConnectInput }: HomeScreenProps) {
   const { state, dispatch, startSession } = useScales();
   const { progress, microphoneActive, sessionComplete, lastSessionSummary } = state;
   const anyDeviceEnabled = hasEnabledMidiDevice(state);
@@ -368,13 +373,11 @@ export default function HomeScreen() {
           display: 'inline-flex',
           justifyContent: 'center',
           maxWidth: '100%',
-          ...(!hasInput ? { cursor: 'not-allowed' } : {}),
         }}
       >
         <Button
           variant="contained"
-          onClick={startSession}
-          disabled={!hasInput}
+          onClick={hasInput ? startSession : onConnectInput}
           disableElevation
           startIcon={<Icon name={sessionComplete ? 'skip_next' : 'play_arrow'} size={20} />}
           sx={{

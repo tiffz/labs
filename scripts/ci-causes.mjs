@@ -11,9 +11,7 @@
  * Exit 2 means there is no result: GitHub could not be read, or this script broke. The process:
  * docs/CI_FAILURE_LOOP.md.
  */
-import { execFile } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { promisify } from 'node:util';
 import {
   CAUSES_DIR,
   classesOwed,
@@ -24,6 +22,7 @@ import {
   weeklyTrend,
 } from './lib/ciCauses.mjs';
 import { isRed, readFailedSpecs } from './lib/ciFailureSpecs.mjs';
+import { ghGet, listRuns } from './lib/listRuns.mjs';
 
 // Node exits 1 on a crash, which the weekly job would read as "something to do".
 process.on('uncaughtException', (err) => {
@@ -31,7 +30,6 @@ process.on('uncaughtException', (err) => {
   process.exit(2);
 });
 
-const execFileAsync = promisify(execFile);
 const args = process.argv.slice(2);
 const firstLine = (error) => error.trim().split('\n')[0];
 const valueOf = (flag) =>
@@ -51,26 +49,9 @@ const REPORTS_ON_CI = 'Weekly engineering health';
 /** The trend is about the workflows that test the code. A red run of any other still needs a cause. */
 const TREND_WORKFLOWS = [
   'CI/CD',
-  'e2e prod build (advisory)',
   'Live site check',
   'Nightly Portfolio Audit',
 ];
-
-async function gh(...ghArgs) {
-  try {
-    return (
-      await execFileAsync('gh', ghArgs, {
-        encoding: 'utf8',
-        maxBuffer: 256 * 1024 * 1024,
-      })
-    ).stdout;
-  } catch (err) {
-    console.error(
-      `ci-causes: could not read GitHub, so there is no result: ${String(err.stderr || err.message).trim()}`
-    );
-    process.exit(2);
-  }
-}
 
 const workflowNames = new Set(
   readdirSync('.github/workflows').map(
@@ -82,26 +63,7 @@ const workflowNames = new Set(
 );
 
 async function finishedRuns() {
-  const since = new Date(windowStart).toISOString();
-  const limit = 1000;
-  const fields =
-    'databaseId,workflowName,conclusion,event,headBranch,createdAt,url';
-  const all = JSON.parse(
-    await gh(
-      'run',
-      'list',
-      '--limit',
-      String(limit),
-      '--created',
-      `>=${since}`,
-      '--json',
-      fields
-    )
-  );
-  if (all.length === limit)
-    console.log(
-      `> Only the newest ${limit} runs were read, so this covers less than ${days} days.\n`
-    );
+  const all = await listRuns(windowStart, now);
   const finished = all.filter((r) => r.conclusion === 'success' || isRed(r));
   const known = finished.filter(
     (r) => workflowNames.has(r.workflowName) && r.workflowName !== REPORTS_ON_CI
@@ -120,14 +82,10 @@ async function fixedAt(cause) {
     prs.map(async (pr) => {
       if (pr !== 'this')
         return Date.parse(
-          JSON.parse(await gh('api', `repos/{owner}/{repo}/pulls/${pr}`))
-            .merged_at ?? ''
+          (await ghGet(`repos/{owner}/{repo}/pulls/${pr}`)).merged_at ?? ''
         );
-      const commits = JSON.parse(
-        await gh(
-          'api',
-          `repos/{owner}/{repo}/commits?path=${CAUSES_DIR}/${cause.id}.json&per_page=100`
-        )
+      const commits = await ghGet(
+        `repos/{owner}/{repo}/commits?path=${CAUSES_DIR}/${cause.id}.json&per_page=100`
       );
       return Date.parse(commits.at(-1)?.commit.committer.date ?? '');
     })

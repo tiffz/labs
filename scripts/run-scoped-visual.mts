@@ -31,11 +31,11 @@ function gitRef(base?: string): string {
 
 function changedFiles(baseRef: string): string[] {
   try {
-    return execSync(`git diff --name-only ${baseRef}...HEAD`, { encoding: 'utf8' })
+    return execSync(`git diff --no-renames --name-only ${baseRef}...HEAD`, { encoding: 'utf8' })
       .split('\n')
       .filter(Boolean);
   } catch {
-    return execSync(`git diff --name-only ${baseRef} HEAD`, { encoding: 'utf8' })
+    return execSync(`git diff --no-renames --name-only ${baseRef} HEAD`, { encoding: 'utf8' })
       .split('\n')
       .filter(Boolean);
   }

@@ -6,8 +6,9 @@ name: Deploy stale main
 # run is the full gate and deploys only when green. Rules: scripts/staleMainDeploy.mjs, tested in
 # src/shared/staleMainDeploy.test.ts.
 #
-# A dispatched run that ends red files one `stale-main-deploy` issue (docs/CI_CHECK_VALUE.md § The
-# solo rule) and is never retried for that sha. The issue closes once head is live.
+# A run on main that ends without a deploy files one `stale-main-deploy` issue (docs/CI_CHECK_VALUE.md
+# § The solo rule). This job never retries it, except that a cancelled push run gets one dispatch. The
+# issue gets one comment per later commit that fails too, and closes once head is live.
 
 on:
   schedule:
@@ -70,13 +71,23 @@ jobs:
         if: steps.decide.outputs.decision == 'failed'
         env:
           HEAD: ${{ steps.decide.outputs.head }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/ci.yml?query=event%3Aworkflow_dispatch
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/ci.yml?query=branch%3Amain
         run: |
           set -euo pipefail
+          # A push since the decision replaces the run it was made on, and has a run of its own.
+          now=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$now" != "$HEAD" ]; then
+            echo "main moved on from $HEAD."
+            exit 0
+          fi
           gh label create stale-main-deploy --color B60205 --description "main's head did not deploy" 2>/dev/null || true
-          body="main at \`$HEAD\` merged without a deploy (a Dependabot merge starts no CI), and the CI/CD run this job started for it did not deploy. It will not be retried for this commit; the next merge to main deploys over it. Runs: $RUN_URL"
+          body="CI/CD on main at \`$HEAD\` ended without a deploy, so the live site does not have this commit. Nothing retries it: re-run it if the cause has passed, or merge a fix, which deploys over it. Runs: $RUN_URL"
           open=$(gh issue list --label stale-main-deploy --state open --json number --jq '.[0].number // ""')
-          if [ -n "$open" ]; then
+          # This runs every hour, so say it once per commit.
+          if [ -n "$open" ] && gh issue view "$open" --json body,comments --jq '.body, .comments[].body' | grep -F "$HEAD" > /dev/null; then
+            echo "Issue #$open already says that $HEAD did not deploy."
+            exit 0
+          elif [ -n "$open" ]; then
             gh issue comment "$open" --body "$body"
           else
             gh issue create --label stale-main-deploy --title "main did not deploy" --body "$body"

@@ -441,6 +441,12 @@
   margin-top: 0;
   min-width: 0;
   max-width: none;
+  /* The chips share the host's width; a minimum of their own pushed the last column out of it. */
+  --bpm-chip-min-width: 0;
+}
+
+.shared-bpm-inline-panel .shared-bpm-preset-chip {
+  padding-inline: 0;
 }
 
 .shared-bpm-inline-panel .shared-bpm-dropdown-list {
@@ -793,4 +799,9 @@
 
 .shared-bpm-input--inline .shared-bpm-shell {
   --bpm-stepper-min-width: 5rem;
+}
+
+/* A text box is 20 characters wide until told otherwise, and that set the width of the shell. */
+.shared-bpm-input--inline .shared-bpm-value {
+  width: 5ch;
 }

@@ -505,7 +505,6 @@ describe('the command', () => {
       .concat(/REPORTS_ON_CI = '([^']+)'/.exec(source)![1]);
     const files = [
       'ci',
-      'e2e-prod-build',
       'live-site',
       'nightly-portfolio-audit',
       'weekly-engineering-health',

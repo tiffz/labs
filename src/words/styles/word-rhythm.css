@@ -551,14 +551,15 @@ body,
   transition: var(--labs-control-transition);
 }
 
-.words-button:disabled {
+.words-button:disabled,
+.words-button[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
 /* A finger leaves :hover behind after a tap, and the button would stay raised. */
 @media (hover: hover) {
-  .words-button:hover:not(:disabled) {
+  .words-button:hover:not(:disabled, [aria-disabled='true']) {
     transform: var(--labs-control-hover-translate);
     box-shadow: var(--labs-control-hover-shadow);
   }
@@ -2596,6 +2597,11 @@ body,
   border: 1px dashed color-mix(in srgb, var(--pastel-6) 30%, #67e8f9);
   border-radius: 0.45rem;
   padding: 0.2rem 0.35rem;
+}
+
+.words-notation-bar {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .words-edit-link {
