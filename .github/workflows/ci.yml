@@ -39,6 +39,10 @@ on:
   # Started by deploy-stale-main.yml when main's head never deployed (a Dependabot merge starts no
   # workflow). No base ref, so every scope step runs the full gate.
   workflow_dispatch: {}
+  # GitHub Merge Queue tests the speculative merged tree before fast-forwarding main, stopping
+  # independently-green PRs from breaking main together (`merges-crossed`).
+  merge_group:
+    types: [checks_requested]
   pull_request:
     branches: [ main, master ]
     paths:
@@ -120,9 +124,11 @@ jobs:
     - name: Check for shared tempo analysis file changes
       id: beat-changes
       run: |
-        # For PRs, compare against base branch; for pushes, compare against previous commit
+        # For PRs compare against base branch; for merge_group compare against queue base_sha; for pushes compare against previous commit
         if [ "${{ github.event_name }}" = "pull_request" ]; then
           BASE_REF="origin/${{ github.base_ref }}"
+        elif [ "${{ github.event_name }}" = "merge_group" ]; then
+          BASE_REF="${{ github.event.merge_group.base_sha }}"
         else
           BASE_REF="${{ github.event.before }}"
         fi
@@ -140,7 +146,7 @@ jobs:
       run: >-
         node scripts/ciE2eScope.mjs
         --event "${{ github.event_name }}"
-        --base-ref "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
+        --base-ref "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event_name == 'merge_group' && github.event.merge_group.base_sha || '') }}"
         --tested "${{ steps.tested.outputs.tested }}"
 
     - name: Pick the e2e legs
@@ -149,8 +155,8 @@ jobs:
 
     - name: Detect vitest scope
       id: vitest-scope
-      # Pull requests only. Like the browser tests, a push to main runs everything or nothing: the
-      # commit before it may never have passed. An empty BASE_REF gives no diff, so the full run.
+      # Pull requests only. Like the browser tests, a push to main or a merge_group runs everything
+      # (empty BASE_REF gives no diff, so the full run).
       env:
         BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
       run: |
@@ -181,7 +187,7 @@ jobs:
       env:
         E2E_MODE: ${{ steps.e2e-scope.outputs.mode }}
         VITEST_MODE: ${{ steps.vitest-scope.outputs.mode }}
-        BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event_name == 'merge_group' && github.event.merge_group.base_sha || '') }}
       run: |
         node scripts/ciTestedTree.mjs --record
         git rev-parse 'HEAD^{tree}' > tested-tree.txt
@@ -203,7 +209,7 @@ jobs:
         OPSEC_DENY_TERMS: ${{ secrets.OPSEC_DENY_TERMS }}
         OPSEC_ALLOWED_EMAILS: ${{ secrets.OPSEC_ALLOWED_EMAILS }}
         OPSEC_REQUIRE_DENYLIST: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.OPSEC_REQUIRE_DENYLIST || '' }}
-        OPSEC_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        OPSEC_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before) }}
       run: npm run check:opsec
 
   # Static gates: guardrail contracts, lint, typecheck, knip.
@@ -580,11 +586,12 @@ jobs:
           test "${{ needs.scope.outputs.e2e_mode }} ${{ needs.e2e-legs.result }}" = "skip skipped"
 
   # Branch protection also requires a check with this name, from when the production build had its own
-  # workflow. The smoke legs do that work now, so this repeats their result. Once an owner takes the
-  # name out of branch protection, delete this job (docs/CI_RELIABILITY.md § Required status checks).
+  # workflow. The smoke legs do that work now, so this repeats their result. Runs on both PRs and
+  # merge_group so Merge Queue gets the required status check. Once an owner takes the name out of
+  # branch protection, delete this job (docs/CI_RELIABILITY.md § Required status checks).
   e2e-prod-build:
     needs: [scope, e2e-legs]
-    if: always() && github.event_name == 'pull_request'
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

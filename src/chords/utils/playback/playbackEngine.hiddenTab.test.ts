@@ -191,4 +191,17 @@ describe('PlaybackEngine in a hidden tab', () => {
     expect(starts[1]).toBeCloseTo(4.12, 2);
     expect(starts[2]).toBeCloseTo(changedAt + ((8.12 - changedAt) * 60) / 61, 2);
   });
+
+  it('queues foreground chords as far ahead as clicks so a 700 ms stall drops no bar', async () => {
+    const whole = { trebleNotes: [{ notes: [60], duration: 'w' }], bassNotes: [{ notes: [], duration: 'wr' }] };
+    await start([whole, whole] as unknown as StyledChordNotes[], 180);
+    // At 180 BPM, bar 1 is at 0.12 s and bar 2 is at 0.12 + 4/3 ≈ 1.453 s.
+    // Advance to 0.80 s (0.653 s before bar 2), then freeze timers across bar 2 as a 700 ms stall would.
+    await seconds(0.8);
+    audio.startedMs -= 700;
+    await seconds(0.5);
+
+    const starts = audio.notes.map((n) => n.startTime).sort((a, b) => a - b);
+    expect(starts.some((t) => Math.abs(t - (0.12 + 4 / 3)) < 0.01)).toBe(true);
+  });
 });

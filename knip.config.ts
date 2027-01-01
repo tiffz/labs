@@ -151,6 +151,8 @@ const config: KnipConfig = {
     '@ffmpeg/core',
     // Injected into the page by e2e/helpers/axeAudit.ts. `project` leaves out e2e/.
     'axe-core',
+    // Imported by e2e/fuzz/labs.bombadil.ts and spawned by scripts/run-bombadil-fuzz.mjs (`project` leaves out e2e/).
+    '@antithesishq/bombadil',
   ],
   // Ignore exported types that are part of the public API or used in data structures
   ignoreExportsUsedInFile: true,

@@ -197,8 +197,10 @@ describe('skipping tests on main: has every test already passed on this exact co
     expect(answer(['M1'], 'unreachable')).toBe('false');
   });
 
-  it('never answers tested=true on a pull request, where a skipped required check would pass', () => {
-    for (const event of ['pull_request', 'workflow_dispatch']) expect(answer(['M1'], [{ commit: 'M1' }], event)).toBe('false');
+  it('never answers tested=true on a pull request or merge group, where a skipped required check would pass', () => {
+    for (const event of ['pull_request', 'merge_group', 'workflow_dispatch']) {
+      expect(answer(['M1'], [{ commit: 'M1' }], event)).toBe('false');
+    }
   });
 
   it('asks on a push only: a pull request would answer with its own copy of the script', () => {
@@ -216,7 +218,7 @@ describe('skipping tests on main: has every test already passed on this exact co
       '--tested "${{ steps.tested.outputs.tested }}"',
       "if: steps.tested.outputs.tested != 'true'",
     ]);
-    for (const event of ['push', 'workflow_dispatch', 'pull_request']) {
+    for (const event of ['push', 'workflow_dispatch', 'pull_request', 'merge_group']) {
       expect(scopeOutput('ciE2eScope.mjs', ['--event', event, '--base-ref', '', '--tested', ''])).toBe('mode=full');
     }
   });
@@ -229,9 +231,12 @@ describe('skipping tests on main: has every test already passed on this exact co
     const scope = jobText(CI, 'scope');
     expect(scope).toContain('E2E_MODE: ${{ steps.e2e-scope.outputs.mode }}');
     expect(scope).toContain('VITEST_MODE: ${{ steps.vitest-scope.outputs.mode }}');
-    const base = "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}";
-    expect(scope.split(`BASE_REF: ${base}`)).toHaveLength(3); // the Vitest scope, and the record
-    expect(scope).toContain(`--base-ref "${base}"`);
+    const prBase = "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}";
+    const prOrMergeBase =
+      "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event_name == 'merge_group' && github.event.merge_group.base_sha || '') }}";
+    expect(scope).toContain(`BASE_REF: ${prBase}`); // Vitest stays full on merge_group
+    expect(scope).toContain(`BASE_REF: ${prOrMergeBase}`); // record captures merge_group base for docs-only skips
+    expect(scope).toContain(`--base-ref "${prOrMergeBase}"`); // e2e scope sees merge_group base_sha
   });
 
   it('covers the session worker in a full run, as the scoped runner does', () => {
@@ -300,11 +305,17 @@ function jobResults({ event, tested = event === 'push' ? false : '', mode = 'ful
       .replace(/github\.event_name/g, 'event')
       .replace(/github\.ref/g, 'ref');
     const ok = above(job).every((n) => results[n] === 'success');
+    const ref =
+      event === 'pull_request'
+        ? 'refs/pull/9/merge'
+        : event === 'merge_group'
+          ? 'refs/heads/gh-readonly-queue/main/pr-9-abc1234'
+          : 'refs/heads/main';
     const holds = new Function('all', 'read', 'event', 'ref', 'always', 'cancelled', 'success', 'contains', `return ${js}`)(
       needsOf(job).map((n) => results[n]),
       (name: string, field: string) => read(name, field, job),
       event,
-      event === 'pull_request' ? 'refs/pull/9/merge' : 'refs/heads/main',
+      ref,
       () => true,
       () => false,
       () => ok,
@@ -343,6 +354,12 @@ describe('which jobs of ci.yml run', () => {
       { event: 'pull_request', mode: 'skip' },
       ['scope', 'checks', 'react-hooks-ratchet', 'vitest', 'e2e', 'e2e-prod-build', 'build'],
     ],
+    ['a merge queue check', { event: 'merge_group' }, ['scope', ...TESTS, 'e2e-prod-build', 'build']],
+    [
+      'a merge queue check no page loads anything from',
+      { event: 'merge_group', mode: 'skip' },
+      ['scope', 'checks', 'react-hooks-ratchet', 'vitest', 'e2e', 'e2e-prod-build', 'build'],
+    ],
     ['a push of new code', { event: 'push' }, ['scope', ...TESTS, 'build', 'deploy']],
     ['a push of code already tested in full', { event: 'push', tested: true }, ['scope', 'build', 'deploy']],
     ['a run started by hand', { event: 'workflow_dispatch' }, ['scope', ...TESTS, 'build', 'deploy']],
@@ -356,11 +373,15 @@ describe('which jobs of ci.yml run', () => {
     expect(working).toEqual(['scope', 'checks', 'vitest', 'e2e-legs', 'build']);
     for (const job of working) {
       const broken = { [job]: bad };
-      for (const mode of ['full', 'skip']) {
-        const pr = jobResults({ event: 'pull_request', mode, broken });
-        const legsNeverRan = job === 'e2e-legs' && mode === 'skip';
-        // GitHub lets a skipped required check pass, so one of them has to be red.
-        expect(REQUIRED.some((check) => ['failure', 'cancelled'].includes(pr[check])), `${job} on a PR`).toBe(!legsNeverRan);
+      for (const event of ['pull_request', 'merge_group'] as const) {
+        for (const mode of ['full', 'skip']) {
+          const checkRun = jobResults({ event, mode, broken });
+          const legsNeverRan = job === 'e2e-legs' && mode === 'skip';
+          // GitHub lets a skipped required check pass, so one of them has to be red.
+          expect(REQUIRED.some((check) => ['failure', 'cancelled'].includes(checkRun[check])), `${job} on ${event}`).toBe(
+            !legsNeverRan,
+          );
+        }
       }
       expect(jobResults({ event: 'push', broken }).deploy, `${job} on a push`).toBe('skipped');
       expect(jobResults({ event: 'workflow_dispatch', broken }).deploy, `${job} by hand`).toBe('skipped');
@@ -371,21 +392,25 @@ describe('which jobs of ci.yml run', () => {
   });
 
   it.each(['e2e', 'e2e-prod-build'])('%s is red when the browser tests broke, or never ran but should have', (check) => {
-    for (const mode of ['full', 'scoped']) {
-      const verdict = (broken: Run['broken']) => jobResults({ event: 'pull_request', mode, broken })[check];
-      for (const bad of ['failure', 'cancelled', 'skipped'] as const) {
-        expect(verdict({ 'e2e-legs': bad }), `${mode}, legs ${bad}`).toBe('failure');
-        expect(verdict({ scope: bad }), `${mode}, scope ${bad}`).toBe('failure');
+    for (const event of ['pull_request', 'merge_group'] as const) {
+      for (const mode of ['full', 'scoped']) {
+        const verdict = (broken: Run['broken']) => jobResults({ event, mode, broken })[check];
+        for (const bad of ['failure', 'cancelled', 'skipped'] as const) {
+          expect(verdict({ 'e2e-legs': bad }), `${event} ${mode}, legs ${bad}`).toBe('failure');
+          expect(verdict({ scope: bad }), `${event} ${mode}, scope ${bad}`).toBe('failure');
+        }
+        expect(verdict({})).toBe('success');
       }
-      expect(verdict({})).toBe('success');
     }
   });
 
   it('a red advisory job stops neither the merge nor the deploy', () => {
     for (const job of ADVISORY) {
       const broken: Run['broken'] = { [job]: 'failure' };
-      const pr = jobResults({ event: 'pull_request', broken });
-      expect(REQUIRED.map((check) => pr[check])).toEqual(REQUIRED.map(() => 'success'));
+      for (const event of ['pull_request', 'merge_group'] as const) {
+        const checkRun = jobResults({ event, broken });
+        expect(REQUIRED.map((check) => checkRun[check])).toEqual(REQUIRED.map(() => 'success'));
+      }
       expect(jobResults({ event: 'push', broken }).deploy).toBe('success');
     }
   });
@@ -436,6 +461,18 @@ describe('what the scope job picks for a real diff', () => {
     const out = path.join(cwd, 'output');
     execFileSync('bash', ['-e', '-c', script], { cwd, env: { ...process.env, BASE_REF: 'main', GITHUB_OUTPUT: out } });
     expect(readFileSync(out, 'utf8')).toBe(`mode=${vitest}\n`);
+  });
+
+  it('on merge_group runs full e2e for browser changes and skips only non-browser diffs', () => {
+    const appDir = branch('src/drums/a.ts');
+    expect(scopeOutput('ciE2eScope.mjs', ['--event', 'merge_group', '--base-ref', 'main', '--tested', 'true'], appDir)).toBe(
+      'mode=full',
+    );
+    const docsDir = branch('docs/a.md');
+    expect(scopeOutput('ciE2eScope.mjs', ['--event', 'merge_group', '--base-ref', 'main', '--tested', ''], docsDir)).toBe(
+      'mode=skip',
+    );
+    expect(resolveCiE2eScope({ event: 'merge_group', tested: true, changedFiles: [] }).mode).toBe('full');
   });
 
   // Git shows a move as its new path alone, so this read as a change to one app.

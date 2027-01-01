@@ -25,7 +25,10 @@ import { createReverb, type ReverbNodes } from '../../../shared/audio/reverb';
 import { createManagedAudioContext, ensureAudioContextRunning } from '../../../shared/playback/audioContextLifecycle';
 import { createInstrumentForSoundType } from '../../../shared/playback/instrumentFactory';
 import { PreciseScheduler } from '../../../shared/audio/preciseScheduler';
-import { CHART_BACKGROUND_LOOK_AHEAD_SEC } from '../../../shared/audio/platform/scheduling';
+import {
+  CHART_BACKGROUND_LOOK_AHEAD_SEC,
+  CHART_LOOK_AHEAD_SEC,
+} from '../../../shared/audio/platform/scheduling';
 import { PlaybackScheduler } from '../../../shared/playback/scheduler';
 
 /**
@@ -92,7 +95,6 @@ export class PlaybackEngine {
   
   
   // Constants
-  private readonly LOOKAHEAD_MS = 200;      // Schedule 200ms ahead (increased for stability)
   private readonly SCHEDULE_INTERVAL_MS = 50;  // Check every 50ms
   /**
    * Schedules the first chord, and the metronome click with it, ahead of the clock. At 50 ms the click
@@ -375,8 +377,8 @@ export class PlaybackEngine {
     const beatsElapsed = this.transport.getTotalBeatsElapsed();
     const currentLoop = Math.floor(beatsElapsed / totalBeats);
     const currentBeat = beatsElapsed - currentLoop * totalBeats;
-    // A hidden tab ticks about once a second, so it queues further ahead.
-    const lookaheadSec = document.hidden ? CHART_BACKGROUND_LOOK_AHEAD_SEC : this.LOOKAHEAD_MS / 1000;
+    // Match the metronome's look-ahead (App.tsx) so a slow render cannot drop a chord while its click plays.
+    const lookaheadSec = document.hidden ? CHART_BACKGROUND_LOOK_AHEAD_SEC : CHART_LOOK_AHEAD_SEC;
     const beatsPerSec = this.transport.tempo / 60;
     const fromBeat = currentBeat - LATE_NOTE_SEC * beatsPerSec;
     const toBeat = currentBeat + lookaheadSec * beatsPerSec;

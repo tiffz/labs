@@ -23,6 +23,7 @@ export default [
   {
     files: [
       'eslint.config.js',
+      'stryker.config.mjs',
       'vite.config.ts',
       'vite.config.js',
       'postcss.config.js',
