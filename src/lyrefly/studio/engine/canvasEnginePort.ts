@@ -123,6 +123,8 @@ export interface CanvasEnginePort {
     strokes: RawInkStroke[],
     overrideParams?: Partial<BrushPreset['params']>,
   ): void;
+  /** Replays arbitrary raw strokes onto a layer (used by brush QA sheets and trace playback). */
+  replayStrokesToLayer(layerId: string, strokes: RawInkStroke[], clearFirst?: boolean): void;
 
   /** Comic flatting operations. */
   applyLassoFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void;
@@ -143,10 +145,21 @@ export interface CanvasEnginePort {
   undo(): void;
   redo(): void;
 
+  /** Read-only frame timing and memory telemetry (safe for diagnostics debug tier). */
+  getPerformanceMetrics(): CanvasPerformanceMetrics;
+
   /** Persistence and export (IPC-safe PNG bytes). */
   exportDirtyTiles(): Promise<DirtyTileExport[]>;
   exportCompositePng(opts?: { includeSkipExportLayers?: boolean; maxEdge?: number }): Promise<SerializedImageBytes>;
   exportLayerPngs(): Promise<LayerPngExport[]>;
+}
+
+export interface CanvasPerformanceMetrics {
+  lastFrameMs: number;
+  avgFrameMs: number;
+  framesRendered: number;
+  strokesCommitted: number;
+  allocatedTiles: number;
 }
 
 declare global {

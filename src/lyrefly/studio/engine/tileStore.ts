@@ -1,5 +1,6 @@
 /**
- * Sparse 512x512 tiled canvas layer store with low-RAM tile-diff undo/redo.
+ * Sparse 512x512 tiled canvas layer store with per-stroke scratch accumulation
+ * (eliminates alpha self-compounding / caterpillar beading) and tile-diff undo/redo.
  *
  * Why tiled: a 600 DPI double-page spread with 6 full RGBA canvases easily blows
  * iPad Safari's tab memory ceiling and forces massive Drive re-uploads. Allocating
@@ -30,7 +31,21 @@ interface TileUndoPatch {
   after: ImageData | null;
 }
 
+interface ActiveStrokeTile {
+  beforeCanvas: HTMLCanvasElement | null;
+  scratchCanvas: HTMLCanvasElement;
+  scratchCtx: CanvasRenderingContext2D;
+}
+
+interface ActiveStrokeSession {
+  layerId: string;
+  opacity: number;
+  compositeOp: GlobalCompositeOperation;
+  tiles: Map<string, ActiveStrokeTile>;
+}
+
 const MAX_UNDO_STEPS = 40;
+const MAX_POOLED_SCRATCH = 6;
 
 function createTileCanvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
@@ -53,6 +68,8 @@ export class SparseTileStore {
   private undoStack: TileUndoPatch[][] = [];
   private redoStack: TileUndoPatch[][] = [];
   private activeTxn: Map<string, { layerId: string; tileKey: string; before: ImageData | null }> | null = null;
+  private strokeSession: ActiveStrokeSession | null = null;
+  private scratchPool: Array<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }> = [];
   private tintCanvas: HTMLCanvasElement | null = null;
 
   constructor(width: number, height: number) {
@@ -66,6 +83,12 @@ export class SparseTileStore {
 
   get canRedo(): boolean {
     return this.redoStack.length > 0;
+  }
+
+  getAllocatedTileCount(): number {
+    let count = 0;
+    for (const layer of this.layers.values()) count += layer.size;
+    return count;
   }
 
   ensureLayer(layerId: string): Map<string, TileCanvasEntry> {
@@ -108,6 +131,142 @@ export class SparseTileStore {
     };
   }
 
+  private acquireScratch(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+    const reused = this.scratchPool.pop();
+    if (reused) {
+      reused.ctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
+      return reused;
+    }
+    return createTileCanvas();
+  }
+
+  private releaseScratch(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): void {
+    if (this.scratchPool.length < MAX_POOLED_SCRATCH) {
+      ctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
+      this.scratchPool.push({ canvas, ctx });
+    } else {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+
+  private teardownStrokeSession(): void {
+    if (!this.strokeSession) return;
+    for (const item of this.strokeSession.tiles.values()) {
+      this.releaseScratch(item.scratchCanvas, item.scratchCtx);
+      if (item.beforeCanvas) {
+        const bctx = item.beforeCanvas.getContext('2d', { willReadFrequently: true });
+        if (bctx) {
+          this.releaseScratch(item.beforeCanvas, bctx);
+        } else {
+          item.beforeCanvas.width = 0;
+          item.beforeCanvas.height = 0;
+        }
+      }
+    }
+    this.strokeSession = null;
+  }
+
+  /**
+   * Begins an isolated per-stroke scratch accumulation session so translucent strokes
+   * composite onto each tile ONCE at `opacity` with zero self-compounding bead artifacts.
+   */
+  beginStrokeAccumulation(
+    layerId: string,
+    opacity: number,
+    compositeOp: GlobalCompositeOperation,
+  ): void {
+    this.teardownStrokeSession();
+    this.beginTransaction();
+    this.strokeSession = {
+      layerId,
+      opacity: Math.max(0, Math.min(1, opacity)),
+      compositeOp,
+      tiles: new Map(),
+    };
+  }
+
+  /** Starts a stroke-scratch overlay inside an already-open transaction (e.g. atomic stroke-log replay). */
+  beginStrokeOverlayInTransaction(
+    layerId: string,
+    opacity: number,
+    compositeOp: GlobalCompositeOperation,
+  ): void {
+    this.teardownStrokeSession();
+    this.strokeSession = {
+      layerId,
+      opacity: Math.max(0, Math.min(1, opacity)),
+      compositeOp,
+      tiles: new Map(),
+    };
+  }
+
+  /** Finishes a stroke overlay without closing the enclosing transaction. */
+  endStrokeOverlayInTransaction(): void {
+    this.teardownStrokeSession();
+  }
+
+  /** Returns the per-stroke scratch context for a tile, capturing pre-stroke tile pixels once. */
+  touchStrokeScratchTile(layerId: string, tileKey: string): CanvasRenderingContext2D | null {
+    const session = this.strokeSession;
+    if (!session || session.layerId !== layerId) return null;
+
+    let item = session.tiles.get(tileKey);
+    if (!item) {
+      const existing = this.getTile(layerId, tileKey);
+      // Record transaction undo snapshot BEFORE modifying the tile.
+      this.touchTile(layerId, tileKey);
+      let beforeCanvas: HTMLCanvasElement | null = null;
+      if (existing) {
+        const snap = this.acquireScratch();
+        snap.ctx.drawImage(existing.canvas, 0, 0);
+        beforeCanvas = snap.canvas;
+      }
+      const scratch = this.acquireScratch();
+      item = {
+        beforeCanvas,
+        scratchCanvas: scratch.canvas,
+        scratchCtx: scratch.ctx,
+      };
+      session.tiles.set(tileKey, item);
+    }
+    return item.scratchCtx;
+  }
+
+  /** Composites the stroke scratch tile cleanly onto the pre-stroke tile once at stroke opacity. */
+  flushStrokeScratchTile(layerId: string, tileKey: string): void {
+    const session = this.strokeSession;
+    if (!session || session.layerId !== layerId) return;
+    const item = session.tiles.get(tileKey);
+    if (!item) return;
+    const entry = this.getOrCreateTile(layerId, tileKey);
+    entry.ctx.save();
+    entry.ctx.globalCompositeOperation = 'source-over';
+    entry.ctx.globalAlpha = 1;
+    entry.ctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
+    if (item.beforeCanvas) {
+      entry.ctx.drawImage(item.beforeCanvas, 0, 0);
+    }
+    entry.ctx.globalCompositeOperation = session.compositeOp;
+    entry.ctx.globalAlpha = session.opacity;
+    entry.ctx.drawImage(item.scratchCanvas, 0, 0);
+    entry.ctx.restore();
+    entry.mutationEpoch += 1;
+    entry.dirty = true;
+  }
+
+  /** Commits the active stroke accumulation session as one atomic undo step. */
+  commitStrokeAccumulation(): boolean {
+    this.teardownStrokeSession();
+    return this.commitTransaction();
+  }
+
+  /** Rolls back the active stroke accumulation session cleanly. */
+  rollbackStrokeAccumulation(): void {
+    this.teardownStrokeSession();
+    this.rollbackTransaction();
+  }
+
   /** Begin recording tile deltas for a stroke, fill, or clear operation. */
   beginTransaction(): void {
     this.activeTxn = new Map();
@@ -132,6 +291,7 @@ export class SparseTileStore {
 
   /** Roll back an in-progress transaction (e.g. 2-finger pinch interrupting touch draw). */
   rollbackTransaction(): void {
+    this.teardownStrokeSession();
     if (!this.activeTxn) return;
     for (const item of this.activeTxn.values()) {
       const entry = this.getTile(item.layerId, item.tileKey);
@@ -148,6 +308,7 @@ export class SparseTileStore {
 
   /** Finalize transaction, bumping touched tile versions and pushing one undo frame. */
   commitTransaction(): boolean {
+    this.teardownStrokeSession();
     if (!this.activeTxn) return false;
     const patches: TileUndoPatch[] = [];
     for (const item of this.activeTxn.values()) {
@@ -280,7 +441,6 @@ export class SparseTileStore {
     for (const [key, entry] of layer.entries()) {
       const { tx, ty } = parseTileKey(key);
       if (opts?.nonPhotoBlue && this.tintCanvas && tctx) {
-        // Reuse single 512x512 tint canvas — zero per-frame allocation (ADR 0033 B6).
         tctx.globalCompositeOperation = 'source-over';
         tctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
         tctx.drawImage(entry.canvas, 0, 0);
@@ -389,6 +549,12 @@ export class SparseTileStore {
 
   /** Releases all offscreen tile canvases cleanly for WebKit Jetsam safety. */
   dispose(): void {
+    this.teardownStrokeSession();
+    for (const pooled of this.scratchPool) {
+      pooled.canvas.width = 0;
+      pooled.canvas.height = 0;
+    }
+    this.scratchPool = [];
     for (const layer of this.layers.values()) {
       for (const entry of layer.values()) {
         entry.canvas.width = 0;

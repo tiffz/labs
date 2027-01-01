@@ -392,6 +392,7 @@ export default function DrawingStudio({
         canRetuneLayerInk={ctrl.hasLayerStrokeLog}
         onImportBrushFile={ctrl.importBrushFile}
         onDeleteBrush={(id) => void ctrl.deleteCustomBrush(id)}
+        brushQa={ctrl.brushQa}
       />
 
       <FlattingPopover

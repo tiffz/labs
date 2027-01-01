@@ -9,10 +9,10 @@ import {
   renderMaskToCanvas,
 } from './comicFlatting';
 import {
+  advanceBrushStroke,
   buildLiftTaperPlan,
   createBristleState,
   paintSegmentToContext,
-  stepBrushPhysics,
   type StrokeSegmentRenderPlan,
 } from './pentelBrushPhysics';
 import type { SparseTileStore } from './tileStore';
@@ -27,6 +27,19 @@ import {
   type RawInkStroke,
 } from '../types';
 
+export function resolveStrokeCompositeOp(
+  layer: CanvasLayerSpec,
+  kind: BrushPreset['kind'],
+): GlobalCompositeOperation {
+  if (kind === 'eraser') return 'destination-out';
+  if (layer.alphaLock) return 'source-atop';
+  return 'source-over';
+}
+
+/**
+ * Paints one stroke segment across touched tiles using the active per-stroke scratch
+ * accumulator when present (preventing alpha compounding on translucent brushes).
+ */
 export function paintPlanAcrossTiles(
   tiles: SparseTileStore,
   layer: CanvasLayerSpec,
@@ -35,6 +48,7 @@ export function paintPlanAcrossTiles(
   strokeColor: string,
   params: BrushPreset['params'],
   tipImage: HTMLImageElement | null,
+  grainImage: HTMLImageElement | null = null,
 ): void {
   const pad = Math.max(plan.fromRadius, plan.toRadius) + 8;
   const range = tiles.tileRangeForBounds(
@@ -46,53 +60,106 @@ export function paintPlanAcrossTiles(
 
   for (let ty = range.minTy; ty <= range.maxTy; ty += 1) {
     for (let tx = range.minTx; tx <= range.maxTx; tx += 1) {
-      const entry = tiles.touchTile(layer.id, makeTileKey(tx, ty));
+      const tileKey = makeTileKey(tx, ty);
+      const scratchCtx = tiles.touchStrokeScratchTile(layer.id, tileKey);
       const ox = tx * TILE_SIZE;
       const oy = ty * TILE_SIZE;
-      entry.ctx.save();
-      if (layer.alphaLock && kind !== 'eraser') entry.ctx.globalCompositeOperation = 'source-atop';
-      if (kind === 'imported-stamp') {
-        const dist = Math.hypot(plan.toX - plan.fromX, plan.toY - plan.fromY);
-        const step = Math.max(1.5, Math.max(plan.fromRadius, plan.toRadius) * Math.max(0.08, params.spacing) * 2);
-        const count = Math.max(1, Math.ceil(dist / step));
-        for (let i = 0; i <= count; i += 1) {
-          const t = i / count;
-          stampImportedBrush(
-            entry.ctx,
-            plan.fromX + (plan.toX - plan.fromX) * t - ox,
-            plan.fromY + (plan.toY - plan.fromY) * t - oy,
-            plan.fromRadius + (plan.toRadius - plan.fromRadius) * t,
-            plan.angle,
-            plan.alpha,
-            strokeColor,
-            tipImage,
-          );
-        }
+
+      if (scratchCtx) {
+        drawPlanOntoContext(scratchCtx, plan, kind, strokeColor, params, tipImage, grainImage, ox, oy, true);
+        tiles.flushStrokeScratchTile(layer.id, tileKey);
       } else {
-        paintSegmentToContext(entry.ctx, plan, strokeColor, params, kind, ox, oy);
+        const entry = tiles.touchTile(layer.id, tileKey);
+        entry.ctx.save();
+        if (layer.alphaLock && kind !== 'eraser') entry.ctx.globalCompositeOperation = 'source-atop';
+        drawPlanOntoContext(entry.ctx, plan, kind, strokeColor, params, tipImage, grainImage, ox, oy, false);
+        entry.ctx.restore();
       }
-      entry.ctx.restore();
     }
   }
 }
 
+function drawPlanOntoContext(
+  ctx: CanvasRenderingContext2D,
+  plan: StrokeSegmentRenderPlan,
+  kind: BrushPreset['kind'],
+  strokeColor: string,
+  params: BrushPreset['params'],
+  tipImage: HTMLImageElement | null,
+  grainImage: HTMLImageElement | null,
+  ox: number,
+  oy: number,
+  inStrokeScratch: boolean,
+): void {
+  if (kind === 'imported-stamp') {
+    const dist = Math.hypot(plan.toX - plan.fromX, plan.toY - plan.fromY);
+    const step = Math.max(1.5, Math.max(plan.fromRadius, plan.toRadius) * Math.max(0.08, params.spacing) * 2);
+    const count = Math.max(1, Math.ceil(dist / step));
+    const scatterPx = Math.max(0, params.scatter) * Math.max(plan.fromRadius, plan.toRadius) * 1.8;
+    const stampAlpha = inStrokeScratch ? plan.alpha : plan.alpha * params.opacity;
+    for (let i = 0; i <= count; i += 1) {
+      const t = i / count;
+      const wx = plan.fromX + (plan.toX - plan.fromX) * t;
+      const wy = plan.fromY + (plan.toY - plan.fromY) * t;
+      let jx = 0;
+      let jy = 0;
+      if (scatterPx > 0.2) {
+        const hash = Math.sin(wx * 12.9898 + wy * 78.233 + i * 37.719) * 43758.5453;
+        const frac = hash - Math.floor(hash);
+        const ang = frac * Math.PI * 2;
+        const mag = ((frac * 17) % 1) * scatterPx;
+        jx = Math.cos(ang) * mag;
+        jy = Math.sin(ang) * mag;
+      }
+      stampImportedBrush(
+        ctx,
+        wx + jx - ox,
+        wy + jy - oy,
+        plan.fromRadius + (plan.toRadius - plan.fromRadius) * t,
+        plan.angle,
+        stampAlpha,
+        strokeColor,
+        tipImage,
+        grainImage,
+        wx + jx,
+        wy + jy,
+      );
+    }
+    return;
+  }
+  paintSegmentToContext(ctx, plan, strokeColor, params, kind, ox, oy, inStrokeScratch);
+}
+
+/**
+ * Replays a sequence of raw ink strokes onto a layer inside one atomic undo transaction,
+ * using the exact per-stroke scratch accumulator so replay matches live drawing pixel-for-pixel.
+ */
 export function rerenderStrokeLogIntoTiles(
   tiles: SparseTileStore,
   layer: CanvasLayerSpec,
   strokes: RawInkStroke[],
   overrideParams?: Partial<BrushPreset['params']>,
   tipImage: HTMLImageElement | null = null,
+  grainImage: HTMLImageElement | null = null,
+  clearFirst = true,
 ): void {
   tiles.beginTransaction();
-  tiles.clearLayerInsideTransaction(layer.id);
+  if (clearFirst) tiles.clearLayerInsideTransaction(layer.id);
   for (const stroke of strokes) {
     if (stroke.samples.length === 0) continue;
     const isEraser = stroke.brushKind === 'eraser';
     const params = isEraser ? { ...stroke.params } : { ...stroke.params, ...overrideParams };
     const first = stroke.samples[0]!;
-    const state = createBristleState(first, params);
+    const state = createBristleState(first, params, stroke.brushKind);
     const r = Math.max(0.5, state.prevWidth * 0.45);
     const strokeTip = stroke.brushKind === 'imported-stamp' ? tipImage : null;
+    const strokeGrain = stroke.brushKind === 'imported-stamp' ? grainImage : null;
+
+    tiles.beginStrokeOverlayInTransaction(
+      layer.id,
+      params.opacity,
+      resolveStrokeCompositeOp(layer, stroke.brushKind),
+    );
     paintPlanAcrossTiles(
       tiles,
       layer,
@@ -104,20 +171,26 @@ export function rerenderStrokeLogIntoTiles(
         fromRadius: r,
         toRadius: r,
         angle: first.azimuth,
-        alpha: params.opacity,
+        alpha: 1,
         filaments: [],
       },
       stroke.brushKind,
       stroke.color,
       params,
       strokeTip,
+      strokeGrain,
     );
     for (let i = 1; i < stroke.samples.length; i += 1) {
-      const plan = stepBrushPhysics(state, stroke.samples[i]!, params, stroke.brushKind);
-      if (plan) paintPlanAcrossTiles(tiles, layer, plan, stroke.brushKind, stroke.color, params, strokeTip);
+      const plans = advanceBrushStroke(state, stroke.samples[i]!, params, stroke.brushKind);
+      for (const plan of plans) {
+        paintPlanAcrossTiles(tiles, layer, plan, stroke.brushKind, stroke.color, params, strokeTip, strokeGrain);
+      }
     }
     const lift = buildLiftTaperPlan(state, params, stroke.brushKind);
-    if (lift) paintPlanAcrossTiles(tiles, layer, lift, stroke.brushKind, stroke.color, params, strokeTip);
+    if (lift) {
+      paintPlanAcrossTiles(tiles, layer, lift, stroke.brushKind, stroke.color, params, strokeTip, strokeGrain);
+    }
+    tiles.endStrokeOverlayInTransaction();
   }
   tiles.commitTransaction();
 }

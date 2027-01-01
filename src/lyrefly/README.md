@@ -39,5 +39,6 @@ Web-first comic drawing studio with integrated comics library, Google Drive sync
 ## Dev
 
 - `/?e2eSeed=1` — seeds a demo comic for smoke and visual tests
+- `/?debug=1` — enables Brush QA & Apple Pencil trace recording inside Feel Lab (owner/localhost only; see [`BRUSH_QA.md`](BRUSH_QA.md))
 
 Visual design: **Riso Cube** — see [`DESIGN.md`](DESIGN.md).
