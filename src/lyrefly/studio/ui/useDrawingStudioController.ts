@@ -65,6 +65,7 @@ import {
 } from './studioCanvasActions';
 import { useBrushQaDebug } from './useBrushQaDebug';
 import { useStudioFlatting } from './useStudioFlatting';
+import { useStudioQuickShape } from './useStudioQuickShape';
 import { useStudioShortcuts } from './useStudioShortcuts';
 
 const DEFAULT_FLATTING: FlattingOptions = {
@@ -128,6 +129,7 @@ export function useDrawingStudioController({
     lastPointerType: null,
     scribbleCount: 0,
     missedPocketCount: 0,
+    quickShape: null,
   });
   const [activeTool, setActiveToolState] = useState<ToolId>('pen');
   const [activeColor, setActiveColorState] = useState('#171717');
@@ -427,6 +429,7 @@ export function useDrawingStudioController({
   }, []);
 
   const flatting = useStudioFlatting(engineRef, activeColor, flattingOptions, updateFlattingOptions);
+  const quickShape = useStudioQuickShape(engineRef);
 
   useStudioShortcuts({
     engineRef,
@@ -451,6 +454,7 @@ export function useDrawingStudioController({
     flattingOptions,
     updateFlattingOptions,
     flatting,
+    quickShape,
     textureConfig,
     setTextureConfig: (patch: Partial<LiveTextureConfig>) =>
       setTextureConfigState((prev) => ({ ...prev, ...patch })),

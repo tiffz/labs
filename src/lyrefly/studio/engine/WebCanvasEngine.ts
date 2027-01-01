@@ -10,7 +10,8 @@ import {
 } from './canvasDocOps';
 import type {
   BleedGuideGeometry, CanvasEngineCallbacks, CanvasEnginePort, CanvasEngineStateSnapshot,
-  CanvasPerformanceMetrics, CanvasTileLoader, DirtyTileExport, LayerPngExport, SerializedImageBytes,
+  CanvasPerformanceMetrics, CanvasTileLoader, DirtyTileExport, LayerPngExport,
+  QuickShapeSettings, QuickShapeVariantId, SerializedImageBytes,
 } from './canvasEnginePort';
 import { CanvasInputController } from './canvasInputController';
 import { advanceBrushStroke, buildLiftTaperPlan, BUILT_IN_BRUSHES, createBristleState, type BristleStrokeState } from './pentelBrushPhysics';
@@ -20,8 +21,12 @@ import {
   bytesToImage, composePageToCanvas, createViewportScratchPair, releaseCanvas,
   releaseViewportScratchPair, renderViewportFrame, type CompositeDeps, type ViewportScratchPair,
 } from './webCanvasCompositor';
-import { exportCompositePngBytes, exportLayerPngBytes, flushDirtyTilesIntoDoc, hydrateDocumentAssets } from './webCanvasPersistence';
+import {
+  exportCompositePngBytes, exportLayerPngBytes, flushDirtyTilesIntoDoc, hydrateDocumentAssets,
+  preloadBrushPresetImages, preloadDocumentTextures,
+} from './webCanvasPersistence';
 import { WebCanvasFlattingController } from './webCanvasFlattingOps';
+import { WebCanvasQuickShapeController, type QuickShapeStampDeps } from './webCanvasQuickShape';
 import { paintPlanAcrossTiles, rerenderStrokeLogIntoTiles, resolveStrokeCompositeOp, runLassoFillOnTiles } from './webCanvasToolOps';
 import { computeFitToViewTransform, sampleCanvasPixelHex, screenPointToCanvas } from './webCanvasViewport';
 import {
@@ -43,6 +48,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private doc: LyreflyCanvasDoc = createBlankCanvasDoc({ pageNodeId: 'empty', width: 1200, height: 1800 });
   private tiles = new SparseTileStore(1200, 1800);
   private flatting = new WebCanvasFlattingController();
+  private quickShape = new WebCanvasQuickShapeController();
   private loader: CanvasTileLoader | null = null;
   private unhydratedTiles = new Set<string>();
   private loadGeneration = 0;
@@ -103,6 +109,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
       onPointerCancel: () => this.cancelActiveStroke(),
       onUndoGesture: () => this.undo(),
       onRedoGesture: () => this.redo(),
+      onPerfectLockChange: (locked) =>
+        this.quickShape.setPerfectLock(locked, () => this.quickShapeDeps(), () => { this.emitState(); this.scheduleRender(); }),
     });
     this.scheduleRender();
   }
@@ -116,6 +124,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     this.inputCtrl?.destroy();
     this.inputCtrl = null;
     this.flatting.dispose();
+    this.quickShape.dispose();
     this.tiles.dispose();
     releaseViewportScratchPair(this.viewportScratch);
     this.viewportScratch = null;
@@ -153,6 +162,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   ): Promise<void> {
     const gen = ++this.loadGeneration;
     this.flatting.clearCache();
+    this.quickShape.dismissSession();
     this.tiles.dispose();
     this.unhydratedTiles.clear();
     this.linkedRevisionImages.clear();
@@ -203,6 +213,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
       lastPointerType: this.lastPointerType,
       scribbleCount: this.flatting.getScribbleCount(),
       missedPocketCount: this.flatting.getMissedPockets().length,
+      quickShape: this.quickShape.getUiSnapshot(),
     };
   }
 
@@ -210,28 +221,17 @@ export class WebCanvasEngine implements CanvasEnginePort {
     this.doc = updater(structuredClone(this.doc));
     this.doc.updatedAt = new Date().toISOString();
     this.dirty = true;
-    void this.preloadCustomAssets();
+    void preloadDocumentTextures(this.doc, this.loader, this.textureImageCache, () => this.scheduleRender());
     this.callbacks.onDocChange?.(this.getDocument());
     this.emitState();
     this.scheduleRender();
   }
 
-  private async preloadCustomAssets(): Promise<void> {
-    if (!this.loader?.loadTextureBytes) return;
-    for (const layer of this.doc.layers) {
-      const assetId = layer.textureConfig?.textureAssetId;
-      if (assetId && !this.textureImageCache.has(assetId)) {
-        const bytes = await this.loader.loadTextureBytes(assetId);
-        const img = bytes ? await bytesToImage(bytes) : null;
-        if (img) {
-          this.textureImageCache.set(assetId, img);
-          this.scheduleRender();
-        }
-      }
-    }
+  setTool(tool: ToolId): void {
+    this.tool = tool; this.lassoPoints = []; this.dragLine = null;
+    if (this.quickShape.dismissSession()) this.emitState();
+    this.scheduleRender();
   }
-
-  setTool(tool: ToolId): void { this.tool = tool; this.lassoPoints = []; this.dragLine = null; this.scheduleRender(); }
   setColor(hex: string): void { this.color = hex; this.flattingOpts.color = hex; }
   setFlattingOptions(options: Partial<FlattingOptions>): void { this.flattingOpts = { ...this.flattingOpts, ...options }; }
   setPenOnlyMode(enabled: boolean): void { this.penOnlyMode = enabled; }
@@ -243,14 +243,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   setBrush(preset: BrushPreset): void {
     this.brush = structuredClone(preset);
-    for (const blobId of [preset.tipBlobId, preset.grainBlobId]) {
-      if (blobId && !this.brushImageCache.has(blobId) && this.loader?.loadBrushBytes) {
-        void this.loader.loadBrushBytes(blobId).then(async (bytes) => {
-          const img = bytes ? await bytesToImage(bytes) : null;
-          if (img) this.brushImageCache.set(blobId, img);
-        });
-      }
-    }
+    preloadBrushPresetImages([preset.tipBlobId, preset.grainBlobId], this.loader, this.brushImageCache);
   }
 
   setActiveLayer(layerId: string): void {
@@ -294,8 +287,20 @@ export class WebCanvasEngine implements CanvasEnginePort {
     };
   }
 
+  private quickShapeDeps(): QuickShapeStampDeps | null {
+    const layer = this.activeRasterLayer();
+    if (!layer || !this.isDrawing) return null;
+    return {
+      tiles: this.tiles, layer, kind: this.tool === 'eraser' ? 'eraser' : this.brush.kind,
+      color: this.color, params: this.brush.params, tipImage: this.currentTipImage(), grainImage: this.currentGrainImage(),
+    };
+  }
+
   private handlePointerStart(sample: InputSample): void {
     this.lastPointerType = sample.pointerType;
+    if (this.quickShape.handleEditPointerStart(sample.x, sample.y, this.transform.scale)) {
+      this.isDrawing = true; return this.scheduleRender();
+    }
     if (this.tool === 'hand') return;
     if (this.tool === 'eyedropper') return this.pickColorAt(sample.x, sample.y);
     const flatRes = this.flatting.handlePointerStart(this.tool, sample, this.flattingCtx());
@@ -313,6 +318,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private handlePointerMove(samples: InputSample[], predicted: InputSample[]): void {
     const last = samples[samples.length - 1];
     if (!last) return;
+    if (this.quickShape.handleEditPointerMove(last.x, last.y, this.tiles)) return this.markDirtyAndRedraw();
     if (this.flatting.handlePointerMove(this.tool, samples, this.flattingCtx())) return;
     if (this.tool === 'lasso-fill' || this.tool === 'close-fill') { for (const s of samples) this.lassoPoints.push({ x: s.x, y: s.y }); return this.scheduleRender(); }
     if ((this.tool === 'gradient' || this.tool === 'panel-cut') && this.dragLine) { this.dragLine.p1 = { x: last.x, y: last.y }; return this.scheduleRender(); }
@@ -325,6 +331,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   }
 
   private handlePointerEnd(sample: InputSample): void {
+    if (this.quickShape.handleEditPointerEnd()) { this.isDrawing = false; this.emitState(); return this.scheduleRender(); }
     if (this.flatting.handlePointerEnd(this.tool, this.flattingCtx())) { this.isDrawing = false; this.emitState(); return; }
     if (this.tool === 'lasso-fill' || this.tool === 'close-fill') {
       this.isDrawing = false; const pts = [...this.lassoPoints]; this.lassoPoints = [];
@@ -349,6 +356,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   beginStroke(sample: InputSample): void {
     const layer = this.activeRasterLayer();
     if (!layer) return;
+    this.quickShape.onStrokeStart(sample);
     this.activeLayerId = layer.id;
     this.isDrawing = true;
     const kind = this.tool === 'eraser' ? 'eraser' : this.brush.kind;
@@ -370,6 +378,12 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (!this.isDrawing || !this.bristleState) return;
     const layer = this.activeRasterLayer();
     if (!layer) return;
+    const onSnap = () => { this.emitState(); this.scheduleRender(); };
+    if (this.quickShape.isHoldingLive()) {
+      this.quickShape.onStrokeMove(samples, this.currentStrokeSamples, () => this.quickShapeDeps(), onSnap);
+      this.predictedSamples = [];
+      return;
+    }
     const kind = this.tool === 'eraser' ? 'eraser' : this.brush.kind;
     const tip = this.currentTipImage();
     const grain = this.currentGrainImage();
@@ -378,6 +392,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
       const plans = advanceBrushStroke(this.bristleState, s, this.brush.params, kind);
       for (const plan of plans) paintPlanAcrossTiles(this.tiles, layer, plan, kind, this.color, this.brush.params, tip, grain);
     }
+    this.quickShape.onStrokeMove(samples, this.currentStrokeSamples, () => this.quickShapeDeps(), onSnap);
     this.predictedSamples = predicted;
     this.scheduleRender();
   }
@@ -386,7 +401,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (!this.isDrawing) return;
     const layer = this.activeRasterLayer();
     const kind = this.tool === 'eraser' ? 'eraser' : this.brush.kind;
-    if (layer && this.bristleState) {
+    const snappedSamples = this.quickShape.finalizeHoldToPostLift();
+    if (!snappedSamples && layer && this.bristleState) {
       const lift = buildLiftTaperPlan(this.bristleState, this.brush.params, kind);
       if (lift) paintPlanAcrossTiles(this.tiles, layer, lift, kind, this.color, this.brush.params, this.currentTipImage(), this.currentGrainImage());
     }
@@ -397,8 +413,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
       this.strokesCommitted += 1;
       this.callbacks.onStrokeComplete?.(layer.id, {
         id: crypto.randomUUID(), brushId: this.brush.id, brushKind: kind, color: this.color,
-        params: { ...this.brush.params }, samples: this.currentStrokeSamples, createdAt: new Date().toISOString(),
+        params: { ...this.brush.params }, samples: snappedSamples ?? this.currentStrokeSamples, createdAt: new Date().toISOString(),
       });
+    } else if (snappedSamples) {
+      this.quickShape.dismissSession();
     }
     this.bristleState = null;
     this.currentStrokeSamples = [];
@@ -409,6 +427,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   cancelActiveStroke(): void {
     if (!this.isDrawing && this.lassoPoints.length === 0 && !this.dragLine) return;
     this.flatting.endContinuousDragFill(this.tiles);
+    this.quickShape.dismissSession();
     this.tiles.rollbackStrokeAccumulation();
     this.isDrawing = false; this.bristleState = null; this.currentStrokeSamples = [];
     this.predictedSamples = []; this.lassoPoints = []; this.dragLine = null; this.draggingBubble = null;
@@ -465,6 +484,11 @@ export class WebCanvasEngine implements CanvasEnginePort {
   setScribbleClearMode(enabled: boolean): void { this.flatting.setScribbleClearMode(enabled); }
   clearFlattingScribbles(): void { this.flatting.clearScribbles(); this.emitState(); this.scheduleRender(); }
   clearMissedFlatPockets(): void { this.flatting.clearMissedPockets(); this.emitState(); this.scheduleRender(); }
+  setQuickShapeSettings(settings: Partial<QuickShapeSettings>): void { this.quickShape.setSettings(settings); }
+  setQuickShapeEditing(editing: boolean): void { if (this.quickShape.setEditing(editing)) { this.emitState(); this.scheduleRender(); } }
+  selectQuickShapeVariant(variant: QuickShapeVariantId): void { if (this.quickShape.selectVariant(variant, this.tiles)) this.markDirtyAndRedraw(); }
+  revertQuickShapeToFreehand(): void { if (this.quickShape.revertToFreehand(this.tiles)) this.markDirtyAndRedraw(); }
+  dismissQuickShape(): void { if (this.quickShape.dismissSession()) { this.emitState(); this.scheduleRender(); } }
 
   async solveFlattingScribbles(): Promise<number> {
     const layer = this.activeRasterLayer();
@@ -514,9 +538,9 @@ export class WebCanvasEngine implements CanvasEnginePort {
   setPanels(layerId: string, panels: ComicPanelFrame[]): void { this.updateDocument((doc) => setPanelsInDoc(doc, layerId, panels)); }
   setLayerTexture(layerId: string, config: LiveTextureConfig): void { this.updateDocument((doc) => setLayerTextureInDoc(doc, layerId, config)); }
   setLayerGradient(layerId: string, config: LiveGradientConfig): void { this.updateDocument((doc) => setLayerGradientInDoc(doc, layerId, config)); }
-  clearLayer(layerId: string): void { this.tiles.clearLayer(layerId); this.markDirtyAndRedraw(); }
-  undo(): void { if (this.tiles.undo()) this.markDirtyAndRedraw(); }
-  redo(): void { if (this.tiles.redo()) this.markDirtyAndRedraw(); }
+  clearLayer(layerId: string): void { this.quickShape.dismissSession(); this.tiles.clearLayer(layerId); this.markDirtyAndRedraw(); }
+  undo(): void { this.quickShape.dismissSession(); if (this.tiles.undo()) this.markDirtyAndRedraw(); }
+  redo(): void { this.quickShape.dismissSession(); if (this.tiles.redo()) this.markDirtyAndRedraw(); }
 
   async importImageBytesToLayer(layerId: string, image: SerializedImageBytes): Promise<void> {
     const img = await bytesToImage(image);
@@ -559,7 +583,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
             transform: this.transform, bleedGuides: this.bleedGuides, isDrawing: this.isDrawing,
             tool: this.tool, color: this.color, bristleState: this.bristleState, predictedSamples: this.predictedSamples,
             lassoPoints: this.lassoPoints, flattingOpts: this.flattingOpts, dragLine: this.dragLine,
-            flattingOverlay: this.flatting.getOverlay(),
+            flattingOverlay: this.flatting.getOverlay(), quickShapeOverlay: this.quickShape.getOverlayData(),
           },
           this.viewportScratch,
         );

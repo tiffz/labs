@@ -28,6 +28,10 @@ export function useStudioShortcuts(opts: {
         return;
       }
       if (meta) return;
+      if (event.key === 'Escape' || event.key === 'Enter') {
+        engineRef.current?.dismissQuickShape();
+        return;
+      }
       const k = event.key.toLowerCase();
       if (k === 'b') setTool('pen');
       else if (k === 'e') setTool('eraser');

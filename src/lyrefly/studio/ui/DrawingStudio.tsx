@@ -41,6 +41,7 @@ import { FlattingOverlayHud } from './FlattingOverlayHud';
 import { FlattingPopover } from './FlattingPopover';
 import { LayersPopover } from './LayersPopover';
 import { PageFilmstripBar } from './PageFilmstripBar';
+import { QuickShapeEditBar } from './QuickShapeEditBar';
 import { ScopedPalettePopover } from './ScopedPalettePopover';
 import { saveLastStudioSession } from './studioLastSession';
 import { StudioLeftRail } from './StudioLeftRail';
@@ -303,6 +304,14 @@ export default function DrawingStudio({
           colorDropState={ctrl.flatting.colorDropState}
         />
 
+        <QuickShapeEditBar
+          quickShape={ctrl.snapshot.quickShape}
+          onEnterEdit={ctrl.quickShape.enterEdit}
+          onSelectVariant={ctrl.quickShape.selectVariant}
+          onRevertFreehand={ctrl.quickShape.revertFreehand}
+          onDone={ctrl.quickShape.done}
+        />
+
         <main
           id="main"
           ref={hostRef}
@@ -410,6 +419,8 @@ export default function DrawingStudio({
         onImportBrushFile={ctrl.importBrushFile}
         onDeleteBrush={(id) => void ctrl.deleteCustomBrush(id)}
         brushQa={ctrl.brushQa}
+        quickShapeSettings={ctrl.quickShape.settings}
+        onChangeQuickShapeSettings={ctrl.quickShape.updateSettings}
       />
 
       <FlattingPopover
