@@ -10,10 +10,10 @@ import {
 } from './canvasDocOps';
 import type {
   BleedGuideGeometry, CanvasEngineCallbacks, CanvasEnginePort, CanvasEngineStateSnapshot,
-  CanvasTileLoader, DirtyTileExport, LayerPngExport, SerializedImageBytes,
+  CanvasPerformanceMetrics, CanvasTileLoader, DirtyTileExport, LayerPngExport, SerializedImageBytes,
 } from './canvasEnginePort';
 import { CanvasInputController } from './canvasInputController';
-import { buildLiftTaperPlan, BUILT_IN_BRUSHES, createBristleState, stepBrushPhysics, type BristleStrokeState } from './pentelBrushPhysics';
+import { advanceBrushStroke, buildLiftTaperPlan, BUILT_IN_BRUSHES, createBristleState, type BristleStrokeState } from './pentelBrushPhysics';
 import { SparseTileStore } from './tileStore';
 import { hitTestSpeechBubbles } from './vectorComicLayer';
 import {
@@ -21,7 +21,10 @@ import {
   releaseViewportScratchPair, renderViewportFrame, type CompositeDeps, type ViewportScratchPair,
 } from './webCanvasCompositor';
 import { exportCompositePngBytes, exportLayerPngBytes, flushDirtyTilesIntoDoc, hydrateDocumentAssets } from './webCanvasPersistence';
-import { paintPlanAcrossTiles, rerenderStrokeLogIntoTiles, runCloseAndFillOnTiles, runLassoFillOnTiles, runSmartBucketOnTiles } from './webCanvasToolOps';
+import {
+  paintPlanAcrossTiles, rerenderStrokeLogIntoTiles, resolveStrokeCompositeOp,
+  runCloseAndFillOnTiles, runLassoFillOnTiles, runSmartBucketOnTiles,
+} from './webCanvasToolOps';
 import { computeFitToViewTransform, sampleCanvasPixelHex, screenPointToCanvas } from './webCanvasViewport';
 import {
   createBlankCanvasDoc, type BrushPreset, type CanvasLayerSpec, type ComicPanelFrame,
@@ -72,6 +75,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private draggingBubble: { layerId: string; bubbleId: string; part: 'body' | 'tail'; offsetX: number; offsetY: number } | null = null;
   private rafId: number | null = null;
   private dirty = false;
+  private lastFrameMs = 0;
+  private frameTimeSumMs = 0;
+  private framesRendered = 0;
+  private strokesCommitted = 0;
 
   mount(hostEl: HTMLElement, callbacks: CanvasEngineCallbacks = {}): void {
     this.unmount();
@@ -233,11 +240,13 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   setBrush(preset: BrushPreset): void {
     this.brush = structuredClone(preset);
-    if (preset.tipBlobId && !this.brushImageCache.has(preset.tipBlobId) && this.loader?.loadBrushBytes) {
-      void this.loader.loadBrushBytes(preset.tipBlobId).then(async (bytes) => {
-        const img = bytes ? await bytesToImage(bytes) : null;
-        if (img && preset.tipBlobId) this.brushImageCache.set(preset.tipBlobId, img);
-      });
+    for (const blobId of [preset.tipBlobId, preset.grainBlobId]) {
+      if (blobId && !this.brushImageCache.has(blobId) && this.loader?.loadBrushBytes) {
+        void this.loader.loadBrushBytes(blobId).then(async (bytes) => {
+          const img = bytes ? await bytesToImage(bytes) : null;
+          if (img) this.brushImageCache.set(blobId, img);
+        });
+      }
     }
   }
 
@@ -268,6 +277,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   private currentTipImage(): HTMLImageElement | null {
     return this.brush.tipBlobId ? this.brushImageCache.get(this.brush.tipBlobId) ?? null : null;
+  }
+
+  private currentGrainImage(): HTMLImageElement | null {
+    return this.brush.grainBlobId ? this.brushImageCache.get(this.brush.grainBlobId) ?? null : null;
   }
 
   private handlePointerStart(sample: InputSample): void {
@@ -350,20 +363,21 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (!layer) return;
     this.activeLayerId = layer.id;
     this.isDrawing = true;
-    this.tiles.beginTransaction();
     const kind = this.tool === 'eraser' ? 'eraser' : this.brush.kind;
-    this.bristleState = createBristleState(sample, this.brush.params);
+    this.tiles.beginStrokeAccumulation(layer.id, this.brush.params.opacity, resolveStrokeCompositeOp(layer, kind));
+    this.bristleState = createBristleState(sample, this.brush.params, kind);
     this.currentStrokeSamples = [sample];
     this.predictedSamples = [];
     const r = Math.max(0.5, this.bristleState.prevWidth * 0.45);
     paintPlanAcrossTiles(
       this.tiles,
       layer,
-      { fromX: sample.x, fromY: sample.y, toX: sample.x + 0.1, toY: sample.y + 0.1, fromRadius: r, toRadius: r, angle: sample.azimuth, alpha: this.brush.params.opacity, filaments: [] },
+      { fromX: sample.x, fromY: sample.y, toX: sample.x + 0.1, toY: sample.y + 0.1, fromRadius: r, toRadius: r, angle: sample.azimuth, alpha: 1, filaments: [] },
       kind,
       this.color,
       this.brush.params,
       this.currentTipImage(),
+      this.currentGrainImage(),
     );
     this.emitState();
     this.scheduleRender();
@@ -375,10 +389,13 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (!layer) return;
     const kind = this.tool === 'eraser' ? 'eraser' : this.brush.kind;
     const tip = this.currentTipImage();
+    const grain = this.currentGrainImage();
     for (const s of samples) {
       this.currentStrokeSamples.push(s);
-      const plan = stepBrushPhysics(this.bristleState, s, this.brush.params, kind);
-      if (plan) paintPlanAcrossTiles(this.tiles, layer, plan, kind, this.color, this.brush.params, tip);
+      const plans = advanceBrushStroke(this.bristleState, s, this.brush.params, kind);
+      for (const plan of plans) {
+        paintPlanAcrossTiles(this.tiles, layer, plan, kind, this.color, this.brush.params, tip, grain);
+      }
     }
     this.predictedSamples = predicted;
     this.scheduleRender();
@@ -390,12 +407,15 @@ export class WebCanvasEngine implements CanvasEnginePort {
     const kind = this.tool === 'eraser' ? 'eraser' : this.brush.kind;
     if (layer && this.bristleState) {
       const lift = buildLiftTaperPlan(this.bristleState, this.brush.params, kind);
-      if (lift) paintPlanAcrossTiles(this.tiles, layer, lift, kind, this.color, this.brush.params, this.currentTipImage());
+      if (lift) {
+        paintPlanAcrossTiles(this.tiles, layer, lift, kind, this.color, this.brush.params, this.currentTipImage(), this.currentGrainImage());
+      }
     }
     this.isDrawing = false;
     this.predictedSamples = [];
-    if (this.tiles.commitTransaction() && layer) {
+    if (this.tiles.commitStrokeAccumulation() && layer) {
       this.dirty = true;
+      this.strokesCommitted += 1;
       this.callbacks.onStrokeComplete?.(layer.id, {
         id: crypto.randomUUID(),
         brushId: this.brush.id,
@@ -414,7 +434,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   cancelActiveStroke(): void {
     if (!this.isDrawing && this.lassoPoints.length === 0 && !this.dragLine) return;
-    this.tiles.rollbackTransaction();
+    this.tiles.rollbackStrokeAccumulation();
     this.isDrawing = false;
     this.bristleState = null;
     this.currentStrokeSamples = [];
@@ -429,7 +449,15 @@ export class WebCanvasEngine implements CanvasEnginePort {
   rerenderStrokeLog(layerId: string, strokes: RawInkStroke[], overrideParams?: Partial<BrushPreset['params']>): void {
     const layer = this.doc.layers.find((l) => l.id === layerId && l.kind === 'raster' && !l.deletedAt);
     if (!layer) return;
-    rerenderStrokeLogIntoTiles(this.tiles, layer, strokes, overrideParams, this.currentTipImage());
+    rerenderStrokeLogIntoTiles(this.tiles, layer, strokes, overrideParams, this.currentTipImage(), this.currentGrainImage(), true);
+    this.markDirtyAndRedraw();
+  }
+
+  replayStrokesToLayer(layerId: string, strokes: RawInkStroke[], clearFirst = false): void {
+    const layer = this.doc.layers.find((l) => l.id === layerId && l.kind === 'raster' && !l.deletedAt);
+    if (!layer) return;
+    rerenderStrokeLogIntoTiles(this.tiles, layer, strokes, undefined, this.currentTipImage(), this.currentGrainImage(), clearFirst);
+    this.strokesCommitted += strokes.length;
     this.markDirtyAndRedraw();
   }
 
@@ -478,53 +506,21 @@ export class WebCanvasEngine implements CanvasEnginePort {
     }
   }
 
-  upsertBubble(layerId: string, bubble: ComicSpeechBubble): void {
-    this.updateDocument((doc) => upsertBubbleInDoc(doc, layerId, bubble));
-    this.selectBubble(bubble.id);
-  }
-
-  deleteBubble(layerId: string, bubbleId: string): void {
-    this.updateDocument((doc) => deleteBubbleInDoc(doc, layerId, bubbleId));
-    if (this.selectedBubbleId === bubbleId) this.selectBubble(null);
-  }
-
-  selectBubble(bubbleId: string | null): void {
-    this.selectedBubbleId = bubbleId;
-    this.callbacks.onBubbleSelected?.(bubbleId);
-    this.emitState();
-    this.scheduleRender();
-  }
-
-  setPanels(layerId: string, panels: ComicPanelFrame[]): void {
-    this.updateDocument((doc) => setPanelsInDoc(doc, layerId, panels));
-  }
-
-  setLayerTexture(layerId: string, config: LiveTextureConfig): void {
-    this.updateDocument((doc) => setLayerTextureInDoc(doc, layerId, config));
-  }
-
-  setLayerGradient(layerId: string, config: LiveGradientConfig): void {
-    this.updateDocument((doc) => setLayerGradientInDoc(doc, layerId, config));
-  }
-
-  clearLayer(layerId: string): void {
-    this.tiles.clearLayer(layerId);
-    this.markDirtyAndRedraw();
-  }
+  upsertBubble(layerId: string, bubble: ComicSpeechBubble): void { this.updateDocument((doc) => upsertBubbleInDoc(doc, layerId, bubble)); this.selectBubble(bubble.id); }
+  deleteBubble(layerId: string, bubbleId: string): void { this.updateDocument((doc) => deleteBubbleInDoc(doc, layerId, bubbleId)); if (this.selectedBubbleId === bubbleId) this.selectBubble(null); }
+  selectBubble(bubbleId: string | null): void { this.selectedBubbleId = bubbleId; this.callbacks.onBubbleSelected?.(bubbleId); this.emitState(); this.scheduleRender(); }
+  setPanels(layerId: string, panels: ComicPanelFrame[]): void { this.updateDocument((doc) => setPanelsInDoc(doc, layerId, panels)); }
+  setLayerTexture(layerId: string, config: LiveTextureConfig): void { this.updateDocument((doc) => setLayerTextureInDoc(doc, layerId, config)); }
+  setLayerGradient(layerId: string, config: LiveGradientConfig): void { this.updateDocument((doc) => setLayerGradientInDoc(doc, layerId, config)); }
+  clearLayer(layerId: string): void { this.tiles.clearLayer(layerId); this.markDirtyAndRedraw(); }
+  undo(): void { if (this.tiles.undo()) this.markDirtyAndRedraw(); }
+  redo(): void { if (this.tiles.redo()) this.markDirtyAndRedraw(); }
 
   async importImageBytesToLayer(layerId: string, image: SerializedImageBytes): Promise<void> {
     const img = await bytesToImage(image);
     if (!img) return;
     this.tiles.drawImageIntoLayer(layerId, img, img.naturalWidth || img.width, img.naturalHeight || img.height);
     this.markDirtyAndRedraw();
-  }
-
-  undo(): void {
-    if (this.tiles.undo()) this.markDirtyAndRedraw();
-  }
-
-  redo(): void {
-    if (this.tiles.redo()) this.markDirtyAndRedraw();
   }
 
   async exportDirtyTiles(): Promise<DirtyTileExport[]> {
@@ -534,12 +530,17 @@ export class WebCanvasEngine implements CanvasEnginePort {
     return exported;
   }
 
-  exportCompositePng(opts?: { includeSkipExportLayers?: boolean; maxEdge?: number }): Promise<SerializedImageBytes> {
-    return exportCompositePngBytes(this.compositeDeps(), opts);
-  }
+  exportCompositePng(opts?: { includeSkipExportLayers?: boolean; maxEdge?: number }): Promise<SerializedImageBytes> { return exportCompositePngBytes(this.compositeDeps(), opts); }
+  exportLayerPngs(): Promise<LayerPngExport[]> { return exportLayerPngBytes(this.compositeDeps()); }
 
-  exportLayerPngs(): Promise<LayerPngExport[]> {
-    return exportLayerPngBytes(this.compositeDeps());
+  getPerformanceMetrics(): CanvasPerformanceMetrics {
+    return {
+      lastFrameMs: this.lastFrameMs,
+      avgFrameMs: this.framesRendered > 0 ? this.frameTimeSumMs / this.framesRendered : 0,
+      framesRendered: this.framesRendered,
+      strokesCommitted: this.strokesCommitted,
+      allocatedTiles: this.tiles.getAllocatedTileCount(),
+    };
   }
 
   private markDirtyAndRedraw(): void {
@@ -553,6 +554,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     this.rafId = requestAnimationFrame(() => {
       this.rafId = null;
       if (this.displayCanvas && this.displayCtx) {
+        const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
         renderViewportFrame(
           this.displayCanvas,
           this.displayCtx,
@@ -571,6 +573,12 @@ export class WebCanvasEngine implements CanvasEnginePort {
           },
           this.viewportScratch,
         );
+        if (typeof performance !== 'undefined') {
+          const elapsed = performance.now() - t0;
+          this.lastFrameMs = elapsed;
+          this.frameTimeSumMs += elapsed;
+          this.framesRendered += 1;
+        }
       }
     });
   }

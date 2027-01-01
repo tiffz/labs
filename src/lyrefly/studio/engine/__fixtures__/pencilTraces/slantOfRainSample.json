@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "label": "Slant of Rain — Pentel Pocket Brush reference marks (synthetic 240Hz Apple Pencil baseline)",
+  "device": "iPad Pro / Apple Pencil 240Hz baseline fixture",
+  "strokes": [
+    {
+      "id": "sor-eye-arch",
+      "brushId": "pentel-pocket-brush",
+      "brushKind": "pentel-brush",
+      "color": "#171717",
+      "params": {
+        "size": 24,
+        "minSizeRatio": 0.045,
+        "opacity": 1,
+        "pressureCurve": 1.45,
+        "bristleSpring": 0.42,
+        "taperSnap": 0.72,
+        "dryBrush": 0.58,
+        "bristleCount": 7,
+        "paperTooth": 0.22,
+        "inkPool": 0.16,
+        "spacing": 0.12,
+        "scatter": 0,
+        "tiltExpand": 0.45
+      },
+      "samples": [
+        {
+          "x": 160,
+          "y": 240,
+          "pressure": 0.08,
+          "tiltX": 14,
+          "tiltY": 10,
+          "altitude": 1.18,
+          "azimuth": 0.62,
+          "twist": 0,
+          "timestamp": 0,
+          "pointerType": "pen"
+        },
+        {
+          "x": 195,
+          "y": 212,
+          "pressure": 0.34,
+          "tiltX": 15,
+          "tiltY": 11,
+          "altitude": 1.15,
+          "azimuth": 0.63,
+          "twist": 0,
+          "timestamp": 18,
+          "pointerType": "pen"
+        },
+        {
+          "x": 248,
+          "y": 194,
+          "pressure": 0.78,
+          "tiltX": 18,
+          "tiltY": 12,
+          "altitude": 1.09,
+          "azimuth": 0.6,
+          "twist": 0,
+          "timestamp": 42,
+          "pointerType": "pen"
+        },
+        {
+          "x": 312,
+          "y": 198,
+          "pressure": 0.92,
+          "tiltX": 20,
+          "tiltY": 12,
+          "altitude": 1.05,
+          "azimuth": 0.58,
+          "twist": 0,
+          "timestamp": 70,
+          "pointerType": "pen"
+        },
+        {
+          "x": 368,
+          "y": 224,
+          "pressure": 0.52,
+          "tiltX": 18,
+          "tiltY": 10,
+          "altitude": 1.12,
+          "azimuth": 0.55,
+          "twist": 0,
+          "timestamp": 96,
+          "pointerType": "pen"
+        },
+        {
+          "x": 412,
+          "y": 258,
+          "pressure": 0.12,
+          "tiltX": 14,
+          "tiltY": 8,
+          "altitude": 1.24,
+          "azimuth": 0.52,
+          "twist": 0,
+          "timestamp": 112,
+          "pointerType": "pen"
+        }
+      ],
+      "createdAt": "2027-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "sor-hair-flick",
+      "brushId": "pentel-pocket-brush",
+      "brushKind": "pentel-brush",
+      "color": "#171717",
+      "params": {
+        "size": 24,
+        "minSizeRatio": 0.045,
+        "opacity": 1,
+        "pressureCurve": 1.45,
+        "bristleSpring": 0.42,
+        "taperSnap": 0.72,
+        "dryBrush": 0.58,
+        "bristleCount": 7,
+        "paperTooth": 0.22,
+        "inkPool": 0.16,
+        "spacing": 0.12,
+        "scatter": 0,
+        "tiltExpand": 0.45
+      },
+      "samples": [
+        {
+          "x": 180,
+          "y": 310,
+          "pressure": 0.82,
+          "tiltX": 32,
+          "tiltY": 18,
+          "altitude": 0.78,
+          "azimuth": 0.5,
+          "twist": 0,
+          "timestamp": 200,
+          "pointerType": "pen"
+        },
+        {
+          "x": 270,
+          "y": 332,
+          "pressure": 0.65,
+          "tiltX": 38,
+          "tiltY": 20,
+          "altitude": 0.68,
+          "azimuth": 0.48,
+          "twist": 0,
+          "timestamp": 232,
+          "pointerType": "pen"
+        },
+        {
+          "x": 385,
+          "y": 362,
+          "pressure": 0.36,
+          "tiltX": 44,
+          "tiltY": 22,
+          "altitude": 0.56,
+          "azimuth": 0.46,
+          "twist": 0,
+          "timestamp": 266,
+          "pointerType": "pen"
+        },
+        {
+          "x": 520,
+          "y": 388,
+          "pressure": 0.18,
+          "tiltX": 48,
+          "tiltY": 24,
+          "altitude": 0.48,
+          "azimuth": 0.44,
+          "twist": 0,
+          "timestamp": 300,
+          "pointerType": "pen"
+        },
+        {
+          "x": 650,
+          "y": 398,
+          "pressure": 0.05,
+          "tiltX": 50,
+          "tiltY": 24,
+          "altitude": 0.45,
+          "azimuth": 0.42,
+          "twist": 0,
+          "timestamp": 332,
+          "pointerType": "pen"
+        }
+      ],
+      "createdAt": "2027-01-01T00:00:00.000Z"
+    }
+  ]
+}

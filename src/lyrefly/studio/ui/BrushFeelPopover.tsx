@@ -13,6 +13,7 @@ import AnchoredPopover from '../../../shared/components/AnchoredPopover';
 import AppSlider from '../../../shared/components/AppSlider';
 import { useLabsStagedFileUploads } from '../../../shared/upload/useLabsStagedFileUploads';
 import type { BrushPhysicsParams, BrushPreset } from '../types';
+import type { BrushQaDebugState } from './useBrushQaDebug';
 
 export type BrushFeelPopoverProps = {
   anchorEl: HTMLElement | null;
@@ -25,6 +26,7 @@ export type BrushFeelPopoverProps = {
   canRetuneLayerInk: boolean;
   onImportBrushFile: (file: File) => Promise<void>;
   onDeleteBrush: (brushId: string) => void;
+  brushQa?: BrushQaDebugState;
 };
 
 type SliderRowProps = {
@@ -76,6 +78,7 @@ export function BrushFeelPopover({
   canRetuneLayerInk,
   onImportBrushFile,
   onDeleteBrush,
+  brushQa,
 }: BrushFeelPopoverProps): ReactElement {
   const [showLab, setShowLab] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -280,6 +283,52 @@ export function BrushFeelPopover({
               >
                 Retune current layer ink
               </Button>
+            ) : null}
+            {brushQa?.debugVisible ? (
+              <Box sx={{ mt: 1.25 }} data-testid="lyrefly-brush-qa-debug">
+                <Divider sx={{ mb: 1 }} />
+                <Typography
+                  variant="caption"
+                  sx={{ fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', mb: 0.5 }}
+                >
+                  Brush QA (Debug)
+                </Typography>
+                {brushQa.perf ? (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
+                    Avg frame {brushQa.perf.avgFrameMs.toFixed(1)} ms · {brushQa.perf.allocatedTiles} tiles
+                  </Typography>
+                ) : null}
+                {brushQa.debugFull ? (
+                  <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                    <Button
+                      size="small"
+                      variant={brushQa.recording ? 'contained' : 'outlined'}
+                      onClick={brushQa.toggleRecording}
+                      data-testid="lyrefly-qa-record-trace-btn"
+                    >
+                      {brushQa.recording ? `Stop (${brushQa.recordedCount})` : 'Record trace'}
+                    </Button>
+                    {brushQa.recordedCount > 0 ? (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={brushQa.exportRecordedTrace}
+                        data-testid="lyrefly-qa-export-trace-btn"
+                      >
+                        Export JSON
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => void brushQa.runQaSheet()}
+                      data-testid="lyrefly-qa-run-sheet-btn"
+                    >
+                      Run 8-stroke sheet
+                    </Button>
+                  </Stack>
+                ) : null}
+              </Box>
             ) : null}
           </Box>
         ) : null}

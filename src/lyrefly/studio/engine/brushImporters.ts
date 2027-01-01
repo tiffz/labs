@@ -378,7 +378,38 @@ async function grayscaleToPngBlob(pixels: Uint8Array, w: number, h: number): Pro
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
 }
 
-/** Stamps a tinted imported tip image (with optional grain mask) onto a tile context. */
+interface CachedTintStamp {
+  tipImage: HTMLImageElement | ImageBitmap;
+  color: string;
+  canvas: HTMLCanvasElement;
+}
+
+let cachedTintStamp: CachedTintStamp | null = null;
+let stampScratchCanvas: HTMLCanvasElement | null = null;
+
+function getTintedTipCanvas(tipImage: HTMLImageElement | ImageBitmap, color: string): HTMLCanvasElement | null {
+  if (cachedTintStamp && cachedTintStamp.tipImage === tipImage && cachedTintStamp.color === color) {
+    return cachedTintStamp.canvas;
+  }
+  const natW = 'naturalWidth' in tipImage ? tipImage.naturalWidth || tipImage.width : tipImage.width;
+  const natH = 'naturalHeight' in tipImage ? tipImage.naturalHeight || tipImage.height : tipImage.height;
+  const size = Math.max(16, Math.min(256, Math.max(natW, natH) || 128));
+  const canvas = cachedTintStamp?.canvas ?? document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const sctx = canvas.getContext('2d');
+  if (!sctx) return null;
+  sctx.clearRect(0, 0, size, size);
+  sctx.globalCompositeOperation = 'source-over';
+  sctx.drawImage(tipImage, 0, 0, size, size);
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = color;
+  sctx.fillRect(0, 0, size, size);
+  cachedTintStamp = { tipImage, color, canvas };
+  return canvas;
+}
+
+/** Stamps a tinted imported tip image (with optional dual grain mask) onto a tile/scratch context. */
 export function stampImportedBrush(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -388,6 +419,9 @@ export function stampImportedBrush(
   alpha: number,
   color: string,
   tipImage: HTMLImageElement | ImageBitmap | null,
+  grainImage?: HTMLImageElement | ImageBitmap | null,
+  worldX = x,
+  worldY = y,
 ): void {
   const diameter = Math.max(2, Math.ceil(radius * 2));
   if (!tipImage) {
@@ -401,21 +435,45 @@ export function stampImportedBrush(
     return;
   }
 
-  // Tint white-on-transparent Procreate Shape.png to the active ink color.
-  const stamp = document.createElement('canvas');
-  stamp.width = diameter;
-  stamp.height = diameter;
-  const sctx = stamp.getContext('2d');
-  if (!sctx) return;
-  sctx.drawImage(tipImage, 0, 0, diameter, diameter);
-  sctx.globalCompositeOperation = 'source-in';
-  sctx.fillStyle = color;
-  sctx.fillRect(0, 0, diameter, diameter);
+  const tinted = getTintedTipCanvas(tipImage, color);
+  if (!tinted) return;
+
+  if (grainImage) {
+    if (!stampScratchCanvas) stampScratchCanvas = document.createElement('canvas');
+    if (stampScratchCanvas.width < diameter || stampScratchCanvas.height < diameter) {
+      stampScratchCanvas.width = Math.max(diameter, stampScratchCanvas.width);
+      stampScratchCanvas.height = Math.max(diameter, stampScratchCanvas.height);
+    }
+    const gctx = stampScratchCanvas.getContext('2d');
+    if (gctx) {
+      gctx.clearRect(0, 0, diameter, diameter);
+      gctx.save();
+      gctx.globalCompositeOperation = 'source-over';
+      gctx.translate(diameter / 2, diameter / 2);
+      gctx.rotate(angle);
+      gctx.drawImage(tinted, -diameter / 2, -diameter / 2, diameter, diameter);
+      gctx.restore();
+      const pattern = gctx.createPattern(grainImage, 'repeat');
+      if (pattern) {
+        gctx.save();
+        gctx.globalCompositeOperation = 'destination-in';
+        gctx.translate(-(worldX - diameter / 2), -(worldY - diameter / 2));
+        gctx.fillStyle = pattern;
+        gctx.fillRect(worldX - diameter / 2, worldY - diameter / 2, diameter, diameter);
+        gctx.restore();
+      }
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(stampScratchCanvas, 0, 0, diameter, diameter, x - diameter / 2, y - diameter / 2, diameter, diameter);
+      ctx.restore();
+      return;
+    }
+  }
 
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.drawImage(stamp, -diameter / 2, -diameter / 2);
+  ctx.drawImage(tinted, -diameter / 2, -diameter / 2, diameter, diameter);
   ctx.restore();
 }

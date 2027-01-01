@@ -63,6 +63,7 @@ import {
   moveLayerInEngine,
   updateLayerInEngine,
 } from './studioCanvasActions';
+import { useBrushQaDebug } from './useBrushQaDebug';
 
 const DEFAULT_FLATTING: FlattingOptions = {
   color: '#3b82f6',
@@ -137,8 +138,14 @@ export function useDrawingStudioController({
   const [saving, setSaving] = useState(false);
   const [multiTabNotice, setMultiTabNotice] = useState(false);
   const [hasLayerStrokeLog, setHasLayerStrokeLog] = useState(false);
+  const [engineMounted, setEngineMounted] = useState(false);
 
   const effectiveKit = brandKit ?? DEFAULT_BRAND_KIT;
+  const brushQa = useBrushQaDebug(engineRef, engineMounted, activeBrush);
+  const recordStrokeRef = useRef(brushQa.recordStrokeIfActive);
+  useEffect(() => {
+    recordStrokeRef.current = brushQa.recordStrokeIfActive;
+  }, [brushQa.recordStrokeIfActive]);
 
   const refreshLibraries = useCallback(async () => {
     const [importedBrushes, textures] = await Promise.all([
@@ -237,6 +244,7 @@ export function useDrawingStudioController({
         setActiveToolState('pen');
       },
       onStrokeComplete: (layerId, stroke) => {
+        recordStrokeRef.current(stroke);
         const pageId = activePageIdRef.current;
         if (!pageId) return;
         setHasLayerStrokeLog(true);
@@ -246,12 +254,14 @@ export function useDrawingStudioController({
     engine.setBrush(BUILT_IN_BRUSHES[0]!);
     engine.setColor('#171717');
     engine.setFlattingOptions(DEFAULT_FLATTING);
+    setEngineMounted(true);
 
     const ro = new ResizeObserver(() => engine.resize());
     ro.observe(host);
 
     return () => {
       ro.disconnect();
+      setEngineMounted(false);
       if (saveTimerRef.current) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
@@ -579,6 +589,7 @@ export function useDrawingStudioController({
       await importFileIntoEngine(engineRef.current, file);
       await flushSave();
     },
+    brushQa,
     flushSave,
   };
 }
