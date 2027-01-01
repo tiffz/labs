@@ -15,9 +15,11 @@ import {
   trimSizeFromPrintSpec,
 } from '../utils/lyreflyPrintSpec';
 import { BleedGuideOverlay } from '../../shared/zine/BleedGuideOverlay';
+import { ComicScrollReader } from '../../shared/zine/ComicScrollReader';
 import { bleedOverlayPercents as computeBleedOverlayPercents, type BleedGuidePageSide } from '../../shared/zine/bleedConfig';
 
 import '../../shared/zine/bleedGuideOverlay.css';
+import '../../shared/zine/comicScrollReader.css';
 
 export type LyreflyComicBookPreviewProps = {
   project: ComicProject;
@@ -29,6 +31,8 @@ export type LyreflyComicBookPreviewProps = {
   captureArrowKeys?: boolean;
   /** Overlay Mixam trim / bleed / safe-zone guides on page art. */
   showBleedGuides?: boolean;
+  /** Facing-page spreads (default) or vertical webtoon/reader scroll. */
+  viewMode?: 'book' | 'scroll';
 };
 
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
@@ -68,6 +72,7 @@ export function LyreflyComicBookPreview({
   revisionByPageId,
   captureArrowKeys = false,
   showBleedGuides = false,
+  viewMode = 'book',
 }: LyreflyComicBookPreviewProps): ReactElement {
   const [loading, setLoading] = useState(true);
   const [spreadIndex, setSpreadIndex] = useState(0);
@@ -107,7 +112,7 @@ export function LyreflyComicBookPreview({
   }, [spreadViews.length]);
 
   useEffect(() => {
-    if (!captureArrowKeys || spreadViews.length === 0) return undefined;
+    if (!captureArrowKeys || viewMode !== 'book' || spreadViews.length === 0) return undefined;
 
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       handleBookPreviewArrowKey(event, spreadViews.length, spreadIndex, goPrev, goNext);
@@ -115,10 +120,10 @@ export function LyreflyComicBookPreview({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [captureArrowKeys, goNext, goPrev, spreadIndex, spreadViews.length]);
+  }, [captureArrowKeys, goNext, goPrev, spreadIndex, spreadViews.length, viewMode]);
 
   const onPreviewKeyDownCapture = (event: KeyboardEvent<HTMLElement>): void => {
-    if (captureArrowKeys) return;
+    if (captureArrowKeys || viewMode !== 'book') return;
     handleBookPreviewArrowKey(event, spreadViews.length, spreadIndex, goPrev, goNext);
   };
 
@@ -163,8 +168,16 @@ export function LyreflyComicBookPreview({
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          Upload page art in Draw to preview your comic here.
+          Draw or import at least one page to preview your comic here.
         </Typography>
+      </Box>
+    );
+  }
+
+  if (viewMode === 'scroll') {
+    return (
+      <Box data-testid="lyrefly-book-preview">
+        <ComicScrollReader pages={pages} title={project.title} />
       </Box>
     );
   }

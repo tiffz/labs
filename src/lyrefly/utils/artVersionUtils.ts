@@ -42,60 +42,7 @@ export function resolveExportRevisionMap(
   return finalVersion.pageRevisions;
 }
 
-export function defaultArtVersionLabel(existingCount: number): string {
-  return `Version ${existingCount + 1}`;
-}
-
-export type ArtVersionPickerValue = 'current' | string;
-
-export function defaultArtVersionPickerValue(project: ComicProject): ArtVersionPickerValue {
-  return project.finalArtVersionId ?? 'current';
-}
-
-export function revisionMapForArtVersionPicker(
-  value: ArtVersionPickerValue,
-  artVersions: readonly ComicArtVersion[],
-): Record<string, string> | undefined {
-  if (value === 'current') return undefined;
-  const version = artVersions.find((entry) => entry.id === value);
-  if (!version || Object.keys(version.pageRevisions).length === 0) return undefined;
-  return version.pageRevisions;
-}
-
-export function artVersionPickerLabel(
-  value: ArtVersionPickerValue,
-  artVersions: readonly ComicArtVersion[],
-): string | undefined {
-  if (value === 'current') return undefined;
-  return artVersions.find((entry) => entry.id === value)?.label;
-}
-
 export function artVersionSourceLabel(source: ComicArtVersion['source']): string {
   if (source === 'upload') return 'Uploaded set';
   return 'Snapshot';
-}
-
-export function orderArtVersions(
-  project: ComicProject,
-  artVersions: readonly ComicArtVersion[],
-): ComicArtVersion[] {
-  const ids = project.artVersionIds ?? [];
-  const byId = new Map(artVersions.map((version) => [version.id, version]));
-  const ordered = ids.map((id) => byId.get(id)).filter((version): version is ComicArtVersion => Boolean(version));
-  const remainder = artVersions
-    .filter((version) => !ids.includes(version.id))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return [...ordered, ...remainder];
-}
-
-export type ArtVersionViewId = 'current' | string;
-
-export function revisionMapForArtVersionView(
-  viewId: ArtVersionViewId,
-  artVersions: readonly ComicArtVersion[],
-): Record<string, string> | undefined {
-  if (viewId === 'current') return undefined;
-  const version = artVersions.find((entry) => entry.id === viewId);
-  if (!version || Object.keys(version.pageRevisions).length === 0) return undefined;
-  return version.pageRevisions;
 }

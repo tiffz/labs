@@ -47,6 +47,12 @@ import {
 } from './constants';
 import type { LyreflySyncPayload } from './lyreflyDriveEnvelope';
 import { applyLyreflyProjectPackageToDb, buildLyreflyProjectPackageFromDb } from './lyreflyProjectPackageDb';
+import {
+  downloadMissingSketchCanvases,
+  downloadPageCanvasManifestAndComposite,
+  uploadDirtyProjectCanvases,
+  uploadDirtySketchCanvases,
+} from './lyreflyCanvasDriveSync';
 import { downloadMissingLyreflySketchbookBlobs, uploadLyreflySketchbookBlobs } from './lyreflySketchbookSync';
 import { recordLyreflyPackageFileBaselines } from './lyreflyPackageFileBaselines';
 import {
@@ -125,12 +131,13 @@ async function uploadOneLyreflyProjectPackage(
   cache: FolderCache,
   projectFolderId: string,
   projectId: string,
+  dirtyCanvasPageIds: readonly string[],
   onLabel: (label: string) => void,
   options: LabsDriveSidecarUploadOptions,
   adoptUnrecorded: boolean,
-): Promise<boolean> {
+): Promise<{ uploaded: boolean; stillDirtyCanvasPageIds: Set<string> }> {
   let pkg = await buildLyreflyProjectPackageFromDb(projectId);
-  if (!pkg) return false;
+  if (!pkg) return { uploaded: false, stillDirtyCanvasPageIds: new Set() };
 
   // Fail-closed: package JSON is only written after every sidecar this package
   // references has landed on Drive. A missing/empty local blob means we cannot
@@ -188,12 +195,29 @@ async function uploadOneLyreflyProjectPackage(
     console.warn(
       `[lyrefly-drive] project ${projectId}: skipped package JSON write — local blobs missing for ${missingSidecars.join(', ')}`,
     );
-    return false;
+    return { uploaded: false, stillDirtyCanvasPageIds: new Set() };
+  }
+
+  let stillDirtyCanvasPageIds = new Set<string>();
+  const allProjectPageIds = options.intentionalReplace
+    ? (await lyreflyDb.pageCanvasDocs.where('projectId').equals(projectId).primaryKeys())
+    : [];
+  const targetCanvasPageIds = options.intentionalReplace
+    ? [...new Set([...dirtyCanvasPageIds, ...allProjectPageIds])]
+    : dirtyCanvasPageIds;
+  if (targetCanvasPageIds.length > 0) {
+    const resolveDir = (segments: readonly string[]) =>
+      resolveFolderPath(accessToken, cache, projectFolderId, segments);
+    const canvasOutcome = await uploadDirtyProjectCanvases(accessToken, resolveDir, targetCanvasPageIds, onLabel);
+    if (!canvasOutcome.allSucceeded) {
+      return { uploaded: false, stillDirtyCanvasPageIds: canvasOutcome.stillDirtyPageIds };
+    }
+    stillDirtyCanvasPageIds = canvasOutcome.stillDirtyPageIds;
   }
 
   // Re-read so JSON reflects driveFileIds set above.
   pkg = await buildLyreflyProjectPackageFromDb(projectId);
-  if (!pkg) return false;
+  if (!pkg) return { uploaded: false, stillDirtyCanvasPageIds };
   const plan = await planPackageTextWrites(
     accessToken,
     (segments) => resolveFolderPath(accessToken, cache, projectFolderId, segments),
@@ -203,7 +227,7 @@ async function uploadOneLyreflyProjectPackage(
     adoptUnrecorded,
   );
   await writePlannedPackageTextFiles(accessToken, projectId, plan);
-  return true;
+  return { uploaded: true, stillDirtyCanvasPageIds };
 }
 
 /**
@@ -227,12 +251,27 @@ export async function uploadLyreflyProjectSidecars(
   );
 
   const dirtyRows = await listLyreflyDirtyRows();
+  const dirtySketchCanvasIds = dirtyRows
+    .filter((r) => r.kind === 'page_canvas' && !r.projectId)
+    .map((r) => r.rowId);
+  if (dirtySketchCanvasIds.length > 0) {
+    const syncedSketches = await uploadDirtySketchCanvases(
+      accessToken,
+      (segments) => resolveFolderPath(accessToken, sketchbookCache, appFolderId, segments),
+      dirtySketchCanvasIds,
+      onLabel,
+    );
+    for (const sketchPageId of syncedSketches) {
+      await clearLyreflyDirtyRow('page_canvas', sketchPageId);
+    }
+  }
+
   const projectIds = new Set(
     dirtyRows.map((r) => r.projectId).filter((id): id is string => Boolean(id)),
   );
   const allProjects = await lyreflyDb.projects.toArray();
   for (const project of allProjects) {
-    if (!project.projectFolderId) projectIds.add(project.id);
+    if (!project.projectFolderId || options.intentionalReplace) projectIds.add(project.id);
   }
   if (projectIds.size === 0) return;
 
@@ -247,6 +286,9 @@ export async function uploadLyreflyProjectSidecars(
     const projectId = orderedIds[i];
     if (!projectId) continue;
     const dirtyForProject = dirtyRows.filter((r) => r.projectId === projectId);
+    const dirtyCanvasPageIds = dirtyForProject
+      .filter((r) => r.kind === 'page_canvas' && r.action === 'upsert')
+      .map((r) => r.rowId);
     const project = await lyreflyDb.projects.get(projectId);
     if (!project) {
       // Deleted locally before upload ran — nothing to push; drop the stale ledger entries.
@@ -261,13 +303,14 @@ export async function uploadLyreflyProjectSidecars(
     if (project.projectFolderId !== projectFolderId) {
       await lyreflyDb.projects.update(project.id, { projectFolderId });
     }
-    let uploaded: boolean;
+    let result: { uploaded: boolean; stillDirtyCanvasPageIds: Set<string> };
     try {
-      uploaded = await uploadOneLyreflyProjectPackage(
+      result = await uploadOneLyreflyProjectPackage(
         accessToken,
         cache,
         projectFolderId,
         project.id,
+        dirtyCanvasPageIds,
         onLabel,
         options,
         adoptUnrecorded,
@@ -288,9 +331,12 @@ export async function uploadLyreflyProjectSidecars(
       }
       continue;
     }
-    if (uploaded) {
+    if (result.uploaded) {
       missingProjectJsonIds.delete(project.id);
-      for (const row of dirtyForProject) await clearLyreflyDirtyRow(row.kind, row.rowId);
+      for (const row of dirtyForProject) {
+        if (row.kind === 'page_canvas' && result.stillDirtyCanvasPageIds.has(row.rowId)) continue;
+        await clearLyreflyDirtyRow(row.kind, row.rowId);
+      }
     }
   }
   if (refused) throw refused;
@@ -321,6 +367,8 @@ async function listChildren(accessToken: string, parentId: string): Promise<Driv
 type DownloadedPackage = {
   files: LyreflyProjectPackageFiles;
   versions: Array<{ relativePath: string; fileId: string; modifiedTime: string | undefined }>;
+  /** Page node id → page Drive folder id, only for pages that have a `canvas/` folder. */
+  canvasPageFolders: Array<{ pageNodeId: string; pageFolderId: string }>;
 };
 
 async function readTextFile(
@@ -351,7 +399,7 @@ async function fetchLyreflyProjectPackageFiles(
   accessToken: string,
   projectFolderId: string,
 ): Promise<DownloadedPackage> {
-  const files: DownloadedPackage = { files: {}, versions: [] };
+  const files: DownloadedPackage = { files: {}, versions: [], canvasPageFolders: [] };
   const root = await listChildren(accessToken, projectFolderId);
   const rootByName = new Map(root.filter((r) => r.name).map((r) => [r.name as string, r]));
 
@@ -392,6 +440,12 @@ async function fetchLyreflyProjectPackageFiles(
         { name: LYREFLY_PAGE_NODE_FILE, path: `pages/${nodeFolder.name}/node.json` },
         { name: LYREFLY_PAGE_REVISIONS_FILE, path: `pages/${nodeFolder.name}/revisions.json` },
       ]);
+      if (nodeByName.get('canvas')?.id) {
+        files.canvasPageFolders.push({
+          pageNodeId: nodeFolder.name,
+          pageFolderId: nodeFolder.id,
+        });
+      }
     }
   }
 
@@ -432,7 +486,10 @@ async function downloadOneLyreflyProjectPackage(
 ): Promise<void> {
   const projectFolderId = summary.projectFolderId;
   if (!projectFolderId) return;
-  const { files, versions } = await fetchLyreflyProjectPackageFiles(accessToken, projectFolderId);
+  const { files, versions, canvasPageFolders } = await fetchLyreflyProjectPackageFiles(
+    accessToken,
+    projectFolderId,
+  );
   // Stays pending: an empty listing can be transient, and a comic cleared here would let the next
   // push adopt, and overwrite, a package this device never merged.
   if (!files['project.json']) {
@@ -449,6 +506,10 @@ async function downloadOneLyreflyProjectPackage(
   clearLyreflyPackagePullPending(summary.id);
   // Summary carries the Drive folder id; package JSON may omit it.
   await lyreflyDb.projects.update(summary.id, { projectFolderId });
+
+  for (const { pageNodeId, pageFolderId } of canvasPageFolders) {
+    await downloadPageCanvasManifestAndComposite(accessToken, pageFolderId, pageNodeId, summary.id, onProgress);
+  }
 
   for (const entry of pkg.pageNodes.values()) {
     for (const revision of entry.revisions) {
@@ -490,6 +551,7 @@ export async function downloadMissingLyreflyProjectSidecars(
   onProgress: (label: string) => void,
 ): Promise<void> {
   await downloadMissingLyreflySketchbookBlobs(accessToken, onProgress);
+  await downloadMissingSketchCanvases(accessToken, onProgress);
 
   const candidates = merged.projects.filter((p) => Boolean(p.projectFolderId));
   if (candidates.length === 0) return;
@@ -524,6 +586,8 @@ export async function downloadMissingLyreflyProjectSidecars(
 export function lyreflyNeedsSidecarDownload(merged: LyreflySyncPayload): boolean {
   return (
     merged.projects.some((p) => Boolean(p.projectFolderId)) ||
-    (merged.sketchbook ?? []).some((s) => !s.deletedAt && Object.keys(s.blobDriveFileIds ?? {}).length > 0)
+    (merged.sketchbook ?? []).some(
+      (s) => !s.deletedAt && (s.kind === 'image' || Object.keys(s.blobDriveFileIds ?? {}).length > 0),
+    )
   );
 }

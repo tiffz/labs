@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 
 import { encoreLyricsPlainText, type EncoreOriginalSummary } from '../../shared/federation/encoreOriginalsReader';
 import { useEncoreSongs } from '../hooks/useEncoreSongs';
-import { lyreflyProjectStageHref, navigateLyreflyHash } from '../routes/lyreflyHash';
+import { lyreflyDrawHref, navigateLyreflyHash } from '../routes/lyreflyHash';
 import type { ComicProject } from '../types';
 import { lyreflyWorkIdForSong, startComicFromEncoreSong } from '../utils/startComicFromEncoreSong';
 
@@ -16,7 +16,7 @@ function SongCard({ song }: { song: EncoreOriginalSummary }): ReactElement {
     setBusy(true);
     try {
       const project = await startComicFromEncoreSong(song);
-      navigateLyreflyHash(lyreflyProjectStageHref(project.id, 'brainstorm'));
+      navigateLyreflyHash(lyreflyDrawHref(project.id));
     } finally {
       setBusy(false);
     }

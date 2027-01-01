@@ -36,9 +36,9 @@ describe('Material React Table remount guard', () => {
   });
 
   it('finds the tables it governs', () => {
-    // An empty scan would pass the check above for any codebase.
+    // An empty scan would pass the check above for any codebase (3 active tables after Lyrefly retired ShowcaseComicsTable).
     const users = files.filter((f) => /<LabsMaterialReactTable[\s/>]/.test(f.text));
-    expect(users.length).toBeGreaterThanOrEqual(4);
+    expect(users.length).toBeGreaterThanOrEqual(3);
     expect(files.find((f) => f.rel === WRAPPER)?.text).toMatch(/<MaterialReactTable table=\{table\} \/>/);
   });
 });

@@ -9,12 +9,10 @@ import { describe, expect, it } from 'vitest';
  * The set is every component and hook, found by walking the folders, so a new file is covered.
  */
 const ROOT = join(__dirname, '..');
-const VIEW_DIRS = ['components', 'hooks'];
+const VIEW_DIRS = ['components', 'hooks', 'studio/ui'];
 
 /** Reads that are not placement. Each needs a reason. */
-const EXEMPT: Record<string, string> = {
-  'components/LyreflyBundleImportDialog.tsx': 'summarises the tracker status in a bundle being imported',
-};
+const EXEMPT: Record<string, string> = {};
 
 function viewFiles(): string[] {
   return VIEW_DIRS.flatMap((dir) =>

@@ -14,6 +14,7 @@ import '../shared/layout/app-shell-layout.css';
 import '../shared/zine/comicScrollReader.css';
 import './lyrefly-layout.css';
 import './styles/lyrefly.css';
+import './studio/ui/lyreflyStudio.css';
 import App from './App';
 import { LyreflyThemeProvider } from './context/LyreflyThemeContext';
 

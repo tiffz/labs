@@ -1,3 +1,4 @@
+:root,
 .lyrefly-app {
   --lyrefly-script-font: 'IBM Plex Mono', ui-monospace, monospace;
   --lyrefly-ink: #171717;
@@ -53,6 +54,9 @@
   );
   --lyrefly-shelf-min: 156px;
   --lyrefly-shelf-gap: clamp(20px, 2.5vw, 28px);
+}
+
+.lyrefly-app {
   color: var(--lyrefly-ink);
   background: var(--lyrefly-app-bg);
   font-family: var(--lyrefly-body-font);

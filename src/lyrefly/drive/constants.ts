@@ -21,3 +21,7 @@ export const LYREFLY_DISTRIBUTION_PDF_FILE = 'distribution.pdf';
 export const LYREFLY_PAGE_NODE_FILE = 'node.json';
 export const LYREFLY_PAGE_REVISIONS_FILE = 'revisions.json';
 export const LYREFLY_PAGE_REVISIONS_FOLDER = 'revisions';
+export const LYREFLY_PAGE_CANVAS_FOLDER = 'canvas';
+export const LYREFLY_PAGE_CANVAS_DOC_FILE = 'page.json';
+export const LYREFLY_PAGE_CANVAS_TILES_FOLDER = 'tiles';
+export const LYREFLY_SKETCH_CANVASES_FOLDER = 'canvases';

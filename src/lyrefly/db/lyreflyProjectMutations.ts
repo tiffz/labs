@@ -1,11 +1,10 @@
-import { lyreflyDb, markLyreflyDirtyRow } from '../db/lyreflyDb';
+import { clearLyreflyDirtyRow, lyreflyDb, markLyreflyDirtyRow } from '../db/lyreflyDb';
 import { notifyLyreflyLocalChange } from '../db/lyreflyChangeBus';
 import { recordLyreflyProjectTombstone } from '../drive/lyreflyDriveTombstones';
-import { parseAndSortPageFiles } from '../../shared/zine/pageFileParser';
 import {
-  displayNameFromParsedPageFile,
-  filterImageFilesForPageUpload,
-} from '../utils/artPageUploadUtils';
+  deleteCanvasDataForPage,
+  deleteCanvasDataForProject,
+} from '../studio/storage/lyreflyCanvasStorage';
 import { fileLastModifiedIso } from '../utils/artVersionUtils';
 import type {
   ComicArchiveBinder,
@@ -13,7 +12,6 @@ import type {
   PageNode,
   PageRevision,
   PageRevisionStage,
-  PressMemorabiliaEntry,
   PublishLogEntry,
   VisualDevAsset,
   VisualDevAssetKind,
@@ -51,6 +49,10 @@ export async function deleteLyreflyProject(project: ComicProject): Promise<void>
     }
     await lyreflyDb.pageNodes.delete(node.id);
   }
+  await deleteCanvasDataForProject(
+    project.id,
+    pageNodes.map((n) => n.id),
+  );
 
   const visualDevAssets = await lyreflyDb.visualDevAssets.where('projectId').equals(project.id).toArray();
   for (const asset of visualDevAssets) {
@@ -131,16 +133,6 @@ export async function updatePublishLogEntry(
   });
 }
 
-export async function addPressMemorabiliaEntry(
-  archive: ComicArchiveBinder,
-  entry: Omit<PressMemorabiliaEntry, 'id'>,
-): Promise<ComicArchiveBinder> {
-  return saveLyreflyArchive({
-    ...archive,
-    pressEntries: [...archive.pressEntries, { ...entry, id: crypto.randomUUID(), updatedAt: new Date().toISOString() }],
-  });
-}
-
 export async function deletePressMemorabiliaEntry(
   archive: ComicArchiveBinder,
   entryId: string,
@@ -196,14 +188,6 @@ export async function createVisualDevAsset(
   return asset;
 }
 
-export async function updateVisualDevAsset(asset: VisualDevAsset): Promise<VisualDevAsset> {
-  const updated: VisualDevAsset = { ...asset, updatedAt: new Date().toISOString() };
-  await lyreflyDb.visualDevAssets.put(updated);
-  await markLyreflyDirtyRow('visual_dev', updated.id, 'upsert', asset.projectId);
-  notifyLyreflyLocalChange();
-  return updated;
-}
-
 export async function deleteVisualDevAsset(asset: VisualDevAsset): Promise<void> {
   await lyreflyDb.visualDevAssets.delete(asset.id);
   await lyreflyDb.visualDevBlobs.delete(asset.id);
@@ -245,6 +229,8 @@ export async function deletePageNode(project: ComicProject, pageNode: PageNode):
     await lyreflyDb.pageRevisions.delete(revision.id);
     await markLyreflyDirtyRow('page_revision', revision.id, 'delete', project.id);
   }
+  await deleteCanvasDataForPage(pageNode.id);
+  await clearLyreflyDirtyRow('page_canvas', pageNode.id);
   await lyreflyDb.pageNodes.delete(pageNode.id);
   await markLyreflyDirtyRow('page_node', pageNode.id, 'delete', project.id);
   const layoutOrder = project.layoutOrder.filter((id) => id !== pageNode.id);
@@ -257,6 +243,52 @@ export async function deletePageNode(project: ComicProject, pageNode: PageNode):
   await lyreflyDb.projects.put(updated);
   notifyLyreflyLocalChange({ immediate: true });
   return updated;
+}
+
+export async function togglePageSpread(pageNode: PageNode): Promise<PageNode> {
+  const now = new Date().toISOString();
+  const updated: PageNode = {
+    ...pageNode,
+    isSpread: !pageNode.isSpread,
+    updatedAt: now,
+  };
+  await lyreflyDb.pageNodes.put(updated);
+  const existingDoc = await lyreflyDb.pageCanvasDocs.get(pageNode.id);
+  if (existingDoc) {
+    let nextWidth = updated.isSpread
+      ? Math.round(existingDoc.width * 2)
+      : Math.max(600, Math.round(existingDoc.width / 2));
+    let nextHeight = existingDoc.height;
+    const MAX_PIXELS = 12_000_000;
+    if (nextWidth * nextHeight > MAX_PIXELS) {
+      const scale = Math.sqrt(MAX_PIXELS / (nextWidth * nextHeight));
+      nextWidth = Math.max(600, Math.round(nextWidth * scale));
+      nextHeight = Math.max(600, Math.round(nextHeight * scale));
+    }
+    await lyreflyDb.pageCanvasDocs.put({
+      ...existingDoc,
+      isSpread: updated.isSpread,
+      width: nextWidth,
+      height: nextHeight,
+      updatedAt: now,
+    });
+    await markLyreflyDirtyRow('page_canvas', pageNode.id, 'upsert', pageNode.projectId);
+  }
+  await markLyreflyDirtyRow('page_node', updated.id, 'upsert', pageNode.projectId);
+  await lyreflyDb.projects.update(pageNode.projectId, { updatedAt: now });
+  notifyLyreflyLocalChange();
+  return updated;
+}
+
+export async function reorderComicPages(
+  project: ComicProject,
+  orderedNodeIds: string[],
+): Promise<ComicProject> {
+  return saveLyreflyProject({
+    ...project,
+    layoutOrder: orderedNodeIds,
+    pageCount: orderedNodeIds.length,
+  });
 }
 
 export async function createPageNode(
@@ -283,39 +315,6 @@ export async function createPageNode(
   });
   await markLyreflyDirtyRow('page_node', node.id, 'upsert', project.id);
   return node;
-}
-
-export type BulkPageImportResult = {
-  created: PageNode[];
-  skippedNonImage: number;
-};
-
-/** Create page nodes + v1 revisions from a batch of images (Mixam / Zine Studio filename order). */
-export async function createPageNodesFromFiles(
-  project: ComicProject,
-  files: readonly File[],
-): Promise<BulkPageImportResult> {
-  const images = filterImageFilesForPageUpload(files);
-  const skippedNonImage = files.length - images.length;
-  if (images.length === 0) {
-    return { created: [], skippedNonImage };
-  }
-
-  const sorted = parseAndSortPageFiles(images);
-  let currentProject = project;
-  const created: PageNode[] = [];
-
-  for (const parsed of sorted) {
-    const displayName = displayNameFromParsedPageFile(parsed);
-    const node = await createPageNode(currentProject, displayName, { isSpread: parsed.isSpread });
-    await addPageRevisionFromFile(node, parsed.file, 'v1');
-    const fresh = await lyreflyDb.projects.get(project.id);
-    if (fresh) currentProject = fresh;
-    created.push(node);
-  }
-
-  notifyLyreflyLocalChange({ immediate: true });
-  return { created, skippedNonImage };
 }
 
 export async function addPageRevisionFromFile(
@@ -354,30 +353,6 @@ export async function addPageRevisionFromFile(
   await markLyreflyDirtyRow('page_node', pageNode.id, 'upsert', pageNode.projectId);
   notifyLyreflyLocalChange();
   return revision;
-}
-
-export async function setPageRevisionStage(
-  revision: PageRevision,
-  stage: PageRevisionStage,
-): Promise<PageRevision> {
-  const node = await lyreflyDb.pageNodes.get(revision.pageNodeId);
-  const updated = { ...revision, stage };
-  await lyreflyDb.pageRevisions.put(updated);
-  await markLyreflyDirtyRow('page_revision', updated.id, 'upsert', node?.projectId);
-  notifyLyreflyLocalChange();
-  return updated;
-}
-
-export async function setActivePageRevision(pageNode: PageNode, revisionId: string): Promise<PageNode> {
-  const updated: PageNode = {
-    ...pageNode,
-    activeRevisionId: revisionId,
-    updatedAt: new Date().toISOString(),
-  };
-  await lyreflyDb.pageNodes.put(updated);
-  await markLyreflyDirtyRow('page_node', updated.id, 'upsert', pageNode.projectId);
-  notifyLyreflyLocalChange();
-  return updated;
 }
 
 export async function loadVisualDevBlobUrl(assetId: string): Promise<string | null> {

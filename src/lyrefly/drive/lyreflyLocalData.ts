@@ -35,7 +35,13 @@ export async function writeLyreflyLocalPayload(payload: LyreflySyncPayload): Pro
         if (isNewer(row, await lyreflyDb.personas.get(row.id))) await lyreflyDb.personas.put(row);
       }
       for (const row of series) {
-        if (isNewer(row, await lyreflyDb.series.get(row.id))) await lyreflyDb.series.put(row);
+        const current = await lyreflyDb.series.get(row.id);
+        const preservedBrandKit =
+          current &&
+          row.updatedAt === current.updatedAt &&
+          !current.brandKit &&
+          Boolean(row.brandKit);
+        if (isNewer(row, current) || preservedBrandKit) await lyreflyDb.series.put(row);
       }
       for (const row of accounts) {
         if (isNewer(row, await lyreflyDb.accounts.get(row.id))) await lyreflyDb.accounts.put(row);

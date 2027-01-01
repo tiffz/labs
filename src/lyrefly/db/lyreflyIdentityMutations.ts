@@ -6,6 +6,7 @@ import { lyreflyDb } from './lyreflyDb';
 import { notifyLyreflyLocalChange } from './lyreflyChangeBus';
 import { saveLyreflyProject } from './lyreflyProjectMutations';
 import type { ComicProject, LyreflyAccount, LyreflyPersona, LyreflySeries } from '../types';
+import type { LyreflyBrandKit } from '../studio/types';
 import { classifyLyreflyLink } from '../utils/lyreflyAccountUrl';
 
 const now = (): string => new Date().toISOString();
@@ -24,16 +25,14 @@ export async function createLyreflySeries(title: string): Promise<LyreflySeries>
   return row;
 }
 
-export async function renameLyreflyPersona(persona: LyreflyPersona, name: string): Promise<void> {
-  if (!name.trim() || name.trim() === persona.name) return;
-  await lyreflyDb.personas.put({ ...persona, name: name.trim(), updatedAt: now() });
+export async function updateLyreflySeriesBrandKit(
+  series: LyreflySeries,
+  brandKit: LyreflyBrandKit | null,
+): Promise<LyreflySeries> {
+  const updated: LyreflySeries = { ...series, brandKit, updatedAt: now() };
+  await lyreflyDb.series.put(updated);
   notifyLyreflyLocalChange();
-}
-
-export async function renameLyreflySeries(series: LyreflySeries, title: string): Promise<void> {
-  if (!title.trim() || title.trim() === series.title) return;
-  await lyreflyDb.series.put({ ...series, title: title.trim(), updatedAt: now() });
-  notifyLyreflyLocalChange();
+  return updated;
 }
 
 export type AddAccountResult = { ok: true; account: LyreflyAccount } | { ok: false; reason: string };

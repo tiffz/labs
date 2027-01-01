@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactElement } f
 
 import { loadRevisionBlobUrl, loadVisualDevBlobUrl } from '../db/lyreflyProjectMutations';
 import { coverInitialFromTitle, coverPaletteForProject } from '../design/lyreflyCoverPalette';
+import { loadPageDisplayBlobUrl } from '../studio/storage/lyreflyCanvasStorage';
 import type { ComicProject, LyreflyAssetRef } from '../types';
 
 export type LyreflyShelfCoverProps = {
   project: ComicProject;
+  /** Cover page node id when a live studio canvas composite exists. */
+  coverPageNodeId?: string;
   /** Active revision on the front cover page when available. */
   coverRevisionId?: string;
   /** Newest concept-art image when no cover page art exists. */
@@ -24,6 +27,7 @@ async function loadCoverRefUrl(ref: LyreflyAssetRef): Promise<string | null> {
 
 export function LyreflyShelfCover({
   project,
+  coverPageNodeId,
   coverRevisionId,
   conceptAssetId,
 }: LyreflyShelfCoverProps): ReactElement {
@@ -36,21 +40,29 @@ export function LyreflyShelfCover({
     let objectUrl: string | null = null;
 
     void (async () => {
-      if (project.coverRef) {
-        objectUrl = await loadCoverRefUrl(project.coverRef);
+      let loaded: string | null = null;
+      if (coverPageNodeId) {
+        loaded = await loadPageDisplayBlobUrl(coverPageNodeId, coverRevisionId);
+      } else if (project.coverRef) {
+        loaded = await loadCoverRefUrl(project.coverRef);
       } else if (coverRevisionId) {
-        objectUrl = await loadRevisionBlobUrl(coverRevisionId);
+        loaded = await loadRevisionBlobUrl(coverRevisionId);
       } else if (conceptAssetId) {
-        objectUrl = await loadVisualDevBlobUrl(conceptAssetId);
+        loaded = await loadVisualDevBlobUrl(conceptAssetId);
       }
-      if (!cancelled) setCoverUrl(objectUrl);
+      if (cancelled) {
+        if (loaded) URL.revokeObjectURL(loaded);
+        return;
+      }
+      objectUrl = loaded;
+      setCoverUrl(loaded);
     })();
 
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [conceptAssetId, coverRevisionId, project.coverRef]);
+  }, [conceptAssetId, coverPageNodeId, coverRevisionId, project.coverRef, project.updatedAt]);
 
   const style = useMemo((): CSSProperties | undefined => {
     if (coverUrl) return undefined;
