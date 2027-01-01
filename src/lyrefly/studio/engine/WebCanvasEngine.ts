@@ -21,10 +21,8 @@ import {
   releaseViewportScratchPair, renderViewportFrame, type CompositeDeps, type ViewportScratchPair,
 } from './webCanvasCompositor';
 import { exportCompositePngBytes, exportLayerPngBytes, flushDirtyTilesIntoDoc, hydrateDocumentAssets } from './webCanvasPersistence';
-import {
-  paintPlanAcrossTiles, rerenderStrokeLogIntoTiles, resolveStrokeCompositeOp,
-  runCloseAndFillOnTiles, runLassoFillOnTiles, runSmartBucketOnTiles,
-} from './webCanvasToolOps';
+import { WebCanvasFlattingController } from './webCanvasFlattingOps';
+import { paintPlanAcrossTiles, rerenderStrokeLogIntoTiles, resolveStrokeCompositeOp, runLassoFillOnTiles } from './webCanvasToolOps';
 import { computeFitToViewTransform, sampleCanvasPixelHex, screenPointToCanvas } from './webCanvasViewport';
 import {
   createBlankCanvasDoc, type BrushPreset, type CanvasLayerSpec, type ComicPanelFrame,
@@ -44,6 +42,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   private doc: LyreflyCanvasDoc = createBlankCanvasDoc({ pageNodeId: 'empty', width: 1200, height: 1800 });
   private tiles = new SparseTileStore(1200, 1800);
+  private flatting = new WebCanvasFlattingController();
   private loader: CanvasTileLoader | null = null;
   private unhydratedTiles = new Set<string>();
   private loadGeneration = 0;
@@ -57,7 +56,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private color = '#171717';
   private activeLayerId = 'layer-inks';
   private flattingOpts: FlattingOptions = {
-    color: '#e40071', expandPx: 2, gapClosePx: 2, tolerance: 28, useReferenceLayers: true, eraseMode: false,
+    color: '#e40071', expandPx: 2, gapClosePx: 4, tolerance: 28, useReferenceLayers: true, eraseMode: false, continuousDragFill: true,
   };
   private penOnlyMode = false;
   private clipToPanels = false;
@@ -116,6 +115,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     }
     this.inputCtrl?.destroy();
     this.inputCtrl = null;
+    this.flatting.dispose();
     this.tiles.dispose();
     releaseViewportScratchPair(this.viewportScratch);
     this.viewportScratch = null;
@@ -152,6 +152,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     linkedLegacyRevisionId?: string | null,
   ): Promise<void> {
     const gen = ++this.loadGeneration;
+    this.flatting.clearCache();
     this.tiles.dispose();
     this.unhydratedTiles.clear();
     this.linkedRevisionImages.clear();
@@ -200,6 +201,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
       selectedPanelId: null,
       isDrawing: this.isDrawing,
       lastPointerType: this.lastPointerType,
+      scribbleCount: this.flatting.getScribbleCount(),
+      missedPocketCount: this.flatting.getMissedPockets().length,
     };
   }
 
@@ -283,22 +286,25 @@ export class WebCanvasEngine implements CanvasEnginePort {
     return this.brush.grainBlobId ? this.brushImageCache.get(this.brush.grainBlobId) ?? null : null;
   }
 
+  private flattingCtx() {
+    return {
+      doc: this.doc, tiles: this.tiles, linkedRevisionImages: this.linkedRevisionImages,
+      layer: this.activeRasterLayer(), color: this.color, brushSize: this.brush.params.size,
+      opts: this.flattingOpts, onMutated: () => this.markDirtyAndRedraw(), onRedraw: () => this.scheduleRender(),
+    };
+  }
+
   private handlePointerStart(sample: InputSample): void {
     this.lastPointerType = sample.pointerType;
     if (this.tool === 'hand') return;
     if (this.tool === 'eyedropper') return this.pickColorAt(sample.x, sample.y);
-    if (this.tool === 'bucket') return this.applySmartBucket(sample.x, sample.y);
+    const flatRes = this.flatting.handlePointerStart(this.tool, sample, this.flattingCtx());
+    if (flatRes !== 'pass') { if (flatRes === 'handled-drawing') { this.isDrawing = true; this.emitState(); } return; }
     if (this.tool === 'lasso-fill' || this.tool === 'close-fill') {
-      this.isDrawing = true;
-      this.lassoPoints = [{ x: sample.x, y: sample.y }];
-      this.emitState();
-      return this.scheduleRender();
+      this.isDrawing = true; this.lassoPoints = [{ x: sample.x, y: sample.y }]; this.emitState(); return this.scheduleRender();
     }
     if (this.tool === 'gradient' || this.tool === 'panel-cut') {
-      this.isDrawing = true;
-      this.dragLine = { p0: { x: sample.x, y: sample.y }, p1: { x: sample.x, y: sample.y } };
-      this.emitState();
-      return this.scheduleRender();
+      this.isDrawing = true; this.dragLine = { p0: { x: sample.x, y: sample.y }, p1: { x: sample.x, y: sample.y } }; this.emitState(); return this.scheduleRender();
     }
     if (this.tool === 'letter') return this.startBubbleDrag(sample.x, sample.y);
     this.beginStroke(sample);
@@ -307,54 +313,36 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private handlePointerMove(samples: InputSample[], predicted: InputSample[]): void {
     const last = samples[samples.length - 1];
     if (!last) return;
-    if (this.tool === 'lasso-fill' || this.tool === 'close-fill') {
-      for (const s of samples) this.lassoPoints.push({ x: s.x, y: s.y });
-      return this.scheduleRender();
-    }
-    if ((this.tool === 'gradient' || this.tool === 'panel-cut') && this.dragLine) {
-      this.dragLine.p1 = { x: last.x, y: last.y };
-      return this.scheduleRender();
-    }
+    if (this.flatting.handlePointerMove(this.tool, samples, this.flattingCtx())) return;
+    if (this.tool === 'lasso-fill' || this.tool === 'close-fill') { for (const s of samples) this.lassoPoints.push({ x: s.x, y: s.y }); return this.scheduleRender(); }
+    if ((this.tool === 'gradient' || this.tool === 'panel-cut') && this.dragLine) { this.dragLine.p1 = { x: last.x, y: last.y }; return this.scheduleRender(); }
     if (this.tool === 'letter' && this.draggingBubble) {
       const d = this.draggingBubble;
-      const x = d.part === 'tail' ? last.x : last.x - d.offsetX;
-      const y = d.part === 'tail' ? last.y : last.y - d.offsetY;
-      this.updateDocument((doc) => moveBubbleInDoc(doc, d.layerId, d.bubbleId, d.part, x, y));
+      this.updateDocument((doc) => moveBubbleInDoc(doc, d.layerId, d.bubbleId, d.part, d.part === 'tail' ? last.x : last.x - d.offsetX, d.part === 'tail' ? last.y : last.y - d.offsetY));
       return;
     }
     this.extendStroke(samples, predicted);
   }
 
   private handlePointerEnd(sample: InputSample): void {
+    if (this.flatting.handlePointerEnd(this.tool, this.flattingCtx())) { this.isDrawing = false; this.emitState(); return; }
     if (this.tool === 'lasso-fill' || this.tool === 'close-fill') {
-      this.isDrawing = false;
-      const pts = [...this.lassoPoints];
-      this.lassoPoints = [];
-      if (this.tool === 'lasso-fill') this.applyLassoFill(pts);
-      else this.applyCloseAndFill(pts);
+      this.isDrawing = false; const pts = [...this.lassoPoints]; this.lassoPoints = [];
+      if (this.tool === 'lasso-fill') this.applyLassoFill(pts); else this.applyCloseAndFill(pts);
       return this.emitState();
     }
     if ((this.tool === 'gradient' || this.tool === 'panel-cut') && this.dragLine) {
-      this.isDrawing = false;
-      const { p0, p1 } = this.dragLine;
-      this.dragLine = null;
+      this.isDrawing = false; const { p0, p1 } = this.dragLine; this.dragLine = null;
       if (this.tool === 'gradient' && Math.hypot(p1.x - p0.x, p1.y - p0.y) >= 10) {
         let nextId = this.activeLayerId;
-        this.updateDocument((doc) => {
-          const res = upsertGradientDragInDoc(doc, this.activeLayerId, this.color, p0, p1);
-          nextId = res.gradientLayerId;
-          return res.doc;
-        });
+        this.updateDocument((doc) => { const res = upsertGradientDragInDoc(doc, this.activeLayerId, this.color, p0, p1); nextId = res.gradientLayerId; return res.doc; });
         this.activeLayerId = nextId;
       } else if (this.tool === 'panel-cut' && Math.hypot(p1.x - p0.x, p1.y - p0.y) >= 20) {
         this.updateDocument((doc) => slicePanelsInDoc(doc, p0, p1));
       }
       return this.emitState();
     }
-    if (this.tool === 'letter') {
-      this.draggingBubble = null;
-      return;
-    }
+    if (this.tool === 'letter') { this.draggingBubble = null; return; }
     if (sample) this.endStroke();
   }
 
@@ -370,14 +358,9 @@ export class WebCanvasEngine implements CanvasEnginePort {
     this.predictedSamples = [];
     const r = Math.max(0.5, this.bristleState.prevWidth * 0.45);
     paintPlanAcrossTiles(
-      this.tiles,
-      layer,
+      this.tiles, layer,
       { fromX: sample.x, fromY: sample.y, toX: sample.x + 0.1, toY: sample.y + 0.1, fromRadius: r, toRadius: r, angle: sample.azimuth, alpha: 1, filaments: [] },
-      kind,
-      this.color,
-      this.brush.params,
-      this.currentTipImage(),
-      this.currentGrainImage(),
+      kind, this.color, this.brush.params, this.currentTipImage(), this.currentGrainImage(),
     );
     this.emitState();
     this.scheduleRender();
@@ -393,9 +376,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     for (const s of samples) {
       this.currentStrokeSamples.push(s);
       const plans = advanceBrushStroke(this.bristleState, s, this.brush.params, kind);
-      for (const plan of plans) {
-        paintPlanAcrossTiles(this.tiles, layer, plan, kind, this.color, this.brush.params, tip, grain);
-      }
+      for (const plan of plans) paintPlanAcrossTiles(this.tiles, layer, plan, kind, this.color, this.brush.params, tip, grain);
     }
     this.predictedSamples = predicted;
     this.scheduleRender();
@@ -407,9 +388,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     const kind = this.tool === 'eraser' ? 'eraser' : this.brush.kind;
     if (layer && this.bristleState) {
       const lift = buildLiftTaperPlan(this.bristleState, this.brush.params, kind);
-      if (lift) {
-        paintPlanAcrossTiles(this.tiles, layer, lift, kind, this.color, this.brush.params, this.currentTipImage(), this.currentGrainImage());
-      }
+      if (lift) paintPlanAcrossTiles(this.tiles, layer, lift, kind, this.color, this.brush.params, this.currentTipImage(), this.currentGrainImage());
     }
     this.isDrawing = false;
     this.predictedSamples = [];
@@ -417,13 +396,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
       this.dirty = true;
       this.strokesCommitted += 1;
       this.callbacks.onStrokeComplete?.(layer.id, {
-        id: crypto.randomUUID(),
-        brushId: this.brush.id,
-        brushKind: kind,
-        color: this.color,
-        params: { ...this.brush.params },
-        samples: this.currentStrokeSamples,
-        createdAt: new Date().toISOString(),
+        id: crypto.randomUUID(), brushId: this.brush.id, brushKind: kind, color: this.color,
+        params: { ...this.brush.params }, samples: this.currentStrokeSamples, createdAt: new Date().toISOString(),
       });
     }
     this.bristleState = null;
@@ -434,14 +408,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   cancelActiveStroke(): void {
     if (!this.isDrawing && this.lassoPoints.length === 0 && !this.dragLine) return;
+    this.flatting.endContinuousDragFill(this.tiles);
     this.tiles.rollbackStrokeAccumulation();
-    this.isDrawing = false;
-    this.bristleState = null;
-    this.currentStrokeSamples = [];
-    this.predictedSamples = [];
-    this.lassoPoints = [];
-    this.dragLine = null;
-    this.draggingBubble = null;
+    this.isDrawing = false; this.bristleState = null; this.currentStrokeSamples = [];
+    this.predictedSamples = []; this.lassoPoints = []; this.dragLine = null; this.draggingBubble = null;
     this.emitState();
     this.scheduleRender();
   }
@@ -463,23 +433,61 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   applyLassoFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void {
     const layer = this.activeRasterLayer();
-    if (layer && runLassoFillOnTiles(this.doc, this.tiles, layer, points, { ...this.flattingOpts, ...opts })) {
-      this.markDirtyAndRedraw();
-    }
+    if (layer && runLassoFillOnTiles(this.doc, this.tiles, layer, points, { ...this.flattingOpts, ...opts })) this.markDirtyAndRedraw();
   }
 
   applySmartBucket(canvasX: number, canvasY: number, opts?: Partial<FlattingOptions>): void {
     const layer = this.activeRasterLayer();
-    if (layer && runSmartBucketOnTiles(this.doc, this.tiles, this.linkedRevisionImages, layer, canvasX, canvasY, { ...this.flattingOpts, ...opts })) {
-      this.markDirtyAndRedraw();
-    }
+    if (!layer) return;
+    void this.flatting.runSmartBucket(this.doc, this.tiles, this.linkedRevisionImages, layer, canvasX, canvasY, { ...this.flattingOpts, ...opts }).then((res) => { if (res) this.markDirtyAndRedraw(); });
   }
 
   applyCloseAndFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void {
     const layer = this.activeRasterLayer();
-    if (layer && runCloseAndFillOnTiles(this.doc, this.tiles, this.linkedRevisionImages, layer, points, { ...this.flattingOpts, ...opts })) {
-      this.markDirtyAndRedraw();
-    }
+    if (!layer) return;
+    void this.flatting.runCloseAndFill(this.doc, this.tiles, this.linkedRevisionImages, layer, points, { ...this.flattingOpts, ...opts }).then((ok) => { if (ok) this.markDirtyAndRedraw(); });
+  }
+
+  async previewColorDropAtClient(clientX: number, clientY: number, color: string, gapClosePx: number): Promise<void> {
+    const layer = this.activeRasterLayer();
+    if (!layer || !this.displayCanvas) return;
+    const pt = screenPointToCanvas(this.displayCanvas, this.transform, this.doc.width, this.doc.height, clientX, clientY);
+    await this.flatting.previewColorDrop(this.doc, this.tiles, this.linkedRevisionImages, layer, pt.x, pt.y, color, { ...this.flattingOpts, color, gapClosePx }, () => this.scheduleRender());
+  }
+
+  commitColorDrop(): void {
+    const layer = this.activeRasterLayer();
+    if (layer && this.flatting.commitColorDrop(this.tiles, layer)) this.markDirtyAndRedraw();
+    else this.scheduleRender();
+  }
+
+  cancelColorDrop(): void { this.flatting.cancelColorDrop(); this.scheduleRender(); }
+  setScribbleClearMode(enabled: boolean): void { this.flatting.setScribbleClearMode(enabled); }
+  clearFlattingScribbles(): void { this.flatting.clearScribbles(); this.emitState(); this.scheduleRender(); }
+  clearMissedFlatPockets(): void { this.flatting.clearMissedPockets(); this.emitState(); this.scheduleRender(); }
+
+  async solveFlattingScribbles(): Promise<number> {
+    const layer = this.activeRasterLayer();
+    if (!layer) return 0;
+    const filled = await this.flatting.solveAndCommitScribbles(this.doc, this.tiles, this.linkedRevisionImages, layer, this.flattingOpts);
+    if (filled > 0) this.markDirtyAndRedraw(); else { this.emitState(); this.scheduleRender(); }
+    return filled;
+  }
+
+  async huntMissedFlatPockets(): Promise<number> {
+    const layer = this.activeRasterLayer();
+    if (!layer) return 0;
+    const pockets = await this.flatting.huntMissedPockets(this.doc, this.tiles, this.linkedRevisionImages, layer, this.flattingOpts);
+    this.emitState(); this.scheduleRender();
+    return pockets.length;
+  }
+
+  async autoFillMissedFlatPockets(): Promise<number> {
+    const layer = this.activeRasterLayer();
+    if (!layer) return 0;
+    const filled = await this.flatting.autoFillMissedPockets(this.doc, this.tiles, this.linkedRevisionImages, layer, this.flattingOpts);
+    if (filled > 0) this.markDirtyAndRedraw(); else { this.emitState(); this.scheduleRender(); }
+    return filled;
   }
 
   private startBubbleDrag(canvasX: number, canvasY: number): void {
@@ -488,11 +496,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (!hit || !letterLayer) return this.selectBubble(null);
     this.selectBubble(hit.bubble.id);
     this.draggingBubble = {
-      layerId: letterLayer.id,
-      bubbleId: hit.bubble.id,
-      part: hit.kind,
-      offsetX: hit.kind === 'body' ? canvasX - hit.bubble.x : 0,
-      offsetY: hit.kind === 'body' ? canvasY - hit.bubble.y : 0,
+      layerId: letterLayer.id, bubbleId: hit.bubble.id, part: hit.kind,
+      offsetX: hit.kind === 'body' ? canvasX - hit.bubble.x : 0, offsetY: hit.kind === 'body' ? canvasY - hit.bubble.y : 0,
     };
   }
 
@@ -500,10 +505,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     const comp = composePageToCanvas(this.compositeDeps(), true);
     const hex = sampleCanvasPixelHex(comp, canvasX, canvasY);
     releaseCanvas(comp);
-    if (hex) {
-      this.setColor(hex);
-      this.callbacks.onColorPicked?.(hex);
-    }
+    if (hex) { this.setColor(hex); this.callbacks.onColorPicked?.(hex); }
   }
 
   upsertBubble(layerId: string, bubble: ComicSpeechBubble): void { this.updateDocument((doc) => upsertBubbleInDoc(doc, layerId, bubble)); this.selectBubble(bubble.id); }
@@ -543,11 +545,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     };
   }
 
-  private markDirtyAndRedraw(): void {
-    this.dirty = true;
-    this.emitState();
-    this.scheduleRender();
-  }
+  private markDirtyAndRedraw(): void { this.dirty = true; this.emitState(); this.scheduleRender(); }
 
   private scheduleRender(): void {
     if (this.rafId !== null || typeof requestAnimationFrame === 'undefined') return;
@@ -556,34 +554,22 @@ export class WebCanvasEngine implements CanvasEnginePort {
       if (this.displayCanvas && this.displayCtx) {
         const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
         renderViewportFrame(
-          this.displayCanvas,
-          this.displayCtx,
-          this.compositeDeps(),
+          this.displayCanvas, this.displayCtx, this.compositeDeps(),
           {
-            transform: this.transform,
-            bleedGuides: this.bleedGuides,
-            isDrawing: this.isDrawing,
-            tool: this.tool,
-            color: this.color,
-            bristleState: this.bristleState,
-            predictedSamples: this.predictedSamples,
-            lassoPoints: this.lassoPoints,
-            flattingOpts: this.flattingOpts,
-            dragLine: this.dragLine,
+            transform: this.transform, bleedGuides: this.bleedGuides, isDrawing: this.isDrawing,
+            tool: this.tool, color: this.color, bristleState: this.bristleState, predictedSamples: this.predictedSamples,
+            lassoPoints: this.lassoPoints, flattingOpts: this.flattingOpts, dragLine: this.dragLine,
+            flattingOverlay: this.flatting.getOverlay(),
           },
           this.viewportScratch,
         );
         if (typeof performance !== 'undefined') {
           const elapsed = performance.now() - t0;
-          this.lastFrameMs = elapsed;
-          this.frameTimeSumMs += elapsed;
-          this.framesRendered += 1;
+          this.lastFrameMs = elapsed; this.frameTimeSumMs += elapsed; this.framesRendered += 1;
         }
       }
     });
   }
 
-  private emitState(): void {
-    this.callbacks.onStateChange?.(this.getState());
-  }
+  private emitState(): void { this.callbacks.onStateChange?.(this.getState()); }
 }

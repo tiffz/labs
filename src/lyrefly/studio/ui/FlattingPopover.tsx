@@ -1,7 +1,10 @@
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import CleaningServicesIcon from '@mui/icons-material/CleaningServices';
 import FormatColorFillIcon from '@mui/icons-material/FormatColorFill';
 import GestureIcon from '@mui/icons-material/Gesture';
 import GradientIcon from '@mui/icons-material/Gradient';
+import PaletteIcon from '@mui/icons-material/Palette';
+import SearchIcon from '@mui/icons-material/Search';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import Divider from '@mui/material/Divider';
@@ -24,6 +27,8 @@ export type FlattingPopoverProps = {
   gradientColorEnd: string;
   onChangeGradientColorEnd: (hex: string) => void;
   onAddLiveGradientLayer: () => void;
+  onHuntMissedPockets?: () => void;
+  missedPocketCount?: number;
 };
 
 export function FlattingPopover({
@@ -36,7 +41,15 @@ export function FlattingPopover({
   gradientColorEnd,
   onChangeGradientColorEnd,
   onAddLiveGradientLayer,
+  onHuntMissedPockets,
+  missedPocketCount = 0,
 }: FlattingPopoverProps): ReactElement {
+  const showGapControls =
+    activeTool === 'bucket' ||
+    activeTool === 'close-fill' ||
+    activeTool === 'scribble-flat' ||
+    activeTool === 'unfill-sweep';
+
   return (
     <AnchoredPopover
       open={Boolean(anchorEl)}
@@ -84,6 +97,26 @@ export function FlattingPopover({
           </button>
           <button
             type="button"
+            aria-pressed={activeTool === 'scribble-flat'}
+            className={`lyrefly-tool-tile ${activeTool === 'scribble-flat' ? 'lyrefly-tool-tile--active' : ''}`}
+            onClick={() => onSelectTool('scribble-flat')}
+            data-testid="lyrefly-tool-scribble-flat"
+          >
+            <PaletteIcon fontSize="small" />
+            <span>Quick-Flat</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTool === 'unfill-sweep'}
+            className={`lyrefly-tool-tile ${activeTool === 'unfill-sweep' ? 'lyrefly-tool-tile--active' : ''}`}
+            onClick={() => onSelectTool('unfill-sweep')}
+            data-testid="lyrefly-tool-unfill-sweep"
+          >
+            <CleaningServicesIcon fontSize="small" />
+            <span>Sweep Gaps</span>
+          </button>
+          <button
+            type="button"
             aria-pressed={activeTool === 'gradient'}
             className={`lyrefly-tool-tile ${activeTool === 'gradient' ? 'lyrefly-tool-tile--active' : ''}`}
             onClick={() => onSelectTool('gradient')}
@@ -114,8 +147,18 @@ export function FlattingPopover({
           </Stack>
         ) : null}
 
-        {activeTool === 'bucket' || activeTool === 'close-fill' ? (
-          <Stack spacing={1}>
+        {showGapControls ? (
+          <Stack spacing={0.85}>
+            {activeTool === 'scribble-flat' ? (
+              <Typography variant="caption" color="text.secondary">
+                Paint quick color dashes inside shapes, then click Solve flats to color every region at once.
+              </Typography>
+            ) : null}
+            {activeTool === 'unfill-sweep' ? (
+              <Typography variant="caption" color="text.secondary">
+                Brush over tiny white crevices to fill missed specks without painting over existing flats.
+              </Typography>
+            ) : null}
             <FormControlLabel
               control={
                 <Checkbox
@@ -126,6 +169,18 @@ export function FlattingPopover({
               }
               label={<Typography variant="body2">Use Reference ink layer</Typography>}
             />
+            {activeTool === 'bucket' ? (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={Boolean(flattingOptions.continuousDragFill)}
+                    onChange={(_, checked) => onChangeFlattingOptions({ continuousDragFill: checked })}
+                  />
+                }
+                label={<Typography variant="body2">Continuous drag-fill</Typography>}
+              />
+            ) : null}
             <div className="lyrefly-studio-slider-row">
               <div className="lyrefly-studio-slider-row__head">
                 <span>Gap closing</span>
@@ -134,7 +189,7 @@ export function FlattingPopover({
               <AppSlider
                 size="small"
                 min={0}
-                max={6}
+                max={28}
                 step={1}
                 value={flattingOptions.gapClosePx}
                 aria-label="Gap closing pixels"
@@ -143,7 +198,7 @@ export function FlattingPopover({
             </div>
             <div className="lyrefly-studio-slider-row">
               <div className="lyrefly-studio-slider-row__head">
-                <span>Expand under ink</span>
+                <span>Tuck under ink</span>
                 <span className="lyrefly-studio-slider-row__val">{flattingOptions.expandPx} px</span>
               </div>
               <AppSlider
@@ -156,6 +211,20 @@ export function FlattingPopover({
                 onChange={(e) => onChangeFlattingOptions({ expandPx: Number(e.target.value) })}
               />
             </div>
+            {onHuntMissedPockets ? (
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<SearchIcon fontSize="small" />}
+                onClick={() => {
+                  onHuntMissedPockets();
+                  onClose();
+                }}
+                data-testid="lyrefly-hunt-gaps-btn"
+              >
+                {missedPocketCount > 0 ? `Find missed spots (${missedPocketCount})` : 'Find missed spots'}
+              </Button>
+            ) : null}
           </Stack>
         ) : null}
 

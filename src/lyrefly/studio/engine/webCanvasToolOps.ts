@@ -2,12 +2,7 @@
  * Raster stroke & flatting execution helpers for WebCanvasEngine.
  */
 import { stampImportedBrush } from './brushImporters';
-import {
-  computeCloseAndFillMask,
-  computeSmartBucketMask,
-  renderLassoPolygonToCanvas,
-  renderMaskToCanvas,
-} from './comicFlatting';
+import { renderLassoPolygonToCanvas } from './comicFlatting';
 import {
   advanceBrushStroke,
   buildLiftTaperPlan,
@@ -240,56 +235,5 @@ export function runLassoFillOnTiles(
       : 'source-over';
   tiles.commitCanvasRegionToLayer(layer.id, painted.canvas, painted.bounds, op);
   releaseCanvas(painted.canvas);
-  return true;
-}
-
-export function runSmartBucketOnTiles(
-  doc: LyreflyCanvasDoc,
-  tiles: SparseTileStore,
-  linkedRevisionImages: Map<string, HTMLImageElement>,
-  layer: CanvasLayerSpec,
-  canvasX: number,
-  canvasY: number,
-  opts: FlattingOptions,
-): boolean {
-  const refData = buildReferenceImageData(doc, tiles, linkedRevisionImages, layer);
-  const targetCanvas = tiles.materializeLayerCanvas(layer.id);
-  const targetCtx = targetCanvas.getContext('2d', { willReadFrequently: true });
-  const targetData = targetCtx ? targetCtx.getImageData(0, 0, doc.width, doc.height).data : null;
-  releaseCanvas(targetCanvas);
-
-  const result = computeSmartBucketMask(refData, targetData, doc.width, doc.height, canvasX, canvasY, opts);
-  if (result.filledPixels === 0) return false;
-  const maskCanvas = renderMaskToCanvas(result, doc.width, doc.height, opts.color);
-  tiles.commitCanvasRegionToLayer(
-    layer.id,
-    maskCanvas,
-    { minX: result.minX, minY: result.minY, maxX: result.maxX, maxY: result.maxY },
-    layer.alphaLock ? 'source-atop' : 'source-over',
-  );
-  releaseCanvas(maskCanvas);
-  return true;
-}
-
-export function runCloseAndFillOnTiles(
-  doc: LyreflyCanvasDoc,
-  tiles: SparseTileStore,
-  linkedRevisionImages: Map<string, HTMLImageElement>,
-  layer: CanvasLayerSpec,
-  points: Array<{ x: number; y: number }>,
-  opts: FlattingOptions,
-): boolean {
-  if (points.length < 3) return false;
-  const refData = buildReferenceImageData(doc, tiles, linkedRevisionImages, layer);
-  const result = computeCloseAndFillMask(refData, doc.width, doc.height, points, opts);
-  if (result.filledPixels === 0) return false;
-  const maskCanvas = renderMaskToCanvas(result, doc.width, doc.height, opts.color);
-  tiles.commitCanvasRegionToLayer(
-    layer.id,
-    maskCanvas,
-    { minX: result.minX, minY: result.minY, maxX: result.maxX, maxY: result.maxY },
-    layer.alphaLock ? 'source-atop' : 'source-over',
-  );
-  releaseCanvas(maskCanvas);
   return true;
 }

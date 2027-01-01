@@ -37,6 +37,7 @@ import type { ComicSpeechBubble } from '../types';
 import { BookAndExportSheet } from './BookAndExportSheet';
 import { BrushFeelPopover } from './BrushFeelPopover';
 import { ComicLettersPanelsPopover } from './ComicLettersPanelsPopover';
+import { FlattingOverlayHud } from './FlattingOverlayHud';
 import { FlattingPopover } from './FlattingPopover';
 import { LayersPopover } from './LayersPopover';
 import { PageFilmstripBar } from './PageFilmstripBar';
@@ -261,6 +262,9 @@ export default function DrawingStudio({
         onTogglePopover={togglePopover}
         onToggleDrawer={(kind) => setOpenDrawer((d) => (d === kind ? null : kind))}
         onOpenBookSheet={() => setBookSheetOpen(true)}
+        onColorDropMove={ctrl.flatting.handleColorDropMove}
+        onColorDropCommit={ctrl.flatting.handleColorDropCommit}
+        onColorDropCancel={ctrl.flatting.handleColorDropCancel}
       />
 
       {ctrl.multiTabNotice ? (
@@ -285,6 +289,19 @@ export default function DrawingStudio({
             onFitToView={ctrl.fitToView}
           />
         ) : null}
+
+        <FlattingOverlayHud
+          activeTool={ctrl.activeTool}
+          scribbleCount={ctrl.snapshot.scribbleCount}
+          scribbleBgMode={ctrl.flatting.scribbleBgMode}
+          onToggleScribbleBgMode={ctrl.flatting.toggleScribbleBgMode}
+          onClearScribbles={ctrl.flatting.clearScribbles}
+          onSolveScribbles={ctrl.flatting.solveScribbles}
+          missedPocketCount={ctrl.snapshot.missedPocketCount}
+          onAutoFillMissedPockets={ctrl.flatting.autoFillMissedPockets}
+          onDismissMissedPockets={ctrl.flatting.dismissMissedPockets}
+          colorDropState={ctrl.flatting.colorDropState}
+        />
 
         <main
           id="main"
@@ -405,6 +422,8 @@ export default function DrawingStudio({
         gradientColorEnd={ctrl.gradientColorEnd}
         onChangeGradientColorEnd={ctrl.setGradientColorEnd}
         onAddLiveGradientLayer={ctrl.addLiveGradientLayer}
+        onHuntMissedPockets={ctrl.flatting.huntMissedPockets}
+        missedPocketCount={ctrl.snapshot.missedPocketCount}
       />
 
       <TexturesPopover

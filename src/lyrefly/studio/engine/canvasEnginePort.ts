@@ -35,6 +35,8 @@ export interface CanvasEngineStateSnapshot {
   selectedPanelId: string | null;
   isDrawing: boolean;
   lastPointerType: 'pen' | 'mouse' | 'touch' | null;
+  scribbleCount: number;
+  missedPocketCount: number;
 }
 
 export interface CanvasEngineCallbacks {
@@ -130,6 +132,15 @@ export interface CanvasEnginePort {
   applyLassoFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void;
   applySmartBucket(canvasX: number, canvasY: number, opts?: Partial<FlattingOptions>): void;
   applyCloseAndFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void;
+  previewColorDropAtClient(clientX: number, clientY: number, color: string, gapClosePx: number): Promise<void>;
+  commitColorDrop(): void;
+  cancelColorDrop(): void;
+  setScribbleClearMode(enabled: boolean): void;
+  clearFlattingScribbles(): void;
+  solveFlattingScribbles(): Promise<number>;
+  huntMissedFlatPockets(): Promise<number>;
+  autoFillMissedFlatPockets(): Promise<number>;
+  clearMissedFlatPockets(): void;
 
   /** Live vector / procedural layer helpers. */
   upsertBubble(layerId: string, bubble: ComicSpeechBubble): void;
