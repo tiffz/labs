@@ -132,3 +132,39 @@ export async function exportLayerPngBytes(deps: CompositeDeps): Promise<LayerPng
   }
   return out;
 }
+
+export async function preloadDocumentTextures(
+  doc: LyreflyCanvasDoc,
+  loader: CanvasTileLoader | null,
+  cache: Map<string, HTMLImageElement>,
+  onLoaded: () => void,
+): Promise<void> {
+  if (!loader?.loadTextureBytes) return;
+  for (const layer of doc.layers) {
+    const assetId = layer.textureConfig?.textureAssetId;
+    if (assetId && !cache.has(assetId)) {
+      const bytes = await loader.loadTextureBytes(assetId);
+      const img = bytes ? await bytesToImage(bytes) : null;
+      if (img) {
+        cache.set(assetId, img);
+        onLoaded();
+      }
+    }
+  }
+}
+
+export function preloadBrushPresetImages(
+  blobIds: Array<string | undefined>,
+  loader: CanvasTileLoader | null,
+  cache: Map<string, HTMLImageElement>,
+): void {
+  if (!loader?.loadBrushBytes) return;
+  for (const blobId of blobIds) {
+    if (blobId && !cache.has(blobId)) {
+      void loader.loadBrushBytes(blobId).then(async (bytes) => {
+        const img = bytes ? await bytesToImage(bytes) : null;
+        if (img) cache.set(blobId, img);
+      });
+    }
+  }
+}

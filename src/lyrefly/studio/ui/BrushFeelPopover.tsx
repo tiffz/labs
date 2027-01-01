@@ -3,7 +3,9 @@ import TuneIcon from '@mui/icons-material/Tune';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
 import Divider from '@mui/material/Divider';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -12,6 +14,7 @@ import { useRef, useState, type ChangeEvent, type ReactElement } from 'react';
 import AnchoredPopover from '../../../shared/components/AnchoredPopover';
 import AppSlider from '../../../shared/components/AppSlider';
 import { useLabsStagedFileUploads } from '../../../shared/upload/useLabsStagedFileUploads';
+import type { QuickShapeSettings } from '../engine/canvasEnginePort';
 import type { BrushPhysicsParams, BrushPreset } from '../types';
 import type { BrushQaDebugState } from './useBrushQaDebug';
 
@@ -27,6 +30,8 @@ export type BrushFeelPopoverProps = {
   onImportBrushFile: (file: File) => Promise<void>;
   onDeleteBrush: (brushId: string) => void;
   brushQa?: BrushQaDebugState;
+  quickShapeSettings?: QuickShapeSettings;
+  onChangeQuickShapeSettings?: (patch: Partial<QuickShapeSettings>) => void;
 };
 
 type SliderRowProps = {
@@ -79,6 +84,8 @@ export function BrushFeelPopover({
   onImportBrushFile,
   onDeleteBrush,
   brushQa,
+  quickShapeSettings,
+  onChangeQuickShapeSettings,
 }: BrushFeelPopoverProps): ReactElement {
   const [showLab, setShowLab] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -283,6 +290,32 @@ export function BrushFeelPopover({
               >
                 Retune current layer ink
               </Button>
+            ) : null}
+            {quickShapeSettings && onChangeQuickShapeSettings ? (
+              <Box sx={{ mt: 1.25 }} data-testid="lyrefly-quickshape-settings">
+                <Divider sx={{ mb: 1 }} />
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={quickShapeSettings.enabled}
+                      onChange={(_, checked) => onChangeQuickShapeSettings({ enabled: checked })}
+                    />
+                  }
+                  label={<Typography variant="body2">QuickShape (hold to snap)</Typography>}
+                />
+                {quickShapeSettings.enabled ? (
+                  <FeelSliderRow
+                    label="Hold delay"
+                    value={quickShapeSettings.holdDelayMs}
+                    min={200}
+                    max={650}
+                    step={20}
+                    display={`${quickShapeSettings.holdDelayMs} ms`}
+                    onChange={(holdDelayMs) => onChangeQuickShapeSettings({ holdDelayMs })}
+                  />
+                ) : null}
+              </Box>
             ) : null}
             {brushQa?.debugVisible ? (
               <Box sx={{ mt: 1.25 }} data-testid="lyrefly-brush-qa-debug">

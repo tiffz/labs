@@ -23,6 +23,7 @@ export interface CanvasInputCallbacks {
   onPointerCancel?(): void;
   onUndoGesture(): void;
   onRedoGesture(): void;
+  onPerfectLockChange?(locked: boolean): void;
 }
 
 interface ActiveTouch {
@@ -78,6 +79,7 @@ export class CanvasInputController {
   private el: HTMLElement;
   private cb: CanvasInputCallbacks;
   private drawingPointerId: number | null = null;
+  private drawingPointerType: 'pen' | 'mouse' | 'touch' | null = null;
   private touches = new Map<number, ActiveTouch>();
   private maxConcurrentTouches = 0;
   private gestureMoved = false;
@@ -89,6 +91,8 @@ export class CanvasInputController {
     transform: ViewportTransform;
   } | null = null;
   private spacePanning = false;
+  private shiftHeld = false;
+  private touchModifierLock = false;
   private panPointerId: number | null = null;
   private panStart: { clientX: number; clientY: number; tx: number; ty: number } | null = null;
 
@@ -116,6 +120,10 @@ export class CanvasInputController {
     window.removeEventListener('keyup', this.onKeyUp);
   }
 
+  private emitPerfectLock(): void {
+    this.cb.onPerfectLockChange?.(this.shiftHeld || this.touchModifierLock);
+  }
+
   private preventTouchDefault = (e: TouchEvent): void => {
     // Prevent Safari iPadOS bounce/text-select/scroll while drawing or pinching.
     e.preventDefault();
@@ -125,10 +133,18 @@ export class CanvasInputController {
     if (e.code === 'Space' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
       this.spacePanning = true;
     }
+    if (e.key === 'Shift' && !this.shiftHeld) {
+      this.shiftHeld = true;
+      this.emitPerfectLock();
+    }
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
     if (e.code === 'Space') this.spacePanning = false;
+    if (e.key === 'Shift' && this.shiftHeld) {
+      this.shiftHeld = false;
+      this.emitPerfectLock();
+    }
   };
 
   private onWheel = (e: WheelEvent): void => {
@@ -165,10 +181,18 @@ export class CanvasInputController {
       });
       this.maxConcurrentTouches = Math.max(this.maxConcurrentTouches, this.touches.size);
 
+      // Procreate-style 2nd-finger hold while Apple Pencil is actively drawing locks QuickShape perfect form!
+      if (this.drawingPointerId !== null && this.drawingPointerType === 'pen' && this.touches.size === 1) {
+        this.touchModifierLock = true;
+        this.emitPerfectLock();
+        return;
+      }
+
       // Cancel active single-touch drawing if a second finger lands (pinch/tap gesture).
       if (this.touches.size >= 2) {
         if (this.drawingPointerId !== null) {
           this.drawingPointerId = null;
+          this.drawingPointerType = null;
           this.cb.onPointerCancel?.();
         }
         this.beginPinchIfReady();
@@ -181,6 +205,7 @@ export class CanvasInputController {
 
     // Pen input always wins immediately over any accidental palm touch.
     this.drawingPointerId = e.pointerId;
+    this.drawingPointerType = pType;
     try {
       this.el.setPointerCapture(e.pointerId);
     } catch {
@@ -274,7 +299,10 @@ export class CanvasInputController {
       const elapsed = (e.timeStamp || performance.now()) - rec.startTime;
       this.touches.delete(e.pointerId);
       if (this.touches.size === 0) {
-        if (!this.gestureMoved && elapsed < 320) {
+        if (this.touchModifierLock) {
+          this.touchModifierLock = false;
+          this.emitPerfectLock();
+        } else if (!this.gestureMoved && elapsed < 320) {
           if (this.maxConcurrentTouches === 2) this.cb.onUndoGesture();
           else if (this.maxConcurrentTouches === 3) this.cb.onRedoGesture();
         }
@@ -286,18 +314,24 @@ export class CanvasInputController {
 
     if (this.drawingPointerId !== e.pointerId) return;
     this.drawingPointerId = null;
+    this.drawingPointerType = null;
     this.cb.onPointerEnd(toSample(e, this.cb.screenToCanvas));
   };
 
   private onPointerCancel = (e: PointerEvent): void => {
     this.touches.delete(e.pointerId);
     if (this.touches.size === 0) {
+      if (this.touchModifierLock) {
+        this.touchModifierLock = false;
+        this.emitPerfectLock();
+      }
       this.maxConcurrentTouches = 0;
       this.gestureMoved = false;
       this.pinchStart = null;
     }
     if (this.drawingPointerId === e.pointerId) {
       this.drawingPointerId = null;
+      this.drawingPointerType = null;
       this.cb.onPointerEnd(toSample(e, this.cb.screenToCanvas));
     }
   };

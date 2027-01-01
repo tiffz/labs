@@ -6,6 +6,8 @@
  * and every command is JSON-serializable, so a future iPadOS `WKWebView` <-> Swift/Metal
  * bridge can implement `CanvasEnginePort` directly over `messageHandlers`.
  */
+import type { QuickShapeVariantId } from './quickShapeGeometry';
+import type { QuickShapeSettings, QuickShapeUiSnapshot } from './webCanvasQuickShape';
 import type {
   BrushPreset,
   ComicPanelFrame,
@@ -19,6 +21,8 @@ import type {
   ToolId,
   ViewportTransform,
 } from '../types';
+
+export type { QuickShapeSettings, QuickShapeUiSnapshot, QuickShapeVariantId };
 
 export interface SerializedImageBytes {
   bytes: Uint8Array;
@@ -37,6 +41,7 @@ export interface CanvasEngineStateSnapshot {
   lastPointerType: 'pen' | 'mouse' | 'touch' | null;
   scribbleCount: number;
   missedPocketCount: number;
+  quickShape: QuickShapeUiSnapshot | null;
 }
 
 export interface CanvasEngineCallbacks {
@@ -141,6 +146,13 @@ export interface CanvasEnginePort {
   huntMissedFlatPockets(): Promise<number>;
   autoFillMissedFlatPockets(): Promise<number>;
   clearMissedFlatPockets(): void;
+
+  /** Procreate-style QuickShape controls (hold-to-snap keeping full brush texture). */
+  setQuickShapeSettings(settings: Partial<QuickShapeSettings>): void;
+  setQuickShapeEditing(editing: boolean): void;
+  selectQuickShapeVariant(variant: QuickShapeVariantId): void;
+  revertQuickShapeToFreehand(): void;
+  dismissQuickShape(): void;
 
   /** Live vector / procedural layer helpers. */
   upsertBubble(layerId: string, bubble: ComicSpeechBubble): void;

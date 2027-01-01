@@ -7,10 +7,12 @@
 import type { BleedGuideGeometry, SerializedImageBytes } from './canvasEnginePort';
 import type { BristleStrokeState } from './pentelBrushPhysics';
 import { renderLiveGradientLayer, renderLiveTextureLayer } from './proceduralTextures';
+import type { FittedQuickShape, QuickShapeHandle } from './quickShapeGeometry';
 import type { SparseTileStore } from './tileStore';
 import { applyPanelsClipPath, renderPanelFrames, renderSpeechBubbles } from './vectorComicLayer';
 import type { FlattingOverlaySnapshot } from './webCanvasFlattingOps';
 import { renderFlattingOverlays } from './webCanvasFlattingOverlay';
+import { renderQuickShapeOverlay } from './webCanvasQuickShape';
 import type {
   BlendModeId,
   CanvasLayerSpec,
@@ -221,6 +223,7 @@ export interface ViewportOverlayState {
   flattingOpts: FlattingOptions;
   dragLine: { p0: { x: number; y: number }; p1: { x: number; y: number } } | null;
   flattingOverlay?: FlattingOverlaySnapshot | null;
+  quickShapeOverlay?: { shape: FittedQuickShape; handles: QuickShapeHandle[]; showHandles: boolean } | null;
 }
 
 function applyViewportPageTransform(
@@ -382,6 +385,7 @@ export function renderViewportFrame(
   }
 
   renderFlattingOverlays(ctx, overlay.flattingOverlay, transform.scale);
+  renderQuickShapeOverlay(ctx, overlay.quickShapeOverlay, transform.scale);
 
   if (bleedGuides.show) {
     drawBleedGuides(ctx, deps.doc.width, deps.doc.height, deps.doc.isSpread, bleedGuides, transform.scale);
