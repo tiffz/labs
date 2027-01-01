@@ -9,6 +9,8 @@ import type { BristleStrokeState } from './pentelBrushPhysics';
 import { renderLiveGradientLayer, renderLiveTextureLayer } from './proceduralTextures';
 import type { SparseTileStore } from './tileStore';
 import { applyPanelsClipPath, renderPanelFrames, renderSpeechBubbles } from './vectorComicLayer';
+import type { FlattingOverlaySnapshot } from './webCanvasFlattingOps';
+import { renderFlattingOverlays } from './webCanvasFlattingOverlay';
 import type {
   BlendModeId,
   CanvasLayerSpec,
@@ -218,6 +220,7 @@ export interface ViewportOverlayState {
   lassoPoints: Array<{ x: number; y: number }>;
   flattingOpts: FlattingOptions;
   dragLine: { p0: { x: number; y: number }; p1: { x: number; y: number } } | null;
+  flattingOverlay?: FlattingOverlaySnapshot | null;
 }
 
 function applyViewportPageTransform(
@@ -377,6 +380,8 @@ export function renderViewportFrame(
     ctx.stroke();
     ctx.restore();
   }
+
+  renderFlattingOverlays(ctx, overlay.flattingOverlay, transform.scale);
 
   if (bleedGuides.show) {
     drawBleedGuides(ctx, deps.doc.width, deps.doc.height, deps.doc.isSpread, bleedGuides, transform.scale);

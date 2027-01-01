@@ -21,6 +21,8 @@ export type ToolId =
   | 'lasso-fill'
   | 'bucket'
   | 'close-fill'
+  | 'scribble-flat'
+  | 'unfill-sweep'
   | 'gradient'
   | 'panel-cut'
   | 'letter'
@@ -262,9 +264,9 @@ export interface ViewportTransform {
 export interface FlattingOptions {
   /** Target color hex. */
   color: string;
-  /** Expand fill under anti-aliased inks (pixels, default 2). */
+  /** Expand fill under anti-aliased inks via centerline ascent (pixels, default 2). */
   expandPx: number;
-  /** Close ink gaps up to this many pixels (default 2). */
+  /** Close ink gaps up to this many pixels via trapped-ball + skeleton rays (0..28, default 4). */
   gapClosePx: number;
   /** Alpha tolerance for line-art barrier [1..255]. */
   tolerance: number;
@@ -272,6 +274,8 @@ export interface FlattingOptions {
   useReferenceLayers: boolean;
   /** Erase instead of fill (for Lasso Fill shadow carving). */
   eraseMode?: boolean;
+  /** Drag Smart Bucket continuously across adjacent regions in one undo step. */
+  continuousDragFill?: boolean;
 }
 
 export interface StudioTextureAsset {

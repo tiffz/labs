@@ -64,14 +64,17 @@ import {
   updateLayerInEngine,
 } from './studioCanvasActions';
 import { useBrushQaDebug } from './useBrushQaDebug';
+import { useStudioFlatting } from './useStudioFlatting';
+import { useStudioShortcuts } from './useStudioShortcuts';
 
 const DEFAULT_FLATTING: FlattingOptions = {
   color: '#3b82f6',
   expandPx: 2,
-  gapClosePx: 2,
+  gapClosePx: 4,
   tolerance: 24,
   useReferenceLayers: true,
   eraseMode: false,
+  continuousDragFill: true,
 };
 
 const DEFAULT_TEXTURE: LiveTextureConfig = {
@@ -123,6 +126,8 @@ export function useDrawingStudioController({
     selectedPanelId: null,
     isDrawing: false,
     lastPointerType: null,
+    scribbleCount: 0,
+    missedPocketCount: 0,
   });
   const [activeTool, setActiveToolState] = useState<ToolId>('pen');
   const [activeColor, setActiveColorState] = useState('#171717');
@@ -413,31 +418,22 @@ export function useDrawingStudioController({
     });
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || target.closest('input, textarea, select'))) return;
-      const meta = event.metaKey || event.ctrlKey;
-      if (meta && event.key.toLowerCase() === 'z') {
-        event.preventDefault();
-        if (event.shiftKey) engineRef.current?.redo();
-        else engineRef.current?.undo();
-        return;
-      }
-      if (meta) return;
-      const k = event.key.toLowerCase();
-      if (k === 'b') setTool('pen');
-      else if (k === 'e') setTool('eraser');
-      else if (k === 'l') setTool('lasso-fill');
-      else if (k === 'g') setTool('bucket');
-      else if (k === 'i') setTool('eyedropper');
-      else if (k === '0') engineRef.current?.fitToView();
-      else if (k === '[') tuneBrushParams({ size: Math.max(2, activeBrush.params.size - 3) });
-      else if (k === ']') tuneBrushParams({ size: Math.min(80, activeBrush.params.size + 3) });
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeBrush.params.size, setTool, tuneBrushParams]);
+  const updateFlattingOptions = useCallback((patch: Partial<FlattingOptions>) => {
+    setFlattingOptionsState((prev) => {
+      const next = { ...prev, ...patch };
+      engineRef.current?.setFlattingOptions(next);
+      return next;
+    });
+  }, []);
+
+  const flatting = useStudioFlatting(engineRef, activeColor, flattingOptions, updateFlattingOptions);
+
+  useStudioShortcuts({
+    engineRef,
+    brushSize: activeBrush.params.size,
+    setTool,
+    tuneBrushParams,
+  });
 
   return {
     doc,
@@ -453,13 +449,8 @@ export function useDrawingStudioController({
     selectBrush,
     tuneBrushParams,
     flattingOptions,
-    updateFlattingOptions: (patch: Partial<FlattingOptions>) => {
-      setFlattingOptionsState((prev) => {
-        const next = { ...prev, ...patch };
-        engineRef.current?.setFlattingOptions(next);
-        return next;
-      });
-    },
+    updateFlattingOptions,
+    flatting,
     textureConfig,
     setTextureConfig: (patch: Partial<LiveTextureConfig>) =>
       setTextureConfigState((prev) => ({ ...prev, ...patch })),

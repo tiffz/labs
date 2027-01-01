@@ -14,6 +14,7 @@ import Tooltip from '@mui/material/Tooltip';
 import type { MouseEvent, ReactElement } from 'react';
 
 import type { ToolId } from '../types';
+import { ColorDropPill } from './ColorDropPill';
 import type { StudioDrawerKind } from './StudioSideDrawers';
 
 export type StudioPopoverKind = 'brush' | 'flat' | 'texture' | 'panels' | 'layers' | 'palette' | null;
@@ -39,6 +40,9 @@ export type StudioTopBarProps = {
   onTogglePopover: (kind: StudioPopoverKind, anchor: HTMLElement) => void;
   onToggleDrawer: (kind: Exclude<StudioDrawerKind, null>) => void;
   onOpenBookSheet: () => void;
+  onColorDropMove?: (clientX: number, clientY: number, slideDeltaX: number) => void;
+  onColorDropCommit?: () => void;
+  onColorDropCancel?: () => void;
 };
 
 const POPUP_DIALOG = 'dialog' as const;
@@ -64,6 +68,9 @@ export function StudioTopBar({
   onTogglePopover,
   onToggleDrawer,
   onOpenBookSheet,
+  onColorDropMove,
+  onColorDropCommit,
+  onColorDropCancel,
 }: StudioTopBarProps): ReactElement {
   const penActive = activeTool === 'pen' || openPopover === 'brush';
   const eraserActive = activeTool === 'eraser';
@@ -71,6 +78,8 @@ export function StudioTopBar({
     activeTool === 'lasso-fill' ||
     activeTool === 'bucket' ||
     activeTool === 'close-fill' ||
+    activeTool === 'scribble-flat' ||
+    activeTool === 'unfill-sweep' ||
     activeTool === 'gradient' ||
     openPopover === 'flat';
   const textureActive = openPopover === 'texture';
@@ -216,18 +225,14 @@ export function StudioTopBar({
               <LayersOutlinedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Comic & Character Palettes">
-            <button
-              type="button"
-              className="lyrefly-studio-color-dot"
-              style={{ backgroundColor: activeColor }}
-              aria-label="Color palettes"
-              aria-haspopup={POPUP_DIALOG}
-              aria-expanded={paletteOpen}
-              onClick={(e) => onTogglePopover('palette', e.currentTarget)}
-              data-testid="lyrefly-studio-color-dot"
-            />
-          </Tooltip>
+          <ColorDropPill
+            activeColor={activeColor}
+            paletteOpen={paletteOpen}
+            onOpenPalette={(anchor) => onTogglePopover('palette', anchor)}
+            onColorDropMove={onColorDropMove}
+            onColorDropCommit={onColorDropCommit}
+            onColorDropCancel={onColorDropCancel}
+          />
         </div>
       ) : null}
 
