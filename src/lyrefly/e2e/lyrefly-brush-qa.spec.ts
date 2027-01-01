@@ -9,6 +9,13 @@ import { expect, test } from '../../../e2e/labsTest';
  *  - 200-stroke stress test verifying bounded tile allocation and responsive frame times
  */
 test.describe('Lyrefly Brush Engine QA (Tiers 2-4)', () => {
+  test.beforeEach(async ({ page }) => {
+    // ADR 0026: unlock the `full` debug tier in production-build CI smoke runs where import.meta.env.DEV is false.
+    await page.addInitScript(() => {
+      localStorage.setItem('encore_google_identity_v1', JSON.stringify({ email: 'qa@labs.local' }));
+    });
+  });
+
   test('renders 8-stroke QA sheets with hairline-to-belly range, zero opacity beading, and 60Hz/240Hz parity', async ({
     page,
   }) => {
