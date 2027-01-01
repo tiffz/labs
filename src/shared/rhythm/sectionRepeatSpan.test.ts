@@ -53,6 +53,13 @@ describe('sectionRepeatMeasureSpan', () => {
   it('never collapses below the written measures on a nonsense count', () => {
     expect(sectionRepeatMeasureSpan(section(2, 3, 0))).toBe(2);
   });
+
+  it('returns 0 when endMeasure precedes startMeasure (zero or negative written length)', () => {
+    expect(sectionRepeatMeasureSpan(section(5, 4, 2))).toBe(0);
+    expect(sectionRepeatMeasureSpan(section(5, 3, 2))).toBe(0);
+    expect(sectionRepeatGhostMeasureCount(section(5, 4, 2))).toBe(0);
+    expect(sectionRepeatGhostMeasureCount(section(5, 3, 2))).toBe(0);
+  });
 });
 
 describe('ghost classification for the reported rhythm', () => {
@@ -70,6 +77,12 @@ describe('ghost classification for the reported rhythm', () => {
     // Under the old arithmetic both fell inside the span and were hidden.
     expect(8 - x2.startMeasure).toBeLessThan(legacySpan(x2));
     expect(9 - x2.startMeasure).toBeLessThan(legacySpan(x2));
+  });
+
+  it('excludes measures before the repeat starts', () => {
+    expect(isMeasureInSectionRepeat(0, x2)).toBe(false);
+    expect(isMeasureInSectionRepeat(3, x2)).toBe(false);
+    expect(isSectionRepeatGhostMeasure(3, x2)).toBe(false);
   });
 
   it('keeps the written measures editable rather than ghosted', () => {

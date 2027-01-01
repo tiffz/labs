@@ -61,6 +61,14 @@ Do **not** add a second Pages deploy workflow. Doc/asset path changes are covere
 
 `ci.yml` uses workflow concurrency (`ci-${{ github.ref }}`, `cancel-in-progress: true`) so a newer push on the same branch cancels an outdated in-flight run — saves minutes and avoids confusing red runs on superseded commits.
 
+## Merge queue (`merge_group`)
+
+`ci.yml` listens to `merge_group` so GitHub Merge Queue can test each speculative merge commit (or small batch) before fast-forwarding `main`, preventing `merges-crossed` regressions when parallel agent PRs land close together.
+
+- **Scope on `merge_group`:** `checks`, `build`, and `vitest` run in full; `e2e` runs in full for any browser-facing diff and skips only non-browser diffs (`docs/`, rules, unit tests); `e2e-prod-build` mirrors `e2e`; `deploy` and `page-pictures` stay off.
+- **No double test on `main`:** `scope` records the merge-group tree (`ciTestedTree.mjs --record`), so the `push` to `main` after fast-forward sees `tested=true` and runs only `build` + `deploy`.
+- **Enabling the queue:** in GitHub Settings → Rules → Rulesets (or branch protection on `main`), enable **Require merge queue** with **Squash** after any open merge-commit PR has landed.
+
 ## Changing workflows safely
 
 Before merging edits under `.github/workflows/`:

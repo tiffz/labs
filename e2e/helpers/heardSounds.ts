@@ -53,12 +53,15 @@ export async function heardSounds(page: Page): Promise<{ clicks: HeardSound[]; n
 }
 
 /**
- * Run the page about six times slower than a fast laptop, as a slow phone would. CI runners are
- * already about half that laptop's speed, and the throttle multiplies whatever machine it runs on.
+ * Run the page about six times slower than a fast laptop, as a slow phone would. CI runners and
+ * remote Linux VMs are already about half that laptop's speed, and the throttle multiplies whatever
+ * machine it runs on.
  */
 export async function slowDevice(page: Page): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: process.env.CI ? 3 : 6 });
+  await cdp.send('Emulation.setCPUThrottlingRate', {
+    rate: process.env.CI || process.platform === 'linux' ? 3 : 6,
+  });
 }
 
 /** Every bar that starts under these clicks has a chord on its first click, on the same clock. */

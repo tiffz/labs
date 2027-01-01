@@ -98,6 +98,8 @@
     "test:words:audit:verbose": "VITEST_VERBOSE_AUDIT=true vitest run src/words/utils/generationQualityAudit.test.ts",
     "test:story:audit": "vitest run src/story/audits/comprehensive-generation-audit.test.ts src/story/audits/placeholderLeakAudit.test.ts",
     "test:gesture:audit": "vitest run src/gesture/audits/gesturePreviewDisplayAudit.test.ts",
+    "test:fuzz:ui": "node scripts/with-gate-lock.mjs node scripts/run-bombadil-fuzz.mjs",
+    "test:mutate": "node scripts/with-gate-lock.mjs node scripts/run-mutation-tests.mjs",
     "test:watch": "vitest",
     "test:watch:fast": "FAST_TESTS=true vitest",
     "test:changed": "git diff --name-only HEAD~1 -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' | head -1 > /dev/null && npm test || echo 'No TypeScript/JavaScript files changed, skipping tests'",
@@ -201,9 +203,12 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "^0.9.0",
     "@eslint/js": "^9.30.1",
     "@ffmpeg/core": "0.13.0",
     "@playwright/test": "^1.66.1",
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/vitest-runner": "^10.3.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.3",

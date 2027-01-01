@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
  * Which browser tests a CI run needs. A pull request is scoped by its diff (`classifyCiE2eScope` in
- * `scripts/lib/changedFiles.mjs`). A push to main is never scoped: it runs nothing when earlier runs
- * tested this exact code in full (ciTestedTree.mjs), else everything, since main may hold two merges
- * nobody tested together.
+ * `scripts/lib/changedFiles.mjs`). A merge_group tests the combined merge-queue tree in full unless
+ * every changed file is non-browser (docs/tests/rules). A push to main is never scoped: it runs
+ * nothing when earlier runs tested this exact code in full (ciTestedTree.mjs), else everything,
+ * since main may hold two merges nobody tested together.
  *
  * Usage:
  *   node scripts/ciE2eScope.mjs --event pull_request --base-ref origin/main
+ *   node scripts/ciE2eScope.mjs --event merge_group --base-ref <base_sha>
  *   node scripts/ciE2eScope.mjs --event push [--tested true|false]
  *
  * Appends `mode=skip|scoped|full` to $GITHUB_OUTPUT.
@@ -18,6 +20,12 @@ import { fileURLToPath } from 'node:url';
 import { classifyCiE2eScope } from './lib/changedFiles.mjs';
 
 export function resolveCiE2eScope({ event, tested = false, changedFiles = [] }) {
+  if (event === 'merge_group') {
+    const classified = classifyCiE2eScope(changedFiles);
+    return classified.mode === 'skip'
+      ? classified
+      : { mode: 'full', reason: 'Merge group — running full e2e on the combined tree' };
+  }
   if (event !== 'pull_request') {
     return tested
       ? { mode: 'skip', reason: 'Push to main — exact tree already tested in full' }
