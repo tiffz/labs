@@ -24,6 +24,7 @@ import type {
   VisualDevAsset,
 } from '../../types';
 import type { ComicBubbleKind } from '../types';
+import { extractDominantPaletteFromRgba } from '../engine/paletteImporters';
 
 export type StudioDrawerKind = 'script' | 'reference' | null;
 
@@ -41,21 +42,25 @@ export type StudioSideDrawersProps = {
     scriptBlockId: string;
   }) => void;
   onSampleReferenceColor: (hex: string) => void;
+  onExtractReferencePalette?: (hexes: string[]) => void;
 };
 
 type ReferenceImageCardProps = {
   asset: VisualDevAsset;
   onSampleColor: (hex: string) => void;
+  onExtractPalette?: (hexes: string[]) => void;
   onDelete: () => void;
 };
 
 function ReferenceImageCard({
   asset,
   onSampleColor,
+  onExtractPalette,
   onDelete,
 }: ReferenceImageCardProps): ReactElement {
   const [url, setUrl] = useState<string | null>(null);
   const [pickedHex, setPickedHex] = useState<string | null>(null);
+  const [extractedCount, setExtractedCount] = useState<number | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
@@ -74,6 +79,28 @@ function ReferenceImageCard({
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [asset.id, asset.updatedAt]);
+
+  const handleExtractColors = (): void => {
+    const img = imgRef.current;
+    if (!img || !onExtractPalette || img.naturalWidth === 0 || img.naturalHeight === 0) return;
+    const scale = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const tmp = document.createElement('canvas');
+    tmp.width = w;
+    tmp.height = h;
+    const ctx = tmp.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0, w, h);
+    const rgba = ctx.getImageData(0, 0, w, h).data;
+    tmp.width = 0;
+    tmp.height = 0;
+    const swatches = extractDominantPaletteFromRgba(rgba, w, h, 6);
+    if (swatches.length > 0) {
+      onExtractPalette(swatches.map((s) => s.hex));
+      setExtractedCount(swatches.length);
+    }
+  };
 
   const handleImageClick = (event: MouseEvent<HTMLButtonElement>): void => {
     const img = imgRef.current;
@@ -131,6 +158,16 @@ function ReferenceImageCard({
               {pickedHex}
             </span>
           ) : null}
+          {url && onExtractPalette ? (
+            <Button
+              size="small"
+              variant="text"
+              onClick={handleExtractColors}
+              data-testid={`lyrefly-extract-ref-palette-${asset.id}`}
+            >
+              {extractedCount ? `+${extractedCount} colors` : 'Extract colors'}
+            </Button>
+          ) : null}
           <IconButton size="small" aria-label={`Delete ${asset.title}`} onClick={onDelete}>
             <DeleteOutlineIcon fontSize="small" />
           </IconButton>
@@ -181,6 +218,7 @@ export function StudioSideDrawers({
   visualAssets,
   onDropScriptBubble,
   onSampleReferenceColor,
+  onExtractReferencePalette,
 }: StudioSideDrawersProps): ReactElement | null {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [scriptTab, setScriptTab] = useState<'bubbles' | 'edit'>('bubbles');
@@ -357,6 +395,7 @@ export function StudioSideDrawers({
                   key={asset.id}
                   asset={asset}
                   onSampleColor={onSampleReferenceColor}
+                  onExtractPalette={onExtractReferencePalette}
                   onDelete={() => void deleteVisualDevAsset(asset)}
                 />
               ))}

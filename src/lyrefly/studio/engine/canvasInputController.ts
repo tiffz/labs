@@ -24,6 +24,8 @@ export interface CanvasInputCallbacks {
   onUndoGesture(): void;
   onRedoGesture(): void;
   onPerfectLockChange?(locked: boolean): void;
+  onEyedropperLoupeMove?(pt: { x: number; y: number }): void;
+  onEyedropperLoupeCommit?(): void;
 }
 
 interface ActiveTouch {
@@ -47,7 +49,6 @@ function toSample(
 ): InputSample {
   const pt = screenToCanvas(e.clientX, e.clientY);
   const pointerType = normalizePointerType(e.pointerType);
-  // Safari 18+/26 exposes altitudeAngle & azimuthAngle on PointerEvent; fall back to tiltX/tiltY.
   const ext = e as PointerEvent & { altitudeAngle?: number; azimuthAngle?: number };
   let altitude = Math.PI / 2;
   let azimuth = 0;
@@ -93,6 +94,8 @@ export class CanvasInputController {
   private spacePanning = false;
   private shiftHeld = false;
   private touchModifierLock = false;
+  private loupeTimer: ReturnType<typeof setTimeout> | null = null;
+  private loupePointerId: number | null = null;
   private panPointerId: number | null = null;
   private panStart: { clientX: number; clientY: number; tx: number; ty: number } | null = null;
 
@@ -110,6 +113,7 @@ export class CanvasInputController {
   }
 
   destroy(): void {
+    this.clearLoupeTimer();
     this.el.removeEventListener('pointerdown', this.onPointerDown);
     this.el.removeEventListener('pointermove', this.onPointerMove);
     this.el.removeEventListener('pointerup', this.onPointerUp);
@@ -120,12 +124,18 @@ export class CanvasInputController {
     window.removeEventListener('keyup', this.onKeyUp);
   }
 
+  private clearLoupeTimer(): void {
+    if (this.loupeTimer !== null) {
+      clearTimeout(this.loupeTimer);
+      this.loupeTimer = null;
+    }
+  }
+
   private emitPerfectLock(): void {
     this.cb.onPerfectLockChange?.(this.shiftHeld || this.touchModifierLock);
   }
 
   private preventTouchDefault = (e: TouchEvent): void => {
-    // Prevent Safari iPadOS bounce/text-select/scroll while drawing or pinching.
     e.preventDefault();
   };
 
@@ -181,15 +191,18 @@ export class CanvasInputController {
       });
       this.maxConcurrentTouches = Math.max(this.maxConcurrentTouches, this.touches.size);
 
-      // Procreate-style 2nd-finger hold while Apple Pencil is actively drawing locks QuickShape perfect form!
       if (this.drawingPointerId !== null && this.drawingPointerType === 'pen' && this.touches.size === 1) {
         this.touchModifierLock = true;
         this.emitPerfectLock();
         return;
       }
 
-      // Cancel active single-touch drawing if a second finger lands (pinch/tap gesture).
       if (this.touches.size >= 2) {
+        this.clearLoupeTimer();
+        if (this.loupePointerId !== null) {
+          this.loupePointerId = null;
+          this.cb.onEyedropperLoupeCommit?.();
+        }
         if (this.drawingPointerId !== null) {
           this.drawingPointerId = null;
           this.drawingPointerType = null;
@@ -199,11 +212,24 @@ export class CanvasInputController {
         return;
       }
 
-      // Apple Pencil palm rejection: ignore single-finger touch drawing when Pen-Only is active.
-      if (this.cb.isPenOnlyMode()) return;
+      // Apple Pencil palm lock: 1-finger stationary hold (550ms) triggers Procreate eyedropper loupe!
+      if (this.cb.isPenOnlyMode()) {
+        const pid = e.pointerId;
+        this.clearLoupeTimer();
+        this.loupeTimer = setTimeout(() => {
+          this.loupeTimer = null;
+          const rec = this.touches.get(pid);
+          if (!rec || this.touches.size !== 1 || this.drawingPointerId !== null) return;
+          if (Math.hypot(rec.x - rec.startX, rec.y - rec.startY) <= 10) {
+            this.loupePointerId = pid;
+            this.cb.onEyedropperLoupeMove?.(this.cb.screenToCanvas(rec.x, rec.y));
+          }
+        }, 550);
+        return;
+      }
     }
 
-    // Pen input always wins immediately over any accidental palm touch.
+    this.clearLoupeTimer();
     this.drawingPointerId = e.pointerId;
     this.drawingPointerType = pType;
     try {
@@ -240,10 +266,19 @@ export class CanvasInputController {
       return;
     }
 
+    if (this.loupePointerId === e.pointerId) {
+      e.preventDefault();
+      this.cb.onEyedropperLoupeMove?.(this.cb.screenToCanvas(e.clientX, e.clientY));
+      return;
+    }
+
     if (this.touches.has(e.pointerId)) {
       const rec = this.touches.get(e.pointerId)!;
       rec.x = e.clientX;
       rec.y = e.clientY;
+      if (Math.hypot(rec.x - rec.startX, rec.y - rec.startY) > 10) {
+        this.clearLoupeTimer();
+      }
       if (Math.hypot(rec.x - rec.startX, rec.y - rec.startY) > 14) {
         this.gestureMoved = true;
       }
@@ -258,7 +293,6 @@ export class CanvasInputController {
           const scaleFactor = dist / this.pinchStart.dist;
           const nextScale = Math.max(0.12, Math.min(12, this.pinchStart.transform.scale * scaleFactor));
           const deltaAngle = angle - this.pinchStart.angle;
-          // Gently snap near 0 deg so straight comic pages don't drift crooked on accidental pinch.
           const rawRot = this.pinchStart.transform.rotation + deltaAngle;
           const snappedRot = Math.abs(rawRot) < 0.06 ? 0 : rawRot;
           this.cb.setTransform({
@@ -294,7 +328,17 @@ export class CanvasInputController {
       return;
     }
 
+    if (this.loupePointerId === e.pointerId) {
+      this.loupePointerId = null;
+      this.touches.delete(e.pointerId);
+      this.cb.onEyedropperLoupeCommit?.();
+      this.maxConcurrentTouches = 0;
+      this.gestureMoved = false;
+      return;
+    }
+
     if (this.touches.has(e.pointerId)) {
+      this.clearLoupeTimer();
       const rec = this.touches.get(e.pointerId)!;
       const elapsed = (e.timeStamp || performance.now()) - rec.startTime;
       this.touches.delete(e.pointerId);
@@ -319,6 +363,11 @@ export class CanvasInputController {
   };
 
   private onPointerCancel = (e: PointerEvent): void => {
+    this.clearLoupeTimer();
+    if (this.loupePointerId === e.pointerId) {
+      this.loupePointerId = null;
+      this.cb.onEyedropperLoupeCommit?.();
+    }
     this.touches.delete(e.pointerId);
     if (this.touches.size === 0) {
       if (this.touchModifierLock) {

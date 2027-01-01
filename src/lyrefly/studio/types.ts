@@ -5,7 +5,22 @@
  * future native Metal/Android progressive-enhancement shell share one schema.
  */
 
-export type BlendModeId = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten';
+export type BlendModeId =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'color-burn'
+  | 'color-dodge'
+  | 'hard-light'
+  | 'soft-light'
+  | 'difference'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity';
 
 export type BrushKind =
   | 'pentel-brush'
@@ -178,6 +193,7 @@ export interface RawInkStroke {
 
 export type CanvasLayerKind =
   | 'raster'
+  | 'group'
   | 'linked-revision'
   | 'live-texture'
   | 'live-gradient'
@@ -211,6 +227,12 @@ export interface CanvasLayerSpec {
   isReference: boolean;
   /** Preserve existing alpha when painting on this layer. */
   alphaLock: boolean;
+  /** Prevents accidental strokes, fills, and clears on finalized inks/flats. */
+  locked?: boolean;
+  /** Optional parent group layer id (`kind === 'group'`). */
+  groupId?: string;
+  /** For `kind === 'group'`: collapses child layers in the Layers popover. */
+  collapsed?: boolean;
   /** Tints rough sketches non-photo blue on screen. */
   nonPhotoBlue?: boolean;
   /** Exclude from flattened Book Preview / Print / Web exports (e.g. Roughs). */

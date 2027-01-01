@@ -7,6 +7,7 @@
  * bridge can implement `CanvasEnginePort` directly over `messageHandlers`.
  */
 import type { QuickShapeVariantId } from './quickShapeGeometry';
+import type { LayerThumbnailItem } from './webCanvasLayerOps';
 import type { QuickShapeSettings, QuickShapeUiSnapshot } from './webCanvasQuickShape';
 import type {
   BrushPreset,
@@ -22,7 +23,7 @@ import type {
   ViewportTransform,
 } from '../types';
 
-export type { QuickShapeSettings, QuickShapeUiSnapshot, QuickShapeVariantId };
+export type { LayerThumbnailItem, QuickShapeSettings, QuickShapeUiSnapshot, QuickShapeVariantId };
 
 export interface SerializedImageBytes {
   bytes: Uint8Array;
@@ -50,6 +51,12 @@ export interface CanvasEngineCallbacks {
   onColorPicked?: (hex: string) => void;
   onStrokeComplete?: (layerId: string, stroke: RawInkStroke) => void;
   onBubbleSelected?: (bubbleId: string | null) => void;
+  onNotice?: (message: string) => void;
+}
+
+export interface DocumentUpdateOptions {
+  label?: string;
+  coalesceKey?: string;
 }
 
 export interface CanvasTileLoader {
@@ -103,7 +110,10 @@ export interface CanvasEnginePort {
   ): Promise<void>;
   getDocument(): LyreflyCanvasDoc;
   getState(): CanvasEngineStateSnapshot;
-  updateDocument(updater: (doc: LyreflyCanvasDoc) => LyreflyCanvasDoc): void;
+  updateDocument(
+    updater: (doc: LyreflyCanvasDoc) => LyreflyCanvasDoc,
+    options?: DocumentUpdateOptions,
+  ): void;
 
   setTool(tool: ToolId): void;
   setBrush(preset: BrushPreset): void;
@@ -162,7 +172,12 @@ export interface CanvasEnginePort {
   setLayerTexture(layerId: string, config: LiveTextureConfig): void;
   setLayerGradient(layerId: string, config: LiveGradientConfig): void;
 
-  /** Raster layer helpers (IPC-safe serialized image bytes). */
+  /** Atomic layer stack & raster helpers (IPC-safe serialized image bytes). */
+  duplicateLayer(layerId: string): void;
+  mergeLayerDown(layerId: string): void;
+  flattenVisibleLayers(): void;
+  reorderLayer(sourceLayerId: string, targetLayerId: string): void;
+  exportLayerThumbnails(): LayerThumbnailItem[];
   clearLayer(layerId: string): void;
   importImageBytesToLayer(layerId: string, image: SerializedImageBytes): Promise<void>;
   undo(): void;

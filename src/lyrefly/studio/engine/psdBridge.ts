@@ -5,27 +5,54 @@
  * `HTMLCanvasElement` across `CanvasEnginePort`. Downloads `ag-psd` lazily only
  * when exporting or importing `.psd`.
  */
+import type { BlendMode as AgPsdBlendMode, Layer as AgPsdLayer } from 'ag-psd';
+
 import type { SerializedImageBytes } from './canvasEnginePort';
 import { bytesToImage, canvasToPngBytes, releaseCanvas } from './webCanvasCompositor';
 import type { BlendModeId, CanvasLayerSpec, LyreflyCanvasDoc } from '../types';
 
-type AgPsdBlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten';
+const TO_PSD_BLEND: Record<BlendModeId, AgPsdBlendMode> = {
+  normal: 'normal',
+  multiply: 'multiply',
+  screen: 'screen',
+  overlay: 'overlay',
+  darken: 'darken',
+  lighten: 'lighten',
+  'color-burn': 'color burn',
+  'color-dodge': 'color dodge',
+  'hard-light': 'hard light',
+  'soft-light': 'soft light',
+  difference: 'difference',
+  hue: 'hue',
+  saturation: 'saturation',
+  color: 'color',
+  luminosity: 'luminosity',
+};
+
+const FROM_PSD_BLEND: Record<string, BlendModeId> = {
+  normal: 'normal',
+  multiply: 'multiply',
+  screen: 'screen',
+  overlay: 'overlay',
+  darken: 'darken',
+  lighten: 'lighten',
+  'color burn': 'color-burn',
+  'color dodge': 'color-dodge',
+  'hard light': 'hard-light',
+  'soft light': 'soft-light',
+  difference: 'difference',
+  hue: 'hue',
+  saturation: 'saturation',
+  color: 'color',
+  luminosity: 'luminosity',
+};
 
 function toPsdBlendMode(mode: BlendModeId): AgPsdBlendMode {
-  return mode;
+  return TO_PSD_BLEND[mode] ?? 'normal';
 }
 
 function fromPsdBlendMode(mode?: string): BlendModeId {
-  switch (mode) {
-    case 'multiply':
-    case 'screen':
-    case 'overlay':
-    case 'darken':
-    case 'lighten':
-      return mode;
-    default:
-      return 'normal';
-  }
+  return (mode && FROM_PSD_BLEND[mode]) || 'normal';
 }
 
 export interface PsdExportLayerInput {
@@ -42,7 +69,7 @@ async function bytesToCanvas(png: SerializedImageBytes, width: number, height: n
   return c;
 }
 
-/** Builds a Procreate-compatible layered `.psd` Blob from IPC-safe PNG layer bytes. */
+/** Builds a Procreate-compatible layered `.psd` Blob from IPC-safe PNG layer bytes (including groups). */
 export async function exportCanvasDocToPsd(
   doc: LyreflyCanvasDoc,
   layers: PsdExportLayerInput[],
@@ -64,27 +91,52 @@ export async function exportCanvasDocToPsd(
     }
     canvasesToRelease.push(paperCanvas);
 
-    const children = [
+    const children: AgPsdLayer[] = [
       {
         name: 'Paper',
         hidden: false,
         opacity: 1,
-        blendMode: 'normal' as AgPsdBlendMode,
+        blendMode: 'normal',
         clipping: false,
         canvas: paperCanvas,
       },
     ];
+    const groupNodes = new Map<string, AgPsdLayer>();
+    for (const spec of doc.layers) {
+      if (!spec.deletedAt && spec.kind === 'group') {
+        const folder: AgPsdLayer = {
+          name: spec.name,
+          hidden: !spec.visible,
+          opacity: spec.opacity,
+          opened: !spec.collapsed,
+          children: [],
+        };
+        groupNodes.set(spec.id, folder);
+      }
+    }
+    const attachedGroups = new Set<string>();
     for (const { spec, png } of layers) {
+      if (spec.kind === 'group') continue;
       const c = await bytesToCanvas(png, doc.width, doc.height);
       canvasesToRelease.push(c);
-      children.push({
+      const node: AgPsdLayer = {
         name: spec.name,
         hidden: !spec.visible,
         opacity: spec.opacity,
         blendMode: toPsdBlendMode(spec.blendMode),
         clipping: spec.clippedToBelow,
         canvas: c,
-      });
+      };
+      const parentGroup = spec.groupId ? groupNodes.get(spec.groupId) : undefined;
+      if (parentGroup?.children) {
+        parentGroup.children.push(node);
+        if (!attachedGroups.has(spec.groupId!)) {
+          attachedGroups.add(spec.groupId!);
+          children.push(parentGroup);
+        }
+      } else {
+        children.push(node);
+      }
     }
 
     const buffer = writePsd({

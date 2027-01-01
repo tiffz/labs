@@ -228,35 +228,82 @@ export function updateLayerInEngine(
   patch: Partial<CanvasLayerSpec>,
 ): void {
   const now = new Date().toISOString();
-  engine.updateDocument((cur) => ({
-    ...cur,
-    layers: cur.layers.map((l) => (l.id === layerId ? { ...l, ...patch, updatedAt: now } : l)),
-    updatedAt: now,
-  }));
+  const keys = Object.keys(patch);
+  const coalesceKey =
+    keys.length === 1 && (keys[0] === 'opacity' || keys[0] === 'name')
+      ? `layer:${keys[0]}:${layerId}`
+      : undefined;
+  engine.updateDocument(
+    (cur) => ({
+      ...cur,
+      layers: cur.layers.map((l) => (l.id === layerId ? { ...l, ...patch, updatedAt: now } : l)),
+      updatedAt: now,
+    }),
+    { label: 'Edit layer', coalesceKey },
+  );
 }
 
 export function addRasterLayerInEngine(engine: CanvasEnginePort, activeLayerId: string): string {
   const id = `layer-${crypto.randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
-  engine.updateDocument((cur) => {
-    const idx = cur.layers.findIndex((l) => l.id === activeLayerId);
-    const insertAt = idx >= 0 ? idx + 1 : cur.layers.length;
-    const layers = [...cur.layers];
-    layers.splice(insertAt, 0, {
-      id,
-      name: `Layer ${cur.layers.filter((l) => !l.deletedAt).length + 1}`,
-      kind: 'raster',
-      visible: true,
-      opacity: 1,
-      blendMode: 'normal',
-      clippedToBelow: false,
-      isReference: false,
-      alphaLock: false,
-      tileRefs: {},
-      updatedAt: now,
-    });
-    return { ...cur, layers, updatedAt: now };
-  });
+  engine.updateDocument(
+    (cur) => {
+      const idx = cur.layers.findIndex((l) => l.id === activeLayerId);
+      const active = idx >= 0 ? cur.layers[idx] : undefined;
+      const insertAt = idx >= 0 ? idx + 1 : cur.layers.length;
+      const groupId = active?.kind === 'group' ? active.id : active?.groupId;
+      const layers = [...cur.layers];
+      layers.splice(insertAt, 0, {
+        id,
+        name: `Layer ${cur.layers.filter((l) => !l.deletedAt).length + 1}`,
+        kind: 'raster',
+        visible: true,
+        opacity: 1,
+        blendMode: 'normal',
+        clippedToBelow: false,
+        isReference: false,
+        alphaLock: false,
+        groupId,
+        tileRefs: {},
+        updatedAt: now,
+      });
+      return { ...cur, layers, updatedAt: now };
+    },
+    { label: 'New layer' },
+  );
+  engine.setActiveLayer(id);
+  return id;
+}
+
+export function addGroupLayerInEngine(engine: CanvasEnginePort, activeLayerId: string): string {
+  const id = `grp-${crypto.randomUUID().slice(0, 8)}`;
+  const now = new Date().toISOString();
+  engine.updateDocument(
+    (cur) => {
+      const idx = cur.layers.findIndex((l) => l.id === activeLayerId);
+      const insertAt = idx >= 0 ? idx + 1 : cur.layers.length;
+      const layers = [...cur.layers];
+      const active = idx >= 0 ? cur.layers[idx] : undefined;
+      if (active && !active.deletedAt && active.kind !== 'group' && !active.groupId) {
+        layers[idx] = { ...active, groupId: id, updatedAt: now };
+      }
+      layers.splice(insertAt, 0, {
+        id,
+        name: `Group ${cur.layers.filter((l) => !l.deletedAt && l.kind === 'group').length + 1}`,
+        kind: 'group',
+        visible: true,
+        opacity: 1,
+        blendMode: 'normal',
+        clippedToBelow: false,
+        isReference: false,
+        alphaLock: false,
+        collapsed: false,
+        updatedAt: now,
+      });
+      return { ...cur, layers, updatedAt: now };
+    },
+    { label: 'New group' },
+  );
   engine.setActiveLayer(id);
   return id;
 }
@@ -266,23 +313,35 @@ export function moveLayerInEngine(
   layerId: string,
   direction: 'up' | 'down',
 ): void {
-  engine.updateDocument((cur) => {
-    const idx = cur.layers.findIndex((l) => l.id === layerId);
-    if (idx < 0) return cur;
-    const target = direction === 'up' ? idx + 1 : idx - 1;
-    if (target < 0 || target >= cur.layers.length) return cur;
-    const layers = [...cur.layers];
-    const [moved] = layers.splice(idx, 1);
-    layers.splice(target, 0, moved!);
-    return { ...cur, layers, updatedAt: new Date().toISOString() };
-  });
+  engine.updateDocument(
+    (cur) => {
+      const idx = cur.layers.findIndex((l) => l.id === layerId);
+      if (idx < 0) return cur;
+      const target = direction === 'up' ? idx + 1 : idx - 1;
+      if (target < 0 || target >= cur.layers.length) return cur;
+      const layers = [...cur.layers];
+      const [moved] = layers.splice(idx, 1);
+      layers.splice(target, 0, moved!);
+      return { ...cur, layers, updatedAt: new Date().toISOString() };
+    },
+    { label: 'Move layer' },
+  );
 }
 
 export function deleteLayerInEngine(engine: CanvasEnginePort, layerId: string): void {
   const now = new Date().toISOString();
-  engine.updateDocument((cur) => ({
-    ...cur,
-    layers: cur.layers.map((l) => (l.id === layerId ? { ...l, deletedAt: now, updatedAt: now } : l)),
-    updatedAt: now,
-  }));
+  engine.updateDocument(
+    (cur) => ({
+      ...cur,
+      layers: cur.layers.map((l) =>
+        l.id === layerId
+          ? { ...l, deletedAt: now, updatedAt: now }
+          : l.groupId === layerId
+            ? { ...l, groupId: undefined, updatedAt: now }
+            : l,
+      ),
+      updatedAt: now,
+    }),
+    { label: 'Delete layer' },
+  );
 }

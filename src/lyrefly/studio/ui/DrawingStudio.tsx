@@ -1,9 +1,9 @@
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
-import { createPaletteFromHexes } from '../../../shared/palette';
+import type { ComicPalette } from '../../../shared/palette';
 import { LyreflyComicBookPreviewDialog } from '../../components/LyreflyComicBookPreviewDialog';
 import {
   createPageNode,
@@ -49,6 +49,7 @@ import { StudioSideDrawers, type StudioDrawerKind } from './StudioSideDrawers';
 import { StudioTopBar, type StudioPopoverKind } from './StudioTopBar';
 import { TexturesPopover } from './TexturesPopover';
 import { useDrawingStudioController } from './useDrawingStudioController';
+import { useStudioComicPalette } from './useStudioLayersAndColors';
 
 export type DrawingStudioProps = {
   mode: 'comic' | 'sketch';
@@ -160,6 +161,14 @@ export default function DrawingStudio({
     }
   }, [activePage, activeSeed?.title, mode, project, sketchSeedId]);
 
+  const saveProjectPalette = useCallback(
+    (nextPalette: ComicPalette) => {
+      if (project) void saveLyreflyProject({ ...project, colorPalette: nextPalette });
+    },
+    [project],
+  );
+  const comicPaletteCtrl = useStudioComicPalette(project, saveProjectPalette);
+
   if (mode === 'comic' && projectHydrated && !project) {
     return (
       <main id="main" className="lyrefly-studio-missing" data-testid="lyrefly-comic-not-found">
@@ -196,16 +205,12 @@ export default function DrawingStudio({
       ? lettersLayer.bubbles?.find((b) => b.id === ctrl.snapshot.selectedBubbleId) ?? null
       : null;
 
-  const handleAddComicSwatch = (hex: string): void => {
-    if (!project) return;
-    const existingHexes = (project.colorPalette?.swatches ?? []).map((s) => s.hex);
-    if (existingHexes.some((h) => h.toLowerCase() === hex.toLowerCase())) return;
-    const nextPalette = createPaletteFromHexes(
-      [...existingHexes, hex],
-      project.colorPalette?.name || `${project.title} palette`,
-    );
-    void saveLyreflyProject({ ...project, colorPalette: nextPalette });
-  };
+  const {
+    effectiveComicPalette,
+    saveSwatches: handleSaveComicSwatches,
+    addSwatch: handleAddComicSwatch,
+    extractSwatches: handleExtractReferencePalette,
+  } = comicPaletteCtrl;
 
   const handleTitleBlur = (nextTitle: string): void => {
     const trimmed = nextTitle.trim();
@@ -312,6 +317,12 @@ export default function DrawingStudio({
           onDone={ctrl.quickShape.done}
         />
 
+        {ctrl.engineNotice ? (
+          <div className="lyrefly-flatting-hud" role="status" data-testid="lyrefly-engine-notice">
+            <span className="lyrefly-flatting-hud__text">{ctrl.engineNotice}</span>
+          </div>
+        ) : null}
+
         <main
           id="main"
           ref={hostRef}
@@ -329,6 +340,7 @@ export default function DrawingStudio({
           visualAssets={visualAssets}
           onDropScriptBubble={(input) => ctrl.addBubble(input)}
           onSampleReferenceColor={(hex) => ctrl.setColor(hex)}
+          onExtractReferencePalette={handleExtractReferencePalette}
         />
       </div>
 
@@ -476,10 +488,18 @@ export default function DrawingStudio({
         onClose={closePopover}
         layers={ctrl.doc?.layers ?? []}
         activeLayerId={ctrl.snapshot.activeLayerId}
+        layerThumbnails={ctrl.layerThumbnails}
+        onRefreshThumbnails={ctrl.refreshLayerThumbnails}
         onSelectLayer={ctrl.setActiveLayer}
         onUpdateLayer={ctrl.updateLayer}
         onAddRasterLayer={ctrl.addRasterLayer}
+        onAddGroupLayer={ctrl.addGroupLayer}
         onMoveLayer={ctrl.moveLayer}
+        onReorderLayer={ctrl.reorderLayer}
+        onDuplicateLayer={ctrl.duplicateLayer}
+        onMergeLayerDown={ctrl.mergeLayerDown}
+        onFlattenVisible={ctrl.flattenVisibleLayers}
+        onSoloLayer={ctrl.soloLayer}
         onClearLayer={ctrl.clearLayer}
         onDeleteLayer={ctrl.deleteLayer}
       />
@@ -488,10 +508,15 @@ export default function DrawingStudio({
         anchorEl={openPopover === 'palette' ? popoverAnchor : null}
         onClose={closePopover}
         activeColor={ctrl.activeColor}
+        previousColor={ctrl.previousColor}
+        recentColors={ctrl.recentColors}
         onPickColor={ctrl.setColor}
+        onSwapColors={ctrl.swapColors}
         onActivateEyedropper={() => ctrl.setTool('eyedropper')}
-        comicPalette={project?.colorPalette}
+        comicPalette={effectiveComicPalette}
+        comicTitle={project?.title || activeSeed?.title}
         onAddComicSwatch={handleAddComicSwatch}
+        onSaveComicSwatches={handleSaveComicSwatches}
         characterPalettes={project?.characterPalettes ?? []}
         onSaveCharacterPalettes={(next) => {
           if (project) void saveLyreflyProject({ ...project, characterPalettes: next });

@@ -22,7 +22,6 @@ import { createCanvasEngine } from '../engine/createCanvasEngine';
 import { BUILT_IN_BRUSHES } from '../engine/pentelBrushPhysics';
 import {
   appendCanvasStrokeLog,
-  clearCanvasStrokeLog,
   createDexieCanvasTileLoader,
   deleteStudioBrush,
   deleteStudioTexture,
@@ -41,7 +40,6 @@ import {
   DEFAULT_BRAND_KIT,
   type BrushPhysicsParams,
   type BrushPreset,
-  type CanvasLayerSpec,
   type ComicBubbleKind,
   type ComicSpeechBubble,
   type FlattingOptions,
@@ -52,19 +50,16 @@ import {
   type ToolId,
 } from '../types';
 import {
-  addRasterLayerInEngine,
   applyComicPanelGrid,
-  deleteLayerInEngine,
   dropComicSpeechBubble,
   exportEnginePageToPsd,
   importFileIntoEngine,
   insertClippedTextureLayer,
   insertLiveGradientLayer,
-  moveLayerInEngine,
-  updateLayerInEngine,
 } from './studioCanvasActions';
 import { useBrushQaDebug } from './useBrushQaDebug';
 import { useStudioFlatting } from './useStudioFlatting';
+import { useStudioLayersAndColors } from './useStudioLayersAndColors';
 import { useStudioQuickShape } from './useStudioQuickShape';
 import { useStudioShortcuts } from './useStudioShortcuts';
 
@@ -132,7 +127,6 @@ export function useDrawingStudioController({
     quickShape: null,
   });
   const [activeTool, setActiveToolState] = useState<ToolId>('pen');
-  const [activeColor, setActiveColorState] = useState('#171717');
   const [gradientColorEnd, setGradientColorEnd] = useState('#e40071');
   const [brushes, setBrushes] = useState<BrushPreset[]>(BUILT_IN_BRUSHES);
   const [activeBrush, setActiveBrushState] = useState<BrushPreset>(BUILT_IN_BRUSHES[0]!);
@@ -149,10 +143,20 @@ export function useDrawingStudioController({
 
   const effectiveKit = brandKit ?? DEFAULT_BRAND_KIT;
   const brushQa = useBrushQaDebug(engineRef, engineMounted, activeBrush);
+  const layersAndColors = useStudioLayersAndColors({
+    engineRef,
+    activeLayerId: snapshot.activeLayerId,
+    activePageIdRef,
+    setHasLayerStrokeLog,
+  });
   const recordStrokeRef = useRef(brushQa.recordStrokeIfActive);
+  const setColorRef = useRef(layersAndColors.setColor);
+  const showNoticeRef = useRef(layersAndColors.showEngineNotice);
   useEffect(() => {
     recordStrokeRef.current = brushQa.recordStrokeIfActive;
-  }, [brushQa.recordStrokeIfActive]);
+    setColorRef.current = layersAndColors.setColor;
+    showNoticeRef.current = layersAndColors.showEngineNotice;
+  }, [brushQa.recordStrokeIfActive, layersAndColors.setColor, layersAndColors.showEngineNotice]);
 
   const refreshLibraries = useCallback(async () => {
     const [importedBrushes, textures] = await Promise.all([
@@ -245,11 +249,11 @@ export function useDrawingStudioController({
         scheduleSave();
       },
       onColorPicked: (hex) => {
-        setActiveColorState(hex);
-        engine.setColor(hex);
+        setColorRef.current(hex);
         engine.setTool('pen');
         setActiveToolState('pen');
       },
+      onNotice: (msg) => showNoticeRef.current(msg),
       onStrokeComplete: (layerId, stroke) => {
         recordStrokeRef.current(stroke);
         const pageId = activePageIdRef.current;
@@ -394,15 +398,17 @@ export function useDrawingStudioController({
     engineRef.current?.setTool(tool);
   }, []);
 
-  const setColor = useCallback((hex: string) => {
-    setActiveColorState(hex);
-    engineRef.current?.setColor(hex);
-    setFlattingOptionsState((prev) => {
-      const next = { ...prev, color: hex };
-      engineRef.current?.setFlattingOptions(next);
-      return next;
-    });
-  }, []);
+  const setColor = useCallback(
+    (hex: string) => {
+      layersAndColors.setColor(hex);
+      setFlattingOptionsState((prev) => {
+        const next = { ...prev, color: hex };
+        engineRef.current?.setFlattingOptions(next);
+        return next;
+      });
+    },
+    [layersAndColors],
+  );
 
   const selectBrush = useCallback((brush: BrushPreset) => {
     setActiveBrushState(brush);
@@ -428,7 +434,7 @@ export function useDrawingStudioController({
     });
   }, []);
 
-  const flatting = useStudioFlatting(engineRef, activeColor, flattingOptions, updateFlattingOptions);
+  const flatting = useStudioFlatting(engineRef, layersAndColors.activeColor, flattingOptions, updateFlattingOptions);
   const quickShape = useStudioQuickShape(engineRef);
 
   useStudioShortcuts({
@@ -436,6 +442,7 @@ export function useDrawingStudioController({
     brushSize: activeBrush.params.size,
     setTool,
     tuneBrushParams,
+    onSwapColors: layersAndColors.swapColors,
   });
 
   return {
@@ -443,8 +450,11 @@ export function useDrawingStudioController({
     snapshot,
     activeTool,
     setTool,
-    activeColor,
+    activeColor: layersAndColors.activeColor,
+    previousColor: layersAndColors.previousColor,
+    recentColors: layersAndColors.recentColors,
     setColor,
+    swapColors: layersAndColors.swapColors,
     gradientColorEnd,
     setGradientColorEnd,
     brushes,
@@ -499,6 +509,7 @@ export function useDrawingStudioController({
     },
     saving,
     multiTabNotice,
+    engineNotice: layersAndColors.engineNotice,
     hasLayerStrokeLog,
     undo: () => engineRef.current?.undo(),
     redo: () => engineRef.current?.redo(),
@@ -512,27 +523,19 @@ export function useDrawingStudioController({
         });
       }
     },
-    updateLayer: (layerId: string, patch: Partial<CanvasLayerSpec>) => {
-      if (engineRef.current) updateLayerInEngine(engineRef.current, layerId, patch);
-    },
-    addRasterLayer: () => {
-      if (!engineRef.current) return;
-      addRasterLayerInEngine(engineRef.current, snapshot.activeLayerId);
-      setHasLayerStrokeLog(false);
-    },
-    moveLayer: (layerId: string, direction: 'up' | 'down') => {
-      if (engineRef.current) moveLayerInEngine(engineRef.current, layerId, direction);
-    },
-    clearLayer: (layerId: string) => {
-      engineRef.current?.clearLayer(layerId);
-      if (activePageIdRef.current) {
-        void clearCanvasStrokeLog(activePageIdRef.current, layerId);
-        setHasLayerStrokeLog(false);
-      }
-    },
-    deleteLayer: (layerId: string) => {
-      if (engineRef.current) deleteLayerInEngine(engineRef.current, layerId);
-    },
+    layerThumbnails: layersAndColors.layerThumbnails,
+    refreshLayerThumbnails: layersAndColors.refreshLayerThumbnails,
+    updateLayer: layersAndColors.updateLayer,
+    addRasterLayer: layersAndColors.addRasterLayer,
+    addGroupLayer: layersAndColors.addGroupLayer,
+    moveLayer: layersAndColors.moveLayer,
+    reorderLayer: layersAndColors.reorderLayer,
+    duplicateLayer: layersAndColors.duplicateLayer,
+    mergeLayerDown: layersAndColors.mergeLayerDown,
+    flattenVisibleLayers: layersAndColors.flattenVisibleLayers,
+    soloLayer: layersAndColors.soloLayer,
+    clearLayer: layersAndColors.clearLayer,
+    deleteLayer: layersAndColors.deleteLayer,
     clearPanels: () => {
       const engine = engineRef.current;
       if (!engine) return;
@@ -561,7 +564,7 @@ export function useDrawingStudioController({
     },
     addLiveGradientLayer: () => {
       if (!engineRef.current) return;
-      insertLiveGradientLayer(engineRef.current, snapshot.activeLayerId, activeColor, gradientColorEnd);
+      insertLiveGradientLayer(engineRef.current, snapshot.activeLayerId, layersAndColors.activeColor, gradientColorEnd);
       setTool('gradient');
       scheduleSave();
     },
