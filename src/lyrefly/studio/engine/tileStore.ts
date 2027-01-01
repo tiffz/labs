@@ -7,6 +7,7 @@
  * 512x512 tiles lazily only where ink/flats exist keeps RAM small and lets Drive
  * sync upload only the tiles touched since the last save.
  */
+import type { RasterTileSwapDelta } from './canvasHistoryStack';
 import { makeTileKey, parseTileKey, TILE_SIZE } from '../types';
 
 export interface TileRect {
@@ -22,13 +23,6 @@ export interface TileCanvasEntry {
   version: number;
   mutationEpoch: number;
   dirty: boolean;
-}
-
-interface TileUndoPatch {
-  layerId: string;
-  tileKey: string;
-  before: ImageData | null;
-  after: ImageData | null;
 }
 
 interface ActiveStrokeTile {
@@ -65,16 +59,22 @@ export class SparseTileStore {
   readonly width: number;
   readonly height: number;
   private layers = new Map<string, Map<string, TileCanvasEntry>>();
-  private undoStack: TileUndoPatch[][] = [];
-  private redoStack: TileUndoPatch[][] = [];
+  private undoStack: RasterTileSwapDelta[][] = [];
+  private redoStack: RasterTileSwapDelta[][] = [];
+  private onCommitDeltas: ((label: string, deltas: RasterTileSwapDelta[]) => void) | null = null;
   private activeTxn: Map<string, { layerId: string; tileKey: string; before: ImageData | null }> | null = null;
   private strokeSession: ActiveStrokeSession | null = null;
   private scratchPool: Array<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }> = [];
   private tintCanvas: HTMLCanvasElement | null = null;
 
-  constructor(width: number, height: number) {
+  constructor(
+    width: number,
+    height: number,
+    onCommitDeltas?: (label: string, deltas: RasterTileSwapDelta[]) => void,
+  ) {
     this.width = width;
     this.height = height;
+    this.onCommitDeltas = onCommitDeltas ?? null;
   }
 
   get canUndo(): boolean {
@@ -156,49 +156,23 @@ export class SparseTileStore {
       this.releaseScratch(item.scratchCanvas, item.scratchCtx);
       if (item.beforeCanvas) {
         const bctx = item.beforeCanvas.getContext('2d', { willReadFrequently: true });
-        if (bctx) {
-          this.releaseScratch(item.beforeCanvas, bctx);
-        } else {
-          item.beforeCanvas.width = 0;
-          item.beforeCanvas.height = 0;
-        }
+        if (bctx) this.releaseScratch(item.beforeCanvas, bctx);
+        else { item.beforeCanvas.width = 0; item.beforeCanvas.height = 0; }
       }
     }
     this.strokeSession = null;
   }
 
-  /**
-   * Begins an isolated per-stroke scratch accumulation session so translucent strokes
-   * composite onto each tile ONCE at `opacity` with zero self-compounding bead artifacts.
-   */
-  beginStrokeAccumulation(
-    layerId: string,
-    opacity: number,
-    compositeOp: GlobalCompositeOperation,
-  ): void {
-    this.teardownStrokeSession();
+  /** Begins an isolated per-stroke scratch accumulation session (zero alpha beading). */
+  beginStrokeAccumulation(layerId: string, opacity: number, compositeOp: GlobalCompositeOperation): void {
     this.beginTransaction();
-    this.strokeSession = {
-      layerId,
-      opacity: Math.max(0, Math.min(1, opacity)),
-      compositeOp,
-      tiles: new Map(),
-    };
+    this.beginStrokeOverlayInTransaction(layerId, opacity, compositeOp);
   }
 
-  /** Starts a stroke-scratch overlay inside an already-open transaction (e.g. atomic stroke-log replay). */
-  beginStrokeOverlayInTransaction(
-    layerId: string,
-    opacity: number,
-    compositeOp: GlobalCompositeOperation,
-  ): void {
+  /** Starts a stroke-scratch overlay inside an already-open transaction (e.g. atomic replay). */
+  beginStrokeOverlayInTransaction(layerId: string, opacity: number, compositeOp: GlobalCompositeOperation): void {
     this.teardownStrokeSession();
-    this.strokeSession = {
-      layerId,
-      opacity: Math.max(0, Math.min(1, opacity)),
-      compositeOp,
-      tiles: new Map(),
-    };
+    this.strokeSession = { layerId, opacity: Math.max(0, Math.min(1, opacity)), compositeOp, tiles: new Map() };
   }
 
   /** Finishes a stroke overlay without closing the enclosing transaction. */
@@ -256,9 +230,9 @@ export class SparseTileStore {
   }
 
   /** Commits the active stroke accumulation session as one atomic undo step. */
-  commitStrokeAccumulation(): boolean {
+  commitStrokeAccumulation(label = 'Stroke'): boolean {
     this.teardownStrokeSession();
-    return this.commitTransaction();
+    return this.commitTransaction(label);
   }
 
   /** Rolls back the active stroke accumulation session cleanly. */
@@ -306,11 +280,14 @@ export class SparseTileStore {
     this.activeTxn = null;
   }
 
-  /** Finalize transaction, bumping touched tile versions and pushing one undo frame. */
-  commitTransaction(): boolean {
+  /**
+   * Finalizes the active transaction and returns single-side CoW swap deltas WITHOUT
+   * firing `onCommitDeltas` (used by Composite history commands like Duplicate / Merge Down).
+   */
+  commitTransactionDelta(): RasterTileSwapDelta[] {
     this.teardownStrokeSession();
-    if (!this.activeTxn) return false;
-    const patches: TileUndoPatch[] = [];
+    if (!this.activeTxn) return [];
+    const deltas: RasterTileSwapDelta[] = [];
     for (const item of this.activeTxn.values()) {
       const entry = this.getTile(item.layerId, item.tileKey);
       if (entry) {
@@ -318,17 +295,25 @@ export class SparseTileStore {
         entry.mutationEpoch += 1;
         entry.dirty = true;
       }
-      patches.push({
+      deltas.push({
         layerId: item.layerId,
         tileKey: item.tileKey,
-        before: item.before,
-        after: cloneTileImageData(entry),
+        snapshot: item.before,
       });
     }
     this.activeTxn = null;
-    if (patches.length === 0) return false;
+    return deltas;
+  }
 
-    this.undoStack.push(patches);
+  /** Finalize transaction, bumping touched tile versions and routing single-side CoW deltas to history. */
+  commitTransaction(label = 'Raster edit'): boolean {
+    const deltas = this.commitTransactionDelta();
+    if (deltas.length === 0) return false;
+    if (this.onCommitDeltas) {
+      this.onCommitDeltas(label, deltas);
+      return true;
+    }
+    this.undoStack.push(deltas);
     if (this.undoStack.length > MAX_UNDO_STEPS) {
       this.undoStack.shift();
     }
@@ -366,7 +351,18 @@ export class SparseTileStore {
         entry.ctx.drawImage(image, offsetX - tx * TILE_SIZE, offsetY - ty * TILE_SIZE, drawW, drawH);
       }
     }
-    this.commitTransaction();
+    this.commitTransaction('Import image');
+  }
+
+  /** Copies all allocated tiles from `srcLayerId` to `dstLayerId` inside an open transaction. */
+  copyLayerTilesInsideTransaction(srcLayerId: string, dstLayerId: string): void {
+    const src = this.layers.get(srcLayerId);
+    if (!src || src.size === 0) return;
+    for (const [tileKey, srcEntry] of src.entries()) {
+      const dstEntry = this.touchTile(dstLayerId, tileKey);
+      dstEntry.ctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
+      dstEntry.ctx.drawImage(srcEntry.canvas, 0, 0);
+    }
   }
 
   /** Clear every tile in a layer inside an already-open transaction (for atomic replay). */
@@ -384,43 +380,45 @@ export class SparseTileStore {
     if (!layer || layer.size === 0) return;
     this.beginTransaction();
     this.clearLayerInsideTransaction(layerId);
-    this.commitTransaction();
+    this.commitTransaction('Clear layer');
   }
 
   deleteLayer(layerId: string): void {
     this.layers.delete(layerId);
   }
 
-  undo(): boolean {
-    const patches = this.undoStack.pop();
-    if (!patches) return false;
-    for (const patch of patches) {
-      this.applyPatchData(patch.layerId, patch.tileKey, patch.before);
+  /** Single-side CoW swap: swaps each tile's live pixels with `delta.snapshot` in place! */
+  swapTileDeltas(deltas: RasterTileSwapDelta[]): void {
+    for (const delta of deltas) {
+      const existing = this.getTile(delta.layerId, delta.tileKey);
+      const liveSnapshot = cloneTileImageData(existing);
+      const entry = this.getOrCreateTile(delta.layerId, delta.tileKey);
+      if (delta.snapshot) {
+        entry.ctx.putImageData(delta.snapshot, 0, 0);
+      } else {
+        entry.ctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
+      }
+      entry.version += 1;
+      entry.mutationEpoch += 1;
+      entry.dirty = true;
+      delta.snapshot = liveSnapshot;
     }
-    this.redoStack.push(patches);
+  }
+
+  undo(): boolean {
+    const deltas = this.undoStack.pop();
+    if (!deltas) return false;
+    this.swapTileDeltas(deltas);
+    this.redoStack.push(deltas);
     return true;
   }
 
   redo(): boolean {
-    const patches = this.redoStack.pop();
-    if (!patches) return false;
-    for (const patch of patches) {
-      this.applyPatchData(patch.layerId, patch.tileKey, patch.after);
-    }
-    this.undoStack.push(patches);
+    const deltas = this.redoStack.pop();
+    if (!deltas) return false;
+    this.swapTileDeltas(deltas);
+    this.undoStack.push(deltas);
     return true;
-  }
-
-  private applyPatchData(layerId: string, tileKey: string, data: ImageData | null): void {
-    const entry = this.getOrCreateTile(layerId, tileKey);
-    if (data) {
-      entry.ctx.putImageData(data, 0, 0);
-    } else {
-      entry.ctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
-    }
-    entry.version += 1;
-    entry.mutationEpoch += 1;
-    entry.dirty = true;
   }
 
   /** Renders one raster layer onto a destination context (optionally tinted non-photo blue). */

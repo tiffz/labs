@@ -823,6 +823,103 @@
   display: inline-block;
 }
 
+.lyrefly-oklch-disc-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 0.15rem 0;
+}
+
+.lyrefly-oklch-disc {
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 50%;
+}
+
+.lyrefly-color-split-pill {
+  position: relative;
+  display: inline-flex;
+  width: 48px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--lyrefly-border-strong);
+  border-radius: 2px;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.lyrefly-color-split-pill__half {
+  flex: 1;
+  height: 100%;
+}
+
+.lyrefly-color-split-pill__icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.9);
+  color: #171717;
+  border-radius: 50%;
+  padding: 1px;
+}
+
+.lyrefly-recent-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.lyrefly-swatch-btn--sm {
+  width: 22px;
+  height: 22px;
+}
+
+.lyrefly-layer-thumb {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--lyrefly-border);
+  border-radius: 2px;
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #eceae4 25%, transparent 25%),
+    linear-gradient(-45deg, #eceae4 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #eceae4 75%),
+    linear-gradient(-45deg, transparent 75%, #eceae4 75%);
+  background-size: 8px 8px;
+  background-position:
+    0 0,
+    0 4px,
+    4px -4px,
+    -4px 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lyrefly-layer-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.lyrefly-layer-row__folder-icon {
+  color: var(--lyrefly-muted);
+  flex-shrink: 0;
+}
+
+.lyrefly-layer-row--grouped {
+  padding-left: 1.15rem;
+}
+
+.lyrefly-layer-row--drop-target {
+  border-top: 2px solid var(--lyrefly-accent);
+}
+
 /* —— Side Drawers (Script & Reference) —— */
 
 .lyrefly-studio-drawer {

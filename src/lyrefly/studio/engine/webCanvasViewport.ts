@@ -50,3 +50,47 @@ export function sampleCanvasPixelHex(
   const d = ctx.getImageData(px, py, 1, 1).data;
   return `#${[d[0] ?? 0, d[1] ?? 0, d[2] ?? 0].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
+
+export interface EyedropperLoupeState {
+  x: number;
+  y: number;
+  sampledHex: string;
+  previousHex: string;
+}
+
+/** Caches one composite canvas during a floating eyedropper loupe drag for 60fps sampling. */
+export class EyedropperLoupeSession {
+  private comp: HTMLCanvasElement | null = null;
+  private state: EyedropperLoupeState | null = null;
+
+  getOverlay(): EyedropperLoupeState | null {
+    return this.state;
+  }
+
+  update(
+    x: number,
+    y: number,
+    previousHex: string,
+    buildComposite: () => HTMLCanvasElement,
+  ): EyedropperLoupeState {
+    if (!this.comp) this.comp = buildComposite();
+    const sampledHex = sampleCanvasPixelHex(this.comp, x, y) ?? previousHex;
+    this.state = { x, y, sampledHex, previousHex: this.state?.previousHex ?? previousHex };
+    return this.state;
+  }
+
+  commit(): string | null {
+    const picked = this.state?.sampledHex ?? null;
+    this.dispose();
+    return picked;
+  }
+
+  dispose(): void {
+    this.state = null;
+    if (this.comp) {
+      this.comp.width = 0;
+      this.comp.height = 0;
+      this.comp = null;
+    }
+  }
+}

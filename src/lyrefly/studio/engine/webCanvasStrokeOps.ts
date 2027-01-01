@@ -1,0 +1,144 @@
+/**
+ * Stroke painting & QuickShape-integrated stroke lifecycle runner for WebCanvasEngine.
+ * Keeps `WebCanvasEngine` thin and strictly under the 600-line file-size guardrail.
+ */
+import {
+  advanceBrushStroke,
+  buildLiftTaperPlan,
+  createBristleState,
+  type BristleStrokeState,
+} from './pentelBrushPhysics';
+import type { SparseTileStore } from './tileStore';
+import type { QuickShapeStampDeps, WebCanvasQuickShapeController } from './webCanvasQuickShape';
+import { paintPlanAcrossTiles, resolveStrokeCompositeOp } from './webCanvasToolOps';
+import type { BrushPreset, CanvasLayerSpec, InputSample, RawInkStroke, ToolId } from '../types';
+
+export interface ActiveStrokeHost {
+  tiles: SparseTileStore;
+  quickShape: WebCanvasQuickShapeController;
+  tool: ToolId;
+  brush: BrushPreset;
+  color: string;
+  tipImage: HTMLImageElement | null;
+  grainImage: HTMLImageElement | null;
+  onQuickShapeUpdate: () => void;
+  getQuickShapeDeps: () => QuickShapeStampDeps | null;
+}
+
+export class WebCanvasStrokeRunner {
+  bristleState: BristleStrokeState | null = null;
+  samples: InputSample[] = [];
+  predicted: InputSample[] = [];
+  isActive = false;
+
+  begin(layer: CanvasLayerSpec, sample: InputSample, host: ActiveStrokeHost): void {
+    host.quickShape.onStrokeStart(sample);
+    this.isActive = true;
+    const kind = host.tool === 'eraser' ? 'eraser' : host.brush.kind;
+    host.tiles.beginStrokeAccumulation(layer.id, host.brush.params.opacity, resolveStrokeCompositeOp(layer, kind));
+    this.bristleState = createBristleState(sample, host.brush.params, kind);
+    this.samples = [sample];
+    this.predicted = [];
+    const r = Math.max(0.5, this.bristleState.prevWidth * 0.45);
+    paintPlanAcrossTiles(
+      host.tiles,
+      layer,
+      {
+        fromX: sample.x,
+        fromY: sample.y,
+        toX: sample.x + 0.1,
+        toY: sample.y + 0.1,
+        fromRadius: r,
+        toRadius: r,
+        angle: sample.azimuth,
+        alpha: 1,
+        filaments: [],
+      },
+      kind,
+      host.color,
+      host.brush.params,
+      host.tipImage,
+      host.grainImage,
+    );
+  }
+
+  extend(
+    layer: CanvasLayerSpec,
+    samples: InputSample[],
+    predicted: InputSample[],
+    host: ActiveStrokeHost,
+  ): void {
+    if (!this.isActive || !this.bristleState) return;
+    if (host.quickShape.isHoldingLive()) {
+      host.quickShape.onStrokeMove(samples, this.samples, host.getQuickShapeDeps, host.onQuickShapeUpdate);
+      this.predicted = [];
+      return;
+    }
+    const kind = host.tool === 'eraser' ? 'eraser' : host.brush.kind;
+    for (const s of samples) {
+      this.samples.push(s);
+      const plans = advanceBrushStroke(this.bristleState, s, host.brush.params, kind);
+      for (const plan of plans) {
+        paintPlanAcrossTiles(
+          host.tiles,
+          layer,
+          plan,
+          kind,
+          host.color,
+          host.brush.params,
+          host.tipImage,
+          host.grainImage,
+        );
+      }
+    }
+    host.quickShape.onStrokeMove(samples, this.samples, host.getQuickShapeDeps, host.onQuickShapeUpdate);
+    this.predicted = predicted;
+  }
+
+  end(layer: CanvasLayerSpec | null, host: ActiveStrokeHost): RawInkStroke | null {
+    if (!this.isActive) return null;
+    const kind = host.tool === 'eraser' ? 'eraser' : host.brush.kind;
+    const snappedSamples = host.quickShape.finalizeHoldToPostLift();
+    if (!snappedSamples && layer && this.bristleState) {
+      const lift = buildLiftTaperPlan(this.bristleState, host.brush.params, kind);
+      if (lift) {
+        paintPlanAcrossTiles(
+          host.tiles,
+          layer,
+          lift,
+          kind,
+          host.color,
+          host.brush.params,
+          host.tipImage,
+          host.grainImage,
+        );
+      }
+    }
+    this.isActive = false;
+    this.predicted = [];
+    let committed: RawInkStroke | null = null;
+    if (host.tiles.commitStrokeAccumulation(snappedSamples ? 'QuickShape' : 'Stroke') && layer) {
+      committed = {
+        id: crypto.randomUUID(),
+        brushId: host.brush.id,
+        brushKind: kind,
+        color: host.color,
+        params: { ...host.brush.params },
+        samples: snappedSamples ?? this.samples,
+        createdAt: new Date().toISOString(),
+      };
+    } else if (snappedSamples) {
+      host.quickShape.dismissSession();
+    }
+    this.bristleState = null;
+    this.samples = [];
+    return committed;
+  }
+
+  reset(): void {
+    this.isActive = false;
+    this.bristleState = null;
+    this.samples = [];
+    this.predicted = [];
+  }
+}

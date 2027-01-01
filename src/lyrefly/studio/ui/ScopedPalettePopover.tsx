@@ -1,6 +1,9 @@
 import AddIcon from '@mui/icons-material/Add';
 import ColorizeIcon from '@mui/icons-material/Colorize';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import DownloadIcon from '@mui/icons-material/Download';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
@@ -8,11 +11,19 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { converter, formatHex } from 'culori';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
 
 import AnchoredPopover from '../../../shared/components/AnchoredPopover';
-import type { ComicPalette } from '../../../shared/palette';
+import type { ComicPalette, PaletteSwatch } from '../../../shared/palette';
+import { useLabsStagedFileUploads } from '../../../shared/upload/useLabsStagedFileUploads';
+import { downloadBlob } from '../../../shared/zine';
+import {
+  exportGplPalette,
+  exportProcreateSwatches,
+  parsePaletteFileBytes,
+} from '../engine/paletteImporters';
 import type { ComicCharacterPalette, LyreflyBrandKit } from '../types';
+import { OklchColorDisc } from './OklchColorDisc';
 
 const toOklch = converter('oklch');
 
@@ -25,7 +36,6 @@ function computeOklchRamp(hex: string): string[] {
   const steps = [-0.28, -0.16, -0.07, 0, 0.09, 0.19, 0.3];
   return steps.map((dl) => {
     const l = Math.max(0.06, Math.min(0.97, baseL + dl));
-    // Subtle comic warm/cool shift across value ramp (shadows slightly cooler, highlights warmer).
     const h = (baseH + dl * 28 + 360) % 360;
     const c = Math.max(0, baseC * (1 - Math.abs(dl) * 0.45));
     return formatHex({ mode: 'oklch', l, c, h }) ?? hex;
@@ -36,10 +46,15 @@ export type ScopedPalettePopoverProps = {
   anchorEl: HTMLElement | null;
   onClose: () => void;
   activeColor: string;
+  previousColor: string;
+  recentColors: string[];
   onPickColor: (hex: string) => void;
+  onSwapColors: () => void;
   onActivateEyedropper: () => void;
   comicPalette?: ComicPalette;
+  comicTitle?: string;
   onAddComicSwatch: (hex: string) => void;
+  onSaveComicSwatches?: (nextSwatches: PaletteSwatch[]) => void;
   characterPalettes: ComicCharacterPalette[];
   onSaveCharacterPalettes: (next: ComicCharacterPalette[]) => void;
   brandKit?: LyreflyBrandKit | null;
@@ -52,10 +67,15 @@ export function ScopedPalettePopover({
   anchorEl,
   onClose,
   activeColor,
+  previousColor,
+  recentColors,
   onPickColor,
+  onSwapColors,
   onActivateEyedropper,
   comicPalette,
+  comicTitle,
   onAddComicSwatch,
+  onSaveComicSwatches,
   characterPalettes,
   onSaveCharacterPalettes,
   brandKit,
@@ -65,6 +85,9 @@ export function ScopedPalettePopover({
   const [hexDraft, setHexDraft] = useState<string | null>(null);
   const [newCharName, setNewCharName] = useState('');
   const [swatchLabelByChar, setSwatchLabelByChar] = useState<Record<string, string>>({});
+  const [selectedComicSwatchId, setSelectedComicSwatchId] = useState<string | null>(null);
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const pickColor = (hex: string): void => {
     setHexDraft(null);
@@ -76,6 +99,84 @@ export function ScopedPalettePopover({
     () => characterPalettes.filter((c) => !c.deletedAt),
     [characterPalettes],
   );
+  const comicSwatches = comicPalette?.swatches ?? [];
+  const selectedComicSwatch = comicSwatches.find((sw) => sw.id === selectedComicSwatchId) ?? null;
+  const brandSwatches = brandKit?.paletteColors ?? [];
+
+  const commitPaletteFile = async (file: File): Promise<void> => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const parsed = await parsePaletteFileBytes(file.name, bytes);
+    if (parsed.swatches.length === 0) {
+      throw new Error('No swatches found in that file.');
+    }
+    if (onSaveComicSwatches) {
+      const existingHexes = new Set(comicSwatches.map((s) => s.hex.toLowerCase()));
+      const added: PaletteSwatch[] = parsed.swatches
+        .filter((s) => !existingHexes.has(s.hex.toLowerCase()))
+        .map((s) => ({ id: crypto.randomUUID(), hex: s.hex, label: s.label }));
+      onSaveComicSwatches([...comicSwatches, ...added]);
+      setImportStatus(`Imported ${added.length} swatch${added.length === 1 ? '' : 'es'} from ${parsed.name}.`);
+    } else {
+      for (const s of parsed.swatches) onAddComicSwatch(s.hex);
+      setImportStatus(`Loaded ${parsed.swatches.length} swatches.`);
+    }
+  };
+
+  const paletteUpload = useLabsStagedFileUploads({
+    accepts: (file) => /\.(swatches|gpl|aco|ase|json)$/i.test(file.name),
+    rejectMessage: 'Choose a .swatches, .gpl, .aco, or .ase palette file.',
+    outcome: 'Adds swatches to this comic palette',
+    onCommit: commitPaletteFile,
+    describeError: (e) => (e instanceof Error ? e.message : 'Could not read that palette file.'),
+    confirmLabel: (count) => (count === 1 ? 'Import palette' : `Import ${count} palettes`),
+  });
+
+  const handlePaletteFileChange = (e: ChangeEvent<HTMLInputElement>): void => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length > 0) {
+      setImportStatus(null);
+      paletteUpload.stageFiles(files);
+    }
+  };
+
+  const handleExportSwatches = async (format: 'swatches' | 'gpl'): Promise<void> => {
+    const source = comicSwatches.length > 0
+      ? comicSwatches.map((s) => ({ label: s.label || s.hex, hex: s.hex }))
+      : recentColors.map((hex) => ({ label: hex.toUpperCase(), hex }));
+    const baseName = (comicTitle || 'lyrefly-palette').replace(/[^\w\s-]+/g, '').trim() || 'palette';
+    if (format === 'swatches') {
+      const bytes = await exportProcreateSwatches(comicTitle || 'Lyrefly Comic', source);
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      downloadBlob(new Blob([copy.buffer], { type: 'application/zip' }), `${baseName}.swatches`);
+    } else {
+      const gpl = exportGplPalette(comicTitle || 'Lyrefly Comic', source);
+      downloadBlob(new Blob([gpl], { type: 'text/plain;charset=utf-8' }), `${baseName}.gpl`);
+    }
+  };
+
+  const handleRenameComicSwatch = (swatchId: string, label: string): void => {
+    if (!onSaveComicSwatches) return;
+    onSaveComicSwatches(comicSwatches.map((s) => (s.id === swatchId ? { ...s, label } : s)));
+  };
+
+  const handleDeleteComicSwatch = (swatchId: string): void => {
+    if (!onSaveComicSwatches) return;
+    onSaveComicSwatches(comicSwatches.filter((s) => s.id !== swatchId));
+    if (selectedComicSwatchId === swatchId) setSelectedComicSwatchId(null);
+  };
+
+  const handleMoveComicSwatch = (swatchId: string, delta: -1 | 1): void => {
+    if (!onSaveComicSwatches) return;
+    const idx = comicSwatches.findIndex((s) => s.id === swatchId);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= comicSwatches.length) return;
+    const next = [...comicSwatches];
+    const [item] = next.splice(idx, 1);
+    next.splice(target, 0, item!);
+    onSaveComicSwatches(next);
+  };
 
   const handleAddCharacter = (): void => {
     const name = newCharName.trim();
@@ -96,11 +197,7 @@ export function ScopedPalettePopover({
     const now = new Date().toISOString();
     const next = characterPalettes.map((c) =>
       c.id === charId
-        ? {
-            ...c,
-            swatches: [...c.swatches, { id: crypto.randomUUID(), label, hex: activeColor }],
-            updatedAt: now,
-          }
+        ? { ...c, swatches: [...c.swatches, { id: crypto.randomUUID(), label, hex: activeColor }], updatedAt: now }
         : c,
     );
     onSaveCharacterPalettes(next);
@@ -111,9 +208,7 @@ export function ScopedPalettePopover({
     const now = new Date().toISOString();
     onSaveCharacterPalettes(
       characterPalettes.map((c) =>
-        c.id === charId
-          ? { ...c, swatches: c.swatches.filter((s) => s.id !== swatchId), updatedAt: now }
-          : c,
+        c.id === charId ? { ...c, swatches: c.swatches.filter((s) => s.id !== swatchId), updatedAt: now } : c,
       ),
     );
   };
@@ -125,9 +220,6 @@ export function ScopedPalettePopover({
     );
   };
 
-  const comicSwatches = comicPalette?.swatches ?? [];
-  const brandSwatches = brandKit?.paletteColors ?? [];
-
   return (
     <AnchoredPopover
       open={Boolean(anchorEl)}
@@ -138,14 +230,21 @@ export function ScopedPalettePopover({
       slotProps={{ paper: { 'data-testid': 'lyrefly-palette-popover' } as Record<string, unknown> }}
     >
       <div className="lyrefly-studio-popover__inner">
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
-          <input
-            type="color"
-            value={activeColor}
-            onChange={(e) => pickColor(e.target.value)}
-            aria-label="Pick active color"
-            className="lyrefly-palette-picker-well"
-          />
+        <OklchColorDisc color={activeColor} onChange={pickColor} />
+
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 1, mb: 1 }}>
+          <button
+            type="button"
+            className="lyrefly-color-split-pill"
+            onClick={onSwapColors}
+            aria-label="Swap active and previous color"
+            title="Swap active and previous color (X)"
+            data-testid="lyrefly-color-swap-btn"
+          >
+            <span className="lyrefly-color-split-pill__half" style={{ backgroundColor: activeColor }} />
+            <span className="lyrefly-color-split-pill__half" style={{ backgroundColor: previousColor }} />
+            <SwapHorizIcon className="lyrefly-color-split-pill__icon" sx={{ fontSize: 13 }} />
+          </button>
           <TextField
             size="small"
             value={hexDraft ?? activeColor.toUpperCase()}
@@ -157,12 +256,18 @@ export function ScopedPalettePopover({
             }}
             onBlur={() => setHexDraft(null)}
             slotProps={{ htmlInput: { 'aria-label': 'Hex color' } }}
-            sx={{ width: 108 }}
+            sx={{
+              width: 98,
+              '& .MuiOutlinedInput-root': { height: 36 },
+              '& .MuiOutlinedInput-notchedOutline': { top: 0 },
+              '& .MuiOutlinedInput-notchedOutline legend': { display: 'none' },
+            }}
           />
           <Button
             size="small"
             variant="outlined"
             startIcon={<ColorizeIcon fontSize="small" />}
+            sx={{ height: 36 }}
             onClick={() => {
               onActivateEyedropper();
               onClose();
@@ -188,6 +293,26 @@ export function ScopedPalettePopover({
             />
           ))}
         </div>
+
+        {recentColors.length > 0 ? (
+          <>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1, mb: 0.5 }}>
+              Recent
+            </Typography>
+            <div className="lyrefly-recent-strip" data-testid="lyrefly-recent-colors-strip">
+              {recentColors.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  className={`lyrefly-swatch-btn lyrefly-swatch-btn--sm ${hex.toLowerCase() === activeColor.toLowerCase() ? 'lyrefly-swatch-btn--active' : ''}`}
+                  style={{ backgroundColor: hex }}
+                  aria-label={`Use recent color ${hex}`}
+                  onClick={() => pickColor(hex)}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
 
         <Divider sx={{ my: 1.25 }} />
 
@@ -221,16 +346,19 @@ export function ScopedPalettePopover({
 
         {tab === 'comic' ? (
           <Stack spacing={1} sx={{ mt: 1 }}>
-            <div className="lyrefly-swatch-grid">
+            <div className="lyrefly-swatch-grid" data-testid="lyrefly-comic-swatch-grid">
               {comicSwatches.map((sw) => (
                 <button
-                  key={sw.hex}
+                  key={sw.id || sw.hex}
                   type="button"
-                  className="lyrefly-swatch-btn"
+                  className={`lyrefly-swatch-btn ${selectedComicSwatchId === sw.id ? 'lyrefly-swatch-btn--active' : ''}`}
                   style={{ backgroundColor: sw.hex }}
                   title={sw.label || sw.hex}
                   aria-label={`Use comic color ${sw.label || sw.hex}`}
-                  onClick={() => pickColor(sw.hex)}
+                  onClick={() => {
+                    pickColor(sw.hex);
+                    setSelectedComicSwatchId(sw.id);
+                  }}
                 />
               ))}
               <button
@@ -243,9 +371,80 @@ export function ScopedPalettePopover({
                 <AddIcon fontSize="small" />
               </button>
             </div>
-            {comicSwatches.length === 0 ? (
+
+            {selectedComicSwatch && onSaveComicSwatches ? (
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                <TextField
+                  size="small"
+                  value={selectedComicSwatch.label ?? ''}
+                  placeholder="Swatch label"
+                  onChange={(e) => handleRenameComicSwatch(selectedComicSwatch.id, e.target.value)}
+                  slotProps={{ htmlInput: { 'aria-label': 'Comic swatch label' } }}
+                  sx={{ flex: 1 }}
+                />
+                <Button size="small" onClick={() => handleMoveComicSwatch(selectedComicSwatch.id, -1)}>
+                  Left
+                </Button>
+                <Button size="small" onClick={() => handleMoveComicSwatch(selectedComicSwatch.id, 1)}>
+                  Right
+                </Button>
+                <IconButton
+                  size="small"
+                  aria-label="Delete selected swatch"
+                  onClick={() => handleDeleteComicSwatch(selectedComicSwatch.id)}
+                >
+                  <DeleteOutlineIcon fontSize="small" />
+                </IconButton>
+              </Stack>
+            ) : null}
+
+            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
+              {!paletteUpload.hasStaged ? (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<UploadFileIcon fontSize="small" />}
+                  onClick={() => importInputRef.current?.click()}
+                  data-testid="lyrefly-import-palette-btn"
+                >
+                  Import
+                </Button>
+              ) : null}
+              <Button
+                size="small"
+                variant="text"
+                startIcon={<DownloadIcon fontSize="small" />}
+                onClick={() => void handleExportSwatches('swatches')}
+              >
+                .swatches
+              </Button>
+              <Button
+                size="small"
+                variant="text"
+                startIcon={<DownloadIcon fontSize="small" />}
+                onClick={() => void handleExportSwatches('gpl')}
+              >
+                .gpl
+              </Button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".swatches,.gpl,.aco,.ase,.json"
+                hidden
+                onChange={handlePaletteFileChange}
+                data-testid="lyrefly-import-palette-input"
+              />
+            </Stack>
+
+            {paletteUpload.panel}
+
+            {importStatus ? (
+              <Typography variant="caption" color="text.secondary" data-testid="lyrefly-palette-import-status">
+                {importStatus}
+              </Typography>
+            ) : comicSwatches.length === 0 ? (
               <Typography variant="caption" color="text.secondary">
-                Tap + to pin your current ink or flat color to this comic.
+                Tap + to pin colors or import .swatches, .gpl, .aco, or .ase palettes.
               </Typography>
             ) : null}
           </Stack>

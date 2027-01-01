@@ -176,6 +176,39 @@ describe('mergeLyreflyCanvasDoc (ADR 0033 B2)', () => {
     expect(resB.forkedLayerIds).toHaveLength(1);
     expect(resA.forkedLayerIds[0]).not.toBe(resB.forkedLayerIds[0]);
   });
+
+  it('preserves Phase 4 optional layer metadata (locked, groupId, collapsed, group kind, extended blend modes) across merge', () => {
+    const local = baseDoc();
+    const remote = baseDoc();
+    const groupLayer = {
+      id: 'grp-inks',
+      name: 'Foreground',
+      kind: 'group' as const,
+      visible: true,
+      opacity: 1,
+      blendMode: 'normal' as const,
+      clippedToBelow: false,
+      isReference: false,
+      alphaLock: false,
+      collapsed: true,
+      updatedAt: T1,
+    };
+    remote.layers.push(groupLayer);
+    const remoteInks = remote.layers.find((l) => l.id === 'layer-inks')!;
+    remoteInks.locked = true;
+    remoteInks.groupId = 'grp-inks';
+    remoteInks.blendMode = 'soft-light';
+    remoteInks.updatedAt = T2;
+
+    const { doc: merged } = mergeLyreflyCanvasDoc(local, remote);
+    const mergedGroup = merged.layers.find((l) => l.id === 'grp-inks');
+    const mergedInks = merged.layers.find((l) => l.id === 'layer-inks');
+    expect(mergedGroup?.kind).toBe('group');
+    expect(mergedGroup?.collapsed).toBe(true);
+    expect(mergedInks?.locked).toBe(true);
+    expect(mergedInks?.groupId).toBe('grp-inks');
+    expect(mergedInks?.blendMode).toBe('soft-light');
+  });
 });
 
 describe('BrandKit & CharacterPalettes merge policies (ADR 0033 B5)', () => {

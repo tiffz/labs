@@ -12,6 +12,10 @@ import type { SparseTileStore } from './tileStore';
 import { applyPanelsClipPath, renderPanelFrames, renderSpeechBubbles } from './vectorComicLayer';
 import type { FlattingOverlaySnapshot } from './webCanvasFlattingOps';
 import { renderFlattingOverlays } from './webCanvasFlattingOverlay';
+import {
+  partitionLayersForProjection,
+  type ViewportProjectionCache,
+} from './webCanvasProjectionCache';
 import { renderQuickShapeOverlay } from './webCanvasQuickShape';
 import type {
   BlendModeId,
@@ -23,17 +27,8 @@ import type {
   ViewportTransform,
 } from '../types';
 
-export function toCanvasBlendOp(mode: BlendModeId): GlobalCompositeOperation {
-  switch (mode) {
-    case 'multiply':
-    case 'screen':
-    case 'overlay':
-    case 'darken':
-    case 'lighten':
-      return mode;
-    default:
-      return 'source-over';
-  }
+export function toCanvasCompositeOp(mode: BlendModeId): GlobalCompositeOperation {
+  return mode === 'normal' ? 'source-over' : mode;
 }
 
 export function releaseCanvas(canvas: HTMLCanvasElement): void {
@@ -83,6 +78,31 @@ export interface CompositeDeps {
   clipToPanels: boolean;
 }
 
+function buildEffectiveVisibleLayers(
+  layers: readonly CanvasLayerSpec[],
+  includeSkipExport: boolean,
+): Array<{ layer: CanvasLayerSpec; opacity: number }> {
+  const groupById = new Map<string, CanvasLayerSpec>();
+  for (const l of layers) {
+    if (!l.deletedAt && l.kind === 'group') groupById.set(l.id, l);
+  }
+  const out: Array<{ layer: CanvasLayerSpec; opacity: number }> = [];
+  for (const layer of layers) {
+    if (layer.deletedAt || !layer.visible || layer.kind === 'group') continue;
+    if (!includeSkipExport && layer.skipExport) continue;
+    let op = Math.max(0, Math.min(1, layer.opacity));
+    if (layer.groupId) {
+      const grp = groupById.get(layer.groupId);
+      if (grp) {
+        if (!grp.visible) continue;
+        op *= Math.max(0, Math.min(1, grp.opacity));
+      }
+    }
+    out.push({ layer, opacity: op });
+  }
+  return out;
+}
+
 export function renderSingleLayerCanvas(
   deps: CompositeDeps,
   layer: CanvasLayerSpec,
@@ -93,24 +113,7 @@ export function renderSingleLayerCanvas(
   c.height = deps.doc.height;
   const ctx = c.getContext('2d');
   if (!ctx) return c;
-
-  if (layer.kind === 'raster') {
-    deps.tiles.drawLayerToContext(layer.id, ctx, { nonPhotoBlue: layer.nonPhotoBlue });
-  } else if (layer.kind === 'linked-revision' && layer.linkedRevisionId) {
-    const img = deps.linkedRevisionImages.get(layer.linkedRevisionId);
-    if (img) drawFitImage(ctx, img, deps.doc.width, deps.doc.height);
-  } else if (layer.kind === 'live-texture' && layer.textureConfig) {
-    const img = layer.textureConfig.textureAssetId
-      ? deps.textureImageCache.get(layer.textureConfig.textureAssetId)
-      : null;
-    renderLiveTextureLayer(ctx, deps.doc.width, deps.doc.height, layer.textureConfig, img);
-  } else if (layer.kind === 'live-gradient' && layer.gradientConfig) {
-    renderLiveGradientLayer(ctx, deps.doc.width, deps.doc.height, layer.gradientConfig);
-  } else if (layer.kind === 'vector-panels' && layer.panels) {
-    renderPanelFrames(ctx, layer.panels);
-  } else if (layer.kind === 'vector-letters' && layer.bubbles) {
-    renderSpeechBubbles(ctx, layer.bubbles, showSelection ? deps.selectedBubbleId : null);
-  }
+  drawLayerDirect(ctx, deps, layer, showSelection);
   return c;
 }
 
@@ -126,19 +129,17 @@ export function composePageToCanvas(deps: CompositeDeps, includeSkipExport: bool
 
   const panelLayer = deps.doc.layers.find((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels');
   const clipPanels = deps.clipToPanels && panelLayer?.panels?.length ? panelLayer.panels : null;
+  const visible = buildEffectiveVisibleLayers(deps.doc.layers, includeSkipExport);
 
   let lastBaseCanvas: HTMLCanvasElement | null = null;
-  for (const layer of deps.doc.layers) {
-    if (layer.deletedAt || !layer.visible) continue;
-    if (!includeSkipExport && layer.skipExport) continue;
+  for (const { layer, opacity } of visible) {
     const layerCanvas = renderSingleLayerCanvas(deps, layer, includeSkipExport);
-
     ctx.save();
     if (clipPanels && layer.kind !== 'vector-panels' && layer.kind !== 'vector-letters') {
       applyPanelsClipPath(ctx, clipPanels);
     }
-    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-    ctx.globalCompositeOperation = toCanvasBlendOp(layer.blendMode);
+    ctx.globalAlpha = opacity;
+    ctx.globalCompositeOperation = toCanvasCompositeOp(layer.blendMode);
 
     if (layer.clippedToBelow && lastBaseCanvas) {
       const clipped = document.createElement('canvas');
@@ -211,6 +212,13 @@ function drawLayerDirect(
   }
 }
 
+export interface EyedropperLoupeOverlay {
+  x: number;
+  y: number;
+  sampledHex: string;
+  previousHex: string;
+}
+
 export interface ViewportOverlayState {
   transform: ViewportTransform;
   bleedGuides: BleedGuideGeometry;
@@ -224,6 +232,9 @@ export interface ViewportOverlayState {
   dragLine: { p0: { x: number; y: number }; p1: { x: number; y: number } } | null;
   flattingOverlay?: FlattingOverlaySnapshot | null;
   quickShapeOverlay?: { shape: FittedQuickShape; handles: QuickShapeHandle[]; showHandles: boolean } | null;
+  eyedropperLoupe?: EyedropperLoupeOverlay | null;
+  activeLayerId?: string;
+  structureEpoch?: number;
 }
 
 function applyViewportPageTransform(
@@ -242,10 +253,75 @@ function applyViewportPageTransform(
   ctx.translate(-docW * 0.5, -docH * 0.5);
 }
 
+function drawLayerSliceToPageCtx(
+  ctx: CanvasRenderingContext2D,
+  deps: CompositeDeps,
+  slice: Array<{ layer: CanvasLayerSpec; opacity: number }>,
+  clipPanels: NonNullable<CanvasLayerSpec['panels']> | null,
+  scratch: ViewportScratchPair | null,
+  targetCanvasW: number,
+  targetCanvasH: number,
+  applyTransform?: (c: CanvasRenderingContext2D) => void,
+): void {
+  const hasClipped = slice.some((s) => s.layer.clippedToBelow);
+  let baseScratchReady = false;
+  if (hasClipped && scratch) {
+    if (scratch.base.width !== targetCanvasW || scratch.base.height !== targetCanvasH) {
+      scratch.base.width = targetCanvasW;
+      scratch.base.height = targetCanvasH;
+      scratch.clip.width = targetCanvasW;
+      scratch.clip.height = targetCanvasH;
+    }
+  }
+
+  for (const { layer, opacity } of slice) {
+    ctx.save();
+    if (clipPanels && layer.kind !== 'vector-panels' && layer.kind !== 'vector-letters') {
+      applyPanelsClipPath(ctx, clipPanels);
+    }
+    ctx.globalAlpha = opacity;
+    ctx.globalCompositeOperation = toCanvasCompositeOp(layer.blendMode);
+
+    if (layer.clippedToBelow && baseScratchReady && scratch) {
+      const cctx = scratch.clip.getContext('2d');
+      if (cctx) {
+        cctx.setTransform(1, 0, 0, 1, 0, 0);
+        cctx.clearRect(0, 0, scratch.clip.width, scratch.clip.height);
+        cctx.globalCompositeOperation = 'source-over';
+        cctx.drawImage(scratch.base, 0, 0);
+        cctx.globalCompositeOperation = 'source-in';
+        cctx.save();
+        applyTransform?.(cctx);
+        drawLayerDirect(cctx, deps, layer, true);
+        cctx.restore();
+        cctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(scratch.clip, 0, 0);
+        ctx.restore();
+      }
+    } else {
+      drawLayerDirect(ctx, deps, layer, true);
+      if (hasClipped && scratch && (layer.kind === 'raster' || layer.kind === 'linked-revision')) {
+        const bctx = scratch.base.getContext('2d');
+        if (bctx) {
+          bctx.setTransform(1, 0, 0, 1, 0, 0);
+          bctx.clearRect(0, 0, scratch.base.width, scratch.base.height);
+          bctx.save();
+          applyTransform?.(bctx);
+          drawLayerDirect(bctx, deps, layer, false);
+          bctx.restore();
+          baseScratchReady = true;
+        }
+      }
+    }
+    ctx.restore();
+  }
+}
+
 /**
- * Viewport-sized frame renderer (ADR 0033 B6): never allocates full-page canvases per rAF.
- * Draws tiles and vectors straight through the viewport transform, reusing caller-owned
- * viewport-sized scratch canvases only when a visible layer uses `clippedToBelow`.
+ * Viewport-sized frame renderer (ADR 0033 B6) with optional 3-Tier Projection Cache
+ * (`belowActive` + live `activeLayer` + `aboveActive`) for smooth 10+ layer compositing.
  */
 export function renderViewportFrame(
   displayCanvas: HTMLCanvasElement,
@@ -253,6 +329,7 @@ export function renderViewportFrame(
   deps: CompositeDeps,
   overlay: ViewportOverlayState,
   scratch?: ViewportScratchPair | null,
+  projectionCache?: ViewportProjectionCache | null,
 ): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cssW = displayCanvas.width / dpr;
@@ -261,7 +338,6 @@ export function renderViewportFrame(
 
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // Neutral warm desk tone so comic inks and flats read true.
   ctx.fillStyle = '#e5e3de';
   ctx.fillRect(0, 0, cssW, cssH);
 
@@ -275,7 +351,6 @@ export function renderViewportFrame(
   ctx.fillRect(0, 0, deps.doc.width, deps.doc.height);
   ctx.restore();
 
-  // Clip all page artwork cleanly to the page sheet rect.
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, deps.doc.width, deps.doc.height);
@@ -283,63 +358,81 @@ export function renderViewportFrame(
 
   const panelLayer = deps.doc.layers.find((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels');
   const clipPanels = deps.clipToPanels && panelLayer?.panels?.length ? panelLayer.panels : null;
-  const hasClippedLayer = deps.doc.layers.some((l) => !l.deletedAt && l.visible && l.clippedToBelow);
+  const visibleEntries = buildEffectiveVisibleLayers(deps.doc.layers, true);
+  const opacityById = new Map(visibleEntries.map((e) => [e.layer.id, e.opacity] as const));
+  const applyVp = (c: CanvasRenderingContext2D) =>
+    applyViewportPageTransform(c, dpr, cssW, cssH, deps.doc.width, deps.doc.height, transform);
 
-  let baseScratchReady = false;
-  if (hasClippedLayer && scratch) {
-    if (scratch.base.width !== displayCanvas.width || scratch.base.height !== displayCanvas.height) {
-      scratch.base.width = displayCanvas.width;
-      scratch.base.height = displayCanvas.height;
-      scratch.clip.width = displayCanvas.width;
-      scratch.clip.height = displayCanvas.height;
-    }
-  }
+  const canUseProjection =
+    Boolean(projectionCache && overlay.activeLayerId && visibleEntries.length >= 4) &&
+    deps.doc.width * deps.doc.height <= 4_500_000 &&
+    !visibleEntries.some((e) => e.layer.blendMode !== 'normal' && e.layer.id !== overlay.activeLayerId);
 
-  for (const layer of deps.doc.layers) {
-    if (layer.deletedAt || !layer.visible) continue;
-
-    ctx.save();
-    if (clipPanels && layer.kind !== 'vector-panels' && layer.kind !== 'vector-letters') {
-      applyPanelsClipPath(ctx, clipPanels);
-    }
-    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-    ctx.globalCompositeOperation = toCanvasBlendOp(layer.blendMode);
-
-    if (layer.clippedToBelow && baseScratchReady && scratch) {
-      const cctx = scratch.clip.getContext('2d');
-      if (cctx) {
-        cctx.setTransform(1, 0, 0, 1, 0, 0);
-        cctx.clearRect(0, 0, scratch.clip.width, scratch.clip.height);
-        cctx.globalCompositeOperation = 'source-over';
-        cctx.drawImage(scratch.base, 0, 0);
-        cctx.globalCompositeOperation = 'source-in';
-        cctx.save();
-        applyViewportPageTransform(cctx, dpr, cssW, cssH, deps.doc.width, deps.doc.height, transform);
-        drawLayerDirect(cctx, deps, layer, true);
-        cctx.restore();
-        cctx.globalCompositeOperation = 'source-over';
-
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(scratch.clip, 0, 0);
-        ctx.restore();
+  if (canUseProjection && projectionCache && overlay.activeLayerId) {
+    const part = partitionLayersForProjection(visibleEntries.map((e) => e.layer), overlay.activeLayerId);
+    const cacheKey = projectionCache.getCacheKey(
+      deps.doc.width,
+      deps.doc.height,
+      overlay.structureEpoch ?? 0,
+      overlay.activeLayerId,
+      deps.clipToPanels,
+    );
+    if (!projectionCache.isValidFor(cacheKey)) {
+      const { belowCtx, aboveCtx } = projectionCache.prepare(
+        cacheKey,
+        deps.doc.width,
+        deps.doc.height,
+        part.below.length > 0,
+        part.above.length > 0,
+      );
+      if (belowCtx) {
+        drawLayerSliceToPageCtx(
+          belowCtx,
+          deps,
+          part.below.map((layer) => ({ layer, opacity: opacityById.get(layer.id) ?? 1 })),
+          clipPanels,
+          scratch ?? null,
+          deps.doc.width,
+          deps.doc.height,
+        );
       }
-    } else {
-      drawLayerDirect(ctx, deps, layer, true);
-      if (hasClippedLayer && scratch && (layer.kind === 'raster' || layer.kind === 'linked-revision')) {
-        const bctx = scratch.base.getContext('2d');
-        if (bctx) {
-          bctx.setTransform(1, 0, 0, 1, 0, 0);
-          bctx.clearRect(0, 0, scratch.base.width, scratch.base.height);
-          bctx.save();
-          applyViewportPageTransform(bctx, dpr, cssW, cssH, deps.doc.width, deps.doc.height, transform);
-          drawLayerDirect(bctx, deps, layer, false);
-          bctx.restore();
-          baseScratchReady = true;
-        }
+      if (aboveCtx) {
+        drawLayerSliceToPageCtx(
+          aboveCtx,
+          deps,
+          part.above.map((layer) => ({ layer, opacity: opacityById.get(layer.id) ?? 1 })),
+          clipPanels,
+          scratch ?? null,
+          deps.doc.width,
+          deps.doc.height,
+        );
       }
     }
-    ctx.restore();
+    const belowCanvas = projectionCache.getBelowCanvas();
+    if (belowCanvas) ctx.drawImage(belowCanvas, 0, 0);
+    drawLayerSliceToPageCtx(
+      ctx,
+      deps,
+      part.live.map((layer) => ({ layer, opacity: opacityById.get(layer.id) ?? 1 })),
+      clipPanels,
+      scratch ?? null,
+      displayCanvas.width,
+      displayCanvas.height,
+      applyVp,
+    );
+    const aboveCanvas = projectionCache.getAboveCanvas();
+    if (aboveCanvas) ctx.drawImage(aboveCanvas, 0, 0);
+  } else {
+    drawLayerSliceToPageCtx(
+      ctx,
+      deps,
+      visibleEntries,
+      clipPanels,
+      scratch ?? null,
+      displayCanvas.width,
+      displayCanvas.height,
+      applyVp,
+    );
   }
   ctx.restore();
 
@@ -386,10 +479,57 @@ export function renderViewportFrame(
 
   renderFlattingOverlays(ctx, overlay.flattingOverlay, transform.scale);
   renderQuickShapeOverlay(ctx, overlay.quickShapeOverlay, transform.scale);
+  if (overlay.eyedropperLoupe) drawEyedropperLoupe(ctx, overlay.eyedropperLoupe, transform.scale);
 
   if (bleedGuides.show) {
     drawBleedGuides(ctx, deps.doc.width, deps.doc.height, deps.doc.isSpread, bleedGuides, transform.scale);
   }
+  ctx.restore();
+}
+
+function drawEyedropperLoupe(
+  ctx: CanvasRenderingContext2D,
+  loupe: EyedropperLoupeOverlay,
+  scale: number,
+): void {
+  const inv = 1 / Math.max(0.15, scale);
+  const r = 34 * inv;
+  const cx = loupe.x;
+  const cy = loupe.y - 54 * inv;
+  ctx.save();
+  // Crosshair dot at exact sampled pixel.
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#171717';
+  ctx.lineWidth = 1.5 * inv;
+  ctx.beginPath();
+  ctx.arc(loupe.x, loupe.y, 4 * inv, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Floating Procreate-style split ring (top = sampled, bottom = previous).
+  ctx.shadowColor = 'rgba(0,0,0,0.28)';
+  ctx.shadowBlur = 10 * inv;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, Math.PI, 0, false);
+  ctx.closePath();
+  ctx.fillStyle = loupe.sampledHex;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI, false);
+  ctx.closePath();
+  ctx.fillStyle = loupe.previousHex;
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3.5 * inv;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(23,23,23,0.45)';
+  ctx.lineWidth = 1 * inv;
+  ctx.stroke();
   ctx.restore();
 }
 

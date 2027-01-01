@@ -354,21 +354,28 @@ export class WebCanvasQuickShapeController {
   }
 
   /** Switches between fitted form variants (e.g., Ellipse <-> Circle, Line <-> Arc, Quad <-> Square). */
-  selectVariant(variantId: QuickShapeVariantId, tiles: SparseTileStore): boolean {
+  selectVariant(
+    variantId: QuickShapeVariantId,
+    tiles: SparseTileStore,
+    undoTopStep: () => boolean = () => tiles.undo(),
+  ): boolean {
     const s = this.session;
     if (!s || s.phase !== 'post-lift') return false;
     const match = s.variants.find((v) => v.id === variantId);
     if (!match) return false;
     s.currentShape = structuredClone(match.shape);
-    this.replaceCommittedShape(tiles, s, s.currentShape);
+    this.replaceCommittedShape(tiles, s, s.currentShape, undoTopStep);
     return true;
   }
 
   /** Reverts the snapped QuickShape back to the artist's original freehand stroke. */
-  revertToFreehand(tiles: SparseTileStore): boolean {
+  revertToFreehand(
+    tiles: SparseTileStore,
+    undoTopStep: () => boolean = () => tiles.undo(),
+  ): boolean {
     const s = this.session;
     if (!s || s.phase !== 'post-lift' || !s.committedToUndo) return false;
-    tiles.undo();
+    undoTopStep();
     tiles.beginStrokeAccumulation(s.layer.id, s.params.opacity, resolveStrokeCompositeOp(s.layer, s.kind));
     stampSamplesIntoActiveAccumulation(
       {
@@ -382,7 +389,7 @@ export class WebCanvasQuickShapeController {
       },
       s.originalSamples,
     );
-    tiles.commitStrokeAccumulation();
+    tiles.commitStrokeAccumulation('Freehand stroke');
     this.session = null;
     return true;
   }
@@ -391,9 +398,10 @@ export class WebCanvasQuickShapeController {
     tiles: SparseTileStore,
     s: ActiveQuickShapeSession,
     nextShape: FittedQuickShape,
+    undoTopStep: () => boolean,
   ): void {
     if (s.committedToUndo) {
-      tiles.undo();
+      undoTopStep();
     }
     tiles.beginStrokeAccumulation(s.layer.id, s.params.opacity, resolveStrokeCompositeOp(s.layer, s.kind));
     const resampled = resampleQuickShapeToSamples(nextShape, s.originalSamples, 2.5);
@@ -409,7 +417,7 @@ export class WebCanvasQuickShapeController {
       },
       resampled,
     );
-    tiles.commitStrokeAccumulation();
+    tiles.commitStrokeAccumulation('QuickShape');
     s.committedToUndo = true;
   }
 
@@ -433,7 +441,12 @@ export class WebCanvasQuickShapeController {
     return true;
   }
 
-  handleEditPointerMove(canvasX: number, canvasY: number, tiles: SparseTileStore): boolean {
+  handleEditPointerMove(
+    canvasX: number,
+    canvasY: number,
+    tiles: SparseTileStore,
+    undoTopStep: () => boolean = () => tiles.undo(),
+  ): boolean {
     const s = this.session;
     if (!s || !s.draggingHandleId) return false;
     s.currentShape = moveQuickShapeHandle(
@@ -442,7 +455,7 @@ export class WebCanvasQuickShapeController {
       { x: canvasX, y: canvasY },
       this.perfectLock,
     );
-    this.replaceCommittedShape(tiles, s, s.currentShape);
+    this.replaceCommittedShape(tiles, s, s.currentShape, undoTopStep);
     return true;
   }
 
