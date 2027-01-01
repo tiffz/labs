@@ -1,5 +1,6 @@
 import type { ComicProject, PageNode, PageRevision } from '../types';
 import { loadRevisionBlobUrl } from '../db/lyreflyProjectMutations';
+import { loadPageDisplayBlob } from '../studio/storage/lyreflyCanvasStorage';
 import {
   blobToDataUrl,
   buildMixamZipBlob,
@@ -24,6 +25,23 @@ export type LyreflyExportPage = {
   blob: Blob;
   dataUrl: string;
 };
+
+function syntheticCanvasRevision(node: PageNode, blob: Blob): PageRevision {
+  const now = node.updatedAt;
+  return {
+    id: `canvas:${node.id}`,
+    pageNodeId: node.id,
+    label: node.displayName ?? 'Page',
+    stage: 'final',
+    fileName: `${(node.displayName ?? 'page').replace(/[^\w-]+/g, '_')}.png`,
+    mimeType: blob.type || 'image/png',
+    width: 0,
+    height: 0,
+    byteSize: blob.size,
+    importedAt: now,
+    createdAt: now,
+  };
+}
 
 export async function loadLyreflyExportPages(
   project: ComicProject,
@@ -51,6 +69,22 @@ export async function loadLyreflyExportPages(
     const nodeRevisions = revisionsByNode.get(node.id) ?? [];
     const overrideId = options?.revisionByPageId?.[node.id];
     if (strict && !overrideId) continue;
+
+    // Live studio canvas composite wins unless caller explicitly pinned a legacy revision map.
+    if (!overrideId) {
+      const compositeBlob = await loadPageDisplayBlob(node.id, null);
+      if (compositeBlob) {
+        const dataUrl = await blobToDataUrl(compositeBlob);
+        loaded.push({
+          node,
+          revision: syntheticCanvasRevision(node, compositeBlob),
+          blob: compositeBlob,
+          dataUrl,
+        });
+        continue;
+      }
+    }
+
     const active =
       (overrideId ? nodeRevisions.find((revision) => revision.id === overrideId) : undefined) ??
       nodeRevisions.find((revision) => revision.id === node.activeRevisionId) ??
@@ -59,9 +93,13 @@ export async function loadLyreflyExportPages(
 
     const objectUrl = await loadRevisionBlobUrl(active.id);
     if (!objectUrl) continue;
-    const response = await fetch(objectUrl);
-    const blob = await response.blob();
-    URL.revokeObjectURL(objectUrl);
+    let blob: Blob;
+    try {
+      const response = await fetch(objectUrl);
+      blob = await response.blob();
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
     const dataUrl = await blobToDataUrl(blob);
     loaded.push({ node, revision: active, blob, dataUrl });
   }

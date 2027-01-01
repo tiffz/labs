@@ -99,6 +99,31 @@ describe('identities through the gallery backup', () => {
     await writeLyreflyLocalPayload(payload);
     expect(ids((await readLyreflyLocalPayload()).identities!)).toEqual({ personas: ['p1', 'p2'], series: ['s1'], accounts: ['a1'] });
   });
+
+  it('persists a preserved remote series brandKit even when local has a newer title rename without brandKit', async () => {
+    const localNewerNoKit = { ...walks, title: 'Between Walks (renamed)', updatedAt: T1 };
+    const remoteOlderWithKit = {
+      ...walks,
+      brandKit: {
+        letteringFont: 'Caveat',
+        letteringFontSize: 30,
+        panelGutterPx: 24,
+        panelBorderPx: 4,
+        paletteColors: ['#e40071'],
+      },
+      updatedAt: T0,
+    };
+    await lyreflyDb.series.put(localNewerNoKit);
+    const { payload } = mergeLyreflySyncPayload(await readLyreflyLocalPayload(), {
+      projects: [],
+      identities: { personas: [], series: [remoteOlderWithKit], accounts: [] },
+    });
+    await writeLyreflyLocalPayload(payload);
+    const saved = await lyreflyDb.series.get('s1');
+    expect(saved?.title).toBe('Between Walks (renamed)');
+    expect(saved?.brandKit?.letteringFontSize).toBe(30);
+    expect(saved?.brandKit?.paletteColors).toEqual(['#e40071']);
+  });
 });
 
 describe('a comic’s credit, series and import key across devices', () => {

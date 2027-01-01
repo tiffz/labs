@@ -21,6 +21,12 @@ import type {
   SketchbookSeed,
   VisualDevAsset,
 } from '../types';
+import type {
+  BrushPreset,
+  LyreflyCanvasDoc,
+  RawInkStroke,
+  StudioTextureAsset,
+} from '../studio/types';
 import { lyreflyDirtySyncRowKey } from '../types';
 
 export type LyreflyRevisionBlob = {
@@ -36,6 +42,50 @@ export type LyreflyVisualDevBlob = {
 export type LyreflySketchbookBlob = {
   seedId: string;
   blob: Blob;
+};
+
+/** 512x512 PNG tile stored as ArrayBuffer (avoids WebKit IndexedDB Blob FD crashes). */
+export type LyreflyCanvasTileBlob = {
+  /** `${pageNodeId}:${layerId}:${tileKey}` */
+  id: string;
+  pageNodeId: string;
+  layerId: string;
+  tileKey: string;
+  projectId?: string;
+  version: number;
+  contentHash: string;
+  bytes: ArrayBuffer;
+  mimeType: string;
+  dirty: 0 | 1;
+  lastAccessedAt: string;
+};
+
+/** Flattened page composite stored separately from immutable legacy PageRevision blobs. */
+export type LyreflyCanvasCompositeBlob = {
+  pageNodeId: string;
+  projectId?: string;
+  contentHash: string;
+  bytes: ArrayBuffer;
+  mimeType: string;
+  driveFileId?: string;
+  updatedAt: string;
+};
+
+export type LyreflyCanvasStrokeLog = {
+  /** `${pageNodeId}:${layerId}` */
+  id: string;
+  pageNodeId: string;
+  layerId: string;
+  projectId?: string;
+  strokes: RawInkStroke[];
+  updatedAt: string;
+};
+
+export type LyreflyStudioBinaryAsset = {
+  id: string;
+  bytes: ArrayBuffer;
+  mimeType: string;
+  updatedAt: string;
 };
 
 export class LyreflyDb extends Dexie {
@@ -62,6 +112,14 @@ export class LyreflyDb extends Dexie {
   collectionPieces!: EntityTable<LyreflyCollectionPiece, 'id'>;
   collectionMembers!: EntityTable<LyreflyCollectionMember, 'id'>;
   pieceThumbs!: EntityTable<{ driveFileId: string; blob: Blob }, 'driveFileId'>;
+  pageCanvasDocs!: EntityTable<LyreflyCanvasDoc, 'pageNodeId'>;
+  canvasTileBlobs!: EntityTable<LyreflyCanvasTileBlob, 'id'>;
+  canvasCompositeBlobs!: EntityTable<LyreflyCanvasCompositeBlob, 'pageNodeId'>;
+  canvasStrokeLogs!: EntityTable<LyreflyCanvasStrokeLog, 'id'>;
+  studioTextures!: EntityTable<StudioTextureAsset, 'id'>;
+  studioTextureBlobs!: EntityTable<LyreflyStudioBinaryAsset, 'id'>;
+  studioBrushes!: EntityTable<BrushPreset, 'id'>;
+  studioBrushBlobs!: EntityTable<LyreflyStudioBinaryAsset, 'id'>;
 
   constructor() {
     super('lyrefly');
@@ -138,6 +196,16 @@ export class LyreflyDb extends Dexie {
     });
     this.version(7).stores({
       collectionMembers: 'id, collectionId, refId',
+    });
+    this.version(8).stores({
+      pageCanvasDocs: 'pageNodeId, projectId, updatedAt',
+      canvasTileBlobs: 'id, pageNodeId, [pageNodeId+layerId], projectId, dirty, lastAccessedAt',
+      canvasCompositeBlobs: 'pageNodeId, projectId',
+      canvasStrokeLogs: 'id, pageNodeId, projectId',
+      studioTextures: 'id, updatedAt',
+      studioTextureBlobs: 'id',
+      studioBrushes: 'id, updatedAt',
+      studioBrushBlobs: 'id',
     });
   }
 }

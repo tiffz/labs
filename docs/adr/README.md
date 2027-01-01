@@ -64,5 +64,6 @@ Skip an ADR for routine features, one-off UI tweaks, or purely internal refactor
 | [0030](./0030-every-upload-stages-before-it-saves.md)                     | Every upload stages for review before anything is saved                                |
 | [0031](./0031-lyrefly-ideas-and-works.md)                                 | Lyrefly ideas and works: one behaviour, two records                                    |
 | [0032](./0032-other-apps-read-encore-originals.md)                        | Other apps read Encore's originals, read-only, through one shared reader               |
+| [0033](./0033-lyrefly-drawing-studio-architecture.md)                     | Lyrefly 2.0 comic drawing studio: tiled canvas, Drive sync, and progressive shell      |
 
-**Note:** A few early numbers were reused for unrelated topics (0007, 0010, 0012). Do **not** renumber — cite by full filename. Next new ADR is **0029**.
+**Note:** A few early numbers were reused for unrelated topics (0007, 0010, 0012). Do **not** renumber — cite by full filename. Next new ADR is **0034**.

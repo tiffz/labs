@@ -9,6 +9,7 @@ import type { LyreflyWorkflowStage } from '../workflow/lyreflyWorkflowStages';
 import type { MixamBindingType } from '../../shared/zine/bleedConfig';
 import type { ComicPalette } from '../../shared/palette';
 import type { PageMockupSpec } from '../../shared/comic';
+import type { ComicCharacterPalette, LyreflyBrandKit } from '../studio/types';
 import type { LyreflyComicSource } from './collections';
 
 export type LyreflyProjectStatus = 'draft' | 'wip' | 'finished' | 'archived';
@@ -105,6 +106,8 @@ export interface ComicProject {
   printSpec?: LyreflyPrintSpec;
   /** Optional project color palette (Chromacle / Coolors import). */
   colorPalette?: ComicPalette;
+  /** Per-character color palettes scoped to this comic. */
+  characterPalettes?: ComicCharacterPalette[];
   /**
    * Set by "Start developing": the owner moved this work to the Workbench before it had a script
    * or pages. Last-writer-wins, unlike `stageCompletion`, whose OR merge could never move it back.
@@ -148,6 +151,8 @@ export interface LyreflyPersona {
 export interface LyreflySeries {
   id: string;
   title: string;
+  /** Default lettering, panel gutters, print preset, and brand colors for comics in this series. */
+  brandKit?: LyreflyBrandKit | null;
   retiredAt?: string;
   updatedAt: string;
 }
@@ -467,6 +472,7 @@ export type LyreflyDirtySyncKind =
   | 'script'
   | 'page_node'
   | 'page_revision'
+  | 'page_canvas'
   | 'visual_dev'
   | 'snapshot'
   | 'art_version'

@@ -1,20 +1,18 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo } from 'react';
 
 import { resolveDexieLiveQuery } from '../../shared/dexie/resolveDexieLiveQuery';
 import { lyreflyDb } from '../db/lyreflyDb';
-import type { ComicArchiveBinder, ComicArtVersion, ComicProject, PageNode, PageRevision, ScriptDocument, SketchbookSeed, VisualDevAsset } from '../types';
-import type { LyreflyStageCompletionContext } from '../workflow/lyreflyWorkflowCompletion';
+import type { ComicArchiveBinder, ComicProject, PageNode, PageRevision, ScriptDocument, SketchbookSeed, VisualDevAsset } from '../types';
 
 export function useLyreflyProject(projectId: string | null): {
   project: ComicProject | null;
   projectHydrated: boolean;
 } {
   const raw = useLiveQuery(
-    () => (projectId ? lyreflyDb.projects.get(projectId) : undefined),
+    async () => (projectId ? ((await lyreflyDb.projects.get(projectId)) ?? null) : null),
     [projectId],
   );
-  const { value, hydrated } = resolveDexieLiveQuery(raw, null);
+  const { value, hydrated } = resolveDexieLiveQuery<ComicProject | null>(raw, null);
   return { project: value, projectHydrated: hydrated };
 }
 
@@ -23,10 +21,10 @@ export function useLyreflyScriptDocument(documentId: string | null): {
   scriptHydrated: boolean;
 } {
   const raw = useLiveQuery(
-    () => (documentId ? lyreflyDb.scriptDocuments.get(documentId) : undefined),
+    async () => (documentId ? ((await lyreflyDb.scriptDocuments.get(documentId)) ?? null) : null),
     [documentId],
   );
-  const { value, hydrated } = resolveDexieLiveQuery(raw, null);
+  const { value, hydrated } = resolveDexieLiveQuery<ScriptDocument | null>(raw, null);
   return { script: value, scriptHydrated: hydrated };
 }
 
@@ -79,24 +77,11 @@ export function useLyreflyArchive(archiveId: string | null | undefined): {
   archiveHydrated: boolean;
 } {
   const raw = useLiveQuery(
-    () => (archiveId ? lyreflyDb.archives.get(archiveId) : undefined),
+    async () => (archiveId ? ((await lyreflyDb.archives.get(archiveId)) ?? null) : null),
     [archiveId],
   );
-  const { value, hydrated } = resolveDexieLiveQuery(raw, null);
+  const { value, hydrated } = resolveDexieLiveQuery<ComicArchiveBinder | null>(raw, null);
   return { archive: value, archiveHydrated: hydrated };
-}
-
-export function useLyreflyArtVersions(projectId: string | null): {
-  artVersions: ComicArtVersion[];
-  artVersionsHydrated: boolean;
-} {
-  const raw = useLiveQuery(async () => {
-    if (!projectId) return [];
-    const rows = await lyreflyDb.artVersions.where('projectId').equals(projectId).toArray();
-    return rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  }, [projectId]);
-  const { value, hydrated } = resolveDexieLiveQuery(raw, []);
-  return { artVersions: value, artVersionsHydrated: hydrated };
 }
 
 export function useSketchbookSeeds(): {
@@ -111,24 +96,4 @@ export function useSketchbookSeeds(): {
   }, []);
   const { value, hydrated } = resolveDexieLiveQuery(raw, []);
   return { seeds: value, seedsHydrated: hydrated };
-}
-
-export function useLyreflyStageContext(project: ComicProject | null): LyreflyStageCompletionContext {
-  const { script } = useLyreflyScriptDocument(project?.scriptDocumentId ?? null);
-  const { assets } = useLyreflyVisualDevAssets(project?.id ?? null);
-  const { pageNodes } = useLyreflyPageNodes(project?.id ?? null);
-  const pageNodeIds = useMemo(() => pageNodes.map((n) => n.id), [pageNodes]);
-  const { revisions } = useLyreflyPageRevisions(pageNodeIds);
-  const { archive } = useLyreflyArchive(project?.archiveId);
-
-  return useMemo(
-    () => ({
-      script,
-      visualDevCount: assets.length,
-      pageNodeCount: pageNodes.length,
-      revisionCount: revisions.length,
-      archive,
-    }),
-    [script, assets.length, pageNodes.length, revisions, archive],
-  );
 }

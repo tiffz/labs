@@ -48,9 +48,9 @@ Merged from user-selected preview themes **White Cube** (Bauhaus gallery minimal
 
 ## Layout (structural)
 
-- **Shell:** 88rem max width, generous gutters
-- **Your comics:** Editorial masthead + shelf on warm gallery floor; per-comic riso palette or first concept-art preview on cover; “New comic” as first grid slot
-- **Workbench:** Flat chrome (title + stepper + actions); white paper stage; hairline dividers only
+- **Shell:** 88rem max width, generous gutters on the Shelf; full-bleed (`100dvh`) in the Drawing Studio
+- **The Shelf:** Continue Drawing resume bar + Loose Sketches strip (Quick Sketch first) + Your Comics grid on the warm gallery floor; live canvas composites or legacy page art on covers; "New Comic" as first grid slot
+- **Drawing Studio:** Auto-fading 46px top bar + slim floating left rail (size, opacity, undo/redo, palm lock, fit) leaving 94%+ of the viewport to the canvas; Phone Pocket Sketchpad replaces top/left chrome with a 1-thumb 5-button bottom bar
 
 ## Brand mark
 

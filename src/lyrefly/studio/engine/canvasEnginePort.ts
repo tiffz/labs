@@ -1,0 +1,163 @@
+/**
+ * Narrow, IPC-safe progressive-enhancement seam between React UI and the drawing engine.
+ *
+ * Per ADR 0033 (B7): NO DOM/pixel objects (`HTMLCanvasElement`, `ImageBitmap`, `Blob`)
+ * cross this interface. Every image/tile payload crosses as `{ bytes: Uint8Array, mimeType }`
+ * and every command is JSON-serializable, so a future iPadOS `WKWebView` <-> Swift/Metal
+ * bridge can implement `CanvasEnginePort` directly over `messageHandlers`.
+ */
+import type {
+  BrushPreset,
+  ComicPanelFrame,
+  ComicSpeechBubble,
+  FlattingOptions,
+  InputSample,
+  LiveGradientConfig,
+  LiveTextureConfig,
+  LyreflyCanvasDoc,
+  RawInkStroke,
+  ToolId,
+  ViewportTransform,
+} from '../types';
+
+export interface SerializedImageBytes {
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
+export interface CanvasEngineStateSnapshot {
+  canUndo: boolean;
+  canRedo: boolean;
+  dirty: boolean;
+  transform: ViewportTransform;
+  activeLayerId: string;
+  selectedBubbleId: string | null;
+  selectedPanelId: string | null;
+  isDrawing: boolean;
+  lastPointerType: 'pen' | 'mouse' | 'touch' | null;
+}
+
+export interface CanvasEngineCallbacks {
+  onStateChange?: (snapshot: CanvasEngineStateSnapshot) => void;
+  onDocChange?: (doc: LyreflyCanvasDoc) => void;
+  onColorPicked?: (hex: string) => void;
+  onStrokeComplete?: (layerId: string, stroke: RawInkStroke) => void;
+  onBubbleSelected?: (bubbleId: string | null) => void;
+}
+
+export interface CanvasTileLoader {
+  loadTile(
+    pageNodeId: string,
+    layerId: string,
+    tileKey: string,
+    expectedContentHash?: string,
+  ): Promise<SerializedImageBytes | null>;
+  loadLinkedRevision?(revisionId: string): Promise<SerializedImageBytes | null>;
+  loadTextureBytes?(textureAssetId: string): Promise<SerializedImageBytes | null>;
+  loadBrushBytes?(blobId: string): Promise<SerializedImageBytes | null>;
+}
+
+export interface DirtyTileExport {
+  layerId: string;
+  tileKey: string;
+  version: number;
+  contentHash: string;
+  empty: boolean;
+  bytes: Uint8Array;
+  mimeType: 'image/png';
+}
+
+export interface LayerPngExport {
+  layerId: string;
+  bytes: Uint8Array;
+  mimeType: 'image/png';
+}
+
+export interface BleedGuideGeometry {
+  show: boolean;
+  /** Fraction [0..0.25] from each edge. */
+  bleedX: number;
+  bleedY: number;
+  safeX: number;
+  safeY: number;
+  isSpread: boolean;
+}
+
+export interface CanvasEnginePort {
+  readonly backendKind: 'web' | 'native-metal' | 'native-android';
+  mount(hostEl: HTMLElement, callbacks?: CanvasEngineCallbacks): void;
+  unmount(): void;
+  resize(): void;
+
+  loadDocument(
+    doc: LyreflyCanvasDoc,
+    loader: CanvasTileLoader,
+    linkedLegacyRevisionId?: string | null,
+  ): Promise<void>;
+  getDocument(): LyreflyCanvasDoc;
+  getState(): CanvasEngineStateSnapshot;
+  updateDocument(updater: (doc: LyreflyCanvasDoc) => LyreflyCanvasDoc): void;
+
+  setTool(tool: ToolId): void;
+  setBrush(preset: BrushPreset): void;
+  setColor(hex: string): void;
+  setActiveLayer(layerId: string): void;
+  setFlattingOptions(options: Partial<FlattingOptions>): void;
+  setPenOnlyMode(enabled: boolean): void;
+  setBleedGuides(guides: BleedGuideGeometry): void;
+  setClipToPanels(enabled: boolean): void;
+
+  setTransform(transform: ViewportTransform): void;
+  getTransform(): ViewportTransform;
+  fitToView(): void;
+
+  /** Programmatic or native-bridged stroke ingestion (also used by tests). */
+  beginStroke(sample: InputSample): void;
+  extendStroke(samples: InputSample[], predicted?: InputSample[]): void;
+  endStroke(): void;
+  cancelActiveStroke(): void;
+
+  /** Re-render a saved raw ink stroke log onto a layer with tuned brush params. */
+  rerenderStrokeLog(
+    layerId: string,
+    strokes: RawInkStroke[],
+    overrideParams?: Partial<BrushPreset['params']>,
+  ): void;
+
+  /** Comic flatting operations. */
+  applyLassoFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void;
+  applySmartBucket(canvasX: number, canvasY: number, opts?: Partial<FlattingOptions>): void;
+  applyCloseAndFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void;
+
+  /** Live vector / procedural layer helpers. */
+  upsertBubble(layerId: string, bubble: ComicSpeechBubble): void;
+  deleteBubble(layerId: string, bubbleId: string): void;
+  selectBubble(bubbleId: string | null): void;
+  setPanels(layerId: string, panels: ComicPanelFrame[]): void;
+  setLayerTexture(layerId: string, config: LiveTextureConfig): void;
+  setLayerGradient(layerId: string, config: LiveGradientConfig): void;
+
+  /** Raster layer helpers (IPC-safe serialized image bytes). */
+  clearLayer(layerId: string): void;
+  importImageBytesToLayer(layerId: string, image: SerializedImageBytes): Promise<void>;
+  undo(): void;
+  redo(): void;
+
+  /** Persistence and export (IPC-safe PNG bytes). */
+  exportDirtyTiles(): Promise<DirtyTileExport[]>;
+  exportCompositePng(opts?: { includeSkipExportLayers?: boolean; maxEdge?: number }): Promise<SerializedImageBytes>;
+  exportLayerPngs(): Promise<LayerPngExport[]>;
+}
+
+declare global {
+  interface Window {
+    __LYREFLY_NATIVE_ENGINE__?: () => CanvasEnginePort;
+  }
+}
+
+export function getNativeCanvasEngineFactory(): (() => CanvasEnginePort) | null {
+  if (typeof window === 'undefined') return null;
+  return typeof window.__LYREFLY_NATIVE_ENGINE__ === 'function'
+    ? window.__LYREFLY_NATIVE_ENGINE__
+    : null;
+}

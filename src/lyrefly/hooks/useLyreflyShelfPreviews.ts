@@ -7,13 +7,16 @@ import { isLyreflyPackagePullPending } from '../drive/lyreflyPendingPackagePulls
 import { inferredWorkflowStage } from '../workflow/lyreflyWorkflowCompletion';
 import { lyreflyWorkPhase, type LyreflyWorkPhase } from '../workflow/lyreflyWorkPhase';
 import type { LyreflyWorkflowStage } from '../workflow/lyreflyWorkflowStages';
-import { LYREFLY_WORKFLOW_STAGES } from '../workflow/lyreflyWorkflowStages';
 
 export type LyreflyShelfPreview = {
+  /** Cover page node id (checks live canvas composite before legacy revision). */
+  coverPageNodeId?: string;
   /** Active revision on the cover page, when art exists. */
   coverRevisionId?: string;
   /** Newest concept-art fallback when no cover page art. */
   conceptAssetId?: string;
+  /** Number of pages in this comic. */
+  pageCount: number;
   workflowStage: LyreflyWorkflowStage;
   publishLogCount: number;
   /** Where the work shows; null while its package is not on this device (ADR 0031). */
@@ -29,18 +32,13 @@ function isFrontCoverNode(node: PageNode): boolean {
   return name === 'front cover' || name === 'front' || name === 'cover';
 }
 
-function pickCoverRevisionId(project: ComicProject, pageNodes: PageNode[]): string | undefined {
+function pickCoverNode(project: ComicProject, pageNodes: PageNode[]): PageNode | undefined {
   const byId = new Map(pageNodes.map((node) => [node.id, node]));
   const ordered = project.layoutOrder
     .map((id) => byId.get(id))
     .filter((node): node is PageNode => Boolean(node));
 
-  const frontNode = ordered.find(isFrontCoverNode) ?? ordered[0];
-  return frontNode?.activeRevisionId ?? undefined;
-}
-
-export function workflowStageShelfLabel(stage: LyreflyWorkflowStage): string {
-  return LYREFLY_WORKFLOW_STAGES.find((step) => step.id === stage)?.label ?? stage;
+  return ordered.find(isFrontCoverNode) ?? ordered[0];
 }
 
 export function useLyreflyShelfPreviews(projects: ComicProject[]): {
@@ -48,7 +46,7 @@ export function useLyreflyShelfPreviews(projects: ComicProject[]): {
   previewsHydrated: boolean;
 } {
   const key = projects
-    .map((project) => project.id)
+    .map((project) => `${project.id}:${project.updatedAt}`)
     .slice()
     .sort()
     .join(',');
@@ -56,15 +54,17 @@ export function useLyreflyShelfPreviews(projects: ComicProject[]): {
     if (projects.length === 0) return new Map<string, LyreflyShelfPreview>();
     const idSet = new Set(projects.map((project) => project.id));
 
-    const [pageNodes, revisions, visualAssets, scripts, archives] =
+    const [pageNodes, revisions, visualAssets, scripts, archives, composites] =
       await Promise.all([
         lyreflyDb.pageNodes.toArray(),
         lyreflyDb.pageRevisions.toArray(),
         lyreflyDb.visualDevAssets.toArray(),
         lyreflyDb.scriptDocuments.toArray(),
         lyreflyDb.archives.toArray(),
+        lyreflyDb.canvasCompositeBlobs.toArray(),
       ]);
 
+    const compositePageIds = new Set(composites.map((c) => c.pageNodeId));
     const revisionsByProject = new Map<string, number>();
     for (const revision of revisions) {
       const node = pageNodes.find((entry) => entry.id === revision.pageNodeId);
@@ -99,17 +99,21 @@ export function useLyreflyShelfPreviews(projects: ComicProject[]): {
       const projectNodes = pageNodesByProject.get(project.id) ?? [];
       const script = scriptByProject.get(project.id);
       const archive = archiveByProject.get(project.id);
+      const coverNode = pickCoverNode(project, projectNodes);
+      const hasCanvasOnCover = Boolean(coverNode && compositePageIds.has(coverNode.id));
       const workflowStage = inferredWorkflowStage(project, {
         script,
         visualDevCount: visualCountByProject.get(project.id) ?? 0,
         pageNodeCount: projectNodes.length,
-        revisionCount: revisionsByProject.get(project.id) ?? 0,
+        revisionCount: (revisionsByProject.get(project.id) ?? 0) + (hasCanvasOnCover ? 1 : 0),
         archive,
       });
 
       map.set(project.id, {
-        coverRevisionId: pickCoverRevisionId(project, projectNodes),
+        coverPageNodeId: hasCanvasOnCover ? coverNode?.id : undefined,
+        coverRevisionId: coverNode?.activeRevisionId ?? undefined,
         conceptAssetId: newestConceptByProject.get(project.id),
+        pageCount: projectNodes.length || project.pageCount || 0,
         workflowStage,
         publishLogCount: archive?.publishLog.length ?? 0,
         phase: lyreflyWorkPhase(project, {

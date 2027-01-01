@@ -1,5 +1,4 @@
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -22,7 +21,12 @@ import { lyreflyDb } from '../db/lyreflyDb';
 import { ensureLyreflyGoogleDriveAccess } from '../drive/lyreflyGoogleDriveAccess';
 import { useLyreflyCollections } from '../hooks/useLyreflyCollections';
 import { useLyreflyProjects } from '../hooks/useLyreflyProjects';
-import { lyreflyCollectionsHref, lyreflySketchbookHref, navigateLyreflyHash } from '../routes/lyreflyHash';
+import {
+  lyreflyCollectionsHref,
+  lyreflyGalleryHref,
+  lyreflySketchbookHref,
+  navigateLyreflyHash,
+} from '../routes/lyreflyHash';
 import type { LyreflyCollection, LyreflyCollectionMember, LyreflyCollectionPiece } from '../types';
 import { lyreflySourceLinkLabel } from '../utils/lyreflySourceLink';
 
@@ -133,38 +137,6 @@ function CollectionWorks({
 
 function pieceLabel(piece: LyreflyCollectionPiece, index: number): string {
   return piece.title ?? `#${index + 1}`;
-}
-
-/** A collection in the Sketchbook grid: a titled stack of pieces, among the loose notes. */
-export function LyreflyCollectionStack({
-  collection,
-  pieces,
-}: {
-  collection: LyreflyCollection;
-  pieces: LyreflyCollectionPiece[];
-}): ReactElement {
-  return (
-    <li>
-      <button
-        type="button"
-        className={['lyrefly-collection-card', collection.status === 'archived' ? 'lyrefly-collection-card--archived' : ''].join(' ')}
-        onClick={() => navigateLyreflyHash(lyreflyCollectionsHref(collection.id))}
-      >
-        {/* Labelled like a note's kind, so a stack reads as one more thing in the sketchbook. */}
-        <span className="lyrefly-sketchbook__kind">
-          <PhotoLibraryOutlinedIcon fontSize="inherit" aria-hidden />
-          Collection
-        </span>
-        <span className="lyrefly-collection-card__strip">
-          {pieces.slice(0, 4).map((p) => (
-            <PieceThumb key={p.id} piece={p} />
-          ))}
-        </span>
-        <span className="lyrefly-collection-card__title">{collection.title}</span>
-        <span className="lyrefly-collection-card__meta">{plural(pieces.length, 'piece')}</span>
-      </button>
-    </li>
-  );
 }
 
 /** `onDone` absent: the form cannot be closed (an empty collection has nothing else to show). */
@@ -313,13 +285,14 @@ function CollectionDetail({
   collectionId,
   onOpenProject,
 }: {
-  collectionId: string;
+  collectionId?: string;
   onOpenProject: (projectId: string) => void;
 }): ReactElement {
   const { collections, piecesByCollection, membersByCollection, hydrated } = useLyreflyCollections();
-  const members = membersByCollection.get(collectionId) ?? EMPTY_MEMBERS;
-  const collection = collections.find((c) => c.id === collectionId);
-  const pieces = useMemo(() => piecesByCollection.get(collectionId) ?? [], [piecesByCollection, collectionId]);
+  const resolvedId = collectionId ?? collections[0]?.id ?? '';
+  const members = membersByCollection.get(resolvedId) ?? EMPTY_MEMBERS;
+  const collection = collections.find((c) => c.id === resolvedId);
+  const pieces = useMemo(() => piecesByCollection.get(resolvedId) ?? [], [piecesByCollection, resolvedId]);
   const [selected, setSelected] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [making, setMaking] = useState(false);
@@ -329,8 +302,10 @@ function CollectionDetail({
   if (!collection) {
     return (
       <section className="lyrefly-studio">
-        <p className="lyrefly-collections__empty">This collection is gone.</p>
-        <Button onClick={() => navigateLyreflyHash(lyreflySketchbookHref())}>Back to Sketchbook</Button>
+        <p className="lyrefly-collections__empty">
+          {collections.length === 0 ? 'No collections yet.' : 'This collection is gone.'}
+        </p>
+        <Button onClick={() => navigateLyreflyHash(lyreflyGalleryHref())}>Back to Shelf</Button>
       </section>
     );
   }
@@ -347,9 +322,26 @@ function CollectionDetail({
 
   return (
     <section className="lyrefly-studio lyrefly-collection" data-testid="lyrefly-collection">
-      <Button size="small" sx={{ alignSelf: 'flex-start', mb: 1 }} onClick={() => navigateLyreflyHash(lyreflySketchbookHref())}>
-        Sketchbook
-      </Button>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+        <Button size="small" onClick={() => navigateLyreflyHash(lyreflyGalleryHref())}>
+          Back to Shelf
+        </Button>
+        {collections.length > 1 ? (
+          <div className="lyrefly-chip-wrap" role="group" aria-label="Switch collection">
+            {collections.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={c.id === collection.id}
+                className={`lyrefly-studio-chip ${c.id === collection.id ? 'lyrefly-studio-chip--active' : ''}`}
+                onClick={() => navigateLyreflyHash(lyreflyCollectionsHref(c.id))}
+              >
+                {c.title}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
       <header className="lyrefly-collection__head">
         <TextField
           // Re-keyed when the title changes elsewhere (another device), so the field shows it.
@@ -472,7 +464,7 @@ export function LyreflyCollectionsView({
   collectionId,
   onOpenProject,
 }: {
-  collectionId: string;
+  collectionId?: string;
   onOpenProject: (projectId: string) => void;
 }): ReactElement {
   return <CollectionDetail collectionId={collectionId} onOpenProject={onOpenProject} />;

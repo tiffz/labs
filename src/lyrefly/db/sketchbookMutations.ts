@@ -1,5 +1,5 @@
 import { notifyLyreflyLocalChange } from './lyreflyChangeBus';
-import { lyreflyDb, markLyreflyDirtyRow } from './lyreflyDb';
+import { clearLyreflyDirtyRow, lyreflyDb, markLyreflyDirtyRow } from './lyreflyDb';
 import type { SketchbookAttachment, SketchbookSeed } from '../types';
 
 export function sketchbookBlobIdsForSeed(seed: SketchbookSeed): string[] {
@@ -56,10 +56,27 @@ export function sketchbookDeletionMarker(seed: SketchbookSeed, at = new Date().t
 
 export async function deleteSketchbookSeed(seed: SketchbookSeed): Promise<void> {
   const blobIds = sketchbookBlobIdsForSeed(seed);
-  await lyreflyDb.transaction('rw', [lyreflyDb.sketchbookSeeds, lyreflyDb.sketchbookBlobs], async () => {
-    await lyreflyDb.sketchbookSeeds.put(sketchbookDeletionMarker(seed));
-    await Promise.all(blobIds.map((id) => lyreflyDb.sketchbookBlobs.delete(id)));
-  });
+  const sketchPageId = `sketch:${seed.id}`;
+  await lyreflyDb.transaction(
+    'rw',
+    [
+      lyreflyDb.sketchbookSeeds,
+      lyreflyDb.sketchbookBlobs,
+      lyreflyDb.pageCanvasDocs,
+      lyreflyDb.canvasTileBlobs,
+      lyreflyDb.canvasCompositeBlobs,
+      lyreflyDb.canvasStrokeLogs,
+    ],
+    async () => {
+      await lyreflyDb.sketchbookSeeds.put(sketchbookDeletionMarker(seed));
+      await Promise.all(blobIds.map((id) => lyreflyDb.sketchbookBlobs.delete(id)));
+      await lyreflyDb.pageCanvasDocs.delete(sketchPageId);
+      await lyreflyDb.canvasCompositeBlobs.delete(sketchPageId);
+      await lyreflyDb.canvasTileBlobs.where('pageNodeId').equals(sketchPageId).delete();
+      await lyreflyDb.canvasStrokeLogs.where('pageNodeId').equals(sketchPageId).delete();
+    },
+  );
+  await clearLyreflyDirtyRow('page_canvas', sketchPageId);
   await markLyreflyDirtyRow('sketchbook_seed', seed.id, 'delete');
   notifyLyreflyLocalChange();
 }
@@ -104,14 +121,4 @@ export async function removeSketchbookAttachment(
   await markLyreflyDirtyRow('sketchbook_seed', updated.id, 'upsert');
   notifyLyreflyLocalChange();
   return updated;
-}
-
-/** Bulk-inserts imported seeds in one transaction with a single change notification. */
-export async function putSketchbookSeeds(seeds: SketchbookSeed[]): Promise<void> {
-  if (seeds.length === 0) return;
-  await lyreflyDb.sketchbookSeeds.bulkPut(seeds);
-  for (const seed of seeds) {
-    await markLyreflyDirtyRow('sketchbook_seed', seed.id, 'upsert');
-  }
-  notifyLyreflyLocalChange();
 }

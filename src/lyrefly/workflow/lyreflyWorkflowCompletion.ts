@@ -68,13 +68,6 @@ export function inferredWorkflowStage(
   return 'publish';
 }
 
-export function isProjectReadyToShowcase(
-  project: ComicProject,
-  ctx: LyreflyStageCompletionContext = {},
-): boolean {
-  return LYREFLY_WORKFLOW_STAGES.every((step) => isWorkflowStageComplete(project, step.id, ctx));
-}
-
 export function toggleWorkflowStageCompletion(
   project: ComicProject,
   stage: LyreflyWorkflowStage,

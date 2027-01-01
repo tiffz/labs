@@ -1,97 +1,68 @@
+import CircularProgress from '@mui/material/CircularProgress';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import SkipToMain from '../shared/components/SkipToMain';
-import { LabsKeyboardShortcutsHost } from '../shared/keyboardShortcuts';
 import { touchLabsGoogleSessionConsumer } from '../shared/google/labsGoogleSessionConsumers';
+import { LabsKeyboardShortcutsHost } from '../shared/keyboardShortcuts';
 import { AppShellLayout } from '../shared/layout/AppShellLayout';
 import { LabsUndoProvider } from '../shared/undo/LabsUndoContext';
-import { ComicProfileLoading, ComicProfileView } from './components/ComicProfileView';
 import { LyreflyAppHeader } from './components/LyreflyAppHeader';
-import { LyreflyProfileChrome } from './components/LyreflyProfileChrome';
-import { ShowcaseGallery } from './components/ShowcaseGallery';
-// Split off the routes the gallery landing never needs. The workbench in
-// particular pulls the whole editor; loading it up front delayed first paint
-// for everyone, including the majority who land on the gallery and stay there.
-const ProjectWorkbench = lazy(() =>
-  import('./components/ProjectWorkbench').then((m) => ({ default: m.ProjectWorkbench }))
-);
-const SketchbookTab = lazy(() =>
-  import('./components/SketchbookTab').then((m) => ({ default: m.SketchbookTab }))
-);
-const LyreflyCollectionsView = lazy(() =>
-  import('./components/LyreflyCollectionsView').then((m) => ({ default: m.LyreflyCollectionsView }))
-);
-const LyreflyWorkbenchBoard = lazy(() =>
-  import('./components/LyreflyWorkbenchBoard').then((m) => ({ default: m.LyreflyWorkbenchBoard }))
-);
-const LyreflyAccountsPage = lazy(() =>
-  import('./components/LyreflyAccountsPage').then((m) => ({ default: m.LyreflyAccountsPage }))
-);
 import { LyreflyDriveBackupProvider } from './context/LyreflyDriveBackupContext';
 import { applyLyreflyRisoCubeCssVars } from './design/risoCubeTheme';
-import {
-  useLyreflyArchive,
-  useLyreflyArtVersions,
-  useLyreflyPageNodes,
-  useLyreflyPageRevisions,
-  useLyreflyProject,
-  useLyreflyScriptDocument,
-  useLyreflyVisualDevAssets,
-} from './hooks/useLyreflyProjectData';
+import { seedLyreflyE2eProjectIfEmpty } from './e2e/lyreflyE2eSeed';
 import { useLyreflyUrlState } from './hooks/useLyreflyUrlState';
 import { lyreflyKeyboardShortcutSections } from './keyboard/lyreflyKeyboardShortcuts';
-import { inferredWorkflowStage } from './workflow/lyreflyWorkflowCompletion';
-import { lyreflyGalleryHref, navigateLyreflyHash } from './routes/lyreflyHash';
-import { seedLyreflyE2eProjectIfEmpty } from './e2e/lyreflyE2eSeed';
+import {
+  lyreflyDrawHref,
+  lyreflyGalleryHref,
+  lyreflySketchHref,
+  navigateLyreflyHash,
+} from './routes/lyreflyHash';
+import { createQuickSketch } from './studio/storage/lyreflyCanvasStorage';
+import { BrandKitsSheet } from './studio/ui/BrandKitsSheet';
+import { StudioShelf } from './studio/ui/StudioShelf';
 
-function ComicProfileRoute({ projectId }: { projectId: string }): ReactElement {
-  const { project, projectHydrated } = useLyreflyProject(projectId);
-  const { script } = useLyreflyScriptDocument(project?.scriptDocumentId ?? null);
-  const { assets } = useLyreflyVisualDevAssets(projectId);
-  const { pageNodes } = useLyreflyPageNodes(projectId);
-  const pageNodeIds = pageNodes.map((node) => node.id);
-  const { revisions } = useLyreflyPageRevisions(pageNodeIds);
-  const { artVersions } = useLyreflyArtVersions(projectId);
-  const { archive } = useLyreflyArchive(project?.archiveId);
+// Lazy-load the Drawing Studio canvas engine and Collections viewer so the Shelf stays fast.
+const DrawingStudio = lazy(() => import('./studio/ui/DrawingStudio'));
+const LyreflyCollectionsView = lazy(() =>
+  import('./components/LyreflyCollectionsView').then((m) => ({ default: m.LyreflyCollectionsView })),
+);
 
-  if (!projectHydrated || !project) {
-    return (
-      <div className="lyrefly-workbench lyrefly-workbench--profile">
-        <ComicProfileLoading />
-      </div>
-    );
-  }
-
-  const editorStage = inferredWorkflowStage(project, {
-    script,
-    visualDevCount: assets.length,
-    pageNodeCount: pageNodes.length,
-    revisionCount: revisions.length,
-    archive,
-  });
-
+function StudioLoadingFallback(): ReactElement {
   return (
-    <div className="lyrefly-workbench lyrefly-workbench--profile" data-testid="lyrefly-profile-workbench">
-      <LyreflyProfileChrome project={project} editorStage={editorStage} />
-      <div className="lyrefly-workbench__stage lyrefly-workbench__stage--profile">
-        <ComicProfileView
-          project={project}
-          script={script}
-          assets={assets}
-          pageNodes={pageNodes}
-          revisions={revisions}
-          artVersions={artVersions}
-          archive={archive}
-        />
-      </div>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '50vh',
+      }}
+      data-testid="lyrefly-loading"
+    >
+      <CircularProgress size={28} aria-label="Loading Lyrefly" />
     </div>
   );
 }
 
+function PocketSketchLauncher(): ReactElement {
+  useEffect(() => {
+    let active = true;
+    void createQuickSketch().then(({ seed }) => {
+      if (active) navigateLyreflyHash(lyreflySketchHref(seed.id, true));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return <StudioLoadingFallback />;
+}
+
 export default function App(): ReactElement {
   const appRef = useRef<HTMLDivElement>(null);
-  const { route, openGallery, openProject, openProfile } = useLyreflyUrlState();
+  const { route } = useLyreflyUrlState();
+  const [brandKitsOpen, setBrandKitsOpen] = useState(false);
+
   const e2eSeedRequested =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('e2eSeed') === '1';
   const [e2eSeedReady, setE2eSeedReady] = useState(() => !e2eSeedRequested);
@@ -111,38 +82,87 @@ export default function App(): ReactElement {
     }
   }, [e2eSeedRequested]);
 
-  let mainContent: ReactElement;
+  const isCanvasRoute =
+    route.kind === 'draw' ||
+    route.kind === 'sketch' ||
+    route.kind === 'pocket' ||
+    route.kind === 'project' ||
+    route.kind === 'profile' ||
+    route.kind === 'script';
+
+  const effectiveBrandKitsOpen = brandKitsOpen || route.kind === 'accounts';
+  const handleCloseBrandKits = (): void => {
+    setBrandKitsOpen(false);
+    if (route.kind === 'accounts') navigateLyreflyHash(lyreflyGalleryHref());
+  };
+
+  let content: ReactElement;
   if (!e2eSeedReady) {
-    mainContent = (
-      <div className="lyrefly-workbench lyrefly-workbench--profile">
-        <ComicProfileLoading />
-      </div>
-    );
-  } else if (route.kind === 'script') {
-    mainContent = (
-      <ProjectWorkbench projectId={route.projectId} initialStage="script" onBack={openGallery} />
-    );
-  } else if (route.kind === 'profile') {
-    mainContent = <ComicProfileRoute projectId={route.projectId} />;
-  } else if (route.kind === 'project') {
-    mainContent = (
-      <ProjectWorkbench
-        projectId={route.projectId}
-        initialStage={route.stage}
-        onBack={openGallery}
+    content = <StudioLoadingFallback />;
+  } else if (route.kind === 'pocket') {
+    content = <PocketSketchLauncher />;
+  } else if (route.kind === 'sketch') {
+    content = (
+      <DrawingStudio
+        key={`sketch:${route.seedId}:${route.pocket ? 'pocket' : 'std'}`}
+        mode="sketch"
+        sketchSeedId={route.seedId}
+        pocketMode={Boolean(route.pocket)}
       />
     );
-  } else if (route.kind === 'collections' && route.collectionId) {
-    mainContent = <LyreflyCollectionsView collectionId={route.collectionId} onOpenProject={openProject} />;
-  } else if (route.kind === 'accounts') {
-    mainContent = <LyreflyAccountsPage />;
-  } else if (route.kind === 'workbench') {
-    mainContent = <LyreflyWorkbenchBoard />;
-  } else if (route.kind === 'sketchbook' || route.kind === 'collections') {
-    // Collections are stacks in the Sketchbook; `#/collections` alone opens it.
-    mainContent = <SketchbookTab onOpenProject={openProject} />;
+  } else if (route.kind === 'draw') {
+    content = (
+      <DrawingStudio
+        key={`draw:${route.projectId}`}
+        mode="comic"
+        projectId={route.projectId}
+        pageNodeId={route.pageNodeId}
+        initialDrawer={route.drawer}
+      />
+    );
+  } else if (route.kind === 'project') {
+    const initialDrawer =
+      route.stage === 'script'
+        ? 'script'
+        : route.stage === 'brainstorm'
+          ? 'reference'
+          : route.stage === 'publish'
+            ? 'book'
+            : undefined;
+    content = (
+      <DrawingStudio
+        key={`project:${route.projectId}:${initialDrawer ?? 'canvas'}`}
+        mode="comic"
+        projectId={route.projectId}
+        initialDrawer={initialDrawer}
+      />
+    );
+  } else if (route.kind === 'script') {
+    content = (
+      <DrawingStudio
+        key={`script:${route.projectId}`}
+        mode="comic"
+        projectId={route.projectId}
+        initialDrawer="script"
+      />
+    );
+  } else if (route.kind === 'profile') {
+    content = (
+      <DrawingStudio
+        key={`profile:${route.projectId}`}
+        mode="comic"
+        projectId={route.projectId}
+      />
+    );
+  } else if (route.kind === 'collections') {
+    content = (
+      <LyreflyCollectionsView
+        collectionId={route.collectionId}
+        onOpenProject={(id) => navigateLyreflyHash(lyreflyDrawHref(id))}
+      />
+    );
   } else {
-    mainContent = <ShowcaseGallery onOpenProject={openProject} onOpenProfile={openProfile} />;
+    content = <StudioShelf onOpenBrandKits={() => setBrandKitsOpen(true)} />;
   }
 
   return (
@@ -151,24 +171,27 @@ export default function App(): ReactElement {
         <LabsKeyboardShortcutsHost sections={lyreflyKeyboardShortcutSections} theme="default">
           <div ref={appRef} className="lyrefly-app" data-testid="lyrefly-app" data-lyrefly-theme="risocube">
             <SkipToMain />
-            <main id="main">
+            {isCanvasRoute ? (
+              <Suspense
+                fallback={
+                  <main id="main">
+                    <StudioLoadingFallback />
+                  </main>
+                }
+              >
+                {content}
+              </Suspense>
+            ) : (
               <AppShellLayout
                 rootClassName="lyrefly-layout app-shell-root"
-                header={<LyreflyAppHeader route={route} />}
+                header={<LyreflyAppHeader onOpenBrandKits={() => setBrandKitsOpen(true)} />}
               >
-                {/* Reuses the profile loading state so a lazy route arriving
-                    looks the same as data arriving. */}
-                <Suspense
-                  fallback={
-                    <div className="lyrefly-workbench lyrefly-workbench--profile">
-                      <ComicProfileLoading />
-                    </div>
-                  }
-                >
-                  {mainContent}
-                </Suspense>
+                <main id="main">
+                  <Suspense fallback={<StudioLoadingFallback />}>{content}</Suspense>
+                </main>
               </AppShellLayout>
-            </main>
+            )}
+            <BrandKitsSheet open={effectiveBrandKitsOpen} onClose={handleCloseBrandKits} />
           </div>
         </LabsKeyboardShortcutsHost>
       </LabsUndoProvider>

@@ -164,6 +164,23 @@ function mergeStageCompletion(
   return out;
 }
 
+function mergeCharacterPalettes(
+  local: ComicProject['characterPalettes'],
+  remote: ComicProject['characterPalettes'],
+): ComicProject['characterPalettes'] {
+  const l = local ?? [];
+  const r = remote ?? [];
+  if (l.length === 0 && r.length === 0) return local ?? remote;
+  const byId = new Map(l.map((p) => [p.id, p] as const));
+  for (const palette of r) {
+    const prev = byId.get(palette.id);
+    if (!prev || palette.updatedAt > prev.updatedAt) {
+      byId.set(palette.id, palette);
+    }
+  }
+  return [...byId.values()];
+}
+
 /**
  * Every {@link ComicProject} field and how two devices' copies combine. Id lists union so a page,
  * snapshot or art version saved on either device is kept; module flags OR so a module turned on
@@ -199,6 +216,7 @@ const PROJECT_MERGE_POLICY = {
   projectFolderId: localThenRemote,
   printSpec: localThenRemote,
   colorPalette: localThenRemote,
+  characterPalettes: mergeCharacterPalettes,
   // Last writer wins, unlike `stageCompletion`, so "Start developing" can be undone.
   developingAt: lww,
   mergedIntoId: lww,

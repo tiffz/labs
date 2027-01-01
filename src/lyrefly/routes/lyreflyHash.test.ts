@@ -44,4 +44,12 @@ describe('parseLyreflyHash', () => {
     expect(lyreflyProjectProfileHref('abc')).toBe('#/project/abc/profile');
     expect(lyreflyScriptHref('abc')).toBe('#/project/abc/script');
   });
+
+  it('parses draw, sketch, and pocket studio routes', () => {
+    expect(parseLyreflyHash('#/draw/proj-1')).toEqual({ kind: 'draw', projectId: 'proj-1', pageNodeId: undefined });
+    expect(parseLyreflyHash('#/draw/proj-1/page-2')).toEqual({ kind: 'draw', projectId: 'proj-1', pageNodeId: 'page-2' });
+    expect(parseLyreflyHash('#/sketch/seed-9')).toEqual({ kind: 'sketch', seedId: 'seed-9', pocket: false });
+    expect(parseLyreflyHash('#/sketch/seed-9/pocket')).toEqual({ kind: 'sketch', seedId: 'seed-9', pocket: true });
+    expect(parseLyreflyHash('#/pocket')).toEqual({ kind: 'pocket' });
+  });
 });

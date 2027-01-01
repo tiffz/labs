@@ -50,6 +50,7 @@ export function LyreflyComicBookPreviewDialog({
 }: LyreflyComicBookPreviewDialogProps): ReactElement {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'book' | 'scroll'>('book');
 
   const handleDownload = useCallback(
     async (optionId: string) => {
@@ -90,13 +91,33 @@ export function LyreflyComicBookPreviewDialog({
       <DialogTitle id="lyrefly-book-preview-title" component="div">
         <Stack
           direction="row"
+          useFlexGap
           sx={{
-            alignItems: "center",
-            gap: 1
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 1,
           }}>
-          <Box component="h2" sx={{ m: 0, flex: 1, minWidth: 0, font: 'inherit' }}>
+          <Box component="h2" sx={{ m: 0, flex: 1, minWidth: 160, font: 'inherit' }}>
             Book preview{titleSuffix ? ` (${titleSuffix})` : ''}: {project.title}
           </Box>
+          <div className="lyrefly-chip-wrap" role="group" aria-label="Preview layout">
+            <button
+              type="button"
+              aria-pressed={viewMode === 'book'}
+              className={`lyrefly-studio-chip ${viewMode === 'book' ? 'lyrefly-studio-chip--active' : ''}`}
+              onClick={() => setViewMode('book')}
+            >
+              Spreads
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'scroll'}
+              className={`lyrefly-studio-chip ${viewMode === 'scroll' ? 'lyrefly-studio-chip--active' : ''}`}
+              onClick={() => setViewMode('scroll')}
+            >
+              Scroll
+            </button>
+          </div>
           <LyreflyPreviewDownloadMenu
             options={BOOK_DOWNLOAD_OPTIONS}
             busy={busy}
@@ -121,6 +142,7 @@ export function LyreflyComicBookPreviewDialog({
             revisions={revisions}
             revisionByPageId={revisionByPageId}
             captureArrowKeys
+            viewMode={viewMode}
           />
         </Box>
       </DialogContent>
