@@ -634,7 +634,14 @@ export function BulkPerformanceImportDialog(props: {
       // Checked before any row is written, so a missing sign-in cannot leave half an import behind.
       const uploading = rows.some((r) => r.pendingUploadFile && !perfRowExcluded(r));
       if (uploading && !googleAccessToken) throw new Error('Sign in to Google to upload videos.');
-      if (uploading && !performancesUploadFolderId) {
+      let targetPerfFolderId = performancesUploadFolderId;
+      if (uploading && !targetPerfFolderId && googleAccessToken) {
+        const layout = await ensureEncoreDriveLayout(googleAccessToken);
+        setDriveUploadLayout(layout);
+        targetPerfFolderId =
+          resolveDriveUploadFolderId('performances', layout, repertoireExtras.driveUploadFolderOverrides) ?? null;
+      }
+      if (uploading && !targetPerfFolderId) {
         throw new Error('Drive Performances folder is not ready yet. Try again in a moment.');
       }
       let failedCount = 0;
@@ -702,7 +709,7 @@ export function BulkPerformanceImportDialog(props: {
                 }
 
                 let videoFileId = r.driveFileId;
-                if (r.pendingUploadFile && googleAccessToken && performancesUploadFolderId) {
+                if (r.pendingUploadFile && googleAccessToken && targetPerfFolderId) {
                   const perfIndexLabel = `${r.venue.trim() || r.name} · Video`;
                   const uploadedId = await uploadWithDuplicateCheck({
                     file: r.pendingUploadFile,
@@ -710,7 +717,7 @@ export function BulkPerformanceImportDialog(props: {
                       const created = await driveUploadFileResumable(
                         googleAccessToken,
                         r.pendingUploadFile!,
-                        [performancesUploadFolderId],
+                        [targetPerfFolderId],
                       );
                       await registerUploadedDriveFile(created.id, perfIndexLabel);
                       return created.id;
@@ -804,6 +811,7 @@ export function BulkPerformanceImportDialog(props: {
     handleClose,
     googleAccessToken,
     performancesUploadFolderId,
+    repertoireExtras.driveUploadFolderOverrides,
     perfRowExcluded,
     withBlockingJob,
     withBatch,

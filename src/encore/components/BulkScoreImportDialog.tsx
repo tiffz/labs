@@ -894,7 +894,14 @@ export function BulkScoreImportDialog(props: BulkScoreImportDialogProps): ReactE
       // Checked before any row is written, so a missing sign-in cannot leave half an import behind.
       const uploading = rows.some((r) => r.source === 'upload' && r.file && !scoreRowExcluded(r) && r.guessedSongId);
       if (uploading && !googleAccessToken) throw new Error('Sign in to Google to upload score files.');
-      if (uploading && !chartsUploadFolderId) {
+      let targetChartsFolderId = chartsUploadFolderId;
+      if (uploading && !targetChartsFolderId && googleAccessToken) {
+        const layout = await ensureEncoreDriveLayout(googleAccessToken);
+        setDriveUploadLayout(layout);
+        targetChartsFolderId =
+          resolveDriveUploadFolderId('charts', layout, repertoireExtras.driveUploadFolderOverrides) ?? null;
+      }
+      if (uploading && !targetChartsFolderId) {
         throw new Error('Drive charts folder is not ready yet. Try again in a moment.');
       }
       let failedCount = 0;
@@ -922,12 +929,14 @@ export function BulkScoreImportDialog(props: BulkScoreImportDialogProps): ReactE
               }
               try {
                 let driveFileId = r.driveFileId ?? '';
-                if (r.source === 'upload' && r.file && googleAccessToken && chartsUploadFolderId) {
+                if (r.source === 'upload' && r.file && googleAccessToken && targetChartsFolderId) {
                   const targetTitle = targetSong.title.trim() || 'Untitled song';
                   const uploadedId = await uploadWithDuplicateCheck({
                     file: r.file,
                     uploadNew: async () => {
-                      const created = await driveUploadFileResumable(googleAccessToken, r.file!, [chartsUploadFolderId]);
+                      const created = await driveUploadFileResumable(googleAccessToken, r.file!, [
+                        targetChartsFolderId,
+                      ]);
                       await registerUploadedDriveFile(created.id, `${targetTitle} · Chart`);
                       return created.id;
                     },
@@ -980,6 +989,7 @@ export function BulkScoreImportDialog(props: BulkScoreImportDialogProps): ReactE
     songById,
     googleAccessToken,
     chartsUploadFolderId,
+    repertoireExtras.driveUploadFolderOverrides,
     onSaveSong,
     onClose,
     scoreRowExcluded,
