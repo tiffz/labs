@@ -131,6 +131,7 @@ export class WebCanvasStrokeRunner {
         color: host.color,
         params: { ...host.brush.params },
         samples: snappedSamples ?? this.samples,
+        ...(host.clipRect ? { clipRect: { ...host.clipRect } } : {}),
         createdAt: new Date().toISOString(),
       };
     } else if (snappedSamples) {

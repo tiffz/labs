@@ -1,6 +1,7 @@
 import CloseIcon from '@mui/icons-material/Close';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Divider from '@mui/material/Divider';
@@ -309,8 +310,11 @@ export function BrandKitsSheet({ open, onClose }: BrandKitsSheetProps): ReactEle
           <Divider />
 
           <section>
-            <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+            <Typography variant="subtitle2" component="h3" sx={{ mb: 0.25 }}>
               Pen names
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+              Credit names attached to your comics and book exports.
             </Typography>
             <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: 'center' }}>
               <TextField
@@ -348,8 +352,11 @@ export function BrandKitsSheet({ open, onClose }: BrandKitsSheetProps): ReactEle
           <Divider />
 
           <section>
-            <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+            <Typography variant="subtitle2" component="h3" sx={{ mb: 0.25 }}>
               Websites &amp; accounts
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+              Links where you post comics (used to prefill your publish log).
             </Typography>
             <Stack direction="row" spacing={1} sx={{ mb: 0.75, alignItems: 'center' }}>
               <TextField
@@ -384,6 +391,11 @@ export function BrandKitsSheet({ open, onClose }: BrandKitsSheetProps): ReactEle
           </section>
         </Stack>
       </DialogContent>
+      <DialogActions>
+        <Button size="small" variant="contained" onClick={onClose}>
+          Done
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }

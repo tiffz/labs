@@ -34,6 +34,18 @@ export async function saveLyreflyProject(
 }
 
 /**
+ * Atomically updates a comic's title without overwriting concurrent page/layout edits from another tab.
+ */
+export async function renameLyreflyProject(projectId: string, title: string): Promise<void> {
+  const trimmed = title.trim();
+  if (!trimmed) return;
+  const now = new Date().toISOString();
+  await lyreflyDb.projects.update(projectId, { title: trimmed, updatedAt: now });
+  await markLyreflyDirtyRow('project', projectId, 'upsert', projectId);
+  notifyLyreflyLocalChange();
+}
+
+/**
  * Deletes a project and all local rows scoped to it, then records a Drive tombstone so union merge
  * does not resurrect it on another device (see `lyreflyDriveTombstones.ts` + `lyreflyDriveMerge.ts`).
  * Drive package bytes under `projects/{id}/` are left in place (harmless orphan) — see

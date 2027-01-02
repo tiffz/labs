@@ -10,6 +10,7 @@ import {
   createPageNode,
   deleteLyreflyProject,
   deletePageNode,
+  renameLyreflyProject,
   reorderComicPages,
   saveLyreflyProject,
   togglePageSpread,
@@ -198,7 +199,7 @@ export default function DrawingStudio({
   const handleTitleBlur = (nextTitle: string): void => {
     const trimmed = nextTitle.trim();
     if (mode === 'comic' && project && trimmed && trimmed !== project.title) {
-      void saveLyreflyProject({ ...project, title: trimmed });
+      void renameLyreflyProject(project.id, trimmed);
     } else if (mode === 'sketch' && activeSeed && trimmed !== (activeSeed.title ?? '')) {
       void updateSketchbookSeed({ ...activeSeed, title: trimmed });
     }
@@ -336,7 +337,11 @@ export default function DrawingStudio({
           ) : null}
 
           {ctrl.loadError ? (
-            <div className="lyrefly-studio-loading-overlay" role="alert" data-testid="lyrefly-canvas-load-error">
+            <div
+              className="lyrefly-studio-loading-overlay lyrefly-studio-loading-overlay--error"
+              role="alert"
+              data-testid="lyrefly-canvas-load-error"
+            >
               <span>{ctrl.loadError}</span>
               <button type="button" className="lyrefly-studio-chip" onClick={ctrl.retryLoad}>
                 Retry

@@ -31,6 +31,8 @@ import {
   loadLyreflyExportPages,
 } from '../../exports/lyreflyComicExport';
 import type { ComicArchiveBinder, ComicProject, PageNode, PageRevision } from '../../types';
+import { LyreflyTabStrip } from './LyreflyTabStrip';
+import { lyreflyTabId, lyreflyTabPanelId } from './lyreflyTabUtils';
 
 export type BookAndExportSheetProps = {
   open: boolean;
@@ -152,43 +154,28 @@ export function BookAndExportSheet({
           </IconButton>
         </Stack>
         {mode === 'comic' && project ? (
-          <div className="lyrefly-tab-strip" role="tablist" aria-label="Book menu sections" style={{ marginTop: 10 }}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sheetTab === 'export'}
-              className={`lyrefly-tab-btn ${sheetTab === 'export' ? 'lyrefly-tab-btn--active' : ''}`}
-              onClick={() => setSheetTab('export')}
-              data-testid="lyrefly-book-tab-export"
-            >
-              Export
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sheetTab === 'print'}
-              className={`lyrefly-tab-btn ${sheetTab === 'print' ? 'lyrefly-tab-btn--active' : ''}`}
-              onClick={() => setSheetTab('print')}
-              data-testid="lyrefly-book-tab-print"
-            >
-              Print &amp; bleed
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sheetTab === 'info'}
-              className={`lyrefly-tab-btn ${sheetTab === 'info' ? 'lyrefly-tab-btn--active' : ''}`}
-              onClick={() => setSheetTab('info')}
-              data-testid="lyrefly-book-tab-info"
-            >
-              Book info
-            </button>
-          </div>
+          <LyreflyTabStrip
+            idPrefix="lyrefly-book"
+            ariaLabel="Book menu sections"
+            value={sheetTab}
+            onChange={setSheetTab}
+            style={{ marginTop: 10 }}
+            tabs={[
+              { value: 'export', label: 'Export', testId: 'lyrefly-book-tab-export' },
+              { value: 'print', label: 'Print & bleed', testId: 'lyrefly-book-tab-print' },
+              { value: 'info', label: 'Book info', testId: 'lyrefly-book-tab-info' },
+            ]}
+          />
         ) : null}
       </DialogTitle>
 
       <DialogContent dividers sx={{ pb: 3 }}>
-        <Stack spacing={2}>
+        <Stack
+          spacing={2}
+          role={mode === 'comic' && project ? 'tabpanel' : undefined}
+          id={mode === 'comic' && project ? lyreflyTabPanelId('lyrefly-book', sheetTab) : undefined}
+          aria-labelledby={mode === 'comic' && project ? lyreflyTabId('lyrefly-book', sheetTab) : undefined}
+        >
           {statusMsg ? (
             <Typography variant="body2" color="primary" role="status">
               {statusMsg}

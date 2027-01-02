@@ -247,20 +247,6 @@ export class WebCanvasFlattingController {
     onNotice?: (msg: string) => void,
   ): Promise<FillMaskResult | null> {
     const targetData = readLayerImageData(tiles, layer.id, doc.width, doc.height);
-    const sx = Math.floor(canvasX);
-    const sy = Math.floor(canvasY);
-    if (sx >= 0 && sx < doc.width && sy >= 0 && sy < doc.height) {
-      const o = (sy * doc.width + sx) * 4;
-      const rgba = hexToRgba(opts.color, 255);
-      if (
-        (targetData[o + 3] ?? 0) >= 250 &&
-        Math.abs((targetData[o] ?? 0) - rgba.r) <= 2 &&
-        Math.abs((targetData[o + 1] ?? 0) - rgba.g) <= 2 &&
-        Math.abs((targetData[o + 2] ?? 0) - rgba.b) <= 2
-      ) {
-        return { mask: new Uint8Array(0), minX: sx, minY: sy, maxX: sx, maxY: sy, filledPixels: 0 };
-      }
-    }
     const { epochKey, refData } = this.getRefPayload(doc, tiles, linkedRevisionImages, layer, opts.tolerance);
     const result = await this.worker.smartBucket({
       epochKey,

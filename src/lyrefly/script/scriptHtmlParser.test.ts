@@ -83,4 +83,25 @@ describe('parseScriptHtml', () => {
       { p: 2, pn: 1, c: 'SIDEKICK' },
     ]);
   });
+
+  it('preserves direct text before nested <p> and does not duplicate nested <div><p>', () => {
+    const html = `<ul><li>Page 1<ul><li>Panel 1<ul><li>HERO: First line<p>SIDEKICK: Second line</p></li><li><div><p>HERO: Wrapped once</p></div></li></ul></li></ul></li></ul>`;
+    const blocks = parseScriptHtml(html);
+    const dialogues = blocks.filter((b) => b.type === 'dialogue');
+    expect(dialogues.map((d) => `${d.character}: ${d.lines.join(' ')}`)).toEqual([
+      'HERO: First line',
+      'SIDEKICK: Second line',
+      'HERO: Wrapped once',
+    ]);
+  });
+
+  it('classifies line 1 of an unlabeled multiline panel or page item when it is dialogue', () => {
+    const html = `<ul><li><p>HERO: Opening line</p><p>SIDEKICK: Follow-up</p></li></ul>`;
+    const blocks = parseScriptHtml(html);
+    const dialogues = blocks.filter((b) => b.type === 'dialogue');
+    expect(dialogues).toHaveLength(2);
+    expect(dialogues[0]).toMatchObject({ character: 'HERO', lines: ['Opening line'] });
+    expect(dialogues[1]).toMatchObject({ character: 'SIDEKICK', lines: ['Follow-up'] });
+    expect(blocks.find((b) => b.type === 'page_section')?.pinnedBeatText).toBeUndefined();
+  });
 });

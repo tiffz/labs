@@ -142,7 +142,11 @@ export function LyreflyShelfCover({
           alt=""
         />
       ) : (
-        <span className="lyrefly-shelf__cover-initial">{initial}</span>
+        <div className="lyrefly-shelf__cover-frame">
+          <span className="lyrefly-shelf__cover-rule" />
+          <span className="lyrefly-shelf__cover-initial">{initial}</span>
+          <span className="lyrefly-shelf__cover-dots" />
+        </div>
       )}
     </div>
   );

@@ -188,6 +188,7 @@ export interface RawInkStroke {
   color: string;
   params: BrushPhysicsParams;
   samples: InputSample[];
+  clipRect?: { x: number; y: number; width: number; height: number };
   createdAt: string;
 }
 

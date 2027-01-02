@@ -69,10 +69,12 @@ export function LyreflyEncoreSongsSection({ projects }: { projects: readonly Com
   const songs = read.songs.filter((song) => !projectIds.has(lyreflyWorkIdForSong(song.id)));
   if (songs.length === 0) return null;
   return (
-    <section className="lyrefly-sketchbook__songs" aria-labelledby="lyrefly-encore-songs-title">
-      <h2 className="lyrefly-sketchbook__songs-title" id="lyrefly-encore-songs-title">
-        Songs from Encore
-      </h2>
+    <section className="lyrefly-shelf-section lyrefly-sketchbook__songs" aria-labelledby="lyrefly-encore-songs-title">
+      <div className="lyrefly-shelf-section__head">
+        <h2 className="lyrefly-shelf-section__title" id="lyrefly-encore-songs-title">
+          Songs from Encore
+        </h2>
+      </div>
       <ul className="lyrefly-sketchbook__grid">
         {songs.map((song) => (
           <SongCard key={song.id} song={song} />

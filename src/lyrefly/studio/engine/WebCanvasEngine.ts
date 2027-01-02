@@ -317,7 +317,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private strokeHost(): ActiveStrokeHost {
     return {
       tiles: this.tiles, quickShape: this.quickShape, tool: this.tool, brush: this.brush, color: this.color,
-      tipImage: this.currentTipImage(), grainImage: this.currentGrainImage(),
+      tipImage: this.currentTipImage(), grainImage: this.currentGrainImage(), clipRect: this.activeStrokeClipRect,
       onQuickShapeUpdate: () => { this.emitState(); this.scheduleRender(); },
       getQuickShapeDeps: () => this.quickShapeDeps(),
     };
@@ -402,7 +402,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     const hitPanel = panels?.find((p) => sample.x >= p.x && sample.x <= p.x + p.width && sample.y >= p.y && sample.y <= p.y + p.height) ?? null;
     this.activeStrokeClipRect = hitPanel ? { x: hitPanel.x, y: hitPanel.y, width: hitPanel.width, height: hitPanel.height } : null;
     this.flatting.clearMissedPockets(); this.activeLayerId = layer.id; this.isDrawing = true;
-    this.strokeRunner.begin(layer, sample, { ...this.strokeHost(), clipRect: this.activeStrokeClipRect });
+    this.strokeRunner.begin(layer, sample, this.strokeHost());
     this.emitState(); this.scheduleRender();
   }
 

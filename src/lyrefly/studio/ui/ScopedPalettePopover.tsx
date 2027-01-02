@@ -24,6 +24,8 @@ import {
   parsePaletteFileBytes,
 } from '../engine/paletteImporters';
 import type { ComicCharacterPalette, LyreflyBrandKit } from '../types';
+import { LyreflyTabStrip } from './LyreflyTabStrip';
+import { lyreflyTabId, lyreflyTabPanelId } from './lyreflyTabUtils';
 import { OklchColorDisc } from './OklchColorDisc';
 
 const toOklch = converter('oklch');
@@ -236,11 +238,12 @@ export function ScopedPalettePopover({
     );
   };
 
+  const handleClose = (): void => { setHexDraft(null); onClose(); };
   return (
     <AnchoredPopover
       open={Boolean(anchorEl)}
       anchorEl={anchorEl}
-      onClose={onClose}
+      onClose={handleClose}
       placement="bottom-end"
       transitionDuration={0}
       paperClassName="lyrefly-studio-popover lyrefly-studio-popover--wide"
@@ -251,7 +254,7 @@ export function ScopedPalettePopover({
           <Typography variant="subtitle2" component="h3">
             Color
           </Typography>
-          <IconButton size="small" aria-label="Close color popover" onClick={onClose}>
+          <IconButton size="small" aria-label="Close color popover" onClick={handleClose}>
             <CloseIcon fontSize="small" />
           </IconButton>
         </Stack>
@@ -261,7 +264,7 @@ export function ScopedPalettePopover({
           <button
             type="button"
             className="lyrefly-color-split-pill"
-            onClick={onSwapColors}
+            onClick={() => { setHexDraft(null); onSwapColors(); }}
             aria-label="Swap active and previous color"
             title="Swap active and previous color (X)"
             data-testid="lyrefly-color-swap-btn"
@@ -341,39 +344,30 @@ export function ScopedPalettePopover({
 
         <Divider sx={{ my: 1.25 }} />
 
-        <div className="lyrefly-tab-strip" role="tablist" aria-label="Palette scope">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'comic'}
-            className={`lyrefly-tab-btn ${tab === 'comic' ? 'lyrefly-tab-btn--active' : ''}`}
-            onClick={() => setTab('comic')}
-          >
-            {mode === 'sketch' ? 'This sketch' : 'This comic'}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'characters'}
-            className={`lyrefly-tab-btn ${tab === 'characters' ? 'lyrefly-tab-btn--active' : ''}`}
-            onClick={() => setTab('characters')}
-            data-testid="lyrefly-palette-tab-characters"
-          >
-            {activeCharacters.length > 0 ? `Characters (${activeCharacters.length})` : 'Characters'}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'brand'}
-            className={`lyrefly-tab-btn ${tab === 'brand' ? 'lyrefly-tab-btn--active' : ''}`}
-            onClick={() => setTab('brand')}
-          >
-            {brandTitle || 'Series style'}
-          </button>
-        </div>
+        <LyreflyTabStrip
+          idPrefix="lyrefly-palette"
+          ariaLabel="Palette scope"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: 'comic', label: mode === 'sketch' ? 'This sketch' : 'This comic' },
+            {
+              value: 'characters',
+              label: activeCharacters.length > 0 ? `Characters (${activeCharacters.length})` : 'Characters',
+              testId: 'lyrefly-palette-tab-characters',
+            },
+            { value: 'brand', label: brandTitle || 'Series style' },
+          ]}
+        />
 
         {tab === 'comic' ? (
-          <Stack spacing={1} sx={{ mt: 1 }}>
+          <Stack
+            spacing={1}
+            sx={{ mt: 1 }}
+            role="tabpanel"
+            id={lyreflyTabPanelId('lyrefly-palette', 'comic')}
+            aria-labelledby={lyreflyTabId('lyrefly-palette', 'comic')}
+          >
             <div className="lyrefly-swatch-grid" data-testid="lyrefly-comic-swatch-grid">
               {comicSwatches.map((sw) => (
                 <button
@@ -476,7 +470,13 @@ export function ScopedPalettePopover({
         ) : null}
 
         {tab === 'characters' ? (
-          <Stack spacing={1.25} sx={{ mt: 1 }}>
+          <Stack
+            spacing={1.25}
+            sx={{ mt: 1 }}
+            role="tabpanel"
+            id={lyreflyTabPanelId('lyrefly-palette', 'characters')}
+            aria-labelledby={lyreflyTabId('lyrefly-palette', 'characters')}
+          >
             <Stack direction="row" spacing={0.75}>
               <TextField
                 size="small"
@@ -563,7 +563,13 @@ export function ScopedPalettePopover({
         ) : null}
 
         {tab === 'brand' ? (
-          <Stack spacing={1} sx={{ mt: 1 }}>
+          <Stack
+            spacing={1}
+            sx={{ mt: 1 }}
+            role="tabpanel"
+            id={lyreflyTabPanelId('lyrefly-palette', 'brand')}
+            aria-labelledby={lyreflyTabId('lyrefly-palette', 'brand')}
+          >
             {brandSwatches.length > 0 ? (
               <div className="lyrefly-swatch-grid">
                 {brandSwatches.map((hex) => (

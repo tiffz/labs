@@ -89,4 +89,26 @@ describe('vectorComicLayer', () => {
     expect(hitTestSpeechBubbles([bubble], 280 + 36, 360 + 16, 0.24)).toEqual({ kind: 'tail', bubble });
     expect(hitTestSpeechBubbles([bubble], 300, 250 - 80, 0.24)).toEqual({ kind: 'body', bubble });
   });
+
+  it('keeps visible tail handles clickable even when bubble text has a long unbroken word', () => {
+    const bubble: ComicSpeechBubble = {
+      id: 'b-long',
+      kind: 'speech',
+      text: 'SUPERCALIFRAGILISTICEXPIALIDOCIOUSAAAAAABBBBBBB',
+      x: 300,
+      y: 250,
+      width: 220,
+      height: 100,
+      tailX: 300,
+      tailY: 345,
+      fontFamily: 'sans-serif',
+      fontSize: 28,
+      textColor: '#171717',
+      fillColor: '#ffffff',
+      strokeColor: '#171717',
+      strokeWidth: 3,
+    };
+
+    expect(hitTestSpeechBubbles([bubble], 300, 345, 1)).toEqual({ kind: 'tail', bubble });
+  });
 });

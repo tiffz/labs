@@ -14,6 +14,7 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
     test.setTimeout(60_000);
     await page.goto('/lyrefly/#/sketch/new');
     const host = page.getByTestId('lyrefly-studio-canvas-host');
+    await expect(page.getByTestId('lyrefly-canvas-loading')).toBeHidden({ timeout: 15_000 });
     await expect(host).toBeVisible({ timeout: 15_000 });
     const canvas = host.locator('canvas');
     await expect(canvas).toBeVisible();
@@ -132,10 +133,18 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
     test.setTimeout(60_000);
     await page.goto('/lyrefly/#/sketch/new');
     const host = page.getByTestId('lyrefly-studio-canvas-host');
+    await expect(page.getByTestId('lyrefly-canvas-loading')).toBeHidden({ timeout: 15_000 });
     await expect(host).toBeVisible({ timeout: 15_000 });
     await expect(host.locator('canvas')).toBeVisible();
 
+    const waitForFrames = async (): Promise<void> => {
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      );
+    };
+
     const getPageRect = async (): Promise<{ left: number; top: number; width: number; height: number }> => {
+      await waitForFrames();
       return page.evaluate(() => {
         const el = document.querySelector<HTMLCanvasElement>('.lyrefly-canvas-viewport');
         if (!el) throw new Error('Missing canvas viewport');
@@ -190,6 +199,7 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
         await page.mouse.move(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
       }
       await page.mouse.up();
+      await waitForFrames();
     };
 
     const pg = await getPageRect();
@@ -198,29 +208,38 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
     // 1. Bump brush size so horizontal bands are thick and easy to sample reliably.
     for (let i = 0; i < 12; i += 1) await page.keyboard.press(']');
 
+    const layersPop = page.getByTestId('lyrefly-layers-popover');
+    const palettePop = page.getByTestId('lyrefly-palette-popover');
+
     // 2. Draw a wide cyan base stroke on Flats spanning 22%..78% of page width (crosses the 512px tile boundary).
     await page.getByTestId('lyrefly-studio-tool-layers').click();
-    const layersPop = page.getByTestId('lyrefly-layers-popover');
     await expect(layersPop).toBeVisible();
     await page.getByTestId('lyrefly-layer-row-layer-flats').click();
     await page.keyboard.press('Escape');
+    await expect(layersPop).toBeHidden();
 
     await page.getByTestId('lyrefly-studio-color-dot').click();
+    await expect(palettePop).toBeVisible();
     await page.getByLabel('Hex color').fill('#00A8E8');
     await page.keyboard.press('Escape');
+    await expect(palettePop).toBeHidden();
 
     const clipY = pg.top + pg.height * 0.72;
     await strokeLine(pg.left + pg.width * 0.22, clipY, pg.left + pg.width * 0.78, clipY);
 
     // 3. Add a new layer above Flats, turn on Clip mask, and draw bright magenta from 10%..90% across clipY.
     await page.getByTestId('lyrefly-studio-tool-layers').click();
+    await expect(layersPop).toBeVisible();
     await page.getByTestId('lyrefly-add-layer-btn').click();
     await layersPop.getByLabel('Clip mask').check();
     await page.keyboard.press('Escape');
+    await expect(layersPop).toBeHidden();
 
     await page.getByTestId('lyrefly-studio-color-dot').click();
+    await expect(palettePop).toBeVisible();
     await page.getByLabel('Hex color').fill('#E40071');
     await page.keyboard.press('Escape');
+    await expect(palettePop).toBeHidden();
 
     await strokeLine(pg.left + pg.width * 0.1, clipY, pg.left + pg.width * 0.9, clipY);
 
@@ -243,12 +262,16 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
 
     // 4. Switch to Inks, add a 2x2 panel grid, enable "Clip strokes inside panel borders", and drag from Panel 1 into Panel 2.
     await page.getByTestId('lyrefly-studio-tool-layers').click();
+    await expect(layersPop).toBeVisible();
     await page.getByTestId('lyrefly-layer-row-layer-inks').click();
     await page.keyboard.press('Escape');
+    await expect(layersPop).toBeHidden();
 
     await page.getByTestId('lyrefly-studio-color-dot').click();
+    await expect(palettePop).toBeVisible();
     await page.getByLabel('Hex color').fill('#141418');
     await page.keyboard.press('Escape');
+    await expect(palettePop).toBeHidden();
 
     await page.getByTestId('lyrefly-studio-tool-panels').click();
     await page.getByTestId('lyrefly-panel-preset-grid-4').click();
@@ -277,6 +300,7 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
     await expect(page.getByTestId('lyrefly-bubble-edit-bar')).toBeVisible();
     await page.getByRole('button', { name: 'Done editing bubble' }).click();
     await expect(page.getByTestId('lyrefly-bubble-edit-bar')).toBeHidden();
+    await waitForFrames();
 
     // Scan horizontally at bubble center y = 34% across left (18%..26%) and right (42%..50%) oval borders (below step 4 ink at 28%).
     const ovalSides = await page.evaluate(

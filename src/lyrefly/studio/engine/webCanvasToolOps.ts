@@ -155,6 +155,7 @@ export function rerenderStrokeLogIntoTiles(
       layer.id,
       params.opacity,
       resolveStrokeCompositeOp(layer, stroke.brushKind),
+      stroke.clipRect ?? null,
     );
     paintPlanAcrossTiles(
       tiles,
