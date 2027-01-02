@@ -104,4 +104,16 @@ describe('parseScriptHtml', () => {
     expect(dialogues[1]).toMatchObject({ character: 'SIDEKICK', lines: ['Follow-up'] });
     expect(blocks.find((b) => b.type === 'page_section')?.pinnedBeatText).toBeUndefined();
   });
+
+  it('parses CAPTION:, NARRATION:, and CAP: prefixes as narration rather than character dialogue', () => {
+    const html = `<ul><li>Page 1<ul><li>Panel 1<ul><li>CAPTION: On the walk home, the rain softened.</li><li>NARRATION: Streetlights flickered on.</li><li>CAP: Ten minutes later.</li></ul></li></ul></li></ul>`;
+    const blocks = parseScriptHtml(html);
+    expect(blocks.filter((b) => b.type === 'dialogue')).toHaveLength(0);
+    const narrations = blocks.filter((b) => b.type === 'narration');
+    expect(narrations.map((n) => n.text)).toEqual([
+      'On the walk home, the rain softened.',
+      'Streetlights flickered on.',
+      'Ten minutes later.',
+    ]);
+  });
 });

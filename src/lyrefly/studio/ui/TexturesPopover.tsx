@@ -20,6 +20,7 @@ const PROCEDURAL_PRESETS: Array<{ kind: ProceduralTextureKind; label: string }> 
   { kind: 'crosshatch', label: 'Crosshatch' },
   { kind: 'riso-grain', label: 'Riso grain' },
   { kind: 'bristol-paper', label: 'Bristol paper' },
+  { kind: 'linen-weave', label: 'Linen weave' },
 ];
 
 export type TexturesPopoverProps = {
@@ -27,7 +28,7 @@ export type TexturesPopoverProps = {
   onClose: () => void;
   config: LiveTextureConfig;
   onChangeConfig: (patch: Partial<LiveTextureConfig>) => void;
-  onApplyClippedTextureLayer: (config: LiveTextureConfig) => void;
+  onApplyClippedTextureLayer: (config: LiveTextureConfig, mode?: 'clipped' | 'page') => void;
   customTextures: StudioTextureAsset[];
   onUploadTextureFile: (file: File) => Promise<void>;
   onDeleteTexture: (id: string) => void;
@@ -203,32 +204,64 @@ export function TexturesPopover({
           />
         </div>
 
-        <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center' }}>
-          <label className="lyrefly-studio-color-chip">
-            <span>Tint</span>
-            <span className="lyrefly-color-well" style={{ backgroundColor: config.color }}>
-              <input
-                type="color"
-                className="lyrefly-color-well__input"
-                value={config.color}
-                onChange={(e) => onChangeConfig({ color: e.target.value })}
-                aria-label="Texture tint color"
-              />
-            </span>
-          </label>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<LayersIcon fontSize="small" />}
-            onClick={() => {
-              onApplyClippedTextureLayer(config);
-              onClose();
-            }}
-            sx={{ flex: 1 }}
-            data-testid="lyrefly-apply-texture-layer-btn"
-          >
-            Add clipped texture
-          </Button>
+        <Stack spacing={0.85} sx={{ mt: 1 }}>
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+            <label className="lyrefly-studio-color-chip">
+              <span>Tint</span>
+              <span className="lyrefly-color-well" style={{ backgroundColor: config.color }}>
+                <input
+                  type="color"
+                  className="lyrefly-color-well__input"
+                  value={config.color}
+                  onChange={(e) => onChangeConfig({ color: e.target.value })}
+                  aria-label="Texture tint color"
+                />
+              </span>
+            </label>
+            <input
+              type="text"
+              className="lyrefly-hex-mini-input"
+              aria-label="Texture tint hex"
+              defaultValue={config.color.toUpperCase()}
+              key={config.color}
+              maxLength={7}
+              onBlur={(e) => {
+                const raw = e.target.value.trim();
+                const clean = raw.startsWith('#') ? raw : `#${raw}`;
+                if (/^#[0-9a-fA-F]{6}$/.test(clean)) onChangeConfig({ color: clean.toLowerCase() });
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+            />
+          </Stack>
+          <Stack direction="row" spacing={0.75}>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => {
+                onApplyClippedTextureLayer(config, 'page');
+                onClose();
+              }}
+              sx={{ flex: 1 }}
+              data-testid="lyrefly-apply-page-texture-btn"
+            >
+              Add to page
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<LayersIcon fontSize="small" />}
+              onClick={() => {
+                onApplyClippedTextureLayer(config, 'clipped');
+                onClose();
+              }}
+              sx={{ flex: 1 }}
+              data-testid="lyrefly-apply-texture-layer-btn"
+            >
+              Clip to layer
+            </Button>
+          </Stack>
         </Stack>
       </div>
     </AnchoredPopover>

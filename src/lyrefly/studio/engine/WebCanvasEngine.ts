@@ -35,7 +35,9 @@ import {
 } from './webCanvasPersistence';
 import { ViewportProjectionCache } from './webCanvasProjectionCache';
 import { WebCanvasQuickShapeController, type QuickShapeStampDeps } from './webCanvasQuickShape';
-import { WebCanvasStrokeRunner, type ActiveStrokeHost } from './webCanvasStrokeOps';
+import {
+  resolveActiveRasterLayer, resolveStrokePanelClip, WebCanvasStrokeRunner, type ActiveStrokeHost,
+} from './webCanvasStrokeOps';
 import { rerenderStrokeLogIntoTiles, runLassoFillOnTiles } from './webCanvasToolOps';
 import { computeFitToViewTransform, EyedropperLoupeSession, screenPointToCanvas } from './webCanvasViewport';
 import {
@@ -88,6 +90,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private isDrawing = false;
   private hoverCursor: { x: number; y: number } | null = null;
   private activeStrokeClipRect: { x: number; y: number; width: number; height: number } | null = null;
+  private activeStrokeClipPanels: readonly ComicPanelFrame[] | null = null;
   private lastPointerType: 'pen' | 'mouse' | 'touch' | null = null;
   private lassoPoints: Array<{ x: number; y: number }> = [];
   private dragLine: { p0: { x: number; y: number }; p1: { x: number; y: number } } | null = null;
@@ -113,6 +116,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
       swapDocumentState: (nextDoc, nextActiveLayerId) => {
         const prev = { doc: this.doc, activeLayerId: this.activeLayerId };
         this.doc = nextDoc;
+        this.tiles.resize(nextDoc.width, nextDoc.height);
         this.clipToPanels = Boolean(nextDoc.clipToPanels);
         this.activeLayerId = nextActiveLayerId;
         this.structureEpoch += 1;
@@ -264,6 +268,13 @@ export class WebCanvasEngine implements CanvasEnginePort {
   getTransform(): ViewportTransform { return { ...this.transform }; }
   setTransform(transform: ViewportTransform): void { this.transform = { ...transform }; this.emitState(); this.scheduleRender(); }
   fitToView(): void { this.transform = computeFitToViewTransform(this.hostEl, this.doc.width, this.doc.height); this.emitState(); this.scheduleRender(); }
+  resizeCanvas(width: number, height: number, dpi?: number): void {
+    const w = Math.max(600, Math.round(width)); const h = Math.max(600, Math.round(height));
+    if (w === this.doc.width && h === this.doc.height && (!dpi || dpi === this.doc.dpi)) return;
+    this.tiles.resize(w, h); this.projectionCache.invalidate(); this.flatting.clearCache();
+    this.updateDocument((cur) => ({ ...cur, width: w, height: h, dpi: dpi ?? cur.dpi }), { label: 'Resize canvas' });
+    this.fitToView();
+  }
   setBrush(preset: BrushPreset): void {
     this.brush = structuredClone(preset);
     if (preset.kind !== 'eraser') this.lastInkBrush = structuredClone(preset);
@@ -283,8 +294,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   }
 
   private activeRasterLayer(): CanvasLayerSpec | null {
-    const active = this.doc.layers.find((l) => l.id === this.activeLayerId && !l.deletedAt);
-    return active?.kind === 'raster' ? active : this.doc.layers.find((l) => !l.deletedAt && l.kind === 'raster') ?? null;
+    return resolveActiveRasterLayer(this.doc, this.activeLayerId);
   }
 
   private editableRasterLayer(): CanvasLayerSpec | null {
@@ -321,7 +331,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private strokeHost(): ActiveStrokeHost {
     return {
       tiles: this.tiles, quickShape: this.quickShape, tool: this.tool, brush: this.brush, color: this.color,
-      tipImage: this.currentTipImage(), grainImage: this.currentGrainImage(), clipRect: this.activeStrokeClipRect,
+      tipImage: this.currentTipImage(), grainImage: this.currentGrainImage(), clipRect: this.activeStrokeClipRect, clipPanels: this.activeStrokeClipPanels,
       onQuickShapeUpdate: () => { this.emitState(); this.scheduleRender(); },
       getQuickShapeDeps: () => this.quickShapeDeps(),
     };
@@ -385,7 +395,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
       this.isDrawing = false; const { p0, p1 } = this.dragLine; this.dragLine = null;
       if (this.tool === 'gradient' && Math.hypot(p1.x - p0.x, p1.y - p0.y) >= 10) {
         let nextId = this.activeLayerId;
-        this.updateDocument((doc) => { const res = upsertGradientDragInDoc(doc, this.activeLayerId, this.color, p0, p1); nextId = res.gradientLayerId; return res.doc; }, { label: 'Gradient' });
+        this.updateDocument((doc) => { const res = upsertGradientDragInDoc(doc, this.activeLayerId, this.color, p0, p1, { kind: this.flattingOpts.gradientKind ?? 'linear', clipped: Boolean(this.flattingOpts.gradientClipped) }); nextId = res.gradientLayerId; return res.doc; }, { label: 'Gradient' });
         this.activeLayerId = nextId;
       } else if (this.tool === 'panel-cut' && Math.hypot(p1.x - p0.x, p1.y - p0.y) >= 20) {
         const before = this.doc.layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt)?.panels?.length ?? 0;
@@ -402,9 +412,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
   beginStroke(sample: InputSample): void {
     const layer = this.editableRasterLayer();
     if (!layer) return;
-    const panels = this.clipToPanels ? this.doc.layers.find((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels')?.panels : undefined;
-    const hitPanel = panels?.find((p) => sample.x >= p.x && sample.x <= p.x + p.width && sample.y >= p.y && sample.y <= p.y + p.height) ?? null;
-    this.activeStrokeClipRect = hitPanel ? { x: hitPanel.x, y: hitPanel.y, width: hitPanel.width, height: hitPanel.height } : null;
+    const clip = resolveStrokePanelClip(this.doc, this.clipToPanels, sample);
+    this.activeStrokeClipRect = clip.clipRect; this.activeStrokeClipPanels = clip.clipPanels;
     this.flatting.cancelPendingOps(this.tiles); this.flatting.clearMissedPockets(); this.activeLayerId = layer.id; this.isDrawing = true;
     this.strokeRunner.begin(layer, sample, this.strokeHost());
     this.emitState(); this.scheduleRender();
@@ -421,7 +430,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (!this.isDrawing) return;
     const layer = this.activeRasterLayer();
     const committed = this.strokeRunner.end(layer, this.strokeHost());
-    this.isDrawing = false; this.activeStrokeClipRect = null;
+    this.isDrawing = false; this.activeStrokeClipRect = null; this.activeStrokeClipPanels = null;
     if (committed && layer) {
       this.dirty = true; this.strokesCommitted += 1;
       this.callbacks.onStrokeComplete?.(layer.id, committed);
@@ -434,7 +443,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     this.flatting.endContinuousDragFill(this.tiles);
     this.quickShape.dismissSession(); this.loupe.dispose();
     this.tiles.rollbackStrokeAccumulation(); this.strokeRunner.reset();
-    this.isDrawing = false; this.activeStrokeClipRect = null; this.lassoPoints = []; this.dragLine = null; this.draggingBubble = null;
+    this.isDrawing = false; this.activeStrokeClipRect = null; this.activeStrokeClipPanels = null; this.lassoPoints = []; this.dragLine = null; this.draggingBubble = null;
     this.emitState(); this.scheduleRender();
   }
 
@@ -562,12 +571,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
   exportCompositePng(opts?: { includeSkipExportLayers?: boolean; maxEdge?: number }): Promise<SerializedImageBytes> { return exportCompositePngBytes(this.compositeDeps(), opts); }
   exportLayerPngs(): Promise<LayerPngExport[]> { return exportLayerPngBytes(this.compositeDeps()); }
   getPerformanceMetrics(): CanvasPerformanceMetrics {
-    return {
-      lastFrameMs: this.lastFrameMs, avgFrameMs: this.framesRendered > 0 ? this.frameTimeSumMs / this.framesRendered : 0,
-      framesRendered: this.framesRendered, strokesCommitted: this.strokesCommitted, allocatedTiles: this.tiles.getAllocatedTileCount(),
-    };
+    return { lastFrameMs: this.lastFrameMs, avgFrameMs: this.framesRendered > 0 ? this.frameTimeSumMs / this.framesRendered : 0, framesRendered: this.framesRendered, strokesCommitted: this.strokesCommitted, allocatedTiles: this.tiles.getAllocatedTileCount() };
   }
-
   private markDirtyAndRedraw(): void { this.dirty = true; this.emitState(); this.scheduleRender(); }
   private scheduleRender(): void {
     if (this.rafId !== null || typeof requestAnimationFrame === 'undefined') return;
@@ -585,10 +590,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
         flattingOverlay: this.flatting.getOverlay(), quickShapeOverlay: this.quickShape.getOverlayData(),
         eyedropperLoupe: this.loupe.getOverlay(), activeLayerId: this.activeLayerId, structureEpoch: this.structureEpoch,
       }, this.viewportScratch, this.projectionCache);
-      if (typeof performance !== 'undefined') {
-        const elapsed = performance.now() - t0;
-        this.lastFrameMs = elapsed; this.frameTimeSumMs += elapsed; this.framesRendered += 1;
-      }
+      if (typeof performance !== 'undefined') { const elapsed = performance.now() - t0; this.lastFrameMs = elapsed; this.frameTimeSumMs += elapsed; this.framesRendered += 1; }
     });
   }
   private emitState(): void { this.callbacks.onStateChange?.(this.getState()); }

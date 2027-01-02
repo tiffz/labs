@@ -65,6 +65,39 @@ export function buildProceduralTile(config: LiveTextureConfig): HTMLCanvasElemen
     return tile;
   }
 
+  if (config.kind === 'linen-weave') {
+    const size = 64;
+    tile.width = size;
+    tile.height = size;
+    const ctx = tile.getContext('2d');
+    if (!ctx) return tile;
+    const img = ctx.createImageData(size, size);
+    const data = img.data;
+    const clean = config.color.replace('#', '');
+    const rgb = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean.slice(0, 6), 16) || 0;
+    const cr = (rgb >> 16) & 255;
+    const cg = (rgb >> 8) & 255;
+    const cb = rgb & 255;
+    const pitch = Math.max(3, Math.min(12, Math.round(scale * 0.45)));
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const warp = Math.sin((x / pitch) * Math.PI * 2) * 0.5 + 0.5;
+        const weft = Math.sin((y / pitch) * Math.PI * 2) * 0.5 + 0.5;
+        const checker = ((Math.floor(x / pitch) + Math.floor(y / pitch)) & 1) === 0;
+        const thread = checker ? warp * 0.72 + weft * 0.28 : weft * 0.72 + warp * 0.28;
+        const grain = deterministicHash(x, y) * 0.22;
+        const alpha = Math.round(Math.max(0, Math.min(1, (thread * 0.8 + grain) * density)) * 210);
+        const idx = (y * size + x) * 4;
+        data[idx] = cr;
+        data[idx + 1] = cg;
+        data[idx + 2] = cb;
+        data[idx + 3] = alpha;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return tile;
+  }
+
   // Riso grain & cold-press Bristol paper tooth (128x128 seamless deterministic speckle).
   const size = 128;
   tile.width = size;

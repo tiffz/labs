@@ -106,9 +106,13 @@ export function LyreflyComicBookPreview({
     }
     return out;
   }, [isShortStrip, pages]);
-  const guidePercents = useMemo(() => {
+  const { guidePercents, pageAspectRatio } = useMemo(() => {
     const spec = resolveLyreflyPrintSpec(project);
-    return computeBleedOverlayPercents(trimSizeFromPrintSpec(spec), bleedConfigForPrintSpec(spec));
+    const trim = trimSizeFromPrintSpec(spec);
+    return {
+      guidePercents: computeBleedOverlayPercents(trim, bleedConfigForPrintSpec(spec)),
+      pageAspectRatio: trim.height > 0 ? trim.width / trim.height : 0.66,
+    };
   }, [project]);
 
   const renderGuidedImage = (
@@ -116,15 +120,20 @@ export function LyreflyComicBookPreview({
     pageSide: BleedGuidePageSide,
     className: string,
   ): ReactElement => {
+    const slotAspect = String(pageSide === 'spread' ? pageAspectRatio * 2 : pageAspectRatio);
     if (page.isBlank || !page.imageUrl) {
       return (
-        <div className="lyrefly-book-preview__blank-page" aria-label={page.label || 'Blank page'}>
+        <div
+          className="lyrefly-book-preview__blank-page"
+          style={{ aspectRatio: slotAspect }}
+          aria-label={page.label || 'Blank page'}
+        >
           <span>{page.label || 'Blank'}</span>
         </div>
       );
     }
     return (
-      <div className="lyrefly-book-preview__page-frame">
+      <div className="lyrefly-book-preview__page-frame" style={{ aspectRatio: slotAspect }}>
         <img src={page.imageUrl} alt={page.label} className={className} />
         <BleedGuideOverlay
           percents={guidePercents}
@@ -193,12 +202,24 @@ export function LyreflyComicBookPreview({
         };
 
         const labelById = new Map(orderedNodes.map((n) => [n.id, formatLabel(n)]));
-        const nextPages: ComicPreviewPage[] = loaded.map((page) => ({
-          id: page.node.id,
-          label: page.node.displayName?.trim() || labelById.get(page.node.id) || 'Page',
-          imageUrl: page.dataUrl,
-          isSpread: page.node.isSpread,
-        }));
+        const nextPages: ComicPreviewPage[] =
+          revisionByPageId !== undefined
+            ? loaded.map((page) => ({
+                id: page.node.id,
+                label: page.node.displayName?.trim() || labelById.get(page.node.id) || 'Page',
+                imageUrl: page.dataUrl,
+                isSpread: page.node.isSpread,
+              }))
+            : orderedNodes.map((node) => {
+                const art = loadedById.get(node.id);
+                return {
+                  id: node.id,
+                  label: labelById.get(node.id) ?? node.displayName?.trim() ?? 'Page',
+                  imageUrl: art?.dataUrl ?? '',
+                  isSpread: node.isSpread,
+                  isBlank: !art,
+                };
+              });
         const nextScrollPages: ComicPreviewPage[] = orderedNodes.map((node) => {
           const art = loadedById.get(node.id);
           return {

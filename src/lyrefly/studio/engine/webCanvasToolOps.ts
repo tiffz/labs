@@ -275,6 +275,40 @@ export function runLassoFillOnTiles(
   if (points.length < 3) return false;
   const painted = renderLassoPolygonToCanvas(points, doc.width, doc.height, opts.color);
   if (!painted) return false;
+  if (doc.clipToPanels) {
+    const panels = doc.layers.find((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels')?.panels;
+    if (panels && panels.length > 0) {
+      const first = points[0]!;
+      const hit = panels.find(
+        (p) => first.x >= p.x && first.x <= p.x + p.width && first.y >= p.y && first.y <= p.y + p.height,
+      );
+      const mask = document.createElement('canvas');
+      mask.width = doc.width;
+      mask.height = doc.height;
+      const mctx = mask.getContext('2d');
+      if (mctx) {
+        const targets = hit ? [hit] : panels;
+        mctx.fillStyle = '#000000';
+        for (const p of targets) {
+          if (p.polygon && p.polygon.length >= 3) {
+            mctx.beginPath();
+            mctx.moveTo(p.polygon[0]!.x, p.polygon[0]!.y);
+            for (let i = 1; i < p.polygon.length; i += 1) mctx.lineTo(p.polygon[i]!.x, p.polygon[i]!.y);
+            mctx.closePath();
+            mctx.fill();
+          } else {
+            mctx.fillRect(p.x, p.y, p.width, p.height);
+          }
+        }
+        const pctx = painted.canvas.getContext('2d');
+        if (pctx) {
+          pctx.globalCompositeOperation = 'destination-in';
+          pctx.drawImage(mask, 0, 0);
+        }
+      }
+      releaseCanvas(mask);
+    }
+  }
   const op: GlobalCompositeOperation = opts.eraseMode
     ? 'destination-out'
     : layer.alphaLock

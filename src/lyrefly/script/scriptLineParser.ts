@@ -6,10 +6,11 @@ const BEAT_SHEET_RE = /^-\s+Page\s+(\d+)\s*:\s*(.+)$/i;
 const BEAT_SHEET_MODE_HEADER = /^#\s+Beat\s+Sheet\s*$/i;
 const DIALOGUE_BLOCKQUOTE_RE = /^>\s*(.+)$/;
 const DIALOGUE_AT_RE = /^@([^:]+):\s*(.*)$/;
+const CAPTION_PREFIX_RE = /^(?:@?(?:CAPTION|NARRATION|CAP)):\s*(.+)$/i;
 const SFX_STAR_RE = /^\*(.+)\*$/;
 const SFX_PREFIX_RE = /^SFX:\s*(.+)$/i;
 
-export { DIALOGUE_AT_RE, SFX_PREFIX_RE, SFX_STAR_RE };
+export { CAPTION_PREFIX_RE, DIALOGUE_AT_RE, SFX_PREFIX_RE, SFX_STAR_RE };
 
 export interface ScriptParseOptions {
   /** When true, lines under "# Beat Sheet" are parsed as beat_sheet_line blocks. */
@@ -91,6 +92,20 @@ export function parseScriptLines(
         id: newBlockId(),
         pageNumber: ctx.pageNumber,
         panelNumber: ctx.panelNumber,
+        sourceLineStart: lineNumber,
+        sourceLineEnd: lineNumber,
+      });
+      continue;
+    }
+
+    const captionMatch = trimmed.match(CAPTION_PREFIX_RE);
+    if (captionMatch) {
+      blocks.push({
+        type: 'narration',
+        id: newBlockId(),
+        pageNumber: ctx.pageNumber,
+        panelNumber: ctx.panelNumber || 1,
+        text: captionMatch[1]!.trim(),
         sourceLineStart: lineNumber,
         sourceLineEnd: lineNumber,
       });

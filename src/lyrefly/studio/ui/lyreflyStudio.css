@@ -1478,23 +1478,30 @@
 }
 
 .lyrefly-drawer-script-editor .lyrefly-script-split {
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   flex: 0 0 auto;
   min-height: 0;
   gap: 0.9rem;
+}
+
+.lyrefly-drawer-script-editor .lyrefly-script-split__column {
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .lyrefly-drawer-script-editor
   .lyrefly-script-split__editor
   .lyrefly-script-rich-editor {
   min-height: 180px;
-  max-height: 260px;
+  max-height: 240px;
   overflow-y: auto;
 }
 
 .lyrefly-drawer-script-editor .shared-rich-text-surface,
 .lyrefly-drawer-script-editor .ProseMirror {
-  min-height: 170px;
+  min-height: 140px;
   height: auto;
 }
 
@@ -1506,6 +1513,34 @@
   max-height: none;
   overflow-y: visible;
   padding: 0.65rem 0.75rem;
+}
+
+.lyrefly-paper-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--lyrefly-border-control);
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.lyrefly-paper-swatch--active {
+  outline: 2px solid var(--lyrefly-accent);
+  outline-offset: 2px;
+}
+
+.lyrefly-hex-mini-input {
+  width: 74px;
+  height: 28px;
+  padding: 0 0.4rem;
+  border: 1px solid var(--lyrefly-border-control);
+  border-radius: var(--lyrefly-radius);
+  background: var(--lyrefly-paper);
+  color: var(--lyrefly-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
 }
 
 .lyrefly-bubble-edit-bar {

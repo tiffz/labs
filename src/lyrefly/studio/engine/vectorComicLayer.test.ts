@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   adjustPanelGutterInPlace,
   buildPanelGridFrames,
   buildUnifiedEllipseSpeechPath,
+  buildUnifiedRectSpeechPath,
   hitTestSpeechBubbles,
+  PANEL_GRID_PRESETS,
+  renderPanelFrames,
   slicePanelsWithLine,
 } from './vectorComicLayer';
-import type { ComicSpeechBubble } from '../types';
+import type { ComicPanelFrame, ComicSpeechBubble } from '../types';
 
 describe('vectorComicLayer', () => {
   it('builds a full enclosing oval speech balloon path with a seamless tail (never collapses to a tail-only triangle)', () => {
@@ -25,6 +28,22 @@ describe('vectorComicLayer', () => {
     expect(Math.max(...ys)).toBeGreaterThanOrEqual(418);
   });
 
+  it('builds a unified rectangular speech bubble path with a seamless V-tail', () => {
+    const d = buildUnifiedRectSpeechPath(400, 300, 130, 55, 340, 420);
+    expect(d).toContain('L 340.0 420.0');
+    const nums = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let i = 0; i + 1 < nums.length; i += 2) {
+      xs.push(nums[i]!);
+      ys.push(nums[i + 1]!);
+    }
+    expect(Math.min(...xs)).toBeLessThanOrEqual(275);
+    expect(Math.max(...xs)).toBeGreaterThanOrEqual(525);
+    expect(Math.min(...ys)).toBeLessThanOrEqual(250);
+    expect(Math.max(...ys)).toBeGreaterThanOrEqual(418);
+  });
+
   it('builds comic panel grids with positive dimensions inside page margins', () => {
     const panels = buildPanelGridFrames(1800, 2700, [1, 2, 2], {
       gutterPx: 28,
@@ -37,6 +56,87 @@ describe('vectorComicLayer', () => {
       expect(panel.x).toBeGreaterThan(0);
       expect(panel.y).toBeGreaterThan(0);
     }
+  });
+
+  it('supports true full-bleed splash, 2x2 inset + splash, and 2 + 1 + splash panel layouts', () => {
+    const splashPreset = PANEL_GRID_PRESETS.find((p) => p.id === 'grid-splash')!;
+    const splash = buildPanelGridFrames(1800, 2400, splashPreset.rows, {
+      gutterPx: 20,
+      borderWidth: 0,
+      layout: splashPreset.layout,
+    });
+    expect(splash).toHaveLength(1);
+    expect(splash[0]).toMatchObject({ x: 0, y: 0, width: 1800, height: 2400, borderWidth: 0 });
+
+    const insetPreset = PANEL_GRID_PRESETS.find((p) => p.id === 'grid-2x2-inset')!;
+    const inset = buildPanelGridFrames(1800, 2400, insetPreset.rows, {
+      gutterPx: 20,
+      borderWidth: 4,
+      layout: insetPreset.layout,
+    });
+    expect(inset).toHaveLength(4);
+    const maxBottomInset = Math.max(...inset.map((p) => p.y + p.height));
+    expect(maxBottomInset).toBeLessThan(2400 * 0.7);
+
+    const twoOnePreset = PANEL_GRID_PRESETS.find((p) => p.id === 'grid-2-1-splash')!;
+    const twoOne = buildPanelGridFrames(1800, 2400, twoOnePreset.rows, {
+      gutterPx: 20,
+      borderWidth: 4,
+      layout: twoOnePreset.layout,
+    });
+    expect(twoOne).toHaveLength(3);
+    const maxBottomTwoOne = Math.max(...twoOne.map((p) => p.y + p.height));
+    expect(maxBottomTwoOne).toBeLessThan(2400 * 0.75);
+  });
+
+  it('skips stroking 0px borderless panels unless selected and strokes organic hand-drawn panels cleanly', () => {
+    const stroke = vi.fn();
+    const strokeRect = vi.fn();
+    const quadraticCurveTo = vi.fn();
+    const ctx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo,
+      closePath: vi.fn(),
+      setLineDash: vi.fn(),
+      stroke,
+      strokeRect,
+      strokeStyle: '#000',
+      lineWidth: 1,
+      lineJoin: 'miter',
+      lineCap: 'butt',
+    } as unknown as CanvasRenderingContext2D;
+
+    const borderless: ComicPanelFrame = {
+      id: 'p-borderless',
+      x: 40,
+      y: 40,
+      width: 400,
+      height: 300,
+      borderWidth: 0,
+      borderColor: '#171717',
+    };
+    renderPanelFrames(ctx, [borderless], null);
+    expect(stroke).not.toHaveBeenCalled();
+    expect(strokeRect).not.toHaveBeenCalled();
+
+    const organic: ComicPanelFrame = {
+      id: 'p-organic',
+      x: 40,
+      y: 40,
+      width: 400,
+      height: 300,
+      borderWidth: 4,
+      borderColor: '#6a1b4d',
+      organic: true,
+    };
+    renderPanelFrames(ctx, [organic], null);
+    expect(stroke).toHaveBeenCalledTimes(1);
+    expect(quadraticCurveTo).toHaveBeenCalled();
+    expect(strokeRect).not.toHaveBeenCalled();
   });
 
   it('slices a panel horizontally and vertically with the configured gutter', () => {
@@ -74,7 +174,7 @@ describe('vectorComicLayer', () => {
     expect(widened[0]!.y).toBe(verticalSplit[0]!.y);
   });
 
-  it('hit-tests bubble tail handles with priority over bubble body', () => {
+  it('hit-tests bubble tail handles with priority over bubble body, including rect-speech and floating text', () => {
     const bubble: ComicSpeechBubble = {
       id: 'b1',
       kind: 'speech',
@@ -99,6 +199,29 @@ describe('vectorComicLayer', () => {
     // Zoomed-out 300-DPI view (~0.24x) scales grab slop so tail & SFX remain clickable on screen.
     expect(hitTestSpeechBubbles([bubble], 280 + 36, 360 + 16, 0.24)).toEqual({ kind: 'tail', bubble });
     expect(hitTestSpeechBubbles([bubble], 300, 250 - 80, 0.24)).toEqual({ kind: 'body', bubble });
+
+    const rectSpeech: ComicSpeechBubble = {
+      ...bubble,
+      id: 'b-rect',
+      kind: 'rect-speech',
+      x: 650,
+      y: 260,
+      tailX: 620,
+      tailY: 370,
+    };
+    const floating: ComicSpeechBubble = {
+      ...bubble,
+      id: 'b-float',
+      kind: 'floating',
+      x: 650,
+      y: 520,
+      tailX: undefined,
+      tailY: undefined,
+      fillColor: 'transparent',
+    };
+    expect(hitTestSpeechBubbles([rectSpeech, floating], 622, 368)).toEqual({ kind: 'tail', bubble: rectSpeech });
+    expect(hitTestSpeechBubbles([rectSpeech, floating], 650, 260)).toEqual({ kind: 'body', bubble: rectSpeech });
+    expect(hitTestSpeechBubbles([rectSpeech, floating], 650, 520)).toEqual({ kind: 'body', bubble: floating });
   });
 
   it('keeps visible tail handles clickable even when bubble text has a long unbroken word', () => {

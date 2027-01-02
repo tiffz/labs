@@ -241,6 +241,36 @@ export function FlattingPopover({
 
         {activeTool === 'gradient' ? (
           <Stack spacing={1}>
+            <div className="lyrefly-chip-wrap" role="group" aria-label="Gradient style">
+              <button
+                type="button"
+                aria-pressed={(flattingOptions.gradientKind ?? 'linear') === 'linear'}
+                className={`lyrefly-studio-chip ${(flattingOptions.gradientKind ?? 'linear') === 'linear' ? 'lyrefly-studio-chip--active' : ''}`}
+                onClick={() => onChangeFlattingOptions({ gradientKind: 'linear' })}
+                data-testid="lyrefly-gradient-kind-linear"
+              >
+                Linear
+              </button>
+              <button
+                type="button"
+                aria-pressed={flattingOptions.gradientKind === 'radial'}
+                className={`lyrefly-studio-chip ${flattingOptions.gradientKind === 'radial' ? 'lyrefly-studio-chip--active' : ''}`}
+                onClick={() => onChangeFlattingOptions({ gradientKind: 'radial' })}
+                data-testid="lyrefly-gradient-kind-radial"
+              >
+                Radial glow
+              </button>
+            </div>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={Boolean(flattingOptions.gradientClipped)}
+                  onChange={(_, checked) => onChangeFlattingOptions({ gradientClipped: checked })}
+                />
+              }
+              label={<Typography variant="body2">Clip to layer below</Typography>}
+            />
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <label className="lyrefly-studio-color-chip">
                 <span>End color</span>
@@ -257,10 +287,13 @@ export function FlattingPopover({
               <Button
                 size="small"
                 variant="outlined"
-                onClick={onAddLiveGradientLayer}
+                onClick={() => {
+                  onAddLiveGradientLayer();
+                  onClose();
+                }}
                 data-testid="lyrefly-add-gradient-layer-btn"
               >
-                Add clipped layer
+                Add gradient
               </Button>
             </Stack>
           </Stack>

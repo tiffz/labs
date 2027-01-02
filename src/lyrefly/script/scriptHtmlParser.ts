@@ -1,5 +1,5 @@
 import type { ScriptBlock } from '../types';
-import { DIALOGUE_AT_RE, SFX_PREFIX_RE, SFX_STAR_RE } from './scriptLineParser';
+import { CAPTION_PREFIX_RE, DIALOGUE_AT_RE, SFX_PREFIX_RE, SFX_STAR_RE } from './scriptLineParser';
 
 function newBlockId(): string {
   return crypto.randomUUID();
@@ -54,6 +54,7 @@ const DIALOGUE_COLON_RE = /^([^:]{1,40}):\s*(.+)$/s;
 function isDialogueOrSfxLine(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
+  if (CAPTION_PREFIX_RE.test(trimmed)) return false;
   if (DIALOGUE_AT_RE.test(trimmed)) return true;
   const colonMatch = trimmed.match(DIALOGUE_COLON_RE);
   if (colonMatch && !colonMatch[1]!.includes('http') && !PAGE_LABEL_RE.test(trimmed) && !PANEL_LABEL_RE.test(trimmed)) {
@@ -76,6 +77,19 @@ function classifyPanelLine(
 ): ScriptBlock | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
+
+  const captionMatch = trimmed.match(CAPTION_PREFIX_RE);
+  if (captionMatch) {
+    return {
+      type: 'narration',
+      id: newBlockId(),
+      pageNumber,
+      panelNumber,
+      text: captionMatch[1]!.trim(),
+      sourceLineStart: lineNumber,
+      sourceLineEnd: lineNumber,
+    };
+  }
 
   const atDialogue = trimmed.match(DIALOGUE_AT_RE);
   if (atDialogue) {

@@ -224,6 +224,20 @@ export function useStudioLayersAndColors(opts: {
     [engineRef],
   );
 
+  const setPaperColor = useCallback(
+    (hex: string) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const clean = hex.trim().toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(clean)) return;
+      engine.updateDocument((d) => ({ ...d, paperColor: clean }), {
+        label: 'Paper color',
+        coalesceKey: 'paper-color',
+      });
+    },
+    [engineRef],
+  );
+
   return {
     activeColor,
     previousColor,
@@ -245,6 +259,7 @@ export function useStudioLayersAndColors(opts: {
     clearLayer,
     deleteLayer,
     soloLayer,
+    setPaperColor,
   };
 }
 

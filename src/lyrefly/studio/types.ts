@@ -9,6 +9,7 @@ export type BlendModeId =
   | 'normal'
   | 'multiply'
   | 'screen'
+  | 'add'
   | 'overlay'
   | 'darken'
   | 'lighten'
@@ -27,6 +28,7 @@ export type BrushKind =
   | 'g-pen'
   | 'tooth-ink'
   | 'blue-pencil'
+  | 'airbrush'
   | 'eraser'
   | 'imported-stamp';
 
@@ -114,6 +116,7 @@ export type ProceduralTextureKind =
   | 'crosshatch'
   | 'riso-grain'
   | 'bristol-paper'
+  | 'linen-weave'
   | 'image';
 
 export interface LiveTextureConfig {
@@ -148,12 +151,14 @@ export interface ComicPanelFrame {
   height: number;
   borderWidth: number;
   borderColor: string;
+  /** Subtle hand-drawn organic ink wobble on panel borders. */
+  organic?: boolean;
   /** Optional custom polygon vertices (canvas px) for diagonal panel cuts. */
   polygon?: Array<{ x: number; y: number }>;
   updatedAt?: string;
 }
 
-export type ComicBubbleKind = 'speech' | 'thought' | 'whisper' | 'caption' | 'sfx';
+export type ComicBubbleKind = 'speech' | 'rect-speech' | 'thought' | 'whisper' | 'caption' | 'floating' | 'sfx';
 
 export interface ComicSpeechBubble {
   id: string;
@@ -265,7 +270,7 @@ export interface LyreflyCanvasDoc {
   tileSize: number;
   isSpread: boolean;
   paperColor: string;
-  /** Clip raster/texture layers inside vector panel borders on display and export. */
+  /** Clip new strokes inside vector panel borders at paint time. */
   clipToPanels?: boolean;
   /** Ordered bottom-to-top (index 0 is bottommost). */
   layers: CanvasLayerSpec[];
@@ -303,6 +308,10 @@ export interface FlattingOptions {
   eraseMode?: boolean;
   /** Drag Smart Bucket continuously across adjacent regions in one undo step. */
   continuousDragFill?: boolean;
+  /** Active drag gradient shape ('linear' | 'radial', default 'linear'). */
+  gradientKind?: 'linear' | 'radial';
+  /** Clip newly created drag/added gradient layers to the layer below. */
+  gradientClipped?: boolean;
 }
 
 export interface StudioTextureAsset {
@@ -342,6 +351,10 @@ export interface LyreflyBrandKit {
   panelBorderPx: number;
   /** Signature series color swatches. */
   paletteColors: string[];
+  /** Optional signature ink color for line art, panel borders, and lettering. */
+  defaultInkColor?: string;
+  /** Optional default page paper background hex (e.g. '#faf5ec' cream or '#131d22' night). */
+  defaultPaperColor?: string;
   /** Optional default print preset id (e.g. 'mixam-standard-comic'). */
   defaultPrintPresetId?: string;
   /** Optional default pen name id. */
@@ -441,6 +454,7 @@ export function createBlankCanvasDoc(opts: {
   height: number;
   dpi?: number;
   isSpread?: boolean;
+  paperColor?: string;
 }): LyreflyCanvasDoc {
   return {
     schemaVersion: 1,
@@ -451,7 +465,7 @@ export function createBlankCanvasDoc(opts: {
     dpi: opts.dpi ?? 300,
     tileSize: TILE_SIZE,
     isSpread: Boolean(opts.isSpread),
-    paperColor: '#ffffff',
+    paperColor: opts.paperColor ?? '#ffffff',
     layers: createDefaultComicLayers(),
     updatedAt: new Date().toISOString(),
   };

@@ -152,6 +152,33 @@ function SeriesBrandKitCard({ series }: { series: LyreflySeries }): ReactElement
           </div>
         </Stack>
 
+        <Stack direction="row" spacing={1.25} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <label className="lyrefly-studio-color-chip">
+            <span>Default ink</span>
+            <span className="lyrefly-color-well" style={{ backgroundColor: kit.defaultInkColor || '#171717' }}>
+              <input
+                type="color"
+                value={kit.defaultInkColor || '#171717'}
+                onChange={(e) => patchKit({ defaultInkColor: e.target.value })}
+                aria-label="Series default ink color"
+                className="lyrefly-color-well__input"
+              />
+            </span>
+          </label>
+          <label className="lyrefly-studio-color-chip">
+            <span>Default paper</span>
+            <span className="lyrefly-color-well" style={{ backgroundColor: kit.defaultPaperColor || '#ffffff' }}>
+              <input
+                type="color"
+                value={kit.defaultPaperColor || '#ffffff'}
+                onChange={(e) => patchKit({ defaultPaperColor: e.target.value })}
+                aria-label="Series default paper color"
+                className="lyrefly-color-well__input"
+              />
+            </span>
+          </label>
+        </Stack>
+
         <div>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
             Series palette
@@ -175,18 +202,28 @@ function SeriesBrandKitCard({ series }: { series: LyreflySeries }): ReactElement
             <span className="lyrefly-color-well" style={{ backgroundColor: newHex }}>
               <input
                 type="color"
-                value={newHex}
+                value={/^#[0-9a-fA-F]{6}$/.test(newHex) ? newHex : '#e40071'}
                 onChange={(e) => setNewHex(e.target.value)}
                 aria-label="New series color"
                 className="lyrefly-color-well__input"
               />
             </span>
+            <input
+              type="text"
+              className="lyrefly-hex-mini-input"
+              aria-label="New series color hex"
+              value={newHex.toUpperCase()}
+              maxLength={7}
+              onChange={(e) => setNewHex(e.target.value)}
+            />
             <Button
               size="small"
               variant="outlined"
               onClick={() => {
-                if (!kit.paletteColors.includes(newHex)) {
-                  patchKit({ paletteColors: [...kit.paletteColors, newHex] });
+                const raw = newHex.trim();
+                const clean = (raw.startsWith('#') ? raw : `#${raw}`).toLowerCase();
+                if (/^#[0-9a-fA-F]{6}$/.test(clean) && !kit.paletteColors.includes(clean)) {
+                  patchKit({ paletteColors: [...kit.paletteColors, clean] });
                 }
               }}
             >

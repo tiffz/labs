@@ -8,7 +8,8 @@
  * sync upload only the tiles touched since the last save.
  */
 import type { RasterTileSwapDelta } from './canvasHistoryStack';
-import { makeTileKey, parseTileKey, TILE_SIZE } from '../types';
+import { applyPanelsClipPath } from './vectorComicLayer';
+import { makeTileKey, parseTileKey, TILE_SIZE, type ComicPanelFrame } from '../types';
 
 export interface TileRect {
   minTx: number;
@@ -36,6 +37,7 @@ interface ActiveStrokeSession {
   opacity: number;
   compositeOp: GlobalCompositeOperation;
   clipRect: { x: number; y: number; width: number; height: number } | null;
+  clipPanels: readonly ComicPanelFrame[] | null;
   tiles: Map<string, ActiveStrokeTile>;
 }
 
@@ -57,8 +59,8 @@ function cloneTileImageData(entry: TileCanvasEntry | undefined): ImageData | nul
 }
 
 export class SparseTileStore {
-  readonly width: number;
-  readonly height: number;
+  width: number;
+  height: number;
   private layers = new Map<string, Map<string, TileCanvasEntry>>();
   private undoStack: RasterTileSwapDelta[][] = [];
   private redoStack: RasterTileSwapDelta[][] = [];
@@ -78,14 +80,13 @@ export class SparseTileStore {
     this.onCommitDeltas = onCommitDeltas ?? null;
   }
 
-  get canUndo(): boolean {
-    return this.undoStack.length > 0;
+  resize(width: number, height: number): void {
+    this.width = Math.max(64, Math.round(width));
+    this.height = Math.max(64, Math.round(height));
   }
 
-  get canRedo(): boolean {
-    return this.redoStack.length > 0;
-  }
-
+  get canUndo(): boolean { return this.undoStack.length > 0; }
+  get canRedo(): boolean { return this.redoStack.length > 0; }
   getAllocatedTileCount(): number {
     let count = 0;
     for (const layer of this.layers.values()) count += layer.size;
@@ -168,18 +169,20 @@ export class SparseTileStore {
   beginStrokeAccumulation(
     layerId: string, opacity: number, compositeOp: GlobalCompositeOperation,
     clipRect: { x: number; y: number; width: number; height: number } | null = null,
+    clipPanels: readonly ComicPanelFrame[] | null = null,
   ): void {
     this.beginTransaction();
-    this.beginStrokeOverlayInTransaction(layerId, opacity, compositeOp, clipRect);
+    this.beginStrokeOverlayInTransaction(layerId, opacity, compositeOp, clipRect, clipPanels);
   }
 
   /** Starts a stroke-scratch overlay inside an already-open transaction (e.g. atomic replay). */
   beginStrokeOverlayInTransaction(
     layerId: string, opacity: number, compositeOp: GlobalCompositeOperation,
     clipRect: { x: number; y: number; width: number; height: number } | null = null,
+    clipPanels: readonly ComicPanelFrame[] | null = null,
   ): void {
     this.teardownStrokeSession();
-    this.strokeSession = { layerId, opacity: Math.max(0, Math.min(1, opacity)), compositeOp, clipRect, tiles: new Map() };
+    this.strokeSession = { layerId, opacity: Math.max(0, Math.min(1, opacity)), compositeOp, clipRect, clipPanels, tiles: new Map() };
   }
 
   /** Finishes a stroke overlay without closing the enclosing transaction. */
@@ -224,6 +227,11 @@ export class SparseTileStore {
       entry.ctx.beginPath();
       entry.ctx.rect(r.x - tx * TILE_SIZE, r.y - ty * TILE_SIZE, r.width, r.height);
       entry.ctx.clip();
+    } else if (session.clipPanels && session.clipPanels.length > 0) {
+      const { tx, ty } = parseTileKey(tileKey);
+      entry.ctx.translate(-tx * TILE_SIZE, -ty * TILE_SIZE);
+      applyPanelsClipPath(entry.ctx, session.clipPanels);
+      entry.ctx.translate(tx * TILE_SIZE, ty * TILE_SIZE);
     }
     entry.ctx.globalCompositeOperation = session.compositeOp;
     entry.ctx.globalAlpha = session.opacity;

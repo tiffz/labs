@@ -26,28 +26,38 @@ export function useScriptAutosave(
 ): ScriptAutosaveState {
   const { push, clear } = useLabsUndo();
   const [localHtml, setLocalHtml] = useState(document.markdown);
-  const [committedHtml, setCommittedHtml] = useState(document.markdown);
   const [saving, setSaving] = useState(false);
   const saveTimerRef = useRef<number | null>(null);
   const loadedDocumentIdRef = useRef<string | null>(null);
+  const latestLocalRef = useRef(document.markdown);
+  const latestCommittedRef = useRef(document.markdown);
+  const latestDocRef = useRef(document);
+  const latestOnSavedRef = useRef(onDocumentSaved);
+
+  useEffect(() => {
+    latestDocRef.current = document;
+    latestOnSavedRef.current = onDocumentSaved;
+  }, [document, onDocumentSaved]);
 
   useEffect(() => {
     if (loadedDocumentIdRef.current === document.id) return;
     loadedDocumentIdRef.current = document.id;
+    latestLocalRef.current = document.markdown;
+    latestCommittedRef.current = document.markdown;
     setLocalHtml(document.markdown);
-    setCommittedHtml(document.markdown);
     clear();
   }, [document.id, document.markdown, clear]);
 
   const persistHtml = useCallback(
     async (html: string, recordUndo: boolean): Promise<void> => {
-      const previous = committedHtml;
+      const previous = latestCommittedRef.current;
       setSaving(true);
       try {
-        const saved = await saveScriptDocument({ ...document, markdown: html });
+        const saved = await saveScriptDocument({ ...latestDocRef.current, markdown: html });
+        latestLocalRef.current = html;
+        latestCommittedRef.current = html;
         setLocalHtml(html);
-        setCommittedHtml(html);
-        onDocumentSaved(saved);
+        latestOnSavedRef.current(saved);
         if (recordUndo) {
           push({
             undo: () => {
@@ -62,7 +72,7 @@ export function useScriptAutosave(
         setSaving(false);
       }
     },
-    [committedHtml, document, onDocumentSaved, push],
+    [push],
   );
 
   const scheduleSave = useCallback(
@@ -71,17 +81,18 @@ export function useScriptAutosave(
         window.clearTimeout(saveTimerRef.current);
       }
       saveTimerRef.current = window.setTimeout(() => {
-        if (html !== committedHtml) {
+        if (html !== latestCommittedRef.current) {
           void persistHtml(html, true);
         }
         saveTimerRef.current = null;
       }, AUTOSAVE_MS);
     },
-    [committedHtml, persistHtml],
+    [persistHtml],
   );
 
   const handleChange = useCallback(
     (html: string) => {
+      latestLocalRef.current = html;
       setLocalHtml(html);
       scheduleSave(html);
     },
@@ -92,6 +103,13 @@ export function useScriptAutosave(
     return () => {
       if (saveTimerRef.current != null) {
         window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        const pending = latestLocalRef.current;
+        if (pending !== latestCommittedRef.current) {
+          void saveScriptDocument({ ...latestDocRef.current, markdown: pending }).then((saved) => {
+            latestOnSavedRef.current(saved);
+          });
+        }
       }
     };
   }, []);

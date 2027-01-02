@@ -33,6 +33,17 @@ describe('parseScriptMarkdown', () => {
     expect(blocks.filter((b) => b.type === 'sfx')).toHaveLength(2);
   });
 
+  it('parses CAPTION:, NARRATION:, and CAP: lines as narration without creating a dialogue character', () => {
+    const md = `## Page 1\n\n[P1]\n\nCAPTION: On the walk home.\n\nNARRATION: Quiet street.\n\nCAP: Later.`;
+    const blocks = parseScriptMarkdown(md);
+    expect(blocks.filter((b) => b.type === 'dialogue')).toHaveLength(0);
+    expect(blocks.filter((b) => b.type === 'narration').map((n) => n.text)).toEqual([
+      'On the walk home.',
+      'Quiet street.',
+      'Later.',
+    ]);
+  });
+
   it('parses beat sheet lines under header', () => {
     const md = `# Beat Sheet\n\n- Page 1: Hero wakes\n- Page 2: Chase begins`;
     const blocks = parseScriptMarkdown(md);

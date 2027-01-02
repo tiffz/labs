@@ -6,7 +6,7 @@ import { downloadBlob } from '../../../shared/zine';
 import type { ComicProject, PageNode } from '../../types';
 import type { CanvasEnginePort } from '../engine/canvasEnginePort';
 import { exportCanvasDocToPsd, importPsdFile } from '../engine/psdBridge';
-import { buildPanelGridFrames } from '../engine/vectorComicLayer';
+import { buildPanelGridFrames, type PanelPresetLayout } from '../engine/vectorComicLayer';
 import type {
   CanvasLayerSpec,
   ComicBubbleKind,
@@ -21,17 +21,52 @@ const TEXTURE_LAYER_NAMES: Record<LiveTextureConfig['kind'], string> = {
   crosshatch: 'Crosshatch',
   'riso-grain': 'Riso grain',
   'bristol-paper': 'Bristol paper',
+  'linen-weave': 'Linen weave',
   image: 'Paper scan',
 };
+
+export function isDarkHexColor(hex: string | undefined): boolean {
+  if (!hex) return false;
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean.slice(0, 6);
+  const n = parseInt(full, 16);
+  if (!Number.isFinite(n)) return false;
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.45;
+}
 
 export function insertClippedTextureLayer(
   engine: CanvasEnginePort,
   activeLayerId: string,
   config: LiveTextureConfig,
+  mode: 'clipped' | 'page' = 'clipped',
 ): { layerId: string; targetLayerName: string | null } {
   const layerId = `tex-${crypto.randomUUID().slice(0, 8)}`;
   let targetLayerName: string | null = null;
   engine.updateDocument((cur) => {
+    const darkPaper = isDarkHexColor(cur.paperColor);
+    const layers = [...cur.layers];
+    if (mode === 'page') {
+      const lettersIdx = layers.findIndex((l) => !l.deletedAt && l.kind === 'vector-letters');
+      const insertAt = lettersIdx >= 0 ? lettersIdx : layers.length;
+      const newLayer: CanvasLayerSpec = {
+        id: layerId,
+        name: `${TEXTURE_LAYER_NAMES[config.kind] ?? 'Texture'} (page)`,
+        kind: 'live-texture',
+        visible: true,
+        opacity: darkPaper ? 0.24 : 0.22,
+        blendMode: darkPaper ? 'soft-light' : 'multiply',
+        clippedToBelow: false,
+        isReference: false,
+        alphaLock: false,
+        textureConfig: { ...config },
+        updatedAt: new Date().toISOString(),
+      };
+      layers.splice(insertAt, 0, newLayer);
+      return { ...cur, layers, updatedAt: new Date().toISOString() };
+    }
     const active = cur.layers.find((l) => l.id === activeLayerId && !l.deletedAt);
     const flats = cur.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster' && l.visible);
     const target = active?.isReference && flats ? flats : active;
@@ -51,7 +86,6 @@ export function insertClippedTextureLayer(
       textureConfig: { ...config },
       updatedAt: new Date().toISOString(),
     };
-    const layers = [...cur.layers];
     layers.splice(insertAt, 0, newLayer);
     return { ...cur, layers, updatedAt: new Date().toISOString() };
   });
@@ -63,33 +97,50 @@ export function insertLiveGradientLayer(
   activeLayerId: string,
   startHex: string,
   endHex: string,
+  opts: { kind?: 'linear' | 'radial'; clipped?: boolean } = {},
 ): string {
   const curDoc = engine.getDocument();
+  const kind = opts.kind ?? 'linear';
+  const clipped = opts.clipped ?? false;
   const layerId = `grad-${crypto.randomUUID().slice(0, 8)}`;
   engine.updateDocument((cur) => {
     const idx = cur.layers.findIndex((l) => l.id === activeLayerId);
     const insertAt = idx >= 0 ? idx + 1 : cur.layers.length;
     const newLayer: CanvasLayerSpec = {
       id: layerId,
-      name: 'Gradient',
+      name: kind === 'radial' ? 'Radial glow' : 'Gradient',
       kind: 'live-gradient',
       visible: true,
-      opacity: 0.75,
-      blendMode: 'normal',
-      clippedToBelow: true,
+      opacity: kind === 'radial' ? 0.8 : 0.75,
+      blendMode: kind === 'radial' ? 'screen' : 'normal',
+      clippedToBelow: clipped,
       isReference: false,
       alphaLock: false,
-      gradientConfig: {
-        kind: 'linear',
-        x0: curDoc.width * 0.5,
-        y0: curDoc.height * 0.12,
-        x1: curDoc.width * 0.5,
-        y1: curDoc.height * 0.88,
-        stops: [
-          { offset: 0, color: startHex },
-          { offset: 1, color: endHex },
-        ],
-      },
+      gradientConfig:
+        kind === 'radial'
+          ? {
+              kind: 'radial',
+              x0: curDoc.width * 0.5,
+              y0: curDoc.height * 0.36,
+              x1: curDoc.width * 0.5,
+              y1: curDoc.height * 0.72,
+              stops: [
+                { offset: 0, color: startHex, opacity: 1 },
+                { offset: 0.55, color: endHex, opacity: 0.45 },
+                { offset: 1, color: endHex, opacity: 0 },
+              ],
+            }
+          : {
+              kind: 'linear',
+              x0: curDoc.width * 0.5,
+              y0: curDoc.height * 0.12,
+              x1: curDoc.width * 0.5,
+              y1: curDoc.height * 0.88,
+              stops: [
+                { offset: 0, color: startHex },
+                { offset: 1, color: endHex },
+              ],
+            },
       updatedAt: new Date().toISOString(),
     };
     const layers = [...cur.layers];
@@ -104,7 +155,13 @@ export function applyComicPanelGrid(
   engine: CanvasEnginePort,
   rows: readonly number[],
   kit: LyreflyBrandKit,
-  overrides?: { gutterPx?: number; borderWidth?: number },
+  overrides?: {
+    gutterPx?: number;
+    borderWidth?: number;
+    borderColor?: string;
+    organic?: boolean;
+    layout?: PanelPresetLayout;
+  },
 ): void {
   const curDoc = engine.getDocument();
   const panelsLayer = curDoc.layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt);
@@ -112,6 +169,9 @@ export function applyComicPanelGrid(
   const frames = buildPanelGridFrames(curDoc.width, curDoc.height, rows, {
     gutterPx: overrides?.gutterPx ?? kit.panelGutterPx,
     borderWidth: overrides?.borderWidth ?? kit.panelBorderPx,
+    borderColor: overrides?.borderColor ?? kit.defaultInkColor ?? '#171717',
+    organic: overrides?.organic,
+    layout: overrides?.layout,
   });
   engine.setPanels(panelsLayer.id, frames);
 }
@@ -120,6 +180,7 @@ export function dropComicSpeechBubble(
   engine: CanvasEnginePort,
   input: { kind: ComicBubbleKind; text?: string; speaker?: string; scriptBlockId?: string },
   kit: LyreflyBrandKit,
+  activeInkColor?: string,
 ): void {
   const curDoc = engine.getDocument();
   const lettersLayer = curDoc.layers.find((l) => l.kind === 'vector-letters' && !l.deletedAt);
@@ -129,30 +190,36 @@ export function dropComicSpeechBubble(
   const row = Math.floor(existingCount / 2) % 4;
   const bx = Math.round(curDoc.width * (col === 0 ? 0.34 : 0.66));
   const by = Math.round(curDoc.height * (0.34 + row * 0.16));
+  const darkPaper = isDarkHexColor(curDoc.paperColor);
+  const inkHex = activeInkColor || kit.defaultInkColor || '#171717';
+  const fillColor = input.kind === 'floating' ? 'transparent' : input.kind === 'caption' ? '#fff7d6' : '#ffffff';
+  const cleanInk = inkHex.replace('#', '');
+  const fullInk = cleanInk.length === 3 ? cleanInk.replace(/(.)/g, '$1$1') : cleanInk.slice(0, 6);
+  const inkNum = parseInt(fullInk, 16);
+  const inkLuma = Number.isFinite(inkNum)
+    ? (0.299 * ((inkNum >> 16) & 255) + 0.587 * ((inkNum >> 8) & 255) + 0.114 * (inkNum & 255)) / 255
+    : 0;
+  const filledInk = fillColor !== 'transparent' && inkLuma > 0.72 ? '#171717' : inkHex;
+  const textColor = input.kind === 'floating' && darkPaper && isDarkHexColor(inkHex) ? '#faf5ec' : filledInk;
+  const noTail = input.kind === 'caption' || input.kind === 'sfx' || input.kind === 'floating';
   const bubble: ComicSpeechBubble = {
     id: `bub-${crypto.randomUUID().slice(0, 8)}`,
     kind: input.kind,
-    text: input.text || (input.kind === 'sfx' ? 'KRAAK!' : 'New dialogue'),
+    text: input.text || (input.kind === 'sfx' ? 'KRAAK!' : input.kind === 'floating' ? 'Quiet thought…' : 'New dialogue'),
     speaker: input.speaker,
     scriptBlockId: input.scriptBlockId,
     x: bx,
     y: by,
-    width: input.kind === 'caption' ? 420 : 380,
-    height: input.kind === 'sfx' ? 110 : 156,
-    tailX:
-      input.kind === 'caption' || input.kind === 'sfx'
-        ? undefined
-        : Math.round(bx - 55),
-    tailY:
-      input.kind === 'caption' || input.kind === 'sfx'
-        ? undefined
-        : Math.round(by + 132),
+    width: input.kind === 'caption' || input.kind === 'floating' ? 420 : 380,
+    height: input.kind === 'sfx' || input.kind === 'floating' ? 110 : 156,
+    tailX: noTail ? undefined : Math.round(bx - 55),
+    tailY: noTail ? undefined : Math.round(by + 132),
     fontFamily: kit.letteringFont,
     fontSize: Math.max(36, kit.letteringFontSize),
-    textColor: '#171717',
-    fillColor: input.kind === 'caption' ? '#fff7d6' : '#ffffff',
-    strokeColor: '#171717',
-    strokeWidth: 6,
+    textColor,
+    fillColor,
+    strokeColor: filledInk,
+    strokeWidth: 5,
     updatedAt: new Date().toISOString(),
   };
   engine.upsertBubble(lettersLayer.id, bubble);

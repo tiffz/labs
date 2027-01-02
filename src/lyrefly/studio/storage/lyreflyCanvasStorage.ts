@@ -92,6 +92,7 @@ export function strokeLogRowId(pageNodeId: string, layerId: string): string {
 export async function getOrCreatePageCanvasDoc(
   project: ComicProject,
   pageNode: PageNode,
+  defaultPaperColor?: string,
 ): Promise<LyreflyCanvasDoc> {
   const existing = await lyreflyDb.pageCanvasDocs.get(pageNode.id);
   if (existing) return existing;
@@ -103,6 +104,7 @@ export async function getOrCreatePageCanvasDoc(
     height: dims.height,
     dpi: dims.dpi,
     isSpread: pageNode.isSpread,
+    paperColor: defaultPaperColor,
   });
 }
 

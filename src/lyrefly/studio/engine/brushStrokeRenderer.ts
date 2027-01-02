@@ -119,6 +119,54 @@ function fillSweptCapsule(
   ctx.fill();
 }
 
+function parseHexRgb(color: string): [number, number, number] {
+  const clean = color.replace('#', '');
+  const full = clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean.slice(0, 6);
+  const n = parseInt(full, 16);
+  if (!Number.isFinite(n)) return [23, 23, 23];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function paintAirbrushSegment(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  r0: number,
+  x1: number,
+  y1: number,
+  r1: number,
+  color: string,
+  baseAlpha: number,
+  spacingRatio: number,
+): void {
+  const [r, g, b] = parseHexRgb(color);
+  const dist = Math.hypot(x1 - x0, y1 - y0);
+  const avgR = Math.max(1.5, (r0 + r1) * 0.5);
+  const step = Math.max(2, avgR * clamp(spacingRatio, 0.14, 0.45));
+  const count = Math.max(1, Math.ceil(dist / step));
+  // Overlap-compensated Gaussian dab alpha: prevents overlapping stamps from saturating into a hard pill silhouette.
+  const overlap = count > 1 ? Math.max(1, (avgR * 2) / step) : 1;
+  const dabAlpha = clamp((baseAlpha * 0.72) / Math.sqrt(overlap), 0.025, 0.44);
+
+  for (let i = 0; i <= count; i += 1) {
+    const t = i / count;
+    const cx = x0 + (x1 - x0) * t;
+    const cy = y0 + (y1 - y0) * t;
+    const rad = Math.max(1.5, r0 + (r1 - r0) * t);
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${dabAlpha.toFixed(3)})`);
+    grad.addColorStop(0.22, `rgba(${r}, ${g}, ${b}, ${(dabAlpha * 0.72).toFixed(3)})`);
+    grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${(dabAlpha * 0.36).toFixed(3)})`);
+    grad.addColorStop(0.68, `rgba(${r}, ${g}, ${b}, ${(dabAlpha * 0.13).toFixed(3)})`);
+    grad.addColorStop(0.86, `rgba(${r}, ${g}, ${b}, ${(dabAlpha * 0.03).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /**
  * Paints one smooth swept variable-width capsule + dry-brush filaments + paper tooth
  * onto a tile or stroke-scratch context (local tile coordinates).
@@ -143,6 +191,23 @@ export function paintSegmentToContext(
   const opacityScale = inStrokeScratch ? 1 : params.opacity;
 
   ctx.save();
+  if (kind === 'airbrush') {
+    paintAirbrushSegment(
+      ctx,
+      x0,
+      y0,
+      plan.fromRadius,
+      x1,
+      y1,
+      plan.toRadius,
+      color,
+      plan.alpha * opacityScale,
+      params.spacing,
+    );
+    ctx.restore();
+    return;
+  }
+
   if (kind === 'eraser' && !inStrokeScratch) {
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = '#000000';
