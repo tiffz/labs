@@ -51,8 +51,16 @@ export function ColorDropPill({
 
   useEffect(() => clearSettleTimer, []);
 
+  const isInsideCanvasViewport = (clientX: number, clientY: number): boolean => {
+    const canvas = document.querySelector<HTMLElement>('.lyrefly-canvas-viewport');
+    if (!canvas) return true;
+    const rect = canvas.getBoundingClientRect();
+    return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+  };
+
   const scheduleSettle = (clientX: number, clientY: number): void => {
     clearSettleTimer();
+    if (!isInsideCanvasViewport(clientX, clientY)) return;
     settleTimerRef.current = setTimeout(() => {
       settleTimerRef.current = null;
       const drag = dragRef.current;
@@ -94,6 +102,14 @@ export function ColorDropPill({
       if (dist < 10) return;
       drag.dragging = true;
       suppressNextClickRef.current = true;
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
+      scheduleSettle(e.clientX, e.clientY);
+    } else if (drag.settled && drag.anchorY !== null && Math.abs(e.clientY - drag.anchorY) > 28) {
+      // Vertical relocation exits horizontal threshold slide so artists can re-aim freely.
+      drag.settled = false;
+      drag.anchorX = null;
+      drag.anchorY = null;
       drag.lastX = e.clientX;
       drag.lastY = e.clientY;
       scheduleSettle(e.clientX, e.clientY);
