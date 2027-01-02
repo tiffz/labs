@@ -37,7 +37,9 @@ about the app before their first word. Use the kind that does not:
 - **Claude Code:** an `Explore` helper. It gets only the names of folders and skills.
 - **Antigravity:** a `browser` helper. It has its own browser, so give it the app's address. Skip the
   planted faults, the folders and `serve`. Take the paragraph about the tool out of the brief, and have
-  it time itself.
+  it time itself. Tell it to skip in-app delete buttons (destructive clicks can trip the host's
+  confirmation prompt, and the sandbox resets on its own; cover delete flows in headless Playwright
+  instead).
 
 1. **Make three folders** outside the repo (`mktemp -d`), one for each tester.
 2. **Open the app in all three**, in the background and under one lock, because `serve` opens a browser:
