@@ -50,14 +50,7 @@ function SongCard({ song }: { song: EncoreOriginalSummary }): ReactElement {
 export function LyreflyEncoreSongsSection({ projects }: { projects: readonly ComicProject[] }): ReactElement | null {
   const read = useEncoreSongs();
   const projectIds = useMemo(() => new Set(projects.map((p) => p.id)), [projects]);
-  if (!read) return null;
-  if (read.status === 'unavailable') {
-    return (
-      <p className="lyrefly-sketchbook__songs-note" data-testid="lyrefly-encore-songs-unavailable">
-        {read.reason}
-      </p>
-    );
-  }
+  if (!read || read.status === 'unavailable') return null;
   const songs = read.songs.filter((song) => !projectIds.has(lyreflyWorkIdForSong(song.id)));
   if (songs.length === 0) return null;
   return (

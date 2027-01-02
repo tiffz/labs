@@ -287,7 +287,7 @@ export function advanceBrushStroke(
 
   const prev = state.prevSample;
   const instVelocity = totalDt > 0.05 ? handleDist / totalDt : state.smoothedVelocity;
-  const substeps = Math.max(1, Math.min(48, Math.ceil(handleDist / MAX_SUBSTEP_PX)));
+  const substeps = Math.max(1, Math.min(160, Math.ceil(handleDist / MAX_SUBSTEP_PX)));
   const subDist = handleDist / substeps;
   const subDt = Math.max(0.25, totalDt > 0 ? totalDt / substeps : subDist / Math.max(0.2, instVelocity || 0.5));
 
@@ -313,7 +313,7 @@ export function advanceBrushStroke(
     const interpPressure =
       rawSample.pointerType === 'pen'
         ? clamp(prev.pressure + (clamp(safeFinite(rawSample.pressure, 0.5), 0.015, 1) - prev.pressure) * u, 0.015, 1)
-        : clamp(0.72 - state.smoothedVelocity * 0.18, 0.18, 0.85);
+        : clamp(0.76 - state.smoothedVelocity * 0.08, 0.42, 0.85);
     state.smoothedPressure += (interpPressure - state.smoothedPressure) * alphaP;
 
     const dx = subHx - state.tipX;

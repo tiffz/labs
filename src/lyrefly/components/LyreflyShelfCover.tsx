@@ -25,6 +25,49 @@ async function loadCoverRefUrl(ref: LyreflyAssetRef): Promise<string | null> {
   return null;
 }
 
+async function inspectCoverImage(url: string): Promise<{ blank: boolean; landscape: boolean }> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return { blank: false, landscape: false };
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const landscape = img.naturalWidth > img.naturalHeight * 1.05;
+      try {
+        const size = 12;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve({ blank: false, landscape });
+          return;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        const { data } = ctx.getImageData(0, 0, size, size);
+        const r0 = data[0] ?? 255;
+        const g0 = data[1] ?? 255;
+        const b0 = data[2] ?? 255;
+        const a0 = data[3] ?? 0;
+        for (let i = 4; i < data.length; i += 4) {
+          if (
+            Math.abs((data[i] ?? 0) - r0) > 6 ||
+            Math.abs((data[i + 1] ?? 0) - g0) > 6 ||
+            Math.abs((data[i + 2] ?? 0) - b0) > 6 ||
+            Math.abs((data[i + 3] ?? 0) - a0) > 6
+          ) {
+            resolve({ blank: false, landscape });
+            return;
+          }
+        }
+        resolve({ blank: true, landscape });
+      } catch {
+        resolve({ blank: false, landscape });
+      }
+    };
+    img.onerror = () => resolve({ blank: true, landscape: false });
+    img.src = url;
+  });
+}
+
 export function LyreflyShelfCover({
   project,
   coverPageNodeId,
@@ -32,6 +75,7 @@ export function LyreflyShelfCover({
   conceptAssetId,
 }: LyreflyShelfCoverProps): ReactElement {
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [isLandscape, setIsLandscape] = useState(false);
   const palette = useMemo(() => coverPaletteForProject(project.id), [project.id]);
   const initial = coverInitialFromTitle(project.title);
 
@@ -41,6 +85,7 @@ export function LyreflyShelfCover({
 
     void (async () => {
       let loaded: string | null = null;
+      let landscape = false;
       if (coverPageNodeId) {
         loaded = await loadPageDisplayBlobUrl(coverPageNodeId, coverRevisionId);
       } else if (project.coverRef) {
@@ -50,11 +95,21 @@ export function LyreflyShelfCover({
       } else if (conceptAssetId) {
         loaded = await loadVisualDevBlobUrl(conceptAssetId);
       }
+      if (loaded) {
+        const info = await inspectCoverImage(loaded);
+        landscape = info.landscape;
+        if (info.blank) {
+          URL.revokeObjectURL(loaded);
+          loaded = null;
+          landscape = false;
+        }
+      }
       if (cancelled) {
         if (loaded) URL.revokeObjectURL(loaded);
         return;
       }
       objectUrl = loaded;
+      setIsLandscape(landscape);
       setCoverUrl(loaded);
     })();
 
@@ -79,7 +134,12 @@ export function LyreflyShelfCover({
       aria-hidden
     >
       {coverUrl ? (
-        <img className="lyrefly-shelf__cover-img" src={coverUrl} alt="" />
+        <img
+          className="lyrefly-shelf__cover-img"
+          data-landscape={isLandscape ? 'true' : 'false'}
+          src={coverUrl}
+          alt=""
+        />
       ) : (
         <span className="lyrefly-shelf__cover-initial">{initial}</span>
       )}

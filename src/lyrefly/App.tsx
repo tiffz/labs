@@ -36,7 +36,7 @@ function StudioLoadingFallback(): ReactElement {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: '50vh',
+        minHeight: '100dvh',
       }}
       data-testid="lyrefly-loading"
     >

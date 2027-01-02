@@ -8,14 +8,20 @@
  *  - Scribble-Guided Multi-Region Quick-Flat overlay + solve + commit
  *  - Unfilled-Area Sweep Brush & Deterministic Gap Hunter rings + 1-click auto-fill
  */
-import { renderMaskToCanvas, renderRgbaToCanvas, type FillMaskResult } from './comicFlatting';
+import { hexToRgba, renderMaskToCanvas, renderRgbaToCanvas, type FillMaskResult } from './comicFlatting';
 import { FlattingWorkerClient } from './flatting/flattingWorkerClient';
 import type { MissedFlatPocket } from './flatting/gapHunter';
 import type { FlattingScribbleStroke } from './flatting/scribbleQuickFlat';
 import type { SparseTileStore } from './tileStore';
 import { releaseCanvas } from './webCanvasCompositor';
-import { buildReferenceImageData } from './webCanvasToolOps';
+import {
+  buildReferenceImageData,
+  computeReferenceEpochKey,
+  readLayerImageData,
+} from './webCanvasToolOps';
 import type { CanvasLayerSpec, FlattingOptions, InputSample, LyreflyCanvasDoc, ToolId } from '../types';
+
+export { computeReferenceEpochKey };
 
 export interface ColorDropPreviewState {
   color: string;
@@ -34,36 +40,6 @@ export interface FlattingOverlaySnapshot {
   colorDrop: ColorDropPreviewState | null;
 }
 
-export function computeReferenceEpochKey(
-  doc: LyreflyCanvasDoc,
-  tiles: SparseTileStore,
-  fallbackLayer: CanvasLayerSpec | null,
-): string {
-  const refLayers = doc.layers.filter(
-    (l) => !l.deletedAt && l.visible && (l.kind === 'raster' || l.kind === 'linked-revision') && l.isReference,
-  );
-  const targets = refLayers.length > 0 ? refLayers : fallbackLayer ? [fallbackLayer] : [];
-  const parts: string[] = [`${doc.width}x${doc.height}`];
-  for (const layer of targets) {
-    if (layer.kind === 'linked-revision') {
-      parts.push(`rev:${layer.id}:${layer.linkedRevisionId ?? ''}`);
-      continue;
-    }
-    const keys = tiles.listLayerTileKeys(layer.id).sort();
-    const epochs = keys.map((k) => `${k}@${tiles.getTile(layer.id, k)?.mutationEpoch ?? 0}`).join(',');
-    parts.push(`ras:${layer.id}:${epochs}`);
-  }
-  return parts.join('|');
-}
-
-function readLayerImageData(tiles: SparseTileStore, layerId: string, width: number, height: number): Uint8ClampedArray {
-  const c = tiles.materializeLayerCanvas(layerId);
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  const data = ctx ? ctx.getImageData(0, 0, width, height).data : new Uint8ClampedArray(width * height * 4);
-  releaseCanvas(c);
-  return data;
-}
-
 export class WebCanvasFlattingController {
   private worker = new FlattingWorkerClient();
   private scribbles: FlattingScribbleStroke[] = [];
@@ -73,6 +49,7 @@ export class WebCanvasFlattingController {
   private missedPockets: MissedFlatPocket[] = [];
   private colorDrop: ColorDropPreviewState | null = null;
   private colorDropSeq = 0;
+  private opEpoch = 0;
   private dragFillActive = false;
   private dragFillLayerId: string | null = null;
   private dragFillFilledMask: Uint8Array | null = null;
@@ -81,6 +58,26 @@ export class WebCanvasFlattingController {
   private dragFillInFlight = false;
   private dragFillPendingEnd: { tiles: SparseTileStore; onMutated: () => void } | null = null;
   private scribbleClearMode = false;
+
+  /** Cancels any in-flight async bucket/drag-fill so switching tools never lands stale fills on canvas. */
+  cancelPendingOps(tiles: SparseTileStore): void {
+    this.opEpoch += 1;
+    this.dragFillPendingEnd = null;
+    if (this.dragFillActive) {
+      this.dragFillActive = false;
+      this.dragFillLayerId = null;
+      this.dragFillFilledMask = null;
+      this.dragFillLastPt = null;
+      this.dragFillInFlight = false;
+      if (this.dragFillDirty) {
+        tiles.commitTransaction();
+      } else {
+        tiles.rollbackTransaction();
+      }
+      this.dragFillDirty = false;
+    }
+    this.cancelColorDrop();
+  }
 
   setScribbleClearMode(enabled: boolean): void { this.scribbleClearMode = enabled; }
 
@@ -130,22 +127,57 @@ export class WebCanvasFlattingController {
     return { epochKey, refData: cached ? null : buildReferenceImageData(doc, tiles, linkedRevisionImages, layer) };
   }
 
+  warmReferenceCache(ctx: {
+    doc: LyreflyCanvasDoc; tiles: SparseTileStore; linkedRevisionImages: Map<string, HTMLImageElement>;
+    layer: CanvasLayerSpec | null; opts: FlattingOptions;
+  }): void {
+    if (!ctx.layer) return;
+    const epochKey = computeReferenceEpochKey(ctx.doc, ctx.tiles, ctx.layer);
+    if (this.worker.hasCachedReference(epochKey, ctx.opts.tolerance)) return;
+    const refData = buildReferenceImageData(ctx.doc, ctx.tiles, ctx.linkedRevisionImages, ctx.layer);
+    void this.worker.smartBucket({
+      epochKey, refData, targetData: null, width: ctx.doc.width, height: ctx.doc.height,
+      seedX: -1, seedY: -1, expandPx: ctx.opts.expandPx, gapClosePx: ctx.opts.gapClosePx,
+      tolerance: ctx.opts.tolerance, useReferenceLayers: ctx.opts.useReferenceLayers,
+    }).catch(() => undefined);
+  }
+
   handlePointerStart(
     tool: ToolId,
     sample: InputSample,
     ctx: {
       doc: LyreflyCanvasDoc; tiles: SparseTileStore; linkedRevisionImages: Map<string, HTMLImageElement>;
       layer: CanvasLayerSpec | null; color: string; brushSize: number; opts: FlattingOptions;
-      onMutated: () => void; onRedraw: () => void;
+      onMutated: () => void; onRedraw: () => void; onNotice?: (msg: string) => void;
     },
   ): 'handled-drawing' | 'handled-idle' | 'pass' {
     if (tool === 'bucket') {
       if (!ctx.layer) return 'handled-idle';
-      if (ctx.opts.continuousDragFill) {
-        void this.beginContinuousDragFill(ctx.doc, ctx.tiles, ctx.linkedRevisionImages, ctx.layer, sample.x, sample.y, ctx.opts, ctx.onMutated);
+      const syncedOpts = { ...ctx.opts, color: ctx.color };
+      if (syncedOpts.continuousDragFill) {
+        void this.beginContinuousDragFill(
+          ctx.doc,
+          ctx.tiles,
+          ctx.linkedRevisionImages,
+          ctx.layer,
+          sample.x,
+          sample.y,
+          syncedOpts,
+          ctx.onMutated,
+          ctx.onNotice,
+        );
         return 'handled-drawing';
       }
-      void this.runSmartBucket(ctx.doc, ctx.tiles, ctx.linkedRevisionImages, ctx.layer, sample.x, sample.y, ctx.opts).then((res) => { if (res) ctx.onMutated(); });
+      const epoch = this.opEpoch;
+      void this.runSmartBucket(ctx.doc, ctx.tiles, ctx.linkedRevisionImages, ctx.layer, sample.x, sample.y, syncedOpts, false, epoch, ctx.onNotice)
+        .then((res) => {
+          if (epoch !== this.opEpoch) return;
+          if (res && res.filledPixels > 0) ctx.onMutated();
+          else if (!res) ctx.onNotice?.('Tap inside an open area to fill');
+        })
+        .catch(() => {
+          if (epoch === this.opEpoch) ctx.onNotice?.('Could not fill here');
+        });
       return 'handled-idle';
     }
     if (tool === 'scribble-flat') { this.beginScribble(sample.x, sample.y, this.scribbleClearMode ? null : ctx.color, 6); ctx.onRedraw(); return 'handled-drawing'; }
@@ -158,13 +190,24 @@ export class WebCanvasFlattingController {
     samples: InputSample[],
     ctx: {
       doc: LyreflyCanvasDoc; tiles: SparseTileStore; linkedRevisionImages: Map<string, HTMLImageElement>;
-      layer: CanvasLayerSpec | null; opts: FlattingOptions; onMutated: () => void; onRedraw: () => void;
+      layer: CanvasLayerSpec | null; color: string; opts: FlattingOptions; onMutated: () => void; onRedraw: () => void;
     },
   ): boolean {
     const last = samples[samples.length - 1];
     if (!last) return false;
     if (tool === 'bucket' && this.dragFillActive) {
-      if (ctx.layer) void this.stepContinuousDragFill(ctx.doc, ctx.tiles, ctx.linkedRevisionImages, ctx.layer, last.x, last.y, ctx.opts, ctx.onMutated);
+      if (ctx.layer) {
+        void this.stepContinuousDragFill(
+          ctx.doc,
+          ctx.tiles,
+          ctx.linkedRevisionImages,
+          ctx.layer,
+          last.x,
+          last.y,
+          { ...ctx.opts, color: ctx.color },
+          ctx.onMutated,
+        );
+      }
       return true;
     }
     if (tool === 'scribble-flat') { for (const s of samples) this.extendScribble(s.x, s.y); ctx.onRedraw(); return true; }
@@ -176,7 +219,7 @@ export class WebCanvasFlattingController {
     tool: ToolId,
     ctx: {
       doc: LyreflyCanvasDoc; tiles: SparseTileStore; linkedRevisionImages: Map<string, HTMLImageElement>;
-      layer: CanvasLayerSpec | null; opts: FlattingOptions; onMutated: () => void; onRedraw: () => void;
+      layer: CanvasLayerSpec | null; color: string; opts: FlattingOptions; onMutated: () => void; onRedraw: () => void;
     },
   ): boolean {
     if (tool === 'bucket') { if (this.endContinuousDragFill(ctx.tiles, ctx.onMutated)) ctx.onMutated(); return true; }
@@ -184,7 +227,7 @@ export class WebCanvasFlattingController {
     if (tool === 'unfill-sweep') {
       const { points, radius } = this.consumeUnfillSweep();
       if (ctx.layer && points.length > 0) {
-        void this.runUnfillSweep(ctx.doc, ctx.tiles, ctx.linkedRevisionImages, ctx.layer, points, radius, ctx.opts).then((ok) => { if (ok) ctx.onMutated(); else ctx.onRedraw(); });
+        void this.runUnfillSweep(ctx.doc, ctx.tiles, ctx.linkedRevisionImages, ctx.layer, points, radius, { ...ctx.opts, color: ctx.color }).then((ok) => { if (ok) ctx.onMutated(); else ctx.onRedraw(); });
       }
       return true;
     }
@@ -200,9 +243,25 @@ export class WebCanvasFlattingController {
     canvasY: number,
     opts: FlattingOptions,
     insideOpenTransaction = false,
+    expectedEpoch = this.opEpoch,
+    onNotice?: (msg: string) => void,
   ): Promise<FillMaskResult | null> {
-    const { epochKey, refData } = this.getRefPayload(doc, tiles, linkedRevisionImages, layer, opts.tolerance);
     const targetData = readLayerImageData(tiles, layer.id, doc.width, doc.height);
+    const sx = Math.floor(canvasX);
+    const sy = Math.floor(canvasY);
+    if (sx >= 0 && sx < doc.width && sy >= 0 && sy < doc.height) {
+      const o = (sy * doc.width + sx) * 4;
+      const rgba = hexToRgba(opts.color, 255);
+      if (
+        (targetData[o + 3] ?? 0) >= 250 &&
+        Math.abs((targetData[o] ?? 0) - rgba.r) <= 2 &&
+        Math.abs((targetData[o + 1] ?? 0) - rgba.g) <= 2 &&
+        Math.abs((targetData[o + 2] ?? 0) - rgba.b) <= 2
+      ) {
+        return { mask: new Uint8Array(0), minX: sx, minY: sy, maxX: sx, maxY: sy, filledPixels: 0 };
+      }
+    }
+    const { epochKey, refData } = this.getRefPayload(doc, tiles, linkedRevisionImages, layer, opts.tolerance);
     const result = await this.worker.smartBucket({
       epochKey,
       refData,
@@ -216,24 +275,23 @@ export class WebCanvasFlattingController {
       tolerance: opts.tolerance,
       useReferenceLayers: opts.useReferenceLayers,
     });
+    if (expectedEpoch !== this.opEpoch) return null;
     if (result.filledPixels === 0) return null;
+    if (targetData && !maskMutatesTarget(result.mask, targetData, opts.color, layer.alphaLock)) {
+      if (layer.alphaLock) onNotice?.(`${layer.name} is alpha-locked. Turn off Alpha lock to fill empty areas.`);
+      return { ...result, filledPixels: 0 };
+    }
     const maskCanvas = renderMaskToCanvas(result, doc.width, doc.height, opts.color);
     const op: GlobalCompositeOperation = layer.alphaLock ? 'source-atop' : 'source-over';
-    if (insideOpenTransaction) {
-      this.drawRegionInsideTransaction(tiles, layer.id, maskCanvas, result, op);
-    } else {
-      tiles.commitCanvasRegionToLayer(layer.id, maskCanvas, result, op);
-    }
+    if (insideOpenTransaction) this.drawRegionInsideTransaction(tiles, layer.id, maskCanvas, result, op);
+    else tiles.commitCanvasRegionToLayer(layer.id, maskCanvas, result, op);
     releaseCanvas(maskCanvas);
     return result;
   }
 
   private drawRegionInsideTransaction(
-    tiles: SparseTileStore,
-    layerId: string,
-    source: HTMLCanvasElement,
-    bounds: { minX: number; minY: number; maxX: number; maxY: number },
-    compositeOp: GlobalCompositeOperation,
+    tiles: SparseTileStore, layerId: string, source: HTMLCanvasElement,
+    bounds: { minX: number; minY: number; maxX: number; maxY: number }, compositeOp: GlobalCompositeOperation,
   ): void {
     const tileSize = 512;
     const range = tiles.tileRangeForBounds(bounds.minX, bounds.minY, bounds.maxX, bounds.maxY);
@@ -242,17 +300,7 @@ export class WebCanvasFlattingController {
         const entry = tiles.touchTile(layerId, `${tx}_${ty}`);
         entry.ctx.save();
         entry.ctx.globalCompositeOperation = compositeOp;
-        entry.ctx.drawImage(
-          source,
-          tx * tileSize,
-          ty * tileSize,
-          tileSize,
-          tileSize,
-          0,
-          0,
-          tileSize,
-          tileSize,
-        );
+        entry.ctx.drawImage(source, tx * tileSize, ty * tileSize, tileSize, tileSize, 0, 0, tileSize, tileSize);
         entry.ctx.restore();
       }
     }
@@ -260,15 +308,12 @@ export class WebCanvasFlattingController {
 
   /** Continuous Drag-Fill: opens one undo transaction and fills each new region crossed by the pointer. */
   async beginContinuousDragFill(
-    doc: LyreflyCanvasDoc,
-    tiles: SparseTileStore,
-    linkedRevisionImages: Map<string, HTMLImageElement>,
-    layer: CanvasLayerSpec,
-    x: number,
-    y: number,
-    opts: FlattingOptions,
-    onMutated: () => void,
+    doc: LyreflyCanvasDoc, tiles: SparseTileStore, linkedRevisionImages: Map<string, HTMLImageElement>,
+    layer: CanvasLayerSpec, x: number, y: number, opts: FlattingOptions,
+    onMutated: () => void, onNotice?: (msg: string) => void,
   ): Promise<void> {
+    if (this.dragFillInFlight) return;
+    if (this.dragFillActive) this.cancelPendingOps(tiles);
     this.dragFillPendingEnd = null;
     this.dragFillActive = true;
     this.dragFillLayerId = layer.id;
@@ -276,18 +321,13 @@ export class WebCanvasFlattingController {
     this.dragFillDirty = false;
     this.dragFillLastPt = { x, y };
     tiles.beginTransaction();
-    await this.stepContinuousDragFill(doc, tiles, linkedRevisionImages, layer, x, y, opts, onMutated);
+    await this.stepContinuousDragFill(doc, tiles, linkedRevisionImages, layer, x, y, opts, onMutated, onNotice);
   }
 
   async stepContinuousDragFill(
-    doc: LyreflyCanvasDoc,
-    tiles: SparseTileStore,
-    linkedRevisionImages: Map<string, HTMLImageElement>,
-    layer: CanvasLayerSpec,
-    x: number,
-    y: number,
-    opts: FlattingOptions,
-    onMutated: () => void,
+    doc: LyreflyCanvasDoc, tiles: SparseTileStore, linkedRevisionImages: Map<string, HTMLImageElement>,
+    layer: CanvasLayerSpec, x: number, y: number, opts: FlattingOptions,
+    onMutated: () => void, onNotice?: (msg: string) => void,
   ): Promise<void> {
     if (!this.dragFillActive || this.dragFillLayerId !== layer.id || this.dragFillInFlight) return;
     const ix = Math.floor(x);
@@ -298,23 +338,33 @@ export class WebCanvasFlattingController {
       return;
     }
 
+    const epoch = this.opEpoch;
     this.dragFillInFlight = true;
     this.dragFillLastPt = { x, y };
     try {
-      const res = await this.runSmartBucket(doc, tiles, linkedRevisionImages, layer, x, y, opts, true);
-      if (res && this.dragFillFilledMask) {
+      const res = await this.runSmartBucket(doc, tiles, linkedRevisionImages, layer, x, y, opts, true, epoch, onNotice);
+      if (epoch !== this.opEpoch) return;
+      if (res && res.filledPixels > 0 && this.dragFillFilledMask) {
         for (let i = 0; i < res.mask.length; i += 1) {
           if (res.mask[i]) this.dragFillFilledMask[i] = 1;
         }
         this.dragFillDirty = true;
         onMutated();
+      } else if (!res && !this.dragFillDirty) {
+        onNotice?.('Tap inside an open area to fill');
+      }
+    } catch {
+      if (epoch === this.opEpoch && !this.dragFillDirty) {
+        onNotice?.('Could not fill here');
       }
     } finally {
-      this.dragFillInFlight = false;
-      const pending = this.dragFillPendingEnd;
-      if (pending) {
-        this.dragFillPendingEnd = null;
-        if (this.endContinuousDragFill(pending.tiles)) pending.onMutated();
+      if (epoch === this.opEpoch) {
+        this.dragFillInFlight = false;
+        const pending = this.dragFillPendingEnd;
+        if (pending) {
+          this.dragFillPendingEnd = null;
+          if (this.endContinuousDragFill(pending.tiles)) pending.onMutated();
+        }
       }
     }
   }
@@ -465,16 +515,8 @@ export class WebCanvasFlattingController {
     const { epochKey, refData } = this.getRefPayload(doc, tiles, linkedRevisionImages, layer, opts.tolerance);
     const flatData = readLayerImageData(tiles, layer.id, doc.width, doc.height);
     const result = await this.worker.unfillSweep({
-      epochKey,
-      refData,
-      flatData,
-      width: doc.width,
-      height: doc.height,
-      points,
-      brushRadius,
-      expandPx: opts.expandPx,
-      gapClosePx: opts.gapClosePx,
-      tolerance: opts.tolerance,
+      epochKey, refData, flatData, width: doc.width, height: doc.height,
+      points, brushRadius, expandPx: opts.expandPx, gapClosePx: opts.gapClosePx, tolerance: opts.tolerance,
     });
     if (result.filledPixels === 0) return false;
     const maskCanvas = renderMaskToCanvas(result, doc.width, doc.height, opts.color);
@@ -493,13 +535,8 @@ export class WebCanvasFlattingController {
     const { epochKey, refData } = this.getRefPayload(doc, tiles, linkedRevisionImages, layer, opts.tolerance);
     const flatData = readLayerImageData(tiles, layer.id, doc.width, doc.height);
     const report = await this.worker.huntGaps({
-      epochKey,
-      refData,
-      flatData,
-      width: doc.width,
-      height: doc.height,
-      gapClosePx: opts.gapClosePx,
-      tolerance: opts.tolerance,
+      epochKey, refData, flatData, width: doc.width, height: doc.height,
+      gapClosePx: opts.gapClosePx, tolerance: opts.tolerance,
     });
     this.missedPockets = report.pockets;
     return report.pockets;
@@ -515,15 +552,8 @@ export class WebCanvasFlattingController {
     const { epochKey, refData } = this.getRefPayload(doc, tiles, linkedRevisionImages, layer, opts.tolerance);
     const flatData = readLayerImageData(tiles, layer.id, doc.width, doc.height);
     const res = await this.worker.autoFillGaps({
-      epochKey,
-      refData,
-      flatData,
-      width: doc.width,
-      height: doc.height,
-      expandPx: opts.expandPx,
-      gapClosePx: opts.gapClosePx,
-      tolerance: opts.tolerance,
-      fallbackColor: opts.color,
+      epochKey, refData, flatData, width: doc.width, height: doc.height,
+      expandPx: opts.expandPx, gapClosePx: opts.gapClosePx, tolerance: opts.tolerance, fallbackColor: opts.color,
     });
     this.missedPockets = [];
     if (res.filledPixels === 0) return 0;
@@ -544,4 +574,16 @@ export class WebCanvasFlattingController {
     this.cancelColorDrop();
     this.worker.dispose();
   }
+}
+
+function maskMutatesTarget(mask: Uint8Array, targetData: Uint8ClampedArray, hexColor: string, alphaLock: boolean): boolean {
+  const rgba = hexToRgba(hexColor, 255);
+  for (let i = 0; i < mask.length; i += 1) {
+    if (!mask[i]) continue;
+    const o = i * 4;
+    const a = targetData[o + 3] ?? 0;
+    const rgbDiff = targetData[o] !== rgba.r || targetData[o + 1] !== rgba.g || targetData[o + 2] !== rgba.b;
+    if (alphaLock ? a > 0 && rgbDiff : a !== 255 || rgbDiff) return true;
+  }
+  return false;
 }

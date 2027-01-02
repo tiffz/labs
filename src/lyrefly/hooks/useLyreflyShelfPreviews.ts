@@ -100,20 +100,29 @@ export function useLyreflyShelfPreviews(projects: ComicProject[]): {
       const script = scriptByProject.get(project.id);
       const archive = archiveByProject.get(project.id);
       const coverNode = pickCoverNode(project, projectNodes);
+      const byId = new Map(projectNodes.map((n) => [n.id, n]));
+      const orderedNodes = project.layoutOrder.map((id) => byId.get(id)).filter((n): n is PageNode => Boolean(n));
       const hasCanvasOnCover = Boolean(coverNode && compositePageIds.has(coverNode.id));
+      const fallbackArtNode =
+        !hasCanvasOnCover && !coverNode?.activeRevisionId
+          ? orderedNodes.find((n) => compositePageIds.has(n.id) || Boolean(n.activeRevisionId))
+          : undefined;
+      const previewNode = fallbackArtNode ?? coverNode;
+      const previewHasCanvas = Boolean(previewNode && compositePageIds.has(previewNode.id));
+      const anyPageHasCanvas = orderedNodes.some((n) => compositePageIds.has(n.id));
       const workflowStage = inferredWorkflowStage(project, {
         script,
         visualDevCount: visualCountByProject.get(project.id) ?? 0,
         pageNodeCount: projectNodes.length,
-        revisionCount: (revisionsByProject.get(project.id) ?? 0) + (hasCanvasOnCover ? 1 : 0),
+        revisionCount: (revisionsByProject.get(project.id) ?? 0) + (anyPageHasCanvas ? 1 : 0),
         archive,
       });
 
       map.set(project.id, {
-        coverPageNodeId: hasCanvasOnCover ? coverNode?.id : undefined,
-        coverRevisionId: coverNode?.activeRevisionId ?? undefined,
+        coverPageNodeId: previewHasCanvas ? previewNode?.id : undefined,
+        coverRevisionId: previewNode?.activeRevisionId ?? undefined,
         conceptAssetId: newestConceptByProject.get(project.id),
-        pageCount: projectNodes.length || project.pageCount || 0,
+        pageCount: projectNodes.reduce((sum, n) => sum + (n.isSpread ? 2 : 1), 0) || project.pageCount || 0,
         workflowStage,
         publishLogCount: archive?.publishLog.length ?? 0,
         phase: lyreflyWorkPhase(project, {

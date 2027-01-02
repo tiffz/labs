@@ -21,6 +21,7 @@ export interface ActiveStrokeHost {
   color: string;
   tipImage: HTMLImageElement | null;
   grainImage: HTMLImageElement | null;
+  clipRect?: { x: number; y: number; width: number; height: number } | null;
   onQuickShapeUpdate: () => void;
   getQuickShapeDeps: () => QuickShapeStampDeps | null;
 }
@@ -35,7 +36,12 @@ export class WebCanvasStrokeRunner {
     host.quickShape.onStrokeStart(sample);
     this.isActive = true;
     const kind = host.tool === 'eraser' ? 'eraser' : host.brush.kind;
-    host.tiles.beginStrokeAccumulation(layer.id, host.brush.params.opacity, resolveStrokeCompositeOp(layer, kind));
+    host.tiles.beginStrokeAccumulation(
+      layer.id,
+      host.brush.params.opacity,
+      resolveStrokeCompositeOp(layer, kind),
+      host.clipRect ?? null,
+    );
     this.bristleState = createBristleState(sample, host.brush.params, kind);
     this.samples = [sample];
     this.predicted = [];

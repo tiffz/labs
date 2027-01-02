@@ -9,6 +9,9 @@ import type { ToolId } from '../types';
 
 export type FlattingOverlayHudProps = {
   activeTool: ToolId;
+  hasSelectedBubble?: boolean;
+  hideModeHud?: boolean;
+  onBackToPen?: () => void;
   scribbleCount: number;
   scribbleBgMode: boolean;
   onToggleScribbleBgMode: () => void;
@@ -22,6 +25,9 @@ export type FlattingOverlayHudProps = {
 
 export function FlattingOverlayHud({
   activeTool,
+  hasSelectedBubble = false,
+  hideModeHud = false,
+  onBackToPen,
   scribbleCount,
   scribbleBgMode,
   onToggleScribbleBgMode,
@@ -54,6 +60,7 @@ export function FlattingOverlayHud({
           variant="contained"
           startIcon={<AutoFixHighIcon fontSize="small" />}
           onClick={onAutoFillMissedPockets}
+          sx={{ whiteSpace: 'nowrap' }}
           data-testid="lyrefly-gap-autofill-btn"
         >
           Fill all
@@ -67,9 +74,9 @@ export function FlattingOverlayHud({
 
   if (activeTool === 'scribble-flat') {
     return (
-      <div className="lyrefly-flatting-hud" role="region" aria-label="Quick-Flat scribble controls" data-testid="lyrefly-scribble-hud">
+      <div className="lyrefly-flatting-hud" role="region" aria-label="Quick-flat scribble controls" data-testid="lyrefly-scribble-hud">
         <span className="lyrefly-flatting-hud__text">
-          Quick-Flat ({scribbleCount} {scribbleCount === 1 ? 'dash' : 'dashes'})
+          Quick-flat ({scribbleCount} {scribbleCount === 1 ? 'dash' : 'dashes'})
         </span>
         <button
           type="button"
@@ -78,13 +85,14 @@ export function FlattingOverlayHud({
           onClick={onToggleScribbleBgMode}
           data-testid="lyrefly-scribble-bg-toggle"
         >
-          Keep clear
+          Leave white
         </button>
         <Button
           size="small"
           variant="contained"
           disabled={scribbleCount === 0}
           onClick={onSolveScribbles}
+          sx={{ whiteSpace: 'nowrap' }}
           data-testid="lyrefly-scribble-solve-btn"
         >
           Solve flats
@@ -97,6 +105,43 @@ export function FlattingOverlayHud({
         >
           <DeleteSweepIcon fontSize="small" />
         </IconButton>
+        {onBackToPen ? (
+          <Button size="small" variant="outlined" sx={{ whiteSpace: 'nowrap' }} onClick={onBackToPen}>
+            Done
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (hideModeHud) return null;
+
+  const modeHint =
+    activeTool === 'letter' && !hasSelectedBubble
+      ? { id: 'lyrefly-letter-mode-hud', label: 'Move and edit lettering mode', text: 'Move & edit letters · Select a bubble' }
+      : activeTool === 'panel-cut'
+        ? { id: 'lyrefly-panel-cut-hud', label: 'Cut panel mode', text: 'Cut panel · Drag across a panel' }
+        : activeTool === 'bucket'
+          ? { id: 'lyrefly-bucket-mode-hud', label: 'Smart bucket mode', text: 'Smart bucket · Fill enclosed shapes' }
+          : activeTool === 'lasso-fill'
+            ? { id: 'lyrefly-lasso-mode-hud', label: 'Lasso fill mode', text: 'Lasso fill · Draw a loop' }
+            : activeTool === 'close-fill'
+              ? { id: 'lyrefly-close-fill-mode-hud', label: 'Close and fill mode', text: 'Close & fill · Circle open lines' }
+              : activeTool === 'unfill-sweep'
+                ? { id: 'lyrefly-unfill-mode-hud', label: 'Fix specks mode', text: 'Fix specks · Brush missed spots' }
+                : activeTool === 'gradient'
+                  ? { id: 'lyrefly-gradient-mode-hud', label: 'Gradient mode', text: 'Gradient · Drag across page' }
+                  : activeTool === 'eyedropper'
+                    ? { id: 'lyrefly-eyedropper-mode-hud', label: 'Color sampler mode', text: 'Sample color · Pick from canvas' }
+                    : null;
+
+  if (modeHint && onBackToPen) {
+    return (
+      <div className="lyrefly-flatting-hud" role="region" aria-label={modeHint.label} data-testid={modeHint.id}>
+        <span className="lyrefly-flatting-hud__text">{modeHint.text}</span>
+        <Button size="small" variant="outlined" sx={{ whiteSpace: 'nowrap' }} onClick={onBackToPen}>
+          Done
+        </Button>
       </div>
     );
   }

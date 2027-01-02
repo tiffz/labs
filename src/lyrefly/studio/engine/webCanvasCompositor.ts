@@ -288,12 +288,13 @@ function drawLayerSliceToPageCtx(
         cctx.setTransform(1, 0, 0, 1, 0, 0);
         cctx.clearRect(0, 0, scratch.clip.width, scratch.clip.height);
         cctx.globalCompositeOperation = 'source-over';
-        cctx.drawImage(scratch.base, 0, 0);
-        cctx.globalCompositeOperation = 'source-in';
         cctx.save();
         applyTransform?.(cctx);
         drawLayerDirect(cctx, deps, layer, true);
         cctx.restore();
+        cctx.globalCompositeOperation = 'destination-in';
+        cctx.setTransform(1, 0, 0, 1, 0, 0);
+        cctx.drawImage(scratch.base, 0, 0);
         cctx.globalCompositeOperation = 'source-over';
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -483,7 +484,22 @@ export function renderViewportFrame(
 
   if (bleedGuides.show) {
     drawBleedGuides(ctx, deps.doc.width, deps.doc.height, deps.doc.isSpread, bleedGuides, transform.scale);
+  } else if (deps.doc.isSpread || bleedGuides.isSpread) {
+    drawSpreadSpineGuide(ctx, deps.doc.width, deps.doc.height, transform.scale);
   }
+  ctx.restore();
+}
+
+function drawSpreadSpineGuide(ctx: CanvasRenderingContext2D, w: number, h: number, scale: number): void {
+  const inv = 1 / Math.max(0.15, scale);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(23, 23, 23, 0.28)';
+  ctx.lineWidth = 1.25 * inv;
+  ctx.setLineDash([7 * inv, 6 * inv]);
+  ctx.beginPath();
+  ctx.moveTo(w * 0.5, 0);
+  ctx.lineTo(w * 0.5, h);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -548,12 +564,21 @@ function drawBleedGuides(
   const inv = 1 / scale;
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(228, 0, 113, 0.72)';
+  // Pink outer bleed margin (extend art through this zone)
+  ctx.fillStyle = 'rgba(228, 0, 113, 0.08)';
+  ctx.fillRect(0, 0, w, by);
+  ctx.fillRect(0, h - by, w, by);
+  ctx.fillRect(0, by, bx, h - by * 2);
+  ctx.fillRect(w - bx, by, bx, h - by * 2);
+
+  // Green trim line (finished page edge)
+  ctx.strokeStyle = 'rgba(22, 163, 74, 0.85)';
   ctx.lineWidth = 1.5 * inv;
   ctx.setLineDash([6 * inv, 4 * inv]);
   ctx.strokeRect(bx, by, w - bx * 2, h - by * 2);
 
-  ctx.strokeStyle = 'rgba(0, 170, 136, 0.65)';
+  // Blue dashed safe zone (keep text inside)
+  ctx.strokeStyle = 'rgba(37, 99, 235, 0.78)';
   ctx.setLineDash([3 * inv, 4 * inv]);
   ctx.strokeRect(sx, sy, w - sx * 2, h - sy * 2);
 

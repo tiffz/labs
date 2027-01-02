@@ -11,19 +11,21 @@
     var(--lyrefly-gallery-bg) 100%
   );
   --lyrefly-gallery-spotlight: none;
-  --lyrefly-muted: #737373;
+  --lyrefly-muted: #595959;
+  --lyrefly-muted-aa: #595959;
   --lyrefly-accent: #e40071;
   --lyrefly-accent-soft: #00d4aa;
   --lyrefly-accent-cool: #dc2626;
-  --lyrefly-border: color-mix(in srgb, var(--lyrefly-ink) 10%, transparent);
+  --lyrefly-border: color-mix(in srgb, var(--lyrefly-ink) 12%, transparent);
   --lyrefly-border-strong: color-mix(
     in srgb,
-    var(--lyrefly-ink) 16%,
+    var(--lyrefly-ink) 20%,
     transparent
   );
+  --lyrefly-border-control: rgba(23, 23, 23, 0.5);
   --lyrefly-frame: rgba(255, 45, 149, 0.22);
   --lyrefly-glow: rgba(0, 212, 170, 0.18);
-  --lyrefly-radius: 2px;
+  --lyrefly-radius: 4px;
   --lyrefly-display-font:
     -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter',
     'Inter Fallback', 'Segoe UI', system-ui, sans-serif;
@@ -201,12 +203,8 @@
    accessible name. */
 @media (max-width: 479px) {
   .lyrefly-header__inner {
-    flex-wrap: wrap;
-    gap: 0.75rem 1rem;
-  }
-
-  .lyrefly-header__title {
-    display: none;
+    flex-wrap: nowrap;
+    gap: 0.75rem;
   }
 
   .lyrefly-header__nav {
@@ -558,13 +556,19 @@
   display: block;
 }
 
+.lyrefly-shelf__cover-img[data-landscape='true'] {
+  object-fit: contain;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
 .lyrefly-shelf__cover-initial {
   font-family: var(--lyrefly-title-font);
-  font-size: clamp(2rem, 7vw, 2.75rem);
-  font-weight: 300;
+  font-size: clamp(2.1rem, 7vw, 2.9rem);
+  font-weight: 400;
   line-height: 1;
   letter-spacing: -0.04em;
-  color: color-mix(in srgb, var(--lyrefly-ink) 10%, transparent);
+  color: color-mix(in srgb, var(--lyrefly-ink) 45%, transparent);
   user-select: none;
 }
 
@@ -573,9 +577,16 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .lyrefly-shelf__cover {
+    transform: rotate(-0.4deg);
+  }
+
+  .lyrefly-comic-card:hover .lyrefly-shelf__cover,
+  .lyrefly-comic-card:focus-visible .lyrefly-shelf__cover,
   .lyrefly-shelf__open:hover .lyrefly-shelf__cover,
   .lyrefly-shelf__open:focus-visible .lyrefly-shelf__cover {
-    transform: translateY(-3px);
+    transform: rotate(0deg) translateY(-3px);
+    box-shadow: var(--lyrefly-shadow-cover-hover);
     border-color: color-mix(
       in srgb,
       var(--lyrefly-accent) 50%,
@@ -1694,7 +1705,7 @@
 .lyrefly-print-spec {
   margin-bottom: 0.85rem;
   border: 1px solid var(--lyrefly-border);
-  border-radius: 0.5rem;
+  border-radius: var(--lyrefly-radius);
   background: color-mix(
     in srgb,
     var(--lyrefly-surface) 22%,
@@ -1703,12 +1714,22 @@
   overflow: hidden;
 }
 
+.lyrefly-print-spec__inline-body {
+  border-top: 1px solid var(--lyrefly-border);
+  background: var(--lyrefly-paper);
+}
+
+.lyrefly-print-spec__inline-body .lyrefly-print-spec__popover-inner {
+  max-width: none;
+  padding: 0.85rem;
+}
+
 .lyrefly-print-spec__summary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.55rem 0.75rem;
   align-items: center;
-  padding: 0.55rem 0.75rem;
+  padding: 0.6rem 0.75rem;
 }
 
 .lyrefly-print-spec__summary-leading {
@@ -1718,13 +1739,14 @@
 .lyrefly-print-spec__summary-actions {
   display: flex;
   flex-direction: row;
-  gap: 0.15rem;
+  gap: 0.25rem;
   align-items: center;
   justify-content: flex-end;
 }
 
 .lyrefly-print-spec__icon-btn {
-  padding: 0.2rem;
+  width: 34px;
+  height: 34px;
 }
 
 .lyrefly-print-spec__thumb-btn {
@@ -1733,7 +1755,7 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  border-radius: 0.2rem;
+  border-radius: 2px;
 }
 
 .lyrefly-print-spec__thumb-btn:hover .lyrefly-print-spec__thumb,
@@ -1775,7 +1797,7 @@
   height: auto;
   max-height: 2.75rem;
   border: 1px solid var(--lyrefly-border);
-  border-radius: 0.2rem;
+  border-radius: 2px;
   background: #fff;
   overflow: hidden;
   flex-shrink: 0;
@@ -1788,7 +1810,7 @@
 .lyrefly-print-spec__readout-primary,
 .lyrefly-print-spec__readout-secondary {
   margin: 0;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .lyrefly-print-spec__readout-primary {
@@ -1801,9 +1823,9 @@
 }
 
 .lyrefly-print-spec__readout-secondary {
-  margin-top: 0.1rem;
-  font-size: 0.6875rem;
-  color: var(--lyrefly-muted);
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  color: color-mix(in srgb, var(--lyrefly-ink) 74%, var(--lyrefly-paper));
 }
 
 .lyrefly-print-spec__readout-sep {
@@ -1850,16 +1872,16 @@
 }
 
 .lyrefly-print-spec__drawer-title {
-  margin: 0;
+  margin: 0 0 0.6rem;
   font-weight: 700;
   letter-spacing: 0.01em;
 }
 
 .lyrefly-print-spec__presets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
   gap: 0.45rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.9rem;
 }
 
 .lyrefly-print-spec__preset {
@@ -1869,8 +1891,8 @@
   gap: 0.15rem;
   min-height: 3.1rem;
   padding: 0.55rem 0.65rem;
-  border: 1px solid var(--lyrefly-border);
-  border-radius: 0.55rem;
+  border: 1px solid var(--lyrefly-border-control);
+  border-radius: var(--lyrefly-radius);
   background: var(--lyrefly-paper);
   color: var(--lyrefly-ink);
   font-size: 0.8125rem;
@@ -1885,92 +1907,111 @@
   border-color: color-mix(
     in srgb,
     var(--lyrefly-accent) 45%,
-    var(--lyrefly-border)
+    var(--lyrefly-border-control)
   );
 }
 
 .lyrefly-print-spec__preset--active {
-  border-color: color-mix(
-    in srgb,
-    var(--lyrefly-accent) 70%,
-    var(--lyrefly-border)
+  border-color: var(
+    --labs-selection-secondary-border,
+    color-mix(in srgb, var(--lyrefly-accent) 55%, var(--lyrefly-border))
   );
   box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--lyrefly-accent) 35%, transparent);
-  background: color-mix(
-    in srgb,
-    var(--lyrefly-accent) 10%,
-    var(--lyrefly-paper)
+    color-mix(in srgb, var(--lyrefly-accent) 25%, transparent);
+  background: var(
+    --labs-selection-secondary-bg,
+    color-mix(in srgb, var(--lyrefly-accent) 9%, var(--lyrefly-paper))
   );
 }
 
 .lyrefly-print-spec__preset-size {
+  font-size: 0.75rem;
   font-weight: 500;
-  color: var(--lyrefly-muted);
+  color: color-mix(in srgb, var(--lyrefly-ink) 74%, var(--lyrefly-paper));
+}
+
+.lyrefly-print-spec__preset--active .lyrefly-print-spec__preset-size {
+  color: var(--lyrefly-ink);
 }
 
 .lyrefly-print-spec__edit-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.55rem 0.65rem;
-  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.lyrefly-print-spec__binding {
+  grid-column: 1 / -1;
 }
 
 .lyrefly-print-spec__field-group {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.5rem;
   min-width: 0;
 }
 
 .lyrefly-print-spec__field-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  color: var(--lyrefly-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--lyrefly-ink) 74%, var(--lyrefly-paper));
+  letter-spacing: 0.02em;
 }
 
 .lyrefly-print-spec__chip-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
 }
 
 .lyrefly-print-spec__mini-chip {
-  padding: 0.15rem 0.45rem;
-  border: 1px solid var(--lyrefly-border);
-  border-radius: 999px;
+  min-height: 30px;
+  min-width: 38px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--lyrefly-border-control);
+  border-radius: var(--lyrefly-radius);
   background: var(--lyrefly-paper);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--lyrefly-muted);
+  color: var(--lyrefly-ink);
   cursor: pointer;
 }
 
 .lyrefly-print-spec__mini-chip--active {
-  border-color: var(--lyrefly-accent);
-  color: var(--lyrefly-ink);
-  background: color-mix(
-    in srgb,
-    var(--lyrefly-accent) 10%,
-    var(--lyrefly-paper)
+  border-color: var(
+    --labs-selection-secondary-border,
+    color-mix(in srgb, var(--lyrefly-accent) 45%, transparent)
   );
+  color: var(--labs-selection-secondary-text, var(--lyrefly-ink));
+  background: var(
+    --labs-selection-secondary-bg,
+    color-mix(in srgb, var(--lyrefly-accent) 10%, var(--lyrefly-paper))
+  );
+}
+
+@media (pointer: coarse) {
+  .lyrefly-print-spec__mini-chip {
+    min-height: 38px;
+    padding: 0.35rem 0.75rem;
+  }
 }
 
 .lyrefly-print-spec__download {
   justify-self: start;
+  align-self: end;
   white-space: nowrap;
 }
 
 .lyrefly-print-spec__mixam-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.25rem;
+  min-height: 28px;
   margin-left: 0.35rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--lyrefly-accent);
+  color: var(--labs-selection-secondary-text, #b8005b);
   text-decoration: none;
 }
 
@@ -1980,17 +2021,17 @@
 }
 
 .lyrefly-print-spec__hint {
-  margin: 0.45rem 0 0;
-  font-size: 0.6875rem;
-  line-height: 1.4;
-  color: var(--lyrefly-muted);
+  margin: 0.65rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--lyrefly-ink) 74%, var(--lyrefly-paper));
 }
 
 .lyrefly-print-spec__aspect {
   width: min(100%, 10rem);
   margin-inline: auto;
   border: 1px solid var(--lyrefly-border);
-  border-radius: 0.35rem;
+  border-radius: var(--lyrefly-radius);
   background: #fff;
   overflow: hidden;
 }
@@ -2014,8 +2055,8 @@
   list-style: none;
   display: grid;
   gap: 0.3rem;
-  font-size: 0.6875rem;
-  color: var(--lyrefly-muted);
+  font-size: 0.75rem;
+  color: color-mix(in srgb, var(--lyrefly-ink) 74%, var(--lyrefly-paper));
 }
 
 .lyrefly-print-spec__legend li {
@@ -3581,10 +3622,12 @@
 }
 
 .lyrefly-book-preview__spread {
-  margin: 0;
+  margin: 0 auto;
   display: grid;
   gap: 2px;
-  min-height: 8rem;
+  min-height: 0;
+  width: 100%;
+  max-width: min(100%, 56rem);
   background: color-mix(in srgb, var(--lyrefly-ink) 6%, transparent);
 }
 
@@ -3594,7 +3637,7 @@
 
 .lyrefly-book-preview__spread--single {
   grid-template-columns: minmax(0, 1fr);
-  max-width: min(100%, 18rem);
+  max-width: min(100%, 24rem);
   margin-inline: auto;
 }
 
@@ -3602,15 +3645,26 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-.lyrefly-book-preview__blank {
-  display: block;
-  min-height: 8rem;
+.lyrefly-book-preview__blank,
+.lyrefly-book-preview__blank-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 0.66;
+  max-height: min(calc(100dvh - 255px), 600px);
   background: color-mix(in srgb, var(--lyrefly-gallery-bg) 35%, #fff);
+  border: 1px dashed var(--lyrefly-border-strong);
+  color: var(--lyrefly-muted-aa, var(--lyrefly-muted));
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .lyrefly-book-preview__image--spread {
   grid-column: 1 / -1;
-  max-height: min(48vh, 380px);
+  max-height: min(calc(100dvh - 260px), 580px);
 }
 
 .lyrefly-book-preview__spread--wide {
@@ -3620,10 +3674,11 @@
 .lyrefly-book-preview__image {
   display: block;
   width: 100%;
-  max-height: min(48vh, 380px);
+  max-height: min(calc(100dvh - 260px), 580px);
   height: auto;
   object-fit: contain;
   background: #fff;
+  border: 1px solid var(--lyrefly-border);
 }
 
 .lyrefly-book-preview__nav {
@@ -4167,14 +4222,14 @@
   width: 100%;
 }
 
-/* Book preview modal — prioritize large page art over chrome. */
+/* Book preview modal — fit full spread + caption inside viewport without clipping. */
 .lyrefly-book-preview-dialog {
-  max-width: min(98vw, 1480px);
+  max-width: min(94vw, 1180px);
   width: 100%;
 }
 
 .lyrefly-book-preview-dialog .lyrefly-book-preview__stage {
-  min-height: min(78vh, 820px);
+  min-height: 0;
 }
 
 .lyrefly-book-preview-dialog
@@ -4182,11 +4237,11 @@
   .lyrefly-book-preview__image,
 .lyrefly-book-preview-dialog .lyrefly-book-preview__image,
 .lyrefly-book-preview-dialog .lyrefly-book-preview__image--spread {
-  max-height: min(78vh, 820px);
+  max-height: min(calc(100dvh - 255px), 600px);
 }
 
 .lyrefly-book-preview-dialog .lyrefly-book-preview__spread--single {
-  max-width: min(100%, 28rem);
+  max-width: min(100%, 26rem);
 }
 
 .lyrefly-scroll-reader-dialog {

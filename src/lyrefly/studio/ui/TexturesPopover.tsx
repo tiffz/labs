@@ -1,4 +1,5 @@
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
+import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import LayersIcon from '@mui/icons-material/Layers';
 import Button from '@mui/material/Button';
@@ -14,11 +15,11 @@ import { useLabsStagedFileUploads } from '../../../shared/upload/useLabsStagedFi
 import type { LiveTextureConfig, ProceduralTextureKind, StudioTextureAsset } from '../types';
 
 const PROCEDURAL_PRESETS: Array<{ kind: ProceduralTextureKind; label: string }> = [
-  { kind: 'halftone-dots', label: 'Halftone Dots' },
-  { kind: 'line-screen', label: 'Line Screen' },
+  { kind: 'halftone-dots', label: 'Halftone dots' },
+  { kind: 'line-screen', label: 'Line screen' },
   { kind: 'crosshatch', label: 'Crosshatch' },
-  { kind: 'riso-grain', label: 'Riso Grain' },
-  { kind: 'bristol-paper', label: 'Bristol Paper' },
+  { kind: 'riso-grain', label: 'Riso grain' },
+  { kind: 'bristol-paper', label: 'Bristol paper' },
 ];
 
 export type TexturesPopoverProps = {
@@ -65,25 +66,31 @@ export function TexturesPopover({
       anchorEl={anchorEl}
       onClose={onClose}
       placement="bottom-end"
+      transitionDuration={0}
       paperClassName="lyrefly-studio-popover"
       slotProps={{ paper: { 'data-testid': 'lyrefly-textures-popover' } as Record<string, unknown> }}
     >
       <div className="lyrefly-studio-popover__inner">
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
           <Typography variant="subtitle2" component="h3">
-            Texture Library
+            Textures
           </Typography>
-          {!textureUpload.hasStaged ? (
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<AddPhotoAlternateIcon fontSize="small" />}
-              onClick={() => inputRef.current?.click()}
-              data-testid="lyrefly-upload-texture-btn"
-            >
-              Add scan
-            </Button>
-          ) : null}
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+            {!textureUpload.hasStaged ? (
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<AddPhotoAlternateIcon fontSize="small" />}
+                onClick={() => inputRef.current?.click()}
+                data-testid="lyrefly-upload-texture-btn"
+              >
+                Add scan
+              </Button>
+            ) : null}
+            <IconButton size="small" aria-label="Close textures popover" onClick={onClose}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Stack>
         </Stack>
 
         <input
@@ -199,18 +206,24 @@ export function TexturesPopover({
         <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center' }}>
           <label className="lyrefly-studio-color-chip">
             <span>Tint</span>
-            <input
-              type="color"
-              value={config.color}
-              onChange={(e) => onChangeConfig({ color: e.target.value })}
-              aria-label="Texture tint color"
-            />
+            <span className="lyrefly-color-well" style={{ backgroundColor: config.color }}>
+              <input
+                type="color"
+                className="lyrefly-color-well__input"
+                value={config.color}
+                onChange={(e) => onChangeConfig({ color: e.target.value })}
+                aria-label="Texture tint color"
+              />
+            </span>
           </label>
           <Button
             size="small"
-            variant="contained"
+            variant="outlined"
             startIcon={<LayersIcon fontSize="small" />}
-            onClick={() => onApplyClippedTextureLayer(config)}
+            onClick={() => {
+              onApplyClippedTextureLayer(config);
+              onClose();
+            }}
             sx={{ flex: 1 }}
             data-testid="lyrefly-apply-texture-layer-btn"
           >

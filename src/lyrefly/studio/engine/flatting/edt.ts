@@ -81,14 +81,28 @@ export function computeEuclideanDistanceTransform(
   const z = new Float32Array(maxDim + 1);
   const colSq = new Float32Array(total);
 
-  // Pass 1: transform each column.
-  for (let x = 0; x < width; x += 1) {
-    for (let y = 0; y < height; y += 1) {
-      f[y] = barrier[y * width + x] ? 0 : INF;
+  // Pass 1 (exact, cache-local row-major): vertical distance to nearest barrier pixel in each column.
+  const maxYDist = height + 2;
+  const runDist = new Int32Array(width);
+  runDist.fill(maxYDist);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const next = barrier[row + x] ? 0 : runDist[x]! + 1;
+      runDist[x] = next;
+      colSq[row + x] = next < maxYDist ? next * next : INF;
     }
-    edt1d(f, height, d, v, z);
-    for (let y = 0; y < height; y += 1) {
-      colSq[y * width + x] = d[y]!;
+  }
+  runDist.fill(maxYDist);
+  for (let y = height - 1; y >= 0; y -= 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const next = barrier[row + x] ? 0 : runDist[x]! + 1;
+      runDist[x] = next;
+      if (next < maxYDist) {
+        const sq = next * next;
+        if (sq < colSq[row + x]!) colSq[row + x] = sq;
+      }
     }
   }
 
@@ -159,7 +173,7 @@ export function buildBinaryInkMask(
   inkStrength: Uint8Array,
   tolerance: number,
 ): Uint8Array {
-  const thresh = Math.max(24, Math.min(248, 255 - Math.round(tolerance) * 2));
+  const thresh = Math.max(28, Math.min(180, 128 - Math.round(tolerance)));
   const mask = new Uint8Array(inkStrength.length);
   for (let i = 0; i < inkStrength.length; i += 1) {
     if (inkStrength[i]! >= thresh) mask[i] = 1;

@@ -46,6 +46,7 @@ export type BookAndExportSheetProps = {
   showBleedGuides: boolean;
   onToggleBleedGuides: (show: boolean) => void;
   onOpenBookPreview: () => void;
+  onExportPng?: () => Promise<void>;
   onExportPsd: () => Promise<void>;
   onImportCanvasFile: (file: File) => Promise<void>;
   onSendSketchToComic?: (targetProject: ComicProject, targetKind: 'page' | 'reference') => Promise<void>;
@@ -66,6 +67,7 @@ export function BookAndExportSheet({
   showBleedGuides,
   onToggleBleedGuides,
   onOpenBookPreview,
+  onExportPng,
   onExportPsd,
   onImportCanvasFile,
   onSendSketchToComic,
@@ -74,6 +76,7 @@ export function BookAndExportSheet({
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sheetTab, setSheetTab] = useState<'export' | 'print' | 'info'>('export');
   const [targetProjectId, setTargetProjectId] = useState(allProjects[0]?.id ?? '');
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -104,7 +107,8 @@ export function BookAndExportSheet({
     doneMsg?: string,
   ): Promise<void> => {
     setBusyLabel(label);
-    setStatusMsg(null);
+    setStatusMsg(`Building ${label}…`);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
       await fn();
       setStatusMsg(doneMsg ?? `${label} ready.`);
@@ -139,15 +143,49 @@ export function BookAndExportSheet({
       <DialogTitle id="lyrefly-book-sheet-title" component="div">
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography variant="h6" component="h2">
-            {mode === 'comic' ? 'Book, Print & Export' : 'Sketch Export & Move'}
+            {mode === 'comic' ? 'Book, print & export' : 'Export & copy sketch'}
           </Typography>
           <IconButton aria-label="Close" onClick={handleClose} edge="end">
             <CloseIcon />
           </IconButton>
         </Stack>
+        {mode === 'comic' && project ? (
+          <div className="lyrefly-tab-strip" role="tablist" aria-label="Book menu sections" style={{ marginTop: 10 }}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sheetTab === 'export'}
+              className={`lyrefly-tab-btn ${sheetTab === 'export' ? 'lyrefly-tab-btn--active' : ''}`}
+              onClick={() => setSheetTab('export')}
+              data-testid="lyrefly-book-tab-export"
+            >
+              Export
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sheetTab === 'print'}
+              className={`lyrefly-tab-btn ${sheetTab === 'print' ? 'lyrefly-tab-btn--active' : ''}`}
+              onClick={() => setSheetTab('print')}
+              data-testid="lyrefly-book-tab-print"
+            >
+              Print &amp; bleed
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sheetTab === 'info'}
+              className={`lyrefly-tab-btn ${sheetTab === 'info' ? 'lyrefly-tab-btn--active' : ''}`}
+              onClick={() => setSheetTab('info')}
+              data-testid="lyrefly-book-tab-info"
+            >
+              Book info
+            </button>
+          </div>
+        ) : null}
       </DialogTitle>
 
-      <DialogContent dividers>
+      <DialogContent dividers sx={{ pb: 3 }}>
         <Stack spacing={2}>
           {statusMsg ? (
             <Typography variant="body2" color="primary" role="status">
@@ -155,75 +193,107 @@ export function BookAndExportSheet({
             </Typography>
           ) : null}
 
-          <section>
-            <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-              Procreate &amp; Canvas Interop
-            </Typography>
-            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-              <Button
-                size="small"
-                variant="contained"
-                startIcon={<DownloadIcon fontSize="small" />}
-                disabled={Boolean(busyLabel)}
-                onClick={() => void runExport('Layered PSD export', onExportPsd)}
-                data-testid="lyrefly-export-psd-btn"
+          {mode === 'sketch' || sheetTab === 'export' ? (
+            <section>
+              <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+                {mode === 'sketch' ? 'Save & import' : 'Procreate & canvas files'}
+              </Typography>
+              <Stack
+                direction="row"
+                spacing={1}
+                useFlexGap
+                sx={{
+                  flexWrap: 'wrap',
+                  '& > .MuiButton-root': { flex: { xs: '1 1 150px', sm: '0 0 auto' } },
+                }}
               >
-                Export .psd (Procreate)
-              </Button>
-              {!canvasImport.hasStaged ? (
+                {onExportPng ? (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    startIcon={<DownloadIcon fontSize="small" />}
+                    disabled={Boolean(busyLabel)}
+                    onClick={() => void runExport(mode === 'comic' ? 'Page PNG' : 'PNG image', onExportPng)}
+                    data-testid="lyrefly-export-png-btn"
+                  >
+                    {busyLabel === 'Page PNG' || busyLabel === 'PNG image'
+                      ? 'Saving PNG…'
+                      : mode === 'comic'
+                        ? 'Save page PNG'
+                        : 'Save PNG'}
+                  </Button>
+                ) : null}
                 <Button
                   size="small"
-                  variant="outlined"
-                  startIcon={<FileUploadOutlinedIcon fontSize="small" />}
+                  variant={onExportPng ? 'outlined' : 'contained'}
+                  startIcon={<DownloadIcon fontSize="small" />}
                   disabled={Boolean(busyLabel)}
-                  onClick={() => importInputRef.current?.click()}
-                  data-testid="lyrefly-import-psd-btn"
+                  onClick={() => void runExport('Layered PSD export', onExportPsd)}
+                  data-testid="lyrefly-export-psd-btn"
                 >
-                  Import .psd / image
+                  {busyLabel === 'Layered PSD export' ? 'Exporting .psd…' : 'Export .psd (Procreate)'}
                 </Button>
-              ) : null}
-            </Stack>
-            <input
-              ref={importInputRef}
-              type="file"
-              accept=".psd,image/png,image/jpeg,image/webp"
-              hidden
-              onChange={handleImportPick}
-            />
-            {canvasImport.panel}
-          </section>
+                {!canvasImport.hasStaged ? (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<FileUploadOutlinedIcon fontSize="small" />}
+                    disabled={Boolean(busyLabel)}
+                    onClick={() => importInputRef.current?.click()}
+                    data-testid="lyrefly-import-psd-btn"
+                  >
+                    Import .psd / image
+                  </Button>
+                ) : null}
+              </Stack>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".psd,image/png,image/jpeg,image/webp"
+                hidden
+                onChange={handleImportPick}
+              />
+              {canvasImport.panel}
+            </section>
+          ) : null}
 
           {mode === 'sketch' && onSendSketchToComic ? (
             <>
               <Divider />
               <section>
                 <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-                  Send Sketch to a Comic
+                  Send sketch to a comic
                 </Typography>
                 {allProjects.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">
-                    Create a comic on the Shelf first to move sketches into it.
+                    Create a comic in the gallery first to copy sketches into it.
                   </Typography>
                 ) : (
                   <Stack spacing={1}>
-                    <TextField
-                      select
-                      size="small"
-                      label="Destination comic"
-                      value={targetProjectId || allProjects[0]?.id || ''}
-                      onChange={(e) => setTargetProjectId(e.target.value)}
-                      fullWidth
-                    >
-                      {allProjects.map((p) => (
-                        <MenuItem key={p.id} value={p.id}>
-                          {p.title}
-                        </MenuItem>
-                      ))}
-                    </TextField>
+                    <div className="lyrefly-field-col">
+                      <label htmlFor="lyrefly-dest-comic-select" className="lyrefly-field-col__label">
+                        Destination comic
+                      </label>
+                      <TextField
+                        id="lyrefly-dest-comic-select"
+                        select
+                        size="small"
+                        value={targetProjectId || allProjects[0]?.id || ''}
+                        onChange={(e) => setTargetProjectId(e.target.value)}
+                        fullWidth
+                        slotProps={{ select: { 'aria-label': 'Destination comic' } }}
+                      >
+                        {allProjects.map((p) => (
+                          <MenuItem key={p.id} value={p.id}>
+                            {p.title}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    </div>
                     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                       <Button
                         size="small"
-                        variant="contained"
+                        variant="outlined"
                         startIcon={<SendOutlinedIcon fontSize="small" />}
                         onClick={() => {
                           const target = allProjects.find((p) => p.id === (targetProjectId || allProjects[0]?.id));
@@ -261,35 +331,17 @@ export function BookAndExportSheet({
             </>
           ) : null}
 
-          {mode === 'comic' && project ? (
+          {mode === 'comic' && project && sheetTab === 'export' ? (
             <>
               <Divider />
               <section>
-                <Typography variant="subtitle2" component="h3" sx={{ mb: 0.75 }}>
-                  Trim, Bleed &amp; Guides
-                </Typography>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      size="small"
-                      checked={showBleedGuides}
-                      onChange={(_, checked) => onToggleBleedGuides(checked)}
-                    />
-                  }
-                  label={<Typography variant="body2">Show trim, bleed, and safe guides on canvas</Typography>}
-                />
-                <LyreflyPrintSpecPanel project={project} onProjectChange={onProjectChange} />
-              </section>
-
-              <Divider />
-              <section>
                 <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-                  Book Preview &amp; Print / Web Exports
+                  Print
                 </Typography>
                 <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
                   <Button
                     size="small"
-                    variant="contained"
+                    variant="outlined"
                     startIcon={<AutoStoriesOutlinedIcon fontSize="small" />}
                     onClick={() => {
                       onClose();
@@ -315,8 +367,15 @@ export function BookAndExportSheet({
                       void runComicExport('Print Book PDF', (pages) => downloadLyreflyBookSpreadPdf(project, pages, 'print'))
                     }
                   >
-                    Book PDF (Print)
+                    Book PDF (print)
                   </Button>
+                </Stack>
+              </section>
+              <section>
+                <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+                  Web &amp; digital
+                </Typography>
+                <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
                   <Button
                     size="small"
                     variant="outlined"
@@ -335,7 +394,7 @@ export function BookAndExportSheet({
                       void runComicExport('Scroll JPG', (pages) => downloadLyreflyScrollImage(project, pages))
                     }
                   >
-                    Vertical Scroll
+                    Scroll JPG
                   </Button>
                   <Button
                     size="small"
@@ -359,11 +418,31 @@ export function BookAndExportSheet({
                   </Button>
                 </Stack>
               </section>
+            </>
+          ) : null}
 
-              <Divider />
+          {mode === 'comic' && project && sheetTab === 'print' ? (
+            <section>
+              <FormControlLabel
+                sx={{ mb: 1 }}
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={showBleedGuides}
+                    onChange={(_, checked) => onToggleBleedGuides(checked)}
+                  />
+                }
+                label={<Typography variant="body2">Show trim, bleed, and safe guides on canvas</Typography>}
+              />
+              <LyreflyPrintSpecPanel project={project} onProjectChange={onProjectChange} inline />
+            </section>
+          ) : null}
+
+          {mode === 'comic' && project && sheetTab === 'info' ? (
+            <>
               <section>
                 <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-                  Brand Kit &amp; Credits
+                  Series style &amp; credits
                 </Typography>
                 <LyreflyComicCreditPickers project={project} />
               </section>
@@ -371,7 +450,7 @@ export function BookAndExportSheet({
               <Divider />
               <section>
                 <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-                  Publish Log
+                  Publish log
                 </Typography>
                 <LyreflyPublishLogGrid
                   project={project}

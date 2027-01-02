@@ -1,3 +1,4 @@
+import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import TuneIcon from '@mui/icons-material/Tune';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -107,30 +108,108 @@ export function BrushFeelPopover({
 
   const p = activeBrush.params;
 
+  const builtInDefault = brushes.find((b) => b.id === activeBrush.id && b.builtIn)?.params ?? null;
+
+  const renderBrushPreview = (brush: BrushPreset): ReactElement => {
+    if (brush.kind === 'pentel-brush') {
+      return (
+        <svg className="lyrefly-brush-row__preview" viewBox="0 0 88 18" aria-hidden="true">
+          <path
+            d="M3 13 C14 7, 24 4, 34 9 C46 15, 58 3, 72 6 C78 7, 83 9, 85 9 C80 11, 74 11, 68 10 C56 8, 46 18, 32 13 C22 9, 13 13, 3 13 Z"
+            fill="currentColor"
+          />
+        </svg>
+      );
+    }
+    if (brush.kind === 'g-pen') {
+      return (
+        <svg className="lyrefly-brush-row__preview" viewBox="0 0 88 18" aria-hidden="true">
+          <path
+            d="M4 11 C22 4, 38 14, 58 6 C70 3, 78 9, 84 9 C77 10, 69 6, 58 9 C38 17, 22 7, 4 11 Z"
+            fill="currentColor"
+          />
+        </svg>
+      );
+    }
+    if (brush.kind === 'blue-pencil') {
+      return (
+        <svg className="lyrefly-brush-row__preview" viewBox="0 0 88 18" aria-hidden="true">
+          <path
+            d="M4 11 C20 6, 38 13, 58 7 C70 5, 78 10, 84 9"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeDasharray="3.2 1.8 1.2 1.6"
+            opacity="0.62"
+          />
+          <path
+            d="M6 12.2 C22 7.5, 40 14, 60 8.2 C71 6.2, 78 10.6, 83 9.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeLinecap="round"
+            strokeDasharray="1.4 2.4"
+            opacity="0.45"
+          />
+        </svg>
+      );
+    }
+    return (
+      <svg className="lyrefly-brush-row__preview" viewBox="0 0 88 18" aria-hidden="true">
+        <path
+          d="M4 10 C22 6, 38 13, 58 8 C70 6, 78 10, 84 9"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  };
+
+  const handleClose = (): void => {
+    setShowLab(false);
+    onClose();
+  };
+
   return (
     <AnchoredPopover
       open={Boolean(anchorEl)}
       anchorEl={anchorEl}
-      onClose={onClose}
+      onClose={handleClose}
       placement="bottom-end"
-      paperClassName="lyrefly-studio-popover"
+      transitionDuration={0}
+      paperClassName="lyrefly-studio-popover lyrefly-studio-popover--sticky"
       slotProps={{ paper: { 'data-testid': 'lyrefly-brush-popover' } as Record<string, unknown> }}
     >
-      <div className="lyrefly-studio-popover__inner">
-        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-          <Typography variant="subtitle2" component="h3">
-            Inking Pens
+      <div className="lyrefly-studio-popover__sticky-head">
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+          <Typography variant="subtitle2" component="h3" sx={{ whiteSpace: 'nowrap' }}>
+            Brushes
           </Typography>
-          <Stack direction="row" spacing={0.5}>
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
             <Button
               size="small"
-              variant={showLab ? 'contained' : 'outlined'}
+              variant="outlined"
               startIcon={<TuneIcon fontSize="small" />}
               aria-expanded={showLab}
               onClick={() => setShowLab((v) => !v)}
+              sx={{
+                whiteSpace: 'nowrap',
+                px: 1,
+                overflow: 'hidden',
+                ...(showLab
+                  ? {
+                      borderColor: 'var(--labs-selection-secondary-border)',
+                      backgroundColor: 'var(--labs-selection-secondary-bg)',
+                      color: 'var(--labs-selection-secondary-text)',
+                    }
+                  : {}),
+              }}
               data-testid="lyrefly-brush-feel-toggle"
             >
-              Feel Lab
+              Settings
             </Button>
             {!brushUpload.hasStaged ? (
               <Button
@@ -138,14 +217,20 @@ export function BrushFeelPopover({
                 variant="outlined"
                 startIcon={<UploadFileIcon fontSize="small" />}
                 onClick={() => fileInputRef.current?.click()}
+                sx={{ whiteSpace: 'nowrap', px: 1 }}
                 data-testid="lyrefly-import-brush-btn"
               >
                 Import
               </Button>
             ) : null}
+            <IconButton size="small" aria-label="Close brushes popover" onClick={handleClose}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
           </Stack>
         </Stack>
+      </div>
 
+      <div className="lyrefly-studio-popover__scroll-body">
         <input
           ref={fileInputRef}
           type="file"
@@ -156,55 +241,71 @@ export function BrushFeelPopover({
 
         {brushUpload.panel}
 
-        <ul className="lyrefly-brush-list" aria-label="Inking brushes">
-          {brushes.map((brush) => {
-            const selected = brush.id === activeBrush.id;
-            return (
-              <li
-                key={brush.id}
-                className={`lyrefly-brush-row ${selected ? 'lyrefly-brush-row--active' : ''}`}
-              >
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  className="lyrefly-brush-row__btn"
-                  onClick={() => onSelectBrush(brush)}
-                  data-testid={`lyrefly-brush-option-${brush.id}`}
-                >
-                  <span className="lyrefly-brush-row__name">{brush.name}</span>
-                  <span className="lyrefly-brush-row__sub">{brush.subtitle}</span>
-                </button>
-                {!brush.builtIn ? (
-                  <IconButton
-                    size="small"
-                    aria-label={`Delete ${brush.name}`}
-                    onClick={() => onDeleteBrush(brush.id)}
+        {!showLab ? (
+          <ul className="lyrefly-brush-list" aria-label="Inking brushes">
+            {brushes
+              .filter((brush) => brush.kind !== 'eraser')
+              .map((brush) => {
+                const selected = brush.id === activeBrush.id;
+                return (
+                  <li
+                    key={brush.id}
+                    className={`lyrefly-brush-row ${selected ? 'lyrefly-brush-row--active' : ''}`}
                   >
-                    <DeleteOutlineIcon fontSize="small" />
-                  </IconButton>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
-          Supports Procreate .brush, .brushset, and Photoshop .abr files.
-        </Typography>
-
-        {showLab ? (
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      className="lyrefly-brush-row__btn"
+                      onClick={() => {
+                        onSelectBrush(brush);
+                        handleClose();
+                      }}
+                      data-testid={`lyrefly-brush-option-${brush.id}`}
+                    >
+                      <span className="lyrefly-brush-row__head">
+                        <span className="lyrefly-brush-row__name">{brush.name}</span>
+                        {renderBrushPreview(brush)}
+                      </span>
+                      <span className="lyrefly-brush-row__sub">{brush.subtitle}</span>
+                    </button>
+                    {!brush.builtIn ? (
+                      <IconButton
+                        size="small"
+                        aria-label={`Delete ${brush.name}`}
+                        onClick={() => onDeleteBrush(brush.id)}
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    ) : null}
+                  </li>
+                );
+              })}
+          </ul>
+        ) : (
           <Box className="lyrefly-feel-lab" data-testid="lyrefly-brush-feel-lab">
-            <Divider sx={{ my: 1.25 }} />
-            <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-              {activeBrush.name} physics
-            </Typography>
+            <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+                {activeBrush.name} physics
+              </Typography>
+              {builtInDefault ? (
+                <Button
+                  size="small"
+                  variant="text"
+                  sx={{ minHeight: 26, py: 0, px: 0.75 }}
+                  onClick={() => onTuneParams(builtInDefault)}
+                  data-testid="lyrefly-brush-reset-btn"
+                >
+                  Reset
+                </Button>
+              ) : null}
+            </Stack>
             <FeelSliderRow
               label="Max width"
               value={p.size}
               min={2}
               max={80}
               step={1}
-              display={`${Math.round(p.size)} px`}
+              display={`${Math.round(p.size)}px`}
               onChange={(size) => onTuneParams({ size })}
             />
             <FeelSliderRow
@@ -364,7 +465,7 @@ export function BrushFeelPopover({
               </Box>
             ) : null}
           </Box>
-        ) : null}
+        )}
       </div>
     </AnchoredPopover>
   );

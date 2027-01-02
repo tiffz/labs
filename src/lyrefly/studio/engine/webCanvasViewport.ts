@@ -31,11 +31,31 @@ export function computeFitToViewTransform(
 ): ViewportTransform {
   if (!hostEl) return { x: 0, y: 0, scale: 0.5, rotation: 0 };
   const rect = hostEl.getBoundingClientRect();
-  const scale = Math.min(
-    Math.max(120, rect.width - pad * 2) / Math.max(1, docWidth),
-    Math.max(120, rect.height - pad * 2) / Math.max(1, docHeight),
-  );
-  return { x: 0, y: 0, scale: Math.max(0.12, Math.min(2, scale)), rotation: 0 };
+  const rail =
+    (typeof hostEl.closest === 'function'
+      ? hostEl.closest('.lyrefly-studio-workspace')?.querySelector('.lyrefly-studio-rail')
+      : null) ?? hostEl.parentElement?.querySelector('.lyrefly-studio-rail');
+  const railRect = rail?.getBoundingClientRect();
+  const railRight =
+    railRect && railRect.width > 0 ? Math.max(0, railRect.right - rect.left) : 0;
+  const pocketBar =
+    typeof hostEl.closest === 'function'
+      ? hostEl.closest('.lyrefly-drawing-studio')?.querySelector('.lyrefly-pocket-bar')
+      : null;
+  const pocketRect = pocketBar?.getBoundingClientRect();
+  const bottomBarH =
+    pocketRect && pocketRect.height > 0 ? Math.max(0, rect.bottom - pocketRect.top) : 0;
+  const compactSidePad = rect.width < 520 ? Math.min(pad, 16) : pad;
+  const leftPad = railRight > 0 ? Math.max(pad, railRight + 14) : compactSidePad;
+  const rightPad = compactSidePad;
+  const topPad = rect.width < 520 ? Math.min(pad, 20) : Math.max(pad, 52);
+  const bottomPad = bottomBarH > 0 ? Math.max(topPad, bottomBarH + 14) : topPad;
+  const availW = Math.max(120, rect.width - leftPad - rightPad);
+  const availH = Math.max(120, rect.height - topPad - bottomPad);
+  const scale = Math.min(availW / Math.max(1, docWidth), availH / Math.max(1, docHeight));
+  const offsetX = (leftPad - rightPad) * 0.5;
+  const offsetY = (topPad - bottomPad) * 0.5;
+  return { x: offsetX, y: offsetY, scale: Math.max(0.12, Math.min(2, scale)), rotation: 0 };
 }
 
 export function sampleCanvasPixelHex(

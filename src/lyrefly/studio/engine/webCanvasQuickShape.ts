@@ -59,6 +59,7 @@ export interface QuickShapeStampDeps {
   params: BrushPreset['params'];
   tipImage: HTMLImageElement | null;
   grainImage: HTMLImageElement | null;
+  clipRect?: { x: number; y: number; width: number; height: number } | null;
 }
 
 interface ActiveQuickShapeSession {
@@ -76,6 +77,7 @@ interface ActiveQuickShapeSession {
   params: BrushPreset['params'];
   tipImage: HTMLImageElement | null;
   grainImage: HTMLImageElement | null;
+  clipRect: { x: number; y: number; width: number; height: number } | null;
   draggingHandleId: string | null;
   /** True while the post-lift shape sits as the top undo step on `tiles`. */
   committedToUndo: boolean;
@@ -313,6 +315,7 @@ export class WebCanvasQuickShapeController {
       params: { ...deps.params },
       tipImage: deps.tipImage,
       grainImage: deps.grainImage,
+      clipRect: deps.clipRect ?? null,
       draggingHandleId: null,
       committedToUndo: false,
     };
@@ -331,6 +334,7 @@ export class WebCanvasQuickShapeController {
       deps.layer.id,
       deps.params.opacity,
       resolveStrokeCompositeOp(deps.layer, deps.kind),
+      deps.clipRect ?? null,
     );
     const resampled = resampleQuickShapeToSamples(shape, originalSamples, 2.5);
     stampSamplesIntoActiveAccumulation(deps, resampled);
@@ -376,7 +380,7 @@ export class WebCanvasQuickShapeController {
     const s = this.session;
     if (!s || s.phase !== 'post-lift' || !s.committedToUndo) return false;
     undoTopStep();
-    tiles.beginStrokeAccumulation(s.layer.id, s.params.opacity, resolveStrokeCompositeOp(s.layer, s.kind));
+    tiles.beginStrokeAccumulation(s.layer.id, s.params.opacity, resolveStrokeCompositeOp(s.layer, s.kind), s.clipRect);
     stampSamplesIntoActiveAccumulation(
       {
         tiles,
@@ -403,7 +407,7 @@ export class WebCanvasQuickShapeController {
     if (s.committedToUndo) {
       undoTopStep();
     }
-    tiles.beginStrokeAccumulation(s.layer.id, s.params.opacity, resolveStrokeCompositeOp(s.layer, s.kind));
+    tiles.beginStrokeAccumulation(s.layer.id, s.params.opacity, resolveStrokeCompositeOp(s.layer, s.kind), s.clipRect);
     const resampled = resampleQuickShapeToSamples(nextShape, s.originalSamples, 2.5);
     stampSamplesIntoActiveAccumulation(
       {

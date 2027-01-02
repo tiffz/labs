@@ -63,8 +63,13 @@ export function useStudioLayersAndColors(opts: {
   );
 
   const showEngineNotice = useCallback((message: string) => {
-    setEngineNotice(message);
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    if (!message) {
+      noticeTimerRef.current = null;
+      setEngineNotice(null);
+      return;
+    }
+    setEngineNotice(message);
     noticeTimerRef.current = setTimeout(() => {
       noticeTimerRef.current = null;
       setEngineNotice(null);
@@ -80,7 +85,8 @@ export function useStudioLayersAndColors(opts: {
       return clean;
     });
     setRecentColors((prev) => {
-      const next = [clean, ...prev.filter((c) => c.toLowerCase() !== clean)].slice(0, MAX_RECENT_COLORS);
+      if (prev.some((c) => c.toLowerCase() === clean)) return prev;
+      const next = [clean, ...prev].slice(0, MAX_RECENT_COLORS);
       writeRecentColors(next);
       return next;
     });

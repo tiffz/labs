@@ -17,18 +17,24 @@ import {
 } from '../utils/lyreflyPrintSpec';
 
 import { LyreflyBleedPreviewDialog } from './LyreflyBleedPreviewDialog';
-import { LyreflyPrintSpecEditPopover } from './LyreflyPrintSpecEditPopover';
+import {
+  LyreflyPrintSpecEditorBody,
+  LyreflyPrintSpecEditPopover,
+} from './LyreflyPrintSpecEditPopover';
 
 import '../../shared/zine/bleedGuideOverlay.css';
 
 export type LyreflyPrintSpecPanelProps = {
   project: ComicProject;
   onProjectChange: (project: ComicProject) => void;
+  /** Render trim/bleed/DPI settings directly inline instead of inside a nested popover. */
+  inline?: boolean;
 };
 
 export function LyreflyPrintSpecPanel({
   project,
   onProjectChange,
+  inline = false,
 }: LyreflyPrintSpecPanelProps): ReactElement {
   const spec = useMemo(() => resolveLyreflyPrintSpec(project), [project]);
   const summary = useMemo(() => printSpecSummary(spec), [spec]);
@@ -69,20 +75,13 @@ export function LyreflyPrintSpecPanel({
       data-testid="lyrefly-print-spec-panel"
     >
       <div className="lyrefly-print-spec__summary">
-        <button
-          type="button"
-          className="lyrefly-print-spec__thumb-btn"
-          onClick={openPreview}
-          aria-label={`Preview bleed for ${summary.presetLabel}, file ${summary.bleedLabel}`}
-          data-testid="lyrefly-print-spec-thumb"
+        <div
+          className="lyrefly-print-spec__thumb"
+          style={{ aspectRatio: String(summary.aspectRatio) }}
+          aria-hidden="true"
         >
-          <div
-            className="lyrefly-print-spec__thumb"
-            style={{ aspectRatio: String(summary.aspectRatio) }}
-          >
-            <BleedGuideOverlay percents={overlayPercents} show pageSide="single" />
-          </div>
-        </button>
+          <BleedGuideOverlay percents={overlayPercents} show pageSide="single" />
+        </div>
 
         <div className="lyrefly-print-spec__readout">
           <p className="lyrefly-print-spec__readout-primary">
@@ -90,14 +89,7 @@ export function LyreflyPrintSpecPanel({
             <span className="lyrefly-print-spec__readout-sep" aria-hidden>
               ·
             </span>
-            <button
-              type="button"
-              className="lyrefly-print-spec__dim-link"
-              onClick={openEdit}
-              data-testid="lyrefly-print-spec-dimensions"
-            >
-              File {summary.bleedLabel}
-            </button>
+            <span data-testid="lyrefly-print-spec-dimensions">File {summary.bleedLabel}</span>
           </p>
           <p className="lyrefly-print-spec__readout-secondary">
             Trim {summary.trimLabel}
@@ -113,18 +105,20 @@ export function LyreflyPrintSpecPanel({
         </div>
 
         <div className="lyrefly-print-spec__summary-actions">
-          <Tooltip title="Edit print size">
-            <IconButton
-              size="small"
-              aria-label="Edit print size"
-              onClick={openEdit}
-              data-testid="lyrefly-print-spec-edit"
-              aria-expanded={editOpen}
-              className="lyrefly-print-spec__icon-btn"
-            >
-              <EditOutlinedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {!inline ? (
+            <Tooltip title="Edit print size">
+              <IconButton
+                size="small"
+                aria-label="Edit print size"
+                onClick={openEdit}
+                data-testid="lyrefly-print-spec-edit"
+                aria-expanded={editOpen}
+                className="lyrefly-print-spec__icon-btn"
+              >
+                <EditOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          ) : null}
           <Tooltip title="Preview bleed">
             <IconButton
               size="small"
@@ -139,14 +133,25 @@ export function LyreflyPrintSpecPanel({
         </div>
       </div>
 
-      <LyreflyPrintSpecEditPopover
-        anchorEl={editAnchor}
-        open={editOpen}
-        onClose={closeEdit}
-        project={project}
-        spec={spec}
-        onPersistSpec={(next) => void persistSpec(next)}
-      />
+      {inline ? (
+        <div className="lyrefly-print-spec__inline-body">
+          <LyreflyPrintSpecEditorBody
+            project={project}
+            spec={spec}
+            onPersistSpec={(next) => void persistSpec(next)}
+            showTitle={false}
+          />
+        </div>
+      ) : (
+        <LyreflyPrintSpecEditPopover
+          anchorEl={editAnchor}
+          open={editOpen}
+          onClose={closeEdit}
+          project={project}
+          spec={spec}
+          onPersistSpec={(next) => void persistSpec(next)}
+        />
+      )}
 
       <LyreflyBleedPreviewDialog open={previewOpen} onClose={closePreview} project={project} />
     </section>

@@ -26,7 +26,10 @@ export class FlattingWorkerClient {
   private worker: Worker | null = null;
   private fallbackCache = new ReferenceAnalysisCache();
   private nextId = 1;
-  private pending = new Map<number, { resolve: (res: FlattingWorkerResponse) => void; reject: (err: Error) => void }>();
+  private pending = new Map<
+    number,
+    { req: FlattingWorkerRequest; resolve: (res: FlattingWorkerResponse) => void; reject: (err: Error) => void }
+  >();
   private lastEpochKey: string | null = null;
   private lastTolerance: number | null = null;
 
@@ -47,11 +50,21 @@ export class FlattingWorkerClient {
           entry.resolve(ev.data);
         }
       };
-      worker.onerror = (ev) => {
-        const err = new Error(ev.message || 'Flatting worker crashed');
-        for (const p of this.pending.values()) p.reject(err);
+      worker.onerror = () => {
+        const pendingEntries = Array.from(this.pending.values());
         this.pending.clear();
         this.worker = null;
+        this.lastEpochKey = null;
+        this.lastTolerance = null;
+        for (const p of pendingEntries) {
+          try {
+            const res = executeFlattingRequest(this.fallbackCache, p.req);
+            if (res.op === 'error') p.reject(new Error(res.message));
+            else p.resolve(res);
+          } catch (err) {
+            p.reject(err instanceof Error ? err : new Error('Flatting fallback failed'));
+          }
+        }
       };
       this.worker = worker;
       return worker;
@@ -83,6 +96,7 @@ export class FlattingWorkerClient {
 
     return new Promise<FlattingWorkerResponse>((resolve, reject) => {
       this.pending.set(req.id, {
+        req,
         resolve: (res) => {
           if (req.op !== 'clear-cache') {
             this.lastEpochKey = req.epochKey;
@@ -93,10 +107,13 @@ export class FlattingWorkerClient {
         reject,
       });
 
+      // Avoid detaching buffers until worker has proved alive (after first successful op),
+      // so fallback on cold-start worker errors still has intact pixel arrays.
       const transfer: Transferable[] = [];
-      if ('refData' in req && req.refData) transfer.push(req.refData.buffer);
-      if ('targetData' in req && req.targetData) transfer.push(req.targetData.buffer);
-      if ('flatData' in req && req.flatData) transfer.push(req.flatData.buffer);
+      if (this.lastEpochKey !== null) {
+        if ('refData' in req && req.refData) transfer.push(req.refData.buffer);
+        if ('flatData' in req && req.flatData) transfer.push(req.flatData.buffer);
+      }
       worker.postMessage(req, transfer);
     });
   }

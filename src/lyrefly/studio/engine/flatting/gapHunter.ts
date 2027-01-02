@@ -41,7 +41,10 @@ export function findMissedFlatPockets(
 ): GapHuntReport {
   const { width, height, inkMask, virtualWalls } = analysis;
   const total = width * height;
-  const maxArea = options?.maxPocketAreaPx ?? 900;
+  const maxArea = options?.maxPocketAreaPx ?? Math.max(900, Math.min(180_000, Math.round(total * 0.025)));
+  const maxPureInkArea = options?.maxPocketAreaPx
+    ? Math.min(options.maxPocketAreaPx, 240)
+    : Math.max(240, Math.min(60_000, Math.round(total * 0.008)));
   const maxPockets = options?.maxPockets ?? 80;
   const visited = new Uint8Array(total);
   const stack = new Int32Array(total);
@@ -115,8 +118,8 @@ export function findMissedFlatPockets(
         }
       }
 
-      // Require touching at least one existing flat OR being a tiny trapped pocket (<= 240 px).
-      if (!suggestedColor && count > 240) continue;
+      // Require touching at least one existing flat OR being a bounded enclosed pocket.
+      if (!suggestedColor && count > maxPureInkArea) continue;
 
       totalMissedPixels += count;
       pockets.push({

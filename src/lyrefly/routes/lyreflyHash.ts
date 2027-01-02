@@ -91,10 +91,6 @@ export function lyreflySketchHref(seedId: string, pocket = false): string {
     : `#/sketch/${encodeURIComponent(seedId)}`;
 }
 
-export function lyreflyPocketHref(): string {
-  return '#/pocket';
-}
-
 export function lyreflySketchbookHref(): string {
   return '#/sketchbook';
 }

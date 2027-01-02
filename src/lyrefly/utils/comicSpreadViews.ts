@@ -51,17 +51,25 @@ function lyreflyPagesToBookletInputs(pages: readonly ComicPreviewPage[]): {
 
   for (const page of pages) {
     if (page.isSpread) {
-      const pair = spreadLabelsToPagePair(page.label);
-      if (pair) {
-        spreadSlots.push({ id: page.id, pages: pair, imageUrl: page.imageUrl });
-        reserveNumber(pair[0]);
-        reserveNumber(pair[1]);
+      const explicitPair = spreadLabelsToPagePair(page.label);
+      if (explicitPair) {
+        spreadSlots.push({ id: page.id, pages: explicitPair, imageUrl: page.imageUrl });
+        reserveNumber(explicitPair[0]);
+        reserveNumber(explicitPair[1]);
         continue;
       }
+      // Newly added spreads often carry a single label like "Page 2"; pair on an even left-hand start.
+      let leftNum = Math.max(2, labelToBookletPageNumber(page.label) ?? nextFallbackPage);
+      if (leftNum % 2 === 1) leftNum += 1;
+      while (usedNumbers.has(leftNum) || usedNumbers.has(leftNum + 1)) leftNum += 2;
+      spreadSlots.push({ id: page.id, pages: [leftNum, leftNum + 1], imageUrl: page.imageUrl });
+      reserveNumber(leftNum);
+      reserveNumber(leftNum + 1);
+      continue;
     }
 
     let pageNumber = labelToBookletPageNumber(page.label);
-    if (pageNumber === null) {
+    if (pageNumber === null || usedNumbers.has(pageNumber)) {
       while (usedNumbers.has(nextFallbackPage)) nextFallbackPage += 1;
       pageNumber = nextFallbackPage;
       nextFallbackPage += 1;

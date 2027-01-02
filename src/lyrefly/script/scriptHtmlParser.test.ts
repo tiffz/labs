@@ -45,4 +45,42 @@ describe('parseScriptHtml', () => {
     const blocks = parseScriptHtml(html);
     expect(blocks.find((b) => b.type === 'sfx')).toMatchObject({ text: 'CRASH' });
   });
+
+  it('parses plain paragraphs line-by-line into pages, panels, and multiple dialogue blocks', () => {
+    const html = `<p>Page 1</p><p>Panel 1</p><p>HERO: What a bright morning!</p><p>SIDEKICK: Indeed, let us go!</p>`;
+    const blocks = parseScriptHtml(html);
+    expect(blocks.filter((b) => b.type === 'page_section')).toHaveLength(1);
+    expect(blocks.filter((b) => b.type === 'panel')).toHaveLength(1);
+    const dialogues = blocks.filter((b) => b.type === 'dialogue');
+    expect(dialogues).toHaveLength(2);
+    expect(dialogues[0]).toMatchObject({ character: 'HERO', lines: ['What a bright morning!'] });
+    expect(dialogues[1]).toMatchObject({ character: 'SIDEKICK', lines: ['Indeed, let us go!'] });
+  });
+
+  it('does not concatenate multi-paragraph list items into a single label', () => {
+    const html = `<ul><li><p>Page 1</p><p>HERO: Hello!</p><p>SIDEKICK: Ready!</p></li></ul>`;
+    const blocks = parseScriptHtml(html);
+    const dialogues = blocks.filter((b) => b.type === 'dialogue');
+    expect(dialogues).toHaveLength(2);
+    expect(dialogues[0]).toMatchObject({ character: 'HERO', lines: ['Hello!'] });
+    expect(dialogues[1]).toMatchObject({ character: 'SIDEKICK', lines: ['Ready!'] });
+  });
+
+  it('ignores blank bullet items created by Enter so page and panel numbers never inflate', () => {
+    const html = `<ul>
+      <li><p>Page 1</p><ul><li><p>Panel 1</p><ul><li><p>HERO: First line.</p></li></ul></li><li><p></p></li><li><p>Panel 2</p><ul><li><p>HERO: Second line.</p></li></ul></li></ul></li>
+      <li><p></p></li>
+      <li><p></p></li>
+      <li><p>Page 2</p><ul><li><p>Panel 1</p><ul><li><p>SIDEKICK: Next page.</p></li></ul></li></ul></li>
+    </ul>`;
+    const blocks = parseScriptHtml(html);
+    const pages = blocks.filter((b) => b.type === 'page_section');
+    expect(pages.map((p) => p.pageNumber)).toEqual([1, 2]);
+    const dialogues = blocks.filter((b) => b.type === 'dialogue');
+    expect(dialogues.map((d) => ({ p: d.pageNumber, pn: d.panelNumber, c: d.character }))).toEqual([
+      { p: 1, pn: 1, c: 'HERO' },
+      { p: 1, pn: 2, c: 'HERO' },
+      { p: 2, pn: 1, c: 'SIDEKICK' },
+    ]);
+  });
 });

@@ -82,9 +82,8 @@ export function ScriptFormattedPreview({ blocks }: ScriptFormattedPreviewProps):
   if (blocks.length === 0) {
     return (
       <div className="lyrefly-script-preview lyrefly-script-preview--empty" data-testid="lyrefly-script-preview">
-        <p className="lyrefly-script-preview__empty-lede">Formatted script</p>
         <p className="lyrefly-script-preview__empty-copy">
-          Your professionally formatted script appears here as you write nested bullets on the left.
+          Your formatted script appears here as you write nested bullets.
         </p>
       </div>
     );

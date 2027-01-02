@@ -303,5 +303,64 @@ describe('frontier comic flatting corpus', () => {
     expect(res.mask[132 * w + 70]).toBe(0);
     expect(res.mask[8 * w + 8]).toBe(0);
   });
+
+  it('contains Smart Bucket inside a semi-opaque Rough Pencil enclosure (68% opacity / alpha 173)', () => {
+    const w = 80;
+    const h = 80;
+    const pencil = makeBlankRgba(w, h);
+    // Draw closed 2px box at alpha=173 (Rough Pencil 0.68 opacity).
+    for (let x = 16; x <= 64; x += 1) {
+      for (const y of [16, 17, 63, 64]) {
+        const o = (y * w + x) * 4;
+        pencil[o] = 43; pencil[o + 1] = 123; pencil[o + 2] = 211; pencil[o + 3] = 173;
+      }
+    }
+    for (let y = 16; y <= 64; y += 1) {
+      for (const x of [16, 17, 63, 64]) {
+        const o = (y * w + x) * 4;
+        pencil[o] = 43; pencil[o + 1] = 123; pencil[o + 2] = 211; pencil[o + 3] = 173;
+      }
+    }
+    const analysis = analyzeReferenceImage(pencil, w, h, 24, 4);
+    const res = computeTrappedBallFillMask(analysis, null, 40, 40, {
+      expandPx: 1,
+      gapClosePx: 4,
+      tolerance: 24,
+      useReferenceLayers: true,
+    });
+    expect(res.mask[40 * w + 40]).toBe(1);
+    expect(res.mask[5 * w + 5]).toBe(0);
+    expect(res.mask[75 * w + 75]).toBe(0);
+  });
+
+  it('Gap Hunter detects enclosed ~26,000 px pockets on 300-DPI spread scale canvases', () => {
+    const w = 2200;
+    const h = 1800;
+    const inks = makeBlankRgba(w, h);
+    // 166x166 interior (~26,896 px) — previously missed by the old 24,000 px pure-ink clamp!
+    drawRectWithGap(inks, w, h, 300, 300, 466, 466, 0);
+    const flats = makeBlankRgba(w, h);
+    const analysis = analyzeReferenceImage(inks, w, h, 24, 10);
+    const report = findMissedFlatPockets(analysis, flats);
+    expect(report.pockets.length).toBe(1);
+    expect(report.pockets[0]!.pixelCount).toBeGreaterThan(24_000);
+  });
+
+  it('seals an 8px hand-drawn endpoint gap at the default 10px gapClosePx without leaking', () => {
+    const w = 160;
+    const h = 160;
+    const inks = makeBlankRgba(w, h);
+    drawRectWithGap(inks, w, h, 24, 24, 136, 136, 8);
+    const analysis = analyzeReferenceImage(inks, w, h, 24, 10);
+    const res = computeTrappedBallFillMask(analysis, null, 80, 80, {
+      expandPx: 2,
+      gapClosePx: 10,
+      tolerance: 24,
+      useReferenceLayers: true,
+    });
+    expect(res.mask[80 * w + 80]).toBe(1);
+    expect(res.mask[6 * w + 6]).toBe(0);
+    expect(res.mask[152 * w + 80]).toBe(0);
+  });
 });
 

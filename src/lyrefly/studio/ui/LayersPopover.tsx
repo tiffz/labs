@@ -1,6 +1,9 @@
 import AddIcon from '@mui/icons-material/Add';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import CheckBoxIcon from '@mui/icons-material/CheckBox';
+import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
+import CloseIcon from '@mui/icons-material/Close';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CreateNewFolderIcon from '@mui/icons-material/CreateNewFolderOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
@@ -10,6 +13,8 @@ import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import LayersClearIcon from '@mui/icons-material/LayersClear';
 import LockIcon from '@mui/icons-material/Lock';
 import MergeTypeIcon from '@mui/icons-material/MergeType';
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+import VerticalAlignCenterIcon from '@mui/icons-material/VerticalAlignCenter';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import Button from '@mui/material/Button';
@@ -17,6 +22,9 @@ import Checkbox from '@mui/material/Checkbox';
 import Divider from '@mui/material/Divider';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -28,22 +36,15 @@ import AppSlider from '../../../shared/components/AppSlider';
 import type { BlendModeId, CanvasLayerSpec } from '../types';
 
 const BLEND_MODES: Array<{ id: BlendModeId; label: string }> = [
-  { id: 'normal', label: 'Normal' },
-  { id: 'multiply', label: 'Multiply' },
-  { id: 'screen', label: 'Screen' },
-  { id: 'overlay', label: 'Overlay' },
-  { id: 'darken', label: 'Darken' },
-  { id: 'lighten', label: 'Lighten' },
-  { id: 'color-burn', label: 'Color Burn' },
-  { id: 'color-dodge', label: 'Color Dodge' },
-  { id: 'hard-light', label: 'Hard Light' },
-  { id: 'soft-light', label: 'Soft Light' },
-  { id: 'difference', label: 'Difference' },
-  { id: 'hue', label: 'Hue' },
-  { id: 'saturation', label: 'Saturation' },
-  { id: 'color', label: 'Color' },
-  { id: 'luminosity', label: 'Luminosity' },
+  { id: 'normal', label: 'Normal' }, { id: 'multiply', label: 'Multiply' }, { id: 'screen', label: 'Screen' },
+  { id: 'overlay', label: 'Overlay' }, { id: 'darken', label: 'Darken' }, { id: 'lighten', label: 'Lighten' },
+  { id: 'color-burn', label: 'Color burn' }, { id: 'color-dodge', label: 'Color dodge' },
+  { id: 'hard-light', label: 'Hard light' }, { id: 'soft-light', label: 'Soft light' },
+  { id: 'difference', label: 'Difference' }, { id: 'hue', label: 'Hue' },
+  { id: 'saturation', label: 'Saturation' }, { id: 'color', label: 'Color' }, { id: 'luminosity', label: 'Luminosity' },
 ];
+
+type PendingLayerConfirm = 'clear' | 'delete' | 'flatten' | null;
 
 export type LayersPopoverProps = {
   anchorEl: HTMLElement | null;
@@ -89,6 +90,9 @@ export function LayersPopover({
   const open = Boolean(anchorEl);
   const [dragLayerId, setDragLayerId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingLayerConfirm>(null);
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const soloPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soloTriggeredRef = useRef(false);
 
@@ -117,13 +121,29 @@ export function LayersPopover({
   const canMergeDown =
     Boolean(activeLayer && activeLayer.kind !== 'group' && !activeLayer.locked) &&
     liveLayers.slice(0, Math.max(0, activeIdxInDoc)).some((l) => l.kind === 'raster' && !l.locked);
+  const canFlatten = liveLayers.filter((l) => l.visible && !l.skipExport && l.kind !== 'group').length >= 2;
+
+  const handleClosePopover = (): void => {
+    setMoreAnchor(null);
+    setPendingConfirm(null);
+    onClose();
+  };
+
+  const confirmPendingAction = (): void => {
+    if (!activeLayer || !pendingConfirm) return;
+    if (pendingConfirm === 'clear') onClearLayer(activeLayer.id);
+    else if (pendingConfirm === 'delete') onDeleteLayer(activeLayer.id);
+    else if (pendingConfirm === 'flatten') onFlattenVisible();
+    setPendingConfirm(null);
+  };
 
   return (
     <AnchoredPopover
       open={open}
       anchorEl={anchorEl}
-      onClose={onClose}
+      onClose={handleClosePopover}
       placement="bottom-end"
+      transitionDuration={0}
       paperClassName="lyrefly-studio-popover lyrefly-studio-popover--wide"
       slotProps={{ paper: { 'data-testid': 'lyrefly-layers-popover' } as Record<string, unknown> }}
     >
@@ -132,7 +152,7 @@ export function LayersPopover({
           <Typography variant="subtitle2" component="h3">
             Layers
           </Typography>
-          <Stack direction="row" spacing={0.5}>
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
             <IconButton
               size="small"
               aria-label="New layer group"
@@ -151,6 +171,9 @@ export function LayersPopover({
             >
               New layer
             </Button>
+            <IconButton size="small" aria-label="Close layers popover" onClick={handleClosePopover}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
           </Stack>
         </Stack>
 
@@ -159,6 +182,14 @@ export function LayersPopover({
             const selected = layer.id === activeLayerId;
             const thumbUrl = layerThumbnails[layer.id];
             const isDropTarget = dropTargetId === layer.id && dragLayerId !== layer.id;
+            const hasBadges =
+              layer.clippedToBelow ||
+              layer.locked ||
+              layer.isReference ||
+              layer.alphaLock ||
+              layer.nonPhotoBlue ||
+              layer.skipExport ||
+              layer.blendMode !== 'normal';
             return (
               <li
                 key={layer.id}
@@ -210,7 +241,10 @@ export function LayersPopover({
                   }}
                   aria-pressed={selected}
                   className="lyrefly-layer-row__main"
-                  onClick={() => onSelectLayer(layer.id)}
+                  onClick={() => {
+                    setPendingConfirm(null);
+                    onSelectLayer(layer.id);
+                  }}
                   data-testid={`lyrefly-layer-row-${layer.id}`}
                 >
                   {layer.kind === 'group' ? (
@@ -220,22 +254,24 @@ export function LayersPopover({
                       {thumbUrl ? <img src={thumbUrl} alt="" /> : null}
                     </span>
                   )}
-                  <span className="lyrefly-layer-row__name">
-                    {layer.clippedToBelow ? '↳ ' : ''}
-                    {layer.name}
-                  </span>
-                  <span className="lyrefly-layer-row__badges">
-                    {layer.locked ? (
-                      <span className="lyrefly-layer-badge" title="Locked">
-                        <LockIcon sx={{ fontSize: 11, verticalAlign: '-1px' }} />
+                  <span className="lyrefly-layer-row__info">
+                    <span className="lyrefly-layer-row__name">{layer.name}</span>
+                    {hasBadges ? (
+                      <span className="lyrefly-layer-row__badges">
+                        {layer.clippedToBelow ? <span className="lyrefly-layer-badge">Clip ↓</span> : null}
+                        {layer.locked ? (
+                          <span className="lyrefly-layer-badge" title="Locked">
+                            <LockIcon sx={{ fontSize: 11, verticalAlign: '-1px' }} />
+                          </span>
+                        ) : null}
+                        {layer.isReference ? <span className="lyrefly-layer-badge">Ref</span> : null}
+                        {layer.alphaLock ? <span className="lyrefly-layer-badge">Alpha</span> : null}
+                        {layer.nonPhotoBlue ? <span className="lyrefly-layer-badge">Blue</span> : null}
+                        {layer.skipExport ? <span className="lyrefly-layer-badge">No export</span> : null}
+                        {layer.blendMode !== 'normal' ? (
+                          <span className="lyrefly-layer-badge">{layer.blendMode}</span>
+                        ) : null}
                       </span>
-                    ) : null}
-                    {layer.isReference ? <span className="lyrefly-layer-badge">Ref</span> : null}
-                    {layer.alphaLock ? <span className="lyrefly-layer-badge">Alpha</span> : null}
-                    {layer.nonPhotoBlue ? <span className="lyrefly-layer-badge">Blue</span> : null}
-                    {layer.skipExport ? <span className="lyrefly-layer-badge">Draft</span> : null}
-                    {layer.blendMode !== 'normal' ? (
-                      <span className="lyrefly-layer-badge">{layer.blendMode}</span>
                     ) : null}
                   </span>
                 </button>
@@ -281,29 +317,40 @@ export function LayersPopover({
         {activeLayer ? (
           <Stack spacing={1} sx={{ mt: 1.25 }}>
             <Divider />
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <TextField
-                size="small"
-                label="Layer name"
-                value={activeLayer.name}
-                onChange={(e) => onUpdateLayer(activeLayer.id, { name: e.target.value })}
-                sx={{ flex: 1 }}
-              />
-              {activeLayer.kind !== 'group' ? (
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-end' }}>
+              <div className="lyrefly-field-col" style={{ flex: 1 }}>
+                <label className="lyrefly-field-col__label" htmlFor="lyrefly-layer-name-input">
+                  Layer name
+                </label>
                 <TextField
-                  select
+                  id="lyrefly-layer-name-input"
                   size="small"
-                  label="Blend"
-                  value={activeLayer.blendMode}
-                  onChange={(e) => onUpdateLayer(activeLayer.id, { blendMode: e.target.value as BlendModeId })}
-                  sx={{ width: 124 }}
-                >
-                  {BLEND_MODES.map((m) => (
-                    <MenuItem key={m.id} value={m.id}>
-                      {m.label}
-                    </MenuItem>
-                  ))}
-                </TextField>
+                  value={activeLayer.name}
+                  onChange={(e) => onUpdateLayer(activeLayer.id, { name: e.target.value })}
+                  fullWidth
+                />
+              </div>
+              {activeLayer.kind !== 'group' ? (
+                <div className="lyrefly-field-col" style={{ width: 124 }}>
+                  <label className="lyrefly-field-col__label" htmlFor="lyrefly-layer-blend-select">
+                    Blend
+                  </label>
+                  <TextField
+                    id="lyrefly-layer-blend-select"
+                    select
+                    size="small"
+                    value={activeLayer.blendMode}
+                    onChange={(e) => onUpdateLayer(activeLayer.id, { blendMode: e.target.value as BlendModeId })}
+                    slotProps={{ select: { 'aria-label': 'Blend' } }}
+                    fullWidth
+                  >
+                    {BLEND_MODES.map((m) => (
+                      <MenuItem key={m.id} value={m.id}>
+                        {m.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </div>
               ) : null}
             </Stack>
 
@@ -367,102 +414,179 @@ export function LayersPopover({
                     }
                     label={<Typography variant="caption">Alpha lock</Typography>}
                   />
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={Boolean(activeLayer.nonPhotoBlue)}
-                        onChange={(_, c) => onUpdateLayer(activeLayer.id, { nonPhotoBlue: c })}
-                      />
-                    }
-                    label={<Typography variant="caption">Non-photo blue</Typography>}
-                  />
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={Boolean(activeLayer.skipExport)}
-                        onChange={(_, c) => onUpdateLayer(activeLayer.id, { skipExport: c })}
-                      />
-                    }
-                    label={<Typography variant="caption">Hide in export</Typography>}
-                  />
                 </>
               ) : null}
             </div>
 
-            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 0.5 }}>
-              <Stack direction="row" spacing={0.25}>
-                <IconButton
-                  size="small"
-                  aria-label="Move layer up"
-                  onClick={() => onMoveLayer(activeLayer.id, 'up')}
-                >
-                  <ArrowUpwardIcon fontSize="small" />
-                </IconButton>
-                <IconButton
-                  size="small"
-                  aria-label="Move layer down"
-                  onClick={() => onMoveLayer(activeLayer.id, 'down')}
-                >
-                  <ArrowDownwardIcon fontSize="small" />
-                </IconButton>
-                {activeLayer.kind !== 'group' ? (
-                  <IconButton
-                    size="small"
-                    aria-label="Duplicate layer"
-                    title="Duplicate layer"
-                    onClick={() => onDuplicateLayer(activeLayer.id)}
-                    data-testid="lyrefly-duplicate-layer-btn"
-                  >
-                    <ContentCopyIcon fontSize="small" />
-                  </IconButton>
-                ) : null}
-                {canMergeDown ? (
-                  <IconButton
-                    size="small"
-                    aria-label="Merge layer down"
-                    title="Merge layer down"
-                    onClick={() => onMergeLayerDown(activeLayer.id)}
-                    data-testid="lyrefly-merge-down-btn"
-                  >
-                    <MergeTypeIcon fontSize="small" />
-                  </IconButton>
-                ) : null}
-              </Stack>
-              <Stack direction="row" spacing={0.5}>
-                {liveLayers.filter((l) => l.visible && !l.skipExport && l.kind !== 'group').length >= 2 ? (
+            {pendingConfirm ? (
+              <Stack
+                direction="row"
+                spacing={0.75}
+                sx={{ alignItems: 'center', justifyContent: 'space-between', pt: 0.5 }}
+                data-testid="lyrefly-layer-confirm-bar"
+              >
+                <Typography variant="caption" color="error">
+                  {pendingConfirm === 'delete'
+                    ? `Delete "${activeLayer.name}"?`
+                    : pendingConfirm === 'clear'
+                      ? `Clear "${activeLayer.name}"?`
+                      : 'Flatten visible layers?'}
+                </Typography>
+                <Stack direction="row" spacing={0.5}>
                   <Button
                     size="small"
-                    color="inherit"
-                    onClick={onFlattenVisible}
-                    data-testid="lyrefly-flatten-layers-btn"
+                    variant="text"
+                    onClick={() => {
+                      setPendingConfirm(null);
+                      requestAnimationFrame(() => moreBtnRef.current?.focus());
+                    }}
                   >
-                    Flatten
+                    Cancel
                   </Button>
-                ) : null}
-                {activeLayer.kind === 'raster' ? (
                   <Button
                     size="small"
-                    color="inherit"
-                    startIcon={<LayersClearIcon fontSize="small" />}
-                    onClick={() => onClearLayer(activeLayer.id)}
-                  >
-                    Clear
-                  </Button>
-                ) : null}
-                {liveLayers.length > 1 ? (
-                  <Button
-                    size="small"
+                    variant="contained"
                     color="error"
-                    startIcon={<DeleteOutlineIcon fontSize="small" />}
-                    onClick={() => onDeleteLayer(activeLayer.id)}
+                    onClick={() => {
+                      confirmPendingAction();
+                      requestAnimationFrame(() => moreBtnRef.current?.focus());
+                    }}
                   >
-                    Delete
+                    Confirm
                   </Button>
-                ) : null}
+                </Stack>
               </Stack>
-            </Stack>
+            ) : (
+              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                <Stack direction="row" spacing={0.25}>
+                  <IconButton
+                    size="small"
+                    aria-label="Move layer up"
+                    onClick={() => onMoveLayer(activeLayer.id, 'up')}
+                  >
+                    <ArrowUpwardIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    aria-label="Move layer down"
+                    onClick={() => onMoveLayer(activeLayer.id, 'down')}
+                  >
+                    <ArrowDownwardIcon fontSize="small" />
+                  </IconButton>
+                  {activeLayer.kind !== 'group' ? (
+                    <IconButton
+                      size="small"
+                      aria-label="Duplicate layer"
+                      title="Duplicate layer"
+                      onClick={() => onDuplicateLayer(activeLayer.id)}
+                      data-testid="lyrefly-duplicate-layer-btn"
+                    >
+                      <ContentCopyIcon fontSize="small" />
+                    </IconButton>
+                  ) : null}
+                  {canMergeDown ? (
+                    <IconButton
+                      size="small"
+                      aria-label="Merge layer down"
+                      title="Merge layer down"
+                      onClick={() => onMergeLayerDown(activeLayer.id)}
+                      data-testid="lyrefly-merge-down-btn"
+                    >
+                      <MergeTypeIcon fontSize="small" />
+                    </IconButton>
+                  ) : null}
+                </Stack>
+                <IconButton
+                  ref={moreBtnRef}
+                  size="small"
+                  aria-label="More layer actions"
+                  aria-haspopup="menu"
+                  aria-expanded={Boolean(moreAnchor)}
+                  onClick={(e) => setMoreAnchor(e.currentTarget)}
+                  data-testid="lyrefly-layer-more-btn"
+                >
+                  <MoreHorizIcon fontSize="small" />
+                </IconButton>
+              </Stack>
+            )}
+
+            <Menu
+              anchorEl={moreAnchor}
+              open={Boolean(moreAnchor)}
+              onClose={() => setMoreAnchor(null)}
+              transitionDuration={0}
+            >
+              {activeLayer.kind !== 'group' ? [
+                <MenuItem
+                  key="non-photo-blue"
+                  onClick={() => {
+                    onUpdateLayer(activeLayer.id, { nonPhotoBlue: !activeLayer.nonPhotoBlue });
+                    setMoreAnchor(null);
+                  }}
+                >
+                  <ListItemIcon>
+                    {activeLayer.nonPhotoBlue ? (
+                      <CheckBoxIcon fontSize="small" color="primary" />
+                    ) : (
+                      <CheckBoxOutlineBlankIcon fontSize="small" />
+                    )}
+                  </ListItemIcon>
+                  <ListItemText>Non-photo blue</ListItemText>
+                </MenuItem>,
+                <MenuItem
+                  key="skip-export"
+                  onClick={() => {
+                    onUpdateLayer(activeLayer.id, { skipExport: !activeLayer.skipExport });
+                    setMoreAnchor(null);
+                  }}
+                >
+                  <ListItemIcon>
+                    {activeLayer.skipExport ? (
+                      <CheckBoxIcon fontSize="small" color="primary" />
+                    ) : (
+                      <CheckBoxOutlineBlankIcon fontSize="small" />
+                    )}
+                  </ListItemIcon>
+                  <ListItemText>Hide in export</ListItemText>
+                </MenuItem>,
+                <Divider key="div-flags" />,
+              ] : null}
+              {canFlatten ? (
+                <MenuItem
+                  onClick={() => {
+                    setMoreAnchor(null);
+                    setPendingConfirm('flatten');
+                  }}
+                  data-testid="lyrefly-flatten-layers-btn"
+                >
+                  <ListItemIcon><VerticalAlignCenterIcon fontSize="small" /></ListItemIcon>
+                  <ListItemText>Flatten visible</ListItemText>
+                </MenuItem>
+              ) : null}
+              {activeLayer.kind === 'raster' ? (
+                <MenuItem
+                  onClick={() => {
+                    setMoreAnchor(null);
+                    setPendingConfirm('clear');
+                  }}
+                >
+                  <ListItemIcon><LayersClearIcon fontSize="small" /></ListItemIcon>
+                  <ListItemText>Clear layer</ListItemText>
+                </MenuItem>
+              ) : null}
+              {liveLayers.length > 1 ? (
+                <MenuItem
+                  sx={{ color: 'error.main' }}
+                  onClick={() => {
+                    setMoreAnchor(null);
+                    setPendingConfirm('delete');
+                  }}
+                >
+                  <ListItemIcon sx={{ color: 'error.main' }}><DeleteOutlineIcon fontSize="small" /></ListItemIcon>
+                  <ListItemText>Delete layer</ListItemText>
+                </MenuItem>
+              ) : null}
+            </Menu>
           </Stack>
         ) : null}
       </div>

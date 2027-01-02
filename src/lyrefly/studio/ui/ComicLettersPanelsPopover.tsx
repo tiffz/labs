@@ -1,20 +1,17 @@
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlineOutlined';
+import CloseIcon from '@mui/icons-material/Close';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
-import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import Divider from '@mui/material/Divider';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import MenuItem from '@mui/material/MenuItem';
+import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { ReactElement } from 'react';
 
 import AnchoredPopover from '../../../shared/components/AnchoredPopover';
-import AppSlider from '../../../shared/components/AppSlider';
 import { PANEL_GRID_PRESETS } from '../engine/vectorComicLayer';
-import type { ComicBubbleKind, ComicSpeechBubble, ToolId } from '../types';
+import type { ComicBubbleKind, ToolId } from '../types';
 
 const BUBBLE_KINDS: Array<{ kind: ComicBubbleKind; label: string }> = [
   { kind: 'speech', label: 'Speech' },
@@ -29,14 +26,12 @@ export type ComicLettersPanelsPopoverProps = {
   onClose: () => void;
   activeTool: ToolId;
   onSelectTool: (tool: ToolId) => void;
+  hasPanels: boolean;
   clipToPanels: boolean;
   onToggleClipToPanels: (enabled: boolean) => void;
   onApplyPanelPreset: (rows: readonly number[]) => void;
   onClearPanels: () => void;
   onAddBubble: (kind: ComicBubbleKind) => void;
-  selectedBubble: ComicSpeechBubble | null;
-  onUpdateSelectedBubble: (patch: Partial<ComicSpeechBubble>) => void;
-  onDeleteSelectedBubble: () => void;
 };
 
 export function ComicLettersPanelsPopover({
@@ -44,14 +39,12 @@ export function ComicLettersPanelsPopover({
   onClose,
   activeTool,
   onSelectTool,
+  hasPanels,
   clipToPanels,
   onToggleClipToPanels,
   onApplyPanelPreset,
   onClearPanels,
   onAddBubble,
-  selectedBubble,
-  onUpdateSelectedBubble,
-  onDeleteSelectedBubble,
 }: ComicLettersPanelsPopoverProps): ReactElement {
   return (
     <AnchoredPopover
@@ -59,13 +52,19 @@ export function ComicLettersPanelsPopover({
       anchorEl={anchorEl}
       onClose={onClose}
       placement="bottom-end"
+      transitionDuration={0}
       paperClassName="lyrefly-studio-popover"
       slotProps={{ paper: { 'data-testid': 'lyrefly-panels-letters-popover' } as Record<string, unknown> }}
     >
       <div className="lyrefly-studio-popover__inner">
-        <Typography variant="subtitle2" component="h3" sx={{ mb: 0.75 }}>
-          Panels
-        </Typography>
+        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 0.75 }}>
+          <Typography variant="subtitle2" component="h3">
+            Panels
+          </Typography>
+          <IconButton size="small" aria-label="Close panels popover" onClick={onClose}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </Stack>
         <div className="lyrefly-chip-wrap">
           {PANEL_GRID_PRESETS.map((preset) => (
             <button
@@ -80,19 +79,28 @@ export function ComicLettersPanelsPopover({
           ))}
         </div>
 
-        <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center' }}>
-          <Button
-            size="small"
-            variant={activeTool === 'panel-cut' ? 'contained' : 'outlined'}
-            startIcon={<ContentCutIcon fontSize="small" />}
-            onClick={() => onSelectTool('panel-cut')}
+        <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center', justifyContent: 'space-between' }}>
+          <button
+            type="button"
+            aria-pressed={activeTool === 'panel-cut'}
+            className={`lyrefly-studio-chip lyrefly-studio-chip--with-icon ${activeTool === 'panel-cut' ? 'lyrefly-studio-chip--active' : ''}`}
+            onClick={() => {
+              onSelectTool('panel-cut');
+              onClose();
+            }}
             data-testid="lyrefly-tool-panel-cut"
           >
-            Cut panel
-          </Button>
-          <Button size="small" color="inherit" onClick={onClearPanels}>
+            <ContentCutIcon sx={{ fontSize: 15 }} />
+            <span>Cut panel</span>
+          </button>
+          <button
+            type="button"
+            disabled={!hasPanels}
+            className={`lyrefly-studio-chip ${hasPanels ? 'lyrefly-studio-chip--danger' : ''}`}
+            onClick={onClearPanels}
+          >
             Clear grid
-          </Button>
+          </button>
         </Stack>
 
         <FormControlLabel
@@ -104,23 +112,27 @@ export function ComicLettersPanelsPopover({
               onChange={(_, checked) => onToggleClipToPanels(checked)}
             />
           }
-          label={<Typography variant="body2">Clip art inside panel borders</Typography>}
+          label={<Typography variant="body2">Clip strokes inside panel borders</Typography>}
         />
 
         <Divider sx={{ my: 1.25 }} />
 
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 0.75 }}>
           <Typography variant="subtitle2" component="h3">
-            Lettering &amp; Bubbles
+            Lettering &amp; bubbles
           </Typography>
-          <Button
-            size="small"
-            variant={activeTool === 'letter' ? 'contained' : 'text'}
-            startIcon={<ChatBubbleOutlineIcon fontSize="small" />}
-            onClick={() => onSelectTool('letter')}
+          <button
+            type="button"
+            aria-pressed={activeTool === 'letter'}
+            className={`lyrefly-studio-chip lyrefly-studio-chip--with-icon ${activeTool === 'letter' ? 'lyrefly-studio-chip--active' : ''}`}
+            onClick={() => {
+              onSelectTool('letter');
+              onClose();
+            }}
           >
-            Move / edit
-          </Button>
+            <ChatBubbleOutlineIcon sx={{ fontSize: 15 }} />
+            <span>Move / edit</span>
+          </button>
         </Stack>
 
         <div className="lyrefly-chip-wrap">
@@ -129,71 +141,16 @@ export function ComicLettersPanelsPopover({
               key={item.kind}
               type="button"
               className="lyrefly-studio-chip"
-              onClick={() => onAddBubble(item.kind)}
+              onClick={() => {
+                onAddBubble(item.kind);
+                onClose();
+              }}
               data-testid={`lyrefly-add-bubble-${item.kind}`}
             >
               + {item.label}
             </button>
           ))}
         </div>
-
-        {selectedBubble ? (
-          <Stack spacing={1} sx={{ mt: 1.25 }} data-testid="lyrefly-selected-bubble-editor">
-            <Divider />
-            <TextField
-              label="Bubble text"
-              size="small"
-              multiline
-              minRows={2}
-              value={selectedBubble.text}
-              onChange={(e) => onUpdateSelectedBubble({ text: e.target.value })}
-              fullWidth
-            />
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <TextField
-                select
-                size="small"
-                label="Style"
-                value={selectedBubble.kind}
-                onChange={(e) => onUpdateSelectedBubble({ kind: e.target.value as ComicBubbleKind })}
-                sx={{ flex: 1 }}
-              >
-                {BUBBLE_KINDS.map((k) => (
-                  <MenuItem key={k.kind} value={k.kind}>
-                    {k.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <Button
-                size="small"
-                color="error"
-                startIcon={<DeleteOutlineIcon fontSize="small" />}
-                onClick={onDeleteSelectedBubble}
-              >
-                Remove
-              </Button>
-            </Stack>
-            <div className="lyrefly-studio-slider-row">
-              <div className="lyrefly-studio-slider-row__head">
-                <span>Font size</span>
-                <span className="lyrefly-studio-slider-row__val">{Math.round(selectedBubble.fontSize)} px</span>
-              </div>
-              <AppSlider
-                size="small"
-                min={14}
-                max={72}
-                step={1}
-                value={selectedBubble.fontSize}
-                aria-label="Bubble font size"
-                onChange={(e) => onUpdateSelectedBubble({ fontSize: Number(e.target.value) })}
-              />
-            </div>
-          </Stack>
-        ) : (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
-            Tip: Open the Script drawer to drop bubbles straight from dialogue lines.
-          </Typography>
-        )}
       </div>
     </AnchoredPopover>
   );

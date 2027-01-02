@@ -43,4 +43,19 @@ describe('buildComicSpreadViews', () => {
     expect(coverSpread?.left.imageUrl).toBe('outer');
     expect(coverSpread?.right).toBeUndefined();
   });
+
+  it('renders interior pages flagged isSpread as a single wide spread even with a single-page label', () => {
+    const views = buildComicSpreadViews([
+      { id: 'p1', label: 'Page 1', imageUrl: 'one', isSpread: false },
+      { id: 'p2', label: 'Page 2', imageUrl: 'two-spread', isSpread: true },
+      { id: 'p3', label: 'Page 3', imageUrl: 'three', isSpread: false },
+    ]);
+
+    const interiorSpread = views.find((view) => view.left.imageUrl === 'two-spread');
+    expect(interiorSpread).toBeDefined();
+    expect(interiorSpread?.isSpread).toBe(true);
+    expect(interiorSpread?.right).toBeUndefined();
+    const trailingPage = views.find((view) => view.left.imageUrl === 'three' || view.right?.imageUrl === 'three');
+    expect(trailingPage).toBeDefined();
+  });
 });
