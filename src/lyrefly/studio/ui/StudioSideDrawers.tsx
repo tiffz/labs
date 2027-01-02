@@ -366,7 +366,11 @@ export function StudioSideDrawers({
                 project={project}
                 document={scriptDoc}
                 onDocumentSaved={(saved) => {
-                  setScriptTab('edit');
+                  setTabOverride((prev) =>
+                    prev && prev.drawer === openDrawer && prev.projectId === projectKey
+                      ? prev
+                      : { drawer: openDrawer, projectId: projectKey, tab: 'edit' },
+                  );
                   onScriptSaved(saved);
                 }}
                 variant="embedded"

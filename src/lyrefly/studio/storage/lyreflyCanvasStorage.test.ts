@@ -270,9 +270,69 @@ describe('lyreflyCanvasStorage (Dexie v8 + ADR 0033 zero-data-loss invariants)',
     expect(dupTiles).toHaveLength(1);
     expect(dupTiles[0]?.contentHash).toBe('99aabbcc');
 
+    // Original page canvas doc and tile stay intact.
+    expect((await lyreflyDb.pageCanvasDocs.get(page1.id))?.paperColor).toBe('#131d22');
+    expect(await lyreflyDb.canvasTileBlobs.where('pageNodeId').equals(page1.id).count()).toBe(1);
+
     const refreshedProject = await lyreflyDb.projects.get(project.id);
     expect(refreshedProject?.layoutOrder.indexOf(duplicated.id)).toBe(
       (refreshedProject?.layoutOrder.indexOf(page1.id) ?? -2) + 1,
     );
+  });
+
+  it('duplicates legacy revision pages independently and keeps unhydrated remote tile driveFileIds recoverable', async () => {
+    const project = createBlankComicProject();
+    await lyreflyDb.projects.put(project);
+    const legacyPage = await createPageNode(project, 'Legacy Page');
+    const legacyFile = new File([SAMPLE_PNG], 'legacy-page.png', { type: 'image/png' });
+    const rev = await addPageRevisionFromFile(legacyPage, legacyFile, 'Initial upload');
+    const freshLegacyPage = (await lyreflyDb.pageNodes.get(legacyPage.id))!;
+
+    // 1. Legacy page without a pageCanvasDocs row clones its PageRevision + blob independently.
+    const dupLegacy = await duplicatePageNodeWithCanvas(project, freshLegacyPage);
+    expect(dupLegacy.activeRevisionId).toBeTruthy();
+    expect(dupLegacy.activeRevisionId).not.toBe(rev.id);
+    const dupRev = await lyreflyDb.pageRevisions.get(dupLegacy.activeRevisionId!);
+    expect(dupRev?.pageNodeId).toBe(dupLegacy.id);
+    expect(await lyreflyDb.revisionBlobs.get(dupLegacy.activeRevisionId!)).toBeDefined();
+
+    // 2. Canvas doc with an unhydrated remote tile and linked-revision layer preserves driveFileId & remaps linkedRevisionId.
+    const syncedPage = await createPageNode(project, 'Synced Page');
+    const syncedFile = new File([SAMPLE_PNG], 'linked.png', { type: 'image/png' });
+    const linkedRev = await addPageRevisionFromFile(syncedPage, syncedFile, 'Linked art');
+    const doc = await getOrCreatePageCanvasDoc(project, syncedPage);
+    const inks = doc.layers.find((l) => l.id === 'layer-inks')!;
+    inks.tileRefs = {
+      '0_0': {
+        version: 1,
+        contentHash: 'remote-hash',
+        driveFileId: 'drive-tile-xyz',
+        empty: false,
+        updatedAt: doc.updatedAt,
+      },
+    };
+    doc.layers.push({
+      id: 'layer-linked',
+      name: 'Imported art',
+      kind: 'linked-revision',
+      linkedRevisionId: linkedRev.id,
+      visible: true,
+      opacity: 1,
+      blendMode: 'normal',
+      clippedToBelow: false,
+      isReference: false,
+      alphaLock: false,
+      updatedAt: doc.updatedAt,
+    });
+    await lyreflyDb.pageCanvasDocs.put(doc);
+
+    const dupSynced = await duplicatePageNodeWithCanvas(project, (await lyreflyDb.pageNodes.get(syncedPage.id))!);
+    const dupSyncedDoc = await lyreflyDb.pageCanvasDocs.get(dupSynced.id);
+    const dupInks = dupSyncedDoc?.layers.find((l) => l.id === 'layer-inks');
+    expect(dupInks?.tileRefs?.['0_0']?.driveFileId).toBe('drive-tile-xyz');
+    const dupLinked = dupSyncedDoc?.layers.find((l) => l.id === 'layer-linked');
+    expect(dupLinked?.linkedRevisionId).toBeTruthy();
+    expect(dupLinked?.linkedRevisionId).not.toBe(linkedRev.id);
+    expect(await lyreflyDb.revisionBlobs.get(dupLinked!.linkedRevisionId!)).toBeDefined();
   });
 });
