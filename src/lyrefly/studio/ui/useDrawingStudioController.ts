@@ -143,6 +143,8 @@ export function useDrawingStudioController({
   const [hasLayerStrokeLog, setHasLayerStrokeLog] = useState(false);
   const [engineMounted, setEngineMounted] = useState(false);
   const [loadedTargetKey, setLoadedTargetKey] = useState<string | null>(null);
+  const [loadErrorState, setLoadErrorState] = useState<{ key: string; message: string } | null>(null);
+  const [loadRetryNonce, setLoadRetryNonce] = useState(0);
 
   const effectiveKit = brandKit ?? DEFAULT_BRAND_KIT;
   const brushQa = useBrushQaDebug(engineRef, engineMounted, activeBrush);
@@ -212,7 +214,7 @@ export function useDrawingStudioController({
       } finally {
         if (inFlightSaveRef.current === next) {
           inFlightSaveRef.current = null;
-          if (updateUi) setSaving(false);
+          setSaving(false);
         }
       }
     },
@@ -247,6 +249,7 @@ export function useDrawingStudioController({
       },
       onDocChange: (nextDoc) => {
         setDoc(nextDoc);
+        setClipToPanelsState(Boolean(nextDoc.clipToPanels));
         scheduleSave();
       },
       onColorPicked: (hex) => {
@@ -361,6 +364,7 @@ export function useDrawingStudioController({
       if (cancelled) return;
       loadedTargetKeyRef.current = targetKey;
       engine.fitToView();
+      setLoadErrorState(null);
       setLoadedTargetKey(targetKey);
       const inksId =
         targetDoc.layers.find((l) => l.id === 'layer-inks' && !l.deletedAt)?.id ??
@@ -372,11 +376,17 @@ export function useDrawingStudioController({
       }
     };
 
-    void loadTarget();
+    void loadTarget().catch((err: unknown) => {
+      if (cancelled) return;
+      setLoadErrorState({
+        key: targetKey,
+        message: err instanceof Error ? err.message : 'Could not load this page.',
+      });
+    });
     return () => {
       cancelled = true;
     };
-  }, [expectedTargetKey, flushSaveForEngine, mode, sketchSeedId]);
+  }, [expectedTargetKey, flushSaveForEngine, loadRetryNonce, mode, sketchSeedId]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -571,7 +581,15 @@ export function useDrawingStudioController({
     exportCurrentPagePng: async () => { if (engineRef.current) await exportEnginePageToPng(engineRef.current, project, activePage, sketchTitle); },
     exportCurrentPagePsd: async () => { if (engineRef.current) await exportEnginePageToPsd(engineRef.current, project, activePage, sketchTitle); },
     importCanvasFile: async (file: File) => { if (engineRef.current) { await importFileIntoEngine(engineRef.current, file); await flushSave(); } },
-    isLoadingDocument: Boolean(expectedTargetKey && loadedTargetKey !== expectedTargetKey),
+    loadError: loadErrorState?.key === expectedTargetKey ? loadErrorState.message : null,
+    retryLoad: () => {
+      loadedTargetKeyRef.current = null;
+      setLoadErrorState(null);
+      setLoadRetryNonce((n) => n + 1);
+    },
+    isLoadingDocument: Boolean(
+      expectedTargetKey && loadedTargetKey !== expectedTargetKey && loadErrorState?.key !== expectedTargetKey,
+    ),
     brushQa, flushSave,
   };
 }

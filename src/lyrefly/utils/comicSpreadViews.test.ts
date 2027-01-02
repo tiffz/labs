@@ -58,4 +58,14 @@ describe('buildComicSpreadViews', () => {
     const trailingPage = views.find((view) => view.left.imageUrl === 'three' || view.right?.imageUrl === 'three');
     expect(trailingPage).toBeDefined();
   });
+
+  it('reserves explicit spread page pairs before allocating earlier unnumbered spreads', () => {
+    const views = buildComicSpreadViews([
+      { id: 's1', label: 'Page 1', imageUrl: 'first-spread', isSpread: true },
+      { id: 's2', label: 'Page 2 - Page 3', imageUrl: 'explicit-spread', isSpread: true },
+    ]);
+
+    expect(views.some((v) => v.left.imageUrl === 'first-spread')).toBe(true);
+    expect(views.some((v) => v.left.imageUrl === 'explicit-spread')).toBe(true);
+  });
 });

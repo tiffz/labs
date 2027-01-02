@@ -51,6 +51,7 @@ export type BookAndExportSheetProps = {
   onImportCanvasFile: (file: File) => Promise<void>;
   onSendSketchToComic?: (targetProject: ComicProject, targetKind: 'page' | 'reference') => Promise<void>;
   onDeleteComic?: () => Promise<void>;
+  isLoadingDocument?: boolean;
 };
 
 export function BookAndExportSheet({
@@ -72,6 +73,7 @@ export function BookAndExportSheet({
   onImportCanvasFile,
   onSendSketchToComic,
   onDeleteComic,
+  isLoadingDocument = false,
 }: BookAndExportSheetProps): ReactElement {
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -212,7 +214,7 @@ export function BookAndExportSheet({
                     size="small"
                     variant="contained"
                     startIcon={<DownloadIcon fontSize="small" />}
-                    disabled={Boolean(busyLabel)}
+                    disabled={Boolean(busyLabel) || isLoadingDocument}
                     onClick={() => void runExport(mode === 'comic' ? 'Page PNG' : 'PNG image', onExportPng)}
                     data-testid="lyrefly-export-png-btn"
                   >
@@ -227,7 +229,7 @@ export function BookAndExportSheet({
                   size="small"
                   variant={onExportPng ? 'outlined' : 'contained'}
                   startIcon={<DownloadIcon fontSize="small" />}
-                  disabled={Boolean(busyLabel)}
+                  disabled={Boolean(busyLabel) || isLoadingDocument}
                   onClick={() => void runExport('Layered PSD export', onExportPsd)}
                   data-testid="lyrefly-export-psd-btn"
                 >

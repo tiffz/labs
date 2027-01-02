@@ -58,7 +58,8 @@ async function inspectCoverImage(url: string): Promise<{ blank: boolean; landsca
             return;
           }
         }
-        resolve({ blank: true, landscape });
+        const isBlankStubPixel = a0 < 16 || (r0 >= 245 && g0 >= 245 && b0 >= 245);
+        resolve({ blank: isBlankStubPixel, landscape });
       } catch {
         resolve({ blank: false, landscape });
       }

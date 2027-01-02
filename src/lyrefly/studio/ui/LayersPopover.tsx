@@ -519,6 +519,8 @@ export function LayersPopover({
               {activeLayer.kind !== 'group' ? [
                 <MenuItem
                   key="non-photo-blue"
+                  role="menuitemcheckbox"
+                  aria-checked={Boolean(activeLayer.nonPhotoBlue)}
                   onClick={() => {
                     onUpdateLayer(activeLayer.id, { nonPhotoBlue: !activeLayer.nonPhotoBlue });
                     setMoreAnchor(null);
@@ -535,6 +537,8 @@ export function LayersPopover({
                 </MenuItem>,
                 <MenuItem
                   key="skip-export"
+                  role="menuitemcheckbox"
+                  aria-checked={Boolean(activeLayer.skipExport)}
                   onClick={() => {
                     onUpdateLayer(activeLayer.id, { skipExport: !activeLayer.skipExport });
                     setMoreAnchor(null);

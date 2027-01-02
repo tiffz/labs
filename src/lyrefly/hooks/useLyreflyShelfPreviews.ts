@@ -104,7 +104,7 @@ export function useLyreflyShelfPreviews(projects: ComicProject[]): {
       const orderedNodes = project.layoutOrder.map((id) => byId.get(id)).filter((n): n is PageNode => Boolean(n));
       const hasCanvasOnCover = Boolean(coverNode && compositePageIds.has(coverNode.id));
       const fallbackArtNode =
-        !hasCanvasOnCover && !coverNode?.activeRevisionId
+        !hasCanvasOnCover && !coverNode?.activeRevisionId && !project.coverRef
           ? orderedNodes.find((n) => compositePageIds.has(n.id) || Boolean(n.activeRevisionId))
           : undefined;
       const previewNode = fallbackArtNode ?? coverNode;

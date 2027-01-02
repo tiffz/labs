@@ -145,7 +145,7 @@ export function ShelfComicCard({
         <DialogTitle>Delete comic?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            Remove &ldquo;{project.title}&rdquo; and its pages from this device.
+            Remove &ldquo;{project.title}&rdquo; and its pages? This deletes it here and from synced devices on your next Drive sync.
           </Typography>
         </DialogContent>
         <DialogActions>

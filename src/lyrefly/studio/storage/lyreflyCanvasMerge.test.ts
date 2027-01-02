@@ -209,6 +209,19 @@ describe('mergeLyreflyCanvasDoc (ADR 0033 B2)', () => {
     expect(mergedInks?.groupId).toBe('grp-inks');
     expect(mergedInks?.blendMode).toBe('soft-light');
   });
+
+  it('merges clipToPanels with explicit true/false winning on newer doc and preserving prior value when omitted', () => {
+    const localOn = { ...baseDoc(), clipToPanels: true, updatedAt: T1 };
+    const remoteOlderClient = { ...baseDoc(), updatedAt: T2 };
+    expect(mergeLyreflyCanvasDoc(localOn, remoteOlderClient).doc.clipToPanels).toBe(true);
+
+    const remoteExplicitOff = { ...baseDoc(), clipToPanels: false, updatedAt: T2 };
+    expect(mergeLyreflyCanvasDoc(localOn, remoteExplicitOff).doc.clipToPanels).toBe(false);
+
+    const localOff = { ...baseDoc(), clipToPanels: false, updatedAt: T1 };
+    const remoteExplicitOn = { ...baseDoc(), clipToPanels: true, updatedAt: T2 };
+    expect(mergeLyreflyCanvasDoc(localOff, remoteExplicitOn).doc.clipToPanels).toBe(true);
+  });
 });
 
 describe('BrandKit & CharacterPalettes merge policies (ADR 0033 B5)', () => {

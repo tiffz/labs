@@ -46,15 +46,16 @@ export function BubbleEditBar({
       aria-label="Edit selected speech bubble"
       data-testid="lyrefly-bubble-edit-bar"
     >
-      <input
-        type="text"
+      <textarea
+        rows={1}
         className="lyrefly-bubble-edit-bar__input"
         aria-label="Speech bubble text"
         value={bubble.text}
         placeholder="Type dialogue…"
         onChange={(e) => onUpdate({ text: e.target.value })}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === 'Escape') {
+          if (e.nativeEvent.isComposing) return;
+          if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') {
             e.preventDefault();
             onDone();
           }

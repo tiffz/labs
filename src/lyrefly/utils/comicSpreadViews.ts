@@ -49,9 +49,24 @@ function lyreflyPagesToBookletInputs(pages: readonly ComicPreviewPage[]): {
     if (pageNumber >= nextFallbackPage) nextFallbackPage = pageNumber + 1;
   };
 
-  for (const page of pages) {
+  // Pass 1: reserve explicit spread page pairs first so earlier unnumbered spreads
+  // never steal slots claimed by an explicit spread like "Page 2 - Page 3".
+  const explicitPairByIndex = new Map<number, [number, number]>();
+  for (let i = 0; i < pages.length; i += 1) {
+    const page = pages[i]!;
+    if (!page.isSpread) continue;
+    const explicitPair = spreadLabelsToPagePair(page.label);
+    if (explicitPair) {
+      explicitPairByIndex.set(i, explicitPair);
+      usedNumbers.add(explicitPair[0]);
+      usedNumbers.add(explicitPair[1]);
+    }
+  }
+
+  for (let i = 0; i < pages.length; i += 1) {
+    const page = pages[i]!;
     if (page.isSpread) {
-      const explicitPair = spreadLabelsToPagePair(page.label);
+      const explicitPair = explicitPairByIndex.get(i);
       if (explicitPair) {
         spreadSlots.push({ id: page.id, pages: explicitPair, imageUrl: page.imageUrl });
         reserveNumber(explicitPair[0]);

@@ -178,14 +178,16 @@ export function LyreflyComicBookPreview({
         }
 
         let printedNum = 1;
+        const isCoverLabel = (name: string): boolean =>
+          /^(front\s*cover|inner\s*front|inner\s*back|back\s*cover|front|cover|back|rear)$/i.test(name);
         const formatLabel = (node: PageNode): string => {
           const raw = node.displayName?.trim() || '';
           const isDefault = !raw || /^Page\s+\d+$/i.test(raw);
-          const label = isDefault
-            ? node.isSpread
-              ? `Pages ${printedNum}–${printedNum + 1}`
-              : `Page ${printedNum}`
-            : raw;
+          if (!isDefault) {
+            if (!isCoverLabel(raw)) printedNum += node.isSpread ? 2 : 1;
+            return raw;
+          }
+          const label = node.isSpread ? `Pages ${printedNum}–${printedNum + 1}` : `Page ${printedNum}`;
           printedNum += node.isSpread ? 2 : 1;
           return label;
         };
@@ -193,7 +195,7 @@ export function LyreflyComicBookPreview({
         const labelById = new Map(orderedNodes.map((n) => [n.id, formatLabel(n)]));
         const nextPages: ComicPreviewPage[] = loaded.map((page) => ({
           id: page.node.id,
-          label: labelById.get(page.node.id) ?? page.node.displayName?.trim() ?? 'Page',
+          label: page.node.displayName?.trim() || labelById.get(page.node.id) || 'Page',
           imageUrl: page.dataUrl,
           isSpread: page.node.isSpread,
         }));

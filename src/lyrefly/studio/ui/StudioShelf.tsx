@@ -346,7 +346,7 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
             <h2 id="lyrefly-comics-heading" className="lyrefly-shelf-section__title">
               Your comics
             </h2>
-            {liveProjects.length >= 4 ? (
+            {liveProjects.length >= 4 || searchQuery.trim().length > 0 ? (
               <TextField
                 size="small"
                 placeholder="Search comics…"
@@ -562,7 +562,16 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
               </div>
             ) : null}
             <Typography variant="caption" color="text.secondary">
-              Starts at Digest 5.5″ × 8.5″ · 300 DPI. Change anytime in Book &amp; print.
+              {(() => {
+                const chosenSeries = activeSeries.find((s) => s.id === newComicSeriesId);
+                const chosenPreset = chosenSeries?.brandKit?.defaultPrintPresetId
+                  ? trimPresetById(chosenSeries.brandKit.defaultPrintPresetId)
+                  : undefined;
+                if (chosenPreset) {
+                  return `Starts at ${chosenPreset.name} (${chosenPreset.width}″ × ${chosenPreset.height}″) · 300 DPI. Change anytime in Book & print.`;
+                }
+                return 'Starts at Digest 5.5″ × 8.5″ · 300 DPI. Change anytime in Book & print.';
+              })()}
             </Typography>
           </Stack>
         </DialogContent>

@@ -335,7 +335,14 @@ export default function DrawingStudio({
             </div>
           ) : null}
 
-          {isCanvasLoading ? (
+          {ctrl.loadError ? (
+            <div className="lyrefly-studio-loading-overlay" role="alert" data-testid="lyrefly-canvas-load-error">
+              <span>{ctrl.loadError}</span>
+              <button type="button" className="lyrefly-studio-chip" onClick={ctrl.retryLoad}>
+                Retry
+              </button>
+            </div>
+          ) : isCanvasLoading ? (
             <div className="lyrefly-studio-loading-overlay" role="status" aria-live="polite" data-testid="lyrefly-canvas-loading">
               <CircularProgress size={20} />
               <span>Loading page…</span>
@@ -558,6 +565,7 @@ export default function DrawingStudio({
         onExportPng={ctrl.exportCurrentPagePng}
         onExportPsd={ctrl.exportCurrentPagePsd}
         onImportCanvasFile={ctrl.importCanvasFile}
+        isLoadingDocument={isCanvasLoading}
         onSendSketchToComic={
           mode === 'sketch' && sketchSeedId
             ? async (targetProject: ComicProject, kind) => {

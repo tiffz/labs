@@ -222,10 +222,14 @@ export function mergeLyreflyCanvasDoc(
     (remote.compositeUpdatedAt ?? '') > (local.compositeUpdatedAt ?? '');
   const useLocalComposite = !preferRemoteComposite && Boolean(local.compositeHash);
 
+  const newerDoc = remote.updatedAt > local.updatedAt ? remote : local;
+  const olderDoc = remote.updatedAt > local.updatedAt ? local : remote;
+
   return {
     doc: {
-      ...(remote.updatedAt > local.updatedAt ? remote : local),
+      ...newerDoc,
       schemaVersion: 1,
+      clipToPanels: newerDoc.clipToPanels ?? olderDoc.clipToPanels,
       layers: mergedLayers,
       compositeHash: useLocalComposite ? local.compositeHash : remote.compositeHash,
       compositeDriveFileId: useLocalComposite

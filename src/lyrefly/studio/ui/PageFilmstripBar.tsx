@@ -295,7 +295,19 @@ export function PageFilmstripBar({
         <DialogTitle id="lyrefly-delete-page-title">Delete page?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            Delete “{confirmDeleteNode?.displayName || 'this page'}” and its artwork from this comic?
+            {(() => {
+              if (!confirmDeleteNode) return 'Delete this page and its artwork from this comic?';
+              const idx = pages.findIndex((p) => p.id === confirmDeleteNode.id);
+              const startPage = idx >= 0 ? (startPages[idx] ?? idx + 1) : 1;
+              const raw = confirmDeleteNode.displayName?.trim() || '';
+              const isDefault = !raw || /^Page\s+\d+$/i.test(raw);
+              const label = isDefault
+                ? confirmDeleteNode.isSpread
+                  ? `Pages ${startPage}–${startPage + 1}`
+                  : `Page ${startPage}`
+                : raw;
+              return `Delete “${label}” and its artwork from this comic?`;
+            })()}
           </Typography>
         </DialogContent>
         <DialogActions>

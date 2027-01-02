@@ -91,7 +91,7 @@ export function StudioTopBar({
   onColorDropCommit,
   onColorDropCancel,
 }: StudioTopBarProps): ReactElement {
-  const isCompactPhone = useMediaQuery('(max-width: 599px)');
+  const isCompactPhone = useMediaQuery('(max-width: 720px)');
   const isCompactPillWidth = useMediaQuery('(max-width: 900px)');
   const [phoneMenuAnchor, setPhoneMenuAnchor] = useState<HTMLElement | null>(null);
   const phoneMoreRef = useRef<HTMLButtonElement | null>(null);
@@ -134,6 +134,8 @@ export function StudioTopBar({
     if (phoneMoreRef.current) onTogglePopover(kind, phoneMoreRef.current);
   };
 
+  const hideTitleInput = isCompactPhone && !isPocket && mode !== 'sketch';
+
   return (
     <header
       className={`lyrefly-studio-topbar ${isPocket ? 'lyrefly-studio-topbar--pocket' : ''}`}
@@ -150,23 +152,23 @@ export function StudioTopBar({
             <ArrowBackIcon fontSize="small" />
           </IconButton>
         </Tooltip>
-        {!isCompactPhone || isPocket || mode === 'sketch' ? (
-          <input
-            type="text"
-            className="lyrefly-studio-title-input"
-            aria-label={mode === 'comic' ? 'Comic title' : 'Sketch title'}
-            defaultValue={titleDefaultValue}
-            key={titleKey}
-            placeholder={mode === 'sketch' ? 'Untitled sketch' : 'Untitled comic'}
-            onBlur={(e) => onTitleBlur(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                onTitleBlur(e.currentTarget.value);
-                e.currentTarget.blur();
-              }
-            }}
-          />
-        ) : null}
+        <input
+          type="text"
+          hidden={hideTitleInput}
+          className="lyrefly-studio-title-input"
+          aria-label={mode === 'comic' ? 'Comic title' : 'Sketch title'}
+          defaultValue={titleDefaultValue}
+          key={titleKey}
+          placeholder={mode === 'sketch' ? 'Untitled sketch' : 'Untitled comic'}
+          onBlur={(e) => onTitleBlur(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'Enter') {
+              onTitleBlur(e.currentTarget.value);
+              e.currentTarget.blur();
+            }
+          }}
+        />
         {mode === 'comic' && !isPocket ? (
           <button
             type="button"

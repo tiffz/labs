@@ -28,7 +28,13 @@ export class FlattingWorkerClient {
   private nextId = 1;
   private pending = new Map<
     number,
-    { req: FlattingWorkerRequest; resolve: (res: FlattingWorkerResponse) => void; reject: (err: Error) => void }
+    {
+      req: FlattingWorkerRequest;
+      transferred: boolean;
+      resolve: (res: FlattingWorkerResponse) => void;
+      resolveFallback: (res: FlattingWorkerResponse) => void;
+      reject: (err: Error) => void;
+    }
   >();
   private lastEpochKey: string | null = null;
   private lastTolerance: number | null = null;
@@ -57,10 +63,14 @@ export class FlattingWorkerClient {
         this.lastEpochKey = null;
         this.lastTolerance = null;
         for (const p of pendingEntries) {
+          if (p.transferred) {
+            p.reject(new Error('Flatting worker failed after transferring pixel buffers'));
+            continue;
+          }
           try {
             const res = executeFlattingRequest(this.fallbackCache, p.req);
             if (res.op === 'error') p.reject(new Error(res.message));
-            else p.resolve(res);
+            else p.resolveFallback(res);
           } catch (err) {
             p.reject(err instanceof Error ? err : new Error('Flatting fallback failed'));
           }
@@ -95,18 +105,6 @@ export class FlattingWorkerClient {
     }
 
     return new Promise<FlattingWorkerResponse>((resolve, reject) => {
-      this.pending.set(req.id, {
-        req,
-        resolve: (res) => {
-          if (req.op !== 'clear-cache') {
-            this.lastEpochKey = req.epochKey;
-            this.lastTolerance = Math.round(req.tolerance);
-          }
-          resolve(res);
-        },
-        reject,
-      });
-
       // Avoid detaching buffers until worker has proved alive (after first successful op),
       // so fallback on cold-start worker errors still has intact pixel arrays.
       const transfer: Transferable[] = [];
@@ -114,6 +112,20 @@ export class FlattingWorkerClient {
         if ('refData' in req && req.refData) transfer.push(req.refData.buffer);
         if ('flatData' in req && req.flatData) transfer.push(req.flatData.buffer);
       }
+      this.pending.set(req.id, {
+        req,
+        transferred: transfer.length > 0,
+        resolve: (res) => {
+          if (req.op !== 'clear-cache') {
+            this.lastEpochKey = req.epochKey;
+            this.lastTolerance = Math.round(req.tolerance);
+          }
+          resolve(res);
+        },
+        resolveFallback: resolve,
+        reject,
+      });
+
       worker.postMessage(req, transfer);
     });
   }

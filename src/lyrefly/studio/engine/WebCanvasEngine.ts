@@ -112,8 +112,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
       swapDocumentState: (nextDoc, nextActiveLayerId) => {
         const prev = { doc: this.doc, activeLayerId: this.activeLayerId };
         this.doc = nextDoc;
+        this.clipToPanels = Boolean(nextDoc.clipToPanels);
         this.activeLayerId = nextActiveLayerId;
         this.structureEpoch += 1;
+        this.projectionCache.invalidate();
         void preloadDocumentTextures(this.doc, this.loader, this.textureImageCache, () => this.scheduleRender());
         this.callbacks.onDocChange?.(this.getDocument());
         return prev;
@@ -241,7 +243,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     } else if ((tool === 'pen' || tool === 'eraser') && this.autoFlattedFromLayerId && this.activeLayerId === 'layer-flats') {
       const prev = this.doc.layers.find((l) => l.id === this.autoFlattedFromLayerId && !l.deletedAt && l.kind === 'raster');
       this.autoFlattedFromLayerId = null;
-      if (prev && !isLayerEffectivelyLocked(this.doc, prev)) { this.activeLayerId = prev.id; this.callbacks.onNotice?.(`Back on ${prev.name} layer`); this.emitState(); }
+      if (prev) { this.activeLayerId = prev.id; this.callbacks.onNotice?.(`Back on ${prev.name} layer`); this.emitState(); }
     }
     if (this.quickShape.dismissSession()) this.emitState();
     this.scheduleRender();
@@ -483,13 +485,16 @@ export class WebCanvasEngine implements CanvasEnginePort {
     return filled;
   }
   private flattingTargetLayer(checkLock: boolean): CanvasLayerSpec | null {
-    const cur = checkLock ? this.editableRasterLayer() : this.activeRasterLayer();
+    const cur = this.activeRasterLayer();
     if (!cur) return null;
-    if (cur.isReference) {
-      const flats = this.doc.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster');
-      if (flats && (!checkLock || !isLayerEffectivelyLocked(this.doc, flats))) return flats;
+    const target = cur.isReference
+      ? (this.doc.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster') ?? cur)
+      : cur;
+    if (checkLock && isLayerEffectivelyLocked(this.doc, target)) {
+      this.callbacks.onNotice?.(`${target.name} is locked`);
+      return null;
     }
-    return cur;
+    return target;
   }
   async huntMissedFlatPockets(): Promise<number> {
     const layer = this.flattingTargetLayer(false);

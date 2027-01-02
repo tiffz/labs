@@ -272,6 +272,7 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
 
     // 5. Add a Speech bubble, deselect it, and confirm the full enclosing oval border renders above the text (not just a detached tail).
     await page.getByTestId('lyrefly-studio-tool-panels').click();
+    await page.getByRole('button', { name: 'Clear grid' }).click();
     await page.getByTestId('lyrefly-add-bubble-speech').click();
     await expect(page.getByTestId('lyrefly-bubble-edit-bar')).toBeVisible();
     await page.getByRole('button', { name: 'Done editing bubble' }).click();

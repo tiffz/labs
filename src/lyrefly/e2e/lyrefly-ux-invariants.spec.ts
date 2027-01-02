@@ -16,13 +16,13 @@ async function assertNoHorizontalOverflow(page: Page, context: string): Promise<
 }
 
 async function assertNoPurpleSliders(scope: Locator, context: string): Promise<void> {
-  const purples = await scope.locator('.app-slider, .MuiSlider-track, .MuiSlider-thumb').evaluateAll(
-    (els, purpleRgb) =>
-      els
-        .filter((el) => {
-          const r = el.getBoundingClientRect();
-          return r.width > 0 && r.height > 0;
-        })
+  const { totalVisible, purples } = await scope.locator('.app-slider, .MuiSlider-track, .MuiSlider-thumb').evaluateAll(
+    (els, purpleRgb) => {
+      const visible = els.filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+      const matches = visible
         .map((el) => {
           const cs = getComputedStyle(el);
           return {
@@ -31,9 +31,12 @@ async function assertNoPurpleSliders(scope: Locator, context: string): Promise<v
             bg: cs.backgroundColor,
           };
         })
-        .filter((s) => s.color === purpleRgb || s.bg === purpleRgb),
+        .filter((s) => s.color === purpleRgb || s.bg === purpleRgb);
+      return { totalVisible: visible.length, purples: matches };
+    },
     PURPLE_FALLBACK_RGB,
   );
+  expect(totalVisible, `${context}: expected at least one visible slider`).toBeGreaterThan(0);
   expect(purples, `${context}: sliders must inherit Lyrefly charcoal tokens, never #7c3aed`).toEqual([]);
 }
 
@@ -244,10 +247,11 @@ test.describe('Lyrefly UX & Layout Invariants', () => {
     const layersPop = page.getByTestId('lyrefly-layers-popover');
     await expect(layersPop).toBeVisible();
     await assertNoPurpleSliders(layersPop, 'Layers popover');
-    const minLayerLabelPx = await layersPop.locator('.lyrefly-field-col__label').evaluateAll((els) =>
-      Math.min(...els.map((el) => parseFloat(getComputedStyle(el).fontSize))),
+    const layerLabelSizes = await layersPop.locator('.lyrefly-field-col__label').evaluateAll((els) =>
+      els.map((el) => parseFloat(getComputedStyle(el).fontSize)),
     );
-    expect(minLayerLabelPx, 'Layers field labels must be >= 12px').toBeGreaterThanOrEqual(12);
+    expect(layerLabelSizes.length, 'Layers popover must render field labels').toBeGreaterThan(0);
+    expect(Math.min(...layerLabelSizes), 'Layers field labels must be >= 12px').toBeGreaterThanOrEqual(12);
     const layerAlignments = await layersPop.locator('.lyrefly-layer-row__main').evaluateAll((rows) =>
       rows.map((row) => {
         const thumb = row.querySelector('.lyrefly-layer-thumb')?.getBoundingClientRect();

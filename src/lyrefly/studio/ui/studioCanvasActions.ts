@@ -24,7 +24,7 @@ export function insertClippedTextureLayer(
   let targetLayerName: string | null = null;
   engine.updateDocument((cur) => {
     const active = cur.layers.find((l) => l.id === activeLayerId && !l.deletedAt);
-    const flats = cur.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster');
+    const flats = cur.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster' && l.visible);
     const target = active?.isReference && flats ? flats : active;
     targetLayerName = target?.name ?? null;
     const idx = target ? cur.layers.findIndex((l) => l.id === target.id) : -1;

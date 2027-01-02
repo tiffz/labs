@@ -229,7 +229,7 @@ export function StudioSideDrawers({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [tabOverride, setTabOverride] = useState<{
     drawer: StudioDrawerKind;
-    hadBubbles: boolean;
+    projectId: string | null;
     tab: 'bubbles' | 'edit';
   } | null>(null);
 
@@ -264,14 +264,15 @@ export function StudioSideDrawers({
   }, [scriptDoc]);
 
   const hasBubbles = droppableLines.length > 0;
+  const projectKey = project?.id ?? null;
   const scriptTab: 'bubbles' | 'edit' =
-    tabOverride && tabOverride.drawer === openDrawer && tabOverride.hadBubbles === hasBubbles
+    tabOverride && tabOverride.drawer === openDrawer && tabOverride.projectId === projectKey
       ? tabOverride.tab
       : hasBubbles
         ? 'bubbles'
         : 'edit';
   const setScriptTab = (tab: 'bubbles' | 'edit'): void => {
-    setTabOverride({ drawer: openDrawer, hadBubbles: hasBubbles, tab });
+    setTabOverride({ drawer: openDrawer, projectId: projectKey, tab });
   };
 
   if (!openDrawer) return null;
@@ -364,7 +365,10 @@ export function StudioSideDrawers({
               <ScriptEditorShell
                 project={project}
                 document={scriptDoc}
-                onDocumentSaved={onScriptSaved}
+                onDocumentSaved={(saved) => {
+                  setScriptTab('edit');
+                  onScriptSaved(saved);
+                }}
                 variant="embedded"
               />
             </div>

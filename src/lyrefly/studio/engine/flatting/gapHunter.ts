@@ -11,6 +11,9 @@ export interface MissedFlatPocket {
   id: string;
   cx: number;
   cy: number;
+  /** Guaranteed interior pixel belonging to this pocket component (safe even for concave pockets). */
+  seedX: number;
+  seedY: number;
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
   pixelCount: number;
   /** Dominant neighboring flat hex color if surrounded by painted flats; null if purely ink-surrounded. */
@@ -126,6 +129,8 @@ export function findMissedFlatPockets(
         id: `pocket-${minX}-${minY}-${count}`,
         cx: Math.round(sumX / count),
         cy: Math.round(sumY / count),
+        seedX: x,
+        seedY: y,
         bounds: { minX, minY, maxX, maxY },
         pixelCount: count,
         suggestedColor,
@@ -185,18 +190,10 @@ export function buildAutoFillMissedPocketsRgba(
     const col = hexToRgba(color, 255);
     const localMask = new Uint8Array(total);
 
-    // Find a valid empty pixel inside the pocket bounds to seed.
-    let seed = -1;
-    for (let y = pocket.bounds.minY; y <= pocket.bounds.maxY && seed < 0; y += 1) {
-      for (let x = pocket.bounds.minX; x <= pocket.bounds.maxX; x += 1) {
-        const idx = y * width + x;
-        if (!filledAny[idx] && isEmptyUninked(idx)) {
-          seed = idx;
-          break;
-        }
-      }
-    }
-    if (seed < 0) continue;
+    // Seed from the guaranteed interior pixel captured during component discovery so
+    // concave (e.g. L-shaped) pockets can never accidentally seed the exterior.
+    const seed = pocket.seedY * width + pocket.seedX;
+    if (seed < 0 || seed >= total || filledAny[seed] || !isEmptyUninked(seed)) continue;
 
     let sp = 0;
     stack[sp++] = seed;

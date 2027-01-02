@@ -362,5 +362,35 @@ describe('frontier comic flatting corpus', () => {
     expect(res.mask[6 * w + 6]).toBe(0);
     expect(res.mask[152 * w + 80]).toBe(0);
   });
+
+  it('Gap Hunter auto-fills concave L-shaped pockets strictly inside the outline without leaking to the exterior', () => {
+    const w = 400;
+    const h = 400;
+    const inks = makeBlankRgba(w, h);
+    // Closed concave L-shape whose bounding-box top-left corner (20,20) lies OUTSIDE the shape.
+    drawLine(inks, w, h, 70, 20, 80, 20, 0);
+    drawLine(inks, w, h, 80, 20, 80, 80, 0);
+    drawLine(inks, w, h, 80, 80, 20, 80, 0);
+    drawLine(inks, w, h, 20, 80, 20, 70, 0);
+    drawLine(inks, w, h, 20, 70, 70, 70, 0);
+    drawLine(inks, w, h, 70, 70, 70, 20, 0);
+
+    const flats = makeBlankRgba(w, h);
+    const analysis = analyzeReferenceImage(inks, w, h, 24, 0);
+    const report = findMissedFlatPockets(analysis, flats);
+    expect(report.pockets.length).toBe(1);
+
+    const patch = buildAutoFillMissedPocketsRgba(analysis, flats, {
+      expandPx: 0,
+      fallbackColor: '#e40071',
+    });
+    expect(patch.filledPockets).toBe(1);
+    // Interior of L-shape is filled; exterior corner (25, 25) inside the bounding box stays transparent.
+    expect(patch.rgba[(75 * w + 40) * 4 + 3]).toBe(255);
+    expect(patch.rgba[(40 * w + 75) * 4 + 3]).toBe(255);
+    expect(patch.rgba[(25 * w + 25) * 4 + 3]).toBe(0);
+    expect(patch.rgba[(5 * w + 5) * 4 + 3]).toBe(0);
+    expect(patch.filledPixels).toBeLessThan(1500);
+  });
 });
 
