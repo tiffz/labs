@@ -276,8 +276,12 @@ export async function importPsdFile(buffer: ArrayBuffer): Promise<ImportedPsdRes
             opacity: Math.max(0, Math.min(1, childOpacity)),
             collapsed: child.opened === false,
           });
+          // Top-level group owns its own visible/opacity in Lyrefly; children start relative to it.
+          await collect(child.children, true, 1, groupId);
+        } else {
+          // Nested sub-groups flatten into the top-level group, folding their visibility/opacity onto descendants.
+          await collect(child.children, visible, effectiveOpacity, groupId);
         }
-        await collect(child.children, visible, activeGroupId ? effectiveOpacity : 1, groupId);
         prevSiblingImported = false;
         continue;
       }
@@ -303,8 +307,8 @@ export async function importPsdFile(buffer: ArrayBuffer): Promise<ImportedPsdRes
         const bytes = await canvasToPngBytes(full);
         out.push({
           name: child.name?.trim() || `Layer ${out.length + 1}`,
-          visible: activeGroupId ? !child.hidden : visible,
-          opacity: activeGroupId ? Math.max(0, Math.min(1, childOpacity)) : effectiveOpacity,
+          visible,
+          opacity: effectiveOpacity,
           blendMode: fromPsdBlendMode(child.blendMode),
           clippedToBelow: Boolean(child.clipping) && prevSiblingImported,
           groupId: activeGroupId,

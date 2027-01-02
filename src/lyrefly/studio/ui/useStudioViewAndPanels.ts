@@ -2,9 +2,10 @@
  * Viewport ergonomics (clean canvas, horizontal flip, rotation reset, fit-scale tracking)
  * and panel grid gutter/border style state for DrawingStudio.
  */
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useState, type RefObject } from 'react';
 
 import type { CanvasEnginePort } from '../engine/canvasEnginePort';
+import { adjustPanelGutterInPlace } from '../engine/vectorComicLayer';
 import type { LyreflyBrandKit } from '../types';
 import { applyComicPanelGrid } from './studioCanvasActions';
 
@@ -20,7 +21,6 @@ export function useStudioViewAndPanels(opts: {
   const [activePanelPresetId, setActivePanelPresetId] = useState<string | null>(null);
   const [panelGutterOverride, setPanelGutterOverride] = useState<number | null>(null);
   const [panelBorderOverride, setPanelBorderOverride] = useState<number | null>(null);
-  const activePanelRowsRef = useRef<readonly number[] | null>(null);
 
   const panelGutterPx = panelGutterOverride ?? effectiveKit.panelGutterPx;
   const panelBorderPx = panelBorderOverride ?? effectiveKit.panelBorderPx;
@@ -67,7 +67,6 @@ export function useStudioViewAndPanels(opts: {
     (rows: readonly number[], presetId?: string) => {
       const engine = engineRef.current;
       if (!engine) return;
-      activePanelRowsRef.current = rows;
       setActivePanelPresetId(presetId ?? null);
       applyComicPanelGrid(engine, rows, effectiveKit, {
         gutterPx: panelGutterPx,
@@ -89,11 +88,11 @@ export function useStudioViewAndPanels(opts: {
       const curDoc = engine.getDocument();
       const panelsLayer = curDoc.layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt);
       if (!panelsLayer?.panels || panelsLayer.panels.length === 0) return;
-      if (activePanelRowsRef.current && patch.gutterPx !== undefined) {
-        applyComicPanelGrid(engine, activePanelRowsRef.current, effectiveKit, {
-          gutterPx: nextGutter,
-          borderWidth: nextBorder,
-        });
+      if (patch.gutterPx !== undefined) {
+        engine.setPanels(
+          panelsLayer.id,
+          adjustPanelGutterInPlace(panelsLayer.panels, nextGutter, nextBorder),
+        );
       } else if (patch.borderWidth !== undefined) {
         engine.setPanels(
           panelsLayer.id,
@@ -102,13 +101,12 @@ export function useStudioViewAndPanels(opts: {
       }
       scheduleSave();
     },
-    [effectiveKit, engineRef, panelBorderPx, panelGutterPx, scheduleSave],
+    [engineRef, panelBorderPx, panelGutterPx, scheduleSave],
   );
 
   const clearPanels = useCallback(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    activePanelRowsRef.current = null;
     setActivePanelPresetId(null);
     const panelsLayer = engine.getDocument().layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt);
     if (panelsLayer) engine.setPanels(panelsLayer.id, []);

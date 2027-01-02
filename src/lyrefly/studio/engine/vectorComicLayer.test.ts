@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  adjustPanelGutterInPlace,
   buildPanelGridFrames,
   buildUnifiedEllipseSpeechPath,
   hitTestSpeechBubbles,
@@ -61,6 +62,16 @@ describe('vectorComicLayer', () => {
       24,
     );
     expect(verticalSplit).toHaveLength(3);
+
+    // Adjusting gutter in place must preserve all 3 custom-cut panels and update their interior seams to 36px.
+    const widened = adjustPanelGutterInPlace(verticalSplit, 36, 7);
+    expect(widened).toHaveLength(3);
+    expect(widened[0]!.borderWidth).toBe(7);
+    expect(widened[1]!.x - (widened[0]!.x + widened[0]!.width)).toBe(36);
+    expect(widened[2]!.y - (widened[0]!.y + widened[0]!.height)).toBe(36);
+    // Outer margins remain anchored.
+    expect(widened[0]!.x).toBe(verticalSplit[0]!.x);
+    expect(widened[0]!.y).toBe(verticalSplit[0]!.y);
   });
 
   it('hit-tests bubble tail handles with priority over bubble body', () => {
