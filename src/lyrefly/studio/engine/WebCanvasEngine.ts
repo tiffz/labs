@@ -86,6 +86,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private transform: ViewportTransform = { x: 0, y: 0, scale: 0.5, rotation: 0 };
 
   private isDrawing = false;
+  private hoverCursor: { x: number; y: number } | null = null;
   private activeStrokeClipRect: { x: number; y: number; width: number; height: number } | null = null;
   private lastPointerType: 'pen' | 'mouse' | 'touch' | null = null;
   private lassoPoints: Array<{ x: number; y: number }> = [];
@@ -138,6 +139,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     this.resize();
     this.inputCtrl = new CanvasInputController(canvas, {
       screenToCanvas: (cx, cy) => screenPointToCanvas(this.displayCanvas, this.transform, this.doc.width, this.doc.height, cx, cy),
+      getDocSize: () => ({ width: this.doc.width, height: this.doc.height }),
       getTransform: () => ({ ...this.transform }),
       setTransform: (next) => this.setTransform(next),
       isPenOnlyMode: () => this.penOnlyMode,
@@ -145,8 +147,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
       onPointerMove: (samples, pred) => this.handlePointerMove(samples, pred),
       onPointerEnd: (s) => this.handlePointerEnd(s),
       onPointerCancel: () => this.cancelActiveStroke(),
+      onHoverMove: (pt) => { this.hoverCursor = pt; if (!this.isDrawing) this.scheduleRender(); },
       onUndoGesture: () => this.undo(),
       onRedoGesture: () => this.redo(),
+      onToggleCleanCanvas: () => this.callbacks.onToggleCleanCanvas?.(),
       onPerfectLockChange: (locked) =>
         this.quickShape.setPerfectLock(locked, () => this.quickShapeDeps(), () => { this.emitState(); this.scheduleRender(); }),
       onEyedropperLoupeMove: (pt) => this.updateLoupeAt(pt.x, pt.y),
@@ -461,12 +465,12 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (layer) void this.flatting.runCloseAndFill(this.doc, this.tiles, this.linkedRevisionImages, layer, points, { ...this.flattingOpts, color: this.color, ...opts }).then((ok) => { if (ok) this.markDirtyAndRedraw(); });
   }
   async previewColorDropAtClient(clientX: number, clientY: number, color: string, gapClosePx: number): Promise<void> {
-    const layer = this.activeRasterLayer();
-    if (!layer || !this.displayCanvas || isLayerEffectivelyLocked(this.doc, layer)) return;
+    const layer = this.flattingTargetLayer(true);
+    if (!layer || !this.displayCanvas) return;
     const pt = screenPointToCanvas(this.displayCanvas, this.transform, this.doc.width, this.doc.height, clientX, clientY);
     await this.flatting.previewColorDrop(this.doc, this.tiles, this.linkedRevisionImages, layer, pt.x, pt.y, color, { ...this.flattingOpts, color, gapClosePx }, () => this.scheduleRender());
   }
-  commitColorDrop(): void { const layer = this.editableRasterLayer(); if (layer && this.flatting.commitColorDrop(this.tiles, layer)) this.markDirtyAndRedraw(); else this.scheduleRender(); }
+  commitColorDrop(): void { const layer = this.flattingTargetLayer(true); if (layer && this.flatting.commitColorDrop(this.tiles, layer, () => this.markDirtyAndRedraw())) this.markDirtyAndRedraw(); else this.scheduleRender(); }
   cancelColorDrop(): void { this.flatting.cancelColorDrop(); this.scheduleRender(); }
   setScribbleClearMode(enabled: boolean): void { this.flatting.setScribbleClearMode(enabled); }
   clearFlattingScribbles(): void { this.flatting.clearScribbles(); this.emitState(); this.scheduleRender(); }
@@ -565,32 +569,27 @@ export class WebCanvasEngine implements CanvasEnginePort {
   }
 
   private markDirtyAndRedraw(): void { this.dirty = true; this.emitState(); this.scheduleRender(); }
-
   private scheduleRender(): void {
     if (this.rafId !== null || typeof requestAnimationFrame === 'undefined') return;
     this.rafId = requestAnimationFrame(() => {
       this.rafId = null;
-      if (this.displayCanvas && this.displayCtx) {
-        const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-        renderViewportFrame(
-          this.displayCanvas, this.displayCtx, this.compositeDeps(),
-          {
-            transform: this.transform, bleedGuides: this.bleedGuides, isDrawing: this.isDrawing,
-            tool: this.tool, color: this.color, bristleState: this.strokeRunner.bristleState,
-            predictedSamples: this.strokeRunner.predicted, lassoPoints: this.lassoPoints,
-            flattingOpts: this.flattingOpts, dragLine: this.dragLine,
-            flattingOverlay: this.flatting.getOverlay(), quickShapeOverlay: this.quickShape.getOverlayData(),
-            eyedropperLoupe: this.loupe.getOverlay(), activeLayerId: this.activeLayerId, structureEpoch: this.structureEpoch,
-          },
-          this.viewportScratch, this.projectionCache,
-        );
-        if (typeof performance !== 'undefined') {
-          const elapsed = performance.now() - t0;
-          this.lastFrameMs = elapsed; this.frameTimeSumMs += elapsed; this.framesRendered += 1;
-        }
+      if (!this.displayCanvas || !this.displayCtx) return;
+      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+      const brushCursor = !this.isDrawing && this.hoverCursor && (this.tool === 'pen' || this.tool === 'eraser')
+        ? { x: this.hoverCursor.x, y: this.hoverCursor.y, radius: this.brush.params.size * 0.5, eraser: this.tool === 'eraser' } : null;
+      renderViewportFrame(this.displayCanvas, this.displayCtx, this.compositeDeps(), {
+        transform: this.transform, bleedGuides: this.bleedGuides, isDrawing: this.isDrawing,
+        tool: this.tool, color: this.color, bristleState: this.strokeRunner.bristleState,
+        predictedSamples: this.strokeRunner.predicted, lassoPoints: this.lassoPoints,
+        flattingOpts: this.flattingOpts, dragLine: this.dragLine, brushCursor,
+        flattingOverlay: this.flatting.getOverlay(), quickShapeOverlay: this.quickShape.getOverlayData(),
+        eyedropperLoupe: this.loupe.getOverlay(), activeLayerId: this.activeLayerId, structureEpoch: this.structureEpoch,
+      }, this.viewportScratch, this.projectionCache);
+      if (typeof performance !== 'undefined') {
+        const elapsed = performance.now() - t0;
+        this.lastFrameMs = elapsed; this.frameTimeSumMs += elapsed; this.framesRendered += 1;
       }
     });
   }
-
   private emitState(): void { this.callbacks.onStateChange?.(this.getState()); }
 }

@@ -36,9 +36,9 @@ function computeOklchRamp(hex: string): string[] {
   const baseL = parsed.l ?? 0.5;
   const baseC = parsed.c ?? 0.08;
   const baseH = parsed.h ?? 0;
-  // Keep all 7 swatches perceptually distinct even for near-black (#171717) or near-white.
+  // Keep all 6 swatches perceptually distinct and on one balanced row across phone & desktop.
   const centerL = Math.max(0.38, Math.min(0.66, baseL));
-  const stops = [-0.29, -0.19, -0.095, 0, 0.095, 0.19, 0.28];
+  const stops = [-0.26, -0.15, -0.05, 0.06, 0.17, 0.27];
   const ramp = stops.map((dl) => {
     const l = Math.max(0.08, Math.min(0.95, centerL + dl));
     const h = (baseH + dl * 24 + 360) % 360;
@@ -587,7 +587,7 @@ export function ScopedPalettePopover({
               <Typography variant="caption" color="text.secondary">
                 {mode === 'sketch'
                   ? 'Sketches use their own palette. Copy to a comic to link a series style palette.'
-                  : 'Link this comic to a series style in Book info to keep series colors one tap away.'}
+                  : 'Link this comic to a series in Book & print → Book info.'}
               </Typography>
             )}
           </Stack>

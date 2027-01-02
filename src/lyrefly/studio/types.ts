@@ -284,6 +284,8 @@ export interface ViewportTransform {
   scale: number;
   /** Canvas rotation in radians. */
   rotation: number;
+  /** Non-destructive horizontal view mirror (Procreate-style symmetry check). */
+  flipX?: boolean;
 }
 
 export interface FlattingOptions {

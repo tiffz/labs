@@ -10,10 +10,12 @@
  *      - 3-finger quick tap -> Redo
  *  - Mouse wheel zoom & Space-drag pan on desktop
  */
+import { anchorViewportTransform } from './webCanvasViewport';
 import type { InputSample, ViewportTransform } from '../types';
 
 export interface CanvasInputCallbacks {
   screenToCanvas(clientX: number, clientY: number): { x: number; y: number };
+  getDocSize(): { width: number; height: number };
   getTransform(): ViewportTransform;
   setTransform(next: ViewportTransform): void;
   isPenOnlyMode(): boolean;
@@ -21,8 +23,10 @@ export interface CanvasInputCallbacks {
   onPointerMove(samples: InputSample[], predicted: InputSample[]): void;
   onPointerEnd(sample: InputSample): void;
   onPointerCancel?(): void;
+  onHoverMove?(pt: { x: number; y: number } | null): void;
   onUndoGesture(): void;
   onRedoGesture(): void;
+  onToggleCleanCanvas?(): void;
   onPerfectLockChange?(locked: boolean): void;
   onEyedropperLoupeMove?(pt: { x: number; y: number }): void;
   onEyedropperLoupeCommit?(): void;
@@ -88,8 +92,7 @@ export class CanvasInputController {
   private pinchStart: {
     dist: number;
     angle: number;
-    midX: number;
-    midY: number;
+    anchorCanvasPt: { x: number; y: number };
     transform: ViewportTransform;
   } | null = null;
   private spacePanning = false;
@@ -107,6 +110,7 @@ export class CanvasInputController {
     this.el.addEventListener('pointermove', this.onPointerMove, { passive: false });
     this.el.addEventListener('pointerup', this.onPointerUp, { passive: false });
     this.el.addEventListener('pointercancel', this.onPointerCancel, { passive: false });
+    this.el.addEventListener('pointerleave', this.onPointerLeave);
     this.el.addEventListener('wheel', this.onWheel, { passive: false });
     this.el.addEventListener('touchstart', this.preventTouchDefault, { passive: false });
     window.addEventListener('keydown', this.onKeyDown);
@@ -119,6 +123,7 @@ export class CanvasInputController {
     this.el.removeEventListener('pointermove', this.onPointerMove);
     this.el.removeEventListener('pointerup', this.onPointerUp);
     this.el.removeEventListener('pointercancel', this.onPointerCancel);
+    this.el.removeEventListener('pointerleave', this.onPointerLeave);
     this.el.removeEventListener('wheel', this.onWheel);
     this.el.removeEventListener('touchstart', this.preventTouchDefault);
     window.removeEventListener('keydown', this.onKeyDown);
@@ -138,6 +143,10 @@ export class CanvasInputController {
 
   private preventTouchDefault = (e: TouchEvent): void => {
     e.preventDefault();
+  };
+
+  private onPointerLeave = (): void => {
+    this.cb.onHoverMove?.(null);
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -169,13 +178,26 @@ export class CanvasInputController {
     if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > 0) {
       const factor = Math.exp(-e.deltaY * 0.0018);
       const nextScale = Math.max(0.12, Math.min(12, t.scale * factor));
-      this.cb.setTransform({ ...t, scale: nextScale });
+      const rect = this.el.getBoundingClientRect();
+      const doc = this.cb.getDocSize();
+      const canvasPt = this.cb.screenToCanvas(e.clientX, e.clientY);
+      this.cb.setTransform(
+        anchorViewportTransform(
+          { scale: nextScale, rotation: t.rotation, flipX: t.flipX },
+          canvasPt,
+          doc.width,
+          doc.height,
+          e.clientX - rect.left - rect.width * 0.5,
+          e.clientY - rect.top - rect.height * 0.5,
+        ),
+      );
     }
   };
 
   private onPointerDown = (e: PointerEvent): void => {
     if (e.button === 2) return;
     e.preventDefault();
+    this.cb.onHoverMove?.(null);
     const pType = normalizePointerType(e.pointerType);
 
     if (this.spacePanning || e.button === 1) {
@@ -218,7 +240,6 @@ export class CanvasInputController {
         return;
       }
 
-      // Apple Pencil palm lock: 1-finger stationary hold (550ms) triggers Procreate eyedropper loupe!
       if (this.cb.isPenOnlyMode()) {
         const pid = e.pointerId;
         this.clearLoupeTimer();
@@ -251,11 +272,12 @@ export class CanvasInputController {
     if (list.length < 2) return;
     const a = list[0]!;
     const b = list[1]!;
+    const midX = (a.x + b.x) * 0.5;
+    const midY = (a.y + b.y) * 0.5;
     this.pinchStart = {
       dist: Math.max(10, Math.hypot(b.x - a.x, b.y - a.y)),
       angle: Math.atan2(b.y - a.y, b.x - a.x),
-      midX: (a.x + b.x) * 0.5,
-      midY: (a.y + b.y) * 0.5,
+      anchorCanvasPt: this.cb.screenToCanvas(midX, midY),
       transform: this.cb.getTransform(),
     };
   }
@@ -301,18 +323,29 @@ export class CanvasInputController {
           const deltaAngle = angle - this.pinchStart.angle;
           const rawRot = this.pinchStart.transform.rotation + deltaAngle;
           const snappedRot = Math.abs(rawRot) < 0.06 ? 0 : rawRot;
-          this.cb.setTransform({
-            x: this.pinchStart.transform.x + (midX - this.pinchStart.midX),
-            y: this.pinchStart.transform.y + (midY - this.pinchStart.midY),
-            scale: nextScale,
-            rotation: snappedRot,
-          });
+          const rect = this.el.getBoundingClientRect();
+          const doc = this.cb.getDocSize();
+          this.cb.setTransform(
+            anchorViewportTransform(
+              { scale: nextScale, rotation: snappedRot, flipX: this.pinchStart.transform.flipX },
+              this.pinchStart.anchorCanvasPt,
+              doc.width,
+              doc.height,
+              midX - rect.left - rect.width * 0.5,
+              midY - rect.top - rect.height * 0.5,
+            ),
+          );
         }
         return;
       }
     }
 
-    if (this.drawingPointerId !== e.pointerId) return;
+    if (this.drawingPointerId !== e.pointerId) {
+      if (normalizePointerType(e.pointerType) !== 'touch' && this.drawingPointerId === null) {
+        this.cb.onHoverMove?.(this.cb.screenToCanvas(e.clientX, e.clientY));
+      }
+      return;
+    }
     e.preventDefault();
     const coalesced =
       typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length > 0
@@ -355,6 +388,7 @@ export class CanvasInputController {
         } else if (!this.gestureMoved && elapsed < 320) {
           if (this.maxConcurrentTouches === 2) this.cb.onUndoGesture();
           else if (this.maxConcurrentTouches === 3) this.cb.onRedoGesture();
+          else if (this.maxConcurrentTouches === 4) this.cb.onToggleCleanCanvas?.();
           else if (this.maxConcurrentTouches === 1 && this.cb.isPenOnlyMode() && this.drawingPointerId === null) {
             this.cb.onPenOnlyBlockedTouch?.();
           }

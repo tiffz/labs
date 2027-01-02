@@ -13,6 +13,14 @@ import { applyPanelsClipPath, renderPanelFrames, renderSpeechBubbles } from './v
 import type { FlattingOverlaySnapshot } from './webCanvasFlattingOps';
 import { renderFlattingOverlays } from './webCanvasFlattingOverlay';
 import {
+  drawBleedGuides,
+  drawBrushHoverRing,
+  drawEyedropperLoupe,
+  drawSpreadSpineGuide,
+  type BrushCursorOverlay,
+  type EyedropperLoupeOverlay,
+} from './webCanvasOverlays';
+import {
   partitionLayersForProjection,
   type ViewportProjectionCache,
 } from './webCanvasProjectionCache';
@@ -212,13 +220,6 @@ function drawLayerDirect(
   }
 }
 
-export interface EyedropperLoupeOverlay {
-  x: number;
-  y: number;
-  sampledHex: string;
-  previousHex: string;
-}
-
 export interface ViewportOverlayState {
   transform: ViewportTransform;
   bleedGuides: BleedGuideGeometry;
@@ -233,6 +234,7 @@ export interface ViewportOverlayState {
   flattingOverlay?: FlattingOverlaySnapshot | null;
   quickShapeOverlay?: { shape: FittedQuickShape; handles: QuickShapeHandle[]; showHandles: boolean } | null;
   eyedropperLoupe?: EyedropperLoupeOverlay | null;
+  brushCursor?: BrushCursorOverlay | null;
   activeLayerId?: string;
   structureEpoch?: number;
 }
@@ -249,7 +251,7 @@ function applyViewportPageTransform(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.translate(cssW * 0.5 + transform.x, cssH * 0.5 + transform.y);
   ctx.rotate(transform.rotation);
-  ctx.scale(transform.scale, transform.scale);
+  ctx.scale(transform.flipX ? -transform.scale : transform.scale, transform.scale);
   ctx.translate(-docW * 0.5, -docH * 0.5);
 }
 
@@ -481,114 +483,12 @@ export function renderViewportFrame(
   renderFlattingOverlays(ctx, overlay.flattingOverlay, transform.scale);
   renderQuickShapeOverlay(ctx, overlay.quickShapeOverlay, transform.scale);
   if (overlay.eyedropperLoupe) drawEyedropperLoupe(ctx, overlay.eyedropperLoupe, transform.scale);
+  if (overlay.brushCursor) drawBrushHoverRing(ctx, overlay.brushCursor, transform.scale);
 
   if (bleedGuides.show) {
     drawBleedGuides(ctx, deps.doc.width, deps.doc.height, deps.doc.isSpread, bleedGuides, transform.scale);
   } else if (deps.doc.isSpread || bleedGuides.isSpread) {
     drawSpreadSpineGuide(ctx, deps.doc.width, deps.doc.height, transform.scale);
-  }
-  ctx.restore();
-}
-
-function drawSpreadSpineGuide(ctx: CanvasRenderingContext2D, w: number, h: number, scale: number): void {
-  const inv = 1 / Math.max(0.15, scale);
-  ctx.save();
-  ctx.strokeStyle = 'rgba(23, 23, 23, 0.28)';
-  ctx.lineWidth = 1.25 * inv;
-  ctx.setLineDash([7 * inv, 6 * inv]);
-  ctx.beginPath();
-  ctx.moveTo(w * 0.5, 0);
-  ctx.lineTo(w * 0.5, h);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawEyedropperLoupe(
-  ctx: CanvasRenderingContext2D,
-  loupe: EyedropperLoupeOverlay,
-  scale: number,
-): void {
-  const inv = 1 / Math.max(0.15, scale);
-  const r = 34 * inv;
-  const cx = loupe.x;
-  const cy = loupe.y - 54 * inv;
-  ctx.save();
-  // Crosshair dot at exact sampled pixel.
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#171717';
-  ctx.lineWidth = 1.5 * inv;
-  ctx.beginPath();
-  ctx.arc(loupe.x, loupe.y, 4 * inv, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Floating Procreate-style split ring (top = sampled, bottom = previous).
-  ctx.shadowColor = 'rgba(0,0,0,0.28)';
-  ctx.shadowBlur = 10 * inv;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, Math.PI, 0, false);
-  ctx.closePath();
-  ctx.fillStyle = loupe.sampledHex;
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI, false);
-  ctx.closePath();
-  ctx.fillStyle = loupe.previousHex;
-  ctx.fill();
-
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 3.5 * inv;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(23,23,23,0.45)';
-  ctx.lineWidth = 1 * inv;
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawBleedGuides(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  docIsSpread: boolean,
-  guides: BleedGuideGeometry,
-  scale: number,
-): void {
-  const bx = w * guides.bleedX;
-  const by = h * guides.bleedY;
-  const sx = w * guides.safeX;
-  const sy = h * guides.safeY;
-  const inv = 1 / scale;
-
-  ctx.save();
-  // Pink outer bleed margin (extend art through this zone)
-  ctx.fillStyle = 'rgba(228, 0, 113, 0.08)';
-  ctx.fillRect(0, 0, w, by);
-  ctx.fillRect(0, h - by, w, by);
-  ctx.fillRect(0, by, bx, h - by * 2);
-  ctx.fillRect(w - bx, by, bx, h - by * 2);
-
-  // Green trim line (finished page edge)
-  ctx.strokeStyle = 'rgba(22, 163, 74, 0.85)';
-  ctx.lineWidth = 1.5 * inv;
-  ctx.setLineDash([6 * inv, 4 * inv]);
-  ctx.strokeRect(bx, by, w - bx * 2, h - by * 2);
-
-  // Blue dashed safe zone (keep text inside)
-  ctx.strokeStyle = 'rgba(37, 99, 235, 0.78)';
-  ctx.setLineDash([3 * inv, 4 * inv]);
-  ctx.strokeRect(sx, sy, w - sx * 2, h - sy * 2);
-
-  if (guides.isSpread || docIsSpread) {
-    ctx.strokeStyle = 'rgba(228, 0, 113, 0.85)';
-    ctx.setLineDash([8 * inv, 5 * inv]);
-    ctx.beginPath();
-    ctx.moveTo(w * 0.5, 0);
-    ctx.lineTo(w * 0.5, h);
-    ctx.stroke();
   }
   ctx.restore();
 }

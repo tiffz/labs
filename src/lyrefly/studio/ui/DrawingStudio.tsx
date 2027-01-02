@@ -50,6 +50,7 @@ import { saveLastStudioSession } from './studioLastSession';
 import { StudioLeftRail } from './StudioLeftRail';
 import { StudioSideDrawers, type StudioDrawerKind } from './StudioSideDrawers';
 import { StudioTopBar, type StudioPopoverKind } from './StudioTopBar';
+import { StudioViewHud } from './StudioViewHud';
 import { TexturesPopover } from './TexturesPopover';
 import { useDrawingStudioController } from './useDrawingStudioController';
 import { useStudioComicPalette } from './useStudioLayersAndColors';
@@ -182,7 +183,8 @@ export default function DrawingStudio({
   const closePopover = (): void => { setOpenPopover(null); setPopoverAnchor(null); };
 
   const panelsLayer = ctrl.doc?.layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt) ?? null;
-  const hasPanels = Boolean(panelsLayer?.panels && panelsLayer.panels.length > 0);
+  const panelCount = panelsLayer?.panels?.length ?? 0;
+  const hasPanels = panelCount > 0;
   const lettersLayer = ctrl.doc?.layers.find((l) => l.kind === 'vector-letters' && !l.deletedAt) ?? null;
   const selectedBubble: ComicSpeechBubble | null =
     lettersLayer && ctrl.snapshot.selectedBubbleId
@@ -223,13 +225,12 @@ export default function DrawingStudio({
 
   const pencilBrush = BUILT_IN_BRUSHES.find((b) => b.id === 'non-photo-pencil') ?? BUILT_IN_BRUSHES[0]!;
   const pentelBrush = BUILT_IN_BRUSHES[0]!;
-  const eraserBrush = BUILT_IN_BRUSHES.find((b) => b.kind === 'eraser') ?? BUILT_IN_BRUSHES[BUILT_IN_BRUSHES.length - 1]!;
   const headingText =
     mode === 'comic' ? (project?.title || 'Comic drawing studio') : (activeSeed?.title || 'Quick sketch');
 
   return (
     <div
-      className={`lyrefly-drawing-studio ${ctrl.snapshot.isDrawing ? 'lyrefly-drawing-studio--drawing' : ''} ${isPocket ? 'lyrefly-drawing-studio--pocket' : ''}`}
+      className={`lyrefly-drawing-studio ${ctrl.snapshot.isDrawing ? 'lyrefly-drawing-studio--drawing' : ''} ${isPocket ? 'lyrefly-drawing-studio--pocket' : ''} ${ctrl.cleanCanvas ? 'lyrefly-drawing-studio--clean' : ''}`}
       data-testid="lyrefly-drawing-studio"
     >
       <h1 className="lyrefly-sr-only">{headingText}</h1>
@@ -259,7 +260,7 @@ export default function DrawingStudio({
           }
         }}
         onSelectEraser={() => {
-          ctrl.selectBrush(eraserBrush);
+          ctrl.setTool('eraser');
           closePopover();
         }}
         onTogglePopover={togglePopover}
@@ -335,6 +336,15 @@ export default function DrawingStudio({
               <span className="lyrefly-flatting-hud__text">{ctrl.engineNotice}</span>
             </div>
           ) : null}
+          <StudioViewHud
+            transform={ctrl.snapshot.transform}
+            fitScale={ctrl.fitScale}
+            cleanCanvas={ctrl.cleanCanvas}
+            onFitToView={ctrl.fitToView}
+            onResetRotation={ctrl.resetRotation}
+            onToggleFlipHorizontal={ctrl.toggleFlipHorizontal}
+            onExitCleanCanvas={ctrl.exitCleanCanvas}
+          />
 
           {ctrl.loadError ? (
             <div
@@ -407,7 +417,7 @@ export default function DrawingStudio({
             type="button"
             aria-pressed={ctrl.activeTool === 'eraser'}
             className={`lyrefly-pocket-btn ${ctrl.activeTool === 'eraser' ? 'lyrefly-pocket-btn--active' : ''}`}
-            onClick={() => ctrl.selectBrush(eraserBrush)}
+            onClick={() => ctrl.setTool('eraser')}
           >
             Eraser
           </button>
@@ -499,14 +509,12 @@ export default function DrawingStudio({
 
       <ComicLettersPanelsPopover
         anchorEl={openPopover === 'panels' ? popoverAnchor : null}
-        onClose={closePopover}
-        activeTool={ctrl.activeTool}
-        onSelectTool={ctrl.setTool}
-        hasPanels={hasPanels}
-        clipToPanels={ctrl.clipToPanels}
-        onToggleClipToPanels={ctrl.toggleClipToPanels}
-        onApplyPanelPreset={ctrl.applyPanelPreset}
-        onClearPanels={ctrl.clearPanels}
+        onClose={closePopover} activeTool={ctrl.activeTool} onSelectTool={ctrl.setTool}
+        hasPanels={hasPanels} panelCount={panelCount} activePresetId={ctrl.activePanelPresetId}
+        panelGutterPx={ctrl.panelGutterPx} panelBorderPx={ctrl.panelBorderPx}
+        onChangePanelStyle={ctrl.updatePanelStyle}
+        clipToPanels={ctrl.clipToPanels} onToggleClipToPanels={ctrl.toggleClipToPanels}
+        onApplyPanelPreset={ctrl.applyPanelPreset} onClearPanels={ctrl.clearPanels}
         onAddBubble={(kind) => ctrl.addBubble({ kind })}
       />
 

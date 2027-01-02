@@ -49,6 +49,9 @@ export class WebCanvasFlattingController {
   private missedPockets: MissedFlatPocket[] = [];
   private colorDrop: ColorDropPreviewState | null = null;
   private colorDropSeq = 0;
+  private colorDropInFlight = false;
+  private colorDropPendingReq: { doc: LyreflyCanvasDoc; tiles: SparseTileStore; linkedRevisionImages: Map<string, HTMLImageElement>; layer: CanvasLayerSpec; canvasX: number; canvasY: number; color: string; opts: FlattingOptions; onPreviewReady: () => void } | null = null;
+  private colorDropLastReq: { doc: LyreflyCanvasDoc; linkedRevisionImages: Map<string, HTMLImageElement>; canvasX: number; canvasY: number; color: string; opts: FlattingOptions } | null = null;
   private opEpoch = 0;
   private dragFillActive = false;
   private dragFillLayerId: string | null = null;
@@ -371,7 +374,7 @@ export class WebCanvasFlattingController {
     return committed;
   }
 
-  /** Procreate-style ColorDrop live preview: recomputes fill preview as user slides gapClosePx horizontally. */
+  /** Procreate-style ColorDrop live preview: coalesces in-flight worker previews and caches latest drop request. */
   async previewColorDrop(
     doc: LyreflyCanvasDoc,
     tiles: SparseTileStore,
@@ -383,52 +386,70 @@ export class WebCanvasFlattingController {
     opts: FlattingOptions,
     onPreviewReady: () => void,
   ): Promise<void> {
-    const seq = ++this.colorDropSeq;
-    const { epochKey, refData } = this.getRefPayload(doc, tiles, linkedRevisionImages, layer, opts.tolerance);
-    const targetData = readLayerImageData(tiles, layer.id, doc.width, doc.height);
-    const result = await this.worker.smartBucket({
-      epochKey,
-      refData,
-      targetData,
-      width: doc.width,
-      height: doc.height,
-      seedX: canvasX,
-      seedY: canvasY,
-      expandPx: opts.expandPx,
-      gapClosePx: opts.gapClosePx,
-      tolerance: opts.tolerance,
-      useReferenceLayers: opts.useReferenceLayers,
-    });
-    if (seq !== this.colorDropSeq) return;
-    if (this.colorDrop?.previewCanvas) releaseCanvas(this.colorDrop.previewCanvas);
-    const previewCanvas = result.filledPixels > 0 ? renderMaskToCanvas(result, doc.width, doc.height, color) : null;
-    this.colorDrop = {
-      color,
-      seedX: canvasX,
-      seedY: canvasY,
-      gapClosePx: opts.gapClosePx,
-      previewCanvas,
-    };
-    onPreviewReady();
+    this.colorDropLastReq = { doc, linkedRevisionImages, canvasX, canvasY, color, opts: { ...opts } };
+    const req = { doc, tiles, linkedRevisionImages, layer, canvasX, canvasY, color, opts: { ...opts }, onPreviewReady };
+    if (this.colorDropInFlight) { this.colorDropPendingReq = req; return; }
+    this.colorDropInFlight = true;
+    try {
+      let curReq: typeof req | null = req;
+      while (curReq) {
+        const seq = ++this.colorDropSeq;
+        const { epochKey, refData } = this.getRefPayload(curReq.doc, curReq.tiles, curReq.linkedRevisionImages, curReq.layer, curReq.opts.tolerance);
+        const targetData = readLayerImageData(curReq.tiles, curReq.layer.id, curReq.doc.width, curReq.doc.height);
+        const result = await this.worker.smartBucket({
+          epochKey, refData, targetData, width: curReq.doc.width, height: curReq.doc.height,
+          seedX: curReq.canvasX, seedY: curReq.canvasY, expandPx: curReq.opts.expandPx,
+          gapClosePx: curReq.opts.gapClosePx, tolerance: curReq.opts.tolerance, useReferenceLayers: curReq.opts.useReferenceLayers,
+        });
+        if (seq !== this.colorDropSeq) break;
+        if (this.colorDrop?.previewCanvas) releaseCanvas(this.colorDrop.previewCanvas);
+        const previewCanvas = result.filledPixels > 0 ? renderMaskToCanvas(result, curReq.doc.width, curReq.doc.height, curReq.color) : null;
+        this.colorDrop = { color: curReq.color, seedX: curReq.canvasX, seedY: curReq.canvasY, gapClosePx: curReq.opts.gapClosePx, previewCanvas };
+        curReq.onPreviewReady();
+        curReq = this.colorDropPendingReq;
+        this.colorDropPendingReq = null;
+      }
+    } finally {
+      this.colorDropInFlight = false;
+    }
   }
 
-  commitColorDrop(tiles: SparseTileStore, layer: CanvasLayerSpec): boolean {
+  commitColorDrop(tiles: SparseTileStore, layer: CanvasLayerSpec, onAsyncCommit?: () => void): boolean {
     const cur = this.colorDrop;
+    const lastReq = this.colorDropLastReq;
     this.colorDropSeq += 1;
     this.colorDrop = null;
-    if (!cur?.previewCanvas) return false;
-    tiles.commitCanvasRegionToLayer(
-      layer.id,
-      cur.previewCanvas,
-      { minX: 0, minY: 0, maxX: cur.previewCanvas.width - 1, maxY: cur.previewCanvas.height - 1 },
-      layer.alphaLock ? 'source-atop' : 'source-over',
-    );
-    releaseCanvas(cur.previewCanvas);
-    return true;
+    this.colorDropPendingReq = null;
+    this.colorDropLastReq = null;
+    const previewMatchesLatest =
+      cur?.previewCanvas &&
+      (!lastReq ||
+        (Math.hypot(cur.seedX - lastReq.canvasX, cur.seedY - lastReq.canvasY) <= 3 &&
+          cur.gapClosePx === lastReq.opts.gapClosePx &&
+          cur.color === lastReq.color));
+    if (previewMatchesLatest && cur?.previewCanvas) {
+      tiles.commitCanvasRegionToLayer(
+        layer.id, cur.previewCanvas,
+        { minX: 0, minY: 0, maxX: cur.previewCanvas.width - 1, maxY: cur.previewCanvas.height - 1 },
+        layer.alphaLock ? 'source-atop' : 'source-over',
+      );
+      releaseCanvas(cur.previewCanvas);
+      return true;
+    }
+    if (cur?.previewCanvas) releaseCanvas(cur.previewCanvas);
+    if (lastReq) {
+      const epoch = this.opEpoch;
+      void this.runSmartBucket(lastReq.doc, tiles, lastReq.linkedRevisionImages, layer, lastReq.canvasX, lastReq.canvasY, lastReq.opts, false, epoch).then((res) => {
+        if (res && res.filledPixels > 0) onAsyncCommit?.();
+      });
+    }
+    return false;
   }
 
   cancelColorDrop(): void {
     this.colorDropSeq += 1;
+    this.colorDropPendingReq = null;
+    this.colorDropLastReq = null;
     if (this.colorDrop?.previewCanvas) releaseCanvas(this.colorDrop.previewCanvas);
     this.colorDrop = null;
   }

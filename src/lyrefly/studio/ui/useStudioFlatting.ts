@@ -18,7 +18,6 @@ export function useStudioFlatting(
   engineRef: RefObject<CanvasEnginePort | null>,
   activeColor: string,
   flattingOptions: FlattingOptions,
-  updateFlattingOptions: (patch: Partial<FlattingOptions>) => void,
   onNotice?: (msg: string) => void,
 ) {
   const [scribbleBgMode, setScribbleBgMode] = useState(false);
@@ -78,13 +77,9 @@ export function useStudioFlatting(
   );
 
   const handleColorDropCommit = useCallback(() => {
-    const engine = engineRef.current;
-    if (colorDropState && colorDropState.gapClosePx !== flattingOptions.gapClosePx) {
-      updateFlattingOptions({ gapClosePx: colorDropState.gapClosePx });
-    }
     setColorDropState(null);
-    engine?.commitColorDrop();
-  }, [colorDropState, engineRef, flattingOptions.gapClosePx, updateFlattingOptions]);
+    engineRef.current?.commitColorDrop();
+  }, [engineRef]);
 
   const handleColorDropCancel = useCallback(() => {
     setColorDropState(null);

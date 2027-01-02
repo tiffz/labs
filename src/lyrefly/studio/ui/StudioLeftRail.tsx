@@ -43,7 +43,7 @@ export function StudioLeftRail({
           orientation="vertical"
           size="small"
           min={2}
-          max={80}
+          max={240}
           value={brushSize}
           aria-label="Brush size"
           onChange={(e) => onChangeSize(Number(e.target.value))}
