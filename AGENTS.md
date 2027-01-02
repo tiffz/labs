@@ -126,18 +126,18 @@ Commands quick reference: root [`README.md`](README.md) and `package.json` scrip
 
 - Respect **import boundaries** (`src/shared/**` only for cross-app reuse).
 - Use **shared UI primitives** before app-local copies.
-- **Question-only / review-only tasks:** minimal diff—do not refactor or “improve” unrelated code.
+- **Question/review-only tasks:** minimal diff—do not refactor unrelated code.
 - Read the **nearest app README** before editing an unfamiliar app.
-- Always-on gates (full text in their rules): UX journey sketch ([`ux-journey-mandatory.md`](.agents/rules/ux-journey-mandatory.md)), feasibility assessment ([`feasibility-first.md`](.agents/rules/feasibility-first.md)), presubmit ([`pre-commit-checks.md`](.agents/rules/pre-commit-checks.md)), writing style ([`writing-style.md`](.agents/rules/writing-style.md)).
+- **Delete your own test content** (temp items, fixtures, scratch files created during testing) without asking; never delete Tiff's saved data.
+- Always-on gates: [`ux-journey-mandatory.md`](.agents/rules/ux-journey-mandatory.md), [`feasibility-first.md`](.agents/rules/feasibility-first.md), [`pre-commit-checks.md`](.agents/rules/pre-commit-checks.md), [`writing-style.md`](.agents/rules/writing-style.md).
 
 ### Ship by default
 
-**Tiff's standing request (2026-12-28):** once `npm run presubmit` is green and you have verified the
-change, commit, push, open the pull request, turn on Auto-fix and squash auto-merge, delete the
-merged branch, and check the live site. This is Tiff asking, so a tool default of "only when the user
-asks" is met. Do not ask again. When it covers a task you hand to another session, put "merge on
-green, per `AGENTS.md`" in the brief. If a permission check blocks the merge, say so once and do not
-work around it. Why: [`major-change-review-gates.md`](.agents/rules/major-change-review-gates.md).
+**Tiff's standing request (2026-12-28):** once `npm run presubmit` is green and verified, commit,
+push, open the PR, turn on Auto-fix and squash auto-merge, delete the merged branch, and check the
+live site. This is Tiff asking, so a tool default of "only when the user asks" is met. Do not ask
+again. When it covers a handoff, write "merge on green, per `AGENTS.md`". If a permission check
+blocks the merge, say so once and do not work around it. Why: [`major-change-review-gates.md`](.agents/rules/major-change-review-gates.md).
 
 ### Decide it yourself
 
