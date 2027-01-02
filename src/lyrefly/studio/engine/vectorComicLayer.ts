@@ -309,12 +309,15 @@ export function renderSpeechBubbles(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const padX = Math.max(20, renderSize * 0.85);
-    const padY = Math.max(18, renderSize * 0.72);
+    const isOval = b.kind !== 'sfx' && b.kind !== 'caption';
+    const padX = isOval ? Math.max(28, renderSize * 1.15) : Math.max(20, renderSize * 0.85);
+    const padY = isOval ? Math.max(24, renderSize * 0.92) : Math.max(18, renderSize * 0.72);
     const lines = wrapTextLines(ctx, b.text, Math.max(60, b.width - padX * 2));
+    const maxLineW = lines.reduce((acc, line) => Math.max(acc, ctx.measureText(line).width), 0);
     const lineHeight = renderSize * 1.24;
+    const minNeededW = maxLineW + padX * 2;
     const minNeededH = lines.length * lineHeight + padY * 2;
-    const halfW = Math.round(Math.max(48, b.width * 0.5));
+    const halfW = Math.round(Math.max(48, Math.max(b.width, minNeededW) * 0.5));
     const halfH = Math.round(Math.max(32, Math.max(b.height, minNeededH) * 0.5));
 
     if (b.kind === 'sfx') {
@@ -389,6 +392,29 @@ export type BubbleHitResult =
   | { kind: 'body'; bubble: ComicSpeechBubble }
   | null;
 
+function estimateWrappedLineCount(text: string, charsPerLine: number): number {
+  let count = 0;
+  for (const para of text.split('\n')) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      count += 1;
+      continue;
+    }
+    let lineLen = words[0]!.length;
+    count += 1;
+    for (let i = 1; i < words.length; i += 1) {
+      const next = words[i]!.length;
+      if (lineLen + 1 + next <= charsPerLine) {
+        lineLen += 1 + next;
+      } else {
+        count += 1;
+        lineLen = next;
+      }
+    }
+  }
+  return Math.max(1, count);
+}
+
 /** Hit-tests speech bubble tail handles and bodies (topmost bubble wins), scaling grab slop for zoomed-out pages. */
 export function hitTestSpeechBubbles(
   bubbles: readonly ComicSpeechBubble[],
@@ -402,24 +428,19 @@ export function hitTestSpeechBubbles(
 
   for (let i = bubbles.length - 1; i >= 0; i -= 1) {
     const b = bubbles[i]!;
-    const renderSize = b.kind === 'sfx' ? b.fontSize * 1.18 : b.fontSize;
-    const charsPerLine = Math.max(8, Math.floor(Math.max(80, b.width - renderSize * 1.7) / (renderSize * 0.56)));
-    const approxLines = b.text
-      .split('\n')
-      .reduce((acc, para) => acc + Math.max(1, Math.ceil(para.trim().length / charsPerLine)), 0);
-    const estHeight = approxLines * renderSize * 1.24 + Math.max(18, renderSize * 0.72) * 2;
-    const coreHalfW = Math.max(48, b.width * 0.5);
-    const coreHalfH = Math.max(32, Math.max(b.height, estHeight) * 0.5);
-    const inCoreBody = Math.abs(canvasX - b.x) <= coreHalfW && Math.abs(canvasY - b.y) <= coreHalfH;
-
-    if (
-      !inCoreBody &&
-      b.tailX != null &&
-      b.tailY != null &&
-      Math.hypot(canvasX - b.tailX, canvasY - b.tailY) <= tailRadius
-    ) {
+    const hasTail = b.kind !== 'caption' && b.kind !== 'sfx' && b.tailX != null && b.tailY != null;
+    if (hasTail && Math.hypot(canvasX - b.tailX!, canvasY - b.tailY!) <= tailRadius) {
       return { kind: 'tail', bubble: b };
     }
+    const isOval = b.kind !== 'sfx' && b.kind !== 'caption';
+    const renderSize = b.kind === 'sfx' ? b.fontSize * 1.18 : b.fontSize;
+    const padX = isOval ? Math.max(28, renderSize * 1.15) : Math.max(20, renderSize * 0.85);
+    const padY = isOval ? Math.max(24, renderSize * 0.92) : Math.max(18, renderSize * 0.72);
+    const charsPerLine = Math.max(8, Math.floor(Math.max(60, b.width - padX * 2) / (renderSize * 0.56)));
+    const approxLines = estimateWrappedLineCount(b.text, charsPerLine);
+    const estHeight = approxLines * renderSize * 1.24 + padY * 2;
+    const coreHalfW = Math.max(48, b.width * 0.5);
+    const coreHalfH = Math.max(32, Math.max(b.height, estHeight) * 0.5);
     if (Math.abs(canvasX - b.x) <= coreHalfW + bodyPad && Math.abs(canvasY - b.y) <= coreHalfH + bodyPad) {
       return { kind: 'body', bubble: b };
     }

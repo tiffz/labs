@@ -54,17 +54,17 @@ export function useLyreflyShelfPreviews(projects: ComicProject[]): {
     if (projects.length === 0) return new Map<string, LyreflyShelfPreview>();
     const idSet = new Set(projects.map((project) => project.id));
 
-    const [pageNodes, revisions, visualAssets, scripts, archives, composites] =
+    const [pageNodes, revisions, visualAssets, scripts, archives, compositePageIdList] =
       await Promise.all([
         lyreflyDb.pageNodes.toArray(),
         lyreflyDb.pageRevisions.toArray(),
         lyreflyDb.visualDevAssets.toArray(),
         lyreflyDb.scriptDocuments.toArray(),
         lyreflyDb.archives.toArray(),
-        lyreflyDb.canvasCompositeBlobs.toArray(),
+        lyreflyDb.canvasCompositeBlobs.toCollection().primaryKeys(),
       ]);
 
-    const compositePageIds = new Set(composites.map((c) => c.pageNodeId));
+    const compositePageIds = new Set(compositePageIdList.map(String));
     const revisionsByProject = new Map<string, number>();
     for (const revision of revisions) {
       const node = pageNodes.find((entry) => entry.id === revision.pageNodeId);

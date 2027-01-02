@@ -21,6 +21,7 @@ test.describe('Lyrefly Brush Engine QA (Tiers 2-4)', () => {
   }) => {
     test.setTimeout(60_000);
     await page.goto('/lyrefly/?debug=1#/sketch/new');
+    await expect(page.getByTestId('lyrefly-canvas-loading')).toBeHidden({ timeout: 15_000 });
     await expect(page.getByTestId('lyrefly-studio-canvas-host')).toBeVisible({ timeout: 15_000 });
     await page.waitForFunction(() => Boolean(window.__LYREFLY_DEBUG_BRUSH_QA__), { timeout: 15_000 });
 
@@ -54,6 +55,7 @@ test.describe('Lyrefly Brush Engine QA (Tiers 2-4)', () => {
   }) => {
     test.setTimeout(60_000);
     await page.goto('/lyrefly/?debug=1#/sketch/new');
+    await expect(page.getByTestId('lyrefly-canvas-loading')).toBeHidden({ timeout: 15_000 });
     await expect(page.getByTestId('lyrefly-studio-canvas-host')).toBeVisible({ timeout: 15_000 });
     await page.waitForFunction(() => Boolean(window.__LYREFLY_DEBUG_BRUSH_QA__), { timeout: 15_000 });
 

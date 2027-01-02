@@ -89,6 +89,7 @@ test.describe('Lyrefly Procreate-Style QuickShape', () => {
     test.setTimeout(60_000);
     await page.goto('/lyrefly/#/sketch/new');
     const host = page.getByTestId('lyrefly-studio-canvas-host');
+    await expect(page.getByTestId('lyrefly-canvas-loading')).toBeHidden({ timeout: 15_000 });
     await expect(host).toBeVisible({ timeout: 15_000 });
     const canvas = host.locator('canvas');
     await expect(canvas).toBeVisible();

@@ -1,6 +1,8 @@
+import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import DriveFileRenameOutlineIcon from '@mui/icons-material/DriveFileRenameOutline';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+import UnarchiveOutlinedIcon from '@mui/icons-material/UnarchiveOutlined';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -21,24 +23,32 @@ import type { ComicProject } from '../../types';
 export type ShelfComicCardProps = {
   project: ComicProject;
   seriesTitle?: string;
+  seriesColor?: string;
   pagesCount: number;
   coverPageNodeId?: string;
   coverRevisionId?: string;
   conceptAssetId?: string;
+  archived?: boolean;
   onOpen: () => void;
   onRename: (nextTitle: string) => void;
+  onDuplicate: () => void;
+  onRestore?: () => void;
   onDelete: () => void;
 };
 
 export function ShelfComicCard({
   project,
   seriesTitle,
+  seriesColor,
   pagesCount,
   coverPageNodeId,
   coverRevisionId,
   conceptAssetId,
+  archived = false,
   onOpen,
   onRename,
+  onDuplicate,
+  onRestore,
   onDelete,
 }: ShelfComicCardProps): ReactElement {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -69,7 +79,19 @@ export function ShelfComicCard({
         <span className="lyrefly-comic-card__text">
           <span className="lyrefly-comic-card__title">{project.title}</span>
           <span className="lyrefly-comic-card__meta">
-            {seriesTitle ? `${seriesTitle} · ` : ''}
+            {seriesTitle ? (
+              <span className="lyrefly-comic-card__series">
+                {seriesColor ? (
+                  <span
+                    className="lyrefly-comic-card__series-dot"
+                    style={{ backgroundColor: seriesColor }}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span>{seriesTitle}</span>
+                <span aria-hidden="true">·</span>
+              </span>
+            ) : null}
             <span style={{ whiteSpace: 'nowrap' }}>{pagesCount === 1 ? '1 page' : `${pagesCount} pages`}</span>
           </span>
         </span>
@@ -102,6 +124,27 @@ export function ShelfComicCard({
           <ListItemIcon><DriveFileRenameOutlineIcon fontSize="small" /></ListItemIcon>
           <ListItemText>Rename</ListItemText>
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            onDuplicate();
+          }}
+          data-testid={`lyrefly-comic-duplicate-${project.id}`}
+        >
+          <ListItemIcon><ContentCopyOutlinedIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>Duplicate comic</ListItemText>
+        </MenuItem>
+        {archived && onRestore ? (
+          <MenuItem
+            onClick={() => {
+              setMenuAnchor(null);
+              onRestore();
+            }}
+          >
+            <ListItemIcon><UnarchiveOutlinedIcon fontSize="small" /></ListItemIcon>
+            <ListItemText>Restore comic</ListItemText>
+          </MenuItem>
+        ) : null}
         <MenuItem
           sx={{ color: 'error.main' }}
           onClick={() => {

@@ -141,7 +141,12 @@ export class CanvasInputController {
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.code === 'Space' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+    const target = e.target;
+    const isEditable =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLElement && target.isContentEditable);
+    if (e.code === 'Space' && !isEditable) {
       this.spacePanning = true;
     }
     if (e.key === 'Shift' && !this.shiftHeld) {

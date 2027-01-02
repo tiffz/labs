@@ -1,4 +1,3 @@
-import { richTextPlainText } from '../../shared/utils/richTextContent';
 import type { ScriptBlock } from '../types';
 import { DIALOGUE_AT_RE, SFX_PREFIX_RE, SFX_STAR_RE } from './scriptLineParser';
 
@@ -6,31 +5,62 @@ function newBlockId(): string {
   return crypto.randomUUID();
 }
 
+const BLOCK_TAGS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE']);
+
 function extractBlockLines(root: Element): string[] {
-  const clone = root.cloneNode(true) as Element;
-  clone.querySelectorAll('ul, ol').forEach((el) => el.remove());
-  clone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
-  const blocks = clone.querySelectorAll('p, div, h1, h2, h3, h4, h5, h6');
-  if (blocks.length > 0) {
-    const out: string[] = [];
-    blocks.forEach((b) => {
-      const text = richTextPlainText(b.innerHTML);
-      for (const line of text.split(/\r?\n/)) {
-        const trimmed = line.trim();
-        if (trimmed) out.push(trimmed);
-      }
-    });
-    if (out.length > 0) return out;
+  const out: string[] = [];
+  let buf = '';
+
+  const flush = (): void => {
+    for (const part of buf.split(/\r?\n/)) {
+      const trimmed = part.trim();
+      if (trimmed) out.push(trimmed);
+    }
+    buf = '';
+  };
+
+  const walk = (node: Node): void => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      buf += node.textContent ?? '';
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const el = node as Element;
+    const tag = el.tagName;
+    if (tag === 'UL' || tag === 'OL') return;
+    if (tag === 'BR') {
+      buf += '\n';
+      return;
+    }
+    const isBlock = BLOCK_TAGS.has(tag);
+    if (isBlock) flush();
+    for (const child of el.childNodes) {
+      walk(child);
+    }
+    if (isBlock) flush();
+  };
+
+  for (const child of root.childNodes) {
+    walk(child);
   }
-  return richTextPlainText(clone.innerHTML)
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+  flush();
+  return out;
 }
 
 const PAGE_LABEL_RE = /^page\s+(\d+)\s*(?:[:\u2014-]\s*(.+))?$/i;
 const PANEL_LABEL_RE = /^panel\s+(\d+)\s*(?:[:\u2014-]\s*(.+))?$/i;
 const DIALOGUE_COLON_RE = /^([^:]{1,40}):\s*(.+)$/s;
+
+function isDialogueOrSfxLine(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (DIALOGUE_AT_RE.test(trimmed)) return true;
+  const colonMatch = trimmed.match(DIALOGUE_COLON_RE);
+  if (colonMatch && !colonMatch[1]!.includes('http') && !PAGE_LABEL_RE.test(trimmed) && !PANEL_LABEL_RE.test(trimmed)) {
+    return colonMatch[1]!.trim().length > 0 && colonMatch[2]!.trim().length > 0;
+  }
+  return SFX_STAR_RE.test(trimmed) || SFX_PREFIX_RE.test(trimmed);
+}
 
 function parsePageBeat(text: string): string | undefined {
   const match = text.match(PAGE_LABEL_RE);
@@ -154,17 +184,20 @@ function processPanelList(
     ctx.lineCounter += 1;
     ctx.panelNumber += 1;
     const label = lines[0] ?? '';
+    const firstIsContent = lines.length > 1 && isDialogueOrSfxLine(label);
+    const caption = !firstIsContent && (contentList || lines.length > 1) && label ? label : undefined;
     blocks.push({
       type: 'panel',
       id: newBlockId(),
       pageNumber: ctx.pageNumber,
       panelNumber: ctx.panelNumber,
-      caption: (contentList || lines.length > 1) && label ? label : undefined,
+      caption,
       sourceLineStart: ctx.lineCounter,
       sourceLineEnd: ctx.lineCounter,
     });
     if (lines.length > 1) {
-      for (const extra of lines.slice(1)) {
+      const contentLines = firstIsContent ? lines : lines.slice(1);
+      for (const extra of contentLines) {
         ctx.lineCounter += 1;
         const block = classifyPanelLine(extra, ctx.pageNumber, ctx.panelNumber, ctx.lineCounter);
         if (block) blocks.push(block);
@@ -193,11 +226,12 @@ function processPageList(
     ctx.pageNumber += 1;
     ctx.panelNumber = 0;
     const label = lines[0] ?? '';
+    const firstIsContent = lines.length > 1 && isDialogueOrSfxLine(label);
     blocks.push({
       type: 'page_section',
       id: newBlockId(),
       pageNumber: ctx.pageNumber,
-      pinnedBeatText: parsePageBeat(label),
+      pinnedBeatText: firstIsContent ? undefined : parsePageBeat(label),
       sourceLineStart: ctx.lineCounter,
       sourceLineEnd: ctx.lineCounter,
     });
@@ -211,7 +245,8 @@ function processPageList(
         sourceLineStart: ctx.lineCounter,
         sourceLineEnd: ctx.lineCounter,
       });
-      for (const extra of lines.slice(1)) {
+      const contentLines = firstIsContent ? lines : lines.slice(1);
+      for (const extra of contentLines) {
         ctx.lineCounter += 1;
         const block = classifyPanelLine(extra, ctx.pageNumber, ctx.panelNumber, ctx.lineCounter);
         if (block) blocks.push(block);

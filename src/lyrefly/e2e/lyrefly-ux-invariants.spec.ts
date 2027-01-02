@@ -156,6 +156,20 @@ test.describe('Lyrefly UX & Layout Invariants', () => {
     expect(Math.abs(cardMenuPos.cardRight - cardMenuPos.btnRight), 'Shelf comic overflow button stays flush right').toBeLessThanOrEqual(8);
     expect(cardMenuPos.btnTop, 'Shelf comic overflow button aligns beside title/meta, not on a 3rd row').toBeLessThanOrEqual(cardMenuPos.titleTop + 20);
     await assertNoHorizontalOverflow(page, 'seeded shelf 1440px');
+
+    // 4. Phone 390px seeded Shelf: 2-column comic grid aligns flush right with Loose sketches strip (no jagged 15px gap).
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phoneEdges = await page.evaluate(() => {
+      const strip = document.querySelector('.lyrefly-sketch-strip')?.getBoundingClientRect();
+      const cards = Array.from(document.querySelectorAll('.lyrefly-comics-grid > li')).slice(0, 2);
+      const secondCardRight = cards[1]?.getBoundingClientRect().right ?? 0;
+      return { stripRight: strip?.right ?? 0, secondCardRight };
+    });
+    expect(
+      Math.abs(phoneEdges.stripRight - phoneEdges.secondCardRight),
+      '390px 2-column comic grid right edge aligns flush with Loose sketches strip',
+    ).toBeLessThanOrEqual(4);
+    await assertNoHorizontalOverflow(page, 'seeded shelf 390px');
   });
 
   test('Studio chrome calm hierarchy, zero purple sliders, horizontal layers, inline print spec, and safe delete across 390–1440px', async ({
@@ -290,7 +304,9 @@ test.describe('Lyrefly UX & Layout Invariants', () => {
     await expect(bookDialog.getByTestId('lyrefly-export-png-btn')).toBeVisible();
     expect(await countSolidPinkButtons(bookDialog)).toBeLessThanOrEqual(1);
 
-    await page.getByTestId('lyrefly-book-tab-print').click();
+    await page.getByTestId('lyrefly-book-tab-export').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('lyrefly-book-tab-print')).toHaveAttribute('aria-selected', 'true');
     const printPanel = bookDialog.getByTestId('lyrefly-print-spec-edit-panel');
     await expect(printPanel).toBeVisible();
     const printHealth = await printPanel.evaluate((el) => {
