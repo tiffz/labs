@@ -19,10 +19,15 @@ export function insertClippedTextureLayer(
   engine: CanvasEnginePort,
   activeLayerId: string,
   config: LiveTextureConfig,
-): string {
+): { layerId: string; targetLayerName: string | null } {
   const layerId = `tex-${crypto.randomUUID().slice(0, 8)}`;
+  let targetLayerName: string | null = null;
   engine.updateDocument((cur) => {
-    const idx = cur.layers.findIndex((l) => l.id === activeLayerId);
+    const active = cur.layers.find((l) => l.id === activeLayerId && !l.deletedAt);
+    const flats = cur.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster' && l.visible);
+    const target = active?.isReference && flats ? flats : active;
+    targetLayerName = target?.name ?? null;
+    const idx = target ? cur.layers.findIndex((l) => l.id === target.id) : -1;
     const insertAt = idx >= 0 ? idx + 1 : cur.layers.length;
     const newLayer: CanvasLayerSpec = {
       id: layerId,
@@ -41,8 +46,7 @@ export function insertClippedTextureLayer(
     layers.splice(insertAt, 0, newLayer);
     return { ...cur, layers, updatedAt: new Date().toISOString() };
   });
-  engine.setActiveLayer(layerId);
-  return layerId;
+  return { layerId, targetLayerName };
 }
 
 export function insertLiveGradientLayer(
@@ -111,41 +115,74 @@ export function dropComicSpeechBubble(
   const lettersLayer = curDoc.layers.find((l) => l.kind === 'vector-letters' && !l.deletedAt);
   if (!lettersLayer) return;
   const existingCount = lettersLayer.bubbles?.length ?? 0;
-  const offset = (existingCount % 5) * 48;
+  const col = existingCount % 2;
+  const row = Math.floor(existingCount / 2) % 4;
+  const bx = Math.round(curDoc.width * (col === 0 ? 0.34 : 0.66));
+  const by = Math.round(curDoc.height * (0.34 + row * 0.16));
   const bubble: ComicSpeechBubble = {
     id: `bub-${crypto.randomUUID().slice(0, 8)}`,
     kind: input.kind,
     text: input.text || (input.kind === 'sfx' ? 'KRAAK!' : 'New dialogue'),
     speaker: input.speaker,
     scriptBlockId: input.scriptBlockId,
-    x: Math.round(curDoc.width * 0.5 + offset - 60),
-    y: Math.round(curDoc.height * 0.24 + offset),
-    width: input.kind === 'caption' ? 320 : 260,
-    height: input.kind === 'sfx' ? 96 : 120,
+    x: bx,
+    y: by,
+    width: input.kind === 'caption' ? 420 : 380,
+    height: input.kind === 'sfx' ? 110 : 156,
     tailX:
       input.kind === 'caption' || input.kind === 'sfx'
         ? undefined
-        : Math.round(curDoc.width * 0.5 + offset - 110),
+        : Math.round(bx - 55),
     tailY:
       input.kind === 'caption' || input.kind === 'sfx'
         ? undefined
-        : Math.round(curDoc.height * 0.24 + offset + 120),
+        : Math.round(by + 132),
     fontFamily: kit.letteringFont,
-    fontSize: kit.letteringFontSize,
+    fontSize: Math.max(36, kit.letteringFontSize),
     textColor: '#171717',
     fillColor: input.kind === 'caption' ? '#fff7d6' : '#ffffff',
     strokeColor: '#171717',
-    strokeWidth: 3.5,
+    strokeWidth: 6,
     updatedAt: new Date().toISOString(),
   };
   engine.upsertBubble(lettersLayer.id, bubble);
   engine.selectBubble(bubble.id);
 }
 
+function buildExportFileName(
+  project: ComicProject | null,
+  activePage: PageNode | null,
+  sketchTitle: string | undefined,
+  ext: 'png' | 'psd',
+): string {
+  const clean = (raw: string): string => raw.replace(/[^\w\s-]+/g, '').trim();
+  if (project) {
+    const base = clean(project.title) || 'comic';
+    const page = clean(activePage?.displayName || 'page') || 'page';
+    return `${base}-${page}.${ext}`;
+  }
+  const sketchBase = clean(sketchTitle || '') || 'sketch';
+  return `${sketchBase}.${ext}`;
+}
+
+export async function exportEnginePageToPng(
+  engine: CanvasEnginePort,
+  project: ComicProject | null,
+  activePage: PageNode | null,
+  sketchTitle?: string,
+): Promise<void> {
+  const composite = await engine.exportCompositePng({ includeSkipExportLayers: false });
+  const bytes = new Uint8Array(composite.bytes.byteLength);
+  bytes.set(composite.bytes);
+  const blob = new Blob([bytes.buffer], { type: composite.mimeType || 'image/png' });
+  downloadBlob(blob, buildExportFileName(project, activePage, sketchTitle, 'png'));
+}
+
 export async function exportEnginePageToPsd(
   engine: CanvasEnginePort,
   project: ComicProject | null,
   activePage: PageNode | null,
+  sketchTitle?: string,
 ): Promise<void> {
   const curDoc = engine.getDocument();
   const [layerPngs, composite] = await Promise.all([
@@ -160,8 +197,7 @@ export async function exportEnginePageToPsd(
     })
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
   const blob = await exportCanvasDocToPsd(curDoc, inputs, composite);
-  const baseName = (project?.title || 'sketch').replace(/[^\w\s-]+/g, '').trim() || 'page';
-  downloadBlob(blob, `${baseName}-${activePage?.displayName || 'canvas'}.psd`);
+  downloadBlob(blob, buildExportFileName(project, activePage, sketchTitle, 'psd'));
 }
 
 export async function importFileIntoEngine(engine: CanvasEnginePort, file: File): Promise<void> {

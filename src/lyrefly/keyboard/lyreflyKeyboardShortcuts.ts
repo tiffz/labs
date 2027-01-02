@@ -10,7 +10,7 @@ export function lyreflyKeyboardShortcutSections(): LabsKeyboardShortcutSection[]
       title: 'Drawing Studio',
       shortcuts: [
         { id: 'studio-pen', label: 'Inking pen (Pentel / active brush)', keys: ['B'] },
-        { id: 'studio-eraser', label: 'Ink eraser', keys: ['E'] },
+        { id: 'studio-eraser', label: 'Eraser', keys: ['E'] },
         { id: 'studio-lasso-fill', label: 'Lasso fill flatting', keys: ['L'] },
         { id: 'studio-smart-bucket', label: 'Smart bucket flatting', keys: ['G'] },
         { id: 'studio-eyedropper', label: 'Sample color from canvas', keys: ['I'] },

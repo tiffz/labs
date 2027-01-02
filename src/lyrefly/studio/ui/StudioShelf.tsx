@@ -4,7 +4,6 @@ import BrushIcon from '@mui/icons-material/Brush';
 import CollectionsBookmarkOutlinedIcon from '@mui/icons-material/CollectionsBookmarkOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import SearchIcon from '@mui/icons-material/Search';
-import SmartphoneOutlinedIcon from '@mui/icons-material/SmartphoneOutlined';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -16,14 +15,12 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { trimPresetById } from '../../../shared/zine/bleedConfig';
 import { LyreflyEncoreSongsSection } from '../../components/LyreflyEncoreSongsSection';
-import { LyreflyShelfCover } from '../../components/LyreflyShelfCover';
 import { lyreflyDb } from '../../db/lyreflyDb';
-import { createPageNode, saveLyreflyProject } from '../../db/lyreflyProjectMutations';
+import { createPageNode, deleteLyreflyProject, saveLyreflyProject } from '../../db/lyreflyProjectMutations';
 import { deleteSketchbookSeed, loadSketchbookBlob } from '../../db/sketchbookMutations';
 import { useLyreflyCollections } from '../../hooks/useLyreflyCollections';
 import { useLyreflyIdentities } from '../../hooks/useLyreflyIdentities';
@@ -33,7 +30,6 @@ import { useLyreflyShelfPreviews } from '../../hooks/useLyreflyShelfPreviews';
 import {
   lyreflyCollectionsHref,
   lyreflyDrawHref,
-  lyreflyPocketHref,
   lyreflySketchHref,
   navigateLyreflyHash,
 } from '../../routes/lyreflyHash';
@@ -44,6 +40,7 @@ import {
   loadPageDisplayBlobUrl,
   sketchCanvasPageId,
 } from '../storage/lyreflyCanvasStorage';
+import { ShelfComicCard } from './ShelfComicCard';
 import { readLastStudioSession, type LastStudioSession } from './studioLastSession';
 
 function SketchStripCard({
@@ -56,6 +53,13 @@ function SketchStripCard({
   onDelete: () => void;
 }): ReactElement {
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!confirmDelete) return undefined;
+    const timer = window.setTimeout(() => setConfirmDelete(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [confirmDelete]);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +83,7 @@ function SketchStripCard({
     };
   }, [seed.id, seed.updatedAt]);
 
-  const title = seed.title?.trim() || seed.logline?.trim() || 'Quick sketch';
+  const title = seed.title?.trim() || seed.logline?.trim() || 'Untitled sketch';
 
   return (
     <div className="lyrefly-sketch-card" data-testid={`lyrefly-sketch-card-${seed.id}`}>
@@ -89,23 +93,42 @@ function SketchStripCard({
             <img src={thumbUrl} alt={title} />
           ) : (
             <span className="lyrefly-sketch-card__note">
-              {seed.logline || seed.title || 'Sketch'}
+              {seed.logline || (seed.title && seed.title !== 'Untitled sketch' ? seed.title : 'Blank sketch')}
             </span>
           )}
         </div>
         <span className="lyrefly-sketch-card__title">{title}</span>
       </button>
-      <IconButton
-        size="small"
-        className="lyrefly-sketch-card__delete"
-        aria-label={`Delete sketch ${title}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onDelete();
-        }}
-      >
-        <DeleteOutlineIcon fontSize="inherit" />
-      </IconButton>
+      {confirmDelete ? (
+        <Button
+          size="small"
+          color="error"
+          variant="contained"
+          className="lyrefly-sketch-card__delete"
+          sx={{ position: 'absolute', right: 4, bottom: 4, minWidth: 0, px: 0.75, py: 0.15, fontSize: '0.7rem', lineHeight: 1.4 }}
+          aria-label={`Confirm delete sketch ${title}`}
+          data-testid={`lyrefly-sketch-confirm-delete-${seed.id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+        >
+          Delete?
+        </Button>
+      ) : (
+        <IconButton
+          size="small"
+          className="lyrefly-sketch-card__delete"
+          sx={{ position: 'absolute', right: 2, bottom: 2 }}
+          aria-label={`Delete sketch ${title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setConfirmDelete(true);
+          }}
+        >
+          <DeleteOutlineIcon fontSize="inherit" />
+        </IconButton>
+      )}
     </div>
   );
 }
@@ -115,15 +138,22 @@ export type StudioShelfProps = {
 };
 
 export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement {
-  const isPhone = useMediaQuery('(max-width: 599px)');
   const { projects, projectsHydrated } = useLyreflyProjects();
   const { seeds } = useSketchbookSeeds();
   const { identities } = useLyreflyIdentities();
   const { collections } = useLyreflyCollections();
 
   const liveProjects = useMemo(
-    () => projects.filter((p) => !p.mergedIntoId && p.status !== 'archived'),
+    () =>
+      projects
+        .filter((p) => !p.mergedIntoId && p.status !== 'archived')
+        .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)),
     [projects],
+  );
+  const sortedSeeds = useMemo(
+    () =>
+      [...seeds].sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)),
+    [seeds],
   );
   const { previewByProject } = useLyreflyShelfPreviews(liveProjects);
 
@@ -175,7 +205,7 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
     try {
       const { seed } = await createQuickSketch();
       setPreviewSeed(null);
-      navigateLyreflyHash(lyreflySketchHref(seed.id, isPhone));
+      navigateLyreflyHash(lyreflySketchHref(seed.id, false));
     } finally {
       setCreating(false);
     }
@@ -184,7 +214,7 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
   const handleOpenSeed = (seed: SketchbookSeed): void => {
     // Only open image sketch seeds in the drawing canvas; keep legacy notes/links/files read-only.
     if (seed.kind === 'image') {
-      navigateLyreflyHash(lyreflySketchHref(seed.id, isPhone));
+      navigateLyreflyHash(lyreflySketchHref(seed.id, false));
     } else {
       setPreviewSeed(seed);
     }
@@ -231,14 +261,21 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
     if (validLastSession.kind === 'comic') {
       navigateLyreflyHash(lyreflyDrawHref(validLastSession.projectId, validLastSession.pageNodeId));
     } else {
-      navigateLyreflyHash(lyreflySketchHref(validLastSession.seedId, isPhone));
+      navigateLyreflyHash(lyreflySketchHref(validLastSession.seedId, false));
     }
   };
+
+  const isEmptyShelf = !validLastSession && liveProjects.length === 0;
 
   return (
     <div className="lyrefly-shelf-page" data-testid="lyrefly-showcase">
       <div className="lyrefly-content-rail lyrefly-shelf-page__inner">
         <h1 className="lyrefly-sr-only">Lyrefly Studio Shelf</h1>
+        {isEmptyShelf ? (
+          <p className="lyrefly-shelf-intro" data-testid="lyrefly-shelf-intro">
+            Comic and sketch studio. Draw, ink, color, and export right in your browser.
+          </p>
+        ) : null}
         {validLastSession ? (
           <section className="lyrefly-resume-banner" aria-label="Continue drawing">
             <div className="lyrefly-resume-banner__copy">
@@ -253,6 +290,7 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
               variant="contained"
               endIcon={<ArrowForwardIcon fontSize="small" />}
               onClick={openLastSession}
+              sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
               data-testid="lyrefly-continue-drawing-btn"
             >
               Resume canvas
@@ -263,29 +301,18 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
         <section className="lyrefly-shelf-section" aria-labelledby="lyrefly-sketches-heading">
           <div className="lyrefly-shelf-section__head">
             <h2 id="lyrefly-sketches-heading" className="lyrefly-shelf-section__title">
-              Loose Sketches
+              Loose sketches
             </h2>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            {collections.length > 0 ? (
               <Button
                 size="small"
                 variant="text"
-                startIcon={<SmartphoneOutlinedIcon fontSize="small" />}
-                onClick={() => navigateLyreflyHash(lyreflyPocketHref())}
-                data-testid="lyrefly-open-pocket-btn"
+                startIcon={<CollectionsBookmarkOutlinedIcon fontSize="small" />}
+                onClick={() => navigateLyreflyHash(lyreflyCollectionsHref(collections[0]?.id))}
               >
-                Pocket sketchpad
+                Collections ({collections.length})
               </Button>
-              {collections.length > 0 ? (
-                <Button
-                  size="small"
-                  variant="text"
-                  startIcon={<CollectionsBookmarkOutlinedIcon fontSize="small" />}
-                  onClick={() => navigateLyreflyHash(lyreflyCollectionsHref(collections[0]?.id))}
-                >
-                  Collections ({collections.length})
-                </Button>
-              ) : null}
-            </Stack>
+            ) : null}
           </div>
 
           <div className="lyrefly-sketch-strip" data-testid="lyrefly-loose-sketches-strip">
@@ -297,11 +324,11 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
               data-testid="lyrefly-quick-sketch-btn"
             >
               <BrushIcon fontSize="medium" />
-              <span>Quick Sketch</span>
-              <span className="lyrefly-sketch-new-btn__hint">Blank canvas, 1 tap</span>
+              <span>Quick sketch</span>
+              <span className="lyrefly-sketch-new-btn__hint">Blank canvas</span>
             </button>
 
-            {seeds.map((seed) => (
+            {sortedSeeds.map((seed) => (
               <SketchStripCard
                 key={seed.id}
                 seed={seed}
@@ -317,9 +344,9 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
         <section className="lyrefly-shelf-section" aria-labelledby="lyrefly-comics-heading">
           <div className="lyrefly-shelf-section__head lyrefly-shelf-section__head--wrap">
             <h2 id="lyrefly-comics-heading" className="lyrefly-shelf-section__title">
-              Your Comics
+              Your comics
             </h2>
-            <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'stretch', flexWrap: 'wrap' }}>
+            {liveProjects.length >= 4 || searchQuery.trim().length > 0 ? (
               <TextField
                 size="small"
                 placeholder="Search comics…"
@@ -335,23 +362,14 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
                     ),
                   },
                 }}
-                sx={{ width: { xs: '100%', sm: 210 } }}
+                sx={{ width: { xs: '100%', sm: 220 } }}
                 data-testid="lyrefly-shelf-search"
               />
-              <Button
-                size="small"
-                variant="contained"
-                startIcon={<AddIcon fontSize="small" />}
-                onClick={() => setNewComicOpen(true)}
-                data-testid="lyrefly-new-comic-btn"
-              >
-                New comic
-              </Button>
-            </Stack>
+            ) : null}
           </div>
 
           {activeSeries.length > 0 ? (
-            <div className="lyrefly-series-filter-row" role="group" aria-label="Filter comics by brand or series">
+            <div className="lyrefly-series-filter-row" role="group" aria-label="Filter comics by series">
               <button
                 type="button"
                 aria-pressed={selectedSeriesId === 'all'}
@@ -360,23 +378,26 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
               >
                 All ({liveProjects.length})
               </button>
-              {activeSeries.map((series) => (
-                <button
-                  key={series.id}
-                  type="button"
-                  aria-pressed={selectedSeriesId === series.id}
-                  className={`lyrefly-studio-chip ${selectedSeriesId === series.id ? 'lyrefly-studio-chip--active' : ''}`}
-                  onClick={() => setSelectedSeriesId(series.id)}
-                >
-                  {series.title}
-                </button>
-              ))}
+              {activeSeries.map((series) => {
+                const count = liveProjects.filter((p) => p.seriesId === series.id).length;
+                return (
+                  <button
+                    key={series.id}
+                    type="button"
+                    aria-pressed={selectedSeriesId === series.id}
+                    className={`lyrefly-studio-chip ${selectedSeriesId === series.id ? 'lyrefly-studio-chip--active' : ''}`}
+                    onClick={() => setSelectedSeriesId(series.id)}
+                  >
+                    {series.title} ({count})
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 className="lyrefly-studio-chip lyrefly-studio-chip--ghost"
                 onClick={onOpenBrandKits}
               >
-                Edit Brand Kits
+                Edit series
               </button>
             </div>
           ) : null}
@@ -392,13 +413,12 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
                   type="button"
                   className="lyrefly-comic-card lyrefly-comic-card--new"
                   onClick={() => setNewComicOpen(true)}
-                  data-testid="lyrefly-new-comic-card"
+                  data-testid="lyrefly-new-comic-btn"
                 >
                   <span className="lyrefly-comic-card__new-plus">
                     <AddIcon fontSize="large" />
                   </span>
-                  <span className="lyrefly-comic-card__title">New Comic</span>
-                  <span className="lyrefly-comic-card__meta">Opens straight to Page 1</span>
+                  <span className="lyrefly-comic-card__title">New comic</span>
                 </button>
               </li>
 
@@ -408,24 +428,17 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
                 const pagesCount = preview?.pageCount ?? project.pageCount ?? project.layoutOrder.length;
                 return (
                   <li key={project.id}>
-                    <button
-                      type="button"
-                      className="lyrefly-comic-card"
-                      onClick={() => navigateLyreflyHash(lyreflyDrawHref(project.id))}
-                      data-testid={`lyrefly-comic-card-${project.id}`}
-                    >
-                      <LyreflyShelfCover
-                        project={project}
-                        coverPageNodeId={preview?.coverPageNodeId}
-                        coverRevisionId={preview?.coverRevisionId}
-                        conceptAssetId={preview?.conceptAssetId}
-                      />
-                      <span className="lyrefly-comic-card__title">{project.title}</span>
-                      <span className="lyrefly-comic-card__meta">
-                        {seriesTitle ? `${seriesTitle} · ` : ''}
-                        {pagesCount === 1 ? '1 page' : `${pagesCount} pages`}
-                      </span>
-                    </button>
+                    <ShelfComicCard
+                      project={project}
+                      seriesTitle={seriesTitle}
+                      pagesCount={pagesCount}
+                      coverPageNodeId={preview?.coverPageNodeId}
+                      coverRevisionId={preview?.coverRevisionId}
+                      conceptAssetId={preview?.conceptAssetId}
+                      onOpen={() => navigateLyreflyHash(lyreflyDrawHref(project.id))}
+                      onRename={(nextTitle) => void saveLyreflyProject({ ...project, title: nextTitle })}
+                      onDelete={() => void deleteLyreflyProject(project)}
+                    />
                   </li>
                 );
               })}
@@ -496,36 +509,70 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
       >
         <DialogTitle id="lyrefly-new-comic-dialog-title">New comic</DialogTitle>
         <DialogContent>
-          <Stack spacing={1.5} sx={{ pt: 0.75 }}>
-            <TextField
-              size="small"
-              label="Comic title"
-              placeholder="Untitled comic"
-              value={newComicTitle}
-              onChange={(e) => setNewComicTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleCreateComic();
-              }}
-              fullWidth
-              data-testid="lyrefly-new-comic-title-input"
-            />
-            {activeSeries.length > 0 ? (
+          <Stack spacing={1.5} sx={{ pt: 0.5 }}>
+            <div className="lyrefly-field-col">
+              <label htmlFor="lyrefly-new-comic-title-field" className="lyrefly-field-col__label">
+                Comic title
+              </label>
               <TextField
-                select
+                id="lyrefly-new-comic-title-field"
                 size="small"
-                label="Brand kit / series (optional)"
-                value={newComicSeriesId}
-                onChange={(e) => setNewComicSeriesId(e.target.value)}
+                placeholder="Untitled comic"
+                value={newComicTitle}
+                onChange={(e) => setNewComicTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleCreateComic();
+                }}
                 fullWidth
-              >
-                <MenuItem value="">None</MenuItem>
-                {activeSeries.map((s) => (
-                  <MenuItem key={s.id} value={s.id}>
-                    {s.title}
-                  </MenuItem>
-                ))}
-              </TextField>
+                slotProps={{ htmlInput: { 'aria-label': 'Comic title' } }}
+                data-testid="lyrefly-new-comic-title-input"
+              />
+            </div>
+            {activeSeries.length > 0 ? (
+              <div className="lyrefly-field-col">
+                <label htmlFor="lyrefly-new-comic-series-field" className="lyrefly-field-col__label">
+                  Series style (optional)
+                </label>
+                <TextField
+                  id="lyrefly-new-comic-series-field"
+                  select
+                  size="small"
+                  value={newComicSeriesId}
+                  onChange={(e) => setNewComicSeriesId(e.target.value)}
+                  fullWidth
+                  slotProps={{
+                    select: {
+                      'aria-label': 'Series style (optional)',
+                      displayEmpty: true,
+                      renderValue: (val: unknown) => {
+                        const id = typeof val === 'string' ? val : '';
+                        if (!id) return 'None';
+                        return activeSeries.find((s) => s.id === id)?.title ?? 'None';
+                      },
+                    },
+                  }}
+                >
+                  <MenuItem value="">None</MenuItem>
+                  {activeSeries.map((s) => (
+                    <MenuItem key={s.id} value={s.id}>
+                      {s.title}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </div>
             ) : null}
+            <Typography variant="caption" color="text.secondary">
+              {(() => {
+                const chosenSeries = activeSeries.find((s) => s.id === newComicSeriesId);
+                const chosenPreset = chosenSeries?.brandKit?.defaultPrintPresetId
+                  ? trimPresetById(chosenSeries.brandKit.defaultPrintPresetId)
+                  : undefined;
+                if (chosenPreset) {
+                  return `Starts at ${chosenPreset.name} (${chosenPreset.width}″ × ${chosenPreset.height}″) · 300 DPI. Change anytime in Book & print.`;
+                }
+                return 'Starts at Digest 5.5″ × 8.5″ · 300 DPI. Change anytime in Book & print.';
+              })()}
+            </Typography>
           </Stack>
         </DialogContent>
         <DialogActions>

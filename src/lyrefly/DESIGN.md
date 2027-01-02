@@ -18,39 +18,38 @@ Merged from user-selected preview themes **White Cube** (Bauhaus gallery minimal
 
 ## Palette
 
-| Role          | Token / value                     | Use                                  |
-| ------------- | --------------------------------- | ------------------------------------ |
-| Canvas        | `#f7f6f3` `--lyrefly-app-bg`      | Page background (warm gallery white) |
-| Surface       | `#ffffff` / `#f3f2ef`             | Paper, side panels                   |
-| Gallery floor | `#eceae5` `--lyrefly-gallery-bg`  | Shelf plinth zone                    |
-| Ink           | `#171717` `--lyrefly-ink`         | Headings, body                       |
-| Muted         | `#737373` `--lyrefly-muted`       | Meta, secondary copy                 |
-| Accent        | `#e40071` `--lyrefly-accent`      | Primary CTA, links (Riso pink)       |
-| Accent soft   | `#00d4aa` `--lyrefly-accent-soft` | Secondary highlights (Riso teal)     |
-| Accent cool   | `#dc2626` `--lyrefly-accent-cool` | Scarlet punch (White Cube)           |
-| Riso yellow   | `#ffd400`                         | Cover washes only                    |
+| Role          | Token / value                     | Use                                          |
+| ------------- | --------------------------------- | -------------------------------------------- |
+| Canvas        | `#f7f6f3` `--lyrefly-app-bg`      | Page background (warm gallery white)         |
+| Surface       | `#ffffff` / `#f3f2ef`             | Paper, side panels                           |
+| Gallery floor | `#eceae5` `--lyrefly-gallery-bg`  | Shelf plinth zone                            |
+| Ink           | `#171717` `--lyrefly-ink`         | Headings, body                               |
+| Muted         | `#595959` `--lyrefly-muted`       | Meta, secondary copy (WCAG AA on warm white) |
+| Accent        | `#e40071` `--lyrefly-accent`      | Primary CTA, links (Riso pink)               |
+| Accent soft   | `#00d4aa` `--lyrefly-accent-soft` | Secondary highlights (Riso teal)             |
+| Accent cool   | `#dc2626` `--lyrefly-accent-cool` | Scarlet punch (White Cube)                   |
+| Riso yellow   | `#ffd400`                         | Cover washes only                            |
 
 **Do not** reintroduce the multi-theme preview picker or dark purple museum defaults.
 
 ## Typography
 
-- **Display / titles:** System UI stack (`SF Pro Display` on Apple, Inter fallback) — wordmark, comic titles, section headings; weight 500, tight negative tracking
-- **UI / body:** System UI stack (`SF Pro Text` on Apple, Inter fallback) — chrome, forms, meta copy
+- **Display / titles:** System UI stack (`SF Pro Display` on Apple, Inter fallback) — wordmark, comic titles, section headings; weight 500–600, tight negative tracking
+- **UI / body:** System UI stack (`SF Pro Text` on Apple, Inter fallback) — chrome, forms, meta copy (`>= 12px` floor everywhere)
 - **Script editor:** IBM Plex Mono (`--lyrefly-script-font`)
-- Section eyebrows: 0.6875rem, uppercase, wide letter-spacing
 
 ## Shape and depth
 
-- **Border radius:** `2px` (`--lyrefly-radius`) — sharp gallery grid
-- **Borders:** Hairline `color-mix` on ink; no nested card shadows on chrome
+- **Border radius:** `4px` (`--lyrefly-radius`) for studio cards/buttons/chips; `6px` dialogs/popovers; `2px` gallery prints & covers
+- **Borders:** Hairline `--lyrefly-border` for dividers; `--lyrefly-border-control` (`rgba(23, 23, 23, 0.50)`, >= 3:1 WCAG 1.4.11) on interactive inputs, buttons, and chips; no nested card shadows on chrome
 - **Cover shadows:** Riso misregister offset — pink + teal layers on shelf covers only
 - **Cover tilt:** Slight `-0.4deg` rotation on shelf covers; lifts on hover
 
 ## Layout (structural)
 
-- **Shell:** 88rem max width, generous gutters on the Shelf; full-bleed (`100dvh`) in the Drawing Studio
-- **The Shelf:** Continue Drawing resume bar + Loose Sketches strip (Quick Sketch first) + Your Comics grid on the warm gallery floor; live canvas composites or legacy page art on covers; "New Comic" as first grid slot
-- **Drawing Studio:** Auto-fading 46px top bar + slim floating left rail (size, opacity, undo/redo, palm lock, fit) leaving 94%+ of the viewport to the canvas; Phone Pocket Sketchpad replaces top/left chrome with a 1-thumb 5-button bottom bar
+- **Shell:** 88rem max width, generous `--app-shell-gutter` on the Shelf; full-bleed (`100dvh`) in the Drawing Studio
+- **The Shelf:** Continue drawing resume bar + Loose sketches strip (Quick sketch first) + Your comics grid; live canvas composites or legacy page art on covers (blank stubs fall back to Riso color wash); "New comic" as first grid slot
+- **Drawing Studio:** Auto-fading 48px single-row top bar + slim floating left rail (size, opacity, undo/redo, palm lock, fit) leaving 92%+ of the viewport to the canvas; Phone Pocket Sketchpad replaces top/left chrome with a 1-thumb 5-button bottom bar
 
 ## Brand mark
 

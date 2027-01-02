@@ -108,14 +108,21 @@ describe('scoped Vitest always runs the repo-wide guards', () => {
 });
 
 describe('local presubmit scoping (scripts/lib/changedFiles.mjs)', () => {
-  it('excludes src/shared unit tests from full browser smoke fan-out while keeping runtime & helper code', async () => {
-    const { needsFullE2eSmoke } = await import(
+  it('excludes src/shared unit tests and visual PNG baselines from local smoke fan-out while keeping runtime & helper code', async () => {
+    const { classifyCiE2eScope, needsFullE2eSmoke } = await import(
       // @ts-expect-error -- plain .mjs script module, no types
       '../../scripts/lib/changedFiles.mjs'
     );
     expect(
       needsFullE2eSmoke(['src/shared/agentHooks.test.ts', 'scripts/with-gate-lock.mjs']),
     ).toBe(false);
+    expect(
+      needsFullE2eSmoke(['e2e/visual/apps.visual.spec.ts-snapshots/lyrefly-draw-mobile.png']),
+    ).toBe(false);
+    expect(
+      classifyCiE2eScope(['e2e/visual/apps.visual.spec.ts-snapshots/lyrefly-draw-mobile.png']).mode,
+    ).toBe('full');
+    expect(needsFullE2eSmoke(['e2e/visual/apps.visual.spec.ts'])).toBe(true);
     expect(needsFullE2eSmoke(['src/shared/audio/clickService.ts'])).toBe(true);
     expect(needsFullE2eSmoke(['src/shared/test/contrastAuditCore.ts'])).toBe(true);
     expect(needsFullE2eSmoke(['e2e/smoke/app-shells.spec.ts'])).toBe(true);

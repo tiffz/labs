@@ -36,9 +36,9 @@ export function StudioLeftRail({
   onFitToView,
 }: StudioLeftRailProps): ReactElement {
   return (
-    <aside className="lyrefly-studio-rail" aria-label="Brush size, opacity, and history">
-      <div className="lyrefly-studio-rail__slider">
-        <span className="lyrefly-studio-rail__label">{Math.round(brushSize)}</span>
+    <aside className="lyrefly-studio-rail" aria-label="Brush controls and history">
+      <div className="lyrefly-studio-rail__slider" title="Brush size">
+        <span className="lyrefly-studio-rail__label">{Math.round(brushSize)}px</span>
         <AppSlider
           orientation="vertical"
           size="small"
@@ -49,7 +49,7 @@ export function StudioLeftRail({
           onChange={(e) => onChangeSize(Number(e.target.value))}
         />
       </div>
-      <div className="lyrefly-studio-rail__slider">
+      <div className="lyrefly-studio-rail__slider" title="Brush opacity">
         <span className="lyrefly-studio-rail__label">{Math.round(brushOpacity * 100)}%</span>
         <AppSlider
           orientation="vertical"
@@ -62,10 +62,11 @@ export function StudioLeftRail({
           onChange={(e) => onChangeOpacity(Number(e.target.value))}
         />
       </div>
-      <Tooltip title="Undo (Cmd/Ctrl+Z · 2-finger tap)">
+      <span className="lyrefly-studio-rail__sep" aria-hidden="true" />
+      <Tooltip title="Undo (Cmd/Ctrl+Z)" placement="right" enterDelay={450} disableFocusListener disableTouchListener>
         <span>
           <IconButton
-            size="small"
+            className="lyrefly-studio-rail__btn"
             aria-label="Undo"
             disabled={!canUndo}
             onClick={onUndo}
@@ -75,10 +76,10 @@ export function StudioLeftRail({
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title="Redo (3-finger tap)">
+      <Tooltip title="Redo (Cmd/Ctrl+Shift+Z)" placement="right" enterDelay={450} disableFocusListener disableTouchListener>
         <span>
           <IconButton
-            size="small"
+            className="lyrefly-studio-rail__btn"
             aria-label="Redo"
             disabled={!canRedo}
             onClick={onRedo}
@@ -88,19 +89,25 @@ export function StudioLeftRail({
           </IconButton>
         </span>
       </Tooltip>
-      <Tooltip title={penOnlyMode ? 'Apple Pencil only (ON)' : 'Allow finger drawing'}>
+      <span className="lyrefly-studio-rail__sep" aria-hidden="true" />
+      <Tooltip
+        title={penOnlyMode ? 'Stylus only (finger ignored; tap to unlock)' : 'Ignore finger touch (stylus only)'}
+        placement="right"
+        enterDelay={450}
+        disableFocusListener
+        disableTouchListener
+      >
         <IconButton
-          size="small"
-          className={penOnlyMode ? 'lyrefly-studio-tool--active' : ''}
-          aria-label="Toggle Apple Pencil only palm lock"
+          className={`lyrefly-studio-rail__btn ${penOnlyMode ? 'lyrefly-studio-tool--active' : ''}`}
+          aria-label="Toggle stylus-only palm lock"
           aria-pressed={penOnlyMode}
           onClick={onTogglePenOnly}
         >
           <TouchAppIcon fontSize="small" />
         </IconButton>
       </Tooltip>
-      <Tooltip title="Fit page to screen (0)">
-        <IconButton size="small" aria-label="Fit canvas to view" onClick={onFitToView}>
+      <Tooltip title="Fit page to screen (0)" placement="right" enterDelay={450} disableFocusListener disableTouchListener>
+        <IconButton className="lyrefly-studio-rail__btn" aria-label="Fit page to screen" onClick={onFitToView}>
           <CenterFocusStrongIcon fontSize="small" />
         </IconButton>
       </Tooltip>

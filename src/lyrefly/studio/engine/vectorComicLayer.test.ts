@@ -2,12 +2,28 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildPanelGridFrames,
+  buildUnifiedEllipseSpeechPath,
   hitTestSpeechBubbles,
   slicePanelsWithLine,
 } from './vectorComicLayer';
 import type { ComicSpeechBubble } from '../types';
 
 describe('vectorComicLayer', () => {
+  it('builds a full enclosing oval speech balloon path with a seamless tail (never collapses to a tail-only triangle)', () => {
+    const d = buildUnifiedEllipseSpeechPath(400, 300, 140, 70, 360, 420);
+    const nums = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let i = 0; i + 1 < nums.length; i += 2) {
+      xs.push(nums[i]!);
+      ys.push(nums[i + 1]!);
+    }
+    expect(Math.min(...xs)).toBeLessThanOrEqual(400 - 135);
+    expect(Math.max(...xs)).toBeGreaterThanOrEqual(400 + 135);
+    expect(Math.min(...ys)).toBeLessThanOrEqual(300 - 65);
+    expect(Math.max(...ys)).toBeGreaterThanOrEqual(418);
+  });
+
   it('builds comic panel grids with positive dimensions inside page margins', () => {
     const panels = buildPanelGridFrames(1800, 2700, [1, 2, 2], {
       gutterPx: 28,
@@ -69,5 +85,8 @@ describe('vectorComicLayer', () => {
     expect(hitTestSpeechBubbles([bubble], 282, 358)).toEqual({ kind: 'tail', bubble });
     expect(hitTestSpeechBubbles([bubble], 300, 250)).toEqual({ kind: 'body', bubble });
     expect(hitTestSpeechBubbles([bubble], 20, 20)).toBeNull();
+    // Zoomed-out 300-DPI view (~0.24x) scales grab slop so tail & SFX remain clickable on screen.
+    expect(hitTestSpeechBubbles([bubble], 280 + 36, 360 + 16, 0.24)).toEqual({ kind: 'tail', bubble });
+    expect(hitTestSpeechBubbles([bubble], 300, 250 - 80, 0.24)).toEqual({ kind: 'body', bubble });
   });
 });

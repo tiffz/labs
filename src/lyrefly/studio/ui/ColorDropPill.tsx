@@ -106,11 +106,10 @@ export function ColorDropPill({
 
   return (
     <>
-      <Tooltip title="Comic & Character Palettes (drag onto canvas to ColorDrop)">
+      <Tooltip title="Color palettes (drag onto canvas to fill)" enterDelay={450} disableFocusListener disableTouchListener>
         <button
           type="button"
-          className="lyrefly-studio-color-dot"
-          style={{ backgroundColor: activeColor }}
+          className={`lyrefly-studio-color-dot ${paletteOpen ? 'lyrefly-studio-tool--open' : ''}`}
           aria-label="Color palettes"
           aria-haspopup="dialog"
           aria-expanded={paletteOpen}
@@ -126,7 +125,9 @@ export function ColorDropPill({
             onOpenPalette(e.currentTarget);
           }}
           data-testid="lyrefly-studio-color-dot"
-        />
+        >
+          <span className="lyrefly-studio-color-dot__swatch" style={{ backgroundColor: activeColor }} />
+        </button>
       </Tooltip>
       {ghost ? (
         <div

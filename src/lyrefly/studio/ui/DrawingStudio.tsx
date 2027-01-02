@@ -1,4 +1,5 @@
 import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
@@ -36,6 +37,7 @@ import { sendSketchToComic } from '../storage/lyreflyCanvasStorage';
 import type { ComicSpeechBubble } from '../types';
 import { BookAndExportSheet } from './BookAndExportSheet';
 import { BrushFeelPopover } from './BrushFeelPopover';
+import { BubbleEditBar } from './BubbleEditBar';
 import { ComicLettersPanelsPopover } from './ComicLettersPanelsPopover';
 import { FlattingOverlayHud } from './FlattingOverlayHud';
 import { FlattingPopover } from './FlattingPopover';
@@ -69,7 +71,7 @@ export default function DrawingStudio({
   initialDrawer,
 }: DrawingStudioProps): ReactElement {
   const isNarrowPhone = useMediaQuery('(max-width: 599px)');
-  const isPocket = pocketMode || (mode === 'sketch' && isNarrowPhone);
+  const isPocket = pocketMode;
   const hostRef = useRef<HTMLDivElement | null>(null);
 
   const { projects: allProjects } = useLyreflyProjects();
@@ -133,30 +135,18 @@ export default function DrawingStudio({
   const [bookPreviewOpen, setBookPreviewOpen] = useState(false);
 
   const ctrl = useDrawingStudioController({
-    hostRef,
-    mode,
-    project,
-    activePage,
-    sketchSeedId: sketchSeedId ?? null,
-    brandKit: activeSeries?.brandKit ?? null,
+    hostRef, mode, project, activePage, sketchSeedId: sketchSeedId ?? null, sketchTitle: activeSeed?.title, brandKit: activeSeries?.brandKit ?? null,
   });
 
   useEffect(() => {
     if (mode === 'comic' && project && activePage) {
       saveLastStudioSession({
-        kind: 'comic',
-        projectId: project.id,
-        pageNodeId: activePage.id,
-        title: project.title,
-        pageLabel: activePage.displayName || 'Page 1',
-        updatedAt: new Date().toISOString(),
+        kind: 'comic', projectId: project.id, pageNodeId: activePage.id, title: project.title,
+        pageLabel: activePage.displayName || 'Page 1', updatedAt: new Date().toISOString(),
       });
     } else if (mode === 'sketch' && sketchSeedId) {
       saveLastStudioSession({
-        kind: 'sketch',
-        seedId: sketchSeedId,
-        title: activeSeed?.title || 'Quick sketch',
-        updatedAt: new Date().toISOString(),
+        kind: 'sketch', seedId: sketchSeedId, title: activeSeed?.title || 'Untitled sketch', updatedAt: new Date().toISOString(),
       });
     }
   }, [activePage, activeSeed?.title, mode, project, sketchSeedId]);
@@ -172,33 +162,26 @@ export default function DrawingStudio({
   if (mode === 'comic' && projectHydrated && !project) {
     return (
       <main id="main" className="lyrefly-studio-missing" data-testid="lyrefly-comic-not-found">
-        <Typography variant="h6" component="h1">
-          Comic not found
-        </Typography>
+        <Typography variant="h6" component="h1">Comic not found</Typography>
         <Typography variant="body2" color="text.secondary">
           This comic may have been deleted or lives on another device before sync.
         </Typography>
-        <Button variant="contained" onClick={() => navigateLyreflyHash(lyreflyGalleryHref())}>
-          Back to Shelf
-        </Button>
+        <Button variant="contained" onClick={() => navigateLyreflyHash(lyreflyGalleryHref())}>Back to gallery</Button>
       </main>
     );
   }
 
   const togglePopover = (kind: StudioPopoverKind, anchor: HTMLElement): void => {
-    if (openPopover === kind) {
-      setOpenPopover(null);
-      setPopoverAnchor(null);
-    } else {
-      setOpenPopover(kind);
-      setPopoverAnchor(anchor);
+    if (openPopover === kind) { setOpenPopover(null); setPopoverAnchor(null); return; }
+    if (kind === 'flat' && !['bucket', 'lasso-fill', 'close-fill', 'scribble-flat', 'unfill-sweep', 'gradient'].includes(ctrl.activeTool)) {
+      ctrl.setTool('bucket');
     }
+    setOpenPopover(kind); setPopoverAnchor(anchor);
   };
-  const closePopover = (): void => {
-    setOpenPopover(null);
-    setPopoverAnchor(null);
-  };
+  const closePopover = (): void => { setOpenPopover(null); setPopoverAnchor(null); };
 
+  const panelsLayer = ctrl.doc?.layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt) ?? null;
+  const hasPanels = Boolean(panelsLayer?.panels && panelsLayer.panels.length > 0);
   const lettersLayer = ctrl.doc?.layers.find((l) => l.kind === 'vector-letters' && !l.deletedAt) ?? null;
   const selectedBubble: ComicSpeechBubble | null =
     lettersLayer && ctrl.snapshot.selectedBubbleId
@@ -221,13 +204,21 @@ export default function DrawingStudio({
     }
   };
 
-  const activePageIndex = activePage
-    ? Math.max(0, orderedPages.findIndex((p) => p.id === activePage.id))
-    : 0;
+  const activePageIndex = activePage ? Math.max(0, orderedPages.findIndex((p) => p.id === activePage.id)) : 0;
+  const activeStartPage = orderedPages.slice(0, activePageIndex).reduce((n, p) => n + (p.isSpread ? 2 : 1), 1);
+  const totalPrintedPages = Math.max(1, orderedPages.reduce((n, p) => n + (p.isSpread ? 2 : 1), 0));
+  const isComicHydrating = mode === 'comic' && !projectHydrated;
+  const isCanvasLoading = ctrl.isLoadingDocument || isComicHydrating;
+  const rawPageName = activePage?.displayName?.trim() || '';
+  const isDefaultPageName = !rawPageName || /^Page\s+\d+$/i.test(rawPageName);
+  const displayPageName = isDefaultPageName
+    ? activePage?.isSpread ? `Pages ${activeStartPage}–${activeStartPage + 1}` : `Page ${activeStartPage}`
+    : rawPageName;
+  const pageSpan = activePage?.isSpread ? `${activeStartPage}–${activeStartPage + 1}` : String(activeStartPage);
   const pagePillLabel =
-    mode === 'comic' && activePage
-      ? `${activePage.displayName || `Page ${activePageIndex + 1}`} (${activePageIndex + 1}/${Math.max(1, orderedPages.length)})`
-      : 'Loose Sketch';
+    mode === 'comic' ? (activePage ? `${displayPageName} (${pageSpan}/${totalPrintedPages})` : 'Loading…') : 'Loose Sketch';
+  const compactPagePillLabel =
+    mode === 'comic' ? (activePage ? `${pageSpan}/${totalPrintedPages}` : '…') : 'Sketch';
 
   const pencilBrush = BUILT_IN_BRUSHES.find((b) => b.id === 'non-photo-pencil') ?? BUILT_IN_BRUSHES[0]!;
   const pentelBrush = BUILT_IN_BRUSHES[0]!;
@@ -244,9 +235,10 @@ export default function DrawingStudio({
       <StudioTopBar
         mode={mode}
         isPocket={isPocket}
-        titleKey={mode === 'comic' ? (project?.id ?? 'comic') : (activeSeed?.id ?? 'sketch')}
-        titleDefaultValue={mode === 'comic' ? (project?.title ?? 'Untitled comic') : (activeSeed?.title ?? '')}
+        titleKey={mode === 'comic' ? (project?.id ?? 'comic-loading') : (activeSeed?.id ?? 'sketch')}
+        titleDefaultValue={mode === 'comic' ? (isComicHydrating ? '' : (project?.title ?? 'Untitled comic')) : (activeSeed?.title ?? '')}
         pagePillLabel={pagePillLabel}
+        compactPagePillLabel={compactPagePillLabel}
         filmstripOpen={filmstripOpen}
         bookSheetOpen={bookSheetOpen}
         saving={ctrl.saving}
@@ -258,8 +250,12 @@ export default function DrawingStudio({
         onTitleBlur={handleTitleBlur}
         onToggleFilmstrip={() => setFilmstripOpen((v) => !v)}
         onOpenPenPopover={(anchor) => {
-          ctrl.setTool('pen');
-          togglePopover('brush', anchor);
+          if (ctrl.activeTool !== 'pen') {
+            ctrl.setTool('pen');
+            closePopover();
+          } else {
+            togglePopover('brush', anchor);
+          }
         }}
         onSelectEraser={() => {
           ctrl.selectBrush(eraserBrush);
@@ -296,40 +292,71 @@ export default function DrawingStudio({
           />
         ) : null}
 
-        <FlattingOverlayHud
-          activeTool={ctrl.activeTool}
-          scribbleCount={ctrl.snapshot.scribbleCount}
-          scribbleBgMode={ctrl.flatting.scribbleBgMode}
-          onToggleScribbleBgMode={ctrl.flatting.toggleScribbleBgMode}
-          onClearScribbles={ctrl.flatting.clearScribbles}
-          onSolveScribbles={ctrl.flatting.solveScribbles}
-          missedPocketCount={ctrl.snapshot.missedPocketCount}
-          onAutoFillMissedPockets={ctrl.flatting.autoFillMissedPockets}
-          onDismissMissedPockets={ctrl.flatting.dismissMissedPockets}
-          colorDropState={ctrl.flatting.colorDropState}
-        />
+        <div className="lyrefly-studio-canvas-stage">
+          <FlattingOverlayHud
+            activeTool={ctrl.activeTool}
+            hasSelectedBubble={Boolean(selectedBubble)}
+            hideModeHud={openPopover !== null}
+            onBackToPen={() => ctrl.setTool('pen')}
+            scribbleCount={ctrl.snapshot.scribbleCount}
+            scribbleBgMode={ctrl.flatting.scribbleBgMode}
+            onToggleScribbleBgMode={ctrl.flatting.toggleScribbleBgMode}
+            onClearScribbles={ctrl.flatting.clearScribbles}
+            onSolveScribbles={ctrl.flatting.solveScribbles}
+            missedPocketCount={ctrl.snapshot.missedPocketCount}
+            onAutoFillMissedPockets={ctrl.flatting.autoFillMissedPockets}
+            onDismissMissedPockets={ctrl.flatting.dismissMissedPockets}
+            colorDropState={ctrl.flatting.colorDropState}
+          />
 
-        <QuickShapeEditBar
-          quickShape={ctrl.snapshot.quickShape}
-          onEnterEdit={ctrl.quickShape.enterEdit}
-          onSelectVariant={ctrl.quickShape.selectVariant}
-          onRevertFreehand={ctrl.quickShape.revertFreehand}
-          onDone={ctrl.quickShape.done}
-        />
+          <QuickShapeEditBar
+            quickShape={ctrl.snapshot.quickShape}
+            onEnterEdit={ctrl.quickShape.enterEdit}
+            onSelectVariant={ctrl.quickShape.selectVariant}
+            onRevertFreehand={ctrl.quickShape.revertFreehand}
+            onDone={ctrl.quickShape.done}
+          />
 
-        {ctrl.engineNotice ? (
-          <div className="lyrefly-flatting-hud" role="status" data-testid="lyrefly-engine-notice">
-            <span className="lyrefly-flatting-hud__text">{ctrl.engineNotice}</span>
-          </div>
-        ) : null}
+          {selectedBubble && lettersLayer ? (
+            <BubbleEditBar
+              bubble={selectedBubble}
+              onUpdate={(patch) => ctrl.upsertBubble(lettersLayer.id, { ...selectedBubble, ...patch })}
+              onDelete={() => ctrl.deleteBubble(lettersLayer.id, selectedBubble.id)}
+              onDone={() => {
+                ctrl.selectBubble(null);
+                ctrl.setTool('pen');
+              }}
+            />
+          ) : null}
 
-        <main
-          id="main"
-          ref={hostRef}
-          className="lyrefly-studio-canvas-host"
-          aria-label="Comic drawing canvas"
-          data-testid="lyrefly-studio-canvas-host"
-        />
+          {ctrl.engineNotice ? (
+            <div className="lyrefly-flatting-hud lyrefly-flatting-hud--notice" role="status" data-testid="lyrefly-engine-notice">
+              <span className="lyrefly-flatting-hud__text">{ctrl.engineNotice}</span>
+            </div>
+          ) : null}
+
+          {ctrl.loadError ? (
+            <div className="lyrefly-studio-loading-overlay" role="alert" data-testid="lyrefly-canvas-load-error">
+              <span>{ctrl.loadError}</span>
+              <button type="button" className="lyrefly-studio-chip" onClick={ctrl.retryLoad}>
+                Retry
+              </button>
+            </div>
+          ) : isCanvasLoading ? (
+            <div className="lyrefly-studio-loading-overlay" role="status" aria-live="polite" data-testid="lyrefly-canvas-loading">
+              <CircularProgress size={20} />
+              <span>Loading page…</span>
+            </div>
+          ) : null}
+
+          <main
+            id="main"
+            ref={hostRef}
+            className={`lyrefly-studio-canvas-host ${isCanvasLoading ? 'lyrefly-studio-canvas-host--loading' : ''}`}
+            aria-label="Comic drawing canvas"
+            data-testid="lyrefly-studio-canvas-host"
+          />
+        </div>
 
         <StudioSideDrawers
           openDrawer={openDrawer}
@@ -338,7 +365,11 @@ export default function DrawingStudio({
           scriptDoc={script}
           onScriptSaved={() => undefined}
           visualAssets={visualAssets}
-          onDropScriptBubble={(input) => ctrl.addBubble(input)}
+          droppedScriptBlockIds={new Set((lettersLayer?.bubbles ?? []).map((b) => b.scriptBlockId).filter((id): id is string => Boolean(id)))}
+          onDropScriptBubble={(input) => {
+            ctrl.addBubble(input);
+            if (isNarrowPhone) setOpenDrawer(null);
+          }}
           onSampleReferenceColor={(hex) => ctrl.setColor(hex)}
           onExtractReferencePalette={handleExtractReferencePalette}
         />
@@ -385,8 +416,9 @@ export default function DrawingStudio({
           </button>
           <button
             type="button"
-            className="lyrefly-pocket-btn"
-            onClick={() => ctrl.applyPanelPreset([2, 2])}
+            aria-pressed={hasPanels}
+            className={`lyrefly-pocket-btn ${hasPanels ? 'lyrefly-pocket-btn--active' : ''}`}
+            onClick={() => (hasPanels ? ctrl.clearPanels() : ctrl.applyPanelPreset([2, 2]))}
           >
             4-Panel
           </button>
@@ -465,22 +497,12 @@ export default function DrawingStudio({
         onClose={closePopover}
         activeTool={ctrl.activeTool}
         onSelectTool={ctrl.setTool}
+        hasPanels={hasPanels}
         clipToPanels={ctrl.clipToPanels}
         onToggleClipToPanels={ctrl.toggleClipToPanels}
         onApplyPanelPreset={ctrl.applyPanelPreset}
         onClearPanels={ctrl.clearPanels}
         onAddBubble={(kind) => ctrl.addBubble({ kind })}
-        selectedBubble={selectedBubble}
-        onUpdateSelectedBubble={(patch) => {
-          if (lettersLayer && selectedBubble) {
-            ctrl.upsertBubble(lettersLayer.id, { ...selectedBubble, ...patch });
-          }
-        }}
-        onDeleteSelectedBubble={() => {
-          if (lettersLayer && selectedBubble) {
-            ctrl.deleteBubble(lettersLayer.id, selectedBubble.id);
-          }
-        }}
       />
 
       <LayersPopover
@@ -507,6 +529,7 @@ export default function DrawingStudio({
       <ScopedPalettePopover
         anchorEl={openPopover === 'palette' ? popoverAnchor : null}
         onClose={closePopover}
+        mode={mode}
         activeColor={ctrl.activeColor}
         previousColor={ctrl.previousColor}
         recentColors={ctrl.recentColors}
@@ -539,38 +562,23 @@ export default function DrawingStudio({
         showBleedGuides={ctrl.showBleedGuides}
         onToggleBleedGuides={ctrl.setShowBleedGuides}
         onOpenBookPreview={() => void ctrl.flushSave().then(() => setBookPreviewOpen(true))}
+        onExportPng={ctrl.exportCurrentPagePng}
         onExportPsd={ctrl.exportCurrentPagePsd}
         onImportCanvasFile={ctrl.importCanvasFile}
-        onSendSketchToComic={
-          mode === 'sketch' && sketchSeedId
-            ? async (targetProject: ComicProject, kind) => {
-                await ctrl.flushSave();
-                const res = await sendSketchToComic(sketchSeedId, targetProject, kind);
-                if (res.pageNode) {
-                  setBookSheetOpen(false);
-                  navigateLyreflyHash(lyreflyDrawHref(targetProject.id, res.pageNode.id));
-                }
-              }
-            : undefined
-        }
-        onDeleteComic={
-          mode === 'comic' && project
-            ? async () => {
-                await deleteLyreflyProject(project);
-                navigateLyreflyHash(lyreflyGalleryHref());
-              }
-            : undefined
-        }
+        isLoadingDocument={isCanvasLoading}
+        onSendSketchToComic={mode === 'sketch' && sketchSeedId ? async (targetProject: ComicProject, kind) => {
+          await ctrl.flushSave();
+          const res = await sendSketchToComic(sketchSeedId, targetProject, kind);
+          if (res.pageNode) { setBookSheetOpen(false); navigateLyreflyHash(lyreflyDrawHref(targetProject.id, res.pageNode.id)); }
+        } : undefined}
+        onDeleteComic={mode === 'comic' && project ? async () => {
+          await deleteLyreflyProject(project);
+          navigateLyreflyHash(lyreflyGalleryHref());
+        } : undefined}
       />
 
       {mode === 'comic' && project ? (
-        <LyreflyComicBookPreviewDialog
-          open={bookPreviewOpen}
-          onClose={() => setBookPreviewOpen(false)}
-          project={project}
-          pageNodes={orderedPages}
-          revisions={revisions}
-        />
+        <LyreflyComicBookPreviewDialog open={bookPreviewOpen} onClose={() => setBookPreviewOpen(false)} project={project} pageNodes={orderedPages} revisions={revisions} />
       ) : null}
     </div>
   );

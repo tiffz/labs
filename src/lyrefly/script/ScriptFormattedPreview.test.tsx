@@ -47,7 +47,7 @@ describe('ScriptFormattedPreview', () => {
   it('renders empty guidance when there are no blocks', () => {
     render(<ScriptFormattedPreview blocks={[]} />);
     expect(screen.getByTestId('lyrefly-script-preview')).toHaveClass('lyrefly-script-preview--empty');
-    expect(screen.getByText(/professionally formatted script/i)).toBeTruthy();
+    expect(screen.getByText(/formatted script appears here/i)).toBeTruthy();
   });
 
   it('renders page, panel, narration, and dialogue blocks', () => {

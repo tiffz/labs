@@ -35,6 +35,7 @@ interface ActiveStrokeSession {
   layerId: string;
   opacity: number;
   compositeOp: GlobalCompositeOperation;
+  clipRect: { x: number; y: number; width: number; height: number } | null;
   tiles: Map<string, ActiveStrokeTile>;
 }
 
@@ -164,31 +165,33 @@ export class SparseTileStore {
   }
 
   /** Begins an isolated per-stroke scratch accumulation session (zero alpha beading). */
-  beginStrokeAccumulation(layerId: string, opacity: number, compositeOp: GlobalCompositeOperation): void {
+  beginStrokeAccumulation(
+    layerId: string, opacity: number, compositeOp: GlobalCompositeOperation,
+    clipRect: { x: number; y: number; width: number; height: number } | null = null,
+  ): void {
     this.beginTransaction();
-    this.beginStrokeOverlayInTransaction(layerId, opacity, compositeOp);
+    this.beginStrokeOverlayInTransaction(layerId, opacity, compositeOp, clipRect);
   }
 
   /** Starts a stroke-scratch overlay inside an already-open transaction (e.g. atomic replay). */
-  beginStrokeOverlayInTransaction(layerId: string, opacity: number, compositeOp: GlobalCompositeOperation): void {
+  beginStrokeOverlayInTransaction(
+    layerId: string, opacity: number, compositeOp: GlobalCompositeOperation,
+    clipRect: { x: number; y: number; width: number; height: number } | null = null,
+  ): void {
     this.teardownStrokeSession();
-    this.strokeSession = { layerId, opacity: Math.max(0, Math.min(1, opacity)), compositeOp, tiles: new Map() };
+    this.strokeSession = { layerId, opacity: Math.max(0, Math.min(1, opacity)), compositeOp, clipRect, tiles: new Map() };
   }
 
   /** Finishes a stroke overlay without closing the enclosing transaction. */
-  endStrokeOverlayInTransaction(): void {
-    this.teardownStrokeSession();
-  }
+  endStrokeOverlayInTransaction(): void { this.teardownStrokeSession(); }
 
   /** Returns the per-stroke scratch context for a tile, capturing pre-stroke tile pixels once. */
   touchStrokeScratchTile(layerId: string, tileKey: string): CanvasRenderingContext2D | null {
     const session = this.strokeSession;
     if (!session || session.layerId !== layerId) return null;
-
     let item = session.tiles.get(tileKey);
     if (!item) {
       const existing = this.getTile(layerId, tileKey);
-      // Record transaction undo snapshot BEFORE modifying the tile.
       this.touchTile(layerId, tileKey);
       let beforeCanvas: HTMLCanvasElement | null = null;
       if (existing) {
@@ -197,11 +200,7 @@ export class SparseTileStore {
         beforeCanvas = snap.canvas;
       }
       const scratch = this.acquireScratch();
-      item = {
-        beforeCanvas,
-        scratchCanvas: scratch.canvas,
-        scratchCtx: scratch.ctx,
-      };
+      item = { beforeCanvas, scratchCanvas: scratch.canvas, scratchCtx: scratch.ctx };
       session.tiles.set(tileKey, item);
     }
     return item.scratchCtx;
@@ -218,8 +217,13 @@ export class SparseTileStore {
     entry.ctx.globalCompositeOperation = 'source-over';
     entry.ctx.globalAlpha = 1;
     entry.ctx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
-    if (item.beforeCanvas) {
-      entry.ctx.drawImage(item.beforeCanvas, 0, 0);
+    if (item.beforeCanvas) entry.ctx.drawImage(item.beforeCanvas, 0, 0);
+    if (session.clipRect) {
+      const { tx, ty } = parseTileKey(tileKey);
+      const r = session.clipRect;
+      entry.ctx.beginPath();
+      entry.ctx.rect(r.x - tx * TILE_SIZE, r.y - ty * TILE_SIZE, r.width, r.height);
+      entry.ctx.clip();
     }
     entry.ctx.globalCompositeOperation = session.compositeOp;
     entry.ctx.globalAlpha = session.opacity;

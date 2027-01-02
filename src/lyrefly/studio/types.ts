@@ -264,6 +264,8 @@ export interface LyreflyCanvasDoc {
   tileSize: number;
   isSpread: boolean;
   paperColor: string;
+  /** Clip raster/texture layers inside vector panel borders on display and export. */
+  clipToPanels?: boolean;
   /** Ordered bottom-to-top (index 0 is bottommost). */
   layers: CanvasLayerSpec[];
   /** Immutable composite preview metadata (separate from legacy PageRevision). */
@@ -345,7 +347,7 @@ export interface LyreflyBrandKit {
 
 export const DEFAULT_BRAND_KIT: LyreflyBrandKit = {
   letteringFont: "'Caveat', 'Comic Neue', 'Segoe Print', sans-serif",
-  letteringFontSize: 28,
+  letteringFontSize: 44,
   panelGutterPx: 28,
   panelBorderPx: 5,
   paletteColors: ['#171717', '#f7f6f3', '#e40071', '#00d4aa', '#ffd400', '#3b82f6'],

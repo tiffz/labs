@@ -1,4 +1,5 @@
 import AddIcon from '@mui/icons-material/Add';
+import CloseIcon from '@mui/icons-material/Close';
 import ColorizeIcon from '@mui/icons-material/Colorize';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import DownloadIcon from '@mui/icons-material/Download';
@@ -33,18 +34,32 @@ function computeOklchRamp(hex: string): string[] {
   const baseL = parsed.l ?? 0.5;
   const baseC = parsed.c ?? 0.08;
   const baseH = parsed.h ?? 0;
-  const steps = [-0.28, -0.16, -0.07, 0, 0.09, 0.19, 0.3];
-  return steps.map((dl) => {
-    const l = Math.max(0.06, Math.min(0.97, baseL + dl));
-    const h = (baseH + dl * 28 + 360) % 360;
-    const c = Math.max(0, baseC * (1 - Math.abs(dl) * 0.45));
+  // Keep all 7 swatches perceptually distinct even for near-black (#171717) or near-white.
+  const centerL = Math.max(0.38, Math.min(0.66, baseL));
+  const stops = [-0.29, -0.19, -0.095, 0, 0.095, 0.19, 0.28];
+  const ramp = stops.map((dl) => {
+    const l = Math.max(0.08, Math.min(0.95, centerL + dl));
+    const h = (baseH + dl * 24 + 360) % 360;
+    const c = Math.max(0, baseC * (1 - Math.abs(dl) * 0.4));
     return formatHex({ mode: 'oklch', l, c, h }) ?? hex;
   });
+  let nearestIdx = 0;
+  let nearestDist = Infinity;
+  stops.forEach((dl, i) => {
+    const dist = Math.abs(centerL + dl - baseL);
+    if (dist < nearestDist) {
+      nearestDist = dist;
+      nearestIdx = i;
+    }
+  });
+  ramp[nearestIdx] = hex.toLowerCase();
+  return ramp;
 }
 
 export type ScopedPalettePopoverProps = {
   anchorEl: HTMLElement | null;
   onClose: () => void;
+  mode?: 'comic' | 'sketch';
   activeColor: string;
   previousColor: string;
   recentColors: string[];
@@ -66,6 +81,7 @@ type PaletteTab = 'comic' | 'characters' | 'brand';
 export function ScopedPalettePopover({
   anchorEl,
   onClose,
+  mode = 'comic',
   activeColor,
   previousColor,
   recentColors,
@@ -226,10 +242,19 @@ export function ScopedPalettePopover({
       anchorEl={anchorEl}
       onClose={onClose}
       placement="bottom-end"
+      transitionDuration={0}
       paperClassName="lyrefly-studio-popover lyrefly-studio-popover--wide"
       slotProps={{ paper: { 'data-testid': 'lyrefly-palette-popover' } as Record<string, unknown> }}
     >
       <div className="lyrefly-studio-popover__inner">
+        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+          <Typography variant="subtitle2" component="h3">
+            Color
+          </Typography>
+          <IconButton size="small" aria-label="Close color popover" onClick={onClose}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </Stack>
         <OklchColorDisc color={activeColor} onChange={pickColor} />
 
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 1, mb: 1 }}>
@@ -296,17 +321,17 @@ export function ScopedPalettePopover({
 
         {recentColors.length > 0 ? (
           <>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1, mb: 0.5 }}>
-              Recent
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.4, mb: 0.6 }}>
+              Quick colors
             </Typography>
             <div className="lyrefly-recent-strip" data-testid="lyrefly-recent-colors-strip">
               {recentColors.map((hex) => (
                 <button
                   key={hex}
                   type="button"
-                  className={`lyrefly-swatch-btn lyrefly-swatch-btn--sm ${hex.toLowerCase() === activeColor.toLowerCase() ? 'lyrefly-swatch-btn--active' : ''}`}
+                  className={`lyrefly-swatch-btn ${hex.toLowerCase() === activeColor.toLowerCase() ? 'lyrefly-swatch-btn--active' : ''}`}
                   style={{ backgroundColor: hex }}
-                  aria-label={`Use recent color ${hex}`}
+                  aria-label={`Use quick color ${hex}`}
                   onClick={() => pickColor(hex)}
                 />
               ))}
@@ -316,31 +341,34 @@ export function ScopedPalettePopover({
 
         <Divider sx={{ my: 1.25 }} />
 
-        <div className="lyrefly-chip-wrap" role="group" aria-label="Palette scope">
+        <div className="lyrefly-tab-strip" role="tablist" aria-label="Palette scope">
           <button
             type="button"
-            aria-pressed={tab === 'comic'}
-            className={`lyrefly-studio-chip ${tab === 'comic' ? 'lyrefly-studio-chip--active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'comic'}
+            className={`lyrefly-tab-btn ${tab === 'comic' ? 'lyrefly-tab-btn--active' : ''}`}
             onClick={() => setTab('comic')}
           >
-            This comic
+            {mode === 'sketch' ? 'This sketch' : 'This comic'}
           </button>
           <button
             type="button"
-            aria-pressed={tab === 'characters'}
-            className={`lyrefly-studio-chip ${tab === 'characters' ? 'lyrefly-studio-chip--active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'characters'}
+            className={`lyrefly-tab-btn ${tab === 'characters' ? 'lyrefly-tab-btn--active' : ''}`}
             onClick={() => setTab('characters')}
             data-testid="lyrefly-palette-tab-characters"
           >
-            Characters ({activeCharacters.length})
+            {activeCharacters.length > 0 ? `Characters (${activeCharacters.length})` : 'Characters'}
           </button>
           <button
             type="button"
-            aria-pressed={tab === 'brand'}
-            className={`lyrefly-studio-chip ${tab === 'brand' ? 'lyrefly-studio-chip--active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'brand'}
+            className={`lyrefly-tab-btn ${tab === 'brand' ? 'lyrefly-tab-btn--active' : ''}`}
             onClick={() => setTab('brand')}
           >
-            {brandTitle || 'Brand kit'}
+            {brandTitle || 'Series style'}
           </button>
         </div>
 
@@ -363,12 +391,13 @@ export function ScopedPalettePopover({
               ))}
               <button
                 type="button"
-                className="lyrefly-swatch-add"
+                className={comicSwatches.length === 0 ? 'lyrefly-studio-chip lyrefly-studio-chip--with-icon' : 'lyrefly-swatch-add'}
                 onClick={() => onAddComicSwatch(activeColor)}
-                aria-label="Save active color to this comic"
+                aria-label={mode === 'sketch' ? 'Save active color to this sketch' : 'Save active color to this comic'}
                 data-testid="lyrefly-add-comic-swatch-btn"
               >
                 <AddIcon fontSize="small" />
+                {comicSwatches.length === 0 ? <span>Save color</span> : null}
               </button>
             </div>
 
@@ -398,7 +427,7 @@ export function ScopedPalettePopover({
               </Stack>
             ) : null}
 
-            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
+            <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
               {!paletteUpload.hasStaged ? (
                 <Button
                   size="small"
@@ -412,7 +441,7 @@ export function ScopedPalettePopover({
               ) : null}
               <Button
                 size="small"
-                variant="text"
+                variant="outlined"
                 startIcon={<DownloadIcon fontSize="small" />}
                 onClick={() => void handleExportSwatches('swatches')}
               >
@@ -420,7 +449,7 @@ export function ScopedPalettePopover({
               </Button>
               <Button
                 size="small"
-                variant="text"
+                variant="outlined"
                 startIcon={<DownloadIcon fontSize="small" />}
                 onClick={() => void handleExportSwatches('gpl')}
               >
@@ -441,10 +470,6 @@ export function ScopedPalettePopover({
             {importStatus ? (
               <Typography variant="caption" color="text.secondary" data-testid="lyrefly-palette-import-status">
                 {importStatus}
-              </Typography>
-            ) : comicSwatches.length === 0 ? (
-              <Typography variant="caption" color="text.secondary">
-                Tap + to pin colors or import .swatches, .gpl, .aco, or .ase palettes.
               </Typography>
             ) : null}
           </Stack>
@@ -474,6 +499,12 @@ export function ScopedPalettePopover({
                 Add
               </Button>
             </Stack>
+
+            {activeCharacters.length === 0 ? (
+              <Typography variant="caption" color="text.secondary">
+                Type a character name above and choose Add to save their skin, hair, and outfit swatches.
+              </Typography>
+            ) : null}
 
             {activeCharacters.map((char) => (
               <div key={char.id} className="lyrefly-char-palette-card">
@@ -548,7 +579,9 @@ export function ScopedPalettePopover({
               </div>
             ) : (
               <Typography variant="caption" color="text.secondary">
-                Assign this comic to a Brand Kit to keep series colors one tap away.
+                {mode === 'sketch'
+                  ? 'Sketches use their own palette. Copy to a comic to link a series style palette.'
+                  : 'Link this comic to a series style in Book info to keep series colors one tap away.'}
               </Typography>
             )}
           </Stack>

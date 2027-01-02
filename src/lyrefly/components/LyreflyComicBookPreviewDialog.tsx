@@ -25,7 +25,7 @@ const BOOK_DOWNLOAD_OPTIONS = [
   {
     id: 'print',
     label: 'Print-ready PDF (spreads)',
-    hint: 'Facing pages with blank pads for print',
+    hint: 'Facing pages with blank cover backs for print',
   },
 ] as const;
 
@@ -81,55 +81,52 @@ export function LyreflyComicBookPreviewDialog({
       open={open}
       onClose={onClose}
       fullWidth
-      maxWidth={false}
+      maxWidth="lg"
       aria-labelledby="lyrefly-book-preview-title"
       data-testid="lyrefly-book-preview-dialog"
       slotProps={{
         paper: { className: 'lyrefly-book-preview-dialog' }
       }}
     >
-      <DialogTitle id="lyrefly-book-preview-title" component="div">
-        <Stack
-          direction="row"
-          useFlexGap
-          sx={{
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 1,
-          }}>
-          <Box component="h2" sx={{ m: 0, flex: 1, minWidth: 160, font: 'inherit' }}>
-            Book preview{titleSuffix ? ` (${titleSuffix})` : ''}: {project.title}
-          </Box>
-          <div className="lyrefly-chip-wrap" role="group" aria-label="Preview layout">
-            <button
-              type="button"
-              aria-pressed={viewMode === 'book'}
-              className={`lyrefly-studio-chip ${viewMode === 'book' ? 'lyrefly-studio-chip--active' : ''}`}
-              onClick={() => setViewMode('book')}
-            >
-              Spreads
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'scroll'}
-              className={`lyrefly-studio-chip ${viewMode === 'scroll' ? 'lyrefly-studio-chip--active' : ''}`}
-              onClick={() => setViewMode('scroll')}
-            >
-              Scroll
-            </button>
-          </div>
-          <LyreflyPreviewDownloadMenu
-            options={BOOK_DOWNLOAD_OPTIONS}
-            busy={busy}
-            onSelect={(id) => void handleDownload(id)}
-            ariaLabel="Download book PDF"
-          />
-          <IconButton aria-label="Close preview" onClick={onClose} edge="end">
-            <CloseIcon />
-          </IconButton>
+      <DialogTitle id="lyrefly-book-preview-title" component="div" sx={{ pb: 1.5 }}>
+        <Stack spacing={1}>
+          <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+            <Box component="h2" sx={{ m: 0, flex: 1, minWidth: 0, font: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              Book preview{titleSuffix ? ` (${titleSuffix})` : ''}: {project.title}
+            </Box>
+            <IconButton aria-label="Close preview" onClick={onClose} edge="end">
+              <CloseIcon />
+            </IconButton>
+          </Stack>
+          <Stack direction="row" useFlexGap sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+            <div className="lyrefly-chip-wrap" role="group" aria-label="Preview layout">
+              <button
+                type="button"
+                aria-pressed={viewMode === 'book'}
+                className={`lyrefly-studio-chip lyrefly-studio-chip--md ${viewMode === 'book' ? 'lyrefly-studio-chip--active' : ''}`}
+                onClick={() => setViewMode('book')}
+              >
+                Spreads
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'scroll'}
+                className={`lyrefly-studio-chip lyrefly-studio-chip--md ${viewMode === 'scroll' ? 'lyrefly-studio-chip--active' : ''}`}
+                onClick={() => setViewMode('scroll')}
+              >
+                Scroll
+              </button>
+            </div>
+            <LyreflyPreviewDownloadMenu
+              options={BOOK_DOWNLOAD_OPTIONS}
+              busy={busy}
+              onSelect={(id) => void handleDownload(id)}
+              ariaLabel="Download book PDF"
+            />
+          </Stack>
         </Stack>
       </DialogTitle>
-      <DialogContent dividers sx={{ bgcolor: 'background.default' }}>
+      <DialogContent dividers sx={{ bgcolor: 'background.default', minHeight: 'min(50dvh, 420px)' }}>
         {error ? (
           <Box role="alert" sx={{ mb: 1, color: 'error.main', fontSize: '0.875rem' }}>
             {error}

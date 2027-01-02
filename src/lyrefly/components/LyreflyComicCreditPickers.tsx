@@ -30,50 +30,62 @@ export function LyreflyComicCreditPickers({ project }: { project: ComicProject }
 
   return (
     <div className="lyrefly-credit-pickers" data-testid="lyrefly-credit-pickers">
-      <TextField
-        select
-        size="small"
-        variant="standard"
-        label="Credited to"
-        value={creditId}
-        onChange={(e) => void setLyreflyComicCredit(project, e.target.value || null)}
-        className="lyrefly-credit-pickers__field"
-        sx={FIELD_SX}
-      >
-        <MenuItem value={NONE}>No pen name</MenuItem>
-        {creditMissing ? (
-          <MenuItem value={creditId} disabled>
-            Not synced yet
-          </MenuItem>
-        ) : null}
-        {personas.map((p) => (
-          <MenuItem key={p.id} value={p.id}>
-            {p.name}
-          </MenuItem>
-        ))}
-      </TextField>
-      <TextField
-        select
-        size="small"
-        variant="standard"
-        label="Series"
-        value={project.seriesId ?? NONE}
-        onChange={(e) => void setLyreflyComicSeries(project, e.target.value || null)}
-        className="lyrefly-credit-pickers__field"
-        sx={FIELD_SX}
-      >
-        <MenuItem value={NONE}>No series</MenuItem>
-        {seriesMissing ? (
-          <MenuItem value={project.seriesId!} disabled>
-            Not synced yet
-          </MenuItem>
-        ) : null}
-        {series.map((s) => (
-          <MenuItem key={s.id} value={s.id}>
-            {s.title}
-          </MenuItem>
-        ))}
-      </TextField>
+      <div className="lyrefly-field-col">
+        <label htmlFor="lyrefly-credit-picker-persona" className="lyrefly-field-col__label">
+          Credited to
+        </label>
+        <TextField
+          id="lyrefly-credit-picker-persona"
+          select
+          size="small"
+          variant="outlined"
+          value={creditId}
+          onChange={(e) => void setLyreflyComicCredit(project, e.target.value || null)}
+          className="lyrefly-credit-pickers__field"
+          slotProps={{ select: { displayEmpty: true, 'aria-label': 'Credited to' } }}
+          sx={FIELD_SX}
+        >
+          <MenuItem value={NONE}>No pen name</MenuItem>
+          {creditMissing ? (
+            <MenuItem value={creditId} disabled>
+              Not synced yet
+            </MenuItem>
+          ) : null}
+          {personas.map((p) => (
+            <MenuItem key={p.id} value={p.id}>
+              {p.name}
+            </MenuItem>
+          ))}
+        </TextField>
+      </div>
+      <div className="lyrefly-field-col">
+        <label htmlFor="lyrefly-credit-picker-series" className="lyrefly-field-col__label">
+          Series
+        </label>
+        <TextField
+          id="lyrefly-credit-picker-series"
+          select
+          size="small"
+          variant="outlined"
+          value={project.seriesId ?? NONE}
+          onChange={(e) => void setLyreflyComicSeries(project, e.target.value || null)}
+          className="lyrefly-credit-pickers__field"
+          slotProps={{ select: { displayEmpty: true, 'aria-label': 'Series' } }}
+          sx={FIELD_SX}
+        >
+          <MenuItem value={NONE}>No series</MenuItem>
+          {seriesMissing ? (
+            <MenuItem value={project.seriesId!} disabled>
+              Not synced yet
+            </MenuItem>
+          ) : null}
+          {series.map((s) => (
+            <MenuItem key={s.id} value={s.id}>
+              {s.title}
+            </MenuItem>
+          ))}
+        </TextField>
+      </div>
     </div>
   );
 }

@@ -44,6 +44,7 @@ export function QuickShapeEditBar({
           variant="contained"
           startIcon={<EditIcon fontSize="small" />}
           onClick={onEnterEdit}
+          sx={{ whiteSpace: 'nowrap' }}
           data-testid="lyrefly-quickshape-edit-btn"
         >
           Edit {quickShape.shapeLabel}
@@ -53,6 +54,7 @@ export function QuickShapeEditBar({
           variant="text"
           startIcon={<UndoIcon fontSize="small" />}
           onClick={onRevertFreehand}
+          sx={{ whiteSpace: 'nowrap' }}
           data-testid="lyrefly-quickshape-freehand-btn"
         >
           Freehand
@@ -83,6 +85,7 @@ export function QuickShapeEditBar({
         variant="text"
         startIcon={<UndoIcon fontSize="small" />}
         onClick={onRevertFreehand}
+        sx={{ whiteSpace: 'nowrap' }}
         data-testid="lyrefly-quickshape-freehand-btn"
       >
         Freehand
@@ -92,6 +95,7 @@ export function QuickShapeEditBar({
         variant="contained"
         startIcon={<CheckIcon fontSize="small" />}
         onClick={onDone}
+        sx={{ whiteSpace: 'nowrap' }}
         data-testid="lyrefly-quickshape-done-btn"
       >
         Done

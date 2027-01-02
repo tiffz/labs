@@ -65,6 +65,9 @@ const CROSS_CUTTING_E2E_PATTERNS = [
 export function needsFullE2eSmoke(files) {
   return files.some((f) => {
     if (isNonBrowserFile(f)) return false;
+    // Visual baseline PNGs are only read by `--project=visual` (ignored by `--project=e2e`).
+    // CI still routes them to `full` via `hasNonApp` in `classifyCiE2eScope`.
+    if (/^e2e\/visual\/.*\.png$/.test(f)) return false;
     return CROSS_CUTTING_E2E_PATTERNS.some((re) => re.test(f));
   });
 }

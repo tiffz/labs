@@ -1,4 +1,3 @@
-import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -55,6 +54,7 @@ function SeriesBrandKitCard({ series }: { series: LyreflySeries }): ReactElement
         </Typography>
         <Button
           size="small"
+          variant="outlined"
           color="inherit"
           onClick={() => void setLyreflySeriesRetired(series, Boolean(!series.retiredAt))}
         >
@@ -64,86 +64,122 @@ function SeriesBrandKitCard({ series }: { series: LyreflySeries }): ReactElement
 
       <Stack spacing={1.25}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-          <TextField
-            select
-            size="small"
-            label="Comic lettering font"
-            value={kit.letteringFont}
-            onChange={(e) => patchKit({ letteringFont: e.target.value })}
-            sx={{ flex: 2 }}
-          >
-            {LETTERING_FONTS.map((f) => (
-              <MenuItem key={f.value} value={f.value}>
-                {f.label}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            size="small"
-            type="number"
-            label="Font px"
-            value={kit.letteringFontSize}
-            onChange={(e) => patchKit({ letteringFontSize: Math.max(14, Number(e.target.value) || 28) })}
-            sx={{ width: { xs: '100%', sm: 96 } }}
-          />
+          <div className="lyrefly-field-col" style={{ flex: 2 }}>
+            <label htmlFor={`lyrefly-font-${series.id}`} className="lyrefly-field-col__label">
+              Comic lettering font
+            </label>
+            <TextField
+              id={`lyrefly-font-${series.id}`}
+              select
+              size="small"
+              value={kit.letteringFont}
+              onChange={(e) => patchKit({ letteringFont: e.target.value })}
+              slotProps={{ select: { 'aria-label': 'Comic lettering font' } }}
+              fullWidth
+            >
+              {LETTERING_FONTS.map((f) => (
+                <MenuItem key={f.value} value={f.value}>
+                  {f.label}
+                </MenuItem>
+              ))}
+            </TextField>
+          </div>
+          <div className="lyrefly-field-col" style={{ width: 100 }}>
+            <label htmlFor={`lyrefly-fontsize-${series.id}`} className="lyrefly-field-col__label">
+              Font px
+            </label>
+            <TextField
+              id={`lyrefly-fontsize-${series.id}`}
+              size="small"
+              type="number"
+              value={kit.letteringFontSize}
+              onChange={(e) => patchKit({ letteringFontSize: Math.max(14, Number(e.target.value) || 28) })}
+              slotProps={{ htmlInput: { 'aria-label': 'Font px' } }}
+              fullWidth
+            />
+          </div>
         </Stack>
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-          <TextField
-            select
-            size="small"
-            label="Default trim size"
-            value={kit.defaultPrintPresetId ?? MIXAM_TRIM_PRESETS[0]!.id}
-            onChange={(e) => patchKit({ defaultPrintPresetId: e.target.value })}
-            sx={{ flex: 2 }}
-          >
-            {MIXAM_TRIM_PRESETS.map((preset) => (
-              <MenuItem key={preset.id} value={preset.id}>
-                {preset.name}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            size="small"
-            type="number"
-            label="Gutter px"
-            value={kit.panelGutterPx}
-            onChange={(e) => patchKit({ panelGutterPx: Math.max(6, Number(e.target.value) || 28) })}
-            sx={{ width: { xs: '100%', sm: 96 } }}
-          />
-          <TextField
-            size="small"
-            type="number"
-            label="Border px"
-            value={kit.panelBorderPx}
-            onChange={(e) => patchKit({ panelBorderPx: Math.max(1, Number(e.target.value) || 5) })}
-            sx={{ width: { xs: '100%', sm: 96 } }}
-          />
+          <div className="lyrefly-field-col" style={{ flex: 2 }}>
+            <label htmlFor={`lyrefly-trim-${series.id}`} className="lyrefly-field-col__label">
+              Default trim size
+            </label>
+            <TextField
+              id={`lyrefly-trim-${series.id}`}
+              select
+              size="small"
+              value={kit.defaultPrintPresetId ?? MIXAM_TRIM_PRESETS[0]!.id}
+              onChange={(e) => patchKit({ defaultPrintPresetId: e.target.value })}
+              slotProps={{ select: { 'aria-label': 'Default trim size' } }}
+              fullWidth
+            >
+              {MIXAM_TRIM_PRESETS.map((preset) => (
+                <MenuItem key={preset.id} value={preset.id}>
+                  {preset.name}
+                </MenuItem>
+              ))}
+            </TextField>
+          </div>
+          <div className="lyrefly-field-col" style={{ width: 96 }}>
+            <label htmlFor={`lyrefly-gutter-${series.id}`} className="lyrefly-field-col__label">
+              Gutter px
+            </label>
+            <TextField
+              id={`lyrefly-gutter-${series.id}`}
+              size="small"
+              type="number"
+              value={kit.panelGutterPx}
+              onChange={(e) => patchKit({ panelGutterPx: Math.max(6, Number(e.target.value) || 28) })}
+              slotProps={{ htmlInput: { 'aria-label': 'Gutter px' } }}
+              fullWidth
+            />
+          </div>
+          <div className="lyrefly-field-col" style={{ width: 96 }}>
+            <label htmlFor={`lyrefly-border-${series.id}`} className="lyrefly-field-col__label">
+              Border px
+            </label>
+            <TextField
+              id={`lyrefly-border-${series.id}`}
+              size="small"
+              type="number"
+              value={kit.panelBorderPx}
+              onChange={(e) => patchKit({ panelBorderPx: Math.max(1, Number(e.target.value) || 5) })}
+              slotProps={{ htmlInput: { 'aria-label': 'Border px' } }}
+              fullWidth
+            />
+          </div>
         </Stack>
 
         <div>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-            Brand colors
+            Series palette
           </Typography>
           <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             {kit.paletteColors.map((hex) => (
-              <button
-                key={hex}
-                type="button"
-                className="lyrefly-swatch-btn"
-                style={{ backgroundColor: hex }}
-                title={`Remove ${hex}`}
-                aria-label={`Remove brand color ${hex}`}
-                onClick={() => patchKit({ paletteColors: kit.paletteColors.filter((c) => c !== hex) })}
-              />
+              <div key={hex} className="lyrefly-char-swatch-pill">
+                <span className="lyrefly-char-swatch-dot" style={{ backgroundColor: hex, marginLeft: 6 }} />
+                <span style={{ padding: '0 4px', fontSize: '0.75rem' }}>{hex.toUpperCase()}</span>
+                <button
+                  type="button"
+                  className="lyrefly-char-swatch-pill__del"
+                  title={`Remove ${hex}`}
+                  aria-label={`Remove series color ${hex}`}
+                  onClick={() => patchKit({ paletteColors: kit.paletteColors.filter((c) => c !== hex) })}
+                >
+                  ×
+                </button>
+              </div>
             ))}
-            <input
-              type="color"
-              value={newHex}
-              onChange={(e) => setNewHex(e.target.value)}
-              aria-label="New brand color"
-              className="lyrefly-palette-picker-well"
-            />
+            <span className="lyrefly-color-well" style={{ backgroundColor: newHex }}>
+              <input
+                type="color"
+                value={newHex}
+                onChange={(e) => setNewHex(e.target.value)}
+                aria-label="New series color"
+                className="lyrefly-color-well__input"
+              />
+            </span>
             <Button
               size="small"
               variant="outlined"
@@ -219,9 +255,9 @@ export function BrandKitsSheet({ open, onClose }: BrandKitsSheetProps): ReactEle
       <DialogTitle id="lyrefly-brand-kits-title" component="div">
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography variant="h6" component="h2">
-            Brand Kits &amp; Series
+            Series setup
           </Typography>
-          <IconButton aria-label="Close brand kits" onClick={onClose} edge="end">
+          <IconButton aria-label="Close series setup" onClick={onClose} edge="end">
             <CloseIcon />
           </IconButton>
         </Stack>
@@ -230,59 +266,56 @@ export function BrandKitsSheet({ open, onClose }: BrandKitsSheetProps): ReactEle
       <DialogContent dividers>
         <Stack spacing={2.5}>
           <section>
-            <Typography variant="subtitle2" component="h3" sx={{ mb: 0.5 }}>
-              Series &amp; Brand Kits
+            <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+              Comic series
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
-              Set default comic fonts, panel gutters, trim size, and brand colors per series so new comics start ready to draw.
-            </Typography>
-            <Stack direction="row" spacing={1} sx={{ mb: 1.5, alignItems: 'stretch' }}>
+            <Stack direction="row" spacing={1} sx={{ mb: 1.5, alignItems: 'center' }}>
               <TextField
                 size="small"
-                placeholder="New series or brand (e.g. Slant of Rain)"
+                placeholder="Series name"
                 value={newSeriesName}
                 onChange={(e) => setNewSeriesName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void handleCreateSeries();
                 }}
-                slotProps={{ htmlInput: { 'aria-label': 'New series or brand name' } }}
+                slotProps={{ htmlInput: { 'aria-label': 'New series name' } }}
                 sx={{ flex: 1 }}
                 data-testid="lyrefly-new-brand-input"
               />
               <Button
                 size="small"
-                variant="contained"
-                startIcon={<AddIcon fontSize="small" />}
+                variant="outlined"
                 disabled={!newSeriesName.trim()}
                 onClick={() => void handleCreateSeries()}
                 data-testid="lyrefly-create-brand-btn"
               >
-                Add brand
+                Add
               </Button>
             </Stack>
 
-            <Stack spacing={1.25}>
-              {activeSeries.map((series) => (
-                <SeriesBrandKitCard key={series.id} series={series} />
-              ))}
-              {activeSeries.length === 0 ? (
-                <Typography variant="caption" color="text.secondary">
-                  No series yet. Create one above to store your house lettering font and colors.
-                </Typography>
-              ) : null}
-            </Stack>
+            {activeSeries.length > 0 ? (
+              <Stack spacing={1.25}>
+                {activeSeries.map((series) => (
+                  <SeriesBrandKitCard key={series.id} series={series} />
+                ))}
+              </Stack>
+            ) : (
+              <Typography variant="caption" color="text.secondary">
+                Add a series above to set its lettering font, trim size, and palette colors.
+              </Typography>
+            )}
           </section>
 
           <Divider />
 
           <section>
             <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-              Pen Names
+              Pen names
             </Typography>
-            <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: 'stretch' }}>
+            <Stack direction="row" spacing={1} sx={{ mb: 1, alignItems: 'center' }}>
               <TextField
                 size="small"
-                placeholder="Add pen name"
+                placeholder="Pen name"
                 value={newPersonaName}
                 onChange={(e) => setNewPersonaName(e.target.value)}
                 onKeyDown={(e) => {
@@ -316,19 +349,19 @@ export function BrandKitsSheet({ open, onClose }: BrandKitsSheetProps): ReactEle
 
           <section>
             <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
-              Websites &amp; Accounts
+              Websites &amp; accounts
             </Typography>
-            <Stack direction="row" spacing={1} sx={{ mb: 0.75, alignItems: 'stretch' }}>
+            <Stack direction="row" spacing={1} sx={{ mb: 0.75, alignItems: 'center' }}>
               <TextField
                 size="small"
-                placeholder="Paste profile or website link (e.g. https://slantofrain.com)"
+                placeholder="Profile or site URL"
                 value={accountUrl}
                 onChange={(e) => setAccountUrl(e.target.value)}
                 slotProps={{ htmlInput: { 'aria-label': 'Profile or website URL' } }}
                 sx={{ flex: 1 }}
               />
               <Button size="small" variant="outlined" disabled={!accountUrl.trim()} onClick={() => void handleAddAccount()}>
-                Add link
+                Add
               </Button>
             </Stack>
             {accountError ? (

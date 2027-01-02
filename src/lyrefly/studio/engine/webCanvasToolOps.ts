@@ -11,6 +11,7 @@ import {
   type StrokeSegmentRenderPlan,
 } from './pentelBrushPhysics';
 import type { SparseTileStore } from './tileStore';
+import { renderPanelFrames } from './vectorComicLayer';
 import { drawFitImage, releaseCanvas } from './webCanvasCompositor';
 import {
   makeTileKey,
@@ -190,6 +191,47 @@ export function rerenderStrokeLogIntoTiles(
   tiles.commitTransaction();
 }
 
+export function computeReferenceEpochKey(
+  doc: LyreflyCanvasDoc,
+  tiles: SparseTileStore,
+  fallbackLayer: CanvasLayerSpec | null,
+): string {
+  const refLayers = doc.layers.filter(
+    (l) => !l.deletedAt && l.visible && (l.kind === 'raster' || l.kind === 'linked-revision') && l.isReference,
+  );
+  const targets = refLayers.length > 0 ? refLayers : fallbackLayer ? [fallbackLayer] : [];
+  const parts: string[] = [`${doc.width}x${doc.height}`];
+  for (const layer of targets) {
+    if (layer.kind === 'linked-revision') {
+      parts.push(`rev:${layer.id}:${layer.linkedRevisionId ?? ''}`);
+      continue;
+    }
+    const keys = tiles.listLayerTileKeys(layer.id).sort();
+    const epochs = keys.map((k) => `${k}@${tiles.getTile(layer.id, k)?.mutationEpoch ?? 0}`).join(',');
+    parts.push(`ras:${layer.id}:${epochs}`);
+  }
+  const panelLayers = doc.layers.filter(
+    (l) => !l.deletedAt && l.visible && l.kind === 'vector-panels' && l.panels?.length,
+  );
+  for (const pl of panelLayers) {
+    parts.push(`pan:${pl.id}:${pl.updatedAt}:${pl.panels?.length ?? 0}`);
+  }
+  return parts.join('|');
+}
+
+export function readLayerImageData(
+  tiles: SparseTileStore,
+  layerId: string,
+  width: number,
+  height: number,
+): Uint8ClampedArray {
+  const c = tiles.materializeLayerCanvas(layerId);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const data = ctx ? ctx.getImageData(0, 0, width, height).data : new Uint8ClampedArray(width * height * 4);
+  releaseCanvas(c);
+  return data;
+}
+
 export function buildReferenceImageData(
   doc: LyreflyCanvasDoc,
   tiles: SparseTileStore,
@@ -212,6 +254,10 @@ export function buildReferenceImageData(
     } else {
       tiles.drawLayerToContext(l.id, rctx);
     }
+  }
+  const panelLayers = doc.layers.filter((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels' && l.panels?.length);
+  for (const pl of panelLayers) {
+    if (pl.panels) renderPanelFrames(rctx, pl.panels);
   }
   const data = rctx.getImageData(0, 0, doc.width, doc.height).data;
   releaseCanvas(refCanvas);

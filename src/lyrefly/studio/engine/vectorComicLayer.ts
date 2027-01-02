@@ -1,10 +1,6 @@
 /**
- * Vector comic panels + live speech bubbles / captions / SFX renderer.
- *
- * Reuses `speechBubblePathForLayout` from `src/shared/comic/` so every speech
- * balloon gets continuous seamless outlines + crisp tails on both screen and export.
+ * Vector comic panels + live speech bubbles / thought clouds / captions / SFX renderer.
  */
-import { speechBubblePathForLayout } from '../../../shared/comic/speechBubblePath';
 import type { ComicPanelFrame, ComicSpeechBubble } from '../types';
 
 export interface PanelGridPreset {
@@ -181,6 +177,123 @@ function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: nu
   return lines.length > 0 ? lines : [''];
 }
 
+/**
+ * Builds a single continuous SVG path for an oval comic speech balloon + curved tail.
+ * Always walks the long (~330-degree) arc around the ellipse so the enclosing oval never collapses.
+ */
+export function buildUnifiedEllipseSpeechPath(
+  cx: number,
+  cy: number,
+  halfW: number,
+  halfH: number,
+  tailX: number,
+  tailY: number,
+): string {
+  const dx = tailX - cx;
+  const dy = tailY - cy;
+  const normDist = Math.hypot(dx / Math.max(1, halfW), dy / Math.max(1, halfH));
+  const steps = 48;
+  if (normDist <= 1.06) {
+    let closed = '';
+    for (let i = 0; i <= steps; i += 1) {
+      const a = (i / steps) * Math.PI * 2;
+      const x = cx + halfW * Math.cos(a);
+      const y = cy + halfH * Math.sin(a);
+      closed += `${i === 0 ? 'M' : ' L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return `${closed} Z`;
+  }
+  const tailAngle = Math.atan2(dy / Math.max(1, halfH), dx / Math.max(1, halfW));
+  const halfGap = Math.max(0.12, Math.min(0.24, 18 / Math.max(halfW, halfH)));
+  const startA = tailAngle + halfGap;
+  const sweep = Math.PI * 2 - halfGap * 2;
+  const p0x = cx + halfW * Math.cos(startA);
+  const p0y = cy + halfH * Math.sin(startA);
+  let path = `M ${p0x.toFixed(1)} ${p0y.toFixed(1)}`;
+  for (let i = 1; i <= steps; i += 1) {
+    const a = startA + (sweep * i) / steps;
+    const x = cx + halfW * Math.cos(a);
+    const y = cy + halfH * Math.sin(a);
+    path += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  const endA = startA + sweep;
+  const p1x = cx + halfW * Math.cos(endA);
+  const p1y = cy + halfH * Math.sin(endA);
+  const midX = (p0x + p1x) * 0.5;
+  const midY = (p0y + p1y) * 0.5;
+  const tdx = tailX - midX;
+  const tdy = tailY - midY;
+  const tLen = Math.max(1, Math.hypot(tdx, tdy));
+  const bend = Math.min(12, tLen * 0.14);
+  const perpX = (-tdy / tLen) * bend;
+  const perpY = (tdx / tLen) * bend;
+  const c1x = (p1x + tailX) * 0.5 + perpX;
+  const c1y = (p1y + tailY) * 0.5 + perpY;
+  const c2x = (p0x + tailX) * 0.5 + perpX * 0.7;
+  const c2y = (p0y + tailY) * 0.5 + perpY * 0.7;
+  return `${path} Q ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${tailX.toFixed(1)} ${tailY.toFixed(1)} Q ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p0x.toFixed(1)} ${p0y.toFixed(1)} Z`;
+}
+
+function drawThoughtCloud(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  halfW: number,
+  halfH: number,
+  tailX: number,
+  tailY: number,
+): void {
+  const puffs = 12;
+  ctx.beginPath();
+  for (let i = 0; i < puffs; i += 1) {
+    const a0 = (i / puffs) * Math.PI * 2;
+    const a1 = ((i + 1) / puffs) * Math.PI * 2;
+    const am = (a0 + a1) * 0.5;
+    const x0 = cx + halfW * 0.94 * Math.cos(a0);
+    const y0 = cy + halfH * 0.94 * Math.sin(a0);
+    const x1 = cx + halfW * 0.94 * Math.cos(a1);
+    const y1 = cy + halfH * 0.94 * Math.sin(a1);
+    const puffScale = 1.18;
+    const cpx = cx + halfW * puffScale * Math.cos(am);
+    const cpy = cy + halfH * puffScale * Math.sin(am);
+    if (i === 0) ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cpx, cpy, x1, y1);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  const dx = tailX - cx;
+  const dy = tailY - cy;
+  const norm = Math.hypot(dx / Math.max(1, halfW), dy / Math.max(1, halfH));
+  if (norm > 1.05) {
+    const edgeX = cx + dx / norm;
+    const edgeY = cy + dy / norm;
+    const baseR = Math.max(5, Math.min(13, Math.min(halfW, halfH) * 0.16));
+    const dots = [
+      { t: 0.28, r: baseR },
+      { t: 0.64, r: baseR * 0.72 },
+      { t: 0.96, r: baseR * 0.48 },
+    ];
+    for (const d of dots) {
+      ctx.beginPath();
+      ctx.arc(edgeX + (tailX - edgeX) * d.t, edgeY + (tailY - edgeY) * d.t, d.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+}
+
+function drawTailHandle(ctx: CanvasRenderingContext2D, tx: number, ty: number): void {
+  ctx.fillStyle = '#e40071';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(tx, ty, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
 /** Renders live vector speech bubbles, thought clouds, captions, and SFX onto a canvas. */
 export function renderSpeechBubbles(
   ctx: CanvasRenderingContext2D,
@@ -190,21 +303,22 @@ export function renderSpeechBubbles(
   for (const b of bubbles) {
     const isSelected = b.id === selectedBubbleId;
     ctx.save();
-    const fontWeight = b.kind === 'sfx' ? '800' : '600';
-    ctx.font = `${fontWeight} ${b.fontSize}px ${b.fontFamily}`;
+    const fontWeight = b.kind === 'sfx' ? 'italic 900' : '600';
+    const renderSize = b.kind === 'sfx' ? Math.round(b.fontSize * 1.18) : b.fontSize;
+    ctx.font = `${fontWeight} ${renderSize}px ${b.fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const padX = Math.max(18, b.fontSize * 0.85);
-    const padY = Math.max(14, b.fontSize * 0.65);
+    const padX = Math.max(20, renderSize * 0.85);
+    const padY = Math.max(18, renderSize * 0.72);
     const lines = wrapTextLines(ctx, b.text, Math.max(60, b.width - padX * 2));
-    const lineHeight = b.fontSize * 1.24;
+    const lineHeight = renderSize * 1.24;
     const minNeededH = lines.length * lineHeight + padY * 2;
-    const halfW = Math.max(44, b.width * 0.5);
-    const halfH = Math.max(28, Math.max(b.height, minNeededH) * 0.5);
+    const halfW = Math.round(Math.max(48, b.width * 0.5));
+    const halfH = Math.round(Math.max(32, Math.max(b.height, minNeededH) * 0.5));
 
     if (b.kind === 'sfx') {
-      ctx.lineWidth = Math.max(3, b.strokeWidth * 1.6);
+      ctx.lineWidth = Math.max(4, b.strokeWidth * 1.8);
       ctx.strokeStyle = b.fillColor;
       ctx.fillStyle = b.textColor;
       ctx.lineJoin = 'round';
@@ -217,22 +331,33 @@ export function renderSpeechBubbles(
     } else if (b.kind === 'caption') {
       ctx.fillStyle = b.fillColor;
       ctx.strokeStyle = isSelected ? '#e40071' : b.strokeColor;
-      ctx.lineWidth = Math.max(2, b.strokeWidth);
+      ctx.lineWidth = Math.max(5, b.strokeWidth);
       ctx.fillRect(b.x - halfW, b.y - halfH, halfW * 2, halfH * 2);
       ctx.strokeRect(b.x - halfW, b.y - halfH, halfW * 2, halfH * 2);
       ctx.fillStyle = b.textColor;
       const startY = b.y - ((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, b.x, startY + idx * lineHeight));
+    } else if (b.kind === 'thought') {
+      const tx = b.tailX ?? b.x;
+      const ty = b.tailY ?? b.y + halfH + 38;
+      ctx.fillStyle = b.fillColor;
+      ctx.strokeStyle = isSelected ? '#e40071' : b.strokeColor;
+      ctx.lineWidth = Math.max(5, b.strokeWidth);
+      drawThoughtCloud(ctx, b.x, b.y, halfW, halfH, tx, ty);
+      ctx.fillStyle = b.textColor;
+      const startY = b.y - ((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, idx) => ctx.fillText(line, b.x, startY + idx * lineHeight));
+      if (isSelected) drawTailHandle(ctx, tx, ty);
     } else {
       const tx = b.tailX ?? b.x;
       const ty = b.tailY ?? b.y + halfH + 34;
-      const { body } = speechBubblePathForLayout(b.x, b.y, halfW, halfH, tx, ty, 'roundRect');
       ctx.fillStyle = b.fillColor;
       ctx.strokeStyle = isSelected ? '#e40071' : b.strokeColor;
-      ctx.lineWidth = Math.max(2, b.strokeWidth);
-      if (b.kind === 'whisper') ctx.setLineDash([8, 6]);
+      ctx.lineWidth = Math.max(5, b.strokeWidth);
+      if (b.kind === 'whisper') ctx.setLineDash([10, 7]);
+      const d = buildUnifiedEllipseSpeechPath(b.x, b.y, halfW, halfH, tx, ty);
       if (typeof Path2D !== 'undefined') {
-        const path = new Path2D(body);
+        const path = new Path2D(d);
         ctx.fill(path);
         ctx.stroke(path);
       } else {
@@ -245,24 +370,14 @@ export function renderSpeechBubbles(
       ctx.fillStyle = b.textColor;
       const startY = b.y - ((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, b.x, startY + idx * lineHeight));
-
-      // Draw draggable tail handle when selected.
-      if (isSelected) {
-        ctx.fillStyle = '#e40071';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(tx, ty, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
+      if (isSelected) drawTailHandle(ctx, tx, ty);
     }
 
     if (isSelected) {
       ctx.strokeStyle = '#e40071';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 4]);
-      ctx.strokeRect(b.x - halfW - 4, b.y - halfH - 4, halfW * 2 + 8, halfH * 2 + 8);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(b.x - halfW - 6, b.y - halfH - 6, halfW * 2 + 12, halfH * 2 + 12);
       ctx.setLineDash([]);
     }
     ctx.restore();
@@ -274,20 +389,38 @@ export type BubbleHitResult =
   | { kind: 'body'; bubble: ComicSpeechBubble }
   | null;
 
-/** Hit-tests speech bubble tail handles and bodies (topmost bubble wins). */
+/** Hit-tests speech bubble tail handles and bodies (topmost bubble wins), scaling grab slop for zoomed-out pages. */
 export function hitTestSpeechBubbles(
   bubbles: readonly ComicSpeechBubble[],
   canvasX: number,
   canvasY: number,
+  viewportScale = 1,
 ): BubbleHitResult {
+  const invScale = 1 / Math.max(0.12, viewportScale);
+  const tailRadius = Math.max(18, Math.min(46, 15 * invScale));
+  const bodyPad = Math.max(24, Math.min(110, 26 * invScale));
+
   for (let i = bubbles.length - 1; i >= 0; i -= 1) {
     const b = bubbles[i]!;
-    if (b.tailX != null && b.tailY != null && Math.hypot(canvasX - b.tailX, canvasY - b.tailY) <= 18) {
+    const renderSize = b.kind === 'sfx' ? b.fontSize * 1.18 : b.fontSize;
+    const charsPerLine = Math.max(8, Math.floor(Math.max(80, b.width - renderSize * 1.7) / (renderSize * 0.56)));
+    const approxLines = b.text
+      .split('\n')
+      .reduce((acc, para) => acc + Math.max(1, Math.ceil(para.trim().length / charsPerLine)), 0);
+    const estHeight = approxLines * renderSize * 1.24 + Math.max(18, renderSize * 0.72) * 2;
+    const coreHalfW = Math.max(48, b.width * 0.5);
+    const coreHalfH = Math.max(32, Math.max(b.height, estHeight) * 0.5);
+    const inCoreBody = Math.abs(canvasX - b.x) <= coreHalfW && Math.abs(canvasY - b.y) <= coreHalfH;
+
+    if (
+      !inCoreBody &&
+      b.tailX != null &&
+      b.tailY != null &&
+      Math.hypot(canvasX - b.tailX, canvasY - b.tailY) <= tailRadius
+    ) {
       return { kind: 'tail', bubble: b };
     }
-    const halfW = Math.max(44, b.width * 0.5);
-    const halfH = Math.max(28, b.height * 0.5);
-    if (Math.abs(canvasX - b.x) <= halfW && Math.abs(canvasY - b.y) <= halfH) {
+    if (Math.abs(canvasX - b.x) <= coreHalfW + bodyPad && Math.abs(canvasY - b.y) <= coreHalfH + bodyPad) {
       return { kind: 'body', bubble: b };
     }
   }

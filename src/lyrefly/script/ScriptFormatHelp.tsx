@@ -50,8 +50,8 @@ export function ScriptFormatHelp(): ReactElement {
       >
         <div id={menuId} className="lyrefly-script-format-help" data-testid="lyrefly-script-format-help">
           <p className="lyrefly-script-format-help__intro">
-            Write nested bullets on the left. Tab to indent from page to panel to line. The
-            formatted script on the right updates as you type.
+            Write nested bullets to structure pages, panels, and dialogue. Tab to indent from page
+            to panel to line. The formatted script updates as you type.
           </p>
 
           <table className="lyrefly-script-format-help__table">

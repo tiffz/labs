@@ -1,5 +1,6 @@
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlineOutlined';
+import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import Box from '@mui/material/Box';
@@ -17,6 +18,8 @@ import {
   loadVisualDevBlobUrl,
 } from '../../db/lyreflyProjectMutations';
 import { ScriptEditorShell } from '../../script/ScriptEditorShell';
+import { isScriptHtmlContent, parseScriptHtml } from '../../script/scriptHtmlParser';
+import { parseScriptMarkdown } from '../../script/scriptLineParser';
 import type {
   ComicProject,
   ScriptBlock,
@@ -35,6 +38,7 @@ export type StudioSideDrawersProps = {
   scriptDoc: ScriptDocument | null;
   onScriptSaved: (doc: ScriptDocument) => void;
   visualAssets: VisualDevAsset[];
+  droppedScriptBlockIds?: ReadonlySet<string>;
   onDropScriptBubble: (input: {
     kind: ComicBubbleKind;
     text: string;
@@ -198,12 +202,13 @@ function droppableBlocksFromScript(blocks: ScriptBlock[]): Array<{
         kind: 'speech',
         speaker: b.character,
         text: b.lines.join(' '),
-        pageNumber: b.pageNumber,
+        pageNumber: Math.max(1, b.pageNumber),
       });
     } else if (b.type === 'narration') {
-      out.push({ id: b.id, kind: 'caption', text: b.text, pageNumber: b.pageNumber });
+      if (/^(?:#\s+|page\s+\d+\s*$)/i.test(b.text.trim())) continue;
+      out.push({ id: b.id, kind: 'caption', text: b.text, pageNumber: Math.max(1, b.pageNumber) });
     } else if (b.type === 'sfx') {
-      out.push({ id: b.id, kind: 'sfx', text: b.text, pageNumber: b.pageNumber });
+      out.push({ id: b.id, kind: 'sfx', text: b.text, pageNumber: Math.max(1, b.pageNumber) });
     }
   }
   return out;
@@ -216,12 +221,17 @@ export function StudioSideDrawers({
   scriptDoc,
   onScriptSaved,
   visualAssets,
+  droppedScriptBlockIds,
   onDropScriptBubble,
   onSampleReferenceColor,
   onExtractReferencePalette,
 }: StudioSideDrawersProps): ReactElement | null {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [scriptTab, setScriptTab] = useState<'bubbles' | 'edit'>('bubbles');
+  const [tabOverride, setTabOverride] = useState<{
+    drawer: StudioDrawerKind;
+    projectId: string | null;
+    tab: 'bubbles' | 'edit';
+  } | null>(null);
 
   const refUpload = useLabsStagedFileUploads({
     accepts: (file) => file.type.startsWith('image/'),
@@ -240,10 +250,30 @@ export function StudioSideDrawers({
     confirmLabel: (count) => (count === 1 ? 'Save reference' : `Save ${count} references`),
   });
 
-  const droppableLines = useMemo(
-    () => (scriptDoc ? droppableBlocksFromScript(scriptDoc.blocks) : []),
-    [scriptDoc],
-  );
+  const droppableLines = useMemo(() => {
+    if (!scriptDoc) return [];
+    const blocks =
+      scriptDoc.blocks.length > 0
+        ? scriptDoc.blocks
+        : scriptDoc.markdown.trim()
+          ? isScriptHtmlContent(scriptDoc.markdown)
+            ? parseScriptHtml(scriptDoc.markdown)
+            : parseScriptMarkdown(scriptDoc.markdown)
+          : [];
+    return droppableBlocksFromScript(blocks);
+  }, [scriptDoc]);
+
+  const hasBubbles = droppableLines.length > 0;
+  const projectKey = project?.id ?? null;
+  const scriptTab: 'bubbles' | 'edit' =
+    tabOverride && tabOverride.drawer === openDrawer && tabOverride.projectId === projectKey
+      ? tabOverride.tab
+      : hasBubbles
+        ? 'bubbles'
+        : 'edit';
+  const setScriptTab = (tab: 'bubbles' | 'edit'): void => {
+    setTabOverride({ drawer: openDrawer, projectId: projectKey, tab });
+  };
 
   if (!openDrawer) return null;
 
@@ -263,7 +293,7 @@ export function StudioSideDrawers({
     >
       <div className="lyrefly-studio-drawer__head">
         <Typography variant="subtitle2" component="h2">
-          {openDrawer === 'script' ? 'Script & Bubbles' : 'Character Sheets & Reference'}
+          {openDrawer === 'script' ? 'Script & bubbles' : 'Reference sheets'}
         </Typography>
         <IconButton size="small" aria-label="Close drawer" onClick={onClose}>
           <CloseIcon fontSize="small" />
@@ -299,32 +329,35 @@ export function StudioSideDrawers({
                   Switch to Edit script to write dialogue, then drop live speech bubbles straight onto this page.
                 </Typography>
               ) : (
-                droppableLines.map((item) => (
-                  <div key={item.id} className="lyrefly-script-bubble-row">
-                    <div className="lyrefly-script-bubble-row__text">
-                      <span className="lyrefly-script-bubble-row__meta">
-                        P{item.pageNumber} · {item.speaker || item.kind.toUpperCase()}
-                      </span>
-                      <p>{item.text}</p>
+                droppableLines.map((item) => {
+                  const isDropped = Boolean(droppedScriptBlockIds?.has(item.id));
+                  return (
+                    <div key={item.id} className="lyrefly-script-bubble-row">
+                      <div className="lyrefly-script-bubble-row__text">
+                        <span className="lyrefly-script-bubble-row__meta">
+                          Page {item.pageNumber} · {item.speaker || (item.kind === 'sfx' ? 'SFX' : `${item.kind.charAt(0).toUpperCase()}${item.kind.slice(1)}`)}
+                        </span>
+                        <p>{item.text}</p>
+                      </div>
+                      <Button
+                        size="small"
+                        variant={isDropped ? 'outlined' : 'text'}
+                        startIcon={isDropped ? <CheckIcon fontSize="small" /> : <ChatBubbleOutlineIcon fontSize="small" />}
+                        onClick={() =>
+                          onDropScriptBubble({
+                            kind: item.kind,
+                            text: item.text,
+                            speaker: item.speaker,
+                            scriptBlockId: item.id,
+                          })
+                        }
+                        data-testid={`lyrefly-drop-bubble-${item.id}`}
+                      >
+                        {isDropped ? 'Added' : 'Drop'}
+                      </Button>
                     </div>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      startIcon={<ChatBubbleOutlineIcon fontSize="small" />}
-                      onClick={() =>
-                        onDropScriptBubble({
-                          kind: item.kind,
-                          text: item.text,
-                          speaker: item.speaker,
-                          scriptBlockId: item.id,
-                        })
-                      }
-                      data-testid={`lyrefly-drop-bubble-${item.id}`}
-                    >
-                      Drop
-                    </Button>
-                  </div>
-                ))
+                  );
+                })
               )}
             </Stack>
           ) : project && scriptDoc ? (
@@ -332,7 +365,10 @@ export function StudioSideDrawers({
               <ScriptEditorShell
                 project={project}
                 document={scriptDoc}
-                onDocumentSaved={onScriptSaved}
+                onDocumentSaved={(saved) => {
+                  setScriptTab('edit');
+                  onScriptSaved(saved);
+                }}
                 variant="embedded"
               />
             </div>
@@ -352,10 +388,6 @@ export function StudioSideDrawers({
             if (files.length > 0) refUpload.saveFiles(files);
           }}
         >
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-            Click any character sheet below to sample colors directly into your brush.
-          </Typography>
-
           {project && !refUpload.hasStaged ? (
             <Button
               size="small"
@@ -366,7 +398,7 @@ export function StudioSideDrawers({
               sx={{ mb: 1 }}
               data-testid="lyrefly-add-reference-btn"
             >
-              Add character sheet or reference
+              Add reference sheet
             </Button>
           ) : null}
 
@@ -386,10 +418,13 @@ export function StudioSideDrawers({
 
           {imageAssets.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
-              Drop reference art or character turnarounds here to keep them beside your page.
+              Add character sheets or turnarounds here to view and sample colors.
             </Typography>
           ) : (
             <Stack spacing={1.25}>
+              <Typography variant="caption" color="text.secondary">
+                Tap any sheet to sample colors into your brush.
+              </Typography>
               {imageAssets.map((asset) => (
                 <ReferenceImageCard
                   key={asset.id}

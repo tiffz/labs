@@ -49,19 +49,42 @@ function lyreflyPagesToBookletInputs(pages: readonly ComicPreviewPage[]): {
     if (pageNumber >= nextFallbackPage) nextFallbackPage = pageNumber + 1;
   };
 
-  for (const page of pages) {
+  // Pass 1: reserve explicit spread page pairs first so earlier unnumbered spreads
+  // never steal slots claimed by an explicit spread like "Page 2 - Page 3".
+  const explicitPairByIndex = new Map<number, [number, number]>();
+  for (let i = 0; i < pages.length; i += 1) {
+    const page = pages[i]!;
+    if (!page.isSpread) continue;
+    const explicitPair = spreadLabelsToPagePair(page.label);
+    if (explicitPair) {
+      explicitPairByIndex.set(i, explicitPair);
+      usedNumbers.add(explicitPair[0]);
+      usedNumbers.add(explicitPair[1]);
+    }
+  }
+
+  for (let i = 0; i < pages.length; i += 1) {
+    const page = pages[i]!;
     if (page.isSpread) {
-      const pair = spreadLabelsToPagePair(page.label);
-      if (pair) {
-        spreadSlots.push({ id: page.id, pages: pair, imageUrl: page.imageUrl });
-        reserveNumber(pair[0]);
-        reserveNumber(pair[1]);
+      const explicitPair = explicitPairByIndex.get(i);
+      if (explicitPair) {
+        spreadSlots.push({ id: page.id, pages: explicitPair, imageUrl: page.imageUrl });
+        reserveNumber(explicitPair[0]);
+        reserveNumber(explicitPair[1]);
         continue;
       }
+      // Newly added spreads often carry a single label like "Page 2"; pair on an even left-hand start.
+      let leftNum = Math.max(2, labelToBookletPageNumber(page.label) ?? nextFallbackPage);
+      if (leftNum % 2 === 1) leftNum += 1;
+      while (usedNumbers.has(leftNum) || usedNumbers.has(leftNum + 1)) leftNum += 2;
+      spreadSlots.push({ id: page.id, pages: [leftNum, leftNum + 1], imageUrl: page.imageUrl });
+      reserveNumber(leftNum);
+      reserveNumber(leftNum + 1);
+      continue;
     }
 
     let pageNumber = labelToBookletPageNumber(page.label);
-    if (pageNumber === null) {
+    if (pageNumber === null || usedNumbers.has(pageNumber)) {
       while (usedNumbers.has(nextFallbackPage)) nextFallbackPage += 1;
       pageNumber = nextFallbackPage;
       nextFallbackPage += 1;

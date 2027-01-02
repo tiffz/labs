@@ -52,6 +52,7 @@ import {
 import {
   applyComicPanelGrid,
   dropComicSpeechBubble,
+  exportEnginePageToPng,
   exportEnginePageToPsd,
   importFileIntoEngine,
   insertClippedTextureLayer,
@@ -64,9 +65,9 @@ import { useStudioQuickShape } from './useStudioQuickShape';
 import { useStudioShortcuts } from './useStudioShortcuts';
 
 const DEFAULT_FLATTING: FlattingOptions = {
-  color: '#3b82f6',
+  color: '#171717',
   expandPx: 2,
-  gapClosePx: 4,
+  gapClosePx: 10,
   tolerance: 24,
   useReferenceLayers: true,
   eraseMode: false,
@@ -81,12 +82,19 @@ const DEFAULT_TEXTURE: LiveTextureConfig = {
   color: '#171717',
 };
 
+const BLEED_GUIDES_STORAGE_KEY = 'lyrefly:showBleedGuides';
+function readStoredBleedGuides(): boolean {
+  try { return typeof window !== 'undefined' && window.localStorage.getItem(BLEED_GUIDES_STORAGE_KEY) === '1'; }
+  catch { return false; }
+}
+
 export type UseDrawingStudioOptions = {
   hostRef: RefObject<HTMLDivElement | null>;
   mode: 'comic' | 'sketch';
   project: ComicProject | null;
   activePage: PageNode | null;
   sketchSeedId: string | null;
+  sketchTitle?: string;
   brandKit: LyreflyBrandKit | null;
 };
 
@@ -96,6 +104,7 @@ export function useDrawingStudioController({
   project,
   activePage,
   sketchSeedId,
+  sketchTitle,
   brandKit,
 }: UseDrawingStudioOptions) {
   const engineRef = useRef<CanvasEnginePort | null>(null);
@@ -105,6 +114,7 @@ export function useDrawingStudioController({
   const projectRef = useRef(project);
   const activePageRef = useRef(activePage);
   const loadedTargetKeyRef = useRef<string | null>(null);
+  const lastDrawingBrushRef = useRef<BrushPreset>(BUILT_IN_BRUSHES[0]!);
 
   useEffect(() => {
     projectRef.current = project;
@@ -113,18 +123,10 @@ export function useDrawingStudioController({
 
   const [doc, setDoc] = useState<LyreflyCanvasDoc | null>(null);
   const [snapshot, setSnapshot] = useState<CanvasEngineStateSnapshot>({
-    canUndo: false,
-    canRedo: false,
-    dirty: false,
+    canUndo: false, canRedo: false, dirty: false,
     transform: { x: 0, y: 0, scale: 1, rotation: 0 },
-    activeLayerId: 'layer-inks',
-    selectedBubbleId: null,
-    selectedPanelId: null,
-    isDrawing: false,
-    lastPointerType: null,
-    scribbleCount: 0,
-    missedPocketCount: 0,
-    quickShape: null,
+    activeLayerId: 'layer-inks', selectedBubbleId: null, selectedPanelId: null,
+    isDrawing: false, lastPointerType: null, scribbleCount: 0, missedPocketCount: 0, quickShape: null,
   });
   const [activeTool, setActiveToolState] = useState<ToolId>('pen');
   const [gradientColorEnd, setGradientColorEnd] = useState('#e40071');
@@ -134,20 +136,20 @@ export function useDrawingStudioController({
   const [textureConfig, setTextureConfigState] = useState<LiveTextureConfig>(DEFAULT_TEXTURE);
   const [customTextures, setCustomTextures] = useState<StudioTextureAsset[]>([]);
   const [penOnlyMode, setPenOnlyModeState] = useState(false);
-  const [showBleedGuides, setShowBleedGuidesState] = useState(false);
+  const [showBleedGuides, setShowBleedGuidesState] = useState<boolean>(readStoredBleedGuides);
   const [clipToPanels, setClipToPanelsState] = useState(false);
   const [saving, setSaving] = useState(false);
   const [multiTabNotice, setMultiTabNotice] = useState(false);
   const [hasLayerStrokeLog, setHasLayerStrokeLog] = useState(false);
   const [engineMounted, setEngineMounted] = useState(false);
+  const [loadedTargetKey, setLoadedTargetKey] = useState<string | null>(null);
+  const [loadErrorState, setLoadErrorState] = useState<{ key: string; message: string } | null>(null);
+  const [loadRetryNonce, setLoadRetryNonce] = useState(0);
 
   const effectiveKit = brandKit ?? DEFAULT_BRAND_KIT;
   const brushQa = useBrushQaDebug(engineRef, engineMounted, activeBrush);
   const layersAndColors = useStudioLayersAndColors({
-    engineRef,
-    activeLayerId: snapshot.activeLayerId,
-    activePageIdRef,
-    setHasLayerStrokeLog,
+    engineRef, activeLayerId: snapshot.activeLayerId, activePageIdRef, setHasLayerStrokeLog,
   });
   const recordStrokeRef = useRef(brushQa.recordStrokeIfActive);
   const setColorRef = useRef(layersAndColors.setColor);
@@ -182,28 +184,26 @@ export function useDrawingStudioController({
   const flushSaveForEngine = useCallback(
     async (engine: CanvasEnginePort | null, updateUi: boolean): Promise<void> => {
       if (!engine) return;
+      const shouldIndicate = updateUi && engine.getState().dirty;
+      if (shouldIndicate) setSaving(true);
       const run = async (): Promise<void> => {
         const currentDoc = engine.getDocument();
         const state = engine.getState();
         // Never persist unedited legacy pages/sketches or the initial 'empty' placeholder doc.
         if (!currentDoc.pageNodeId || currentDoc.pageNodeId === 'empty' || !state.dirty) return;
         if (updateUi) setSaving(true);
-        try {
-          const dirtyTiles = await engine.exportDirtyTiles();
-          const composite = await engine.exportCompositePng({
-            includeSkipExportLayers: false,
-            maxEdge: 1600,
-          });
-          const updatedDoc = engine.getDocument();
-          const sketchSeed = seedIdFromSketchCanvasPageId(updatedDoc.pageNodeId);
-          const persisted = sketchSeed
-            ? await saveSketchCanvasState(sketchSeed, updatedDoc, dirtyTiles, composite)
-            : await savePageCanvasState(updatedDoc, dirtyTiles, composite);
-          if (updateUi && activePageIdRef.current === persisted.pageNodeId) {
-            setDoc(persisted);
-          }
-        } finally {
-          if (updateUi) setSaving(false);
+        const dirtyTiles = await engine.exportDirtyTiles();
+        const composite = await engine.exportCompositePng({
+          includeSkipExportLayers: false,
+          maxEdge: 1600,
+        });
+        const updatedDoc = engine.getDocument();
+        const sketchSeed = seedIdFromSketchCanvasPageId(updatedDoc.pageNodeId);
+        const persisted = sketchSeed
+          ? await saveSketchCanvasState(sketchSeed, updatedDoc, dirtyTiles, composite)
+          : await savePageCanvasState(updatedDoc, dirtyTiles, composite);
+        if (updateUi && activePageIdRef.current === persisted.pageNodeId) {
+          setDoc(persisted);
         }
       };
       const prev = inFlightSaveRef.current ?? Promise.resolve();
@@ -212,7 +212,10 @@ export function useDrawingStudioController({
       try {
         await next;
       } finally {
-        if (inFlightSaveRef.current === next) inFlightSaveRef.current = null;
+        if (inFlightSaveRef.current === next) {
+          inFlightSaveRef.current = null;
+          setSaving(false);
+        }
       }
     },
     [],
@@ -246,10 +249,16 @@ export function useDrawingStudioController({
       },
       onDocChange: (nextDoc) => {
         setDoc(nextDoc);
+        setClipToPanelsState(Boolean(nextDoc.clipToPanels));
         scheduleSave();
       },
       onColorPicked: (hex) => {
         setColorRef.current(hex);
+        setActiveBrushState((prev) => {
+          if (prev.kind !== 'eraser') return prev;
+          engine.setBrush(lastDrawingBrushRef.current);
+          return lastDrawingBrushRef.current;
+        });
         engine.setTool('pen');
         setActiveToolState('pen');
       },
@@ -269,8 +278,13 @@ export function useDrawingStudioController({
 
     const ro = new ResizeObserver(() => engine.resize());
     ro.observe(host);
+    const onPageHide = (): void => {
+      if (engine.getState().dirty) void flushSaveForEngine(engine, false);
+    };
+    window.addEventListener('pagehide', onPageHide);
 
     return () => {
+      window.removeEventListener('pagehide', onPageHide);
       ro.disconnect();
       setEngineMounted(false);
       if (saveTimerRef.current) {
@@ -293,17 +307,19 @@ export function useDrawingStudioController({
   const activePageRevisionId = activePage?.activeRevisionId ?? null;
   const activePageIsSpread = Boolean(activePage?.isSpread);
 
+  const expectedTargetKey =
+    mode === 'comic'
+      ? projectId && activePageId
+        ? `comic:${projectId}:${activePageId}:${activePageRevisionId ?? ''}:${activePageIsSpread ? '1' : '0'}`
+        : 'comic-pending'
+      : sketchSeedId
+        ? `sketch:${sketchSeedId}`
+        : null;
+
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return undefined;
-    const targetKey =
-      mode === 'comic'
-        ? projectId && activePageId
-          ? `comic:${projectId}:${activePageId}:${activePageRevisionId ?? ''}:${activePageIsSpread ? '1' : '0'}`
-          : null
-        : sketchSeedId
-          ? `sketch:${sketchSeedId}`
-          : null;
+    const targetKey = expectedTargetKey && expectedTargetKey !== 'comic-pending' ? expectedTargetKey : null;
     if (!targetKey || loadedTargetKeyRef.current === targetKey) return undefined;
 
     let cancelled = false;
@@ -334,6 +350,7 @@ export function useDrawingStudioController({
       if (!targetDoc || cancelled) return;
       activePageIdRef.current = targetDoc.pageNodeId;
       setDoc(targetDoc);
+      setClipToPanelsState(Boolean(targetDoc.clipToPanels));
 
       const loader = createDexieCanvasTileLoader({
         onFetchMissingDriveTile: async (_p, _l, _t, driveFileId) => {
@@ -347,6 +364,8 @@ export function useDrawingStudioController({
       if (cancelled) return;
       loadedTargetKeyRef.current = targetKey;
       engine.fitToView();
+      setLoadErrorState(null);
+      setLoadedTargetKey(targetKey);
       const inksId =
         targetDoc.layers.find((l) => l.id === 'layer-inks' && !l.deletedAt)?.id ??
         targetDoc.layers.find((l) => l.kind === 'raster' && !l.deletedAt)?.id;
@@ -357,11 +376,17 @@ export function useDrawingStudioController({
       }
     };
 
-    void loadTarget();
+    void loadTarget().catch((err: unknown) => {
+      if (cancelled) return;
+      setLoadErrorState({
+        key: targetKey,
+        message: err instanceof Error ? err.message : 'Could not load this page.',
+      });
+    });
     return () => {
       cancelled = true;
     };
-  }, [activePageId, activePageIsSpread, activePageRevisionId, flushSaveForEngine, mode, projectId, sketchSeedId]);
+  }, [expectedTargetKey, flushSaveForEngine, loadRetryNonce, mode, sketchSeedId]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -394,6 +419,13 @@ export function useDrawingStudioController({
   }, [activePage?.id, sketchSeedId]);
 
   const setTool = useCallback((tool: ToolId) => {
+    if (tool === 'pen') {
+      setActiveBrushState((prev) => {
+        if (prev.kind !== 'eraser') return prev;
+        engineRef.current?.setBrush(lastDrawingBrushRef.current);
+        return lastDrawingBrushRef.current;
+      });
+    }
     setActiveToolState(tool);
     engineRef.current?.setTool(tool);
   }, []);
@@ -411,9 +443,11 @@ export function useDrawingStudioController({
   );
 
   const selectBrush = useCallback((brush: BrushPreset) => {
-    setActiveBrushState(brush);
-    engineRef.current?.setBrush(brush);
-    const tool: ToolId = brush.kind === 'eraser' ? 'eraser' : 'pen';
+    const cloned = structuredClone(brush);
+    if (cloned.kind !== 'eraser') lastDrawingBrushRef.current = cloned;
+    setActiveBrushState(cloned);
+    engineRef.current?.setBrush(cloned);
+    const tool: ToolId = cloned.kind === 'eraser' ? 'eraser' : 'pen';
     setActiveToolState(tool);
     engineRef.current?.setTool(tool);
   }, []);
@@ -421,6 +455,7 @@ export function useDrawingStudioController({
   const tuneBrushParams = useCallback((patch: Partial<BrushPhysicsParams>) => {
     setActiveBrushState((prev) => {
       const next: BrushPreset = { ...prev, params: { ...prev.params, ...patch } };
+      if (next.kind !== 'eraser') lastDrawingBrushRef.current = next;
       engineRef.current?.setBrush(next);
       return next;
     });
@@ -434,50 +469,33 @@ export function useDrawingStudioController({
     });
   }, []);
 
-  const flatting = useStudioFlatting(engineRef, layersAndColors.activeColor, flattingOptions, updateFlattingOptions);
+  const flatting = useStudioFlatting(
+    engineRef, layersAndColors.activeColor, flattingOptions, updateFlattingOptions, layersAndColors.showEngineNotice,
+  );
   const quickShape = useStudioQuickShape(engineRef);
 
   useStudioShortcuts({
-    engineRef,
-    brushSize: activeBrush.params.size,
-    setTool,
-    tuneBrushParams,
-    onSwapColors: layersAndColors.swapColors,
+    engineRef, brushSize: activeBrush.params.size, setTool, tuneBrushParams, onSwapColors: layersAndColors.swapColors,
   });
 
   return {
-    doc,
-    snapshot,
-    activeTool,
-    setTool,
+    doc, snapshot, activeTool, setTool,
     activeColor: layersAndColors.activeColor,
     previousColor: layersAndColors.previousColor,
     recentColors: layersAndColors.recentColors,
-    setColor,
-    swapColors: layersAndColors.swapColors,
-    gradientColorEnd,
-    setGradientColorEnd,
-    brushes,
-    activeBrush,
-    selectBrush,
-    tuneBrushParams,
-    flattingOptions,
-    updateFlattingOptions,
-    flatting,
-    quickShape,
+    setColor, swapColors: layersAndColors.swapColors,
+    gradientColorEnd, setGradientColorEnd,
+    brushes, activeBrush, selectBrush, tuneBrushParams,
+    flattingOptions, updateFlattingOptions, flatting, quickShape,
     textureConfig,
-    setTextureConfig: (patch: Partial<LiveTextureConfig>) =>
-      setTextureConfigState((prev) => ({ ...prev, ...patch })),
+    setTextureConfig: (patch: Partial<LiveTextureConfig>) => setTextureConfigState((prev) => ({ ...prev, ...patch })),
     customTextures,
     uploadCustomTexture: async (file: File) => {
       const saved = await saveCustomTextureFile(file);
       await refreshLibraries();
       setTextureConfigState((prev) => ({ ...prev, kind: 'image', textureAssetId: saved.id }));
     },
-    deleteCustomTexture: async (id: string) => {
-      await deleteStudioTexture(id);
-      await refreshLibraries();
-    },
+    deleteCustomTexture: async (id: string) => { await deleteStudioTexture(id); await refreshLibraries(); },
     importBrushFile: async (file: File) => {
       const imported = file.name.toLowerCase().endsWith('.abr')
         ? await importPhotoshopAbrFile(file)
@@ -488,8 +506,7 @@ export function useDrawingStudioController({
       if (saved[0]) selectBrush(saved[0]);
     },
     deleteCustomBrush: async (id: string) => {
-      await deleteStudioBrush(id);
-      await refreshLibraries();
+      await deleteStudioBrush(id); await refreshLibraries();
       if (activeBrush.id === id) selectBrush(BUILT_IN_BRUSHES[0]!);
     },
     penOnlyMode,
@@ -497,23 +514,23 @@ export function useDrawingStudioController({
       setPenOnlyModeState((prev) => {
         const next = !prev;
         engineRef.current?.setPenOnlyMode(next);
+        layersAndColors.showEngineNotice(next ? 'Stylus-only lock on (finger touch ignored)' : 'Stylus-only lock off');
         return next;
       });
     },
     showBleedGuides,
-    setShowBleedGuides: setShowBleedGuidesState,
+    setShowBleedGuides: (next: boolean) => {
+      setShowBleedGuidesState(next);
+      try { window.localStorage.setItem(BLEED_GUIDES_STORAGE_KEY, next ? '1' : '0'); } catch { /* ignore */ }
+    },
     clipToPanels,
     toggleClipToPanels: (enabled: boolean) => {
-      setClipToPanelsState(enabled);
-      engineRef.current?.setClipToPanels(enabled);
+      setClipToPanelsState(enabled); engineRef.current?.setClipToPanels(enabled); void flushSave();
     },
-    saving,
-    multiTabNotice,
-    engineNotice: layersAndColors.engineNotice,
-    hasLayerStrokeLog,
-    undo: () => engineRef.current?.undo(),
-    redo: () => engineRef.current?.redo(),
-    fitToView: () => engineRef.current?.fitToView(),
+    saving, multiTabNotice, engineNotice: layersAndColors.engineNotice, hasLayerStrokeLog,
+    undo: () => { engineRef.current?.undo(); void flushSave(); },
+    redo: () => { engineRef.current?.redo(); void flushSave(); },
+    fitToView: () => { engineRef.current?.fitToView(); layersAndColors.showEngineNotice('Fit page to screen'); },
     setActiveLayer: (id: string) => {
       engineRef.current?.setActiveLayer(id);
       const pageId = activePageIdRef.current;
@@ -523,31 +540,19 @@ export function useDrawingStudioController({
         });
       }
     },
-    layerThumbnails: layersAndColors.layerThumbnails,
-    refreshLayerThumbnails: layersAndColors.refreshLayerThumbnails,
-    updateLayer: layersAndColors.updateLayer,
-    addRasterLayer: layersAndColors.addRasterLayer,
-    addGroupLayer: layersAndColors.addGroupLayer,
-    moveLayer: layersAndColors.moveLayer,
-    reorderLayer: layersAndColors.reorderLayer,
-    duplicateLayer: layersAndColors.duplicateLayer,
-    mergeLayerDown: layersAndColors.mergeLayerDown,
-    flattenVisibleLayers: layersAndColors.flattenVisibleLayers,
-    soloLayer: layersAndColors.soloLayer,
-    clearLayer: layersAndColors.clearLayer,
-    deleteLayer: layersAndColors.deleteLayer,
+    layerThumbnails: layersAndColors.layerThumbnails, refreshLayerThumbnails: layersAndColors.refreshLayerThumbnails,
+    updateLayer: layersAndColors.updateLayer, addRasterLayer: layersAndColors.addRasterLayer,
+    addGroupLayer: layersAndColors.addGroupLayer, moveLayer: layersAndColors.moveLayer,
+    reorderLayer: layersAndColors.reorderLayer, duplicateLayer: layersAndColors.duplicateLayer,
+    mergeLayerDown: layersAndColors.mergeLayerDown, flattenVisibleLayers: layersAndColors.flattenVisibleLayers,
+    soloLayer: layersAndColors.soloLayer, clearLayer: layersAndColors.clearLayer, deleteLayer: layersAndColors.deleteLayer,
     clearPanels: () => {
-      const engine = engineRef.current;
-      if (!engine) return;
-      const panelsLayer = engine.getDocument().layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt);
-      if (panelsLayer) engine.setPanels(panelsLayer.id, []);
+      const panelsLayer = engineRef.current?.getDocument().layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt);
+      if (panelsLayer) engineRef.current?.setPanels(panelsLayer.id, []);
     },
-    upsertBubble: (layerId: string, bubble: ComicSpeechBubble) => {
-      engineRef.current?.upsertBubble(layerId, bubble);
-    },
-    deleteBubble: (layerId: string, bubbleId: string) => {
-      engineRef.current?.deleteBubble(layerId, bubbleId);
-    },
+    upsertBubble: (layerId: string, bubble: ComicSpeechBubble) => engineRef.current?.upsertBubble(layerId, bubble),
+    deleteBubble: (layerId: string, bubbleId: string) => engineRef.current?.deleteBubble(layerId, bubbleId),
+    selectBubble: (bubbleId: string | null) => engineRef.current?.selectBubble(bubbleId),
     retuneCurrentLayerInk: async () => {
       const engine = engineRef.current;
       const pageId = activePageIdRef.current;
@@ -555,39 +560,36 @@ export function useDrawingStudioController({
       const strokes = await loadCanvasStrokeLog(pageId, snapshot.activeLayerId);
       if (strokes.length === 0) return;
       engine.rerenderStrokeLog(snapshot.activeLayerId, strokes, activeBrush.params);
-      scheduleSave();
+      layersAndColors.showEngineNotice('Retuned layer ink'); scheduleSave();
     },
     applyClippedTextureLayer: (config: LiveTextureConfig) => {
       if (!engineRef.current) return;
-      insertClippedTextureLayer(engineRef.current, snapshot.activeLayerId, config);
-      scheduleSave();
+      const { targetLayerName } = insertClippedTextureLayer(engineRef.current, snapshot.activeLayerId, config);
+      layersAndColors.showEngineNotice(targetLayerName ? `Added clipped texture on ${targetLayerName}` : 'Added clipped texture'); scheduleSave();
     },
     addLiveGradientLayer: () => {
       if (!engineRef.current) return;
       insertLiveGradientLayer(engineRef.current, snapshot.activeLayerId, layersAndColors.activeColor, gradientColorEnd);
-      setTool('gradient');
-      scheduleSave();
+      setTool('gradient'); scheduleSave();
     },
     applyPanelPreset: (rows: readonly number[]) => {
-      if (!engineRef.current) return;
-      applyComicPanelGrid(engineRef.current, rows, effectiveKit);
-      scheduleSave();
+      if (engineRef.current) { applyComicPanelGrid(engineRef.current, rows, effectiveKit); scheduleSave(); }
     },
     addBubble: (input: { kind: ComicBubbleKind; text?: string; speaker?: string; scriptBlockId?: string }) => {
-      if (!engineRef.current) return;
-      dropComicSpeechBubble(engineRef.current, input, effectiveKit);
-      setTool('letter');
-      scheduleSave();
+      if (engineRef.current) { dropComicSpeechBubble(engineRef.current, input, effectiveKit); setTool('letter'); scheduleSave(); }
     },
-    exportCurrentPagePsd: async () => {
-      if (engineRef.current) await exportEnginePageToPsd(engineRef.current, project, activePage);
+    exportCurrentPagePng: async () => { if (engineRef.current) await exportEnginePageToPng(engineRef.current, project, activePage, sketchTitle); },
+    exportCurrentPagePsd: async () => { if (engineRef.current) await exportEnginePageToPsd(engineRef.current, project, activePage, sketchTitle); },
+    importCanvasFile: async (file: File) => { if (engineRef.current) { await importFileIntoEngine(engineRef.current, file); await flushSave(); } },
+    loadError: loadErrorState?.key === expectedTargetKey ? loadErrorState.message : null,
+    retryLoad: () => {
+      loadedTargetKeyRef.current = null;
+      setLoadErrorState(null);
+      setLoadRetryNonce((n) => n + 1);
     },
-    importCanvasFile: async (file: File) => {
-      if (!engineRef.current) return;
-      await importFileIntoEngine(engineRef.current, file);
-      await flushSave();
-    },
-    brushQa,
-    flushSave,
+    isLoadingDocument: Boolean(
+      expectedTargetKey && loadedTargetKey !== expectedTargetKey && loadErrorState?.key !== expectedTargetKey,
+    ),
+    brushQa, flushSave,
   };
 }

@@ -26,6 +26,7 @@ export interface CanvasInputCallbacks {
   onPerfectLockChange?(locked: boolean): void;
   onEyedropperLoupeMove?(pt: { x: number; y: number }): void;
   onEyedropperLoupeCommit?(): void;
+  onPenOnlyBlockedTouch?(): void;
 }
 
 interface ActiveTouch {
@@ -65,7 +66,7 @@ function toSample(
   return {
     x: pt.x,
     y: pt.y,
-    pressure: pointerType === 'pen' ? e.pressure : e.buttons > 0 ? 0.55 : 0,
+    pressure: pointerType === 'pen' ? e.pressure : e.buttons > 0 ? 0.78 : 0,
     tiltX: e.tiltX || 0,
     tiltY: e.tiltY || 0,
     altitude,
@@ -349,6 +350,11 @@ export class CanvasInputController {
         } else if (!this.gestureMoved && elapsed < 320) {
           if (this.maxConcurrentTouches === 2) this.cb.onUndoGesture();
           else if (this.maxConcurrentTouches === 3) this.cb.onRedoGesture();
+          else if (this.maxConcurrentTouches === 1 && this.cb.isPenOnlyMode() && this.drawingPointerId === null) {
+            this.cb.onPenOnlyBlockedTouch?.();
+          }
+        } else if (this.gestureMoved && this.maxConcurrentTouches === 1 && this.cb.isPenOnlyMode() && this.drawingPointerId === null) {
+          this.cb.onPenOnlyBlockedTouch?.();
         }
         this.maxConcurrentTouches = 0;
         this.gestureMoved = false;

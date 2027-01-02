@@ -58,15 +58,14 @@ test.describe('Lyrefly Frontier Flatting', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('lyrefly-palette-popover')).toBeHidden();
 
-    // 4. Open Flatting popover -> Smart Bucket -> bump Gap closing to 24 px (handles scaled canvas gap).
+    // 4. Open Flatting popover -> bump Gap closing to 24 px -> pick Smart Bucket (auto-closes popover immediately).
     await page.getByTestId('lyrefly-studio-tool-flat').click();
     await expect(page.getByTestId('lyrefly-flatting-popover')).toBeVisible();
-    await page.getByTestId('lyrefly-tool-bucket').click();
     const gapSlider = page.getByRole('slider', { name: 'Gap closing pixels' });
     await gapSlider.focus();
-    for (let i = 0; i < 20; i += 1) await page.keyboard.press('ArrowRight');
+    for (let i = 0; i < 14; i += 1) await page.keyboard.press('ArrowRight');
     await expect(page.getByTestId('lyrefly-flatting-popover')).toContainText('24 px');
-    await page.keyboard.press('Escape');
+    await page.getByTestId('lyrefly-tool-bucket').click();
     await expect(page.getByTestId('lyrefly-flatting-popover')).toBeHidden();
 
     // 5. Tap inside the inked box -> wait for Web Worker Smart Bucket fill to land on canvas.
@@ -100,11 +99,10 @@ test.describe('Lyrefly Frontier Flatting', () => {
     expect(outG).toBeGreaterThan(230);
     expect(outB).toBeGreaterThan(230);
 
-    // 6. Test Quick-Flat Scribble HUD workflow.
+    // 6. Test Quick-Flat Scribble HUD workflow (auto-closes popover on pick).
     await page.getByTestId('lyrefly-studio-tool-flat').click();
     await expect(page.getByTestId('lyrefly-flatting-popover')).toBeVisible();
     await page.getByTestId('lyrefly-tool-scribble-flat').click();
-    await page.keyboard.press('Escape');
     await expect(page.getByTestId('lyrefly-flatting-popover')).toBeHidden();
     await expect(page.getByTestId('lyrefly-scribble-hud')).toBeVisible();
     await strokeLine(cx - 20, cy - 10, cx + 20, cy - 10);

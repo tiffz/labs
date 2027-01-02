@@ -305,7 +305,7 @@ function CollectionDetail({
         <p className="lyrefly-collections__empty">
           {collections.length === 0 ? 'No collections yet.' : 'This collection is gone.'}
         </p>
-        <Button onClick={() => navigateLyreflyHash(lyreflyGalleryHref())}>Back to Shelf</Button>
+        <Button onClick={() => navigateLyreflyHash(lyreflyGalleryHref())}>Back to gallery</Button>
       </section>
     );
   }
@@ -324,7 +324,7 @@ function CollectionDetail({
     <section className="lyrefly-studio lyrefly-collection" data-testid="lyrefly-collection">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
         <Button size="small" onClick={() => navigateLyreflyHash(lyreflyGalleryHref())}>
-          Back to Shelf
+          Back to gallery
         </Button>
         {collections.length > 1 ? (
           <div className="lyrefly-chip-wrap" role="group" aria-label="Switch collection">

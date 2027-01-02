@@ -19,6 +19,7 @@ export function useStudioFlatting(
   activeColor: string,
   flattingOptions: FlattingOptions,
   updateFlattingOptions: (patch: Partial<FlattingOptions>) => void,
+  onNotice?: (msg: string) => void,
 ) {
   const [scribbleBgMode, setScribbleBgMode] = useState(false);
   const [colorDropState, setColorDropState] = useState<ColorDropUiState | null>(null);
@@ -40,8 +41,19 @@ export function useStudioFlatting(
   }, [engineRef]);
 
   const huntMissedPockets = useCallback(() => {
-    void engineRef.current?.huntMissedFlatPockets();
-  }, [engineRef]);
+    const engine = engineRef.current;
+    if (!engine) return;
+    onNotice?.('Scanning for missed spots…');
+    void engine
+      .huntMissedFlatPockets()
+      .then((count) => {
+        if (count === 0) onNotice?.('No missed spots found');
+        else onNotice?.('');
+      })
+      .catch(() => {
+        onNotice?.('Could not scan for missed spots');
+      });
+  }, [engineRef, onNotice]);
 
   const autoFillMissedPockets = useCallback(() => {
     void engineRef.current?.autoFillMissedFlatPockets();

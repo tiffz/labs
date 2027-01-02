@@ -65,6 +65,12 @@ function handleBookPreviewArrowKey(
   goNext();
 }
 
+const BLANK_SCROLL_PAGE_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900"><rect width="600" height="900" fill="#ffffff" stroke="#e5e5e5" stroke-width="2"/><text x="300" y="455" text-anchor="middle" fill="#737373" font-family="system-ui,sans-serif" font-size="22">Blank page</text></svg>',
+  );
+
 export function LyreflyComicBookPreview({
   project,
   pageNodes,
@@ -77,9 +83,29 @@ export function LyreflyComicBookPreview({
   const [loading, setLoading] = useState(true);
   const [spreadIndex, setSpreadIndex] = useState(0);
   const [pages, setPages] = useState<ComicPreviewPage[]>([]);
+  const [scrollPages, setScrollPages] = useState<ComicPreviewPage[]>([]);
   const revisionMapKey = useMemo(() => JSON.stringify(revisionByPageId ?? null), [revisionByPageId]);
 
-  const spreadViews = useMemo(() => buildComicSpreadViews(pages), [pages]);
+  const isShortStrip = pages.length > 0 && pages.length < 4;
+  const spreadViews = useMemo(() => {
+    if (!isShortStrip) return buildComicSpreadViews(pages);
+    const out: ReturnType<typeof buildComicSpreadViews> = [];
+    for (let i = 0; i < pages.length; i += 1) {
+      const p = pages[i]!;
+      if (p.isSpread) {
+        out.push({ id: `spread-${p.id}`, left: p, isSpread: true });
+      } else {
+        const next = pages[i + 1];
+        if (next && !next.isSpread) {
+          out.push({ id: `pair-${p.id}-${next.id}`, left: p, right: next, isSpread: false });
+          i += 1;
+        } else {
+          out.push({ id: `single-${p.id}`, left: p, isSpread: false });
+        }
+      }
+    }
+    return out;
+  }, [isShortStrip, pages]);
   const guidePercents = useMemo(() => {
     const spec = resolveLyreflyPrintSpec(project);
     return computeBleedOverlayPercents(trimSizeFromPrintSpec(spec), bleedConfigForPrintSpec(spec));
@@ -89,8 +115,14 @@ export function LyreflyComicBookPreview({
     page: ComicPreviewPage,
     pageSide: BleedGuidePageSide,
     className: string,
-  ): ReactElement | null => {
-    if (page.isBlank || !page.imageUrl) return null;
+  ): ReactElement => {
+    if (page.isBlank || !page.imageUrl) {
+      return (
+        <div className="lyrefly-book-preview__blank-page" aria-label={page.label || 'Blank page'}>
+          <span>{page.label || 'Blank'}</span>
+        </div>
+      );
+    }
     return (
       <div className="lyrefly-book-preview__page-frame">
         <img src={page.imageUrl} alt={page.label} className={className} />
@@ -136,15 +168,59 @@ export function LyreflyComicBookPreview({
     })
       .then((loaded) => {
         if (cancelled) return;
-        setPages(
-          loaded.map((page) => ({
-            id: page.node.id,
-            label: page.node.displayName ?? 'Page',
-            imageUrl: page.dataUrl,
-            isSpread: page.node.isSpread,
-          })),
-        );
-        setSpreadIndex(0);
+        const loadedById = new Map(loaded.map((p) => [p.node.id, p]));
+        const nodeById = new Map(pageNodes.map((n) => [n.id, n]));
+        const orderedNodes = project.layoutOrder
+          .map((id) => nodeById.get(id))
+          .filter((n): n is PageNode => Boolean(n));
+        for (const n of pageNodes) {
+          if (!orderedNodes.some((o) => o.id === n.id)) orderedNodes.push(n);
+        }
+
+        let printedNum = 1;
+        const isCoverLabel = (name: string): boolean =>
+          /^(front\s*cover|inner\s*front|inner\s*back|back\s*cover|front|cover|back|rear)$/i.test(name);
+        const formatLabel = (node: PageNode): string => {
+          const raw = node.displayName?.trim() || '';
+          const isDefault = !raw || /^Page\s+\d+$/i.test(raw);
+          if (!isDefault) {
+            if (!isCoverLabel(raw)) printedNum += node.isSpread ? 2 : 1;
+            return raw;
+          }
+          const label = node.isSpread ? `Pages ${printedNum}–${printedNum + 1}` : `Page ${printedNum}`;
+          printedNum += node.isSpread ? 2 : 1;
+          return label;
+        };
+
+        const labelById = new Map(orderedNodes.map((n) => [n.id, formatLabel(n)]));
+        const nextPages: ComicPreviewPage[] = loaded.map((page) => ({
+          id: page.node.id,
+          label: page.node.displayName?.trim() || labelById.get(page.node.id) || 'Page',
+          imageUrl: page.dataUrl,
+          isSpread: page.node.isSpread,
+        }));
+        const nextScrollPages: ComicPreviewPage[] = orderedNodes.map((node) => {
+          const art = loadedById.get(node.id);
+          return {
+            id: node.id,
+            label: labelById.get(node.id) ?? node.displayName?.trim() ?? 'Page',
+            imageUrl: art?.dataUrl ?? BLANK_SCROLL_PAGE_SVG,
+            isSpread: node.isSpread,
+            isBlank: !art,
+          };
+        });
+        const nextViews =
+          nextPages.length > 0 && nextPages.length < 4
+            ? null
+            : buildComicSpreadViews(nextPages);
+        const firstArtIdx = nextViews
+          ? nextViews.findIndex(
+              (s) => (!s.left.isBlank && Boolean(s.left.imageUrl)) || Boolean(s.right && !s.right.isBlank && s.right.imageUrl),
+            )
+          : 0;
+        setPages(nextPages);
+        setScrollPages(nextScrollPages);
+        setSpreadIndex(firstArtIdx >= 0 ? firstArtIdx : 0);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -168,7 +244,7 @@ export function LyreflyComicBookPreview({
         <Typography variant="body2" sx={{
           color: "text.secondary"
         }}>
-          Draw or import at least one page to preview your comic here.
+          Pages are blank so far. Draw or import art to preview your comic.
         </Typography>
       </Box>
     );
@@ -177,7 +253,7 @@ export function LyreflyComicBookPreview({
   if (viewMode === 'scroll') {
     return (
       <Box data-testid="lyrefly-book-preview">
-        <ComicScrollReader pages={pages} title={project.title} />
+        <ComicScrollReader pages={scrollPages.length > 0 ? scrollPages : pages} title={project.title} />
       </Box>
     );
   }
@@ -187,9 +263,9 @@ export function LyreflyComicBookPreview({
   const atEnd = spreadIndex >= spreadViews.length - 1;
   const pageCaption = current.isSpread
     ? current.left.label
-    : current.right
+    : current.right?.label?.trim()
       ? `${current.left.label || 'Blank'} · ${current.right.label}`
-      : current.left.label;
+      : current.left.label || 'Blank';
   const spreadClass = current.isSpread
     ? 'lyrefly-book-preview__spread--wide'
     : current.isOpening
@@ -223,7 +299,6 @@ export function LyreflyComicBookPreview({
             renderGuidedImage(current.left, 'spread', 'lyrefly-book-preview__image lyrefly-book-preview__image--spread')
           ) : (
             <>
-              {current.isOpening ? <span className="lyrefly-book-preview__blank" aria-hidden /> : null}
               {renderGuidedImage(current.left, current.right ? 'left' : 'single', 'lyrefly-book-preview__image')}
               {current.right
                 ? renderGuidedImage(current.right, 'right', 'lyrefly-book-preview__image')
@@ -246,10 +321,10 @@ export function LyreflyComicBookPreview({
         <Typography variant="caption" component="p" className="lyrefly-book-preview__label">
           {pageCaption}
         </Typography>
-        <Typography variant="caption" sx={{
-          color: "text.secondary"
-        }}>
-          {spreadIndex + 1} / {spreadViews.length}
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          {isShortStrip
+            ? `Spread ${spreadIndex + 1} of ${spreadViews.length}`
+            : `Spread ${spreadIndex + 1} of ${spreadViews.length} · Print booklet order`}
         </Typography>
       </div>
     </Box>

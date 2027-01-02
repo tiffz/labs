@@ -125,4 +125,183 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
     await expect(page.getByTestId('lyrefly-comic-swatch-grid').getByRole('button', { name: /Coat Navy/ })).toBeVisible();
     await expect(page.getByTestId('lyrefly-comic-swatch-grid').getByRole('button', { name: /Riso Magenta/ })).toBeVisible();
   });
+
+  test('renders multi-tile Clip mask across tile boundaries and isolates strokes inside each panel', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto('/lyrefly/#/sketch/new');
+    const host = page.getByTestId('lyrefly-studio-canvas-host');
+    await expect(host).toBeVisible({ timeout: 15_000 });
+    await expect(host.locator('canvas')).toBeVisible();
+
+    const getPageRect = async (): Promise<{ left: number; top: number; width: number; height: number }> => {
+      return page.evaluate(() => {
+        const el = document.querySelector<HTMLCanvasElement>('.lyrefly-canvas-viewport');
+        if (!el) throw new Error('Missing canvas viewport');
+        const rect = el.getBoundingClientRect();
+        const ctx = el.getContext('2d');
+        if (!ctx) throw new Error('Missing 2d context');
+        const { width, height, data } = ctx.getImageData(0, 0, el.width, el.height);
+        let minX = width;
+        let maxX = 0;
+        let minY = height;
+        let maxY = 0;
+        for (let y = 0; y < height; y += 2) {
+          for (let x = 0; x < width; x += 2) {
+            const idx = (y * width + x) * 4;
+            if (data[idx]! > 250 && data[idx + 1]! > 250 && data[idx + 2]! > 250) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        return {
+          left: rect.left + (minX / width) * rect.width,
+          top: rect.top + (minY / height) * rect.height,
+          width: ((maxX - minX) / width) * rect.width,
+          height: ((maxY - minY) / height) * rect.height,
+        };
+      });
+    };
+
+    const sampleRgb = async (clientX: number, clientY: number): Promise<[number, number, number]> => {
+      return page.evaluate(
+        ([px, py]) => {
+          const el = document.querySelector<HTMLCanvasElement>('.lyrefly-canvas-viewport');
+          if (!el) return [0, 0, 0];
+          const rect = el.getBoundingClientRect();
+          const sx = Math.round(((px - rect.left) / rect.width) * el.width);
+          const sy = Math.round(((py - rect.top) / rect.height) * el.height);
+          const d = el.getContext('2d')?.getImageData(sx, sy, 1, 1).data;
+          return d ? [d[0]!, d[1]!, d[2]!] : [0, 0, 0];
+        },
+        [clientX, clientY] as const,
+      );
+    };
+
+    const strokeLine = async (x0: number, y0: number, x1: number, y1: number): Promise<void> => {
+      await page.mouse.move(x0, y0);
+      await page.mouse.down();
+      for (let i = 1; i <= 14; i += 1) {
+        const t = i / 14;
+        await page.mouse.move(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+      }
+      await page.mouse.up();
+    };
+
+    const pg = await getPageRect();
+    expect(pg.width).toBeGreaterThan(150);
+
+    // 1. Bump brush size so horizontal bands are thick and easy to sample reliably.
+    for (let i = 0; i < 12; i += 1) await page.keyboard.press(']');
+
+    // 2. Draw a wide cyan base stroke on Flats spanning 22%..78% of page width (crosses the 512px tile boundary).
+    await page.getByTestId('lyrefly-studio-tool-layers').click();
+    const layersPop = page.getByTestId('lyrefly-layers-popover');
+    await expect(layersPop).toBeVisible();
+    await page.getByTestId('lyrefly-layer-row-layer-flats').click();
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('lyrefly-studio-color-dot').click();
+    await page.getByLabel('Hex color').fill('#00A8E8');
+    await page.keyboard.press('Escape');
+
+    const clipY = pg.top + pg.height * 0.72;
+    await strokeLine(pg.left + pg.width * 0.22, clipY, pg.left + pg.width * 0.78, clipY);
+
+    // 3. Add a new layer above Flats, turn on Clip mask, and draw bright magenta from 10%..90% across clipY.
+    await page.getByTestId('lyrefly-studio-tool-layers').click();
+    await page.getByTestId('lyrefly-add-layer-btn').click();
+    await layersPop.getByLabel('Clip mask').check();
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('lyrefly-studio-color-dot').click();
+    await page.getByLabel('Hex color').fill('#E40071');
+    await page.keyboard.press('Escape');
+
+    await strokeLine(pg.left + pg.width * 0.1, clipY, pg.left + pg.width * 0.9, clipY);
+
+    // Magenta MUST appear on BOTH sides of the 512px tile boundary (28% and 72%) and stay clipped outside (12% and 88%).
+    const [leftR, leftG] = await sampleRgb(pg.left + pg.width * 0.28, clipY);
+    const [rightR, rightG] = await sampleRgb(pg.left + pg.width * 0.72, clipY);
+    expect(leftR, 'Clipped layer left tile must remain visible').toBeGreaterThan(170);
+    expect(leftG, 'Clipped layer left tile must be magenta').toBeLessThan(90);
+    expect(rightR, 'Clipped layer right tile must remain visible').toBeGreaterThan(170);
+    expect(rightG, 'Clipped layer right tile must be magenta').toBeLessThan(90);
+
+    const [outLeftR, outLeftG, outLeftB] = await sampleRgb(pg.left + pg.width * 0.12, clipY);
+    const [outRightR, outRightG, outRightB] = await sampleRgb(pg.left + pg.width * 0.88, clipY);
+    expect(outLeftR).toBeGreaterThan(235);
+    expect(outLeftG).toBeGreaterThan(235);
+    expect(outLeftB).toBeGreaterThan(235);
+    expect(outRightR).toBeGreaterThan(235);
+    expect(outRightG).toBeGreaterThan(235);
+    expect(outRightB).toBeGreaterThan(235);
+
+    // 4. Switch to Inks, add a 2x2 panel grid, enable "Clip strokes inside panel borders", and drag from Panel 1 into Panel 2.
+    await page.getByTestId('lyrefly-studio-tool-layers').click();
+    await page.getByTestId('lyrefly-layer-row-layer-inks').click();
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('lyrefly-studio-color-dot').click();
+    await page.getByLabel('Hex color').fill('#141418');
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('lyrefly-studio-tool-panels').click();
+    await page.getByTestId('lyrefly-panel-preset-grid-4').click();
+    await page.getByLabel('Clip strokes inside panel borders').check();
+    await page.keyboard.press('Escape');
+
+    const panelY = pg.top + pg.height * 0.28;
+    await strokeLine(pg.left + pg.width * 0.24, panelY, pg.left + pg.width * 0.76, panelY);
+
+    // Panel 1 must contain dark ink; the center gutter (50%) and Panel 2 (70%) must stay clean white!
+    const [p1R, p1G, p1B] = await sampleRgb(pg.left + pg.width * 0.3, panelY);
+    const [gutR, gutG, gutB] = await sampleRgb(pg.left + pg.width * 0.5, panelY);
+    const [p2R, p2G, p2B] = await sampleRgb(pg.left + pg.width * 0.7, panelY);
+    expect(p1R + p1G + p1B, 'Panel 1 must contain dark ink').toBeLessThan(180);
+    expect(gutR, 'Center gutter must stay clean white').toBeGreaterThan(235);
+    expect(gutG).toBeGreaterThan(235);
+    expect(gutB).toBeGreaterThan(235);
+    expect(p2R, 'Adjacent Panel 2 must stay clean white').toBeGreaterThan(235);
+    expect(p2G).toBeGreaterThan(235);
+    expect(p2B).toBeGreaterThan(235);
+
+    // 5. Add a Speech bubble, deselect it, and confirm the full enclosing oval border renders above the text (not just a detached tail).
+    await page.getByTestId('lyrefly-studio-tool-panels').click();
+    await page.getByRole('button', { name: 'Clear grid' }).click();
+    await page.getByTestId('lyrefly-add-bubble-speech').click();
+    await expect(page.getByTestId('lyrefly-bubble-edit-bar')).toBeVisible();
+    await page.getByRole('button', { name: 'Done editing bubble' }).click();
+    await expect(page.getByTestId('lyrefly-bubble-edit-bar')).toBeHidden();
+
+    // Scan horizontally at bubble center y = 34% across left (18%..26%) and right (42%..50%) oval borders (below step 4 ink at 28%).
+    const ovalSides = await page.evaluate(
+      ({ left, top, width, height }) => {
+        const el = document.querySelector<HTMLCanvasElement>('.lyrefly-canvas-viewport');
+        if (!el) return { leftDark: false, rightDark: false };
+        const rect = el.getBoundingClientRect();
+        const cy = Math.round(((top + height * 0.34 - rect.top) / rect.height) * el.height);
+        const ctx = el.getContext('2d');
+        if (!ctx) return { leftDark: false, rightDark: false };
+        const hasDarkBetween = (p0: number, p1: number): boolean => {
+          const x0 = Math.round(((left + width * p0 - rect.left) / rect.width) * el.width);
+          const x1 = Math.round(((left + width * p1 - rect.left) / rect.width) * el.width);
+          for (let x = x0; x <= x1; x += 1) {
+            const d = ctx.getImageData(x, cy, 1, 1).data;
+            if ((d[0] ?? 255) + (d[1] ?? 255) + (d[2] ?? 255) < 220) return true;
+          }
+          return false;
+        };
+        return { leftDark: hasDarkBetween(0.16, 0.27), rightDark: hasDarkBetween(0.41, 0.51) };
+      },
+      pg,
+    );
+    expect(ovalSides.leftDark, 'Speech bubble must draw its enclosing left oval outline').toBe(true);
+    expect(ovalSides.rightDark, 'Speech bubble must draw its enclosing right oval outline').toBe(true);
+  });
 });
+

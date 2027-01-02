@@ -2,9 +2,6 @@
 // Lyrefly — core domain types
 // ============================================
 
-import { DEFAULT_SCRIPT_HTML } from '../script/defaultScriptSample';
-import { parseScriptHtml } from '../script/scriptHtmlParser';
-import { analyzeScriptPacing } from '../script/scriptPacingAnalyzer';
 import type { LyreflyWorkflowStage } from '../workflow/lyreflyWorkflowStages';
 import type { MixamBindingType } from '../../shared/zine/bleedConfig';
 import type { ComicPalette } from '../../shared/palette';
@@ -544,14 +541,12 @@ export function createBlankComicProject(now = new Date().toISOString()): ComicPr
 }
 
 export function createBlankScriptDocument(projectId: string, now = new Date().toISOString()): ScriptDocument {
-  const blocks = parseScriptHtml(DEFAULT_SCRIPT_HTML);
-  const pacingWarnings = analyzeScriptPacing(blocks);
   return {
     id: crypto.randomUUID(),
     projectId,
-    markdown: DEFAULT_SCRIPT_HTML,
-    blocks,
-    pacingWarnings,
+    markdown: '',
+    blocks: [],
+    pacingWarnings: [],
     updatedAt: now,
   };
 }

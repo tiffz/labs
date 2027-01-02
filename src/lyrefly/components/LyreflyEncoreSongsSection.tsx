@@ -52,10 +52,18 @@ export function LyreflyEncoreSongsSection({ projects }: { projects: readonly Com
   const projectIds = useMemo(() => new Set(projects.map((p) => p.id)), [projects]);
   if (!read) return null;
   if (read.status === 'unavailable') {
+    const quietReasons = [
+      'Sign in to see your Encore songs.',
+      'No Encore folder in Drive yet.',
+      'Encore has not backed up any songs yet.',
+    ];
+    if (quietReasons.includes(read.reason)) return null;
     return (
-      <p className="lyrefly-sketchbook__songs-note" data-testid="lyrefly-encore-songs-unavailable">
-        {read.reason}
-      </p>
+      <section className="lyrefly-sketchbook__songs" aria-label="Encore songs status">
+        <p className="lyrefly-sketchbook__songs-note" role="status">
+          Could not load Encore songs: {read.reason}
+        </p>
+      </section>
     );
   }
   const songs = read.songs.filter((song) => !projectIds.has(lyreflyWorkIdForSong(song.id)));

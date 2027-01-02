@@ -6,13 +6,30 @@ function newBlockId(): string {
   return crypto.randomUUID();
 }
 
-function getLiLabel(li: Element): string {
-  const clone = li.cloneNode(true) as Element;
+function extractBlockLines(root: Element): string[] {
+  const clone = root.cloneNode(true) as Element;
   clone.querySelectorAll('ul, ol').forEach((el) => el.remove());
-  return richTextPlainText(clone.innerHTML).trim();
+  clone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+  const blocks = clone.querySelectorAll('p, div, h1, h2, h3, h4, h5, h6');
+  if (blocks.length > 0) {
+    const out: string[] = [];
+    blocks.forEach((b) => {
+      const text = richTextPlainText(b.innerHTML);
+      for (const line of text.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (trimmed) out.push(trimmed);
+      }
+    });
+    if (out.length > 0) return out;
+  }
+  return richTextPlainText(clone.innerHTML)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
 }
 
 const PAGE_LABEL_RE = /^page\s+(\d+)\s*(?:[:\u2014-]\s*(.+))?$/i;
+const PANEL_LABEL_RE = /^panel\s+(\d+)\s*(?:[:\u2014-]\s*(.+))?$/i;
 const DIALOGUE_COLON_RE = /^([^:]{1,40}):\s*(.+)$/s;
 
 function parsePageBeat(text: string): string | undefined {
@@ -112,10 +129,11 @@ function processContentList(
 ): void {
   for (const child of list.children) {
     if (!(child instanceof HTMLLIElement)) continue;
-    ctx.lineCounter += 1;
-    const label = getLiLabel(child);
-    const block = classifyPanelLine(label, ctx.pageNumber, ctx.panelNumber, ctx.lineCounter);
-    if (block) blocks.push(block);
+    for (const line of extractBlockLines(child)) {
+      ctx.lineCounter += 1;
+      const block = classifyPanelLine(line, ctx.pageNumber, ctx.panelNumber, ctx.lineCounter);
+      if (block) blocks.push(block);
+    }
     const nested = child.querySelector(':scope > ul, :scope > ol');
     if (nested instanceof HTMLUListElement || nested instanceof HTMLOListElement) {
       processContentList(nested, blocks, ctx);
@@ -130,22 +148,31 @@ function processPanelList(
 ): void {
   for (const child of list.children) {
     if (!(child instanceof HTMLLIElement)) continue;
+    const lines = extractBlockLines(child);
+    const contentList = child.querySelector(':scope > ul, :scope > ol');
+    if (lines.length === 0 && !contentList) continue;
     ctx.lineCounter += 1;
     ctx.panelNumber += 1;
-    const label = getLiLabel(child);
-    const contentList = child.querySelector(':scope > ul, :scope > ol');
+    const label = lines[0] ?? '';
     blocks.push({
       type: 'panel',
       id: newBlockId(),
       pageNumber: ctx.pageNumber,
       panelNumber: ctx.panelNumber,
-      caption: contentList && label ? label : undefined,
+      caption: (contentList || lines.length > 1) && label ? label : undefined,
       sourceLineStart: ctx.lineCounter,
       sourceLineEnd: ctx.lineCounter,
     });
+    if (lines.length > 1) {
+      for (const extra of lines.slice(1)) {
+        ctx.lineCounter += 1;
+        const block = classifyPanelLine(extra, ctx.pageNumber, ctx.panelNumber, ctx.lineCounter);
+        if (block) blocks.push(block);
+      }
+    }
     if (contentList instanceof HTMLUListElement || contentList instanceof HTMLOListElement) {
       processContentList(contentList, blocks, ctx);
-    } else if (label) {
+    } else if (lines.length === 1 && label) {
       const block = classifyPanelLine(label, ctx.pageNumber, ctx.panelNumber, ctx.lineCounter);
       if (block) blocks.push(block);
     }
@@ -159,10 +186,13 @@ function processPageList(
 ): void {
   for (const child of list.children) {
     if (!(child instanceof HTMLLIElement)) continue;
+    const lines = extractBlockLines(child);
+    const panelList = child.querySelector(':scope > ul, :scope > ol');
+    if (lines.length === 0 && !panelList) continue;
     ctx.lineCounter += 1;
     ctx.pageNumber += 1;
     ctx.panelNumber = 0;
-    const label = getLiLabel(child);
+    const label = lines[0] ?? '';
     blocks.push({
       type: 'page_section',
       id: newBlockId(),
@@ -171,10 +201,25 @@ function processPageList(
       sourceLineStart: ctx.lineCounter,
       sourceLineEnd: ctx.lineCounter,
     });
-    const panelList = child.querySelector(':scope > ul, :scope > ol');
+    if (lines.length > 1) {
+      ctx.panelNumber = 1;
+      blocks.push({
+        type: 'panel',
+        id: newBlockId(),
+        pageNumber: ctx.pageNumber,
+        panelNumber: 1,
+        sourceLineStart: ctx.lineCounter,
+        sourceLineEnd: ctx.lineCounter,
+      });
+      for (const extra of lines.slice(1)) {
+        ctx.lineCounter += 1;
+        const block = classifyPanelLine(extra, ctx.pageNumber, ctx.panelNumber, ctx.lineCounter);
+        if (block) blocks.push(block);
+      }
+    }
     if (panelList instanceof HTMLUListElement || panelList instanceof HTMLOListElement) {
       processPanelList(panelList, blocks, ctx);
-    } else if (label && !PAGE_LABEL_RE.test(label)) {
+    } else if (lines.length <= 1 && label && !PAGE_LABEL_RE.test(label)) {
       ctx.panelNumber = 1;
       blocks.push({
         type: 'panel',
@@ -191,7 +236,7 @@ function processPageList(
 }
 
 /**
- * Parses comic script structure from TipTap HTML (nested bullet lists).
+ * Parses comic script structure from TipTap HTML (nested bullet lists or plain paragraphs).
  *
  * Depth convention (matches common Google Docs / Word comic scripts):
  * - Top-level bullet → page
@@ -212,27 +257,62 @@ export function parseScriptHtml(html: string): ScriptBlock[] {
   );
 
   if (topLists.length === 0) {
-    const plain = richTextPlainText(trimmed);
-    if (!plain.trim()) return [];
-    ctx.pageNumber = 1;
-    ctx.panelNumber = 1;
-    blocks.push({
-      type: 'page_section',
-      id: newBlockId(),
-      pageNumber: 1,
-      sourceLineStart: 1,
-      sourceLineEnd: 1,
-    });
-    blocks.push({
-      type: 'panel',
-      id: newBlockId(),
-      pageNumber: 1,
-      panelNumber: 1,
-      sourceLineStart: 1,
-      sourceLineEnd: 1,
-    });
-    const block = classifyPanelLine(plain, 1, 1, 1);
-    if (block) blocks.push(block);
+    const lines = extractBlockLines(doc.body);
+    if (lines.length === 0) return [];
+    for (const line of lines) {
+      ctx.lineCounter += 1;
+      const pageMatch = line.match(PAGE_LABEL_RE);
+      if (pageMatch) {
+        ctx.pageNumber += 1;
+        ctx.panelNumber = 0;
+        blocks.push({
+          type: 'page_section',
+          id: newBlockId(),
+          pageNumber: ctx.pageNumber,
+          pinnedBeatText: pageMatch[2]?.trim() || undefined,
+          sourceLineStart: ctx.lineCounter,
+          sourceLineEnd: ctx.lineCounter,
+        });
+        continue;
+      }
+      if (ctx.pageNumber === 0) {
+        ctx.pageNumber = 1;
+        blocks.push({
+          type: 'page_section',
+          id: newBlockId(),
+          pageNumber: 1,
+          sourceLineStart: ctx.lineCounter,
+          sourceLineEnd: ctx.lineCounter,
+        });
+      }
+      const panelMatch = line.match(PANEL_LABEL_RE);
+      if (panelMatch) {
+        ctx.panelNumber += 1;
+        blocks.push({
+          type: 'panel',
+          id: newBlockId(),
+          pageNumber: ctx.pageNumber,
+          panelNumber: ctx.panelNumber,
+          caption: panelMatch[2]?.trim() || undefined,
+          sourceLineStart: ctx.lineCounter,
+          sourceLineEnd: ctx.lineCounter,
+        });
+        continue;
+      }
+      if (ctx.panelNumber === 0) {
+        ctx.panelNumber = 1;
+        blocks.push({
+          type: 'panel',
+          id: newBlockId(),
+          pageNumber: ctx.pageNumber,
+          panelNumber: 1,
+          sourceLineStart: ctx.lineCounter,
+          sourceLineEnd: ctx.lineCounter,
+        });
+      }
+      const block = classifyPanelLine(line, ctx.pageNumber, ctx.panelNumber, ctx.lineCounter);
+      if (block) blocks.push(block);
+    }
     return blocks;
   }
 

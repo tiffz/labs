@@ -73,10 +73,12 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   private tool: ToolId = 'pen';
   private brush: BrushPreset = BUILT_IN_BRUSHES[0]!;
+  private lastInkBrush: BrushPreset = BUILT_IN_BRUSHES[0]!;
   private color = '#171717';
   private activeLayerId = 'layer-inks';
+  private autoFlattedFromLayerId: string | null = null;
   private flattingOpts: FlattingOptions = {
-    color: '#e40071', expandPx: 2, gapClosePx: 4, tolerance: 28, useReferenceLayers: true, eraseMode: false, continuousDragFill: true,
+    color: '#171717', expandPx: 2, gapClosePx: 10, tolerance: 28, useReferenceLayers: true, eraseMode: false, continuousDragFill: true,
   };
   private penOnlyMode = false;
   private clipToPanels = false;
@@ -84,6 +86,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private transform: ViewportTransform = { x: 0, y: 0, scale: 0.5, rotation: 0 };
 
   private isDrawing = false;
+  private activeStrokeClipRect: { x: number; y: number; width: number; height: number } | null = null;
   private lastPointerType: 'pen' | 'mouse' | 'touch' | null = null;
   private lassoPoints: Array<{ x: number; y: number }> = [];
   private dragLine: { p0: { x: number; y: number }; p1: { x: number; y: number } } | null = null;
@@ -109,8 +112,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
       swapDocumentState: (nextDoc, nextActiveLayerId) => {
         const prev = { doc: this.doc, activeLayerId: this.activeLayerId };
         this.doc = nextDoc;
+        this.clipToPanels = Boolean(nextDoc.clipToPanels);
         this.activeLayerId = nextActiveLayerId;
         this.structureEpoch += 1;
+        this.projectionCache.invalidate();
         void preloadDocumentTextures(this.doc, this.loader, this.textureImageCache, () => this.scheduleRender());
         this.callbacks.onDocChange?.(this.getDocument());
         return prev;
@@ -146,6 +151,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
         this.quickShape.setPerfectLock(locked, () => this.quickShapeDeps(), () => { this.emitState(); this.scheduleRender(); }),
       onEyedropperLoupeMove: (pt) => this.updateLoupeAt(pt.x, pt.y),
       onEyedropperLoupeCommit: () => this.commitLoupe(),
+      onPenOnlyBlockedTouch: () => this.callbacks.onNotice?.('Stylus-only lock is on. Tap the hand icon to allow finger.'),
     });
     this.scheduleRender();
   }
@@ -170,10 +176,9 @@ export class WebCanvasEngine implements CanvasEnginePort {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(rect.width * dpr));
     const h = Math.max(1, Math.round(rect.height * dpr));
-    if (this.displayCanvas.width !== w || this.displayCanvas.height !== h) {
-      this.displayCanvas.width = w; this.displayCanvas.height = h;
-    }
-    if (this.needsInitialFit && rect.width > 10 && rect.height > 10) {
+    const sizeChanged = this.displayCanvas.width !== w || this.displayCanvas.height !== h;
+    if (sizeChanged) { this.displayCanvas.width = w; this.displayCanvas.height = h; }
+    if ((this.needsInitialFit || (sizeChanged && !this.dirty)) && rect.width > 10 && rect.height > 10) {
       this.needsInitialFit = false; this.fitToView(); return;
     }
     this.scheduleRender();
@@ -181,21 +186,17 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   async loadDocument(doc: LyreflyCanvasDoc, loader: CanvasTileLoader, linkedLegacyRevisionId?: string | null): Promise<void> {
     const gen = ++this.loadGeneration;
+    this.flatting.cancelPendingOps(this.tiles);
     this.flatting.clearCache(); this.quickShape.dismissSession(); this.loupe.dispose();
     this.projectionCache.invalidate(); this.history.clear(); this.tiles.dispose();
     this.unhydratedTiles.clear(); this.linkedRevisionImages.clear();
     this.doc = ensureLinkedRevisionLayer(structuredClone(doc), linkedLegacyRevisionId);
-    this.loader = loader;
+    this.clipToPanels = Boolean(this.doc.clipToPanels); this.autoFlattedFromLayerId = null; this.loader = loader;
     this.tiles = this.createTileStore(doc.width, doc.height);
     this.structureEpoch += 1; this.dirty = false; this.selectedBubbleId = null;
-
     const active = this.doc.layers.filter((l) => !l.deletedAt);
     this.activeLayerId = (active.find((l) => l.id === 'layer-inks') ?? active.find((l) => l.kind === 'raster') ?? active[0])?.id ?? '';
-
-    await hydrateDocumentAssets(
-      this.doc, loader, this.tiles, this.linkedRevisionImages, this.textureImageCache,
-      this.unhydratedTiles, () => gen !== this.loadGeneration,
-    );
+    await hydrateDocumentAssets(this.doc, loader, this.tiles, this.linkedRevisionImages, this.textureImageCache, this.unhydratedTiles, () => gen !== this.loadGeneration);
     if (gen !== this.loadGeneration) return;
     this.structureEpoch += 1;
     const rect = this.hostEl?.getBoundingClientRect();
@@ -204,47 +205,70 @@ export class WebCanvasEngine implements CanvasEnginePort {
   }
 
   getDocument(): LyreflyCanvasDoc { return structuredClone(this.doc); }
-
   getState(): CanvasEngineStateSnapshot {
     return {
-      canUndo: this.history.canUndo, canRedo: this.history.canRedo,
-      dirty: this.dirty || this.tiles.hasDirtyTiles(), transform: { ...this.transform },
-      activeLayerId: this.activeLayerId, selectedBubbleId: this.selectedBubbleId, selectedPanelId: null,
-      isDrawing: this.isDrawing, lastPointerType: this.lastPointerType,
+      canUndo: this.history.canUndo, canRedo: this.history.canRedo, dirty: this.dirty || this.tiles.hasDirtyTiles(),
+      transform: { ...this.transform }, activeLayerId: this.activeLayerId, selectedBubbleId: this.selectedBubbleId,
+      selectedPanelId: null, isDrawing: this.isDrawing, lastPointerType: this.lastPointerType,
       scribbleCount: this.flatting.getScribbleCount(), missedPocketCount: this.flatting.getMissedPockets().length,
       quickShape: this.quickShape.getUiSnapshot(),
     };
   }
-
   updateDocument(updater: (doc: LyreflyCanvasDoc) => LyreflyCanvasDoc, options?: DocumentUpdateOptions): void {
-    const prevDoc = structuredClone(this.doc);
-    const prevActive = this.activeLayerId;
+    const prevDoc = structuredClone(this.doc); const prevActive = this.activeLayerId;
     const nextDoc = updater(structuredClone(this.doc));
     if (nextDoc === this.doc) return;
     this.doc = nextDoc; this.doc.updatedAt = new Date().toISOString(); this.structureEpoch += 1;
     this.history.pushDoc(options?.label ?? 'Edit document', prevDoc, prevActive, options?.coalesceKey);
     this.dirty = true;
     void preloadDocumentTextures(this.doc, this.loader, this.textureImageCache, () => this.scheduleRender());
-    this.callbacks.onDocChange?.(this.getDocument());
-    this.emitState(); this.scheduleRender();
+    this.callbacks.onDocChange?.(this.getDocument()); this.emitState(); this.scheduleRender();
   }
 
   setTool(tool: ToolId): void {
+    this.flatting.cancelPendingOps(this.tiles);
     this.tool = tool; this.lassoPoints = []; this.dragLine = null;
+    if (tool === 'pen' && this.brush.kind === 'eraser') this.brush = structuredClone(this.lastInkBrush);
+    if (tool !== 'letter' && this.selectedBubbleId !== null) {
+      this.selectedBubbleId = null; this.structureEpoch += 1; this.callbacks.onBubbleSelected?.(null); this.emitState();
+    }
+    const isFlatTool = tool === 'bucket' || tool === 'lasso-fill' || tool === 'close-fill' || tool === 'scribble-flat' || tool === 'unfill-sweep';
+    if (isFlatTool) {
+      const cur = this.doc.layers.find((l) => l.id === this.activeLayerId && !l.deletedAt);
+      const flats = this.doc.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster');
+      if (cur?.isReference && flats && !isLayerEffectivelyLocked(this.doc, flats)) {
+        this.autoFlattedFromLayerId = cur.id; this.activeLayerId = flats.id; this.callbacks.onNotice?.('Flatting on Flats layer'); this.emitState();
+      }
+      this.flatting.warmReferenceCache({ doc: this.doc, tiles: this.tiles, linkedRevisionImages: this.linkedRevisionImages, layer: this.flattingTargetLayer(false), opts: this.flattingOpts });
+    } else if ((tool === 'pen' || tool === 'eraser') && this.autoFlattedFromLayerId && this.activeLayerId === 'layer-flats') {
+      const prev = this.doc.layers.find((l) => l.id === this.autoFlattedFromLayerId && !l.deletedAt && l.kind === 'raster');
+      this.autoFlattedFromLayerId = null;
+      if (prev) { this.activeLayerId = prev.id; this.callbacks.onNotice?.(`Back on ${prev.name} layer`); this.emitState(); }
+    }
     if (this.quickShape.dismissSession()) this.emitState();
     this.scheduleRender();
   }
   setColor(hex: string): void { this.color = hex; this.flattingOpts.color = hex; }
-  setFlattingOptions(options: Partial<FlattingOptions>): void { this.flattingOpts = { ...this.flattingOpts, ...options }; }
+  setFlattingOptions(options: Partial<FlattingOptions>): void { this.flattingOpts = { ...this.flattingOpts, ...options, color: options.color ?? this.color }; }
   setPenOnlyMode(enabled: boolean): void { this.penOnlyMode = enabled; }
   setBleedGuides(guides: BleedGuideGeometry): void { this.bleedGuides = { ...guides }; this.scheduleRender(); }
-  setClipToPanels(enabled: boolean): void { this.clipToPanels = enabled; this.structureEpoch += 1; this.scheduleRender(); }
+  setClipToPanels(enabled: boolean): void {
+    this.clipToPanels = enabled; this.doc.clipToPanels = enabled; this.doc.updatedAt = new Date().toISOString();
+    this.structureEpoch += 1; this.projectionCache.invalidate();
+    this.callbacks.onDocChange?.(this.getDocument()); this.markDirtyAndRedraw();
+  }
   getTransform(): ViewportTransform { return { ...this.transform }; }
   setTransform(transform: ViewportTransform): void { this.transform = { ...transform }; this.emitState(); this.scheduleRender(); }
   fitToView(): void { this.transform = computeFitToViewTransform(this.hostEl, this.doc.width, this.doc.height); this.emitState(); this.scheduleRender(); }
-  setBrush(preset: BrushPreset): void { this.brush = structuredClone(preset); preloadBrushPresetImages([preset.tipBlobId, preset.grainBlobId], this.loader, this.brushImageCache); }
+  setBrush(preset: BrushPreset): void {
+    this.brush = structuredClone(preset);
+    if (preset.kind !== 'eraser') this.lastInkBrush = structuredClone(preset);
+    preloadBrushPresetImages([preset.tipBlobId, preset.grainBlobId], this.loader, this.brushImageCache);
+  }
   setActiveLayer(layerId: string): void {
-    if (this.doc.layers.some((l) => l.id === layerId && !l.deletedAt)) { this.activeLayerId = layerId; this.emitState(); this.scheduleRender(); }
+    if (layerId !== this.activeLayerId && this.doc.layers.some((l) => l.id === layerId && !l.deletedAt)) {
+      this.autoFlattedFromLayerId = null; this.activeLayerId = layerId; this.emitState(); this.scheduleRender();
+    }
   }
 
   private compositeDeps(): CompositeDeps {
@@ -274,7 +298,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
       doc: this.doc, tiles: this.tiles, linkedRevisionImages: this.linkedRevisionImages,
       layer: checkLock ? this.editableRasterLayer() : this.activeRasterLayer(),
       color: this.color, brushSize: this.brush.params.size,
-      opts: this.flattingOpts, onMutated: () => this.markDirtyAndRedraw(), onRedraw: () => this.scheduleRender(),
+      opts: { ...this.flattingOpts, color: this.color },
+      onMutated: () => { this.projectionCache.invalidate(); this.markDirtyAndRedraw(); },
+      onRedraw: () => this.scheduleRender(),
+      onNotice: (msg: string) => this.callbacks.onNotice?.(msg),
     };
   }
 
@@ -283,7 +310,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (!layer || !this.isDrawing || isLayerEffectivelyLocked(this.doc, layer)) return null;
     return {
       tiles: this.tiles, layer, kind: this.tool === 'eraser' ? 'eraser' : this.brush.kind,
-      color: this.color, params: this.brush.params, tipImage: this.currentTipImage(), grainImage: this.currentGrainImage(),
+      color: this.color, params: this.brush.params, tipImage: this.currentTipImage(), grainImage: this.currentGrainImage(), clipRect: this.activeStrokeClipRect,
     };
   }
 
@@ -357,7 +384,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
         this.updateDocument((doc) => { const res = upsertGradientDragInDoc(doc, this.activeLayerId, this.color, p0, p1); nextId = res.gradientLayerId; return res.doc; }, { label: 'Gradient' });
         this.activeLayerId = nextId;
       } else if (this.tool === 'panel-cut' && Math.hypot(p1.x - p0.x, p1.y - p0.y) >= 20) {
+        const before = this.doc.layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt)?.panels?.length ?? 0;
         this.updateDocument((doc) => slicePanelsInDoc(doc, p0, p1), { label: 'Slice panels' });
+        const after = this.doc.layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt)?.panels?.length ?? 0;
+        if (after === before) this.callbacks.onNotice?.('Drag horizontally or vertically across a panel to split it');
       }
       return this.emitState();
     }
@@ -368,8 +398,11 @@ export class WebCanvasEngine implements CanvasEnginePort {
   beginStroke(sample: InputSample): void {
     const layer = this.editableRasterLayer();
     if (!layer) return;
-    this.activeLayerId = layer.id; this.isDrawing = true;
-    this.strokeRunner.begin(layer, sample, this.strokeHost());
+    const panels = this.clipToPanels ? this.doc.layers.find((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels')?.panels : undefined;
+    const hitPanel = panels?.find((p) => sample.x >= p.x && sample.x <= p.x + p.width && sample.y >= p.y && sample.y <= p.y + p.height) ?? null;
+    this.activeStrokeClipRect = hitPanel ? { x: hitPanel.x, y: hitPanel.y, width: hitPanel.width, height: hitPanel.height } : null;
+    this.flatting.clearMissedPockets(); this.activeLayerId = layer.id; this.isDrawing = true;
+    this.strokeRunner.begin(layer, sample, { ...this.strokeHost(), clipRect: this.activeStrokeClipRect });
     this.emitState(); this.scheduleRender();
   }
 
@@ -384,7 +417,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (!this.isDrawing) return;
     const layer = this.activeRasterLayer();
     const committed = this.strokeRunner.end(layer, this.strokeHost());
-    this.isDrawing = false;
+    this.isDrawing = false; this.activeStrokeClipRect = null;
     if (committed && layer) {
       this.dirty = true; this.strokesCommitted += 1;
       this.callbacks.onStrokeComplete?.(layer.id, committed);
@@ -397,7 +430,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     this.flatting.endContinuousDragFill(this.tiles);
     this.quickShape.dismissSession(); this.loupe.dispose();
     this.tiles.rollbackStrokeAccumulation(); this.strokeRunner.reset();
-    this.isDrawing = false; this.lassoPoints = []; this.dragLine = null; this.draggingBubble = null;
+    this.isDrawing = false; this.activeStrokeClipRect = null; this.lassoPoints = []; this.dragLine = null; this.draggingBubble = null;
     this.emitState(); this.scheduleRender();
   }
 
@@ -417,15 +450,15 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   applyLassoFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void {
     const layer = this.editableRasterLayer();
-    if (layer && runLassoFillOnTiles(this.doc, this.tiles, layer, points, { ...this.flattingOpts, ...opts })) this.markDirtyAndRedraw();
+    if (layer && runLassoFillOnTiles(this.doc, this.tiles, layer, points, { ...this.flattingOpts, color: this.color, ...opts })) this.markDirtyAndRedraw();
   }
   applySmartBucket(canvasX: number, canvasY: number, opts?: Partial<FlattingOptions>): void {
     const layer = this.editableRasterLayer();
-    if (layer) void this.flatting.runSmartBucket(this.doc, this.tiles, this.linkedRevisionImages, layer, canvasX, canvasY, { ...this.flattingOpts, ...opts }).then((res) => { if (res) this.markDirtyAndRedraw(); });
+    if (layer) void this.flatting.runSmartBucket(this.doc, this.tiles, this.linkedRevisionImages, layer, canvasX, canvasY, { ...this.flattingOpts, color: this.color, ...opts }).then((res) => { if (res) this.markDirtyAndRedraw(); });
   }
   applyCloseAndFill(points: Array<{ x: number; y: number }>, opts?: Partial<FlattingOptions>): void {
     const layer = this.editableRasterLayer();
-    if (layer) void this.flatting.runCloseAndFill(this.doc, this.tiles, this.linkedRevisionImages, layer, points, { ...this.flattingOpts, ...opts }).then((ok) => { if (ok) this.markDirtyAndRedraw(); });
+    if (layer) void this.flatting.runCloseAndFill(this.doc, this.tiles, this.linkedRevisionImages, layer, points, { ...this.flattingOpts, color: this.color, ...opts }).then((ok) => { if (ok) this.markDirtyAndRedraw(); });
   }
   async previewColorDropAtClient(clientX: number, clientY: number, color: string, gapClosePx: number): Promise<void> {
     const layer = this.activeRasterLayer();
@@ -451,14 +484,21 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (filled > 0) this.markDirtyAndRedraw(); else { this.emitState(); this.scheduleRender(); }
     return filled;
   }
+  private flattingTargetLayer(checkLock: boolean): CanvasLayerSpec | null {
+    const cur = this.activeRasterLayer();
+    if (!cur) return null;
+    const target = cur.isReference ? (this.doc.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster') ?? cur) : cur;
+    if (checkLock && isLayerEffectivelyLocked(this.doc, target)) { this.callbacks.onNotice?.(`${target.name} is locked`); return null; }
+    return target;
+  }
   async huntMissedFlatPockets(): Promise<number> {
-    const layer = this.activeRasterLayer();
+    const layer = this.flattingTargetLayer(false);
     if (!layer) return 0;
     const pockets = await this.flatting.huntMissedPockets(this.doc, this.tiles, this.linkedRevisionImages, layer, this.flattingOpts);
     this.emitState(); this.scheduleRender(); return pockets.length;
   }
   async autoFillMissedFlatPockets(): Promise<number> {
-    const layer = this.editableRasterLayer();
+    const layer = this.flattingTargetLayer(true);
     if (!layer) return 0;
     const filled = await this.flatting.autoFillMissedPockets(this.doc, this.tiles, this.linkedRevisionImages, layer, this.flattingOpts);
     if (filled > 0) this.markDirtyAndRedraw(); else { this.emitState(); this.scheduleRender(); }
@@ -468,12 +508,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private applyCompositeLayerOp(op: CompositeLayerOpResult | null): void {
     if (!op) return;
     this.quickShape.dismissSession();
-    const prevDoc = structuredClone(this.doc);
-    const prevActive = this.activeLayerId;
+    const prevDoc = structuredClone(this.doc); const prevActive = this.activeLayerId;
     this.doc = op.doc; this.activeLayerId = op.activeLayerId; this.structureEpoch += 1;
     this.history.pushComposite(op.label, prevDoc, prevActive, op.deltas);
-    this.callbacks.onDocChange?.(this.getDocument());
-    this.markDirtyAndRedraw();
+    this.callbacks.onDocChange?.(this.getDocument()); this.markDirtyAndRedraw();
   }
 
   duplicateLayer(layerId: string): void { this.applyCompositeLayerOp(duplicateLayerAtomic(this.doc, this.tiles, layerId)); }
@@ -484,7 +522,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   private startBubbleDrag(canvasX: number, canvasY: number): void {
     const letterLayer = this.doc.layers.find((l) => l.kind === 'vector-letters' && l.visible && !l.deletedAt);
-    const hit = letterLayer?.bubbles ? hitTestSpeechBubbles(letterLayer.bubbles, canvasX, canvasY) : null;
+    const hit = letterLayer?.bubbles ? hitTestSpeechBubbles(letterLayer.bubbles, canvasX, canvasY, this.transform.scale) : null;
     if (!hit || !letterLayer) return this.selectBubble(null);
     this.selectBubble(hit.bubble.id);
     this.draggingBubble = {
@@ -495,17 +533,17 @@ export class WebCanvasEngine implements CanvasEnginePort {
 
   upsertBubble(layerId: string, bubble: ComicSpeechBubble): void { this.updateDocument((doc) => upsertBubbleInDoc(doc, layerId, bubble), { label: 'Edit bubble' }); this.selectBubble(bubble.id); }
   deleteBubble(layerId: string, bubbleId: string): void { this.updateDocument((doc) => deleteBubbleInDoc(doc, layerId, bubbleId), { label: 'Delete bubble' }); if (this.selectedBubbleId === bubbleId) this.selectBubble(null); }
-  selectBubble(bubbleId: string | null): void { this.selectedBubbleId = bubbleId; this.callbacks.onBubbleSelected?.(bubbleId); this.emitState(); this.scheduleRender(); }
+  selectBubble(bubbleId: string | null): void { this.selectedBubbleId = bubbleId; this.structureEpoch += 1; this.callbacks.onBubbleSelected?.(bubbleId); this.emitState(); this.scheduleRender(); }
   setPanels(layerId: string, panels: ComicPanelFrame[]): void { this.updateDocument((doc) => setPanelsInDoc(doc, layerId, panels), { label: 'Edit panels' }); }
   setLayerTexture(layerId: string, config: LiveTextureConfig): void { this.updateDocument((doc) => setLayerTextureInDoc(doc, layerId, config), { label: 'Edit texture', coalesceKey: `tex:${layerId}` }); }
   setLayerGradient(layerId: string, config: LiveGradientConfig): void { this.updateDocument((doc) => setLayerGradientInDoc(doc, layerId, config), { label: 'Edit gradient', coalesceKey: `grad:${layerId}` }); }
   clearLayer(layerId: string): void {
     const target = this.doc.layers.find((l) => l.id === layerId && !l.deletedAt);
     if (isLayerEffectivelyLocked(this.doc, target)) { this.callbacks.onNotice?.(`${target?.name ?? 'Layer'} is locked`); return; }
-    this.quickShape.dismissSession(); this.tiles.clearLayer(layerId); this.markDirtyAndRedraw();
+    this.quickShape.dismissSession(); this.flatting.clearMissedPockets(); this.tiles.clearLayer(layerId); this.projectionCache.invalidate(); this.markDirtyAndRedraw();
   }
-  undo(): void { this.quickShape.dismissSession(); if (this.history.undo(this.historyAdapter())) this.markDirtyAndRedraw(); }
-  redo(): void { this.quickShape.dismissSession(); if (this.history.redo(this.historyAdapter())) this.markDirtyAndRedraw(); }
+  undo(): void { this.quickShape.dismissSession(); this.flatting.clearMissedPockets(); if (this.history.undo(this.historyAdapter())) { this.projectionCache.invalidate(); this.markDirtyAndRedraw(); } }
+  redo(): void { this.quickShape.dismissSession(); this.flatting.clearMissedPockets(); if (this.history.redo(this.historyAdapter())) { this.projectionCache.invalidate(); this.markDirtyAndRedraw(); } }
 
   async importImageBytesToLayer(layerId: string, image: SerializedImageBytes): Promise<void> {
     const img = await bytesToImage(image);

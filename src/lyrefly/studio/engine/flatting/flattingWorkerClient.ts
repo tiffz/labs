@@ -26,7 +26,16 @@ export class FlattingWorkerClient {
   private worker: Worker | null = null;
   private fallbackCache = new ReferenceAnalysisCache();
   private nextId = 1;
-  private pending = new Map<number, { resolve: (res: FlattingWorkerResponse) => void; reject: (err: Error) => void }>();
+  private pending = new Map<
+    number,
+    {
+      req: FlattingWorkerRequest;
+      transferred: boolean;
+      resolve: (res: FlattingWorkerResponse) => void;
+      resolveFallback: (res: FlattingWorkerResponse) => void;
+      reject: (err: Error) => void;
+    }
+  >();
   private lastEpochKey: string | null = null;
   private lastTolerance: number | null = null;
 
@@ -47,11 +56,25 @@ export class FlattingWorkerClient {
           entry.resolve(ev.data);
         }
       };
-      worker.onerror = (ev) => {
-        const err = new Error(ev.message || 'Flatting worker crashed');
-        for (const p of this.pending.values()) p.reject(err);
+      worker.onerror = () => {
+        const pendingEntries = Array.from(this.pending.values());
         this.pending.clear();
         this.worker = null;
+        this.lastEpochKey = null;
+        this.lastTolerance = null;
+        for (const p of pendingEntries) {
+          if (p.transferred) {
+            p.reject(new Error('Flatting worker failed after transferring pixel buffers'));
+            continue;
+          }
+          try {
+            const res = executeFlattingRequest(this.fallbackCache, p.req);
+            if (res.op === 'error') p.reject(new Error(res.message));
+            else p.resolveFallback(res);
+          } catch (err) {
+            p.reject(err instanceof Error ? err : new Error('Flatting fallback failed'));
+          }
+        }
       };
       this.worker = worker;
       return worker;
@@ -82,7 +105,16 @@ export class FlattingWorkerClient {
     }
 
     return new Promise<FlattingWorkerResponse>((resolve, reject) => {
+      // Avoid detaching buffers until worker has proved alive (after first successful op),
+      // so fallback on cold-start worker errors still has intact pixel arrays.
+      const transfer: Transferable[] = [];
+      if (this.lastEpochKey !== null) {
+        if ('refData' in req && req.refData) transfer.push(req.refData.buffer);
+        if ('flatData' in req && req.flatData) transfer.push(req.flatData.buffer);
+      }
       this.pending.set(req.id, {
+        req,
+        transferred: transfer.length > 0,
         resolve: (res) => {
           if (req.op !== 'clear-cache') {
             this.lastEpochKey = req.epochKey;
@@ -90,13 +122,10 @@ export class FlattingWorkerClient {
           }
           resolve(res);
         },
+        resolveFallback: resolve,
         reject,
       });
 
-      const transfer: Transferable[] = [];
-      if ('refData' in req && req.refData) transfer.push(req.refData.buffer);
-      if ('targetData' in req && req.targetData) transfer.push(req.targetData.buffer);
-      if ('flatData' in req && req.flatData) transfer.push(req.flatData.buffer);
       worker.postMessage(req, transfer);
     });
   }

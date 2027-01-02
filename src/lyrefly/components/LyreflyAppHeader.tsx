@@ -1,4 +1,4 @@
-import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
+import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 import Button from '@mui/material/Button';
 import type { ReactElement } from 'react';
 
@@ -18,7 +18,7 @@ export function LyreflyAppHeader({ onOpenBrandKits }: LyreflyAppHeaderProps): Re
           type="button"
           className="lyrefly-header__brand"
           onClick={() => navigateLyreflyHash(lyreflyGalleryHref())}
-          aria-label="Lyrefly, back to your shelf"
+          aria-label="Lyrefly"
         >
           <LyreflyLogomark size={28} />
           <span className="lyrefly-header__title">Lyrefly</span>
@@ -28,11 +28,12 @@ export function LyreflyAppHeader({ onOpenBrandKits }: LyreflyAppHeaderProps): Re
           <Button
             size="small"
             variant="outlined"
-            startIcon={<PaletteOutlinedIcon fontSize="small" />}
+            startIcon={<AutoStoriesOutlinedIcon fontSize="small" />}
             onClick={onOpenBrandKits}
+            sx={{ minHeight: 44 }}
             data-testid="lyrefly-brand-kits-btn"
           >
-            Brand Kits
+            Series setup
           </Button>
           <LyreflyAccountMenu />
         </div>

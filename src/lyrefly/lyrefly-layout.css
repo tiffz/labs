@@ -25,7 +25,7 @@
 
 .lyrefly-layout.app-shell-root {
   --app-shell-max-width: 88rem;
-  --app-shell-gutter: clamp(24px, 4vw, 52px);
+  --app-shell-gutter: clamp(16px, 4vw, 52px);
   --app-shell-scroll-pt: 0;
   --app-shell-scroll-pb: 0;
   --lyrefly-brand-mark-inset: calc(28px + 0.55rem);
