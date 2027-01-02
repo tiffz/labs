@@ -428,6 +428,7 @@ test.describe('Lyrefly UX & Layout Invariants', () => {
 
     // 9. Phone 390px: single-row topbar (<= 52px), zero pill-to-tool overlap, Eraser & Fill promoted, BubbleEditBar fits without clipping.
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('lyrefly-studio-phone-more-btn')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'studio 390px');
     const phoneBar = await page.evaluate(() => {
       const bar = document.querySelector('.lyrefly-studio-topbar')?.getBoundingClientRect();
