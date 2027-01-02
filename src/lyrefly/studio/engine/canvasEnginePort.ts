@@ -128,6 +128,7 @@ export interface CanvasEnginePort {
   setTransform(transform: ViewportTransform): void;
   getTransform(): ViewportTransform;
   fitToView(): void;
+  resizeCanvas(width: number, height: number, dpi?: number): void;
 
   /** Programmatic or native-bridged stroke ingestion (also used by tests). */
   beginStroke(sample: InputSample): void;

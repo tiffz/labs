@@ -3,6 +3,7 @@ import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import ViewColumnOutlinedIcon from '@mui/icons-material/ViewColumnOutlined';
@@ -32,6 +33,7 @@ type PageThumbCardProps = {
   total: number;
   active: boolean;
   onSelect: () => void;
+  onDuplicate?: () => void;
   onToggleSpread: () => void;
   onMove: (dir: -1 | 1) => void;
   onRequestDelete: () => void;
@@ -44,6 +46,7 @@ function PageThumbCard({
   total,
   active,
   onSelect,
+  onDuplicate,
   onToggleSpread,
   onMove,
   onRequestDelete,
@@ -121,6 +124,18 @@ function PageThumbCard({
         onClose={() => setMenuAnchor(null)}
         transitionDuration={0}
       >
+        {onDuplicate ? (
+          <MenuItem
+            onClick={() => {
+              setMenuAnchor(null);
+              onDuplicate();
+            }}
+            data-testid={`lyrefly-filmstrip-duplicate-page-${node.id}`}
+          >
+            <ListItemIcon><ContentCopyIcon fontSize="small" /></ListItemIcon>
+            <ListItemText>Duplicate page</ListItemText>
+          </MenuItem>
+        ) : null}
         <MenuItem
           disabled={!node.isSpread && /\bcover\b/i.test(node.displayName ?? '')}
           onClick={() => {
@@ -178,6 +193,7 @@ export type PageFilmstripBarProps = {
   activePageId: string | null;
   onSelectPage: (pageNodeId: string) => void;
   onAddPage: (isSpread?: boolean) => void;
+  onDuplicatePage?: (node: PageNode) => void;
   onToggleSpread: (node: PageNode) => void;
   onReorder: (orderedIds: string[]) => void;
   onDeletePage: (node: PageNode) => void;
@@ -191,6 +207,7 @@ export function PageFilmstripBar({
   activePageId,
   onSelectPage,
   onAddPage,
+  onDuplicatePage,
   onToggleSpread,
   onReorder,
   onDeletePage,
@@ -276,6 +293,7 @@ export function PageFilmstripBar({
               total={pages.length}
               active={node.id === activePageId}
               onSelect={() => onSelectPage(node.id)}
+              onDuplicate={onDuplicatePage ? () => onDuplicatePage(node) : undefined}
               onToggleSpread={() => onToggleSpread(node)}
               onMove={(dir) => movePage(index, dir)}
               onRequestDelete={() => setConfirmDeleteNode(node)}

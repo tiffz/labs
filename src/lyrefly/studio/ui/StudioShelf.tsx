@@ -40,10 +40,18 @@ import { createBlankComicProject, createBlankScriptDocument, type ComicProject, 
 import { DEFAULT_LYREFLY_PRINT_SPEC } from '../../utils/lyreflyPrintSpec';
 import { startComicFromSketchSeed } from '../../utils/startComicFromSketchSeed';
 import { createQuickSketch } from '../storage/lyreflyCanvasStorage';
+import { seedPageCanvasPaperColor } from '../storage/lyreflyPageCanvasCopy';
 import { ShelfComicCard } from './ShelfComicCard';
 import { ShelfResumeCard } from './ShelfResumeCard';
 import { SketchStripCard } from './SketchStripCard';
 import { readLastStudioSession, type LastStudioSession } from './studioLastSession';
+
+const QUICK_COMIC_FORMATS: Array<{ id: string; label: string }> = [
+  { id: 'digest', label: 'Digest 5.5×8.5' },
+  { id: 'square-8', label: '8″ square' },
+  { id: 'us-standard', label: 'US Comic' },
+  { id: 'us-trade', label: 'US Trade 6×9' },
+];
 
 export type StudioShelfProps = {
   onOpenBrandKits: () => void;
@@ -86,6 +94,7 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
   const [newComicOpen, setNewComicOpen] = useState(false);
   const [newComicTitle, setNewComicTitle] = useState('');
   const [newComicSeriesId, setNewComicSeriesId] = useState('');
+  const [newComicFormatId, setNewComicFormatId] = useState<string>('digest');
   const [previewSeed, setPreviewSeed] = useState<SketchbookSeed | null>(null);
   const [creating, setCreating] = useState(false);
   const [shelfNotice, setShelfNotice] = useState<string | null>(null);
@@ -167,9 +176,9 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
     try {
       const blank = createBlankComicProject();
       const series = activeSeries.find((s) => s.id === newComicSeriesId) ?? null;
-      const preset = series?.brandKit?.defaultPrintPresetId
-        ? trimPresetById(series.brandKit.defaultPrintPresetId)
-        : undefined;
+      const preset = trimPresetById(newComicFormatId) ?? (
+        series?.brandKit?.defaultPrintPresetId ? trimPresetById(series.brandKit.defaultPrintPresetId) : undefined
+      );
       const project: ComicProject = {
         ...blank,
         title: newComicTitle.trim() || 'Untitled comic',
@@ -189,8 +198,12 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
       await lyreflyDb.scriptDocuments.put(script);
       await saveLyreflyProject(project, { notifySync: false });
       const firstPage = await createPageNode(project, 'Page 1');
+      if (series?.brandKit?.defaultPaperColor) {
+        await seedPageCanvasPaperColor(project, firstPage, series.brandKit.defaultPaperColor);
+      }
       setNewComicOpen(false);
       setNewComicTitle('');
+      setNewComicFormatId('digest');
       navigateLyreflyHash(lyreflyDrawHref(project.id, firstPage.id));
     } finally {
       setCreating(false);
@@ -507,7 +520,14 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
                   select
                   size="small"
                   value={newComicSeriesId}
-                  onChange={(e) => setNewComicSeriesId(e.target.value)}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setNewComicSeriesId(id);
+                    const s = activeSeries.find((item) => item.id === id);
+                    if (s?.brandKit?.defaultPrintPresetId) {
+                      setNewComicFormatId(s.brandKit.defaultPrintPresetId);
+                    }
+                  }}
                   fullWidth
                   slotProps={{
                     select: {
@@ -530,16 +550,29 @@ export function StudioShelf({ onOpenBrandKits }: StudioShelfProps): ReactElement
                 </TextField>
               </div>
             ) : null}
+            <div className="lyrefly-field-col">
+              <span className="lyrefly-field-col__label">Page size</span>
+              <div className="lyrefly-chip-wrap" role="group" aria-label="Page format">
+                {QUICK_COMIC_FORMATS.map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    aria-pressed={newComicFormatId === fmt.id}
+                    className={`lyrefly-studio-chip ${newComicFormatId === fmt.id ? 'lyrefly-studio-chip--active' : ''}`}
+                    onClick={() => setNewComicFormatId(fmt.id)}
+                    data-testid={`lyrefly-new-comic-format-${fmt.id}`}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <Typography variant="caption" color="text.secondary" sx={{ textWrap: 'pretty' }}>
               {(() => {
-                const chosenSeries = activeSeries.find((s) => s.id === newComicSeriesId);
-                const chosenPreset = chosenSeries?.brandKit?.defaultPrintPresetId
-                  ? trimPresetById(chosenSeries.brandKit.defaultPrintPresetId)
-                  : undefined;
-                if (chosenPreset) {
-                  return `Starts at ${chosenPreset.name} (${chosenPreset.width}″ × ${chosenPreset.height}″) · 300 DPI. Change in Book & print.`;
-                }
-                return 'Starts at Digest 5.5″ × 8.5″ · 300 DPI. Change in Book & print.';
+                const chosenPreset = trimPresetById(newComicFormatId);
+                return chosenPreset
+                  ? `${chosenPreset.name} (${chosenPreset.width}″ × ${chosenPreset.height}″) · 300 DPI. Change anytime in Book & print.`
+                  : 'Digest (5.5″ × 8.5″) · 300 DPI. Change anytime in Book & print.';
               })()}
             </Typography>
           </Stack>

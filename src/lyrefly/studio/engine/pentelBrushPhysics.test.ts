@@ -9,6 +9,7 @@ import {
   samplePaperGrain,
   stepBrushPhysics,
 } from './pentelBrushPhysics';
+import { toCanvasCompositeOp } from './webCanvasCompositor';
 import type { InputSample } from '../types';
 
 function makeSample(partial: Partial<InputSample> & { x: number; y: number; timestamp: number }): InputSample {
@@ -173,5 +174,16 @@ describe('pentelBrushPhysics', () => {
     }
     const elapsedMs = performance.now() - t0;
     expect(elapsedMs / 2000).toBeLessThan(0.1);
+  });
+
+  it('ships Soft Airbrush for luminous atmospheric gradients and maps Add (Glow) blend mode to lighter', () => {
+    const airbrush = BUILT_IN_BRUSHES.find((b) => b.id === 'soft-airbrush');
+    expect(airbrush).toBeDefined();
+    expect(airbrush?.kind).toBe('airbrush');
+    expect(airbrush?.params.size).toBeGreaterThanOrEqual(40);
+    const width = computeBrushWidth(0.7, 0.4, Math.PI / 2, airbrush!.params, 'airbrush');
+    expect(width).toBeGreaterThan(20);
+    expect(toCanvasCompositeOp('add')).toBe('lighter');
+    expect(toCanvasCompositeOp('normal')).toBe('source-over');
   });
 });

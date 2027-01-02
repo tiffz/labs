@@ -35,6 +35,7 @@ import {
 import type { ComicProject, PageNode } from '../../types';
 import { BUILT_IN_BRUSHES } from '../engine/pentelBrushPhysics';
 import { sendSketchToComic } from '../storage/lyreflyCanvasStorage';
+import { duplicatePageNodeWithCanvas, seedPageCanvasPaperColor } from '../storage/lyreflyPageCanvasCopy';
 import type { ComicSpeechBubble } from '../types';
 import { BookAndExportSheet } from './BookAndExportSheet';
 import { BrushFeelPopover } from './BrushFeelPopover';
@@ -322,12 +323,10 @@ export default function DrawingStudio({
           {selectedBubble && lettersLayer ? (
             <BubbleEditBar
               bubble={selectedBubble}
+              activeInkColor={ctrl.activeColor}
               onUpdate={(patch) => ctrl.upsertBubble(lettersLayer.id, { ...selectedBubble, ...patch })}
               onDelete={() => ctrl.deleteBubble(lettersLayer.id, selectedBubble.id)}
-              onDone={() => {
-                ctrl.selectBubble(null);
-                ctrl.setTool('pen');
-              }}
+              onDone={() => { ctrl.selectBubble(null); ctrl.setTool('pen'); }}
             />
           ) : null}
 
@@ -337,25 +336,15 @@ export default function DrawingStudio({
             </div>
           ) : null}
           <StudioViewHud
-            transform={ctrl.snapshot.transform}
-            fitScale={ctrl.fitScale}
-            cleanCanvas={ctrl.cleanCanvas}
-            onFitToView={ctrl.fitToView}
-            onResetRotation={ctrl.resetRotation}
-            onToggleFlipHorizontal={ctrl.toggleFlipHorizontal}
-            onExitCleanCanvas={ctrl.exitCleanCanvas}
+            transform={ctrl.snapshot.transform} fitScale={ctrl.fitScale} cleanCanvas={ctrl.cleanCanvas}
+            onFitToView={ctrl.fitToView} onResetRotation={ctrl.resetRotation}
+            onToggleFlipHorizontal={ctrl.toggleFlipHorizontal} onExitCleanCanvas={ctrl.exitCleanCanvas}
           />
 
           {ctrl.loadError ? (
-            <div
-              className="lyrefly-studio-loading-overlay lyrefly-studio-loading-overlay--error"
-              role="alert"
-              data-testid="lyrefly-canvas-load-error"
-            >
+            <div className="lyrefly-studio-loading-overlay lyrefly-studio-loading-overlay--error" role="alert" data-testid="lyrefly-canvas-load-error">
               <span>{ctrl.loadError}</span>
-              <button type="button" className="lyrefly-studio-chip" onClick={ctrl.retryLoad}>
-                Retry
-              </button>
+              <button type="button" className="lyrefly-studio-chip" onClick={ctrl.retryLoad}>Retry</button>
             </div>
           ) : isCanvasLoading ? (
             <div className="lyrefly-studio-loading-overlay" role="status" aria-live="polite" data-testid="lyrefly-canvas-loading">
@@ -365,92 +354,44 @@ export default function DrawingStudio({
           ) : null}
 
           <main
-            id="main"
-            ref={hostRef}
+            id="main" ref={hostRef}
             className={`lyrefly-studio-canvas-host ${isCanvasLoading ? 'lyrefly-studio-canvas-host--loading' : ''}`}
-            aria-label="Comic drawing canvas"
-            data-testid="lyrefly-studio-canvas-host"
+            aria-label="Comic drawing canvas" data-testid="lyrefly-studio-canvas-host"
           />
         </div>
 
         <StudioSideDrawers
-          openDrawer={openDrawer}
-          onClose={() => setOpenDrawer(null)}
-          project={project}
-          scriptDoc={script}
-          onScriptSaved={() => undefined}
-          visualAssets={visualAssets}
+          openDrawer={openDrawer} onClose={() => setOpenDrawer(null)} project={project} scriptDoc={script}
+          onScriptSaved={() => undefined} visualAssets={visualAssets}
           droppedScriptBlockIds={new Set((lettersLayer?.bubbles ?? []).map((b) => b.scriptBlockId).filter((id): id is string => Boolean(id)))}
-          onDropScriptBubble={(input) => {
-            ctrl.addBubble(input);
-            if (isNarrowPhone) setOpenDrawer(null);
-          }}
-          onSampleReferenceColor={(hex) => ctrl.setColor(hex)}
-          onExtractReferencePalette={handleExtractReferencePalette}
+          onDropScriptBubble={(input) => { ctrl.addBubble(input); if (isNarrowPhone) setOpenDrawer(null); }}
+          onSampleReferenceColor={(hex) => ctrl.setColor(hex)} onExtractReferencePalette={handleExtractReferencePalette}
         />
       </div>
 
       {isPocket ? (
-        <div
-          className="lyrefly-pocket-bar"
-          role="toolbar"
-          aria-label="Pocket sketchpad tools"
-          data-testid="lyrefly-pocket-bar"
-        >
-          <button
-            type="button"
-            aria-pressed={ctrl.activeBrush.id === pencilBrush.id}
-            className={`lyrefly-pocket-btn ${ctrl.activeBrush.id === pencilBrush.id ? 'lyrefly-pocket-btn--active' : ''}`}
-            onClick={() => ctrl.selectBrush(pencilBrush)}
-          >
-            Pencil
-          </button>
-          <button
-            type="button"
-            aria-pressed={ctrl.activeBrush.id === pentelBrush.id}
-            className={`lyrefly-pocket-btn ${ctrl.activeBrush.id === pentelBrush.id ? 'lyrefly-pocket-btn--active' : ''}`}
-            onClick={() => ctrl.selectBrush(pentelBrush)}
-          >
-            Pentel Ink
-          </button>
-          <button
-            type="button"
-            aria-pressed={ctrl.activeTool === 'eraser'}
-            className={`lyrefly-pocket-btn ${ctrl.activeTool === 'eraser' ? 'lyrefly-pocket-btn--active' : ''}`}
-            onClick={() => ctrl.setTool('eraser')}
-          >
-            Eraser
-          </button>
-          <button
-            type="button"
-            className="lyrefly-pocket-btn"
-            disabled={!ctrl.snapshot.canUndo}
-            onClick={ctrl.undo}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            aria-pressed={hasPanels}
-            className={`lyrefly-pocket-btn ${hasPanels ? 'lyrefly-pocket-btn--active' : ''}`}
-            onClick={() => (hasPanels ? ctrl.clearPanels() : ctrl.applyPanelPreset([2, 2]))}
-          >
-            4-Panel
-          </button>
+        <div className="lyrefly-pocket-bar" role="toolbar" aria-label="Pocket sketchpad tools" data-testid="lyrefly-pocket-bar">
+          <button type="button" aria-pressed={ctrl.activeBrush.id === pencilBrush.id} className={`lyrefly-pocket-btn ${ctrl.activeBrush.id === pencilBrush.id ? 'lyrefly-pocket-btn--active' : ''}`} onClick={() => ctrl.selectBrush(pencilBrush)}>Pencil</button>
+          <button type="button" aria-pressed={ctrl.activeBrush.id === pentelBrush.id} className={`lyrefly-pocket-btn ${ctrl.activeBrush.id === pentelBrush.id ? 'lyrefly-pocket-btn--active' : ''}`} onClick={() => ctrl.selectBrush(pentelBrush)}>Pentel Ink</button>
+          <button type="button" aria-pressed={ctrl.activeTool === 'eraser'} className={`lyrefly-pocket-btn ${ctrl.activeTool === 'eraser' ? 'lyrefly-pocket-btn--active' : ''}`} onClick={() => ctrl.setTool('eraser')}>Eraser</button>
+          <button type="button" className="lyrefly-pocket-btn" disabled={!ctrl.snapshot.canUndo} onClick={ctrl.undo}>Undo</button>
+          <button type="button" aria-pressed={hasPanels} className={`lyrefly-pocket-btn ${hasPanels ? 'lyrefly-pocket-btn--active' : ''}`} onClick={() => (hasPanels ? ctrl.clearPanels() : ctrl.applyPanelPreset([2, 2]))}>4-Panel</button>
         </div>
       ) : null}
 
       {mode === 'comic' && project ? (
         <PageFilmstripBar
-          open={filmstripOpen}
-          onClose={() => setFilmstripOpen(false)}
-          pages={orderedPages}
-          activePageId={activePage?.id ?? null}
-          onSelectPage={(id) =>
-            void ctrl.flushSave().then(() => navigateLyreflyHash(lyreflyDrawHref(project.id, id)))
-          }
+          open={filmstripOpen} onClose={() => setFilmstripOpen(false)} pages={orderedPages} activePageId={activePage?.id ?? null}
+          onSelectPage={(id) => void ctrl.flushSave().then(() => navigateLyreflyHash(lyreflyDrawHref(project.id, id)))}
           onAddPage={(isSpread) => {
-            void createPageNode(project, undefined, { isSpread }).then((created) => {
+            const inheritPaper = ctrl.doc?.paperColor ?? activeSeries?.brandKit?.defaultPaperColor;
+            void ctrl.flushSave().then(() => createPageNode(project, undefined, { isSpread })).then(async (created) => {
+              if (inheritPaper) await seedPageCanvasPaperColor(project, created, inheritPaper);
+              navigateLyreflyHash(lyreflyDrawHref(project.id, created.id));
+            });
+          }}
+          onDuplicatePage={(node) => {
+            void ctrl.flushSave().then(() => duplicatePageNodeWithCanvas(project, node)).then((created) => {
               navigateLyreflyHash(lyreflyDrawHref(project.id, created.id));
             });
           }}
@@ -467,118 +408,72 @@ export default function DrawingStudio({
       ) : null}
 
       <BrushFeelPopover
-        anchorEl={openPopover === 'brush' ? popoverAnchor : null}
-        onClose={closePopover}
-        brushes={ctrl.brushes}
-        activeBrush={ctrl.activeBrush}
-        onSelectBrush={ctrl.selectBrush}
-        onTuneParams={ctrl.tuneBrushParams}
-        onRetuneLayerInk={() => void ctrl.retuneCurrentLayerInk()}
-        canRetuneLayerInk={ctrl.hasLayerStrokeLog}
-        onImportBrushFile={ctrl.importBrushFile}
-        onDeleteBrush={(id) => void ctrl.deleteCustomBrush(id)}
-        brushQa={ctrl.brushQa}
-        quickShapeSettings={ctrl.quickShape.settings}
-        onChangeQuickShapeSettings={ctrl.quickShape.updateSettings}
+        anchorEl={openPopover === 'brush' ? popoverAnchor : null} onClose={closePopover}
+        brushes={ctrl.brushes} activeBrush={ctrl.activeBrush} onSelectBrush={ctrl.selectBrush}
+        onTuneParams={ctrl.tuneBrushParams} onRetuneLayerInk={() => void ctrl.retuneCurrentLayerInk()}
+        canRetuneLayerInk={ctrl.hasLayerStrokeLog} onImportBrushFile={ctrl.importBrushFile}
+        onDeleteBrush={(id) => void ctrl.deleteCustomBrush(id)} brushQa={ctrl.brushQa}
+        quickShapeSettings={ctrl.quickShape.settings} onChangeQuickShapeSettings={ctrl.quickShape.updateSettings}
       />
 
       <FlattingPopover
-        anchorEl={openPopover === 'flat' ? popoverAnchor : null}
-        onClose={closePopover}
-        activeTool={ctrl.activeTool}
-        onSelectTool={ctrl.setTool}
-        flattingOptions={ctrl.flattingOptions}
-        onChangeFlattingOptions={ctrl.updateFlattingOptions}
-        gradientColorEnd={ctrl.gradientColorEnd}
-        onChangeGradientColorEnd={ctrl.setGradientColorEnd}
-        onAddLiveGradientLayer={ctrl.addLiveGradientLayer}
-        onHuntMissedPockets={ctrl.flatting.huntMissedPockets}
-        missedPocketCount={ctrl.snapshot.missedPocketCount}
+        anchorEl={openPopover === 'flat' ? popoverAnchor : null} onClose={closePopover}
+        activeTool={ctrl.activeTool} onSelectTool={ctrl.setTool} flattingOptions={ctrl.flattingOptions}
+        onChangeFlattingOptions={ctrl.updateFlattingOptions} gradientColorEnd={ctrl.gradientColorEnd}
+        onChangeGradientColorEnd={ctrl.setGradientColorEnd} onAddLiveGradientLayer={ctrl.addLiveGradientLayer}
+        onHuntMissedPockets={ctrl.flatting.huntMissedPockets} missedPocketCount={ctrl.snapshot.missedPocketCount}
       />
 
       <TexturesPopover
-        anchorEl={openPopover === 'texture' ? popoverAnchor : null}
-        onClose={closePopover}
-        config={ctrl.textureConfig}
-        onChangeConfig={ctrl.setTextureConfig}
-        onApplyClippedTextureLayer={ctrl.applyClippedTextureLayer}
-        customTextures={ctrl.customTextures}
-        onUploadTextureFile={ctrl.uploadCustomTexture}
-        onDeleteTexture={(id) => void ctrl.deleteCustomTexture(id)}
+        anchorEl={openPopover === 'texture' ? popoverAnchor : null} onClose={closePopover}
+        config={ctrl.textureConfig} onChangeConfig={ctrl.setTextureConfig}
+        onApplyClippedTextureLayer={ctrl.applyClippedTextureLayer} customTextures={ctrl.customTextures}
+        onUploadTextureFile={ctrl.uploadCustomTexture} onDeleteTexture={(id) => void ctrl.deleteCustomTexture(id)}
       />
 
       <ComicLettersPanelsPopover
-        anchorEl={openPopover === 'panels' ? popoverAnchor : null}
-        onClose={closePopover} activeTool={ctrl.activeTool} onSelectTool={ctrl.setTool}
+        anchorEl={openPopover === 'panels' ? popoverAnchor : null} onClose={closePopover}
+        activeTool={ctrl.activeTool} onSelectTool={ctrl.setTool} activeColor={ctrl.activeColor}
         hasPanels={hasPanels} panelCount={panelCount} activePresetId={ctrl.activePanelPresetId}
         panelGutterPx={ctrl.panelGutterPx} panelBorderPx={ctrl.panelBorderPx}
-        onChangePanelStyle={ctrl.updatePanelStyle}
-        clipToPanels={ctrl.clipToPanels} onToggleClipToPanels={ctrl.toggleClipToPanels}
-        onApplyPanelPreset={ctrl.applyPanelPreset} onClearPanels={ctrl.clearPanels}
-        onAddBubble={(kind) => ctrl.addBubble({ kind })}
+        panelBorderColor={ctrl.panelBorderColor} panelOrganic={ctrl.panelOrganic}
+        onChangePanelStyle={ctrl.updatePanelStyle} clipToPanels={ctrl.clipToPanels}
+        onToggleClipToPanels={ctrl.toggleClipToPanels} onApplyPanelPreset={ctrl.applyPanelPreset}
+        onClearPanels={ctrl.clearPanels} onAddBubble={(kind) => ctrl.addBubble({ kind })}
       />
 
       <LayersPopover
-        anchorEl={openPopover === 'layers' ? popoverAnchor : null}
-        onClose={closePopover}
-        layers={ctrl.doc?.layers ?? []}
-        activeLayerId={ctrl.snapshot.activeLayerId}
-        layerThumbnails={ctrl.layerThumbnails}
-        onRefreshThumbnails={ctrl.refreshLayerThumbnails}
-        onSelectLayer={ctrl.setActiveLayer}
-        onUpdateLayer={ctrl.updateLayer}
-        onAddRasterLayer={ctrl.addRasterLayer}
-        onAddGroupLayer={ctrl.addGroupLayer}
-        onMoveLayer={ctrl.moveLayer}
-        onReorderLayer={ctrl.reorderLayer}
-        onDuplicateLayer={ctrl.duplicateLayer}
-        onMergeLayerDown={ctrl.mergeLayerDown}
-        onFlattenVisible={ctrl.flattenVisibleLayers}
-        onSoloLayer={ctrl.soloLayer}
-        onClearLayer={ctrl.clearLayer}
-        onDeleteLayer={ctrl.deleteLayer}
+        anchorEl={openPopover === 'layers' ? popoverAnchor : null} onClose={closePopover}
+        layers={ctrl.doc?.layers ?? []} activeLayerId={ctrl.snapshot.activeLayerId}
+        paperColor={ctrl.doc?.paperColor ?? '#ffffff'} onChangePaperColor={ctrl.setPaperColor}
+        layerThumbnails={ctrl.layerThumbnails} onRefreshThumbnails={ctrl.refreshLayerThumbnails}
+        onSelectLayer={ctrl.setActiveLayer} onUpdateLayer={ctrl.updateLayer}
+        onAddRasterLayer={ctrl.addRasterLayer} onAddGroupLayer={ctrl.addGroupLayer}
+        onMoveLayer={ctrl.moveLayer} onReorderLayer={ctrl.reorderLayer}
+        onDuplicateLayer={ctrl.duplicateLayer} onMergeLayerDown={ctrl.mergeLayerDown}
+        onFlattenVisible={ctrl.flattenVisibleLayers} onSoloLayer={ctrl.soloLayer}
+        onClearLayer={ctrl.clearLayer} onDeleteLayer={ctrl.deleteLayer}
       />
 
       <ScopedPalettePopover
-        anchorEl={openPopover === 'palette' ? popoverAnchor : null}
-        onClose={closePopover}
-        mode={mode}
-        activeColor={ctrl.activeColor}
-        previousColor={ctrl.previousColor}
-        recentColors={ctrl.recentColors}
-        onPickColor={ctrl.setColor}
-        onSwapColors={ctrl.swapColors}
-        onActivateEyedropper={() => ctrl.setTool('eyedropper')}
-        comicPalette={effectiveComicPalette}
-        comicTitle={project?.title || activeSeed?.title}
-        onAddComicSwatch={handleAddComicSwatch}
-        onSaveComicSwatches={handleSaveComicSwatches}
+        anchorEl={openPopover === 'palette' ? popoverAnchor : null} onClose={closePopover} mode={mode}
+        activeColor={ctrl.activeColor} previousColor={ctrl.previousColor} recentColors={ctrl.recentColors}
+        onPickColor={ctrl.setColor} onSwapColors={ctrl.swapColors} onActivateEyedropper={() => ctrl.setTool('eyedropper')}
+        comicPalette={effectiveComicPalette} comicTitle={project?.title || activeSeed?.title}
+        onAddComicSwatch={handleAddComicSwatch} onSaveComicSwatches={handleSaveComicSwatches}
         characterPalettes={project?.characterPalettes ?? []}
-        onSaveCharacterPalettes={(next) => {
-          if (project) void saveLyreflyProject({ ...project, characterPalettes: next });
-        }}
-        brandKit={activeSeries?.brandKit}
-        brandTitle={activeSeries?.title}
+        onSaveCharacterPalettes={(next) => { if (project) void saveLyreflyProject({ ...project, characterPalettes: next }); }}
+        brandKit={activeSeries?.brandKit} brandTitle={activeSeries?.title}
       />
 
       <BookAndExportSheet
-        open={bookSheetOpen}
-        onClose={() => setBookSheetOpen(false)}
-        mode={mode}
-        project={project}
-        allProjects={allProjects}
-        pageNodes={orderedPages}
-        revisions={revisions}
-        archive={archive}
-        onProjectChange={() => undefined}
-        onArchiveChange={() => undefined}
-        showBleedGuides={ctrl.showBleedGuides}
-        onToggleBleedGuides={ctrl.setShowBleedGuides}
+        open={bookSheetOpen} onClose={() => setBookSheetOpen(false)} mode={mode} project={project}
+        allProjects={allProjects} pageNodes={orderedPages} revisions={revisions} archive={archive}
+        onProjectChange={(updated) => ctrl.syncPrintSpecDimensions(updated)} onArchiveChange={() => undefined}
+        showBleedGuides={ctrl.showBleedGuides} onToggleBleedGuides={ctrl.setShowBleedGuides}
         onOpenBookPreview={() => void ctrl.flushSave().then(() => setBookPreviewOpen(true))}
-        onExportPng={ctrl.exportCurrentPagePng}
-        onExportPsd={ctrl.exportCurrentPagePsd}
-        onImportCanvasFile={ctrl.importCanvasFile}
-        isLoadingDocument={isCanvasLoading}
+        onExportPng={ctrl.exportCurrentPagePng} onExportPsd={ctrl.exportCurrentPagePsd}
+        onImportCanvasFile={ctrl.importCanvasFile} isLoadingDocument={isCanvasLoading}
         onSendSketchToComic={mode === 'sketch' && sketchSeedId ? async (targetProject: ComicProject, kind) => {
           await ctrl.flushSave();
           const res = await sendSketchToComic(sketchSeedId, targetProject, kind);

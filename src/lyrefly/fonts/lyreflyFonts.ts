@@ -4,6 +4,8 @@
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
+import '@fontsource/caveat/400.css';
+import '@fontsource/caveat/600.css';
 
 /** Headlines, wordmark, comic titles — Display optical size on Apple. */
 export const LYREFLY_DISPLAY_FONT =

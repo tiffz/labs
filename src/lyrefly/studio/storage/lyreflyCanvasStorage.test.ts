@@ -10,6 +10,7 @@ import {
 } from '../../db/lyreflyProjectMutations';
 import { deleteSketchbookSeed } from '../../db/sketchbookMutations';
 import { createBlankComicProject, type SketchbookSeed } from '../../types';
+import { duplicatePageNodeWithCanvas, seedPageCanvasPaperColor } from './lyreflyPageCanvasCopy';
 import {
   createDexieCanvasTileLoader,
   createQuickSketch,
@@ -233,5 +234,45 @@ describe('lyreflyCanvasStorage (Dexie v8 + ADR 0033 zero-data-loss invariants)',
     expect(await lyreflyDb.pageCanvasDocs.get(pageNode!.id)).toBeDefined();
     const pageTiles = await lyreflyDb.canvasTileBlobs.where('pageNodeId').equals(pageNode!.id).toArray();
     expect(pageTiles).toHaveLength(1);
+  });
+
+  it('seeds a fresh page canvas with custom non-white paperColor and duplicates page art + tiles intact', async () => {
+    const project = createBlankComicProject();
+    await lyreflyDb.projects.put(project);
+    const page1 = await createPageNode(project, 'Page 1');
+    await seedPageCanvasPaperColor(project, page1, '#131d22');
+
+    const seeded = await lyreflyDb.pageCanvasDocs.get(page1.id);
+    expect(seeded?.paperColor).toBe('#131d22');
+
+    await savePageCanvasState(
+      seeded!,
+      [
+        {
+          layerId: 'layer-inks',
+          tileKey: '0_0',
+          version: 1,
+          contentHash: '99aabbcc',
+          empty: false,
+          bytes: SAMPLE_PNG,
+          mimeType: 'image/png',
+        },
+      ],
+      { bytes: SAMPLE_PNG, mimeType: 'image/png' },
+    );
+
+    const duplicated = await duplicatePageNodeWithCanvas(project, page1);
+    expect(duplicated.id).not.toBe(page1.id);
+
+    const dupDoc = await lyreflyDb.pageCanvasDocs.get(duplicated.id);
+    expect(dupDoc?.paperColor).toBe('#131d22');
+    const dupTiles = await lyreflyDb.canvasTileBlobs.where('pageNodeId').equals(duplicated.id).toArray();
+    expect(dupTiles).toHaveLength(1);
+    expect(dupTiles[0]?.contentHash).toBe('99aabbcc');
+
+    const refreshedProject = await lyreflyDb.projects.get(project.id);
+    expect(refreshedProject?.layoutOrder.indexOf(duplicated.id)).toBe(
+      (refreshedProject?.layoutOrder.indexOf(page1.id) ?? -2) + 1,
+    );
   });
 });

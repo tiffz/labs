@@ -348,7 +348,7 @@ export function useDrawingStudioController({
       const currentPage = activePageRef.current;
 
       if (mode === 'comic' && currentProject && currentPage) {
-        targetDoc = await getOrCreatePageCanvasDoc(currentProject, currentPage);
+        targetDoc = await getOrCreatePageCanvasDoc(currentProject, currentPage, brandKit?.defaultPaperColor);
         linkedRevId = currentPage.activeRevisionId;
       } else if (mode === 'sketch' && sketchSeedId) {
         targetDoc = await getOrCreateSketchCanvasDoc(sketchSeedId);
@@ -391,10 +391,8 @@ export function useDrawingStudioController({
         message: err instanceof Error ? err.message : 'Could not load this page.',
       });
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [expectedTargetKey, flushSaveForEngine, loadRetryNonce, mode, sketchSeedId]);
+    return () => { cancelled = true; };
+  }, [brandKit?.defaultPaperColor, expectedTargetKey, flushSaveForEngine, loadRetryNonce, mode, sketchSeedId]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -420,10 +418,7 @@ export function useDrawingStudioController({
     channel.onmessage = (ev) => {
       if (ev.data?.tabId && ev.data.tabId !== tabId) setMultiTabNotice(true);
     };
-    return () => {
-      channel.close();
-      setMultiTabNotice(false);
-    };
+    return () => { channel.close(); setMultiTabNotice(false); };
   }, [activePage?.id, sketchSeedId]);
 
   const setTool = useCallback((tool: ToolId) => {
@@ -444,17 +439,14 @@ export function useDrawingStudioController({
     engineRef.current?.setTool(tool);
   }, []);
 
-  const setColor = useCallback(
-    (hex: string) => {
-      layersAndColors.setColor(hex);
-      setFlattingOptionsState((prev) => {
-        const next = { ...prev, color: hex };
-        engineRef.current?.setFlattingOptions(next);
-        return next;
-      });
-    },
-    [layersAndColors],
-  );
+  const setColor = useCallback((hex: string) => {
+    layersAndColors.setColor(hex);
+    setFlattingOptionsState((prev) => {
+      const next = { ...prev, color: hex };
+      engineRef.current?.setFlattingOptions(next);
+      return next;
+    });
+  }, [layersAndColors]);
 
   const selectBrush = useCallback((brush: BrushPreset) => {
     const cloned = structuredClone(brush);
@@ -485,13 +477,9 @@ export function useDrawingStudioController({
     });
   }, []);
 
-  const flatting = useStudioFlatting(
-    engineRef, layersAndColors.activeColor, flattingOptions, layersAndColors.showEngineNotice,
-  );
+  const flatting = useStudioFlatting(engineRef, layersAndColors.activeColor, flattingOptions, layersAndColors.showEngineNotice);
   const quickShape = useStudioQuickShape(engineRef);
-  const viewPanels = useStudioViewAndPanels({
-    engineRef, effectiveKit, showNotice: layersAndColors.showEngineNotice, scheduleSave,
-  });
+  const viewPanels = useStudioViewAndPanels({ engineRef, effectiveKit, showNotice: layersAndColors.showEngineNotice, scheduleSave });
   useEffect(() => {
     toggleCleanRef.current = viewPanels.toggleCleanCanvas;
     syncFitScaleRef.current = viewPanels.syncFitScale;
@@ -499,16 +487,14 @@ export function useDrawingStudioController({
 
   useStudioShortcuts({
     engineRef, activeTool, brushSize: activeBrush.params.size, setTool, tuneBrushParams,
-    onSwapColors: layersAndColors.swapColors,
-    onToggleFlipHorizontal: viewPanels.toggleFlipHorizontal,
-    onToggleCleanCanvas: viewPanels.toggleCleanCanvas,
+    onSwapColors: layersAndColors.swapColors, onToggleFlipHorizontal: viewPanels.toggleFlipHorizontal, onToggleCleanCanvas: viewPanels.toggleCleanCanvas,
   });
 
   return {
     doc, snapshot, activeTool, setTool,
     activeColor: layersAndColors.activeColor, previousColor: layersAndColors.previousColor, recentColors: layersAndColors.recentColors,
-    setColor, swapColors: layersAndColors.swapColors, gradientColorEnd, setGradientColorEnd,
-    brushes, activeBrush, selectBrush, tuneBrushParams,
+    setColor, swapColors: layersAndColors.swapColors, setPaperColor: layersAndColors.setPaperColor,
+    gradientColorEnd, setGradientColorEnd, brushes, activeBrush, selectBrush, tuneBrushParams,
     flattingOptions, updateFlattingOptions, flatting, quickShape, textureConfig,
     setTextureConfig: (patch: Partial<LiveTextureConfig>) => setTextureConfigState((prev) => ({ ...prev, ...patch })),
     customTextures,
@@ -549,8 +535,10 @@ export function useDrawingStudioController({
     cleanCanvas: viewPanels.cleanCanvas, exitCleanCanvas: viewPanels.exitCleanCanvas,
     toggleFlipHorizontal: viewPanels.toggleFlipHorizontal, resetRotation: viewPanels.resetRotation,
     activePanelPresetId: viewPanels.activePanelPresetId, panelGutterPx: viewPanels.panelGutterPx,
-    panelBorderPx: viewPanels.panelBorderPx, updatePanelStyle: viewPanels.updatePanelStyle,
+    panelBorderPx: viewPanels.panelBorderPx, panelBorderColor: viewPanels.panelBorderColor,
+    panelOrganic: viewPanels.panelOrganic, updatePanelStyle: viewPanels.updatePanelStyle,
     applyPanelPreset: viewPanels.applyPanelPreset, clearPanels: viewPanels.clearPanels,
+    syncPrintSpecDimensions: (updatedProject: ComicProject) => viewPanels.syncPrintSpecDimensions(updatedProject, activePageRef.current),
     setActiveLayer: (id: string) => {
       engineRef.current?.setActiveLayer(id);
       const pageId = activePageIdRef.current;
@@ -575,18 +563,20 @@ export function useDrawingStudioController({
       engine.rerenderStrokeLog(snapshot.activeLayerId, strokes, activeBrush.params);
       layersAndColors.showEngineNotice('Retuned layer ink'); scheduleSave();
     },
-    applyClippedTextureLayer: (config: LiveTextureConfig) => {
+    applyClippedTextureLayer: (config: LiveTextureConfig, mode: 'clipped' | 'page' = 'clipped') => {
       if (!engineRef.current) return;
-      const { targetLayerName } = insertClippedTextureLayer(engineRef.current, snapshot.activeLayerId, config);
-      layersAndColors.showEngineNotice(targetLayerName ? `Added clipped texture on ${targetLayerName}` : 'Added clipped texture'); scheduleSave();
+      const { targetLayerName } = insertClippedTextureLayer(engineRef.current, snapshot.activeLayerId, config, mode);
+      layersAndColors.showEngineNotice(mode === 'page' ? 'Added page texture' : targetLayerName ? `Clipped texture on ${targetLayerName}` : 'Added clipped texture'); scheduleSave();
     },
     addLiveGradientLayer: () => {
       if (!engineRef.current) return;
-      insertLiveGradientLayer(engineRef.current, snapshot.activeLayerId, layersAndColors.activeColor, gradientColorEnd);
+      insertLiveGradientLayer(engineRef.current, snapshot.activeLayerId, layersAndColors.activeColor, gradientColorEnd, {
+        kind: flattingOptions.gradientKind ?? 'linear', clipped: Boolean(flattingOptions.gradientClipped),
+      });
       setTool('gradient'); scheduleSave();
     },
     addBubble: (input: { kind: ComicBubbleKind; text?: string; speaker?: string; scriptBlockId?: string }) => {
-      if (engineRef.current) { dropComicSpeechBubble(engineRef.current, input, effectiveKit); setTool('letter'); scheduleSave(); }
+      if (engineRef.current) { dropComicSpeechBubble(engineRef.current, input, effectiveKit, layersAndColors.activeColor); setTool('letter'); scheduleSave(); }
     },
     exportCurrentPagePng: async () => { if (engineRef.current) await exportEnginePageToPng(engineRef.current, project, activePage, sketchTitle); },
     exportCurrentPagePsd: async () => { if (engineRef.current) await exportEnginePageToPsd(engineRef.current, project, activePage, sketchTitle); },

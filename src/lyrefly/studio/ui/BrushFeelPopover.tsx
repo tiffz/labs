@@ -156,6 +156,21 @@ export function BrushFeelPopover({
         </svg>
       );
     }
+    if (brush.kind === 'airbrush') {
+      return (
+        <svg className="lyrefly-brush-row__preview" viewBox="0 0 88 18" aria-hidden="true">
+          <defs>
+            <linearGradient id="lyrefly-airbrush-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.1" />
+              <stop offset="50%" stopColor="currentColor" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0.08" />
+            </linearGradient>
+          </defs>
+          <path d="M4 10 C24 6, 52 13, 84 9" fill="none" stroke="url(#lyrefly-airbrush-grad)" strokeWidth="9" strokeLinecap="round" opacity="0.45" />
+          <path d="M6 10 C24 6, 52 13, 82 9" fill="none" stroke="url(#lyrefly-airbrush-grad)" strokeWidth="4" strokeLinecap="round" opacity="0.7" />
+        </svg>
+      );
+    }
     return (
       <svg className="lyrefly-brush-row__preview" viewBox="0 0 88 18" aria-hidden="true">
         <path
@@ -243,45 +258,66 @@ export function BrushFeelPopover({
         {brushUpload.panel}
 
         {!showLab ? (
-          <ul className="lyrefly-brush-list" aria-label="Inking brushes">
-            {brushes
-              .filter((brush) => brush.kind !== 'eraser')
-              .map((brush) => {
-                const selected = brush.id === activeBrush.id;
-                return (
-                  <li
-                    key={brush.id}
-                    className={`lyrefly-brush-row ${selected ? 'lyrefly-brush-row--active' : ''}`}
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={selected}
-                      className="lyrefly-brush-row__btn"
-                      onClick={() => {
-                        onSelectBrush(brush);
-                        handleClose();
-                      }}
-                      data-testid={`lyrefly-brush-option-${brush.id}`}
+          <>
+            <ul className="lyrefly-brush-list" aria-label="Inking brushes">
+              {brushes
+                .filter((brush) => brush.kind !== 'eraser')
+                .map((brush) => {
+                  const selected = brush.id === activeBrush.id;
+                  return (
+                    <li
+                      key={brush.id}
+                      className={`lyrefly-brush-row ${selected ? 'lyrefly-brush-row--active' : ''}`}
                     >
-                      <span className="lyrefly-brush-row__head">
-                        <span className="lyrefly-brush-row__name">{brush.name}</span>
-                        {renderBrushPreview(brush)}
-                      </span>
-                      <span className="lyrefly-brush-row__sub">{brush.subtitle}</span>
-                    </button>
-                    {!brush.builtIn ? (
-                      <IconButton
-                        size="small"
-                        aria-label={`Delete ${brush.name}`}
-                        onClick={() => onDeleteBrush(brush.id)}
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        className="lyrefly-brush-row__btn"
+                        onClick={() => {
+                          onSelectBrush(brush);
+                          handleClose();
+                        }}
+                        data-testid={`lyrefly-brush-option-${brush.id}`}
                       >
-                        <DeleteOutlineIcon fontSize="small" />
-                      </IconButton>
-                    ) : null}
-                  </li>
-                );
-              })}
-          </ul>
+                        <span className="lyrefly-brush-row__head">
+                          <span className="lyrefly-brush-row__name">{brush.name}</span>
+                          {renderBrushPreview(brush)}
+                        </span>
+                        <span className="lyrefly-brush-row__sub">{brush.subtitle}</span>
+                      </button>
+                      {!brush.builtIn ? (
+                        <IconButton
+                          size="small"
+                          aria-label={`Delete ${brush.name}`}
+                          onClick={() => onDeleteBrush(brush.id)}
+                        >
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      ) : null}
+                    </li>
+                  );
+                })}
+            </ul>
+            <Stack direction="row" spacing={0.5} sx={{ mt: 1, alignItems: 'center', justifyContent: 'space-between' }}>
+              <Typography variant="caption" color="text.secondary">
+                Quick size
+              </Typography>
+              <div className="lyrefly-chip-wrap" role="group" aria-label="Quick brush sizes">
+                {[6, 14, 28, 64, 160].map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    aria-pressed={Math.round(p.size) === sz}
+                    className={`lyrefly-studio-chip ${Math.round(p.size) === sz ? 'lyrefly-studio-chip--active' : ''}`}
+                    onClick={() => onTuneParams({ size: sz })}
+                    data-testid={`lyrefly-brush-size-preset-${sz}`}
+                  >
+                    {sz}px
+                  </button>
+                ))}
+              </div>
+            </Stack>
+          </>
         ) : (
           <Box className="lyrefly-feel-lab" data-testid="lyrefly-brush-feel-lab">
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>

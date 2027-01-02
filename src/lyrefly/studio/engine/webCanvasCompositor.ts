@@ -9,7 +9,7 @@ import type { BristleStrokeState } from './pentelBrushPhysics';
 import { renderLiveGradientLayer, renderLiveTextureLayer } from './proceduralTextures';
 import type { FittedQuickShape, QuickShapeHandle } from './quickShapeGeometry';
 import type { SparseTileStore } from './tileStore';
-import { applyPanelsClipPath, renderPanelFrames, renderSpeechBubbles } from './vectorComicLayer';
+import { renderPanelFrames, renderSpeechBubbles } from './vectorComicLayer';
 import type { FlattingOverlaySnapshot } from './webCanvasFlattingOps';
 import { renderFlattingOverlays } from './webCanvasFlattingOverlay';
 import {
@@ -36,7 +36,9 @@ import type {
 } from '../types';
 
 export function toCanvasCompositeOp(mode: BlendModeId): GlobalCompositeOperation {
-  return mode === 'normal' ? 'source-over' : mode;
+  if (mode === 'normal') return 'source-over';
+  if (mode === 'add') return 'lighter';
+  return mode;
 }
 
 export function releaseCanvas(canvas: HTMLCanvasElement): void {
@@ -135,17 +137,12 @@ export function composePageToCanvas(deps: CompositeDeps, includeSkipExport: bool
   ctx.fillStyle = deps.doc.paperColor;
   ctx.fillRect(0, 0, deps.doc.width, deps.doc.height);
 
-  const panelLayer = deps.doc.layers.find((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels');
-  const clipPanels = deps.clipToPanels && panelLayer?.panels?.length ? panelLayer.panels : null;
   const visible = buildEffectiveVisibleLayers(deps.doc.layers, includeSkipExport);
 
   let lastBaseCanvas: HTMLCanvasElement | null = null;
   for (const { layer, opacity } of visible) {
     const layerCanvas = renderSingleLayerCanvas(deps, layer, includeSkipExport);
     ctx.save();
-    if (clipPanels && layer.kind !== 'vector-panels' && layer.kind !== 'vector-letters') {
-      applyPanelsClipPath(ctx, clipPanels);
-    }
     ctx.globalAlpha = opacity;
     ctx.globalCompositeOperation = toCanvasCompositeOp(layer.blendMode);
 
@@ -259,7 +256,6 @@ function drawLayerSliceToPageCtx(
   ctx: CanvasRenderingContext2D,
   deps: CompositeDeps,
   slice: Array<{ layer: CanvasLayerSpec; opacity: number }>,
-  clipPanels: NonNullable<CanvasLayerSpec['panels']> | null,
   scratch: ViewportScratchPair | null,
   targetCanvasW: number,
   targetCanvasH: number,
@@ -278,9 +274,6 @@ function drawLayerSliceToPageCtx(
 
   for (const { layer, opacity } of slice) {
     ctx.save();
-    if (clipPanels && layer.kind !== 'vector-panels' && layer.kind !== 'vector-letters') {
-      applyPanelsClipPath(ctx, clipPanels);
-    }
     ctx.globalAlpha = opacity;
     ctx.globalCompositeOperation = toCanvasCompositeOp(layer.blendMode);
 
@@ -359,8 +352,6 @@ export function renderViewportFrame(
   ctx.rect(0, 0, deps.doc.width, deps.doc.height);
   ctx.clip();
 
-  const panelLayer = deps.doc.layers.find((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels');
-  const clipPanels = deps.clipToPanels && panelLayer?.panels?.length ? panelLayer.panels : null;
   const visibleEntries = buildEffectiveVisibleLayers(deps.doc.layers, true);
   const opacityById = new Map(visibleEntries.map((e) => [e.layer.id, e.opacity] as const));
   const applyVp = (c: CanvasRenderingContext2D) =>
@@ -378,7 +369,7 @@ export function renderViewportFrame(
       deps.doc.height,
       overlay.structureEpoch ?? 0,
       overlay.activeLayerId,
-      deps.clipToPanels,
+      false,
     );
     if (!projectionCache.isValidFor(cacheKey)) {
       const { belowCtx, aboveCtx } = projectionCache.prepare(
@@ -393,7 +384,6 @@ export function renderViewportFrame(
           belowCtx,
           deps,
           part.below.map((layer) => ({ layer, opacity: opacityById.get(layer.id) ?? 1 })),
-          clipPanels,
           scratch ?? null,
           deps.doc.width,
           deps.doc.height,
@@ -404,7 +394,6 @@ export function renderViewportFrame(
           aboveCtx,
           deps,
           part.above.map((layer) => ({ layer, opacity: opacityById.get(layer.id) ?? 1 })),
-          clipPanels,
           scratch ?? null,
           deps.doc.width,
           deps.doc.height,
@@ -417,7 +406,6 @@ export function renderViewportFrame(
       ctx,
       deps,
       part.live.map((layer) => ({ layer, opacity: opacityById.get(layer.id) ?? 1 })),
-      clipPanels,
       scratch ?? null,
       displayCanvas.width,
       displayCanvas.height,
@@ -430,7 +418,6 @@ export function renderViewportFrame(
       ctx,
       deps,
       visibleEntries,
-      clipPanels,
       scratch ?? null,
       displayCanvas.width,
       displayCanvas.height,

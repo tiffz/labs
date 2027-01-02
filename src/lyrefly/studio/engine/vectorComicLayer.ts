@@ -2,11 +2,23 @@
  * Vector comic panels + live speech bubbles / thought clouds / captions / SFX renderer.
  */
 import type { ComicPanelFrame, ComicSpeechBubble } from '../types';
+import {
+  buildUnifiedEllipseSpeechPath,
+  buildUnifiedRectSpeechPath,
+  drawFloatingTailLeader,
+  drawOrganicPanelBorder,
+  drawThoughtCloud,
+} from './comicVectorPaths';
+
+export { buildUnifiedEllipseSpeechPath, buildUnifiedRectSpeechPath };
+
+export type PanelPresetLayout = 'grid' | 'inset-2x2' | 'two-one-splash' | 'full-bleed';
 
 export interface PanelGridPreset {
   id: string;
   label: string;
   rows: number[];
+  layout?: PanelPresetLayout;
 }
 
 export const PANEL_GRID_PRESETS: PanelGridPreset[] = [
@@ -14,7 +26,9 @@ export const PANEL_GRID_PRESETS: PanelGridPreset[] = [
   { id: 'grid-6', label: '2×3 (6 panels)', rows: [2, 2, 2] },
   { id: 'grid-3-tier', label: '3 horizontal tiers', rows: [1, 1, 1] },
   { id: 'grid-comic-5', label: '1 + 2 + 2 (5 panels)', rows: [1, 2, 2] },
-  { id: 'grid-splash', label: 'Full bleed splash', rows: [1] },
+  { id: 'grid-2x2-inset', label: '2×2 inset + splash', rows: [2, 2], layout: 'inset-2x2' },
+  { id: 'grid-2-1-splash', label: '2 + 1 + splash', rows: [2, 1], layout: 'two-one-splash' },
+  { id: 'grid-splash', label: 'Full bleed splash', rows: [1], layout: 'full-bleed' },
   { id: 'grid-4-strip', label: '4-panel strip', rows: [1, 1, 1, 1] },
 ];
 
@@ -23,13 +37,47 @@ export function buildPanelGridFrames(
   canvasWidth: number,
   canvasHeight: number,
   rows: readonly number[],
-  opts: { gutterPx: number; borderWidth: number; marginRatio?: number; borderColor?: string },
+  opts: {
+    gutterPx: number;
+    borderWidth: number;
+    marginRatio?: number;
+    borderColor?: string;
+    organic?: boolean;
+    layout?: PanelPresetLayout;
+  },
 ): ComicPanelFrame[] {
-  const marginX = Math.round(canvasWidth * (opts.marginRatio ?? 0.065));
+  const borderColor = opts.borderColor ?? '#171717';
+  const organic = opts.organic ? true : undefined;
+
+  if (opts.layout === 'full-bleed') {
+    return [
+      {
+        id: `panel-1-1-${crypto.randomUUID().slice(0, 6)}`,
+        x: 0,
+        y: 0,
+        width: Math.round(canvasWidth),
+        height: Math.round(canvasHeight),
+        borderWidth: opts.borderWidth,
+        borderColor,
+        ...(organic ? { organic } : {}),
+      },
+    ];
+  }
+
+  const gutter = Math.max(4, opts.gutterPx);
+  const marginX = Math.round(
+    canvasWidth * (opts.marginRatio ?? (opts.layout === 'inset-2x2' ? 0.085 : 0.065)),
+  );
   const marginY = Math.round(canvasHeight * (opts.marginRatio ?? 0.055));
   const innerW = Math.max(40, canvasWidth - marginX * 2);
-  const innerH = Math.max(40, canvasHeight - marginY * 2);
-  const gutter = Math.max(4, opts.gutterPx);
+  const baseInnerH = Math.max(40, canvasHeight - marginY * 2);
+  const innerH =
+    opts.layout === 'inset-2x2'
+      ? Math.round(baseInnerH * 0.56)
+      : opts.layout === 'two-one-splash'
+        ? Math.round(baseInnerH * 0.62)
+        : baseInnerH;
+
   const rowCount = Math.max(1, rows.length);
   const rowH = (innerH - gutter * (rowCount - 1)) / rowCount;
   const frames: ComicPanelFrame[] = [];
@@ -47,7 +95,8 @@ export function buildPanelGridFrames(
         width: Math.round(colW),
         height: Math.round(rowH),
         borderWidth: opts.borderWidth,
-        borderColor: opts.borderColor ?? '#171717',
+        borderColor,
+        ...(organic ? { organic } : {}),
       });
     }
   }
@@ -216,18 +265,23 @@ export function applyPanelsClipPath(ctx: CanvasRenderingContext2D, panels: reado
   ctx.clip();
 }
 
-/** Draws panel borders onto a canvas context. */
+/** Draws panel borders onto a canvas context (supports borderWidth 0 for borderless panels and organic hand-drawn frames). */
 export function renderPanelFrames(
   ctx: CanvasRenderingContext2D,
   panels: readonly ComicPanelFrame[],
   selectedPanelId: string | null = null,
 ): void {
   for (const panel of panels) {
+    const isSelected = panel.id === selectedPanelId;
+    if (panel.borderWidth <= 0 && !isSelected) continue;
     ctx.save();
-    ctx.strokeStyle = panel.id === selectedPanelId ? '#e40071' : panel.borderColor;
-    ctx.lineWidth = Math.max(1, panel.borderWidth);
-    ctx.lineJoin = 'miter';
-    if (panel.polygon && panel.polygon.length >= 3) {
+    ctx.strokeStyle = isSelected ? '#e40071' : panel.borderColor;
+    ctx.lineWidth = panel.borderWidth <= 0 ? 1.5 : Math.max(1, panel.borderWidth);
+    if (panel.borderWidth <= 0) ctx.setLineDash([6, 4]);
+    if (panel.organic && panel.borderWidth > 0) {
+      drawOrganicPanelBorder(ctx, panel);
+    } else if (panel.polygon && panel.polygon.length >= 3) {
+      ctx.lineJoin = 'miter';
       ctx.beginPath();
       ctx.moveTo(panel.polygon[0]!.x, panel.polygon[0]!.y);
       for (let i = 1; i < panel.polygon.length; i += 1) {
@@ -236,6 +290,7 @@ export function renderPanelFrames(
       ctx.closePath();
       ctx.stroke();
     } else {
+      ctx.lineJoin = 'miter';
       ctx.strokeRect(panel.x, panel.y, panel.width, panel.height);
     }
     ctx.restore();
@@ -266,113 +321,6 @@ function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: nu
   return lines.length > 0 ? lines : [''];
 }
 
-/**
- * Builds a single continuous SVG path for an oval comic speech balloon + curved tail.
- * Always walks the long (~330-degree) arc around the ellipse so the enclosing oval never collapses.
- */
-export function buildUnifiedEllipseSpeechPath(
-  cx: number,
-  cy: number,
-  halfW: number,
-  halfH: number,
-  tailX: number,
-  tailY: number,
-): string {
-  const dx = tailX - cx;
-  const dy = tailY - cy;
-  const normDist = Math.hypot(dx / Math.max(1, halfW), dy / Math.max(1, halfH));
-  const steps = 48;
-  if (normDist <= 1.06) {
-    let closed = '';
-    for (let i = 0; i <= steps; i += 1) {
-      const a = (i / steps) * Math.PI * 2;
-      const x = cx + halfW * Math.cos(a);
-      const y = cy + halfH * Math.sin(a);
-      closed += `${i === 0 ? 'M' : ' L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
-    }
-    return `${closed} Z`;
-  }
-  const tailAngle = Math.atan2(dy / Math.max(1, halfH), dx / Math.max(1, halfW));
-  const halfGap = Math.max(0.12, Math.min(0.24, 18 / Math.max(halfW, halfH)));
-  const startA = tailAngle + halfGap;
-  const sweep = Math.PI * 2 - halfGap * 2;
-  const p0x = cx + halfW * Math.cos(startA);
-  const p0y = cy + halfH * Math.sin(startA);
-  let path = `M ${p0x.toFixed(1)} ${p0y.toFixed(1)}`;
-  for (let i = 1; i <= steps; i += 1) {
-    const a = startA + (sweep * i) / steps;
-    const x = cx + halfW * Math.cos(a);
-    const y = cy + halfH * Math.sin(a);
-    path += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
-  }
-  const endA = startA + sweep;
-  const p1x = cx + halfW * Math.cos(endA);
-  const p1y = cy + halfH * Math.sin(endA);
-  const midX = (p0x + p1x) * 0.5;
-  const midY = (p0y + p1y) * 0.5;
-  const tdx = tailX - midX;
-  const tdy = tailY - midY;
-  const tLen = Math.max(1, Math.hypot(tdx, tdy));
-  const bend = Math.min(12, tLen * 0.14);
-  const perpX = (-tdy / tLen) * bend;
-  const perpY = (tdx / tLen) * bend;
-  const c1x = (p1x + tailX) * 0.5 + perpX;
-  const c1y = (p1y + tailY) * 0.5 + perpY;
-  const c2x = (p0x + tailX) * 0.5 + perpX * 0.7;
-  const c2y = (p0y + tailY) * 0.5 + perpY * 0.7;
-  return `${path} Q ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${tailX.toFixed(1)} ${tailY.toFixed(1)} Q ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p0x.toFixed(1)} ${p0y.toFixed(1)} Z`;
-}
-
-function drawThoughtCloud(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  halfW: number,
-  halfH: number,
-  tailX: number,
-  tailY: number,
-): void {
-  const puffs = 12;
-  ctx.beginPath();
-  for (let i = 0; i < puffs; i += 1) {
-    const a0 = (i / puffs) * Math.PI * 2;
-    const a1 = ((i + 1) / puffs) * Math.PI * 2;
-    const am = (a0 + a1) * 0.5;
-    const x0 = cx + halfW * 0.94 * Math.cos(a0);
-    const y0 = cy + halfH * 0.94 * Math.sin(a0);
-    const x1 = cx + halfW * 0.94 * Math.cos(a1);
-    const y1 = cy + halfH * 0.94 * Math.sin(a1);
-    const puffScale = 1.18;
-    const cpx = cx + halfW * puffScale * Math.cos(am);
-    const cpy = cy + halfH * puffScale * Math.sin(am);
-    if (i === 0) ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo(cpx, cpy, x1, y1);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  const dx = tailX - cx;
-  const dy = tailY - cy;
-  const norm = Math.hypot(dx / Math.max(1, halfW), dy / Math.max(1, halfH));
-  if (norm > 1.05) {
-    const edgeX = cx + dx / norm;
-    const edgeY = cy + dy / norm;
-    const baseR = Math.max(5, Math.min(13, Math.min(halfW, halfH) * 0.16));
-    const dots = [
-      { t: 0.28, r: baseR },
-      { t: 0.64, r: baseR * 0.72 },
-      { t: 0.96, r: baseR * 0.48 },
-    ];
-    for (const d of dots) {
-      ctx.beginPath();
-      ctx.arc(edgeX + (tailX - edgeX) * d.t, edgeY + (tailY - edgeY) * d.t, d.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
-}
-
 function drawTailHandle(ctx: CanvasRenderingContext2D, tx: number, ty: number): void {
   ctx.fillStyle = '#e40071';
   ctx.strokeStyle = '#ffffff';
@@ -383,7 +331,7 @@ function drawTailHandle(ctx: CanvasRenderingContext2D, tx: number, ty: number): 
   ctx.stroke();
 }
 
-/** Renders live vector speech bubbles, thought clouds, captions, and SFX onto a canvas. */
+/** Renders live vector speech bubbles, rectangular speech boxes, thought clouds, captions, floating text, and SFX. */
 export function renderSpeechBubbles(
   ctx: CanvasRenderingContext2D,
   bubbles: readonly ComicSpeechBubble[],
@@ -398,7 +346,7 @@ export function renderSpeechBubbles(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const isOval = b.kind !== 'sfx' && b.kind !== 'caption';
+    const isOval = b.kind === 'speech' || b.kind === 'thought' || b.kind === 'whisper';
     const padX = isOval ? Math.max(28, renderSize * 1.15) : Math.max(20, renderSize * 0.85);
     const padY = isOval ? Math.max(24, renderSize * 0.92) : Math.max(18, renderSize * 0.72);
     const lines = wrapTextLines(ctx, b.text, Math.max(60, b.width - padX * 2));
@@ -408,36 +356,45 @@ export function renderSpeechBubbles(
     const minNeededH = lines.length * lineHeight + padY * 2;
     const halfW = Math.round(Math.max(48, Math.max(b.width, minNeededW) * 0.5));
     const halfH = Math.round(Math.max(32, Math.max(b.height, minNeededH) * 0.5));
+    const skipFill = b.fillColor === 'transparent';
+    const startY = b.y - ((lines.length - 1) * lineHeight) / 2;
 
     if (b.kind === 'sfx') {
       ctx.lineWidth = Math.max(4, b.strokeWidth * 1.8);
-      ctx.strokeStyle = b.fillColor;
+      ctx.strokeStyle = skipFill ? '#ffffff' : b.fillColor;
       ctx.fillStyle = b.textColor;
       ctx.lineJoin = 'round';
-      const startY = b.y - ((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, idx) => {
         const ly = startY + idx * lineHeight;
-        ctx.strokeText(line, b.x, ly);
+        if (!skipFill) ctx.strokeText(line, b.x, ly);
         ctx.fillText(line, b.x, ly);
       });
+    } else if (b.kind === 'floating') {
+      if (b.tailX != null && b.tailY != null) {
+        ctx.strokeStyle = isSelected ? '#e40071' : (b.strokeColor || b.textColor);
+        ctx.lineWidth = Math.max(2.5, b.strokeWidth * 0.55);
+        ctx.lineCap = 'round';
+        drawFloatingTailLeader(ctx, b.x, b.y, halfW, halfH, b.tailX, b.tailY);
+        if (isSelected) drawTailHandle(ctx, b.tailX, b.tailY);
+      }
+      ctx.fillStyle = b.textColor;
+      lines.forEach((line, idx) => ctx.fillText(line, b.x, startY + idx * lineHeight));
     } else if (b.kind === 'caption') {
       ctx.fillStyle = b.fillColor;
       ctx.strokeStyle = isSelected ? '#e40071' : b.strokeColor;
-      ctx.lineWidth = Math.max(5, b.strokeWidth);
-      ctx.fillRect(b.x - halfW, b.y - halfH, halfW * 2, halfH * 2);
+      ctx.lineWidth = Math.max(4, b.strokeWidth);
+      if (!skipFill) ctx.fillRect(b.x - halfW, b.y - halfH, halfW * 2, halfH * 2);
       ctx.strokeRect(b.x - halfW, b.y - halfH, halfW * 2, halfH * 2);
       ctx.fillStyle = b.textColor;
-      const startY = b.y - ((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, b.x, startY + idx * lineHeight));
     } else if (b.kind === 'thought') {
       const tx = b.tailX ?? b.x;
       const ty = b.tailY ?? b.y + halfH + 38;
       ctx.fillStyle = b.fillColor;
       ctx.strokeStyle = isSelected ? '#e40071' : b.strokeColor;
-      ctx.lineWidth = Math.max(5, b.strokeWidth);
-      drawThoughtCloud(ctx, b.x, b.y, halfW, halfH, tx, ty);
+      ctx.lineWidth = Math.max(4, b.strokeWidth);
+      drawThoughtCloud(ctx, b.x, b.y, halfW, halfH, tx, ty, skipFill);
       ctx.fillStyle = b.textColor;
-      const startY = b.y - ((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, b.x, startY + idx * lineHeight));
       if (isSelected) drawTailHandle(ctx, tx, ty);
     } else {
@@ -445,22 +402,26 @@ export function renderSpeechBubbles(
       const ty = b.tailY ?? b.y + halfH + 34;
       ctx.fillStyle = b.fillColor;
       ctx.strokeStyle = isSelected ? '#e40071' : b.strokeColor;
-      ctx.lineWidth = Math.max(5, b.strokeWidth);
+      ctx.lineWidth = Math.max(4, b.strokeWidth);
+      ctx.lineJoin = b.kind === 'rect-speech' ? 'miter' : 'round';
       if (b.kind === 'whisper') ctx.setLineDash([10, 7]);
-      const d = buildUnifiedEllipseSpeechPath(b.x, b.y, halfW, halfH, tx, ty);
+      const d =
+        b.kind === 'rect-speech'
+          ? buildUnifiedRectSpeechPath(b.x, b.y, halfW, halfH, tx, ty)
+          : buildUnifiedEllipseSpeechPath(b.x, b.y, halfW, halfH, tx, ty);
       if (typeof Path2D !== 'undefined') {
         const path = new Path2D(d);
-        ctx.fill(path);
+        if (!skipFill) ctx.fill(path);
         ctx.stroke(path);
       } else {
         ctx.beginPath();
-        ctx.ellipse(b.x, b.y, halfW, halfH, 0, 0, Math.PI * 2);
-        ctx.fill();
+        if (b.kind === 'rect-speech') ctx.rect(b.x - halfW, b.y - halfH, halfW * 2, halfH * 2);
+        else ctx.ellipse(b.x, b.y, halfW, halfH, 0, 0, Math.PI * 2);
+        if (!skipFill) ctx.fill();
         ctx.stroke();
       }
       ctx.setLineDash([]);
       ctx.fillStyle = b.textColor;
-      const startY = b.y - ((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, idx) => ctx.fillText(line, b.x, startY + idx * lineHeight));
       if (isSelected) drawTailHandle(ctx, tx, ty);
     }
@@ -521,7 +482,7 @@ export function hitTestSpeechBubbles(
     if (hasTail && Math.hypot(canvasX - b.tailX!, canvasY - b.tailY!) <= tailRadius) {
       return { kind: 'tail', bubble: b };
     }
-    const isOval = b.kind !== 'sfx' && b.kind !== 'caption';
+    const isOval = b.kind === 'speech' || b.kind === 'thought' || b.kind === 'whisper';
     const renderSize = b.kind === 'sfx' ? b.fontSize * 1.18 : b.fontSize;
     const padX = isOval ? Math.max(28, renderSize * 1.15) : Math.max(20, renderSize * 0.85);
     const padY = isOval ? Math.max(24, renderSize * 0.92) : Math.max(18, renderSize * 0.72);

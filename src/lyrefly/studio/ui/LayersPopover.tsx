@@ -34,14 +34,16 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import AnchoredPopover from '../../../shared/components/AnchoredPopover';
 import AppSlider from '../../../shared/components/AppSlider';
 import type { BlendModeId, CanvasLayerSpec } from '../types';
+import { PaperColorRow } from './PaperColorRow';
 
 const BLEND_MODES: Array<{ id: BlendModeId; label: string }> = [
   { id: 'normal', label: 'Normal' }, { id: 'multiply', label: 'Multiply' }, { id: 'screen', label: 'Screen' },
-  { id: 'overlay', label: 'Overlay' }, { id: 'darken', label: 'Darken' }, { id: 'lighten', label: 'Lighten' },
-  { id: 'color-burn', label: 'Color burn' }, { id: 'color-dodge', label: 'Color dodge' },
-  { id: 'hard-light', label: 'Hard light' }, { id: 'soft-light', label: 'Soft light' },
-  { id: 'difference', label: 'Difference' }, { id: 'hue', label: 'Hue' },
-  { id: 'saturation', label: 'Saturation' }, { id: 'color', label: 'Color' }, { id: 'luminosity', label: 'Luminosity' },
+  { id: 'add', label: 'Add (Glow)' }, { id: 'overlay', label: 'Overlay' }, { id: 'darken', label: 'Darken' },
+  { id: 'lighten', label: 'Lighten' }, { id: 'color-burn', label: 'Color burn' },
+  { id: 'color-dodge', label: 'Color dodge' }, { id: 'hard-light', label: 'Hard light' },
+  { id: 'soft-light', label: 'Soft light' }, { id: 'difference', label: 'Difference' },
+  { id: 'hue', label: 'Hue' }, { id: 'saturation', label: 'Saturation' },
+  { id: 'color', label: 'Color' }, { id: 'luminosity', label: 'Luminosity' },
 ];
 
 type PendingLayerConfirm = 'clear' | 'delete' | 'flatten' | null;
@@ -51,6 +53,8 @@ export type LayersPopoverProps = {
   onClose: () => void;
   layers: CanvasLayerSpec[];
   activeLayerId: string;
+  paperColor?: string;
+  onChangePaperColor?: (hex: string) => void;
   layerThumbnails: Record<string, string>;
   onRefreshThumbnails: () => void;
   onSelectLayer: (layerId: string) => void;
@@ -72,6 +76,8 @@ export function LayersPopover({
   onClose,
   layers,
   activeLayerId,
+  paperColor = '#ffffff',
+  onChangePaperColor,
   layerThumbnails,
   onRefreshThumbnails,
   onSelectLayer,
@@ -96,25 +102,13 @@ export function LayersPopover({
   const soloPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soloTriggeredRef = useRef(false);
 
-  useEffect(() => {
-    if (open) onRefreshThumbnails();
-  }, [open, onRefreshThumbnails]);
-
-  useEffect(
-    () => () => {
-      if (soloPressTimerRef.current) clearTimeout(soloPressTimerRef.current);
-    },
-    [],
-  );
+  useEffect(() => { if (open) onRefreshThumbnails(); }, [open, onRefreshThumbnails]);
+  useEffect(() => () => { if (soloPressTimerRef.current) clearTimeout(soloPressTimerRef.current); }, []);
 
   const liveLayers = layers.filter((l) => !l.deletedAt);
-  const collapsedGroups = new Set(
-    liveLayers.filter((l) => l.kind === 'group' && l.collapsed).map((l) => l.id),
-  );
+  const collapsedGroups = new Set(liveLayers.filter((l) => l.kind === 'group' && l.collapsed).map((l) => l.id));
   // Display top-to-bottom like Procreate (index 0 is bottommost in document).
-  const displayLayers = [...liveLayers]
-    .reverse()
-    .filter((l) => !l.groupId || !collapsedGroups.has(l.groupId));
+  const displayLayers = [...liveLayers].reverse().filter((l) => !l.groupId || !collapsedGroups.has(l.groupId));
   const activeLayer = liveLayers.find((l) => l.id === activeLayerId) ?? liveLayers[0] ?? null;
 
   const activeIdxInDoc = activeLayer ? liveLayers.findIndex((l) => l.id === activeLayer.id) : -1;
@@ -122,13 +116,12 @@ export function LayersPopover({
     Boolean(activeLayer && activeLayer.kind !== 'group' && !activeLayer.locked) &&
     liveLayers.slice(0, Math.max(0, activeIdxInDoc)).some((l) => l.kind === 'raster' && !l.locked);
   const canFlatten = liveLayers.filter((l) => l.visible && !l.skipExport && l.kind !== 'group').length >= 2;
+  const thumbBgStyle =
+    paperColor && paperColor.toLowerCase() !== '#ffffff'
+      ? { backgroundColor: paperColor, backgroundImage: 'none' }
+      : undefined;
 
-  const handleClosePopover = (): void => {
-    setMoreAnchor(null);
-    setPendingConfirm(null);
-    onClose();
-  };
-
+  const handleClosePopover = (): void => { setMoreAnchor(null); setPendingConfirm(null); onClose(); };
   const confirmPendingAction = (): void => {
     if (!activeLayer || !pendingConfirm) return;
     if (pendingConfirm === 'clear') onClearLayer(activeLayer.id);
@@ -149,26 +142,12 @@ export function LayersPopover({
     >
       <div className="lyrefly-studio-popover__inner">
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-          <Typography variant="subtitle2" component="h3">
-            Layers
-          </Typography>
+          <Typography variant="subtitle2" component="h3">Layers</Typography>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            <IconButton
-              size="small"
-              aria-label="New layer group"
-              title="New layer group"
-              onClick={onAddGroupLayer}
-              data-testid="lyrefly-add-group-btn"
-            >
+            <IconButton size="small" aria-label="New layer group" title="New layer group" onClick={onAddGroupLayer} data-testid="lyrefly-add-group-btn">
               <CreateNewFolderIcon fontSize="small" />
             </IconButton>
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<AddIcon fontSize="small" />}
-              onClick={onAddRasterLayer}
-              data-testid="lyrefly-add-layer-btn"
-            >
+            <Button size="small" variant="outlined" startIcon={<AddIcon fontSize="small" />} onClick={onAddRasterLayer} data-testid="lyrefly-add-layer-btn">
               New layer
             </Button>
             <IconButton size="small" aria-label="Close layers popover" onClick={handleClosePopover}>
@@ -183,13 +162,8 @@ export function LayersPopover({
             const thumbUrl = layerThumbnails[layer.id];
             const isDropTarget = dropTargetId === layer.id && dragLayerId !== layer.id;
             const hasBadges =
-              layer.clippedToBelow ||
-              layer.locked ||
-              layer.isReference ||
-              layer.alphaLock ||
-              layer.nonPhotoBlue ||
-              layer.skipExport ||
-              layer.blendMode !== 'normal';
+              layer.clippedToBelow || layer.locked || layer.isReference || layer.alphaLock ||
+              layer.nonPhotoBlue || layer.skipExport || layer.blendMode !== 'normal';
             return (
               <li
                 key={layer.id}
@@ -199,9 +173,7 @@ export function LayersPopover({
                   layer.clippedToBelow ? 'lyrefly-layer-row--clipped' : '',
                   layer.groupId ? 'lyrefly-layer-row--grouped' : '',
                   isDropTarget ? 'lyrefly-layer-row--drop-target' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
+                ].filter(Boolean).join(' ')}
               >
                 {layer.kind === 'group' ? (
                   <IconButton
@@ -209,48 +181,30 @@ export function LayersPopover({
                     aria-label={layer.collapsed ? `Expand ${layer.name}` : `Collapse ${layer.name}`}
                     onClick={() => onUpdateLayer(layer.id, { collapsed: !layer.collapsed })}
                   >
-                    {layer.collapsed ? (
-                      <KeyboardArrowRightIcon fontSize="small" />
-                    ) : (
-                      <ExpandMoreIcon fontSize="small" />
-                    )}
+                    {layer.collapsed ? <KeyboardArrowRightIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
                   </IconButton>
                 ) : null}
                 <button
                   type="button"
                   draggable
                   onDragStart={() => setDragLayerId(layer.id)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (dragLayerId && dragLayerId !== layer.id) setDropTargetId(layer.id);
-                  }}
-                  onDragLeave={() => {
-                    if (dropTargetId === layer.id) setDropTargetId(null);
-                  }}
+                  onDragOver={(e) => { e.preventDefault(); if (dragLayerId && dragLayerId !== layer.id) setDropTargetId(layer.id); }}
+                  onDragLeave={() => { if (dropTargetId === layer.id) setDropTargetId(null); }}
                   onDrop={(e) => {
                     e.preventDefault();
-                    if (dragLayerId && dragLayerId !== layer.id) {
-                      onReorderLayer(dragLayerId, layer.id);
-                    }
-                    setDragLayerId(null);
-                    setDropTargetId(null);
+                    if (dragLayerId && dragLayerId !== layer.id) onReorderLayer(dragLayerId, layer.id);
+                    setDragLayerId(null); setDropTargetId(null);
                   }}
-                  onDragEnd={() => {
-                    setDragLayerId(null);
-                    setDropTargetId(null);
-                  }}
+                  onDragEnd={() => { setDragLayerId(null); setDropTargetId(null); }}
                   aria-pressed={selected}
                   className="lyrefly-layer-row__main"
-                  onClick={() => {
-                    setPendingConfirm(null);
-                    onSelectLayer(layer.id);
-                  }}
+                  onClick={() => { setPendingConfirm(null); onSelectLayer(layer.id); }}
                   data-testid={`lyrefly-layer-row-${layer.id}`}
                 >
                   {layer.kind === 'group' ? (
                     <FolderOpenIcon fontSize="small" className="lyrefly-layer-row__folder-icon" />
                   ) : (
-                    <span className="lyrefly-layer-thumb" aria-hidden="true">
+                    <span className="lyrefly-layer-thumb" style={thumbBgStyle} aria-hidden="true">
                       {thumbUrl ? <img src={thumbUrl} alt="" /> : null}
                     </span>
                   )}
@@ -592,6 +546,9 @@ export function LayersPopover({
               ) : null}
             </Menu>
           </Stack>
+        ) : null}
+        {onChangePaperColor ? (
+          <PaperColorRow paperColor={paperColor} onChangePaperColor={onChangePaperColor} />
         ) : null}
       </div>
     </AnchoredPopover>

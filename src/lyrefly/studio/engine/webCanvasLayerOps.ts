@@ -266,8 +266,10 @@ export function renderLayerThumbnails(deps: CompositeDeps, thumbSize = 40): Laye
       if (layer.kind === 'vector-panels') {
         tctx.save();
         for (const panel of layer.panels ?? []) {
-          tctx.strokeStyle = panel.borderColor || '#171717';
-          tctx.lineWidth = Math.max(1.25, panel.borderWidth * sx);
+          const borderless = panel.borderWidth <= 0;
+          tctx.strokeStyle = borderless ? 'rgba(23, 23, 23, 0.28)' : panel.borderColor || '#171717';
+          tctx.lineWidth = borderless ? 1 : Math.max(1.25, panel.borderWidth * sx);
+          tctx.setLineDash(borderless ? [2, 2] : []);
           tctx.fillStyle = 'rgba(23, 23, 23, 0.06)';
           if (panel.polygon && panel.polygon.length >= 3) {
             tctx.beginPath();
@@ -283,6 +285,7 @@ export function renderLayerThumbnails(deps: CompositeDeps, thumbSize = 40): Laye
             tctx.strokeRect(panel.x * sx, panel.y * sy, Math.max(2, panel.width * sx), Math.max(2, panel.height * sy));
           }
         }
+        tctx.setLineDash([]);
         tctx.restore();
       } else if (layer.kind === 'vector-letters') {
         tctx.save();
@@ -291,16 +294,25 @@ export function renderLayerThumbnails(deps: CompositeDeps, thumbSize = 40): Laye
           const ry = Math.max(2.5, b.height * sy * 0.5);
           const cx = b.x * sx;
           const cy = b.y * sy;
-          tctx.fillStyle = b.kind === 'caption' ? '#fff4cc' : '#ffffff';
+          if (b.kind === 'floating') {
+            tctx.strokeStyle = b.textColor || '#171717';
+            tctx.lineWidth = 1.5;
+            tctx.beginPath();
+            tctx.moveTo(cx - rx * 0.7, cy);
+            tctx.lineTo(cx + rx * 0.7, cy);
+            tctx.stroke();
+            continue;
+          }
+          tctx.fillStyle = b.fillColor === 'transparent' ? 'rgba(255,255,255,0)' : (b.fillColor || '#ffffff');
           tctx.strokeStyle = b.strokeColor || '#171717';
           tctx.lineWidth = 1.25;
           tctx.beginPath();
-          if (b.kind === 'caption' || b.kind === 'sfx') {
+          if (b.kind === 'caption' || b.kind === 'rect-speech' || b.kind === 'sfx') {
             tctx.rect(cx - rx, cy - ry, rx * 2, ry * 2);
           } else {
             tctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
           }
-          tctx.fill();
+          if (b.fillColor !== 'transparent') tctx.fill();
           tctx.stroke();
         }
         tctx.restore();

@@ -168,10 +168,12 @@ export function upsertGradientDragInDoc(
   color: string,
   p0: { x: number; y: number },
   p1: { x: number; y: number },
-  now = new Date().toISOString(),
+  opts: { kind?: 'linear' | 'radial'; clipped?: boolean; now?: string } = {},
 ): { doc: LyreflyCanvasDoc; gradientLayerId: string } {
+  const now = opts.now ?? new Date().toISOString();
+  const kind = opts.kind ?? 'linear';
   const config: LiveGradientConfig = {
-    kind: 'linear',
+    kind,
     x0: p0.x,
     y0: p0.y,
     x1: p1.x,
@@ -190,12 +192,12 @@ export function upsertGradientDragInDoc(
   const layers = [...doc.layers];
   const nextLayer: CanvasLayerSpec = {
     id: newId,
-    name: 'Gradient',
+    name: kind === 'radial' ? 'Radial glow' : 'Gradient',
     kind: 'live-gradient',
     visible: true,
     opacity: 0.9,
     blendMode: 'normal',
-    clippedToBelow: true,
+    clippedToBelow: opts.clipped ?? false,
     isReference: false,
     alphaLock: false,
     gradientConfig: config,
