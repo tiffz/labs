@@ -566,36 +566,19 @@ export default function DrawingStudio({
         onExportPsd={ctrl.exportCurrentPagePsd}
         onImportCanvasFile={ctrl.importCanvasFile}
         isLoadingDocument={isCanvasLoading}
-        onSendSketchToComic={
-          mode === 'sketch' && sketchSeedId
-            ? async (targetProject: ComicProject, kind) => {
-                await ctrl.flushSave();
-                const res = await sendSketchToComic(sketchSeedId, targetProject, kind);
-                if (res.pageNode) {
-                  setBookSheetOpen(false);
-                  navigateLyreflyHash(lyreflyDrawHref(targetProject.id, res.pageNode.id));
-                }
-              }
-            : undefined
-        }
-        onDeleteComic={
-          mode === 'comic' && project
-            ? async () => {
-                await deleteLyreflyProject(project);
-                navigateLyreflyHash(lyreflyGalleryHref());
-              }
-            : undefined
-        }
+        onSendSketchToComic={mode === 'sketch' && sketchSeedId ? async (targetProject: ComicProject, kind) => {
+          await ctrl.flushSave();
+          const res = await sendSketchToComic(sketchSeedId, targetProject, kind);
+          if (res.pageNode) { setBookSheetOpen(false); navigateLyreflyHash(lyreflyDrawHref(targetProject.id, res.pageNode.id)); }
+        } : undefined}
+        onDeleteComic={mode === 'comic' && project ? async () => {
+          await deleteLyreflyProject(project);
+          navigateLyreflyHash(lyreflyGalleryHref());
+        } : undefined}
       />
 
       {mode === 'comic' && project ? (
-        <LyreflyComicBookPreviewDialog
-          open={bookPreviewOpen}
-          onClose={() => setBookPreviewOpen(false)}
-          project={project}
-          pageNodes={orderedPages}
-          revisions={revisions}
-        />
+        <LyreflyComicBookPreviewDialog open={bookPreviewOpen} onClose={() => setBookPreviewOpen(false)} project={project} pageNodes={orderedPages} revisions={revisions} />
       ) : null}
     </div>
   );

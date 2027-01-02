@@ -487,13 +487,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private flattingTargetLayer(checkLock: boolean): CanvasLayerSpec | null {
     const cur = this.activeRasterLayer();
     if (!cur) return null;
-    const target = cur.isReference
-      ? (this.doc.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster') ?? cur)
-      : cur;
-    if (checkLock && isLayerEffectivelyLocked(this.doc, target)) {
-      this.callbacks.onNotice?.(`${target.name} is locked`);
-      return null;
-    }
+    const target = cur.isReference ? (this.doc.layers.find((l) => l.id === 'layer-flats' && !l.deletedAt && l.kind === 'raster') ?? cur) : cur;
+    if (checkLock && isLayerEffectivelyLocked(this.doc, target)) { this.callbacks.onNotice?.(`${target.name} is locked`); return null; }
     return target;
   }
   async huntMissedFlatPockets(): Promise<number> {
@@ -513,12 +508,10 @@ export class WebCanvasEngine implements CanvasEnginePort {
   private applyCompositeLayerOp(op: CompositeLayerOpResult | null): void {
     if (!op) return;
     this.quickShape.dismissSession();
-    const prevDoc = structuredClone(this.doc);
-    const prevActive = this.activeLayerId;
+    const prevDoc = structuredClone(this.doc); const prevActive = this.activeLayerId;
     this.doc = op.doc; this.activeLayerId = op.activeLayerId; this.structureEpoch += 1;
     this.history.pushComposite(op.label, prevDoc, prevActive, op.deltas);
-    this.callbacks.onDocChange?.(this.getDocument());
-    this.markDirtyAndRedraw();
+    this.callbacks.onDocChange?.(this.getDocument()); this.markDirtyAndRedraw();
   }
 
   duplicateLayer(layerId: string): void { this.applyCompositeLayerOp(duplicateLayerAtomic(this.doc, this.tiles, layerId)); }
