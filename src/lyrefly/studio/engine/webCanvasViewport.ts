@@ -17,9 +17,36 @@ export function screenPointToCanvas(
   const cy = clientY - rect.top - rect.height * 0.5 - transform.y;
   const cos = Math.cos(-transform.rotation);
   const sin = Math.sin(-transform.rotation);
+  const flip = transform.flipX ? -1 : 1;
   return {
-    x: (cx * cos - cy * sin) / transform.scale + docWidth * 0.5,
+    x: (flip * (cx * cos - cy * sin)) / transform.scale + docWidth * 0.5,
     y: (cx * sin + cy * cos) / transform.scale + docHeight * 0.5,
+  };
+}
+
+/**
+ * Computes a new `ViewportTransform` that keeps `canvasPt` pinned at
+ * viewport-center-relative `(anchorOffsetX, anchorOffsetY)` after changing scale, rotation, or flipX.
+ */
+export function anchorViewportTransform(
+  next: Pick<ViewportTransform, 'scale' | 'rotation' | 'flipX'>,
+  canvasPt: { x: number; y: number },
+  docWidth: number,
+  docHeight: number,
+  anchorOffsetX: number,
+  anchorOffsetY: number,
+): ViewportTransform {
+  const flip = next.flipX ? -1 : 1;
+  const u = (canvasPt.x - docWidth * 0.5) * flip;
+  const v = canvasPt.y - docHeight * 0.5;
+  const cos = Math.cos(next.rotation);
+  const sin = Math.sin(next.rotation);
+  return {
+    x: anchorOffsetX - next.scale * (u * cos - v * sin),
+    y: anchorOffsetY - next.scale * (u * sin + v * cos),
+    scale: next.scale,
+    rotation: next.rotation,
+    flipX: Boolean(next.flipX),
   };
 }
 
@@ -29,7 +56,7 @@ export function computeFitToViewTransform(
   docHeight: number,
   pad = 44,
 ): ViewportTransform {
-  if (!hostEl) return { x: 0, y: 0, scale: 0.5, rotation: 0 };
+  if (!hostEl) return { x: 0, y: 0, scale: 0.5, rotation: 0, flipX: false };
   const rect = hostEl.getBoundingClientRect();
   const rail =
     (typeof hostEl.closest === 'function'
@@ -55,7 +82,7 @@ export function computeFitToViewTransform(
   const scale = Math.min(availW / Math.max(1, docWidth), availH / Math.max(1, docHeight));
   const offsetX = (leftPad - rightPad) * 0.5;
   const offsetY = (topPad - bottomPad) * 0.5;
-  return { x: offsetX, y: offsetY, scale: Math.max(0.12, Math.min(2, scale)), rotation: 0 };
+  return { x: offsetX, y: offsetY, scale: Math.max(0.12, Math.min(2, scale)), rotation: 0, flipX: false };
 }
 
 export function sampleCanvasPixelHex(

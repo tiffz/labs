@@ -50,7 +50,6 @@ import {
   type ToolId,
 } from '../types';
 import {
-  applyComicPanelGrid,
   dropComicSpeechBubble,
   exportEnginePageToPng,
   exportEnginePageToPsd,
@@ -63,6 +62,7 @@ import { useStudioFlatting } from './useStudioFlatting';
 import { useStudioLayersAndColors } from './useStudioLayersAndColors';
 import { useStudioQuickShape } from './useStudioQuickShape';
 import { useStudioShortcuts } from './useStudioShortcuts';
+import { useStudioViewAndPanels } from './useStudioViewAndPanels';
 
 const DEFAULT_FLATTING: FlattingOptions = {
   color: '#171717',
@@ -81,6 +81,9 @@ const DEFAULT_TEXTURE: LiveTextureConfig = {
   density: 0.42,
   color: '#171717',
 };
+
+const DEFAULT_ERASER_BRUSH: BrushPreset =
+  BUILT_IN_BRUSHES.find((b) => b.kind === 'eraser') ?? BUILT_IN_BRUSHES[BUILT_IN_BRUSHES.length - 1]!;
 
 const BLEED_GUIDES_STORAGE_KEY = 'lyrefly:showBleedGuides';
 function readStoredBleedGuides(): boolean {
@@ -114,7 +117,8 @@ export function useDrawingStudioController({
   const projectRef = useRef(project);
   const activePageRef = useRef(activePage);
   const loadedTargetKeyRef = useRef<string | null>(null);
-  const lastDrawingBrushRef = useRef<BrushPreset>(BUILT_IN_BRUSHES[0]!);
+  const lastDrawingBrushRef = useRef<BrushPreset>(structuredClone(BUILT_IN_BRUSHES[0]!));
+  const lastEraserBrushRef = useRef<BrushPreset>(structuredClone(DEFAULT_ERASER_BRUSH));
 
   useEffect(() => {
     projectRef.current = project;
@@ -154,6 +158,8 @@ export function useDrawingStudioController({
   const recordStrokeRef = useRef(brushQa.recordStrokeIfActive);
   const setColorRef = useRef(layersAndColors.setColor);
   const showNoticeRef = useRef(layersAndColors.showEngineNotice);
+  const toggleCleanRef = useRef<() => void>(() => {});
+  const syncFitScaleRef = useRef<() => void>(() => {});
   useEffect(() => {
     recordStrokeRef.current = brushQa.recordStrokeIfActive;
     setColorRef.current = layersAndColors.setColor;
@@ -263,6 +269,7 @@ export function useDrawingStudioController({
         setActiveToolState('pen');
       },
       onNotice: (msg) => showNoticeRef.current(msg),
+      onToggleCleanCanvas: () => toggleCleanRef.current(),
       onStrokeComplete: (layerId, stroke) => {
         recordStrokeRef.current(stroke);
         const pageId = activePageIdRef.current;
@@ -364,6 +371,7 @@ export function useDrawingStudioController({
       if (cancelled) return;
       loadedTargetKeyRef.current = targetKey;
       engine.fitToView();
+      syncFitScaleRef.current();
       setLoadErrorState(null);
       setLoadedTargetKey(targetKey);
       const inksId =
@@ -425,6 +433,12 @@ export function useDrawingStudioController({
         engineRef.current?.setBrush(lastDrawingBrushRef.current);
         return lastDrawingBrushRef.current;
       });
+    } else if (tool === 'eraser') {
+      setActiveBrushState((prev) => {
+        if (prev.kind === 'eraser') return prev;
+        engineRef.current?.setBrush(lastEraserBrushRef.current);
+        return lastEraserBrushRef.current;
+      });
     }
     setActiveToolState(tool);
     engineRef.current?.setTool(tool);
@@ -444,7 +458,8 @@ export function useDrawingStudioController({
 
   const selectBrush = useCallback((brush: BrushPreset) => {
     const cloned = structuredClone(brush);
-    if (cloned.kind !== 'eraser') lastDrawingBrushRef.current = cloned;
+    if (cloned.kind === 'eraser') lastEraserBrushRef.current = cloned;
+    else lastDrawingBrushRef.current = cloned;
     setActiveBrushState(cloned);
     engineRef.current?.setBrush(cloned);
     const tool: ToolId = cloned.kind === 'eraser' ? 'eraser' : 'pen';
@@ -455,7 +470,8 @@ export function useDrawingStudioController({
   const tuneBrushParams = useCallback((patch: Partial<BrushPhysicsParams>) => {
     setActiveBrushState((prev) => {
       const next: BrushPreset = { ...prev, params: { ...prev.params, ...patch } };
-      if (next.kind !== 'eraser') lastDrawingBrushRef.current = next;
+      if (next.kind === 'eraser') lastEraserBrushRef.current = next;
+      else lastDrawingBrushRef.current = next;
       engineRef.current?.setBrush(next);
       return next;
     });
@@ -470,39 +486,41 @@ export function useDrawingStudioController({
   }, []);
 
   const flatting = useStudioFlatting(
-    engineRef, layersAndColors.activeColor, flattingOptions, updateFlattingOptions, layersAndColors.showEngineNotice,
+    engineRef, layersAndColors.activeColor, flattingOptions, layersAndColors.showEngineNotice,
   );
   const quickShape = useStudioQuickShape(engineRef);
+  const viewPanels = useStudioViewAndPanels({
+    engineRef, effectiveKit, showNotice: layersAndColors.showEngineNotice, scheduleSave,
+  });
+  useEffect(() => {
+    toggleCleanRef.current = viewPanels.toggleCleanCanvas;
+    syncFitScaleRef.current = viewPanels.syncFitScale;
+  }, [viewPanels.syncFitScale, viewPanels.toggleCleanCanvas]);
 
   useStudioShortcuts({
-    engineRef, brushSize: activeBrush.params.size, setTool, tuneBrushParams, onSwapColors: layersAndColors.swapColors,
+    engineRef, activeTool, brushSize: activeBrush.params.size, setTool, tuneBrushParams,
+    onSwapColors: layersAndColors.swapColors,
+    onToggleFlipHorizontal: viewPanels.toggleFlipHorizontal,
+    onToggleCleanCanvas: viewPanels.toggleCleanCanvas,
   });
 
   return {
     doc, snapshot, activeTool, setTool,
-    activeColor: layersAndColors.activeColor,
-    previousColor: layersAndColors.previousColor,
-    recentColors: layersAndColors.recentColors,
-    setColor, swapColors: layersAndColors.swapColors,
-    gradientColorEnd, setGradientColorEnd,
+    activeColor: layersAndColors.activeColor, previousColor: layersAndColors.previousColor, recentColors: layersAndColors.recentColors,
+    setColor, swapColors: layersAndColors.swapColors, gradientColorEnd, setGradientColorEnd,
     brushes, activeBrush, selectBrush, tuneBrushParams,
-    flattingOptions, updateFlattingOptions, flatting, quickShape,
-    textureConfig,
+    flattingOptions, updateFlattingOptions, flatting, quickShape, textureConfig,
     setTextureConfig: (patch: Partial<LiveTextureConfig>) => setTextureConfigState((prev) => ({ ...prev, ...patch })),
     customTextures,
     uploadCustomTexture: async (file: File) => {
-      const saved = await saveCustomTextureFile(file);
-      await refreshLibraries();
+      const saved = await saveCustomTextureFile(file); await refreshLibraries();
       setTextureConfigState((prev) => ({ ...prev, kind: 'image', textureAssetId: saved.id }));
     },
     deleteCustomTexture: async (id: string) => { await deleteStudioTexture(id); await refreshLibraries(); },
     importBrushFile: async (file: File) => {
-      const imported = file.name.toLowerCase().endsWith('.abr')
-        ? await importPhotoshopAbrFile(file)
-        : await importProcreateBrushFile(file);
+      const imported = file.name.toLowerCase().endsWith('.abr') ? await importPhotoshopAbrFile(file) : await importProcreateBrushFile(file);
       if (imported.length === 0) throw new Error('No brushes found inside that file.');
-      const saved = await saveImportedBrushes(imported);
-      await refreshLibraries();
+      const saved = await saveImportedBrushes(imported); await refreshLibraries();
       if (saved[0]) selectBrush(saved[0]);
     },
     deleteCustomBrush: async (id: string) => {
@@ -512,8 +530,7 @@ export function useDrawingStudioController({
     penOnlyMode,
     togglePenOnlyMode: () => {
       setPenOnlyModeState((prev) => {
-        const next = !prev;
-        engineRef.current?.setPenOnlyMode(next);
+        const next = !prev; engineRef.current?.setPenOnlyMode(next);
         layersAndColors.showEngineNotice(next ? 'Stylus-only lock on (finger touch ignored)' : 'Stylus-only lock off');
         return next;
       });
@@ -524,20 +541,21 @@ export function useDrawingStudioController({
       try { window.localStorage.setItem(BLEED_GUIDES_STORAGE_KEY, next ? '1' : '0'); } catch { /* ignore */ }
     },
     clipToPanels,
-    toggleClipToPanels: (enabled: boolean) => {
-      setClipToPanelsState(enabled); engineRef.current?.setClipToPanels(enabled); void flushSave();
-    },
+    toggleClipToPanels: (enabled: boolean) => { setClipToPanelsState(enabled); engineRef.current?.setClipToPanels(enabled); void flushSave(); },
     saving, multiTabNotice, engineNotice: layersAndColors.engineNotice, hasLayerStrokeLog,
     undo: () => { engineRef.current?.undo(); void flushSave(); },
     redo: () => { engineRef.current?.redo(); void flushSave(); },
-    fitToView: () => { engineRef.current?.fitToView(); layersAndColors.showEngineNotice('Fit page to screen'); },
+    fitToView: viewPanels.fitToView, fitScale: viewPanels.fitScale,
+    cleanCanvas: viewPanels.cleanCanvas, exitCleanCanvas: viewPanels.exitCleanCanvas,
+    toggleFlipHorizontal: viewPanels.toggleFlipHorizontal, resetRotation: viewPanels.resetRotation,
+    activePanelPresetId: viewPanels.activePanelPresetId, panelGutterPx: viewPanels.panelGutterPx,
+    panelBorderPx: viewPanels.panelBorderPx, updatePanelStyle: viewPanels.updatePanelStyle,
+    applyPanelPreset: viewPanels.applyPanelPreset, clearPanels: viewPanels.clearPanels,
     setActiveLayer: (id: string) => {
       engineRef.current?.setActiveLayer(id);
       const pageId = activePageIdRef.current;
       if (pageId) {
-        void loadCanvasStrokeLog(pageId, id).then((rows) => {
-          if (activePageIdRef.current === pageId) setHasLayerStrokeLog(rows.length > 0);
-        });
+        void loadCanvasStrokeLog(pageId, id).then((rows) => { if (activePageIdRef.current === pageId) setHasLayerStrokeLog(rows.length > 0); });
       }
     },
     layerThumbnails: layersAndColors.layerThumbnails, refreshLayerThumbnails: layersAndColors.refreshLayerThumbnails,
@@ -546,16 +564,11 @@ export function useDrawingStudioController({
     reorderLayer: layersAndColors.reorderLayer, duplicateLayer: layersAndColors.duplicateLayer,
     mergeLayerDown: layersAndColors.mergeLayerDown, flattenVisibleLayers: layersAndColors.flattenVisibleLayers,
     soloLayer: layersAndColors.soloLayer, clearLayer: layersAndColors.clearLayer, deleteLayer: layersAndColors.deleteLayer,
-    clearPanels: () => {
-      const panelsLayer = engineRef.current?.getDocument().layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt);
-      if (panelsLayer) engineRef.current?.setPanels(panelsLayer.id, []);
-    },
     upsertBubble: (layerId: string, bubble: ComicSpeechBubble) => engineRef.current?.upsertBubble(layerId, bubble),
     deleteBubble: (layerId: string, bubbleId: string) => engineRef.current?.deleteBubble(layerId, bubbleId),
     selectBubble: (bubbleId: string | null) => engineRef.current?.selectBubble(bubbleId),
     retuneCurrentLayerInk: async () => {
-      const engine = engineRef.current;
-      const pageId = activePageIdRef.current;
+      const engine = engineRef.current; const pageId = activePageIdRef.current;
       if (!engine || !pageId) return;
       const strokes = await loadCanvasStrokeLog(pageId, snapshot.activeLayerId);
       if (strokes.length === 0) return;
@@ -572,9 +585,6 @@ export function useDrawingStudioController({
       insertLiveGradientLayer(engineRef.current, snapshot.activeLayerId, layersAndColors.activeColor, gradientColorEnd);
       setTool('gradient'); scheduleSave();
     },
-    applyPanelPreset: (rows: readonly number[]) => {
-      if (engineRef.current) { applyComicPanelGrid(engineRef.current, rows, effectiveKit); scheduleSave(); }
-    },
     addBubble: (input: { kind: ComicBubbleKind; text?: string; speaker?: string; scriptBlockId?: string }) => {
       if (engineRef.current) { dropComicSpeechBubble(engineRef.current, input, effectiveKit); setTool('letter'); scheduleSave(); }
     },
@@ -582,14 +592,8 @@ export function useDrawingStudioController({
     exportCurrentPagePsd: async () => { if (engineRef.current) await exportEnginePageToPsd(engineRef.current, project, activePage, sketchTitle); },
     importCanvasFile: async (file: File) => { if (engineRef.current) { await importFileIntoEngine(engineRef.current, file); await flushSave(); } },
     loadError: loadErrorState?.key === expectedTargetKey ? loadErrorState.message : null,
-    retryLoad: () => {
-      loadedTargetKeyRef.current = null;
-      setLoadErrorState(null);
-      setLoadRetryNonce((n) => n + 1);
-    },
-    isLoadingDocument: Boolean(
-      expectedTargetKey && loadedTargetKey !== expectedTargetKey && loadErrorState?.key !== expectedTargetKey,
-    ),
+    retryLoad: () => { loadedTargetKeyRef.current = null; setLoadErrorState(null); setLoadRetryNonce((n) => n + 1); },
+    isLoadingDocument: Boolean(expectedTargetKey && loadedTargetKey !== expectedTargetKey && loadErrorState?.key !== expectedTargetKey),
     brushQa, flushSave,
   };
 }

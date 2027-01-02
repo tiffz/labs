@@ -20,9 +20,24 @@ export function ScriptRichTextEditor({ value, onChange, disabled }: ScriptRichTe
         event.preventDefault();
       }
     };
+    const onMouseDown = (event: MouseEvent): void => {
+      if (disabled) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('button, input, textarea, select, a, .ProseMirror')) return;
+      const pm = el.querySelector<HTMLElement>('.ProseMirror');
+      if (pm) {
+        event.preventDefault();
+        pm.focus();
+      }
+    };
     el.addEventListener('keydown', onKeyDown);
-    return () => el.removeEventListener('keydown', onKeyDown);
-  }, []);
+    el.addEventListener('mousedown', onMouseDown);
+    return () => {
+      el.removeEventListener('keydown', onKeyDown);
+      el.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [disabled]);
 
   return (
     <div
@@ -52,6 +67,13 @@ export function ScriptRichTextEditor({ value, onChange, disabled }: ScriptRichTe
             fontSize: '1rem',
             lineHeight: 1.65,
             fontFamily: 'inherit',
+            display: 'flex',
+            flexDirection: 'column',
+            cursor: 'text',
+          },
+          '& .ProseMirror': {
+            flex: 1,
+            minHeight: '100%',
           },
         }}
       />

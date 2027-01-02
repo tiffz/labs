@@ -66,7 +66,7 @@ export function ShelfResumeCard({
         {thumbUrl ? <img src={thumbUrl} alt="" /> : <span>{initial}</span>}
       </div>
       <div className="lyrefly-resume-banner__copy">
-        <span className="lyrefly-resume-banner__eyebrow">Continue drawing</span>
+        <span className="lyrefly-resume-banner__eyebrow">Continue</span>
         <strong>
           {session.title}
           {session.kind === 'comic' ? ` · ${session.pageLabel}` : ''}
@@ -77,10 +77,11 @@ export function ShelfResumeCard({
         variant="contained"
         endIcon={<ArrowForwardIcon fontSize="small" />}
         onClick={onResume}
+        aria-label={`Resume ${session.title}`}
         sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
         data-testid="lyrefly-continue-drawing-btn"
       >
-        Resume canvas
+        Resume
       </Button>
     </section>
   );

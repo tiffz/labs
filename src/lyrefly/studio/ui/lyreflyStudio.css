@@ -76,6 +76,7 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--lyrefly-muted);
+  white-space: nowrap;
 }
 
 .lyrefly-shelf-intro {
@@ -251,6 +252,19 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.lyrefly-comic-card__cover-wrap {
+  width: 100%;
+}
+
+.lyrefly-comic-card__footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
   min-width: 0;
 }
 
@@ -267,18 +281,27 @@
   color: inherit;
 }
 
+.lyrefly-comic-card__footer .lyrefly-comic-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.lyrefly-comic-card__footer .lyrefly-comic-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
 .lyrefly-comic-card__text {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  padding-right: 2rem;
   min-width: 0;
 }
 
 .lyrefly-comic-card__menu-btn {
-  position: absolute;
-  right: -4px;
-  bottom: 0;
+  flex-shrink: 0;
 }
 
 .lyrefly-comic-card--new {
@@ -594,7 +617,9 @@
   height: 24px;
   border-radius: 999px;
   border: 2px solid var(--lyrefly-ink);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.85),
+    inset 0 0 0 2.5px rgba(23, 23, 23, 0.22);
 }
 
 .lyrefly-studio-notice {
@@ -632,7 +657,8 @@
   flex-direction: column;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.55rem 0.3rem;
+  min-width: 52px;
+  padding: 0.55rem 0.4rem;
   background: rgba(255, 255, 255, 0.95);
   border: 1px solid var(--lyrefly-border-strong);
   border-radius: 12px;
@@ -1018,6 +1044,30 @@
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 1600;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.lyrefly-colordrop-orb--settled {
+  transform: translate(-50%, -50%) scale(1.16);
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4.5px var(--lyrefly-accent),
+    0 6px 18px rgba(228, 0, 113, 0.3);
+}
+
+.lyrefly-brush-live-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  margin-bottom: 0.45rem;
+  padding: 0 0.35rem;
+  border-radius: 8px;
+  border: 1px solid var(--lyrefly-border);
+  background: var(--lyrefly-surface-subtle);
+  color: var(--lyrefly-ink);
 }
 
 .lyrefly-tool-grid {
@@ -1159,7 +1209,9 @@
   height: 36px;
   border: 1px solid var(--lyrefly-border-control);
   border-radius: var(--lyrefly-radius);
-  box-shadow: inset 0 0 0 2px #ffffff;
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    inset 0 0 0 3px rgba(23, 23, 23, 0.16);
   overflow: hidden;
   cursor: pointer;
   flex-shrink: 0;
@@ -1193,6 +1245,7 @@
   height: 28px;
   border-radius: 999px;
   border: 1.5px solid var(--lyrefly-border-control);
+  box-shadow: inset 0 0 0 1px rgba(23, 23, 23, 0.14);
   cursor: pointer;
 }
 
@@ -1426,6 +1479,7 @@
 
 .lyrefly-drawer-script-editor .lyrefly-script-split {
   grid-template-columns: 1fr;
+  flex: 0 0 auto;
   min-height: 0;
   gap: 0.9rem;
 }
@@ -1434,6 +1488,14 @@
   .lyrefly-script-split__editor
   .lyrefly-script-rich-editor {
   min-height: 180px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.lyrefly-drawer-script-editor .shared-rich-text-surface,
+.lyrefly-drawer-script-editor .ProseMirror {
+  min-height: 170px;
+  height: auto;
 }
 
 .lyrefly-drawer-script-editor .ProseMirror ul {
@@ -1723,6 +1785,7 @@
   text-decoration: underline;
 }
 
+/* 760px: collapse studio drawers into overlays and tighten rail padding just above StudioTopBar's 720px compact phone bar. */
 @media (max-width: 760px) {
   .lyrefly-studio-drawer {
     position: absolute;
@@ -1744,6 +1807,81 @@
     width: 36px;
     height: 36px;
   }
+}
+
+.lyrefly-drawing-studio--clean .lyrefly-studio-topbar,
+.lyrefly-drawing-studio--clean .lyrefly-studio-rail,
+.lyrefly-drawing-studio--clean .lyrefly-pocket-bar {
+  display: none;
+}
+
+.lyrefly-clean-exit-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--lyrefly-border-strong);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--lyrefly-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+}
+
+.lyrefly-clean-exit-btn:hover {
+  border-color: var(--lyrefly-ink);
+}
+
+.lyrefly-view-hud {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--lyrefly-border-strong);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(8px);
+}
+
+.lyrefly-drawing-studio--pocket .lyrefly-view-hud {
+  bottom: 64px;
+}
+
+.lyrefly-view-hud__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 26px;
+  padding: 0.15rem 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lyrefly-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.lyrefly-view-hud__btn:hover {
+  background: var(--lyrefly-surface-subtle);
+}
+
+.lyrefly-view-hud__btn--accent {
+  background: var(--labs-selection-secondary-bg);
+  color: var(--labs-selection-secondary-text);
 }
 
 @media (max-width: 599px) {
@@ -1813,7 +1951,7 @@
 
   .lyrefly-swatch-btn,
   .lyrefly-swatch-add {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
 }

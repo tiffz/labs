@@ -35,14 +35,14 @@ test.describe('Lyrefly Frontier Flatting', () => {
       await page.mouse.up();
     };
 
-    // 1. Draw an inked comic box (160x160 CSS px) with a deliberate ~15 canvas-px open gap on the bottom edge
-    // (at ~0.43x fitToView scale, 10 CSS px center-to-center minus ~8 canvas-px stroke width leaves a ~15 canvas-px gap).
+    // 1. Draw an inked comic box (160x160 CSS px) with a deliberate ~14-18 canvas-px open gap on the bottom edge
+    // (at ~0.30–0.43x fitToView scale, 8 CSS px center-to-center minus stroke width leaves a ~12–19 canvas-px gap).
     const half = 80;
     await strokeLine(cx - half, cy - half, cx + half, cy - half);
     await strokeLine(cx - half, cy - half, cx - half, cy + half);
     await strokeLine(cx + half, cy - half, cx + half, cy + half);
-    await strokeLine(cx - half, cy + half, cx - 5, cy + half);
-    await strokeLine(cx + 5, cy + half, cx + half, cy + half);
+    await strokeLine(cx - half, cy + half, cx - 4, cy + half);
+    await strokeLine(cx + 4, cy + half, cx + half, cy + half);
 
     // 2. Switch active layer to Flats (Inks stays Reference).
     await page.getByTestId('lyrefly-studio-tool-layers').click();

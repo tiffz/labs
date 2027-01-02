@@ -52,6 +52,7 @@ export interface CanvasEngineCallbacks {
   onStrokeComplete?: (layerId: string, stroke: RawInkStroke) => void;
   onBubbleSelected?: (bubbleId: string | null) => void;
   onNotice?: (message: string) => void;
+  onToggleCleanCanvas?: () => void;
 }
 
 export interface DocumentUpdateOptions {

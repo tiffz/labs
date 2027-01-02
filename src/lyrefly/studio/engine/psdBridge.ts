@@ -108,6 +108,7 @@ export async function exportCanvasDocToPsd(
           name: spec.name,
           hidden: !spec.visible,
           opacity: spec.opacity,
+          blendMode: 'pass through',
           opened: !spec.collapsed,
           children: [],
         };
@@ -139,9 +140,20 @@ export async function exportCanvasDocToPsd(
       }
     }
 
+    const dpi = Math.max(72, Math.round(doc.dpi || 300));
     const buffer = writePsd({
       width: doc.width,
       height: doc.height,
+      imageResources: {
+        resolutionInfo: {
+          horizontalResolution: dpi,
+          horizontalResolutionUnit: 'PPI',
+          widthUnit: 'Inches',
+          verticalResolution: dpi,
+          verticalResolutionUnit: 'PPI',
+          heightUnit: 'Inches',
+        },
+      },
       canvas: compositeCanvas,
       children,
     });
@@ -151,32 +163,91 @@ export async function exportCanvasDocToPsd(
   }
 }
 
+export interface ImportedPsdGroup {
+  id: string;
+  name: string;
+  visible: boolean;
+  opacity: number;
+  collapsed: boolean;
+}
+
 export interface ImportedPsdLayer {
   name: string;
   visible: boolean;
   opacity: number;
   blendMode: BlendModeId;
   clippedToBelow: boolean;
+  groupId?: string;
   png: SerializedImageBytes;
 }
 
 export interface ImportedPsdResult {
   width: number;
   height: number;
+  dpi: number;
+  groups: ImportedPsdGroup[];
   layers: ImportedPsdLayer[];
 }
 
 const MAX_IMPORT_PIXELS = 12_000_000;
 
-/** Parses a Procreate or Photoshop `.psd` file into individual Lyrefly raster PNG layers. */
+function applyPsdLayerMask(
+  targetCtx: CanvasRenderingContext2D,
+  mask: NonNullable<AgPsdLayer['mask']>,
+  targetW: number,
+  targetH: number,
+  scale: number,
+): void {
+  if (mask.disabled || !mask.canvas) return;
+  const maskBuf = document.createElement('canvas');
+  maskBuf.width = targetW;
+  maskBuf.height = targetH;
+  try {
+    const mctx = maskBuf.getContext('2d');
+    if (!mctx) return;
+    const defaultVal = mask.defaultColor === 0 ? 0 : 255;
+    mctx.fillStyle = `rgb(${defaultVal},${defaultVal},${defaultVal})`;
+    mctx.fillRect(0, 0, targetW, targetH);
+    mctx.drawImage(
+      mask.canvas,
+      (mask.left ?? 0) * scale,
+      (mask.top ?? 0) * scale,
+      mask.canvas.width * scale,
+      mask.canvas.height * scale,
+    );
+    const imgData = mctx.getImageData(0, 0, targetW, targetH);
+    const px = imgData.data;
+    // Convert PSD grayscale mask luminance into alpha for destination-in compositing.
+    for (let i = 0; i < px.length; i += 4) {
+      const lum = px[i] ?? 255;
+      px[i + 3] = lum;
+    }
+    mctx.putImageData(imgData, 0, 0);
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = 'destination-in';
+    targetCtx.drawImage(maskBuf, 0, 0);
+    targetCtx.restore();
+  } finally {
+    releaseCanvas(maskBuf);
+  }
+}
+
+/** Parses a Procreate or Photoshop `.psd` file into individual Lyrefly raster PNG layers (preserving groups & pixel masks). */
 export async function importPsdFile(buffer: ArrayBuffer): Promise<ImportedPsdResult> {
   const { readPsd } = await import('ag-psd');
   const psd = readPsd(buffer);
   const out: ImportedPsdLayer[] = [];
+  const groups: ImportedPsdGroup[] = [];
   const psdCanvasesToRelease: HTMLCanvasElement[] = [];
 
   const srcW = Math.max(1, psd.width);
   const srcH = Math.max(1, psd.height);
+  const resInfo = psd.imageResources?.resolutionInfo;
+  const rawDpi = resInfo?.horizontalResolution;
+  const dpi =
+    typeof rawDpi === 'number' && Number.isFinite(rawDpi) && rawDpi > 0
+      ? Math.round(resInfo?.horizontalResolutionUnit === 'PPCM' ? rawDpi * 2.54 : rawDpi)
+      : 300;
   const scale = srcW * srcH > MAX_IMPORT_PIXELS ? Math.sqrt(MAX_IMPORT_PIXELS / (srcW * srcH)) : 1;
   const targetW = Math.max(1, Math.round(srcW * scale));
   const targetH = Math.max(1, Math.round(srcH * scale));
@@ -185,6 +256,7 @@ export async function importPsdFile(buffer: ArrayBuffer): Promise<ImportedPsdRes
     children: typeof psd.children,
     parentVisible = true,
     parentOpacity = 1,
+    activeGroupId?: string,
   ): Promise<void> => {
     if (!children) return;
     let prevSiblingImported = false;
@@ -193,8 +265,19 @@ export async function importPsdFile(buffer: ArrayBuffer): Promise<ImportedPsdRes
       const childOpacity = typeof child.opacity === 'number' ? child.opacity : 1;
       const effectiveOpacity = Math.max(0, Math.min(1, parentOpacity * childOpacity));
       if (child.canvas) psdCanvasesToRelease.push(child.canvas);
+      if (child.mask?.canvas) psdCanvasesToRelease.push(child.mask.canvas);
       if (child.children && child.children.length > 0) {
-        await collect(child.children, visible, effectiveOpacity);
+        const groupId = activeGroupId ?? `psd-grp-${crypto.randomUUID().slice(0, 8)}`;
+        if (!activeGroupId) {
+          groups.push({
+            id: groupId,
+            name: child.name?.trim() || `Group ${groups.length + 1}`,
+            visible,
+            opacity: Math.max(0, Math.min(1, childOpacity)),
+            collapsed: child.opened === false,
+          });
+        }
+        await collect(child.children, visible, activeGroupId ? effectiveOpacity : 1, groupId);
         prevSiblingImported = false;
         continue;
       }
@@ -215,14 +298,16 @@ export async function importPsdFile(buffer: ArrayBuffer): Promise<ImportedPsdRes
             child.canvas.width * scale,
             child.canvas.height * scale,
           );
+          if (child.mask) applyPsdLayerMask(ctx, child.mask, targetW, targetH, scale);
         }
         const bytes = await canvasToPngBytes(full);
         out.push({
           name: child.name?.trim() || `Layer ${out.length + 1}`,
-          visible,
-          opacity: effectiveOpacity,
+          visible: activeGroupId ? !child.hidden : visible,
+          opacity: activeGroupId ? Math.max(0, Math.min(1, childOpacity)) : effectiveOpacity,
           blendMode: fromPsdBlendMode(child.blendMode),
           clippedToBelow: Boolean(child.clipping) && prevSiblingImported,
+          groupId: activeGroupId,
           png: { bytes, mimeType: 'image/png' },
         });
         prevSiblingImported = true;
@@ -254,7 +339,7 @@ export async function importPsdFile(buffer: ArrayBuffer): Promise<ImportedPsdRes
         releaseCanvas(full);
       }
     }
-    return { width: targetW, height: targetH, layers: out };
+    return { width: targetW, height: targetH, dpi, groups, layers: out };
   } finally {
     if (psd.canvas) releaseCanvas(psd.canvas);
     for (const c of psdCanvasesToRelease) releaseCanvas(c);

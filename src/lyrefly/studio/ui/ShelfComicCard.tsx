@@ -64,50 +64,54 @@ export function ShelfComicCard({
 
   return (
     <div className="lyrefly-comic-card-item">
-      <button
-        type="button"
-        className="lyrefly-comic-card"
-        onClick={onOpen}
-        data-testid={`lyrefly-comic-card-${project.id}`}
-      >
+      <div className="lyrefly-comic-card__cover-wrap">
         <LyreflyShelfCover
           project={project}
           coverPageNodeId={coverPageNodeId}
           coverRevisionId={coverRevisionId}
           conceptAssetId={conceptAssetId}
         />
-        <span className="lyrefly-comic-card__text">
-          <span className="lyrefly-comic-card__title">{project.title}</span>
-          <span className="lyrefly-comic-card__meta">
-            {seriesTitle ? (
-              <span className="lyrefly-comic-card__series">
-                {seriesColor ? (
-                  <span
-                    className="lyrefly-comic-card__series-dot"
-                    style={{ backgroundColor: seriesColor }}
-                    aria-hidden="true"
-                  />
-                ) : null}
-                <span>{seriesTitle}</span>
-                <span aria-hidden="true">·</span>
-              </span>
-            ) : null}
-            <span style={{ whiteSpace: 'nowrap' }}>{pagesCount === 1 ? '1 page' : `${pagesCount} pages`}</span>
+      </div>
+      <div className="lyrefly-comic-card__footer">
+        <button
+          type="button"
+          className="lyrefly-comic-card"
+          onClick={onOpen}
+          data-testid={`lyrefly-comic-card-${project.id}`}
+        >
+          <span className="lyrefly-comic-card__text">
+            <span className="lyrefly-comic-card__title">{project.title}</span>
+            <span className="lyrefly-comic-card__meta">
+              {seriesTitle ? (
+                <span className="lyrefly-comic-card__series">
+                  {seriesColor ? (
+                    <span
+                      className="lyrefly-comic-card__series-dot"
+                      style={{ backgroundColor: seriesColor }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span>{seriesTitle}</span>
+                  <span aria-hidden="true">·</span>
+                </span>
+              ) : null}
+              <span style={{ whiteSpace: 'nowrap' }}>{pagesCount === 1 ? '1 page' : `${pagesCount} pages`}</span>
+            </span>
           </span>
-        </span>
-      </button>
-      <IconButton
-        size="small"
-        className="lyrefly-comic-card__menu-btn"
-        sx={{ position: 'absolute', right: -4, bottom: 2 }}
-        aria-label={`Comic actions for ${project.title}`}
-        aria-haspopup="menu"
-        aria-expanded={Boolean(menuAnchor)}
-        onClick={(e) => setMenuAnchor(e.currentTarget)}
-        data-testid={`lyrefly-comic-menu-${project.id}`}
-      >
-        <MoreHorizIcon fontSize="small" />
-      </IconButton>
+        </button>
+        <IconButton
+          size="small"
+          className="lyrefly-comic-card__menu-btn"
+          sx={{ flexShrink: 0, mt: '-4px', mr: '-4px', position: 'relative', zIndex: 1 }}
+          aria-label={`Comic actions for ${project.title}`}
+          aria-haspopup="menu"
+          aria-expanded={Boolean(menuAnchor)}
+          onClick={(e) => setMenuAnchor(e.currentTarget)}
+          data-testid={`lyrefly-comic-menu-${project.id}`}
+        >
+          <MoreHorizIcon fontSize="small" />
+        </IconButton>
+      </div>
 
       <Menu
         anchorEl={menuAnchor}

@@ -251,6 +251,8 @@ export function renderLayerThumbnails(deps: CompositeDeps, thumbSize = 40): Laye
   const aspect = deps.doc.width / Math.max(1, deps.doc.height);
   const w = aspect >= 1 ? thumbSize : Math.max(16, Math.round(thumbSize * aspect));
   const h = aspect >= 1 ? Math.max(16, Math.round(thumbSize / aspect)) : thumbSize;
+  const sx = w / Math.max(1, deps.doc.width);
+  const sy = h / Math.max(1, deps.doc.height);
   const thumb = document.createElement('canvas');
   thumb.width = w;
   thumb.height = h;
@@ -260,10 +262,80 @@ export function renderLayerThumbnails(deps: CompositeDeps, thumbSize = 40): Laye
   try {
     for (const layer of deps.doc.layers) {
       if (layer.deletedAt || layer.kind === 'group') continue;
-      const full = renderSingleLayerCanvas(deps, layer, true);
       tctx.clearRect(0, 0, w, h);
-      tctx.drawImage(full, 0, 0, w, h);
-      releaseCanvas(full);
+      if (layer.kind === 'vector-panels') {
+        tctx.save();
+        for (const panel of layer.panels ?? []) {
+          tctx.strokeStyle = panel.borderColor || '#171717';
+          tctx.lineWidth = Math.max(1.25, panel.borderWidth * sx);
+          tctx.fillStyle = 'rgba(23, 23, 23, 0.06)';
+          if (panel.polygon && panel.polygon.length >= 3) {
+            tctx.beginPath();
+            tctx.moveTo(panel.polygon[0]!.x * sx, panel.polygon[0]!.y * sy);
+            for (let i = 1; i < panel.polygon.length; i += 1) {
+              tctx.lineTo(panel.polygon[i]!.x * sx, panel.polygon[i]!.y * sy);
+            }
+            tctx.closePath();
+            tctx.fill();
+            tctx.stroke();
+          } else {
+            tctx.fillRect(panel.x * sx, panel.y * sy, Math.max(2, panel.width * sx), Math.max(2, panel.height * sy));
+            tctx.strokeRect(panel.x * sx, panel.y * sy, Math.max(2, panel.width * sx), Math.max(2, panel.height * sy));
+          }
+        }
+        tctx.restore();
+      } else if (layer.kind === 'vector-letters') {
+        tctx.save();
+        for (const b of layer.bubbles ?? []) {
+          const rx = Math.max(3, b.width * sx * 0.5);
+          const ry = Math.max(2.5, b.height * sy * 0.5);
+          const cx = b.x * sx;
+          const cy = b.y * sy;
+          tctx.fillStyle = b.kind === 'caption' ? '#fff4cc' : '#ffffff';
+          tctx.strokeStyle = b.strokeColor || '#171717';
+          tctx.lineWidth = 1.25;
+          tctx.beginPath();
+          if (b.kind === 'caption' || b.kind === 'sfx') {
+            tctx.rect(cx - rx, cy - ry, rx * 2, ry * 2);
+          } else {
+            tctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          }
+          tctx.fill();
+          tctx.stroke();
+        }
+        tctx.restore();
+      } else {
+        const full = renderSingleLayerCanvas(deps, layer, true);
+        if (layer.kind === 'raster' && (full.width > w * 4 || full.height > h * 4)) {
+          const mid = document.createElement('canvas');
+          mid.width = w * 4;
+          mid.height = h * 4;
+          const mctx = mid.getContext('2d');
+          if (mctx) {
+            mctx.imageSmoothingEnabled = true;
+            mctx.imageSmoothingQuality = 'high';
+            mctx.drawImage(full, 0, 0, mid.width, mid.height);
+            tctx.imageSmoothingEnabled = true;
+            tctx.imageSmoothingQuality = 'high';
+            tctx.drawImage(mid, 0, 0, w, h);
+          } else {
+            tctx.drawImage(full, 0, 0, w, h);
+          }
+          releaseCanvas(mid);
+        } else {
+          tctx.drawImage(full, 0, 0, w, h);
+        }
+        releaseCanvas(full);
+        if (layer.kind === 'raster') {
+          const img = tctx.getImageData(0, 0, w, h);
+          const d = img.data;
+          for (let i = 3; i < d.length; i += 4) {
+            const a = d[i] ?? 0;
+            if (a > 1) d[i] = Math.min(255, Math.round(Math.pow(a / 255, 0.36) * 255));
+          }
+          tctx.putImageData(img, 0, 0);
+        }
+      }
       out.push({ layerId: layer.id, dataUrl: thumb.toDataURL('image/png') });
     }
   } finally {

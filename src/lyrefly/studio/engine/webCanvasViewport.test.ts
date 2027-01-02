@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeFitToViewTransform } from './webCanvasViewport';
+import { anchorViewportTransform, computeFitToViewTransform, screenPointToCanvas } from './webCanvasViewport';
 
 function makeHostStub(
   hostRect: { left: number; top: number; right: number; bottom: number; width: number; height: number },
@@ -17,7 +17,6 @@ function makeHostStub(
 
 describe('computeFitToViewTransform', () => {
   it('shifts fitted page right of the floating left rail on 390px phones with >= 14px clearance', () => {
-    // Phone viewport: 390x796 below the 48px topbar, rail sits at left: 8px, width: 46px (right: 54px).
     const host = makeHostStub(
       { left: 0, top: 48, right: 390, bottom: 844, width: 390, height: 796 },
       { left: 8, top: 270, right: 54, bottom: 620, width: 46, height: 350 },
@@ -27,7 +26,6 @@ describe('computeFitToViewTransform', () => {
     const docH = 2100;
     const t = computeFitToViewTransform(host, docW, docH);
 
-    // Page left edge in host coordinates = hostWidth/2 + t.x - (docW * t.scale)/2.
     const pageLeft = 390 * 0.5 + t.x - docW * t.scale * 0.5;
     const pageRight = 390 * 0.5 + t.x + docW * t.scale * 0.5;
     expect(pageLeft).toBeGreaterThanOrEqual(54 + 13.5);
@@ -57,5 +55,38 @@ describe('computeFitToViewTransform', () => {
     const t = computeFitToViewTransform(host, 1400, 2100);
     const pageLeft = 390 * 0.5 + t.x - 1400 * t.scale * 0.5;
     expect(pageLeft).toBeGreaterThanOrEqual(54 + 13.5);
+  });
+});
+
+describe('anchorViewportTransform & flipX', () => {
+  const fakeCanvas = {
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 800 }),
+  } as unknown as HTMLCanvasElement;
+
+  it('mirrors horizontal coordinates when flipX is enabled', () => {
+    const normal = screenPointToCanvas(fakeCanvas, { x: 0, y: 0, scale: 0.5, rotation: 0, flipX: false }, 1200, 1800, 700, 400);
+    const flipped = screenPointToCanvas(fakeCanvas, { x: 0, y: 0, scale: 0.5, rotation: 0, flipX: true }, 1200, 1800, 700, 400);
+    expect(normal.x).toBeCloseTo(1000, 3);
+    expect(flipped.x).toBeCloseTo(200, 3);
+    expect(flipped.y).toBeCloseTo(normal.y, 3);
+  });
+
+  it('pins the canvas point under the cursor across zoom, rotation, and flipX', () => {
+    const initial = { x: 35, y: -20, scale: 0.6, rotation: 0.25, flipX: true };
+    const cursorX = 740;
+    const cursorY = 230;
+    const canvasPt = screenPointToCanvas(fakeCanvas, initial, 1400, 2100, cursorX, cursorY);
+
+    const zoomed = anchorViewportTransform(
+      { scale: 1.9, rotation: -0.4, flipX: true },
+      canvasPt,
+      1400,
+      2100,
+      cursorX - 500,
+      cursorY - 400,
+    );
+    const afterPt = screenPointToCanvas(fakeCanvas, zoomed, 1400, 2100, cursorX, cursorY);
+    expect(afterPt.x).toBeCloseTo(canvasPt.x, 3);
+    expect(afterPt.y).toBeCloseTo(canvasPt.y, 3);
   });
 });

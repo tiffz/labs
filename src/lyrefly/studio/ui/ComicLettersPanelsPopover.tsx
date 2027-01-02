@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import type { ReactElement } from 'react';
 
 import AnchoredPopover from '../../../shared/components/AnchoredPopover';
+import AppSlider from '../../../shared/components/AppSlider';
 import { PANEL_GRID_PRESETS } from '../engine/vectorComicLayer';
 import type { ComicBubbleKind, ToolId } from '../types';
 
@@ -27,9 +28,14 @@ export type ComicLettersPanelsPopoverProps = {
   activeTool: ToolId;
   onSelectTool: (tool: ToolId) => void;
   hasPanels: boolean;
+  panelCount?: number;
+  activePresetId?: string | null;
+  panelGutterPx?: number;
+  panelBorderPx?: number;
+  onChangePanelStyle?: (patch: { gutterPx?: number; borderWidth?: number }) => void;
   clipToPanels: boolean;
   onToggleClipToPanels: (enabled: boolean) => void;
-  onApplyPanelPreset: (rows: readonly number[]) => void;
+  onApplyPanelPreset: (rows: readonly number[], presetId?: string) => void;
   onClearPanels: () => void;
   onAddBubble: (kind: ComicBubbleKind) => void;
 };
@@ -40,6 +46,11 @@ export function ComicLettersPanelsPopover({
   activeTool,
   onSelectTool,
   hasPanels,
+  panelCount = 0,
+  activePresetId = null,
+  panelGutterPx = 18,
+  panelBorderPx = 5,
+  onChangePanelStyle,
   clipToPanels,
   onToggleClipToPanels,
   onApplyPanelPreset,
@@ -58,26 +69,72 @@ export function ComicLettersPanelsPopover({
     >
       <div className="lyrefly-studio-popover__inner">
         <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 0.75 }}>
-          <Typography variant="subtitle2" component="h3">
-            Panels
-          </Typography>
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'baseline' }}>
+            <Typography variant="subtitle2" component="h3">
+              Panels
+            </Typography>
+            {hasPanels ? (
+              <Typography variant="caption" color="text.secondary">
+                {panelCount} on page
+              </Typography>
+            ) : null}
+          </Stack>
           <IconButton size="small" aria-label="Close panels popover" onClick={onClose}>
             <CloseIcon fontSize="small" />
           </IconButton>
         </Stack>
         <div className="lyrefly-chip-wrap">
-          {PANEL_GRID_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className="lyrefly-studio-chip"
-              onClick={() => onApplyPanelPreset(preset.rows)}
-              data-testid={`lyrefly-panel-preset-${preset.id}`}
-            >
-              {preset.label}
-            </button>
-          ))}
+          {PANEL_GRID_PRESETS.map((preset) => {
+            const selected = hasPanels && activePresetId === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={selected}
+                className={`lyrefly-studio-chip ${selected ? 'lyrefly-studio-chip--active' : ''}`}
+                onClick={() => onApplyPanelPreset(preset.rows, preset.id)}
+                data-testid={`lyrefly-panel-preset-${preset.id}`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
+
+        {onChangePanelStyle ? (
+          <Stack direction="row" spacing={1.25} sx={{ mt: 1 }}>
+            <div className="lyrefly-studio-slider-row" style={{ flex: 1 }}>
+              <div className="lyrefly-studio-slider-row__head">
+                <span>Gutter</span>
+                <span className="lyrefly-studio-slider-row__val">{Math.round(panelGutterPx)}px</span>
+              </div>
+              <AppSlider
+                size="small"
+                min={6}
+                max={40}
+                step={2}
+                value={panelGutterPx}
+                aria-label="Panel gutter width"
+                onChange={(e) => onChangePanelStyle({ gutterPx: Number(e.target.value) })}
+              />
+            </div>
+            <div className="lyrefly-studio-slider-row" style={{ flex: 1 }}>
+              <div className="lyrefly-studio-slider-row__head">
+                <span>Border</span>
+                <span className="lyrefly-studio-slider-row__val">{Math.round(panelBorderPx)}px</span>
+              </div>
+              <AppSlider
+                size="small"
+                min={2}
+                max={14}
+                step={1}
+                value={panelBorderPx}
+                aria-label="Panel border thickness"
+                onChange={(e) => onChangePanelStyle({ borderWidth: Number(e.target.value) })}
+              />
+            </div>
+          </Stack>
+        ) : null}
 
         <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: 'center', justifyContent: 'space-between' }}>
           <button

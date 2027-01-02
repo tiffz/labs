@@ -1,3 +1,4 @@
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import TuneIcon from '@mui/icons-material/Tune';
@@ -186,13 +187,13 @@ export function BrushFeelPopover({
       <div className="lyrefly-studio-popover__sticky-head">
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography variant="subtitle2" component="h3" sx={{ whiteSpace: 'nowrap' }}>
-            Brushes
+            {showLab ? 'Brush settings' : 'Brushes'}
           </Typography>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
             <Button
               size="small"
               variant="outlined"
-              startIcon={<TuneIcon fontSize="small" />}
+              startIcon={showLab ? <ArrowBackIcon fontSize="small" /> : <TuneIcon fontSize="small" />}
               aria-expanded={showLab}
               onClick={() => setShowLab((v) => !v)}
               sx={{
@@ -209,9 +210,9 @@ export function BrushFeelPopover({
               }}
               data-testid="lyrefly-brush-feel-toggle"
             >
-              Settings
+              {showLab ? 'Brushes' : 'Settings'}
             </Button>
-            {!brushUpload.hasStaged ? (
+            {!showLab && !brushUpload.hasStaged ? (
               <Button
                 size="small"
                 variant="outlined"
@@ -299,11 +300,32 @@ export function BrushFeelPopover({
                 </Button>
               ) : null}
             </Stack>
+            <div className="lyrefly-brush-live-preview" aria-hidden="true">
+              <svg viewBox="0 0 220 34" width="100%" height="34">
+                <path
+                  d={`M 10 22 Q 62 ${Math.round(8 + (1 - p.taperSnap) * 6)}, 112 17 T 210 15`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={Math.max(1.5, Math.min(14, p.size * 0.22))}
+                  strokeLinecap="round"
+                  strokeOpacity={Math.max(0.2, p.opacity)}
+                  strokeDasharray={p.dryBrush > 0.35 ? `${Math.max(4, 18 - p.dryBrush * 10)} 1.5` : undefined}
+                />
+                <path
+                  d="M 10 22 Q 62 11, 112 17 T 210 15"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={Math.max(0.8, Math.min(8, p.size * p.minSizeRatio * 0.35))}
+                  strokeLinecap="round"
+                  strokeOpacity={Math.max(0.3, p.opacity * 0.7)}
+                />
+              </svg>
+            </div>
             <FeelSliderRow
               label="Max width"
               value={p.size}
               min={2}
-              max={80}
+              max={240}
               step={1}
               display={`${Math.round(p.size)}px`}
               onChange={(size) => onTuneParams({ size })}
@@ -327,13 +349,15 @@ export function BrushFeelPopover({
               onChange={(pressureCurve) => onTuneParams({ pressureCurve })}
             />
             <FeelSliderRow
-              label="Bristle spring"
-              value={p.bristleSpring}
-              min={0.18}
-              max={1}
-              step={0.02}
-              display={`${Math.round(p.bristleSpring * 100)}%`}
-              onChange={(bristleSpring) => onTuneParams({ bristleSpring })}
+              label="StreamLine"
+              value={Math.max(0, Math.min(100, Math.round(((1 - p.bristleSpring) / 0.82) * 100)))}
+              min={0}
+              max={100}
+              step={2}
+              display={`${Math.max(0, Math.min(100, Math.round(((1 - p.bristleSpring) / 0.82) * 100)))}%`}
+              onChange={(pct) =>
+                onTuneParams({ bristleSpring: Math.max(0.18, Math.min(1, Number((1 - (pct / 100) * 0.82).toFixed(3)))) })
+              }
             />
             <FeelSliderRow
               label="Taper snap"

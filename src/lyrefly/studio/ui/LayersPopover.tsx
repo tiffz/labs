@@ -269,7 +269,7 @@ export function LayersPopover({
                         {layer.nonPhotoBlue ? <span className="lyrefly-layer-badge">Blue</span> : null}
                         {layer.skipExport ? <span className="lyrefly-layer-badge">No export</span> : null}
                         {layer.blendMode !== 'normal' ? (
-                          <span className="lyrefly-layer-badge">{layer.blendMode}</span>
+                          <span className="lyrefly-layer-badge">{BLEND_MODES.find((m) => m.id === layer.blendMode)?.label ?? layer.blendMode}</span>
                         ) : null}
                       </span>
                     ) : null}

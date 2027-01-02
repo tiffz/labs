@@ -189,8 +189,10 @@ export function createBristleState(
   const ts = safeFinite(sample.timestamp, 0);
   const alt = safeFinite(sample.altitude, Math.PI / 2);
   const az = safeFinite(sample.azimuth, 0);
-  const initialPressure = sample.pointerType === 'pen' ? clamp(safeFinite(sample.pressure, 0.5), 0.02, 1) : 0.55;
-  const startWidth = computeBrushWidth(initialPressure, 0, alt, params, kind);
+  const isPen = sample.pointerType === 'pen';
+  const initialPressure = isPen ? clamp(safeFinite(sample.pressure, 0.5), 0.02, 1) : 0.55;
+  const initialVelocity = isPen ? 0 : 0.2;
+  const startWidth = computeBrushWidth(initialPressure, initialVelocity, alt, params, kind);
   return {
     tipX: x,
     tipY: y,
@@ -202,7 +204,7 @@ export function createBristleState(
     prevWidth: startWidth * 0.6,
     prevTimestamp: ts,
     smoothedPressure: initialPressure,
-    smoothedVelocity: 0,
+    smoothedVelocity: initialVelocity,
     heading: az,
     distanceTravelled: 0,
     filamentLoads: Array.from({ length: count }, (_, i) => {
@@ -415,7 +417,7 @@ export function advanceBrushStroke(
       filaments,
     };
 
-    if (params.inkPool > 0.04 && kind !== 'eraser' && state.distanceTravelled < params.size * 0.35) {
+    if (rawSample.pointerType === 'pen' && params.inkPool > 0.04 && kind !== 'eraser' && state.distanceTravelled < params.size * 0.35) {
       plan.poolDot = {
         x: state.tipX,
         y: state.tipY,

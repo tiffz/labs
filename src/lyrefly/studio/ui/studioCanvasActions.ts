@@ -15,6 +15,15 @@ import type {
   LyreflyBrandKit,
 } from '../types';
 
+const TEXTURE_LAYER_NAMES: Record<LiveTextureConfig['kind'], string> = {
+  'halftone-dots': 'Halftone dots',
+  'line-screen': 'Line screen',
+  crosshatch: 'Crosshatch',
+  'riso-grain': 'Riso grain',
+  'bristol-paper': 'Bristol paper',
+  image: 'Paper scan',
+};
+
 export function insertClippedTextureLayer(
   engine: CanvasEnginePort,
   activeLayerId: string,
@@ -31,7 +40,7 @@ export function insertClippedTextureLayer(
     const insertAt = idx >= 0 ? idx + 1 : cur.layers.length;
     const newLayer: CanvasLayerSpec = {
       id: layerId,
-      name: config.kind === 'image' ? 'Paper Scan' : `Texture (${config.kind})`,
+      name: TEXTURE_LAYER_NAMES[config.kind] ?? 'Texture',
       kind: 'live-texture',
       visible: true,
       opacity: 0.45,
@@ -95,13 +104,14 @@ export function applyComicPanelGrid(
   engine: CanvasEnginePort,
   rows: readonly number[],
   kit: LyreflyBrandKit,
+  overrides?: { gutterPx?: number; borderWidth?: number },
 ): void {
   const curDoc = engine.getDocument();
   const panelsLayer = curDoc.layers.find((l) => l.kind === 'vector-panels' && !l.deletedAt);
   if (!panelsLayer) return;
   const frames = buildPanelGridFrames(curDoc.width, curDoc.height, rows, {
-    gutterPx: kit.panelGutterPx,
-    borderWidth: kit.panelBorderPx,
+    gutterPx: overrides?.gutterPx ?? kit.panelGutterPx,
+    borderWidth: overrides?.borderWidth ?? kit.panelBorderPx,
   });
   engine.setPanels(panelsLayer.id, frames);
 }
@@ -203,29 +213,51 @@ export async function exportEnginePageToPsd(
 export async function importFileIntoEngine(engine: CanvasEnginePort, file: File): Promise<void> {
   if (file.name.toLowerCase().endsWith('.psd')) {
     const result = await importPsdFile(await file.arrayBuffer());
-    for (const importedLayer of result.layers) {
-      const layerId = `psd-${crypto.randomUUID().slice(0, 8)}`;
-      engine.updateDocument((cur) => ({
+    const now = new Date().toISOString();
+    const groupSpecs: CanvasLayerSpec[] = result.groups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      kind: 'group',
+      visible: g.visible,
+      opacity: g.opacity,
+      blendMode: 'normal',
+      clippedToBelow: false,
+      isReference: false,
+      alphaLock: false,
+      collapsed: g.collapsed,
+      updatedAt: now,
+    }));
+    const layerEntries = result.layers.map((importedLayer) => ({
+      id: `psd-${crypto.randomUUID().slice(0, 8)}`,
+      importedLayer,
+    }));
+    engine.updateDocument(
+      (cur) => ({
         ...cur,
         layers: [
           ...cur.layers,
-          {
-            id: layerId,
+          ...layerEntries.map(({ id, importedLayer }) => ({
+            id,
             name: importedLayer.name,
-            kind: 'raster',
+            kind: 'raster' as const,
             visible: importedLayer.visible,
             opacity: importedLayer.opacity,
             blendMode: importedLayer.blendMode,
             clippedToBelow: importedLayer.clippedToBelow,
+            groupId: importedLayer.groupId,
             isReference: false,
             alphaLock: false,
             tileRefs: {},
-            updatedAt: new Date().toISOString(),
-          },
+            updatedAt: now,
+          })),
+          ...groupSpecs,
         ],
-        updatedAt: new Date().toISOString(),
-      }));
-      await engine.importImageBytesToLayer(layerId, importedLayer.png);
+        updatedAt: now,
+      }),
+      { label: 'Import PSD' },
+    );
+    for (const { id, importedLayer } of layerEntries) {
+      await engine.importImageBytesToLayer(id, importedLayer.png);
     }
     return;
   }

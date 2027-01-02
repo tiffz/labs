@@ -273,10 +273,13 @@ test.describe('Lyrefly Core Studio Architecture (Phase 4)', () => {
     await page.keyboard.press('Escape');
     await expect(palettePop).toBeHidden();
 
+    const panelsPop = page.getByTestId('lyrefly-panels-letters-popover');
     await page.getByTestId('lyrefly-studio-tool-panels').click();
+    await expect(panelsPop).toBeVisible();
     await page.getByTestId('lyrefly-panel-preset-grid-4').click();
     await page.getByLabel('Clip strokes inside panel borders').check();
     await page.keyboard.press('Escape');
+    await expect(panelsPop).toBeHidden();
 
     const panelY = pg.top + pg.height * 0.28;
     await strokeLine(pg.left + pg.width * 0.24, panelY, pg.left + pg.width * 0.76, panelY);
