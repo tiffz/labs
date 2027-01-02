@@ -356,37 +356,10 @@
     "src/gesture/session/useDrawingTimer.ts": {
       "react-hooks/set-state-in-effect": 1
     },
-    "src/lyrefly/components/ArtPageGrid.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/ComicProfileView.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/ConceptArtDetailDialog.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
     "src/lyrefly/components/LyreflyComicBookPreview.tsx": {
       "react-hooks/set-state-in-effect": 1
     },
-    "src/lyrefly/components/LyreflyComicReaderDialog.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/LyreflyMemoriesPanel.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/LyreflyProfileConceptGallery.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/LyreflyProfileStudioTabs.tsx": {
-      "react-hooks/preserve-manual-memoization": 1
-    },
     "src/lyrefly/components/LyreflyPublishLogGrid.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/LyreflyVersionPreviewDialog.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/ProjectWorkbench.tsx": {
       "react-hooks/set-state-in-effect": 1
     },
     "src/lyrefly/components/PublishDateChip.tsx": {
@@ -394,15 +367,6 @@
     },
     "src/lyrefly/components/PublishPlatformIcon.tsx": {
       "react-hooks/static-components": 1
-    },
-    "src/lyrefly/components/PublishStage.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/components/SketchbookSeedEditor.tsx": {
-      "react-hooks/set-state-in-effect": 1
-    },
-    "src/lyrefly/hooks/useConceptArtSelection.ts": {
-      "react-hooks/set-state-in-effect": 1
     },
     "src/midi/components/MidiIntStepper.tsx": {
       "react-hooks/set-state-in-effect": 1

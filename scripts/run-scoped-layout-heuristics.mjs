@@ -6,6 +6,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { skipQuarantined } from './e2eQuarantine.mjs';
+import { needsFullE2eSmoke } from './lib/changedFiles.mjs';
 
 const LAYOUT_SPECS = {
   encore: [
@@ -25,6 +26,7 @@ const LAYOUT_SPECS = {
   muscle: ['e2e/smoke/layout-heuristics-muscle.spec.ts'],
   drums: ['e2e/smoke/layout-heuristics-drums.spec.ts'],
   words: ['e2e/smoke/layout-heuristics-words.spec.ts'],
+  lyrefly: ['src/lyrefly/e2e/lyrefly-ux-invariants.spec.ts'],
 };
 
 function gitRef(base) {
@@ -57,9 +59,7 @@ if (files.length === 0) {
   process.exit(0);
 }
 
-const crossCutting = files.some((f) =>
-  /^(src\/shared\/|e2e\/|vite\.config|playwright\.config|package)/.test(f),
-);
+const crossCutting = needsFullE2eSmoke(files);
 const apps = new Set();
 for (const f of files) {
   const m = f.match(/^src\/([^/]+)\//);
