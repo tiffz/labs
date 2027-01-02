@@ -405,7 +405,7 @@ export class WebCanvasEngine implements CanvasEnginePort {
     const panels = this.clipToPanels ? this.doc.layers.find((l) => !l.deletedAt && l.visible && l.kind === 'vector-panels')?.panels : undefined;
     const hitPanel = panels?.find((p) => sample.x >= p.x && sample.x <= p.x + p.width && sample.y >= p.y && sample.y <= p.y + p.height) ?? null;
     this.activeStrokeClipRect = hitPanel ? { x: hitPanel.x, y: hitPanel.y, width: hitPanel.width, height: hitPanel.height } : null;
-    this.flatting.clearMissedPockets(); this.activeLayerId = layer.id; this.isDrawing = true;
+    this.flatting.cancelPendingOps(this.tiles); this.flatting.clearMissedPockets(); this.activeLayerId = layer.id; this.isDrawing = true;
     this.strokeRunner.begin(layer, sample, this.strokeHost());
     this.emitState(); this.scheduleRender();
   }
@@ -546,8 +546,8 @@ export class WebCanvasEngine implements CanvasEnginePort {
     if (isLayerEffectivelyLocked(this.doc, target)) { this.callbacks.onNotice?.(`${target?.name ?? 'Layer'} is locked`); return; }
     this.quickShape.dismissSession(); this.flatting.clearMissedPockets(); this.tiles.clearLayer(layerId); this.projectionCache.invalidate(); this.markDirtyAndRedraw();
   }
-  undo(): void { this.quickShape.dismissSession(); this.flatting.clearMissedPockets(); if (this.history.undo(this.historyAdapter())) { this.projectionCache.invalidate(); this.markDirtyAndRedraw(); } }
-  redo(): void { this.quickShape.dismissSession(); this.flatting.clearMissedPockets(); if (this.history.redo(this.historyAdapter())) { this.projectionCache.invalidate(); this.markDirtyAndRedraw(); } }
+  undo(): void { this.quickShape.dismissSession(); this.flatting.cancelPendingOps(this.tiles); this.flatting.clearMissedPockets(); if (this.history.undo(this.historyAdapter())) { this.projectionCache.invalidate(); this.markDirtyAndRedraw(); } }
+  redo(): void { this.quickShape.dismissSession(); this.flatting.cancelPendingOps(this.tiles); this.flatting.clearMissedPockets(); if (this.history.redo(this.historyAdapter())) { this.projectionCache.invalidate(); this.markDirtyAndRedraw(); } }
 
   async importImageBytesToLayer(layerId: string, image: SerializedImageBytes): Promise<void> {
     const img = await bytesToImage(image);

@@ -137,4 +137,38 @@ describe('psdBridge Procreate 300 DPI & group interoperability', () => {
     expect(imported.layers[0]?.blendMode).toBe('multiply');
     expect(imported.layers[0]?.groupId).toBe(imported.groups[0]?.id);
   });
+
+  it('folds nested subgroup visibility and opacity onto flattened descendant layers', async () => {
+    const rawBuffer = writePsd({
+      width: 16,
+      height: 16,
+      children: [
+        {
+          name: 'Outer',
+          opened: true,
+          opacity: 0.8,
+          children: [
+            {
+              name: 'Inner Hidden',
+              hidden: true,
+              opacity: 0.5,
+              children: [
+                {
+                  name: 'Nested Ink',
+                  opacity: 0.5,
+                  imageData: { width: 4, height: 4, data: new Uint8ClampedArray(64).fill(255) },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const imported = await importPsdFile(rawBuffer);
+    expect(imported.groups).toHaveLength(1);
+    expect(imported.groups[0]?.opacity).toBeCloseTo(0.8, 1);
+    expect(imported.layers).toHaveLength(1);
+    expect(imported.layers[0]?.visible).toBe(false);
+    expect(imported.layers[0]?.opacity).toBeCloseTo(0.25, 1);
+  });
 });

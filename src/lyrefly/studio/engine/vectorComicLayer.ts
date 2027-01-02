@@ -109,6 +109,95 @@ export function slicePanelsWithLine(
   return next;
 }
 
+/**
+ * Resizes interior panel gutters in place from each adjacent pair's shared seam midpoint,
+ * preserving outer page margins and custom panel cuts across reloads and page switches.
+ */
+export function adjustPanelGutterInPlace(
+  panels: readonly ComicPanelFrame[],
+  nextGutterPx: number,
+  nextBorderWidth?: number,
+): ComicPanelFrame[] {
+  if (panels.length === 0) return [];
+  const gutter = Math.max(4, Math.round(nextGutterPx));
+  const halfGutter = gutter * 0.5;
+  const maxSeamGap = 80;
+  const minPanelSize = 36;
+
+  return panels.map((panel, idx) => {
+    const borderWidth = nextBorderWidth ?? panel.borderWidth;
+    if (panel.polygon && panel.polygon.length >= 3) {
+      return { ...panel, borderWidth };
+    }
+    let left = panel.x;
+    let right = panel.x + panel.width;
+    let top = panel.y;
+    let bottom = panel.y + panel.height;
+
+    let nearestRightGap = Number.POSITIVE_INFINITY;
+    let rightSeamMid: number | null = null;
+    let nearestLeftGap = Number.POSITIVE_INFINITY;
+    let leftSeamMid: number | null = null;
+    let nearestBottomGap = Number.POSITIVE_INFINITY;
+    let bottomSeamMid: number | null = null;
+    let nearestTopGap = Number.POSITIVE_INFINITY;
+    let topSeamMid: number | null = null;
+
+    for (let j = 0; j < panels.length; j += 1) {
+      if (j === idx) continue;
+      const other = panels[j]!;
+      if (other.polygon && other.polygon.length >= 3) continue;
+      const oRight = other.x + other.width;
+      const oBottom = other.y + other.height;
+
+      const overlapY = Math.min(bottom, oBottom) - Math.max(top, other.y);
+      if (overlapY > 8) {
+        const gapR = other.x - right;
+        if (gapR >= 0 && gapR <= maxSeamGap && gapR < nearestRightGap) {
+          nearestRightGap = gapR;
+          rightSeamMid = (right + other.x) * 0.5;
+        }
+        const gapL = left - oRight;
+        if (gapL >= 0 && gapL <= maxSeamGap && gapL < nearestLeftGap) {
+          nearestLeftGap = gapL;
+          leftSeamMid = (oRight + left) * 0.5;
+        }
+      }
+
+      const overlapX = Math.min(right, oRight) - Math.max(left, other.x);
+      if (overlapX > 8) {
+        const gapB = other.y - bottom;
+        if (gapB >= 0 && gapB <= maxSeamGap && gapB < nearestBottomGap) {
+          nearestBottomGap = gapB;
+          bottomSeamMid = (bottom + other.y) * 0.5;
+        }
+        const gapT = top - oBottom;
+        if (gapT >= 0 && gapT <= maxSeamGap && gapT < nearestTopGap) {
+          nearestTopGap = gapT;
+          topSeamMid = (oBottom + top) * 0.5;
+        }
+      }
+    }
+
+    if (leftSeamMid !== null) left = Math.round(leftSeamMid + halfGutter);
+    if (rightSeamMid !== null) right = Math.round(rightSeamMid - halfGutter);
+    if (topSeamMid !== null) top = Math.round(topSeamMid + halfGutter);
+    if (bottomSeamMid !== null) bottom = Math.round(bottomSeamMid - halfGutter);
+
+    if (right - left < minPanelSize || bottom - top < minPanelSize) {
+      return { ...panel, borderWidth };
+    }
+    return {
+      ...panel,
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
+      borderWidth,
+    };
+  });
+}
+
 /** Applies panel frames as a crisp vector clipping region on a 2D context. */
 export function applyPanelsClipPath(ctx: CanvasRenderingContext2D, panels: readonly ComicPanelFrame[]): void {
   if (panels.length === 0) return;
